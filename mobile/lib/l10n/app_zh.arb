@@ -7446,6 +7446,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "付款前价格或优惠发生了变化。你没有被扣款。请查看方案后重试。",
   "supporterErrorPurchasePending": "你的购买正在等待批准。",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

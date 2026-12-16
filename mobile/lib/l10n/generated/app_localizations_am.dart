@@ -15779,6 +15779,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ግዢው አልተጠናቀቀም። ምንም ክፍያ አልተጠየቀብዎትም።';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'ዋጋው ወይም ቅናሹ ከመክፈልዎ በፊት ተቀይሯል። ምንም ክፍያ አልተጠየቀብዎትም። ዕቅዶቹን ይመልከቱና እንደገና ይሞክሩ።';
+
+  @override
   String get supporterErrorPurchasePending => 'ግዢዎ ፈቃድ በመጠባበቅ ላይ ነው።';
 
   @override

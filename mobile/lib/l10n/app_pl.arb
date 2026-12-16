@@ -4335,6 +4335,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "Cena lub oferta zmieniła się przed płatnością. Nie pobrano opłaty. Sprawdź plany i spróbuj ponownie.",
   "supporterErrorPurchasePending": "Zakup oczekuje na zatwierdzenie.",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

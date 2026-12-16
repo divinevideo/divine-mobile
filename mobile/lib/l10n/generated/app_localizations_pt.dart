@@ -16316,6 +16316,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'A compra não foi concluída. Você não foi cobrado.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'O preço ou a oferta mudou antes do pagamento. Você não foi cobrado. Confira os planos e tente novamente.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Sua compra está aguardando aprovação.';
 

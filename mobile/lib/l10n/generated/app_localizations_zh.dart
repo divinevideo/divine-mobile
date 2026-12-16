@@ -15207,6 +15207,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supporterErrorPurchaseFailed => '购买未完成。你没有被扣款。';
 
   @override
+  String get supporterErrorOfferChanged => '付款前价格或优惠发生了变化。你没有被扣款。请查看方案后重试。';
+
+  @override
   String get supporterErrorPurchasePending => '你的购买正在等待批准。';
 
   @override

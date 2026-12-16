@@ -27223,6 +27223,12 @@ abstract class AppLocalizations {
   /// **'The purchase did not complete. You were not charged.'**
   String get supporterErrorPurchaseFailed;
 
+  /// Error shown when the store price or offer of a supporter plan changed after the plans loaded. Checkout did not start, and the plans on screen now show the new prices.
+  ///
+  /// In en, this message translates to:
+  /// **'The price or offer changed before you paid. You were not charged. Check the plans and try again.'**
+  String get supporterErrorOfferChanged;
+
   /// Error-banner variant shown when a supporter purchase is left in a pending state.
   ///
   /// In en, this message translates to:

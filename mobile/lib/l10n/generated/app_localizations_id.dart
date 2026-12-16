@@ -16031,6 +16031,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Pembelian tidak selesai. Kamu tidak ditagih.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Harga atau penawaran berubah sebelum kamu membayar. Kamu tidak ditagih. Periksa paketnya dan coba lagi.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Pembelianmu menunggu persetujuan.';
 

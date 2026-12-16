@@ -16235,6 +16235,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The purchase did not complete. You were not charged.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'The price or offer changed before you paid. You were not charged. Check the plans and try again.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Your purchase is pending approval.';
 

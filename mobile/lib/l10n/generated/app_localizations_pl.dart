@@ -16467,6 +16467,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zakup nie został zrealizowany. Nie pobrano opłaty.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Cena lub oferta zmieniła się przed płatnością. Nie pobrano opłaty. Sprawdź plany i spróbuj ponownie.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Zakup oczekuje na zatwierdzenie.';
 

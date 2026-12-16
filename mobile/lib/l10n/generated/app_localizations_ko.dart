@@ -15420,6 +15420,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get supporterErrorPurchaseFailed => '구매가 완료되지 않았어요. 결제되지 않았어요.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      '결제하기 전에 가격이나 혜택이 바뀌었어요. 결제되지 않았어요. 플랜을 확인하고 다시 시도해주세요.';
+
+  @override
   String get supporterErrorPurchasePending => '구매가 승인 대기 중이에요.';
 
   @override

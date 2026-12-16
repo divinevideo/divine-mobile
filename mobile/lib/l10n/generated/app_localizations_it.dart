@@ -16364,6 +16364,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'L\'acquisto non è stato completato. Non ti è stato addebitato nulla.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Il prezzo o l\'offerta è cambiato prima del pagamento. Non ti è stato addebitato nulla. Controlla i piani e riprova.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Il tuo acquisto è in attesa di approvazione.';
 

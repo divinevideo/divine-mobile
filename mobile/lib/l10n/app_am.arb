@@ -1365,6 +1365,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "ዋጋው ወይም ቅናሹ ከመክፈልዎ በፊት ተቀይሯል። ምንም ክፍያ አልተጠየቀብዎትም። ዕቅዶቹን ይመልከቱና እንደገና ይሞክሩ።",
   "supporterErrorPurchasePending": "ግዢዎ ፈቃድ በመጠባበቅ ላይ ነው።",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

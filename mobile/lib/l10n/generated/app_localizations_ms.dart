@@ -16129,6 +16129,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pembelian tidak selesai. Anda tidak dikenakan bayaran.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Harga atau tawaran berubah sebelum anda membayar. Anda tidak dikenakan bayaran. Semak pelan dan cuba lagi.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Pembelian anda sedang menunggu kelulusan.';
 

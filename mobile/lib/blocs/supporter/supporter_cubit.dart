@@ -18,6 +18,7 @@ typedef SupporterAnalyticsSink = FutureOr<void> Function(String event);
 enum _SupporterPurchaseOutcome {
   succeeded('supporter_subscribe_succeeded'),
   cancelled('supporter_subscribe_cancelled'),
+  offerChanged('supporter_subscribe_offer_changed'),
   failed('supporter_subscribe_failed');
 
   const _SupporterPurchaseOutcome(this.eventName);
@@ -141,7 +142,7 @@ class SupporterCubit extends Cubit<SupporterState> {
   Future<void> loadTiers() => _loadTiers(afterOfferChange: false);
 
   /// Fetches the plans, or with [afterOfferChange] drops the stale ones first
-  /// and reports the purchase as failed once fresh ones arrive.
+  /// and reports the changed offer once fresh ones arrive.
   Future<void> _loadTiers({required bool afterOfferChange}) async {
     _emit(
       state.copyWith(
@@ -157,7 +158,7 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           tiers: tiers,
-          failure: afterOfferChange ? SupporterFailure.purchaseFailed : null,
+          failure: afterOfferChange ? SupporterFailure.offerChanged : null,
           status: state.status == SupporterStatus.loading
               ? SupporterStatus.idle
               : state.status,
@@ -228,7 +229,7 @@ class SupporterCubit extends Cubit<SupporterState> {
         ),
       );
     } on StoreOfferChangedException {
-      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.offerChanged);
       if (!isClosed) await _loadTiers(afterOfferChange: true);
     } on EntitlementException catch (e) {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));

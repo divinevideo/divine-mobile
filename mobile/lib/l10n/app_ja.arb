@@ -4328,6 +4328,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "支払いの前に価格か特典が変わったよ。課金はされていないよ。プランを確認して、もう一回試してみて。",
   "supporterErrorPurchasePending": "購入は承認待ちだよ。",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

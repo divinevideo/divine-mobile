@@ -16289,6 +16289,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi natapos ang purchase. Hindi ka siningil.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Nagbago ang presyo o offer bago ka nagbayad. Hindi ka siningil. Tingnan ang mga plan at subukan ulit.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Naghihintay ng approval ang purchase mo.';
 

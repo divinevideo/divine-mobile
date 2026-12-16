@@ -4335,6 +4335,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "De prijs of aanbieding is veranderd voordat je betaalde. Er is niets in rekening gebracht. Bekijk de abonnementen en probeer het opnieuw.",
   "supporterErrorPurchasePending": "Je aankoop wacht op goedkeuring.",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

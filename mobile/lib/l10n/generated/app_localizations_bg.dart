@@ -16291,6 +16291,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Покупката не завърши. Не ти е начислено нищо.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Цената или офертата се промени, преди да платиш. Не ти е начислено нищо. Прегледай плановете и опитай пак.';
+
+  @override
   String get supporterErrorPurchasePending => 'Покупката ти чака одобрение.';
 
   @override

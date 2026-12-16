@@ -16145,6 +16145,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'خریداری مکمل نہیں ہوئی۔ آپ سے کوئی رقم نہیں لی گئی۔';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'ادائیگی سے پہلے قیمت یا پیشکش بدل گئی۔ آپ سے کوئی رقم نہیں لی گئی۔ پلان دیکھیں اور دوبارہ کوشش کریں۔';
+
+  @override
   String get supporterErrorPurchasePending =>
       'آپ کی خریداری منظوری کے منتظر ہے۔';
 

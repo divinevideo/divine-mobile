@@ -16194,6 +16194,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'لم تكتمل عملية الشراء. لم يُخصم منك أي مبلغ.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'تغيّر السعر أو العرض قبل الدفع. لم يُخصم منك أي مبلغ. يرجى مراجعة الخطط والمحاولة مرّة أخرى.';
+
+  @override
   String get supporterErrorPurchasePending => 'عملية شرائك في انتظار الموافقة.';
 
   @override

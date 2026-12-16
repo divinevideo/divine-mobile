@@ -670,6 +670,51 @@ void main() {
       expect(repo.purchasedTier?.productId, 'divine.supporter.monthly');
     });
 
+    testWidgets('says the price changed and shows the new one', (tester) async {
+      final controller = StreamController<SupporterEntitlement>.broadcast();
+      addTearDown(controller.close);
+      SupporterTier monthlyAt(String price) => SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Monthly Supporter',
+        price: price,
+        billingPeriod: SupporterBillingPeriod.monthly,
+      );
+      final tiers = [monthlyAt(r'$4.99')];
+      final checkout = Completer<SupporterEntitlement>();
+      final repo = _FakeRepository(controller, tiers: tiers)
+        ..purchaseCompleter = checkout;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            _storeBilling(),
+            _signedOut,
+            supporterRepositoryProvider.overrideWithValue(repo),
+          ],
+          child: buildLocalizedWidget(const SupporterScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(r'$4.99'), findsOneWidget);
+
+      await _tapJoin(tester);
+      tiers[0] = monthlyAt(r'$5.99');
+      checkout.completeError(const StoreOfferChangedException());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(l10n.supporterErrorOfferChanged),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.supporterErrorPurchaseFailed),
+        findsNothing,
+      );
+      expect(find.text(r'$5.99'), findsOneWidget);
+      expect(find.text(r'$4.99'), findsNothing);
+    });
+
     testWidgets('renders failure banner for an error state', (tester) async {
       final controller = StreamController<SupporterEntitlement>.broadcast();
       addTearDown(controller.close);

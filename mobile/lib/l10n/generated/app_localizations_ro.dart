@@ -16464,6 +16464,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Cumpărătura nu s-a finalizat. Nu ți s-a perceput nicio sumă.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Prețul sau oferta s-a schimbat înainte să plătești. Nu ți s-a perceput nicio sumă. Verifică planurile și încearcă din nou.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Cumpărătura ta așteaptă aprobare.';
 

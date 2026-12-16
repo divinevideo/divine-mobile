@@ -9,6 +9,7 @@ extension SupporterFailureMessage on SupporterFailure {
   String message(AppLocalizations l10n) => switch (this) {
     SupporterFailure.storeUnavailable => l10n.supporterErrorStoreUnavailable,
     SupporterFailure.purchaseFailed => l10n.supporterErrorPurchaseFailed,
+    SupporterFailure.offerChanged => l10n.supporterErrorOfferChanged,
     SupporterFailure.purchasePending => l10n.supporterErrorPurchasePending,
     SupporterFailure.restoreFailed => l10n.supporterErrorRestoreFailed,
     SupporterFailure.ownershipConflict => l10n.supporterErrorOwnershipConflict,

@@ -16331,6 +16331,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Kauf wurde nicht abgeschlossen. Dir wurde nichts berechnet.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Der Preis oder das Angebot hat sich vor dem Bezahlen geändert. Dir wurde nichts berechnet. Sieh dir die Pläne an und versuch es erneut.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Dein Kauf wartet auf Genehmigung.';
 

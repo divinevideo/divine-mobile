@@ -16171,6 +16171,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Köpet slutfördes inte. Du har inte debiterats.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Priset eller erbjudandet ändrades innan du betalade. Du har inte debiterats. Kolla planerna och försök igen.';
+
+  @override
   String get supporterErrorPurchasePending => 'Ditt köp väntar på godkännande.';
 
   @override

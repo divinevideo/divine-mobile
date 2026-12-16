@@ -21,6 +21,9 @@ enum SupporterStatus {
 enum SupporterFailure {
   storeUnavailable,
   purchaseFailed,
+
+  /// The store's price or offer changed before checkout, so nothing started.
+  offerChanged,
   purchasePending,
   restoreFailed,
   ownershipConflict,

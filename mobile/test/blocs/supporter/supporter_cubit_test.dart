@@ -373,7 +373,11 @@ void main() {
       final repo = _FakeRepository(controller)
         ..purchaseError = const StoreOfferChangedException();
       repo.validator.products = [previous];
-      final cubit = SupporterCubit(repository: repo);
+      final events = <String>[];
+      final cubit = SupporterCubit(
+        repository: repo,
+        trackEvent: events.add,
+      );
       addTearDown(cubit.close);
       await cubit.loadTiers();
       expect(cubit.state.selectedTier, previous);
@@ -383,8 +387,12 @@ void main() {
 
       expect(cubit.state.selectedTier, updated);
       expect(cubit.state.awaitingPurchaseConfirmation, isFalse);
-      expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+      expect(cubit.state.failure, SupporterFailure.offerChanged);
       expect(repo.purchaseCalls, 1);
+      expect(events, [
+        'supporter_subscribe_tapped',
+        'supporter_subscribe_offer_changed',
+      ]);
     });
   });
 

@@ -15399,6 +15399,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supporterErrorPurchaseFailed => '購入が完了しなかったよ。課金はされていないよ。';
 
   @override
+  String get supporterErrorOfferChanged =>
+      '支払いの前に価格か特典が変わったよ。課金はされていないよ。プランを確認して、もう一回試してみて。';
+
+  @override
   String get supporterErrorPurchasePending => '購入は承認待ちだよ。';
 
   @override

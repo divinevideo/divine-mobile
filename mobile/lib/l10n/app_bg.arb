@@ -4445,6 +4445,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "Цената или офертата се промени, преди да платиш. Не ти е начислено нищо. Прегледай плановете и опитай пак.",
   "supporterErrorPurchasePending": "Покупката ти чака одобрение.",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

@@ -16073,6 +16073,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giao dịch mua không hoàn tất. Bạn không bị trừ tiền.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Giá hoặc ưu đãi đã thay đổi trước khi bạn thanh toán. Bạn không bị trừ tiền. Hãy xem lại các gói và thử lại.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Giao dịch mua của bạn đang chờ phê duyệt.';
 

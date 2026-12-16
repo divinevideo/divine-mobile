@@ -16402,6 +16402,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'achat n\'a pas abouti. Tu n\'as pas été débité.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Le prix ou l\'offre a changé avant le paiement. Tu n\'as pas été débité. Vérifie les formules et réessaie.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Ton achat est en attente d\'approbation.';
 

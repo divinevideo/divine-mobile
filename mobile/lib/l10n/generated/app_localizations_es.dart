@@ -16340,6 +16340,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'La compra no se completó. No se te cobró nada.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'El precio o la oferta cambió antes de que pagaras. No se te cobró nada. Revisá los planes e intentá de nuevo.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Tu compra está pendiente de aprobación.';
 

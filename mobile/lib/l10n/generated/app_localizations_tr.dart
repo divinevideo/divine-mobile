@@ -16058,6 +16058,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Satın alma tamamlanamadı. Senden ücret alınmadı.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'Sen ödemeden önce fiyat veya teklif değişti. Senden ücret alınmadı. Planlara göz at ve tekrar dene.';
+
+  @override
   String get supporterErrorPurchasePending => 'Satın alımın onay bekliyor.';
 
   @override

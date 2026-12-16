@@ -16510,6 +16510,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'కొనుగోలు పూర్తి కాలేదు. మీకు ఛార్జీ విధించబడలేదు.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'మీరు చెల్లించే ముందు ధర లేదా ఆఫర్ మారింది. మీకు ఛార్జీ విధించబడలేదు. ప్లాన్‌లను చూసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'మీ కొనుగోలు ఆమోదం పెండింగ్‌లో ఉంది.';
 

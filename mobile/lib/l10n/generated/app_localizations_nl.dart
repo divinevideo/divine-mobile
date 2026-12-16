@@ -16233,6 +16233,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'De aankoop is niet voltooid. Er is niets in rekening gebracht.';
 
   @override
+  String get supporterErrorOfferChanged =>
+      'De prijs of aanbieding is veranderd voordat je betaalde. Er is niets in rekening gebracht. Bekijk de abonnementen en probeer het opnieuw.';
+
+  @override
   String get supporterErrorPurchasePending =>
       'Je aankoop wacht op goedkeuring.';
 
