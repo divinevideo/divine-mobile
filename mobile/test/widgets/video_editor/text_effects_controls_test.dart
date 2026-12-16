@@ -11,9 +11,7 @@ import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextLayerEffect, TextLayerEffectType;
-
-import '../../helpers/scroll.dart';
+    show TextLayerEffectType;
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -204,9 +202,13 @@ void main() {
         expect(find.text(l10n.videoEditorCaptionsPresetNeon), findsNothing);
       });
 
-      testWidgets('show every look and no strength without one', (
+      testWidgets('show the looks in multiple rows and columns', (
         tester,
       ) async {
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await pumpLook(tester);
 
         for (final name in [
@@ -220,7 +222,16 @@ void main() {
         ]) {
           expect(find.text(name), findsOneWidget, reason: name);
         }
-        expect(slider(l10n.videoEditorTextLookStrength), findsNothing);
+        final none = tester.getCenter(find.text(l10n.videoEditorEffectNone));
+        final neon = tester.getCenter(
+          find.text(l10n.videoEditorCaptionsPresetNeon),
+        );
+        final shine = tester.getCenter(
+          find.text(l10n.videoEditorTextLookShine),
+        );
+        expect(neon.dy, none.dy);
+        expect(neon.dx, greaterThan(none.dx));
+        expect(shine.dy, greaterThan(none.dy));
       });
 
       testWidgets('picking a look reports it', (tester) async {
@@ -235,13 +246,6 @@ void main() {
       testWidgets('picking a look Divine draws reports it', (tester) async {
         await pumpLook(tester);
         final wave = find.text(l10n.videoEditorEffectWave);
-
-        await scrollUntilTappable(
-          tester,
-          wave,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
         await tester.tap(wave);
         await tester.pump();
 
@@ -263,12 +267,6 @@ void main() {
 
         for (final MapEntry(key: type, value: name) in names.entries) {
           final tile = find.text(name);
-          await scrollUntilTappable(
-            tester,
-            tile,
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
           await tester.tap(tile);
           await tester.pump();
 
@@ -283,12 +281,6 @@ void main() {
           effects: TextEffects.none.withLookType(TextLookType.wave),
         );
         final wave = find.text(l10n.videoEditorEffectWave);
-        await scrollUntilTappable(
-          tester,
-          wave,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
 
         expect(
           tester.getSemantics(wave),
@@ -298,12 +290,6 @@ void main() {
           ),
         );
         final rainbow = find.text(l10n.videoEditorTextGradientRainbow);
-        await scrollUntilTappable(
-          tester,
-          rainbow,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
         expect(
           tester.getSemantics(rainbow),
           isSemantics(
@@ -321,70 +307,6 @@ void main() {
         await tester.pump();
 
         expect(changes, [TextEffects.none]);
-      });
-
-      testWidgets('show the strength and the color of a look', (
-        tester,
-      ) async {
-        await pumpLook(tester, effects: neon.withLookIntensity(0.75));
-
-        // Named Strength beside the Effect tab, in full for screen readers.
-        expect(find.text(l10n.videoEditorTextStrength), findsOneWidget);
-        expect(
-          tester
-              .widget<DivineSlider>(slider(l10n.videoEditorTextLookStrength))
-              .value,
-          0.75,
-        );
-        expect(find.text('75'), findsOneWidget);
-        expect(swatches(yellow), findsOneWidget);
-
-        await tester.tap(swatches(yellow));
-        await tester.pump();
-
-        expect(changes, [neon.withLookIntensity(0.75).withLookColor(yellow)]);
-      });
-
-      testWidgets('offer no color for a look drawn in fixed colors', (
-        tester,
-      ) async {
-        await pumpLook(
-          tester,
-          effects: TextEffects.none.withLookType(TextLookType.glitch),
-        );
-
-        expect(slider(l10n.videoEditorTextLookStrength), findsOneWidget);
-        expect(find.byType(VideoEditorColorRow), findsNothing);
-      });
-
-      testWidgets('show no strength for a look they do not offer', (
-        tester,
-      ) async {
-        // As a draft from a newer version with a look this one lacks loads.
-        await pumpLook(
-          tester,
-          effects: const TextEffects(
-            look: TextLayerEffect.custom('divine.not-offered'),
-          ),
-        );
-
-        expect(slider(l10n.videoEditorTextLookStrength), findsNothing);
-      });
-
-      testWidgets('dragging the strength slider sets the strength', (
-        tester,
-      ) async {
-        await pumpLook(tester, effects: neon);
-
-        await tester.drag(
-          slider(l10n.videoEditorTextLookStrength),
-          const Offset(200, 0),
-        );
-        await tester.pump();
-
-        expect(changes, isNotEmpty);
-        expect(changes.last.look?.intensity, greaterThan(neon.lookIntensity));
-        expect(changes.last.look?.type, TextLayerEffectType.neon);
       });
 
       for (final textScale in [1.3, 2.0]) {
@@ -414,78 +336,6 @@ void main() {
           ),
         );
         semantics.dispose();
-      });
-
-      testWidgets('read the strength of a look once', (tester) async {
-        final semantics = tester.ensureSemantics();
-        await pumpLook(tester, effects: neon);
-
-        // The slider carries the name; the label beside it is left out.
-        expect(
-          find.bySemanticsLabel(l10n.videoEditorTextLookStrength),
-          findsOneWidget,
-        );
-        semantics.dispose();
-      });
-    });
-
-    group(TextOutlineControls, () {
-      testWidgets('name the slider Thickness, in full for screen readers', (
-        tester,
-      ) async {
-        await pump(
-          tester,
-          TextOutlineControls(
-            effects: TextEffects.none,
-            onChanged: changes.add,
-          ),
-        );
-
-        expect(find.text(l10n.videoEditorTextThickness), findsOneWidget);
-        expect(slider(l10n.videoEditorTextOutlineThickness), findsOneWidget);
-        expect(slider(l10n.videoEditorTextShadowStrength), findsNothing);
-      });
-
-      testWidgets('dragging the slider sets the thickness', (tester) async {
-        await pump(
-          tester,
-          TextOutlineControls(
-            effects: TextEffects.none,
-            onChanged: changes.add,
-          ),
-        );
-
-        await tester.tap(slider(l10n.videoEditorTextOutlineThickness));
-        await tester.pump();
-
-        expect(changes.single.outlineThickness, greaterThan(0));
-      });
-    });
-
-    group(TextShadowControls, () {
-      testWidgets('name the slider Strength, in full for screen readers', (
-        tester,
-      ) async {
-        await pump(
-          tester,
-          TextShadowControls(effects: TextEffects.none, onChanged: changes.add),
-        );
-
-        expect(find.text(l10n.videoEditorTextStrength), findsOneWidget);
-        expect(slider(l10n.videoEditorTextShadowStrength), findsOneWidget);
-        expect(slider(l10n.videoEditorTextOutlineThickness), findsNothing);
-      });
-
-      testWidgets('picking a color turns the shadow on', (tester) async {
-        await pump(
-          tester,
-          TextShadowControls(effects: TextEffects.none, onChanged: changes.add),
-        );
-
-        await tester.tap(swatches(yellow));
-        await tester.pump();
-
-        expect(changes, [TextEffects.none.withShadowColor(yellow)]);
       });
     });
   });

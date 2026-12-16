@@ -145,20 +145,31 @@ class _BottomPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (showFontSelector, showEffectsPanel, showBottomPanel) = context
-        .select(
-          (VideoEditorTextBloc bloc) => (
-            bloc.state.showFontSelector,
-            bloc.state.showEffectsPanel,
-            bloc.state.showsPanel,
-          ),
-        );
+    final (
+      showFontSelector,
+      showEffectsPanel,
+      showBottomPanel,
+      styleTab,
+    ) = context.select(
+      (VideoEditorTextBloc bloc) => (
+        bloc.state.showFontSelector,
+        bloc.state.showEffectsPanel,
+        bloc.state.showsPanel,
+        bloc.state.styleTab,
+      ),
+    );
 
     // A panel shown in place of the keyboard scrolls rather than growing over
     // the text at a large text size. The keyboard spacer keeps its height:
     // the keyboard under it does not shrink.
+    final minTextAreaHeight = showEffectsPanel && styleTab == .look
+        ? max(
+            _minTextAreaHeight,
+            VideoEditorTextOverlayControls.minHeightWithLookControls(context),
+          )
+        : _minTextAreaHeight;
     final maxHeight = showBottomPanel
-        ? max(0.0, screenHeight - _minTextAreaHeight)
+        ? max(0.0, screenHeight - minTextAreaHeight)
         : screenHeight;
 
     return ConstrainedBox(

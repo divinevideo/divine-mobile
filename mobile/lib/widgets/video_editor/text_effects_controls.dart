@@ -1,6 +1,5 @@
-// ABOUTME: Look, outline and shadow controls of a text, a slider and a color
-// ABOUTME: row each: tabs of the text editor's style panel (#11945), and the
-// ABOUTME: outline and shadow of the custom caption style (#9558).
+// ABOUTME: Text effect tiles and color settings, plus outline and shadow
+// ABOUTME: controls shared by the text editor and the custom caption style.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_effects_preview_text.dart';
+import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:openvine/widgets/video_editor/video_editor_slider_row.dart';
@@ -154,11 +154,7 @@ class TextShadowControls extends StatelessWidget {
   }
 }
 
-/// Edits the look of a text: a row of looks — none, neon, glow, ... — each
-/// shown on a sample, and the strength of the one in use with, for a look
-/// that takes one, its color.
-///
-/// Place it without horizontal padding around it, as [TextEffectsControls].
+/// The text effects picker. The enclosing style panel scrolls the grid.
 class TextLookControls extends StatelessWidget {
   /// Creates the look controls for [effects].
   const TextLookControls({
@@ -168,74 +164,115 @@ class TextLookControls extends StatelessWidget {
     super.key,
   });
 
-  /// The sheet margin the slider is inset by, and the rows' tiles line up
-  /// with.
+  /// The margin around the grid.
   final double horizontalPadding;
 
   /// The look shown.
   final TextEffects effects;
 
-  /// Called with the edited effects.
+  /// Called when a tile is picked.
   final ValueChanged<TextEffects> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final look = effects.look;
-    final types = <TextLookType?>[null, ...TextLookType.values];
-    return Column(
-      crossAxisAlignment: .stretch,
-      mainAxisSize: .min,
-      spacing: 16,
-      children: [
-        Semantics(
-          container: true,
-          label: l10n.videoEditorTextLook,
-          child: SizedBox(
-            height: _LookTile.heightOf(context),
-            child: ListView.separated(
-              scrollDirection: .horizontal,
-              padding: .symmetric(horizontal: horizontalPadding),
-              itemCount: types.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final type = types[index];
-                return _LookTile(
-                  // The sample shows each look as it starts out.
-                  look: type?.effect(
-                    color: type.defaultColor,
-                    intensity: TextEffects.defaultAmount,
-                  ),
-                  label: _lookName(context, type),
-                  selected: effects.lookType == type,
-                  onTap: () => onChanged(effects.withLookType(type)),
-                );
-              },
+    const types = <TextLookType?>[null, ...TextLookType.values];
+    final selected = effects.lookType;
+    return Semantics(
+      container: true,
+      label: context.l10n.videoEditorTextLook,
+      child: LayoutBuilder(
+        builder: (context, constraints) => GridView.builder(
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
+          shrinkWrap: true,
+          padding: .symmetric(horizontal: horizontalPadding),
+          gridDelegate: VideoEditorCategoryPickerTile.grid(
+            columns: VideoEditorCategoryPickerTile.columnsFor(
+              constraints.maxWidth - 2 * horizontalPadding,
+            ),
+            rowExtent: VideoEditorCategoryPickerTile.rowExtent(
+              MediaQuery.textScalerOf(context),
             ),
           ),
+          itemCount: types.length,
+          itemBuilder: (context, index) {
+            final type = types[index];
+            return VideoEditorCategoryPickerTile(
+              label: _lookName(context, type),
+              isSelected: selected == type,
+              onTap: () => onChanged(effects.withLookType(type)),
+              preview: ExcludeSemantics(
+                child: ColoredBox(
+                  color: VideoEditorConstants.textEditorBackground,
+                  child: Center(
+                    child: _LookSample(
+                      look: type?.effect(
+                        color: type.defaultColor,
+                        intensity: TextEffects.defaultAmount,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
-        // A look this version does not offer, such as one of a newer
-        // version's in a restored draft, draws nothing here, so the panel
-        // treats it as none.
-        if (look != null && effects.lookType != null)
-          _AmountAndColor(
-            horizontalPadding: horizontalPadding,
-            label: l10n.videoEditorTextStrength,
-            amountLabel: l10n.videoEditorTextLookStrength,
-            colorLabel: l10n.videoEditorTextLookColor,
-            amount: look.intensity,
-            color: effects.lookTakesColor ? look.color : null,
-            onAmountChanged: (value) =>
-                onChanged(effects.withLookIntensity(value)),
-            onColorSelected: (color) => onChanged(effects.withLookColor(color)),
+      ),
+    );
+  }
+}
+
+/// The color setting for the selected text effect.
+class TextLookColorControls extends StatelessWidget {
+  /// Creates the color controls.
+  const TextLookColorControls({
+    required this.color,
+    required this.onChanged,
+    required this.horizontalPadding,
+    super.key,
+  });
+
+  /// The selected effect color.
+  final Color color;
+
+  /// Called when a color is picked.
+  final ValueChanged<Color> onChanged;
+
+  /// The sheet margin to align the color tiles and their label with.
+  final double horizontalPadding;
+
+  Future<void> _pickCustom(BuildContext context) async {
+    final picked = await showFullColorPicker(context, initialColor: color);
+    if (context.mounted && picked != null) onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.videoEditorTextLookColor;
+    final inset = EdgeInsets.symmetric(horizontal: horizontalPadding);
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Padding(
+            padding: inset,
+            child: Text(label),
           ),
+        ),
+        VideoEditorColorRow(
+          padding: inset,
+          selected: color,
+          semanticLabel: label,
+          onSelected: onChanged,
+          onCustom: () => _pickCustom(context),
+        ),
       ],
     );
   }
 }
 
-/// A slider for how much of an effect there is and, when [color] is set, a
-/// color row for its color.
+/// A slider for how much of an effect there is and a row for its color.
 class _AmountAndColor extends StatelessWidget {
   const _AmountAndColor({
     required this.horizontalPadding,
@@ -261,8 +298,7 @@ class _AmountAndColor extends StatelessWidget {
   final String colorLabel;
   final double amount;
 
-  /// The color in use, or `null` for an effect without a color row.
-  final Color? color;
+  final Color color;
   final ValueChanged<double> onAmountChanged;
   final ValueChanged<Color> onColorSelected;
 
@@ -290,14 +326,13 @@ class _AmountAndColor extends StatelessWidget {
             onChanged: onAmountChanged,
           ),
         ),
-        if (color case final color?)
-          VideoEditorColorRow(
-            padding: inset,
-            semanticLabel: colorLabel,
-            selected: color,
-            onSelected: onColorSelected,
-            onCustom: () => _pickCustom(context, color),
-          ),
+        VideoEditorColorRow(
+          padding: inset,
+          semanticLabel: colorLabel,
+          selected: color,
+          onSelected: onColorSelected,
+          onCustom: () => _pickCustom(context, color),
+        ),
       ],
     );
   }
@@ -321,96 +356,6 @@ String _lookName(BuildContext context, TextLookType? type) {
     TextLookType.rainbow => l10n.videoEditorTextGradientRainbow,
     TextLookType.breathe => l10n.videoEditorTextLookBreathe,
   };
-}
-
-/// A look shown on a sample, with its name beneath, outlined in the accent
-/// color when [selected].
-class _LookTile extends StatelessWidget {
-  const _LookTile({
-    required this.look,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  static const double _sampleSize = 56;
-  static const double _width = 64;
-  static const double _gap = 4;
-
-  static TextStyle _labelStyle({Color? color}) =>
-      VineTheme.labelSmallFont(color: color);
-
-  /// The height of the row of tiles: the sample, and the name beneath it at
-  /// the text size the system asks for, so a larger size does not cut the
-  /// name off.
-  static double heightOf(BuildContext context) {
-    final style = _labelStyle();
-    final lineHeight =
-        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
-        (style.height ?? 1);
-    return _sampleSize + _gap + lineHeight.ceilToDouble();
-  }
-
-  final TextLayerEffect? look;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      button: true,
-      selected: selected,
-      onTap: onTap,
-      child: GestureDetector(
-        excludeFromSemantics: true,
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: _width,
-          child: Column(
-            mainAxisSize: .min,
-            spacing: _gap,
-            children: [
-              Container(
-                width: _sampleSize,
-                height: _sampleSize,
-                decoration: BoxDecoration(
-                  // The sample is text over video, so it sits on the text
-                  // editor's own backdrop in either appearance.
-                  color: VideoEditorConstants.textEditorBackground,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: selected
-                        ? context.vineColors.accentPositive
-                        : context.vineColors.outlineMuted,
-                    width: 2,
-                  ),
-                ),
-                // The sample only shows the look; the tile reads its name.
-                child: ExcludeSemantics(
-                  child: Center(child: _LookSample(look: look)),
-                ),
-              ),
-              ExcludeSemantics(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                  style: _labelStyle(
-                    color: selected
-                        ? context.vineColors.primaryText
-                        : context.vineColors.secondaryText,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// "Aa" in white with [look] on it, still: an animated look shows its still

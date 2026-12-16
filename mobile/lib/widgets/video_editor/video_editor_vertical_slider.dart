@@ -85,6 +85,7 @@ class _VideoEditorVerticalSliderState extends State<VideoEditorVerticalSlider> {
               : widget.height;
 
           return Semantics(
+            excludeSemantics: true,
             slider: true,
             label:
                 widget.semanticLabel ??

@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
 import 'package:openvine/widgets/video_editor/text_editor/text_formatting_controls.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_panel_tabs.dart';
@@ -24,17 +23,6 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
   /// Creates the panel.
   const VideoEditorTextEffectsPanel({super.key});
 
-  void _applyEffects(BuildContext context, TextEffects effects) {
-    final editor = VideoTextEditorScope.of(context).editor;
-    editor
-      ..setOutline(width: effects.outlineWidth, color: effects.outlineColor)
-      ..setTextStyle(effects.applyToStyle(editor.selectedTextStyle))
-      ..setEffect(effects.look);
-    context.read<VideoEditorTextBloc>().add(
-      VideoEditorTextEffectsChanged(effects),
-    );
-  }
-
   void _applyFormatting(BuildContext context, TextFormatting formatting) {
     final editor = VideoTextEditorScope.of(context).editor;
     editor
@@ -48,12 +36,13 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (tab, effects, formatting, font) = context.select(
+    final (tab, effects, formatting, font, settingsOpen) = context.select(
       (VideoEditorTextBloc bloc) => (
         bloc.state.styleTab,
         bloc.state.effects,
         bloc.state.formatting,
         bloc.state.selectedFont,
+        bloc.state.isLookSettingsOpen,
       ),
     );
     // No horizontal padding: the rows of tiles scroll out to the screen edge.
@@ -65,26 +54,42 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
         fontLineHeight: _fontLineHeight(font()),
         onChanged: (formatting) => _applyFormatting(context, formatting),
       ),
+      .look when settingsOpen && effects.lookTakesColor =>
+        TextLookColorControls(
+          horizontalPadding: inset,
+          color: effects.look!.color,
+          onChanged: (color) {
+            final current = context.read<VideoEditorTextBloc>().state.effects;
+            VideoTextEditorScope.applyEffects(
+              context,
+              current.withLookColor(color),
+            );
+          },
+        ),
       .look => TextLookControls(
         horizontalPadding: inset,
         effects: effects,
-        onChanged: (effects) => _applyEffects(context, effects),
+        onChanged: (effects) =>
+            VideoTextEditorScope.applyEffects(context, effects),
       ),
       .outline => TextOutlineControls(
         horizontalPadding: inset,
         effects: effects,
-        onChanged: (effects) => _applyEffects(context, effects),
+        onChanged: (effects) =>
+            VideoTextEditorScope.applyEffects(context, effects),
       ),
       .shadow => TextShadowControls(
         horizontalPadding: inset,
         effects: effects,
-        onChanged: (effects) => _applyEffects(context, effects),
+        onChanged: (effects) =>
+            VideoTextEditorScope.applyEffects(context, effects),
       ),
     };
     // The tabs scroll with the controls, as in the color panel: at a large
     // text size they can take most of the panel, and pinned they would leave
     // the controls no room.
     final content = SingleChildScrollView(
+      key: PageStorageKey((tab, settingsOpen)),
       padding: .only(
         top: 16,
         bottom: 24 + MediaQuery.viewPaddingOf(context).bottom,
