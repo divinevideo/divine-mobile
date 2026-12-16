@@ -373,6 +373,7 @@ class _Plans extends StatelessWidget {
               ? null
               : () => context.read<SupporterCubit>().subscribe(
                   selected.productId,
+                  quotedTier: selected,
                 ),
         ),
       ],

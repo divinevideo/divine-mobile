@@ -88,7 +88,8 @@ abstract class EntitlementValidator {
 
   /// Begin a purchase for [productId]. Resolves when the store returns a
   /// terminal result. A successful result is still inactive until the
-  /// canonical Worker verifies the emitted proof.
+  /// canonical Worker verifies the emitted proof. Pass [quotedTier] to
+  /// match a displayed Play offer to fresh store details.
   ///
   /// Throws StoreUnavailableException, PurchaseFailedException, or
   /// PurchasePendingException. PurchasePendingException means the store
@@ -96,6 +97,7 @@ abstract class EntitlementValidator {
   /// another one.
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   });

@@ -177,7 +177,7 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(state.copyWith(selectedProductId: productId));
 
   /// Begin a purchase for [productId].
-  Future<void> subscribe(String productId) async {
+  Future<void> subscribe(String productId, {SupporterTier? quotedTier}) async {
     if (state.isBusy) return;
     _foregroundOperationRevision++;
     _emit(
@@ -189,7 +189,10 @@ class SupporterCubit extends Cubit<SupporterState> {
     );
     _recordEvent('supporter_subscribe_tapped');
     try {
-      final entitlement = await _repository.purchase(productId);
+      final entitlement = await _repository.purchase(
+        productId,
+        quotedTier: quotedTier,
+      );
       if (isClosed) return;
       if (entitlement.isSupporter) {
         _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);

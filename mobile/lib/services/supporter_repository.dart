@@ -148,7 +148,10 @@ class SupporterRepository {
 
   /// Starts a purchase with the current full pubkey captured in the attempt.
   /// The store result is proof only; it cannot activate support.
-  Future<SupporterEntitlement> purchase(String productId) async {
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) async {
     if (!hasServerClient) {
       Log.warning(
         'Supporter purchase blocked because verification is unavailable for '
@@ -184,6 +187,7 @@ class SupporterRepository {
     try {
       return await _validator.purchase(
         productId,
+        quotedTier: quotedTier,
         capturedPubkey: _pubkey,
         attemptId: 'supporter-${DateTime.now().microsecondsSinceEpoch}',
       );

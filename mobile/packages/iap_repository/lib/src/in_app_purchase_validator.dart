@@ -219,8 +219,8 @@ class InAppPurchaseValidator implements EntitlementValidator {
     if (_productIds.isEmpty) return const <SupporterTier>[];
     final response = await _store.queryProductDetails(_productIds);
     final displayOrder = _productIds.toList();
-    // Play can return several offers for the same product. Checkout buys the
-    // first one, so expose only that offer as a selectable plan.
+    // Play can return several offers for the same product. Expose a single
+    // tier per product and retain its offer identity for checkout.
     final seenProductIds = <String>{};
     return response.productDetails
         .where((product) => seenProductIds.add(product.id))
@@ -260,6 +260,9 @@ class InAppPurchaseValidator implements EntitlementValidator {
       currencyCode: renewal?.priceCurrencyCode ?? product.currencyCode,
       description: product.description,
       billingPeriod: supporterProducts[product.id],
+      playOffer: offer == null
+          ? null
+          : (basePlanId: offer.basePlanId, offerId: offer.offerId),
     );
   }
 
@@ -273,6 +276,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async {
@@ -291,9 +295,28 @@ class InAppPurchaseValidator implements EntitlementValidator {
     final bool initiated;
     try {
       final productDetails = await _store.queryProductDetails({productId});
-      final product = productDetails.productDetails.isEmpty
-          ? null
-          : productDetails.productDetails.first;
+      final products = productDetails.productDetails;
+      final quote = quotedTier;
+      final ProductDetails? product;
+      if (quote != null && quote.playOffer != null) {
+        product = products.where((candidate) {
+          final tier = _tierFromProduct(candidate);
+          return tier.productId == quote.productId &&
+              tier.playOffer == quote.playOffer &&
+              tier.currencyCode == quote.currencyCode &&
+              tier.amount == quote.amount &&
+              tier.price == quote.price;
+        }).firstOrNull;
+        if (product == null) {
+          _pendingPurchases.remove(productId);
+          throw const PurchaseFailedException(
+            'not_started',
+            'The selected store offer is unavailable.',
+          );
+        }
+      } else {
+        product = products.firstOrNull;
+      }
 
       initiated = await _store.buyNonConsumable(
         purchaseParam: PurchaseParam(

@@ -47,6 +47,7 @@ class _FakeValidator implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async {

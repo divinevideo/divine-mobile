@@ -76,12 +76,17 @@ class _FakeRepository extends Fake implements SupporterRepository {
       _settledController.stream;
 
   @override
-  Future<SupporterEntitlement> purchase(String productId) {
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) {
     purchasedProductIds.add(productId);
+    purchasedTier = quotedTier;
     return purchaseCompleter?.future ?? validator.purchase(productId);
   }
 
   final purchasedProductIds = <String>[];
+  SupporterTier? purchasedTier;
 
   @override
   Future<SupporterEntitlement> restorePurchases() =>
@@ -108,6 +113,7 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async => SupporterEntitlement.inactive;
@@ -661,6 +667,7 @@ void main() {
       await _tapJoin(tester);
       await tester.pump();
       expect(repo.purchasedProductIds, ['divine.supporter.monthly']);
+      expect(repo.purchasedTier?.productId, 'divine.supporter.monthly');
     });
 
     testWidgets('renders failure banner for an error state', (tester) async {

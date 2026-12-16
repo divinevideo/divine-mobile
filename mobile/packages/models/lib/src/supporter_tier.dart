@@ -12,6 +12,9 @@ enum SupporterBillingPeriod {
   annual,
 }
 
+/// The stable identifiers of a Play subscription offer.
+typedef SupporterPlayOffer = ({String basePlanId, String? offerId});
+
 /// A purchasable supporter tier, backed by a StoreKit / Play Billing product.
 ///
 /// The [productId] is the platform-specific SKU configured in App Store
@@ -27,6 +30,7 @@ class SupporterTier {
     this.currencyCode,
     this.description,
     this.billingPeriod,
+    this.playOffer,
   });
 
   /// Platform-specific product identifier (SKU) from the store console.
@@ -55,6 +59,9 @@ class SupporterTier {
   /// product is never shown with a period it does not have.
   final SupporterBillingPeriod? billingPeriod;
 
+  /// The exact Play offer represented by this tier, when applicable.
+  final SupporterPlayOffer? playOffer;
+
   Map<String, dynamic> toJson() => {
     'productId': productId,
     'title': title,
@@ -76,7 +83,8 @@ class SupporterTier {
           amount == other.amount &&
           currencyCode == other.currencyCode &&
           description == other.description &&
-          billingPeriod == other.billingPeriod;
+          billingPeriod == other.billingPeriod &&
+          playOffer == other.playOffer;
 
   @override
   int get hashCode => Object.hash(
@@ -87,6 +95,7 @@ class SupporterTier {
     currencyCode,
     description,
     billingPeriod,
+    playOffer,
   );
 
   @override

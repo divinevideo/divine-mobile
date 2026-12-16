@@ -291,6 +291,104 @@ void main() {
     });
 
     group('purchase', () {
+      List<GooglePlayProductDetails> playOffers(
+        List<(String, String, int)> offers,
+      ) => GooglePlayProductDetails.fromProductDetails(
+        ProductDetailsWrapper(
+          description: 'Keep Divine running',
+          name: 'Divine Supporter',
+          productId: 'divine.supporter.monthly',
+          productType: ProductType.subs,
+          title: 'Divine Supporter',
+          subscriptionOfferDetails: [
+            for (final (id, token, price) in offers)
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: id,
+                offerTags: const [],
+                offerIdToken: token,
+                pricingPhases: [
+                  PricingPhaseWrapper(
+                    billingCycleCount: 0,
+                    billingPeriod: 'P1M',
+                    formattedPrice: 'USD ${price / 1000000}',
+                    priceAmountMicros: price,
+                    priceCurrencyCode: 'USD',
+                    recurrenceMode: RecurrenceMode.infiniteRecurring,
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+
+      setUp(() {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(
+          () => store.purchaseStream,
+        ).thenAnswer((_) => const Stream<List<PurchaseDetails>>.empty());
+      });
+
+      test(
+        'uses the fresh token for the quoted offer after reordering',
+        () async {
+          var offers = playOffers([
+            ('monthly', 'old', 4990000),
+            ('alternative', 'different', 6990000),
+          ]);
+          when(() => store.queryProductDetails(any())).thenAnswer(
+            (_) async =>
+                ProductDetailsResponse(productDetails: offers, notFoundIDs: []),
+          );
+          when(
+            () => store.buyNonConsumable(
+              purchaseParam: any(named: 'purchaseParam'),
+            ),
+          ).thenAnswer((_) async => false);
+
+          final quote = (await validator.fetchProducts()).single;
+          offers = playOffers([
+            ('alternative', 'different', 6990000),
+            ('monthly', 'fresh', 4990000),
+          ]);
+
+          await expectLater(
+            validator.purchase(quote.productId, quotedTier: quote),
+            throwsA(isA<PurchaseFailedException>()),
+          );
+
+          final param =
+              verify(
+                    () => store.buyNonConsumable(
+                      purchaseParam: captureAny(named: 'purchaseParam'),
+                    ),
+                  ).captured.single
+                  as PurchaseParam;
+          final selected = param.productDetails as GooglePlayProductDetails;
+          expect(selected.offerToken, 'fresh');
+        },
+      );
+
+      test('does not open checkout if the quoted pricing changed', () async {
+        var offers = playOffers([('monthly', 'old', 4990000)]);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async =>
+              ProductDetailsResponse(productDetails: offers, notFoundIDs: []),
+        );
+
+        final quote = (await validator.fetchProducts()).single;
+        offers = playOffers([('monthly', 'fresh', 5990000)]);
+
+        await expectLater(
+          validator.purchase(quote.productId, quotedTier: quote),
+          throwsA(isA<PurchaseFailedException>()),
+        );
+        verifyNever(
+          () => store.buyNonConsumable(
+            purchaseParam: any(named: 'purchaseParam'),
+          ),
+        );
+      });
+
       void stubStoreRefusesPurchase(PlatformException refusal) {
         when(store.isAvailable).thenAnswer((_) async => true);
         when(() => store.queryProductDetails(any())).thenAnswer(

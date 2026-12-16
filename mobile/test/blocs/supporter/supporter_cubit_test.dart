@@ -69,7 +69,10 @@ class _FakeRepository extends Fake implements SupporterRepository {
   }
 
   @override
-  Future<SupporterEntitlement> purchase(String productId) async {
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) async {
     purchaseCalls++;
     if (purchaseError != null) throw purchaseError!;
     return purchaseCompleter?.future ?? validator.purchase(productId);
@@ -105,6 +108,7 @@ class _FakeValidator extends Fake implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async {
