@@ -66,6 +66,9 @@ class DivineListItem extends StatelessWidget {
   /// Height of the title's line, which the leading widget is centred on.
   static const titleLineHeight = 24.0;
 
+  /// Opacity of a row that is not [enabled].
+  static const disabledOpacity = 0.5;
+
   /// Primary label for the row.
   final String title;
 
@@ -87,9 +90,6 @@ class DivineListItem extends StatelessWidget {
   /// Whether the row can be used. A disabled row is dimmed, ignores taps and
   /// is announced as unavailable.
   final bool enabled;
-
-  /// Opacity of a row that is not [enabled].
-  static const disabledOpacity = 0.5;
 
   /// Whether to draw the divider under the row. Turn it off when the row is
   /// the head of a larger block that draws its own divider at its foot.
