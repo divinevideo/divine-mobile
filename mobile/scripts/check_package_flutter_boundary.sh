@@ -106,9 +106,9 @@ _kind_rank() {
 
 _ships_own_plugin() {
   [[ -f "$1" ]] && awk '
-    /^flutter:[[:space:]]*$/ { flutter = 1; next }
+    /^flutter:[[:space:]]*(#.*)?$/ { flutter = 1; next }
     /^[^[:space:]#]/ { flutter = 0 }
-    flutter && /^  plugin:[[:space:]]*$/ { found = 1 }
+    flutter && /^  plugin:[[:space:]]*(#.*)?$/ { found = 1 }
     END { exit(found ? 0 : 1) }
   ' "$1"
 }

@@ -42,8 +42,8 @@ void main() {
     ];
 
     const pluginBlock = '''
-flutter:
-  plugin:
+flutter: # Flutter package metadata
+  plugin: # Native registration
     platforms:
       ios:
         pluginClass: FixturePlugin
