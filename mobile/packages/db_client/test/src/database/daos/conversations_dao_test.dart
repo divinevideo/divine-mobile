@@ -2146,6 +2146,60 @@ void main() {
         expect(conv.lastMessageSenderPubkey, isNull);
       });
 
+      test("moves the preview off the sender's own pending retraction while "
+          'a legacy unowned copy of it is still live', () async {
+        await dao.upsertConversation(
+          id: 'conv_1',
+          participantPubkeys: '["$userA","$userB"]',
+          isGroup: false,
+          createdAt: 1700000000,
+          lastMessageContent: 'sent to the wrong room',
+          lastMessageTimestamp: 1700000002,
+          lastMessageSenderPubkey: userA,
+          ownerPubkey: userA,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'msg_kept',
+          conversationId: 'conv_1',
+          senderPubkey: userB,
+          content: 'see you there',
+          createdAt: 1700000001,
+          giftWrapId: 'gw_kept',
+          ownerPubkey: userA,
+        );
+        for (final owner in [userA, '']) {
+          await database.directMessagesDao.insertMessage(
+            id: 'msg_retracted',
+            conversationId: 'conv_1',
+            senderPubkey: userA,
+            content: 'sent to the wrong room',
+            createdAt: 1700000002,
+            giftWrapId: 'gw_retracted',
+            ownerPubkey: owner,
+          );
+        }
+        await database.directMessagesDao.markMessageDeletionPending(
+          'msg_retracted',
+          deletionRumorJson: '{"kind":5}',
+          ownerPubkey: userA,
+        );
+        final legacy = await database.directMessagesDao.getMessageById(
+          'msg_retracted',
+          ownerPubkey: '',
+        );
+        expect(legacy?.isDeleted, isFalse);
+
+        final updated = await dao.backfillLatestMessagePreviews(
+          ownerPubkey: userA,
+        );
+
+        expect(updated, equals(1));
+        final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
+        expect(conv!.lastMessageContent, equals('see you there'));
+        expect(conv.lastMessageTimestamp, equals(1700000001));
+        expect(conv.lastMessageSenderPubkey, equals(userB));
+      });
+
       test("keeps the preview on the sender's own retraction whose retries "
           'ran out, which the thread shows again (#9772)', () async {
         await dao.upsertConversation(
