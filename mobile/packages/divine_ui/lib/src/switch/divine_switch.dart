@@ -108,12 +108,6 @@ class DivineSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final isEnabled = onChanged != null;
-    // The disabled look is an opacity pass over stable text styles rather than
-    // a second set of colours. Recolouring the subtitle when `onChanged` flips
-    // (a row gated on an async provider does exactly that on its first frame)
-    // hands `_RenderListTile` a fresh TextPainter mid-frame, and a subtitle
-    // long enough to wrap then paints at a size it was not laid out with —
-    // Flutter asserts `debugSize == size`. Opacity never touches metrics.
     if (DivineListStyle.layoutOf(context) == .spacious) {
       return MergeSemantics(
         child: DivineListItem(
@@ -135,6 +129,12 @@ class DivineSwitchTile extends StatelessWidget {
         ),
       );
     }
+    // The disabled look is an opacity pass over stable text styles rather than
+    // a second set of colours. Recolouring the subtitle when `onChanged` flips
+    // (a row gated on an async provider does exactly that on its first frame)
+    // hands `_RenderListTile` a fresh TextPainter mid-frame, and a subtitle
+    // long enough to wrap then paints at a size it was not laid out with —
+    // Flutter asserts `debugSize == size`. Opacity never touches metrics.
     return Opacity(
       opacity: isEnabled ? 1.0 : disabledOpacity,
       child: MergeSemantics(

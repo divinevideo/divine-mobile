@@ -40,9 +40,6 @@ class DivineCheckboxTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final isEnabled = onChanged != null;
-    // Disabled is an opacity pass over stable text styles rather than a second
-    // set of colours — see DivineSwitchTile for why recolouring across an
-    // enabled flip breaks ListTile's subtitle layout.
     final checkbox = DivineSpriteCheckbox(
       state: value
           ? DivineCheckboxState.selected
@@ -62,6 +59,9 @@ class DivineCheckboxTile extends StatelessWidget {
         ),
       );
     }
+    // Disabled is an opacity pass over stable text styles rather than a second
+    // set of colours — see DivineSwitchTile for why recolouring across an
+    // enabled flip breaks ListTile's subtitle layout.
     return Opacity(
       opacity: isEnabled ? 1.0 : disabledOpacity,
       child: MergeSemantics(

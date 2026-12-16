@@ -14,8 +14,8 @@ enum DivineListLayout {
   spacious,
 }
 
-/// Sets the [DivineListLayout] for the `DivineListTile`s, `DivineSwitchTile`s,
-/// `DivineSelectableRow`s and `DivineSectionHeader`s below it.
+/// Sets the [DivineListLayout] for the Divine list rows below it, such as
+/// `DivineListTile` and `DivineSectionHeader`.
 class DivineListStyle extends InheritedWidget {
   /// Applies [layout] to the Divine list rows in [child].
   const DivineListStyle({

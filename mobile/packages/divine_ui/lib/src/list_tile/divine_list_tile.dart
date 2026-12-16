@@ -198,7 +198,9 @@ class DivineSectionHeader extends StatelessWidget {
   /// render; the spacious one shows it as written.
   final String title;
 
-  /// Overrides [defaultPadding].
+  /// Overrides [defaultPadding] in the compact layout. The spacious layout
+  /// keeps only its horizontal part and takes the vertical spacing from
+  /// [spaciousPadding].
   ///
   /// A list that already pads its own horizontal edges passes a padding with
   /// no horizontal component, so the inset is not applied twice.
