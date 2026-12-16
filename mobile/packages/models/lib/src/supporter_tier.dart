@@ -31,7 +31,10 @@ class SupporterTier {
     this.description,
     this.billingPeriod,
     this.playOffer,
-  });
+  }) : assert(
+         amount == null || currencyCode != null,
+         'A numeric price needs its currency',
+       );
 
   /// Platform-specific product identifier (SKU) from the store console.
   final String productId;
@@ -43,6 +46,7 @@ class SupporterTier {
   final String price;
 
   /// The same price as a number in [currencyCode], when the store gives one.
+  /// Requires [currencyCode].
   ///
   /// Only for comparing plans: show [price], which the store formats.
   final double? amount;

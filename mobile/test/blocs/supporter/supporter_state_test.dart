@@ -86,7 +86,7 @@ void main() {
           (annual(), monthly(amount: null)),
           (annual(), monthly(amount: 0)),
           (annual(currency: 'EUR'), monthly()),
-          (annual(currency: null), monthly(currency: null)),
+          (annual(currency: ''), monthly(currency: '')),
           // A free first year is an offer, not the plan's price.
           (annual(amount: 0), monthly()),
         ]) {

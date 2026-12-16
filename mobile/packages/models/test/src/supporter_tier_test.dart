@@ -13,6 +13,19 @@ void main() {
       billingPeriod: SupporterBillingPeriod.annual,
     );
 
+    test('refuses a numeric price without its currency', () {
+      SupporterTier priced(String? currencyCode) => SupporterTier(
+        productId: 'divine.supporter.annual',
+        title: 'Annual Supporter',
+        price: r'$69.99',
+        amount: 69.99,
+        currencyCode: currencyCode,
+      );
+
+      expect(() => priced(null), throwsA(isA<AssertionError>()));
+      expect(priced('USD').currencyCode, 'USD');
+    });
+
     group('toJson', () {
       test('names the billing period when it is known', () {
         expect(annual.toJson()['billingPeriod'], equals('annual'));
@@ -24,6 +37,7 @@ void main() {
           title: 'Annual Supporter',
           price: r'$69.99',
           amount: 69.99,
+          currencyCode: 'USD',
         );
         expect(priced.toJson()['amount'], equals(69.99));
         expect(annual.toJson(), isNot(contains('amount')));
