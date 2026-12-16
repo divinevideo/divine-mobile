@@ -282,63 +282,66 @@ class _Segment<T> extends StatelessWidget {
       label: segment.semanticLabel ?? segment.label,
       onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: verticalReach),
-          child: AnimatedContainer(
-            duration: reduceMotion
-                ? Duration.zero
-                : DivineSegmentedControl.animationDuration,
-            constraints: BoxConstraints(minHeight: pillHeight),
-            padding: EdgeInsets.symmetric(
-              // The outline takes one pixel of each side.
-              horizontal: icon != null && !isExpanded
-                  ? _iconPadding - 1
-                  : isExpanded
-                  ? 8
-                  : 12,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: selectedFill,
-              border: Border.all(color: selectedOutline),
-              borderRadius: BorderRadius.circular(radius),
-            ),
-            // Only as tall as the label, and for a small control only as
-            // wide, wherever the control is placed.
-            child: Center(
-              widthFactor: isExpanded ? null : 1,
-              heightFactor: 1,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Kept in the layout so a control that hugs its labels does
-                  // not change width while it saves.
-                  Visibility.maintain(
-                    visible: !isLoading,
-                    child: icon != null
-                        ? DivineIcon(
-                            icon: icon,
-                            size: _iconSize,
-                            color: foreground,
-                          )
-                        : _SegmentLabel(
-                            segment.label,
-                            style: labelStyle(foreground),
-                            shrinkToFit: isFilled && isExpanded,
-                          ),
-                  ),
-                  if (isLoading)
-                    SizedBox.square(
-                      dimension: _spinnerSize,
-                      child: DivineCircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(foreground),
-                      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: verticalReach),
+            child: AnimatedContainer(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : DivineSegmentedControl.animationDuration,
+              constraints: BoxConstraints(minHeight: pillHeight),
+              padding: EdgeInsets.symmetric(
+                // The outline takes one pixel of each side.
+                horizontal: icon != null && !isExpanded
+                    ? _iconPadding - 1
+                    : isExpanded
+                    ? 8
+                    : 12,
+                vertical: 4,
+              ),
+              decoration: BoxDecoration(
+                color: selectedFill,
+                border: Border.all(color: selectedOutline),
+                borderRadius: BorderRadius.circular(radius),
+              ),
+              // Only as tall as the label, and for a small control only as
+              // wide, wherever the control is placed.
+              child: Center(
+                widthFactor: isExpanded ? null : 1,
+                heightFactor: 1,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Kept in the layout so a control that hugs its labels does
+                    // not change width while it saves.
+                    Visibility.maintain(
+                      visible: !isLoading,
+                      child: icon != null
+                          ? DivineIcon(
+                              icon: icon,
+                              size: _iconSize,
+                              color: foreground,
+                            )
+                          : _SegmentLabel(
+                              segment.label,
+                              style: labelStyle(foreground),
+                              shrinkToFit: isFilled && isExpanded,
+                            ),
                     ),
-                ],
+                    if (isLoading)
+                      SizedBox.square(
+                        dimension: _spinnerSize,
+                        child: DivineCircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(foreground),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

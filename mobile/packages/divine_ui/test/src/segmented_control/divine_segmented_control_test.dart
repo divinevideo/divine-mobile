@@ -1,5 +1,6 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -344,6 +345,25 @@ void main() {
 
         expect(fillBehind(tester, find.text('1×')), VineTheme.vineGreen);
         expect(fillBehind(tester, find.text('0.5×')), VineTheme.transparent);
+      });
+
+      testWidgets('changes the selected segment using a hardware keyboard', (
+        tester,
+      ) async {
+        int? picked;
+        await tester.pumpWidget(
+          buildFilled(onChanged: (value) => picked = value),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(picked, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        expect(picked, 4);
       });
 
       testWidgets('icon segments keep their label for screen readers', (
