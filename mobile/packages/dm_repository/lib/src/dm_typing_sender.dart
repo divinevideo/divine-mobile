@@ -50,7 +50,9 @@ enum DmTypingSendOutcome {
   /// is not advertised or could not be read.
   ///
   /// Remembered for [dmTypingSendInterval]; a message sent to the person
-  /// clears it.
+  /// clears that, but not the inbox lookup behind it, which is kept for
+  /// [dmTypingInboxMemory], or [dmTypingSendInterval] when it could not be
+  /// read, so the same answer can come back until the lookup expires.
   noQualifyingRelay,
 
   /// The newest message to the person that this device sent and their relay

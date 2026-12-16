@@ -387,7 +387,10 @@ their own part of one split-screen video
   seconds without checking again, until a message to the person goes out; the
   account's own switch, sharing and restriction, and whether the app is in the
   foreground, are read every time and a refusal on those grounds is never
-  repeated, even when the chat's own rule says no as well
+  repeated, even when the chat's own rule says no as well. A message clears
+  the repeated answer but not the person's inbox lookup, which is kept for 10
+  minutes (30 seconds when it could not be read), so "none of their relays
+  qualifies" can come back until that lookup expires
 - A typing signal is Armada's format: a rumor of kind `23311` with empty
   content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
   `21059` ephemeral gift wrap. A relay is not expected to store an ephemeral
