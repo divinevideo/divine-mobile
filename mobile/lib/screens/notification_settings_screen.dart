@@ -476,14 +476,14 @@ class _ActionCard extends StatelessWidget {
             child: DivineCircularProgressIndicator(
               strokeWidth: 2,
               semanticsLabel: context.l10n.commonLoading,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                VineTheme.primary,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                context.vineColors.accentBrand,
               ),
             ),
           )
-        : const DivineIcon(
+        : DivineIcon(
             icon: DivineIconName.caretRight,
-            color: VineTheme.primary,
+            color: context.vineColors.accentBrand,
           ),
     enabled: onTap != null,
     onTap: onTap,

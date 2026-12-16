@@ -79,9 +79,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                       Icons.cloud_upload,
                       color: context.vineColors.onSurfaceVariant,
                     ),
-                    trailing: const DivineIcon(
+                    trailing: DivineIcon(
                       icon: DivineIconName.caretRight,
-                      color: VineTheme.primary,
+                      color: context.vineColors.accentBrand,
                     ),
                     onTap: () => context.push(BlueskySettingsScreen.path),
                   ),
@@ -95,9 +95,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                       icon: DivineIconName.shareNetwork,
                       color: context.vineColors.onSurfaceVariant,
                     ),
-                    trailing: const DivineIcon(
+                    trailing: DivineIcon(
                       icon: DivineIconName.caretRight,
-                      color: VineTheme.primary,
+                      color: context.vineColors.accentBrand,
                     ),
                     onTap: () => context.push(CrosspostingSettingsScreen.path),
                   ),
@@ -121,9 +121,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     icon: DivineIconName.sun,
                     color: context.vineColors.onSurfaceVariant,
                   ),
-                  trailing: const DivineIcon(
+                  trailing: DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: VineTheme.primary,
+                    color: context.vineColors.accentBrand,
                   ),
                   onTap: () => context.push(AppearanceSettingsScreen.path),
                 ),
@@ -135,9 +135,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     icon: DivineIconName.stackSimple,
                     color: context.vineColors.onSurfaceVariant,
                   ),
-                  trailing: const DivineIcon(
+                  trailing: DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: VineTheme.primary,
+                    color: context.vineColors.accentBrand,
                   ),
                   onTap: () => context.push(StorageManagementPage.path),
                 ),
@@ -154,9 +154,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                       icon: DivineIconName.envelope,
                       color: context.vineColors.onSurfaceVariant,
                     ),
-                    trailing: const DivineIcon(
+                    trailing: DivineIcon(
                       icon: DivineIconName.caretRight,
-                      color: VineTheme.primary,
+                      color: context.vineColors.accentBrand,
                     ),
                     onTap: () => context.push(ChangeEmailScreen.path),
                   ),
@@ -171,9 +171,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                       icon: DivineIconName.lockSimple,
                       color: context.vineColors.onSurfaceVariant,
                     ),
-                    trailing: const DivineIcon(
+                    trailing: DivineIcon(
                       icon: DivineIconName.caretRight,
-                      color: VineTheme.primary,
+                      color: context.vineColors.accentBrand,
                     ),
                     onTap: () => context.push(ChangePasswordScreen.path),
                   ),
@@ -185,9 +185,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     icon: DivineIconName.sealCheck,
                     color: context.vineColors.onSurfaceVariant,
                   ),
-                  trailing: const DivineIcon(
+                  trailing: DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: VineTheme.primary,
+                    color: context.vineColors.accentBrand,
                   ),
                   onTap: () => const VerifyRouteData().push<void>(context),
                 ),
@@ -396,9 +396,9 @@ class AppLanguageSetting extends StatelessWidget {
             icon: DivineIconName.globe,
             color: context.vineColors.onSurfaceVariant,
           ),
-          trailing: const DivineIcon(
+          trailing: DivineIcon(
             icon: DivineIconName.caretRight,
-            color: VineTheme.primary,
+            color: context.vineColors.accentBrand,
           ),
           onTap: () => context.push(AppLanguageScreen.path),
         );

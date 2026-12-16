@@ -54,9 +54,9 @@ class _AccountContentLabelsTileView extends StatelessWidget {
               icon: DivineIconName.warning,
               color: context.vineColors.onSurfaceVariant,
             ),
-            trailing: const DivineIcon(
+            trailing: DivineIcon(
               icon: DivineIconName.caretRight,
-              color: VineTheme.primary,
+              color: context.vineColors.accentBrand,
             ),
             onTap: () => _selectLabels(context, state.labels),
           ),

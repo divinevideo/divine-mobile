@@ -35,7 +35,7 @@ class DivineListTile extends StatelessWidget {
     this.titleColor,
     this.trailingIcon = DivineIconName.caretRight,
     this.trailingIconSize = 24,
-    this.trailingColor = VineTheme.primary,
+    this.trailingColor,
     this.semanticIdentifier,
     super.key,
   }) : assert(
@@ -81,7 +81,10 @@ class DivineListTile extends StatelessWidget {
   final double trailingIconSize;
 
   /// Overrides the trailing icon color.
-  final Color trailingColor;
+  ///
+  /// Defaults to [VineThemeColors.accentBrand] in the spacious layout, which
+  /// sits on an adaptive app surface, and to [VineTheme.primary] otherwise.
+  final Color? trailingColor;
 
   /// Called when the row is tapped. A null callback disables the row.
   final VoidCallback? onTap;
@@ -97,14 +100,17 @@ class DivineListTile extends StatelessWidget {
                 icon: icon!,
                 color: iconColor ?? colors.onSurfaceVariant,
               ));
+    final spacious = DivineListStyle.layoutOf(context) == .spacious;
     final trailingWidget = trailingIcon == null
         ? null
         : DivineIcon(
             icon: trailingIcon!,
-            color: trailingColor,
+            color:
+                trailingColor ??
+                (spacious ? colors.accentBrand : VineTheme.primary),
             size: trailingIconSize,
           );
-    final tile = DivineListStyle.layoutOf(context) == .spacious
+    final tile = spacious
         ? DivineListItem(
             title: title,
             subtitle: subtitle,

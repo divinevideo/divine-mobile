@@ -79,9 +79,9 @@ class _ContentFiltersTile extends StatelessWidget {
         icon: DivineIconName.funnelSimple,
         color: context.vineColors.onSurfaceVariant,
       ),
-      trailing: const DivineIcon(
+      trailing: DivineIcon(
         icon: DivineIconName.caretRight,
-        color: VineTheme.primary,
+        color: context.vineColors.accentBrand,
       ),
       onTap: () => context.push(ContentFiltersScreen.path),
     );
@@ -137,9 +137,9 @@ class _ContentLanguageSettingTile extends StatelessWidget {
           icon: DivineIconName.globe,
           color: context.vineColors.onSurfaceVariant,
         ),
-        trailing: const DivineIcon(
+        trailing: DivineIcon(
           icon: DivineIconName.caretRight,
-          color: VineTheme.primary,
+          color: context.vineColors.accentBrand,
         ),
         onTap: () => _showLanguagePicker(context),
       ),
@@ -378,9 +378,9 @@ class _SubtitleTargetLanguageTile extends StatelessWidget {
         icon: DivineIconName.closedCaptioning,
         color: context.vineColors.onSurfaceVariant,
       ),
-      trailing: const DivineIcon(
+      trailing: DivineIcon(
         icon: DivineIconName.caretRight,
-        color: VineTheme.primary,
+        color: context.vineColors.accentBrand,
       ),
       enabled: state.status == SubtitleLanguageSettingStatus.ready,
       onTap: () => _showPicker(context),
@@ -424,9 +424,9 @@ class _SubtitleKeepOriginalTile extends StatelessWidget {
         icon: DivineIconName.globe,
         color: context.vineColors.onSurfaceVariant,
       ),
-      trailing: const DivineIcon(
+      trailing: DivineIcon(
         icon: DivineIconName.caretRight,
-        color: VineTheme.primary,
+        color: context.vineColors.accentBrand,
       ),
       enabled: state.status == SubtitleLanguageSettingStatus.ready,
       onTap: () => _showPicker(context),

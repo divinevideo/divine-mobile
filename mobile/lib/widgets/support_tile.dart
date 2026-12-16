@@ -46,7 +46,7 @@ class SupportTile extends StatelessWidget {
             trailing ??
             DivineIcon(
               icon: DivineIconName.caretRight,
-              color: destructiveColor ?? VineTheme.primary,
+              color: destructiveColor ?? colors.accentBrand,
             ),
         onTap: onTap,
       );

@@ -147,6 +147,62 @@ void main() {
       expect(trailing.size, 20);
     });
 
+    group('trailing colour', () {
+      Widget buildTile({
+        required DivineListLayout layout,
+        Color? trailingColor,
+      }) {
+        return MaterialApp(
+          theme: VineTheme.lightTheme,
+          home: Scaffold(
+            body: DivineListStyle(
+              layout: layout,
+              child: DivineListTile(
+                title: 'Notifications',
+                trailingColor: trailingColor,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      Color? caretColor(WidgetTester tester) => tester
+          .widget<DivineIcon>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIcon &&
+                  widget.icon == DivineIconName.caretRight,
+            ),
+          )
+          .color;
+
+      testWidgets('follows the theme in the spacious layout', (tester) async {
+        await tester.pumpWidget(buildTile(layout: DivineListLayout.spacious));
+
+        expect(caretColor(tester), VineTheme.lightColors.accentBrand);
+      });
+
+      testWidgets('keeps the brand green in the compact layout', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTile(layout: DivineListLayout.compact));
+
+        expect(caretColor(tester), VineTheme.primary);
+      });
+
+      testWidgets('takes an explicit colour in either layout', (tester) async {
+        await tester.pumpWidget(
+          buildTile(
+            layout: DivineListLayout.spacious,
+            trailingColor: VineTheme.error,
+          ),
+        );
+
+        expect(caretColor(tester), VineTheme.error);
+      });
+    });
+
     testWidgets('drops the trailing affordance when asked to', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
