@@ -12,10 +12,12 @@ import 'package:openvine/widgets/video_editor/text_editor/video_text_editor_scop
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 
-/// Top overlay controls for the text editor screen.
+/// Overlay controls for the text editor screen.
 ///
-/// Displays close and done buttons at the top. Text has no size control here:
-/// it is resized by pinching it on the editor canvas.
+/// Displays close and done buttons at the top and, while the Effect tab shows
+/// a picked effect, its strength slider and settings button on the right.
+/// Text has no size control here: it is resized by pinching it on the editor
+/// canvas.
 ///
 /// Note: The style bar, font selector and color picker panels are rendered
 /// outside the editor in the parent screen to maintain correct editor sizing.
