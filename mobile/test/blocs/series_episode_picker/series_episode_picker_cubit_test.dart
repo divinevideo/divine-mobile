@@ -325,7 +325,7 @@ void main() {
           _list('favorites', ['three', 'four'], series: false),
         ];
         when(
-          () => service.removeVideoFromList(any(), any()),
+          () => service.removeVideoFromList(any(), any(), confirmed: true),
         ).thenAnswer((_) async => true);
       });
 
@@ -334,22 +334,32 @@ void main() {
           ..toggle(_video('three'))
           ..toggle(_video('four'));
 
-        expect(cubit.movingCount, equals(1));
+        expect(
+          cubit.movesToConfirm,
+          equals({
+            _address('three'): {'$_owner:old-show'},
+          }),
+        );
       });
 
       test('leaves the other series once it is added', () async {
         cubit.toggle(_video('three'));
 
-        await cubit.addSelected();
+        await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
         verify(
           () => service.removeVideoFromList(
             '$_owner:old-show',
             _address('three'),
+            confirmed: true,
           ),
         ).called(1);
         verifyNever(
-          () => service.removeVideoFromList('$_owner:favorites', any()),
+          () => service.removeVideoFromList(
+            '$_owner:favorites',
+            any(),
+            confirmed: true,
+          ),
         );
       });
 
@@ -359,9 +369,11 @@ void main() {
         ).thenAnswer((_) async => const SeriesAppendFailed());
         cubit.toggle(_video('three'));
 
-        await cubit.addSelected();
+        await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
-        verifyNever(() => service.removeVideoFromList(any(), any()));
+        verifyNever(
+          () => service.removeVideoFromList(any(), any(), confirmed: true),
+        );
       });
 
       test('keeps a move picked until the destination is published', () async {
@@ -374,9 +386,11 @@ void main() {
             });
         cubit.toggle(video);
 
-        await cubit.addSelected();
+        await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
-        verifyNever(() => service.removeVideoFromList(any(), any()));
+        verifyNever(
+          () => service.removeVideoFromList(any(), any(), confirmed: true),
+        );
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
         expect(cubit.state.selected, equals([video]));
         expect(cubit.state.addedCount, isZero);
@@ -384,13 +398,14 @@ void main() {
 
         when(() => service.retryListSync(_seriesId))
             .thenAnswer((_) async => true);
-        await cubit.addSelected();
+        await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
         verify(() => service.retryListSync(_seriesId)).called(1);
         verify(
           () => service.removeVideoFromList(
             '$_owner:old-show',
             _address('three'),
+            confirmed: true,
           ),
         ).called(1);
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
@@ -408,15 +423,39 @@ void main() {
         expect(cubit.candidatesAmong([video]), equals([video]));
       });
 
-      test('is still added when it cannot leave the other one', () async {
+      test(
+        'keeps a move picked if a source appears without confirmation',
+        () async {
+          final video = _video('four');
+          when(() => publisher.publish(any(), any())).thenAnswer((_) async {
+            lists = [
+              ...lists,
+              _list('other-device', ['four']),
+            ];
+            return true;
+          });
+          cubit.toggle(video);
+
+          await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
+
+          verifyNever(
+            () => service.removeVideoFromList(any(), any(), confirmed: true),
+          );
+          expect(cubit.state.selected, equals([video]));
+          expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
+        },
+      );
+
+      test('keeps a move picked when removal cannot be confirmed', () async {
         when(
-          () => service.removeVideoFromList(any(), any()),
-        ).thenThrow(Exception('cache unavailable'));
+          () => service.removeVideoFromList(any(), any(), confirmed: true),
+        ).thenAnswer((_) async => false);
         cubit.toggle(_video('three'));
 
-        await cubit.addSelected();
+        await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
-        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
+        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
+        expect(cubit.state.selectedCoordinates, equals({_address('three')}));
       });
     });
   });

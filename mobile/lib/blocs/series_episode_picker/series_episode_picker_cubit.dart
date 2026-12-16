@@ -51,7 +51,10 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     final held = series.videoEventIds.toSet();
     final selected = state.selectedCoordinates;
     final otherEpisodes = {
-      for (final other in _otherSeries(owner)) ...other.seriesEpisodes,
+      for (final other in _otherSeries(owner)) ...[
+        ...other.seriesEpisodes,
+        ...?other.localEditDraft?.baseline.seriesEpisodes,
+      ],
     };
     final offered = <String>{};
     return [
@@ -87,10 +90,17 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     return episodes.length + earlier + 1;
   }
 
-  /// How many picked videos are an episode of another of the account's
-  /// series, which adding them takes them out of.
-  int get movingCount =>
-      state.selected.where((video) => _otherSeriesOf(video).isNotEmpty).length;
+  /// Source series by picked address. The move prompt confirms this snapshot.
+  Map<String, Set<String>> get movesToConfirm {
+    final moves = <String, Set<String>>{};
+    for (final video in state.selected) {
+      final coordinate = video.addressableId;
+      if (coordinate == null) continue;
+      final sources = _otherSeriesOf(video);
+      if (sources.isNotEmpty) moves[coordinate] = sources;
+    }
+    return moves;
+  }
 
   /// Picks [video], or drops it when it was picked.
   void toggle(VideoEvent video) {
@@ -138,9 +148,11 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     if (changed) emit(state.copyWith(selected: selected.values.toList()));
   }
 
-  /// Adds the picked videos to the series, taking each out of any other
-  /// series of the account. The ones that could not be added stay picked.
-  Future<void> addSelected() async {
+  /// Adds the picked videos and removes the [confirmedMoves] from their source
+  /// series. An incomplete add or move stays picked for retry.
+  Future<void> addSelected({
+    Map<String, Set<String>> confirmedMoves = const {},
+  }) async {
     final picked = state.selected;
     final series = _series;
     final owner = series?.pubkey;
@@ -152,25 +164,28 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     }
     emit(state.copyWith(status: SeriesEpisodePickerStatus.adding));
 
-    final tagged = await _tagAll(picked, '30005:$owner:${series.id}');
+    final tagged = await _tagAll([
+      for (final video in picked)
+        if (_hasConfirmedSources(video, confirmedMoves)) video,
+    ], '30005:$owner:${series.id}');
     final result = tagged.isEmpty
         ? const SeriesAppendFailed()
         : await _append(tagged, series);
-    final added = switch (result) {
-      SeriesEpisodeAppended() || SeriesEpisodeAlreadyInSeries() => tagged,
-      SeriesEpisodeAppendedLocally() => [
-        for (final video in tagged)
-          if (_otherSeriesOf(video).isEmpty) video,
-      ],
-      SeriesAppendSeriesUnavailable() ||
-      SeriesAppendInvalidEpisode() ||
-      SeriesAppendUnauthenticated() ||
-      SeriesAppendFailed() => const <VideoEvent>[],
-    };
-    if (result is SeriesEpisodeAppended ||
-        result is SeriesEpisodeAlreadyInSeries) {
-      for (final video in added) {
-        await _leaveOtherSeries(video);
+    final destinationConfirmed =
+        result is SeriesEpisodeAppended ||
+        result is SeriesEpisodeAlreadyInSeries;
+    final added = <VideoEvent>[];
+    if (destinationConfirmed || result is SeriesEpisodeAppendedLocally) {
+      for (final video in tagged) {
+        final sources = _otherSeriesOf(video);
+        final confirmed =
+            confirmedMoves[video.addressableId] ?? const <String>{};
+        if (sources.isEmpty ||
+            (destinationConfirmed &&
+                sources.every(confirmed.contains) &&
+                await _leaveOtherSeries(video, sources))) {
+          added.add(video);
+        }
       }
     }
 
@@ -247,29 +262,47 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     }
   }
 
-  /// Takes [video] out of the account's other series. Failing leaves it
-  /// listed there too, where its own tag no longer leads, so it does not fail
-  /// the add.
-  Future<void> _leaveOtherSeries(VideoEvent video) async {
-    final coordinate = video.addressableId;
-    if (coordinate == null) return;
-    for (final other in _otherSeriesOf(video)) {
-      try {
-        await _service.removeVideoFromList(other.authorScopedId, coordinate);
-      } on Object catch (error, stackTrace) {
-        if (!isClosed) addError(error, stackTrace);
-      }
-    }
+  bool _hasConfirmedSources(
+    VideoEvent video,
+    Map<String, Set<String>> confirmedMoves,
+  ) {
+    final confirmed = confirmedMoves[video.addressableId] ?? const <String>{};
+    return _otherSeriesOf(video).every(confirmed.contains);
   }
 
-  List<CuratedList> _otherSeriesOf(VideoEvent video) {
+  Future<bool> _leaveOtherSeries(VideoEvent video, Set<String> sources) async {
+    final coordinate = video.addressableId;
+    if (coordinate == null) return false;
+    var complete = true;
+    for (final source in sources) {
+      try {
+        final removed = await _service.removeVideoFromList(
+          source,
+          coordinate,
+          confirmed: true,
+        );
+        complete = complete && removed;
+      } on Object catch (error, stackTrace) {
+        if (!isClosed) addError(error, stackTrace);
+        complete = false;
+      }
+    }
+    return complete;
+  }
+
+  Set<String> _otherSeriesOf(VideoEvent video) {
     final owner = _series?.pubkey;
     final coordinate = video.addressableId;
-    if (owner == null || coordinate == null) return const [];
-    return [
+    if (owner == null || coordinate == null) return const {};
+    return {
       for (final list in _otherSeries(owner))
-        if (list.seriesEpisodes.contains(coordinate)) list,
-    ];
+        if (list.seriesEpisodes.contains(coordinate) ||
+            (list.localEditDraft?.baseline.seriesEpisodes.contains(
+                  coordinate,
+                ) ??
+                false))
+          list.authorScopedId,
+    };
   }
 
   Iterable<CuratedList> _otherSeries(String owner) => _service.lists.where(

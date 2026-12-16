@@ -286,14 +286,14 @@ class _AddBar extends StatelessWidget {
 
   static Future<void> _add(BuildContext context) async {
     final cubit = context.read<SeriesEpisodePickerCubit>();
-    final moving = cubit.movingCount;
-    if (moving > 0) {
+    final moves = cubit.movesToConfirm;
+    if (moves.isNotEmpty) {
       final navigator = Navigator.of(context, rootNavigator: true);
       final confirmed = await VineBottomSheetPrompt.show<bool>(
         context: context,
         sticker: .alert,
         title: context.l10n.seriesMoveEpisodesTitle,
-        subtitle: context.l10n.seriesMoveEpisodesBody(moving),
+        subtitle: context.l10n.seriesMoveEpisodesBody(moves.length),
         primaryButtonText: context.l10n.seriesMoveEpisodesAction,
         onPrimaryPressed: () => navigator.pop(true),
         secondaryButtonText: context.l10n.commonCancel,
@@ -301,7 +301,7 @@ class _AddBar extends StatelessWidget {
       );
       if (confirmed != true || cubit.isClosed) return;
     }
-    await cubit.addSelected();
+    await cubit.addSelected(confirmedMoves: moves);
   }
 }
 

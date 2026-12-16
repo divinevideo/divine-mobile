@@ -610,20 +610,26 @@ class CuratedListService extends ChangeNotifier {
     }
   }
 
-  /// Removes [videoEventId]; with [allowSeries] false a series is refused.
+  /// Removes [videoEventId]. With [allowSeries] false a series is refused.
+  /// With [confirmed], success requires a relay acknowledgment when signed in.
   Future<bool> removeVideoFromList(
     String listId,
     String videoEventId, {
     bool allowSeries = true,
+    bool confirmed = false,
   }) => _serializeListOperation(
     listId,
-    () => _removeVideoFromList(listId, videoEventId),
+    () => _removeVideoFromList(listId, videoEventId, confirmed: confirmed),
     allowOfflineDraft: true,
     allowSeries: allowSeries,
     cancelled: false,
   );
 
-  Future<bool> _removeVideoFromList(String listId, String videoEventId) async {
+  Future<bool> _removeVideoFromList(
+    String listId,
+    String videoEventId, {
+    required bool confirmed,
+  }) async {
     try {
       final listIndex = _listIndex(listId);
       if (listIndex == -1) {
@@ -645,7 +651,9 @@ class CuratedListService extends ChangeNotifier {
         updatedAt: clock.now(),
       );
 
-      if (!await _commitListMutation(updatedList)) return false;
+      if (!await _commitListMutation(updatedList, confirmed: confirmed)) {
+        return false;
+      }
 
       Log.debug(
         '➖ Removed video from list "${list.name}": $videoEventId',

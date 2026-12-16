@@ -101,7 +101,7 @@ void main() {
       () => service.appendAllToSeries(any(), any()),
     ).thenAnswer((_) async => SeriesEpisodeAppended(lists.first));
     when(
-      () => service.removeVideoFromList(any(), any()),
+      () => service.removeVideoFromList(any(), any(), confirmed: true),
     ).thenAnswer((_) async => true);
   });
 
@@ -387,6 +387,7 @@ void main() {
           () => service.removeVideoFromList(
             '$_owner:old-show',
             '34236:$_owner:three',
+            confirmed: true,
           ),
         ).called(1);
         expect(results, equals([1]));
