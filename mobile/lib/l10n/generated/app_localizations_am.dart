@@ -17127,9 +17127,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'አዲስ የቪዲዮ ዝርዝር';
-
-  @override
   String get peopleListsPublicNotice =>
       'ይህ ዝርዝር ይፋዊ ነው። ማንም ሰው ስሙን፣ መግለጫውን እና በውስጡ ያሉትን ሰዎች ማየት ይችላል።';
 

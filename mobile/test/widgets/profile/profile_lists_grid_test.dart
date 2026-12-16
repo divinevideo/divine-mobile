@@ -196,7 +196,6 @@ void main() {
         expect(createButton(), findsOneWidget);
         expect(find.byType(DivineButton), findsOneWidget);
         expect(find.text(l10n.profileListsEmpty), findsOneWidget);
-        expect(find.text(l10n.listNewVideoList), findsNothing);
         expect(find.text(l10n.listNewPeopleList), findsNothing);
         expect(find.text(l10n.shareMenuBookmarks), findsNothing);
       });

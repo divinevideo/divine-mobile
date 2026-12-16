@@ -6628,7 +6628,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "新しい動画リスト",
   "peopleListsPublicNotice": "このリストは公開されます。名前、説明、リスト内のユーザーは誰でも見ることができます。",
   "peopleListsPeopleLabel": "ユーザー",
   "peopleListsPeopleNone": "ユーザーはまだ追加されていません",

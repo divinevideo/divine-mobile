@@ -12,7 +12,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 
 export 'package:openvine/features/lists_discovery/cubit/lists_discovery_state.dart';
 
-/// How many lists each column shows.
+/// How many lists of each kind the gallery shows.
 const kListsDiscoveryColumnCap = 50;
 
 /// How many thumbnails each video-list card fan needs.
@@ -20,7 +20,7 @@ const kListsDiscoveryThumbnails = 5;
 
 /// Drives the Explore Lists discovery gallery.
 ///
-/// The two columns load independently: kind-30005 video lists arrive over
+/// The two sources load independently: kind-30005 video lists arrive over
 /// [CuratedListRepository.discoverLists], first as summaries and then
 /// completed with their videos and thumbnails, while kind-30000 people lists
 /// come from a one-shot [PeopleListsRepository.discoverPublicLists]. The
@@ -69,7 +69,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
   /// pending [load] future would dangle forever.
   Completer<void>? _videoStreamSettled;
 
-  /// Loads both columns. Safe to call again to refresh.
+  /// Loads both sources. Safe to call again to refresh.
   Future<void> load() {
     if (_isSeeded || isClosed) return Future.value();
     return Future.wait([

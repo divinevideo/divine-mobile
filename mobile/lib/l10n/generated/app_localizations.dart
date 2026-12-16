@@ -29353,12 +29353,6 @@ abstract class AppLocalizations {
   /// **' ∙ '**
   String get listStatsSeparator;
 
-  /// No description provided for @listNewVideoList.
-  ///
-  /// In en, this message translates to:
-  /// **'New video list'**
-  String get listNewVideoList;
-
   /// No description provided for @peopleListsPublicNotice.
   ///
   /// In en, this message translates to:

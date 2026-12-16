@@ -17508,9 +17508,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Senarai video baharu';
-
-  @override
   String get peopleListsPublicNotice =>
       'Senarai ini terbuka kepada umum. Sesiapa sahaja boleh melihat nama, penerangan dan orang di dalamnya.';
 

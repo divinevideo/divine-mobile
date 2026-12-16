@@ -17448,9 +17448,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Danh sách video mới';
-
-  @override
   String get peopleListsPublicNotice =>
       'Danh sách này là công khai. Ai cũng có thể xem tên, mô tả và những người trong danh sách.';
 

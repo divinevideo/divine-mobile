@@ -16518,9 +16518,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => '新建视频列表';
-
-  @override
   String get peopleListsPublicNotice => '此列表是公开的。任何人都可以看到它的名称、描述和其中的用户。';
 
   @override

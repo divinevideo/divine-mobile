@@ -6745,7 +6745,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Нов списък с видеа",
   "peopleListsPublicNotice": "Този списък е публичен. Всеки може да види името, описанието и хората в него.",
   "peopleListsPeopleLabel": "Хора",
   "peopleListsPeopleNone": "Няма добавени хора",
