@@ -49,18 +49,15 @@ class DivineCheckboxTile extends StatelessWidget {
           : DivineCheckboxState.unselected,
     );
     if (DivineListStyle.layoutOf(context) == .spacious) {
-      return Opacity(
-        opacity: isEnabled ? 1.0 : disabledOpacity,
-        child: MergeSemantics(
-          child: Semantics(
+      return MergeSemantics(
+        child: Semantics(
+          checked: value,
+          child: DivineListItem(
+            title: title,
+            subtitle: subtitle,
             enabled: isEnabled,
-            checked: value,
-            child: DivineListItem(
-              title: title,
-              subtitle: subtitle,
-              leading: checkbox,
-              onTap: isEnabled ? () => onChanged!(!value) : null,
-            ),
+            leading: checkbox,
+            onTap: isEnabled ? () => onChanged!(!value) : null,
           ),
         ),
       );

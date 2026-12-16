@@ -323,7 +323,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Kies welke gebruiksgegevens je deelt';
 
   @override
-  String get privacySettingsAnalyticsSection => 'STATISTIEKEN';
+  String get privacySettingsAnalyticsSection => 'Statistieken';
 
   @override
   String get privacySettingsShareUsage => 'Gebruiksgegevens delen';
@@ -351,16 +351,16 @@ class AppLocalizationsNl extends AppLocalizations {
       'We konden dit niet opslaan. De typindicatoren blijven zoals ze waren.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRATIES';
+  String get generalSettingsSectionIntegrations => 'Integraties';
 
   @override
-  String get generalSettingsSectionViewing => 'BEKIJKEN';
+  String get generalSettingsSectionViewing => 'Bekijken';
 
   @override
-  String get generalSettingsSectionCreating => 'MAKEN';
+  String get generalSettingsSectionCreating => 'Maken';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'Weergave';
@@ -510,16 +510,16 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'INHOUD VOOR VOLWASSENEN';
+  String get contentFiltersAdultContent => 'Inhoud voor volwassenen';
 
   @override
   String get contentFiltersViolenceGore => 'GEWELD & BLOED';
 
   @override
-  String get contentFiltersSubstances => 'MIDDELEN';
+  String get contentFiltersSubstances => 'Middelen';
 
   @override
-  String get contentFiltersOther => 'OVERIG';
+  String get contentFiltersOther => 'Overig';
 
   @override
   String get contentFiltersShow => 'Tonen';
@@ -3486,13 +3486,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Verberg video\'s die bij andere mediahosts staan';
 
   @override
-  String get safetySettingsModeration => 'MODERATIE';
+  String get safetySettingsModeration => 'Moderatie';
 
   @override
-  String get safetySettingsBlockedUsers => 'GEBLOKKEERDE GEBRUIKERS';
+  String get safetySettingsBlockedUsers => 'Geblokkeerde gebruikers';
 
   @override
-  String get safetySettingsAgeVerification => 'LEEFTIJDSVERIFICATIE';
+  String get safetySettingsAgeVerification => 'Leeftijdsverificatie';
 
   @override
   String get safetySettingsAgeConfirmation =>

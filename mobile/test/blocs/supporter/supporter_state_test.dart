@@ -6,7 +6,7 @@ import 'package:openvine/blocs/supporter/supporter_state.dart';
 
 void main() {
   group(SupporterState, () {
-    SupporterTier annual({double? amount = 49.99, String currency = 'USD'}) =>
+    SupporterTier annual({double? amount = 49.99, String? currency = 'USD'}) =>
         SupporterTier(
           productId: 'annual',
           title: 'Annual Supporter',
@@ -15,14 +15,15 @@ void main() {
           currencyCode: currency,
           billingPeriod: SupporterBillingPeriod.annual,
         );
-    SupporterTier monthly({double? amount = 4.99}) => SupporterTier(
-      productId: 'monthly',
-      title: 'Monthly Supporter',
-      price: r'$4.99',
-      amount: amount,
-      currencyCode: 'USD',
-      billingPeriod: SupporterBillingPeriod.monthly,
-    );
+    SupporterTier monthly({double? amount = 4.99, String? currency = 'USD'}) =>
+        SupporterTier(
+          productId: 'monthly',
+          title: 'Monthly Supporter',
+          price: r'$4.99',
+          amount: amount,
+          currencyCode: currency,
+          billingPeriod: SupporterBillingPeriod.monthly,
+        );
 
     group('selectedTier', () {
       test('is the first plan until one is picked', () {
@@ -54,6 +55,14 @@ void main() {
         expect(state.savingsPercent(annual()), equals(16));
       });
 
+      test('does not lose a point to rounding when the saving is exact', () {
+        for (final (year, percent) in [(54.0, 10), (48.0, 20)]) {
+          final plan = annual(amount: year);
+          final state = SupporterState(tiers: [plan, monthly(amount: 5)]);
+          expect(state.savingsPercent(plan), equals(percent));
+        }
+      });
+
       test('is null for the monthly plan', () {
         final state = SupporterState(tiers: [annual(), monthly()]);
         expect(state.savingsPercent(monthly()), isNull);
@@ -66,6 +75,9 @@ void main() {
           (annual(), monthly(amount: null)),
           (annual(), monthly(amount: 0)),
           (annual(currency: 'EUR'), monthly()),
+          (annual(currency: null), monthly(currency: null)),
+          // A free first year is an offer, not the plan's price.
+          (annual(amount: 0), monthly()),
         ]) {
           final state = SupporterState(tiers: [plan, ?other]);
           expect(state.savingsPercent(plan), isNull);

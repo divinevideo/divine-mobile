@@ -574,7 +574,7 @@ abstract class AppLocalizations {
   /// Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers.
   ///
   /// In en, this message translates to:
-  /// **'ANALYTICS'**
+  /// **'Analytics'**
   String get privacySettingsAnalyticsSection;
 
   /// Label of the switch that turns analytics collection on or off. Consent copy: keep it plain and literal, never playful.
@@ -622,25 +622,25 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsSectionIntegrations.
   ///
   /// In en, this message translates to:
-  /// **'INTEGRATIONS'**
+  /// **'Integrations'**
   String get generalSettingsSectionIntegrations;
 
   /// No description provided for @generalSettingsSectionViewing.
   ///
   /// In en, this message translates to:
-  /// **'VIEWING'**
+  /// **'Viewing'**
   String get generalSettingsSectionViewing;
 
   /// No description provided for @generalSettingsSectionCreating.
   ///
   /// In en, this message translates to:
-  /// **'CREATING'**
+  /// **'Creating'**
   String get generalSettingsSectionCreating;
 
   /// No description provided for @generalSettingsSectionApp.
   ///
   /// In en, this message translates to:
-  /// **'APP'**
+  /// **'App'**
   String get generalSettingsSectionApp;
 
   /// No description provided for @appearanceSettingsTitle.
@@ -880,7 +880,7 @@ abstract class AppLocalizations {
   /// No description provided for @contentFiltersAdultContent.
   ///
   /// In en, this message translates to:
-  /// **'ADULT CONTENT'**
+  /// **'Adult content'**
   String get contentFiltersAdultContent;
 
   /// No description provided for @contentFiltersViolenceGore.
@@ -892,13 +892,13 @@ abstract class AppLocalizations {
   /// No description provided for @contentFiltersSubstances.
   ///
   /// In en, this message translates to:
-  /// **'SUBSTANCES'**
+  /// **'Substances'**
   String get contentFiltersSubstances;
 
   /// No description provided for @contentFiltersOther.
   ///
   /// In en, this message translates to:
-  /// **'OTHER'**
+  /// **'Other'**
   String get contentFiltersOther;
 
   /// No description provided for @contentFiltersShow.
@@ -5744,19 +5744,19 @@ abstract class AppLocalizations {
   /// No description provided for @safetySettingsModeration.
   ///
   /// In en, this message translates to:
-  /// **'MODERATION'**
+  /// **'Moderation'**
   String get safetySettingsModeration;
 
   /// No description provided for @safetySettingsBlockedUsers.
   ///
   /// In en, this message translates to:
-  /// **'BLOCKED USERS'**
+  /// **'Blocked users'**
   String get safetySettingsBlockedUsers;
 
   /// No description provided for @safetySettingsAgeVerification.
   ///
   /// In en, this message translates to:
-  /// **'AGE VERIFICATION'**
+  /// **'Age verification'**
   String get safetySettingsAgeVerification;
 
   /// No description provided for @safetySettingsAgeConfirmation.

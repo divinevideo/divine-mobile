@@ -230,7 +230,9 @@ class _LoadedSettingsList extends StatelessWidget {
             CrosspostingBenefitCard(
               platform: benefitPlatform,
               busy: state.hasPendingAction,
-              connecting: state.pendingPlatform == benefitPlatform,
+              connecting:
+                  state.pendingPlatform == benefitPlatform &&
+                  state.pendingAction == CrosspostingPlatformAction.connecting,
             ),
           if (automaticModePlatform != null)
             CrosspostingAutoCard(platform: automaticModePlatform),

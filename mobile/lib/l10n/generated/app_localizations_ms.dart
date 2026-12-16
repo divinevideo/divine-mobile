@@ -293,7 +293,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilih data penggunaan yang anda kongsi';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALITIK';
+  String get privacySettingsAnalyticsSection => 'Analitik';
 
   @override
   String get privacySettingsShareUsage => 'Kongsi data penggunaan';
@@ -321,16 +321,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kami tidak dapat menyimpannya. Penunjuk menaip kekal seperti sebelumnya.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRASI';
+  String get generalSettingsSectionIntegrations => 'Integrasi';
 
   @override
-  String get generalSettingsSectionViewing => 'TONTONAN';
+  String get generalSettingsSectionViewing => 'Tontonan';
 
   @override
-  String get generalSettingsSectionCreating => 'PENCIPTAAN';
+  String get generalSettingsSectionCreating => 'Penciptaan';
 
   @override
-  String get generalSettingsSectionApp => 'APLIKASI';
+  String get generalSettingsSectionApp => 'Aplikasi';
 
   @override
   String get appearanceSettingsTitle => 'Rupa';
@@ -478,16 +478,16 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'KANDUNGAN DEWASA';
+  String get contentFiltersAdultContent => 'Kandungan dewasa';
 
   @override
   String get contentFiltersViolenceGore => 'KEGANASAN & KEKEJAMAN';
 
   @override
-  String get contentFiltersSubstances => 'BAHAN TERKAWAL';
+  String get contentFiltersSubstances => 'Bahan terkawal';
 
   @override
-  String get contentFiltersOther => 'LAIN-LAIN';
+  String get contentFiltersOther => 'Lain-lain';
 
   @override
   String get contentFiltersShow => 'Tunjuk';
@@ -3454,13 +3454,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sembunyikan video yang disampaikan daripada hos media lain';
 
   @override
-  String get safetySettingsModeration => 'KESSEDERHANAAN';
+  String get safetySettingsModeration => 'Kessederhanaan';
 
   @override
-  String get safetySettingsBlockedUsers => 'PENGGUNA DISEKAT';
+  String get safetySettingsBlockedUsers => 'Pengguna disekat';
 
   @override
-  String get safetySettingsAgeVerification => 'PENGESAHAN UMUR';
+  String get safetySettingsAgeVerification => 'Pengesahan umur';
 
   @override
   String get safetySettingsAgeConfirmation =>

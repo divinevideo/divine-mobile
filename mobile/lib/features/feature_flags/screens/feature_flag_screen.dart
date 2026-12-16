@@ -63,23 +63,25 @@ class FeatureFlagScreen extends ConsumerWidget {
                 final flag = visibleFlags[index];
                 final isEnabled = state[flag] ?? false;
 
-                // The identifier merges with the row, which carries both the
-                // tap and (via `toggled`) the on/off state the E2E flow
-                // asserts.
+                // The switch row's own merge sits below the identifier, so
+                // merge again here: one node then carries the identifier, the
+                // tap and the on/off state the E2E flow asserts.
                 return Column(
                   children: [
-                    Semantics(
-                      identifier: flag == FeatureFlag.accountSwitching
-                          ? SemanticIds.featureFlagAccountSwitching
-                          : null,
-                      toggled: isEnabled,
-                      child: DivineSwitchTile(
-                        title: flag.displayName,
-                        subtitle: flag.description,
-                        value: isEnabled,
-                        onChanged: (value) async {
-                          await service.setFlag(flag, value);
-                        },
+                    MergeSemantics(
+                      child: Semantics(
+                        identifier: flag == FeatureFlag.accountSwitching
+                            ? SemanticIds.featureFlagAccountSwitching
+                            : null,
+                        toggled: isEnabled,
+                        child: DivineSwitchTile(
+                          title: flag.displayName,
+                          subtitle: flag.description,
+                          value: isEnabled,
+                          onChanged: (value) async {
+                            await service.setFlag(flag, value);
+                          },
+                        ),
                       ),
                     ),
                     if (flag == FeatureFlag.minorConsentInAppRecording &&

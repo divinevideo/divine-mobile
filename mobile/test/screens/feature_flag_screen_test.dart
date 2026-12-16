@@ -1,8 +1,6 @@
 // ABOUTME: Tests for FeatureFlagScreen settings and management interface
 // ABOUTME: Validates screen behavior, flag toggling, and override indicators
 
-import 'dart:ui' show Tristate;
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,7 +125,7 @@ void main() {
       // The E2E flow both taps this anchor and reads its on/off state back,
       // so asserting the identifier merely exists is not enough: the node it
       // resolves to has to carry the tap action and the toggled flag. An
-      // identifier stranded on a wrapper above Card's own semantics boundary
+      // identifier stranded on a wrapper above the row's own semantics boundary
       // satisfies `findsOneWidget` and neither of those.
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1;
@@ -143,8 +141,15 @@ void main() {
       expect(anchor, findsOneWidget);
 
       expect(
-        tester.getSemantics(anchor).flagsCollection.isToggled,
-        Tristate.isFalse,
+        tester.getSemantics(anchor),
+        isSemantics(
+          label:
+              '${FeatureFlag.accountSwitching.displayName}\n'
+              '${FeatureFlag.accountSwitching.description}',
+          hasTapAction: true,
+          hasToggledState: true,
+          isToggled: false,
+        ),
       );
 
       await tester.tap(anchor);
@@ -155,8 +160,8 @@ void main() {
             mockPrefs.setBool('ff_${FeatureFlag.accountSwitching.name}', true),
       ).called(1);
       expect(
-        tester.getSemantics(anchor).flagsCollection.isToggled,
-        Tristate.isTrue,
+        tester.getSemantics(anchor),
+        isSemantics(hasToggledState: true, isToggled: true),
       );
     });
 

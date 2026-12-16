@@ -382,9 +382,8 @@ class _SubtitleTargetLanguageTile extends StatelessWidget {
         icon: DivineIconName.caretRight,
         color: VineTheme.primary,
       ),
-      onTap: (state.status == SubtitleLanguageSettingStatus.ready)
-          ? () => _showPicker(context)
-          : null,
+      enabled: state.status == SubtitleLanguageSettingStatus.ready,
+      onTap: () => _showPicker(context),
     );
   }
 
@@ -429,9 +428,8 @@ class _SubtitleKeepOriginalTile extends StatelessWidget {
         icon: DivineIconName.caretRight,
         color: VineTheme.primary,
       ),
-      onTap: (state.status == SubtitleLanguageSettingStatus.ready)
-          ? () => _showPicker(context)
-          : null,
+      enabled: state.status == SubtitleLanguageSettingStatus.ready,
+      onTap: () => _showPicker(context),
     );
   }
 

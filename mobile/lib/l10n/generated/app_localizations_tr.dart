@@ -262,7 +262,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hangi kullanım verilerini paylaştığını seç';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALİTİK';
+  String get privacySettingsAnalyticsSection => 'Analitik';
 
   @override
   String get privacySettingsShareUsage => 'Kullanım verilerini paylaş';
@@ -290,16 +290,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bunu kaydedemedik. Yazıyor göstergeleri olduğu gibi kalıyor.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'ENTEGRASYONLAR';
+  String get generalSettingsSectionIntegrations => 'Entegrasyonlar';
 
   @override
-  String get generalSettingsSectionViewing => 'İZLEME';
+  String get generalSettingsSectionViewing => 'İzleme';
 
   @override
-  String get generalSettingsSectionCreating => 'OLUŞTURMA';
+  String get generalSettingsSectionCreating => 'Oluşturma';
 
   @override
-  String get generalSettingsSectionApp => 'UYGULAMA';
+  String get generalSettingsSectionApp => 'Uygulama';
 
   @override
   String get appearanceSettingsTitle => 'Görünüm';
@@ -449,16 +449,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'YETİŞKİN İÇERİĞİ';
+  String get contentFiltersAdultContent => 'Yetişkin içeriği';
 
   @override
   String get contentFiltersViolenceGore => 'ŞİDDET VE KAN';
 
   @override
-  String get contentFiltersSubstances => 'MADDELER';
+  String get contentFiltersSubstances => 'Maddeler';
 
   @override
-  String get contentFiltersOther => 'DİĞER';
+  String get contentFiltersOther => 'Diğer';
 
   @override
   String get contentFiltersShow => 'Göster';
@@ -3406,13 +3406,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Diğer medya sunucularından sunulan videoları gizle';
 
   @override
-  String get safetySettingsModeration => 'MODERASYON';
+  String get safetySettingsModeration => 'Moderasyon';
 
   @override
-  String get safetySettingsBlockedUsers => 'ENGELLENEN KULLANICILAR';
+  String get safetySettingsBlockedUsers => 'Engellenen kullanıcılar';
 
   @override
-  String get safetySettingsAgeVerification => 'YAŞ DOĞRULAMA';
+  String get safetySettingsAgeVerification => 'Yaş doğrulama';
 
   @override
   String get safetySettingsAgeConfirmation =>

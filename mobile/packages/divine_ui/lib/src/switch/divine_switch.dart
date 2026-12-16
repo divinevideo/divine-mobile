@@ -115,25 +115,23 @@ class DivineSwitchTile extends StatelessWidget {
     // long enough to wrap then paints at a size it was not laid out with —
     // Flutter asserts `debugSize == size`. Opacity never touches metrics.
     if (DivineListStyle.layoutOf(context) == .spacious) {
-      return Opacity(
-        opacity: isEnabled ? 1.0 : disabledOpacity,
-        child: MergeSemantics(
-          child: DivineListItem(
-            title: title,
-            subtitle: subtitle,
-            // Settings rows keep their glyphs neutral, so the switch is the
-            // one coloured thing on the row.
-            leading:
-                leading ??
-                (leadingIcon == null
-                    ? null
-                    : DivineIcon(
-                        icon: leadingIcon!,
-                        color: colors.onSurfaceVariant,
-                      )),
-            trailing: DivineSwitch(value: value, onChanged: onChanged),
-            onTap: isEnabled ? () => onChanged!(!value) : null,
-          ),
+      return MergeSemantics(
+        child: DivineListItem(
+          title: title,
+          subtitle: subtitle,
+          enabled: isEnabled,
+          // Settings rows keep their glyphs neutral, so the switch is the
+          // one coloured thing on the row.
+          leading:
+              leading ??
+              (leadingIcon == null
+                  ? null
+                  : DivineIcon(
+                      icon: leadingIcon!,
+                      color: colors.onSurfaceVariant,
+                    )),
+          trailing: DivineSwitch(value: value, onChanged: onChanged),
+          onTap: isEnabled ? () => onChanged!(!value) : null,
         ),
       );
     }

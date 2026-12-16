@@ -27,6 +27,7 @@ import 'package:openvine/screens/settings/general_settings_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/crossposting/crossposting_benefit_card.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -539,6 +540,35 @@ void main() {
         find.text(l10n.crosspostingBenefitConnect('Instagram')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a disconnect does not read as connecting while it refreshes', (
+      tester,
+    ) async {
+      final reload = Completer<List<CrosspostingPlatformSettings>>();
+      var loadCount = 0;
+      when(repository.loadSettings).thenAnswer((_) {
+        loadCount++;
+        return loadCount == 1 ? Future.value([_connected()]) : reload.future;
+      });
+      when(() => repository.disconnect(any(), any())).thenAnswer((_) async {});
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('crossposting-action-instagram')),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final card = tester.widget<CrosspostingBenefitCard>(
+        find.byType(CrosspostingBenefitCard),
+      );
+      expect(card.busy, isTrue);
+      expect(card.connecting, isFalse);
+
+      reload.complete([_disconnected()]);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('shows a clear empty state when no platforms are enabled', (

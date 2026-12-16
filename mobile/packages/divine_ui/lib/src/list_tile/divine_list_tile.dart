@@ -152,8 +152,8 @@ class DivineListTile extends StatelessWidget {
 
 /// A group label separating runs of [DivineListTile]s.
 ///
-/// Uppercase and green in the [DivineListLayout.compact] layout; sentence
-/// case and muted in the [DivineListLayout.spacious] one.
+/// Uppercase and green in the [DivineListLayout.compact] layout; muted and in
+/// the caller's own case in the [DivineListLayout.spacious] one.
 class DivineSectionHeader extends StatelessWidget {
   /// Creates a Divine design system section header.
   const DivineSectionHeader(
@@ -166,8 +166,8 @@ class DivineSectionHeader extends StatelessWidget {
   /// Default spacing, sized for an unpadded list.
   static const defaultPadding = EdgeInsets.fromLTRB(16, 24, 16, 8);
 
-  /// The group label. Uppercased on render, so a caller can pass ordinary
-  /// sentence-case copy (and an already-uppercased ARB value is unchanged).
+  /// The group label, in sentence case. The compact layout uppercases it on
+  /// render; the spacious one shows it as written.
   final String title;
 
   /// Overrides [defaultPadding].
@@ -216,14 +216,6 @@ class _SpaciousSectionHeader extends StatelessWidget {
   final bool showDivider;
   final EdgeInsetsGeometry? padding;
 
-  /// Sentence case for a label written in capitals, so copy authored for the
-  /// uppercase header reads the same here. Mixed-case copy is kept as written.
-  static String sentenceCase(String text) {
-    if (text != text.toUpperCase() || text == text.toLowerCase()) return text;
-    final lower = text.toLowerCase();
-    return lower[0].toUpperCase() + lower.substring(1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
@@ -253,7 +245,7 @@ class _SpaciousSectionHeader extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: Text(
-              sentenceCase(title),
+              title,
               style: VineTheme.labelLargeFont(color: colors.mutedText),
             ),
           ),

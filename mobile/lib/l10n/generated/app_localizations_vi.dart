@@ -293,7 +293,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Chọn dữ liệu sử dụng mà bạn chia sẻ';
 
   @override
-  String get privacySettingsAnalyticsSection => 'PHÂN TÍCH';
+  String get privacySettingsAnalyticsSection => 'Phân tích';
 
   @override
   String get privacySettingsShareUsage => 'Chia sẻ dữ liệu sử dụng';
@@ -321,16 +321,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chúng tôi không lưu được. Chỉ báo đang nhập vẫn giữ nguyên như trước.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'TÍCH HỢP';
+  String get generalSettingsSectionIntegrations => 'Tích hợp';
 
   @override
-  String get generalSettingsSectionViewing => 'XEM';
+  String get generalSettingsSectionViewing => 'Xem';
 
   @override
-  String get generalSettingsSectionCreating => 'SÁNG TẠO';
+  String get generalSettingsSectionCreating => 'Sáng tạo';
 
   @override
-  String get generalSettingsSectionApp => 'ỨNG DỤNG';
+  String get generalSettingsSectionApp => 'Ứng dụng';
 
   @override
   String get appearanceSettingsTitle => 'Giao diện';
@@ -480,16 +480,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'NỘI DUNG NGƯỜI LỚN';
+  String get contentFiltersAdultContent => 'Nội dung người lớn';
 
   @override
   String get contentFiltersViolenceGore => 'BẠO LỰC & MÁU ME';
 
   @override
-  String get contentFiltersSubstances => 'CHẤT KÍCH THÍCH';
+  String get contentFiltersSubstances => 'Chất kích thích';
 
   @override
-  String get contentFiltersOther => 'KHÁC';
+  String get contentFiltersOther => 'Khác';
 
   @override
   String get contentFiltersShow => 'Hiện';
@@ -3434,13 +3434,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ẩn video phát từ máy chủ media khác';
 
   @override
-  String get safetySettingsModeration => 'KIỂM DUYỆT';
+  String get safetySettingsModeration => 'Kiểm duyệt';
 
   @override
-  String get safetySettingsBlockedUsers => 'NGƯỜI DÙNG BỊ CHẶN';
+  String get safetySettingsBlockedUsers => 'Người dùng bị chặn';
 
   @override
-  String get safetySettingsAgeVerification => 'XÁC MINH ĐỘ TUỔI';
+  String get safetySettingsAgeVerification => 'Xác minh độ tuổi';
 
   @override
   String get safetySettingsAgeConfirmation =>

@@ -334,7 +334,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Choisis les données d\'usage que tu partages';
 
   @override
-  String get privacySettingsAnalyticsSection => 'STATISTIQUES';
+  String get privacySettingsAnalyticsSection => 'Statistiques';
 
   @override
   String get privacySettingsShareUsage => 'Partager les données d\'usage';
@@ -362,16 +362,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous n\'avons pas pu enregistrer ça. Les indicateurs de saisie restent comme avant.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTÉGRATIONS';
+  String get generalSettingsSectionIntegrations => 'Intégrations';
 
   @override
-  String get generalSettingsSectionViewing => 'VISIONNAGE';
+  String get generalSettingsSectionViewing => 'Visionnage';
 
   @override
-  String get generalSettingsSectionCreating => 'CRÉATION';
+  String get generalSettingsSectionCreating => 'Création';
 
   @override
-  String get generalSettingsSectionApp => 'APPLICATION';
+  String get generalSettingsSectionApp => 'Application';
 
   @override
   String get appearanceSettingsTitle => 'Apparence';
@@ -523,16 +523,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'CONTENU POUR ADULTES';
+  String get contentFiltersAdultContent => 'Contenu pour adultes';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENCE ET HORREUR';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANCES';
+  String get contentFiltersSubstances => 'Substances';
 
   @override
-  String get contentFiltersOther => 'AUTRE';
+  String get contentFiltersOther => 'Autre';
 
   @override
   String get contentFiltersShow => 'Afficher';
@@ -3523,13 +3523,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Masquer les vidéos servies par d\'autres hébergeurs média';
 
   @override
-  String get safetySettingsModeration => 'MODÉRATION';
+  String get safetySettingsModeration => 'Modération';
 
   @override
-  String get safetySettingsBlockedUsers => 'UTILISATEURS BLOQUÉS';
+  String get safetySettingsBlockedUsers => 'Utilisateurs bloqués';
 
   @override
-  String get safetySettingsAgeVerification => 'VÉRIFICATION D\'ÂGE';
+  String get safetySettingsAgeVerification => 'Vérification d\'âge';
 
   @override
   String get safetySettingsAgeConfirmation =>

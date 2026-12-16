@@ -104,6 +104,71 @@ void main() {
       expect(taps, equals(1));
     });
 
+    testWidgets('is announced as a button only when it can be tapped', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          Column(
+            children: [
+              DivineListItem(title: 'Notifications', onTap: () {}),
+              const DivineListItem(title: 'Version'),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.text('Notifications')),
+        isSemantics(
+          label: 'Notifications',
+          isButton: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Version')),
+        isSemantics(label: 'Version', isButton: false, hasTapAction: false),
+      );
+    });
+
+    testWidgets('dims, ignores taps and says so when disabled', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        _app(
+          DivineListItem(
+            title: 'Subtitle language',
+            enabled: false,
+            onTap: () => taps++,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Subtitle language'));
+
+      expect(taps, isZero);
+      expect(
+        tester.getSemantics(find.text('Subtitle language')),
+        isSemantics(
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(
+                of: find.text('Subtitle language'),
+                matching: find.byType(Opacity),
+              ),
+            )
+            .opacity,
+        equals(DivineListItem.disabledOpacity),
+      );
+    });
+
     testWidgets('draws no divider when showDivider is false', (tester) async {
       await tester.pumpWidget(
         _app(const DivineListItem(title: 'Cash App', showDivider: false)),
@@ -289,33 +354,31 @@ void main() {
       expect(check, findsOneWidget);
     });
 
-    testWidgets(
-      '$DivineSectionHeader reads a capitalised label in sentence case',
-      (tester) async {
-        await tester.pumpWidget(
-          _app(
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DivineSectionHeader('AGE VERIFICATION'),
-                DivineSectionHeader('Creator tools'),
-                DivineSectionHeader('APP'),
-              ],
-            ),
-            layout: DivineListLayout.spacious,
+    testWidgets('$DivineSectionHeader shows the label as written', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DivineSectionHeader('Blockierte Nutzer'),
+              DivineSectionHeader('Creator tools'),
+            ],
           ),
-        );
+          layout: DivineListLayout.spacious,
+        ),
+      );
 
-        expect(find.text('Age verification'), findsOneWidget);
-        // The divider under the label spans the row, not just the copy.
-        expect(
-          tester.getSize(find.byType(DivineSectionHeader).first).width,
-          equals(360),
-        );
-        expect(find.text('Creator tools'), findsOneWidget);
-        expect(find.text('App'), findsOneWidget);
-      },
-    );
+      // Changing case is up to the copy: German nouns keep their capitals.
+      expect(find.text('Blockierte Nutzer'), findsOneWidget);
+      expect(find.text('Creator tools'), findsOneWidget);
+      // The divider under the label spans the row, not just the copy.
+      expect(
+        tester.getSize(find.byType(DivineSectionHeader).first).width,
+        equals(360),
+      );
+    });
 
     testWidgets('$DivineSectionHeader keeps a caller horizontal inset', (
       tester,

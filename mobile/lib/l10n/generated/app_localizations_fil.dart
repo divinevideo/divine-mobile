@@ -294,7 +294,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Piliin kung anong usage data ang ibinabahagi mo';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALYTICS';
+  String get privacySettingsAnalyticsSection => 'Analytics';
 
   @override
   String get privacySettingsShareUsage => 'I-share ang usage data';
@@ -322,16 +322,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi namin ito na-save. Mananatili ang typing indicators sa dati.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'MGA INTEGRATION';
+  String get generalSettingsSectionIntegrations => 'Mga integration';
 
   @override
-  String get generalSettingsSectionViewing => 'PANONOOD';
+  String get generalSettingsSectionViewing => 'Panonood';
 
   @override
-  String get generalSettingsSectionCreating => 'PAGLIKHA';
+  String get generalSettingsSectionCreating => 'Paglikha';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'Hitsura';
@@ -483,16 +483,16 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'NILALAMAN PARA SA MATATANDA';
+  String get contentFiltersAdultContent => 'Nilalaman para sa matatanda';
 
   @override
   String get contentFiltersViolenceGore => 'KARAHASAN AT GORE';
 
   @override
-  String get contentFiltersSubstances => 'MGA SUBSTANSIYA';
+  String get contentFiltersSubstances => 'Mga substansiya';
 
   @override
-  String get contentFiltersOther => 'IBA PA';
+  String get contentFiltersOther => 'Iba pa';
 
   @override
   String get contentFiltersShow => 'Ipakita';
@@ -3481,13 +3481,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itago ang mga video na galing sa ibang media host';
 
   @override
-  String get safetySettingsModeration => 'MODERASYON';
+  String get safetySettingsModeration => 'Moderasyon';
 
   @override
-  String get safetySettingsBlockedUsers => 'MGA NA-BLOCK NA USER';
+  String get safetySettingsBlockedUsers => 'Mga na-block na user';
 
   @override
-  String get safetySettingsAgeVerification => 'BERIPIKASYON NG EDAD';
+  String get safetySettingsAgeVerification => 'Beripikasyon ng edad';
 
   @override
   String get safetySettingsAgeConfirmation =>

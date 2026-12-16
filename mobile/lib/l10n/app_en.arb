@@ -260,7 +260,7 @@
   "@settingsPrivacySubtitle": {
     "description": "Explanatory copy under the Analytics section of the Privacy & safety screen."
   },
-  "privacySettingsAnalyticsSection": "ANALYTICS",
+  "privacySettingsAnalyticsSection": "Analytics",
   "@privacySettingsAnalyticsSection": {
     "description": "Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers."
   },
@@ -292,10 +292,10 @@
   "@privacySettingsTypingSaveFailed": {
     "description": "Snackbar shown when the typing indicators switch could not be saved. The choice is rolled back, so the second sentence is true either way."
   },
-  "generalSettingsSectionIntegrations": "INTEGRATIONS",
-  "generalSettingsSectionViewing": "VIEWING",
-  "generalSettingsSectionCreating": "CREATING",
-  "generalSettingsSectionApp": "APP",
+  "generalSettingsSectionIntegrations": "Integrations",
+  "generalSettingsSectionViewing": "Viewing",
+  "generalSettingsSectionCreating": "Creating",
+  "generalSettingsSectionApp": "App",
   "appearanceSettingsTitle": "Appearance",
   "appearanceSettingsSubtitle": "Choose how Divine looks on this device",
   "appearanceSettingsSystem": "System default",
@@ -374,10 +374,10 @@
       }
     }
   },
-  "contentFiltersAdultContent": "ADULT CONTENT",
+  "contentFiltersAdultContent": "Adult content",
   "contentFiltersViolenceGore": "VIOLENCE & GORE",
-  "contentFiltersSubstances": "SUBSTANCES",
-  "contentFiltersOther": "OTHER",
+  "contentFiltersSubstances": "Substances",
+  "contentFiltersOther": "Other",
   "contentFiltersShow": "Show",
   "contentFiltersWarn": "Warn",
   "contentFiltersFilterOut": "Filter Out",
@@ -2766,9 +2766,9 @@
   "notificationSettingsAboutDescription": "Notifications are powered by the Nostr protocol. Real-time updates depend on your connection to Nostr relays. Some notifications may have delays.",
   "safetySettingsShowDivineHostedOnly": "Only show Divine-hosted videos",
   "safetySettingsShowDivineHostedOnlySubtitle": "Hide videos served from other media hosts",
-  "safetySettingsModeration": "MODERATION",
-  "safetySettingsBlockedUsers": "BLOCKED USERS",
-  "safetySettingsAgeVerification": "AGE VERIFICATION",
+  "safetySettingsModeration": "Moderation",
+  "safetySettingsBlockedUsers": "Blocked users",
+  "safetySettingsAgeVerification": "Age verification",
   "safetySettingsAgeConfirmation": "I confirm I am 18 years or older",
   "safetySettingsAgeRequired": "Required to view adult content",
   "safetySettingsAgeRequiredWebNsfw": "Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW content settings are managed on divine.video.",

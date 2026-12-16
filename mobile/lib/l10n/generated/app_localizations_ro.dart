@@ -344,7 +344,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Alege ce date de utilizare partajezi';
 
   @override
-  String get privacySettingsAnalyticsSection => 'STATISTICI';
+  String get privacySettingsAnalyticsSection => 'Statistici';
 
   @override
   String get privacySettingsShareUsage => 'Partajează datele de utilizare';
@@ -372,16 +372,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut salva. Indicatorii de scriere rămân cum erau.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRĂRI';
+  String get generalSettingsSectionIntegrations => 'Integrări';
 
   @override
-  String get generalSettingsSectionViewing => 'VIZIONARE';
+  String get generalSettingsSectionViewing => 'Vizionare';
 
   @override
-  String get generalSettingsSectionCreating => 'CREAȚIE';
+  String get generalSettingsSectionCreating => 'Creație';
 
   @override
-  String get generalSettingsSectionApp => 'APLICAȚIE';
+  String get generalSettingsSectionApp => 'Aplicație';
 
   @override
   String get appearanceSettingsTitle => 'Aspect';
@@ -533,16 +533,16 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'CONȚINUT PENTRU ADULȚI';
+  String get contentFiltersAdultContent => 'Conținut pentru adulți';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENȚĂ ȘI SÂNGE';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANȚE';
+  String get contentFiltersSubstances => 'Substanțe';
 
   @override
-  String get contentFiltersOther => 'ALTELE';
+  String get contentFiltersOther => 'Altele';
 
   @override
   String get contentFiltersShow => 'Arată';
@@ -3579,13 +3579,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ascunde videoclipurile servite de alte găzduiri media';
 
   @override
-  String get safetySettingsModeration => 'MODERARE';
+  String get safetySettingsModeration => 'Moderare';
 
   @override
-  String get safetySettingsBlockedUsers => 'UTILIZATORI BLOCAȚI';
+  String get safetySettingsBlockedUsers => 'Utilizatori blocați';
 
   @override
-  String get safetySettingsAgeVerification => 'VERIFICARE VÂRSTĂ';
+  String get safetySettingsAgeVerification => 'Verificare vârstă';
 
   @override
   String get safetySettingsAgeConfirmation =>

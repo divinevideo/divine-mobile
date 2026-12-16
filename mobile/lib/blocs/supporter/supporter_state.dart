@@ -100,21 +100,29 @@ class SupporterState extends Equatable {
   /// percentage rounded down so it never overstates.
   ///
   /// Null when there is nothing to compare: [tier] is not annual, the store
-  /// gave no amounts, or the two plans are priced in different currencies.
+  /// gave no price or currency, or the two plans are priced in different
+  /// currencies.
   int? savingsPercent(SupporterTier tier) {
     final annual = tier.amount;
-    if (tier.billingPeriod != SupporterBillingPeriod.annual || annual == null) {
+    final currency = tier.currencyCode;
+    if (tier.billingPeriod != SupporterBillingPeriod.annual ||
+        annual == null ||
+        annual <= 0 ||
+        currency == null ||
+        currency.isEmpty) {
       return null;
     }
     for (final other in tiers) {
       final monthly = other.amount;
       if (other.billingPeriod != SupporterBillingPeriod.monthly ||
-          other.currencyCode != tier.currencyCode ||
+          other.currencyCode != currency ||
           monthly == null ||
           monthly <= 0) {
         continue;
       }
-      final percent = ((1 - annual / (monthly * 12)) * 100).floor();
+      // Whole hundredths, so 54 against 12 x 5 is exactly 10% and not 9.99.
+      final yearly = (monthly * 12 * 100).round();
+      final percent = (yearly - (annual * 100).round()) * 100 ~/ yearly;
       return percent > 0 ? percent : null;
     }
     return null;

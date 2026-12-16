@@ -367,7 +367,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get generalSettingsSectionCreating => 'సృష్టిస్తోంది';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'స్వరూపం';

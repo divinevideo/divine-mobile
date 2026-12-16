@@ -328,7 +328,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Choose what usage data you share';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALYTICS';
+  String get privacySettingsAnalyticsSection => 'Analytics';
 
   @override
   String get privacySettingsShareUsage => 'Share usage data';
@@ -356,16 +356,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t save that. Typing indicators stay as they were.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRATIONS';
+  String get generalSettingsSectionIntegrations => 'Integrations';
 
   @override
-  String get generalSettingsSectionViewing => 'VIEWING';
+  String get generalSettingsSectionViewing => 'Viewing';
 
   @override
-  String get generalSettingsSectionCreating => 'CREATING';
+  String get generalSettingsSectionCreating => 'Creating';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'Appearance';
@@ -514,16 +514,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'ADULT CONTENT';
+  String get contentFiltersAdultContent => 'Adult content';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENCE & GORE';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANCES';
+  String get contentFiltersSubstances => 'Substances';
 
   @override
-  String get contentFiltersOther => 'OTHER';
+  String get contentFiltersOther => 'Other';
 
   @override
   String get contentFiltersShow => 'Show';
@@ -3511,13 +3511,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hide videos served from other media hosts';
 
   @override
-  String get safetySettingsModeration => 'MODERATION';
+  String get safetySettingsModeration => 'Moderation';
 
   @override
-  String get safetySettingsBlockedUsers => 'BLOCKED USERS';
+  String get safetySettingsBlockedUsers => 'Blocked users';
 
   @override
-  String get safetySettingsAgeVerification => 'AGE VERIFICATION';
+  String get safetySettingsAgeVerification => 'Age verification';
 
   @override
   String get safetySettingsAgeConfirmation =>

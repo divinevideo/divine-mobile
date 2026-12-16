@@ -52,6 +52,7 @@ class DivineListItem extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.titleColor,
+    this.enabled = true,
     this.showDivider = true,
     super.key,
   });
@@ -83,6 +84,13 @@ class DivineListItem extends StatelessWidget {
   /// Overrides the title colour — for destructive or warning rows.
   final Color? titleColor;
 
+  /// Whether the row can be used. A disabled row is dimmed, ignores taps and
+  /// is announced as unavailable.
+  final bool enabled;
+
+  /// Opacity of a row that is not [enabled].
+  static const disabledOpacity = 0.5;
+
   /// Whether to draw the divider under the row. Turn it off when the row is
   /// the head of a larger block that draws its own divider at its foot.
   final bool showDivider;
@@ -93,6 +101,7 @@ class DivineListItem extends StatelessWidget {
     final leading = this.leading;
     final trailing = this.trailing;
     final subtitle = this.subtitle;
+    final onTap = enabled ? this.onTap : null;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -106,52 +115,59 @@ class DivineListItem extends StatelessWidget {
       ),
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: padding,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: gap,
-              children: [
-                if (leading != null)
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: titleLineHeight,
-                      ),
-                      child: Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: leading,
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Text(
-                        title,
-                        style: VineTheme.titleMediumFont(
-                          color: titleColor ?? colors.primaryText,
-                        ),
-                      ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle,
-                          style: VineTheme.bodyMediumFont(
-                            color: colors.onSurfaceVariant,
+        child: Semantics(
+          button: onTap != null,
+          enabled: enabled,
+          child: Opacity(
+            opacity: enabled ? 1 : disabledOpacity,
+            child: Padding(
+              padding: padding,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: gap,
+                  children: [
+                    if (leading != null)
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: titleLineHeight,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: leading,
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          Text(
+                            title,
+                            style: VineTheme.titleMediumFont(
+                              color: titleColor ?? colors.primaryText,
+                            ),
+                          ),
+                          if (subtitle != null)
+                            Text(
+                              subtitle,
+                              style: VineTheme.bodyMediumFont(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (trailing != null)
+                      Align(alignment: Alignment.bottomRight, child: trailing),
+                  ],
                 ),
-                if (trailing != null)
-                  Align(alignment: Alignment.bottomRight, child: trailing),
-              ],
+              ),
             ),
           ),
         ),

@@ -276,7 +276,7 @@ void main() {
             home: Scaffold(
               body: DivineListStyle(
                 layout: DivineListLayout.spacious,
-                child: DivineSectionHeader('NETWORK', showDivider: showDivider),
+                child: DivineSectionHeader('Network', showDivider: showDivider),
               ),
             ),
           ),
