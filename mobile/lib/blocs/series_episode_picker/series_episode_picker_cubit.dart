@@ -36,7 +36,6 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
 
   final CuratedListService _service;
   final VideoSeriesTagPublisher _tagPublisher;
-  final _observedSources = <String, Set<String>>{};
 
   /// The author-scoped id of the series the videos are added to.
   final String seriesId;
@@ -92,12 +91,14 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
   }
 
   /// Source series by picked address. The move prompt confirms this snapshot.
+  /// A series that only the video's tag still names is not one: removing an
+  /// episode or deleting its series leaves that tag behind.
   Map<String, Set<String>> get movesToConfirm {
     final moves = <String, Set<String>>{};
     for (final video in state.selected) {
       final coordinate = video.addressableId;
       if (coordinate == null) continue;
-      final sources = _sourcesToConfirm(video);
+      final sources = _otherSeriesOf(video);
       if (sources.isNotEmpty) moves[coordinate] = sources;
     }
     return moves;
@@ -242,12 +243,6 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
         video,
         seriesCoordinate,
         allowMove: (sourceIds) async {
-          final coordinate = video.addressableId;
-          if (coordinate == null) return false;
-          _observedSources[coordinate] = sourceIds;
-          final confirmed = confirmedMoves[coordinate] ?? const <String>{};
-          if (!sourceIds.every(confirmed.contains)) return false;
-
           final cachedSources = _otherSeriesOf(video);
           final results = await [
             for (final source in sourceIds)
@@ -257,7 +252,10 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
                   () => _service.refreshSeriesMoveSource(source),
                 ),
           ].wait;
-          return results.every((resolved) => resolved);
+          // A read can find the video in a series this device had not synced.
+          // The next attempt asks about that one.
+          return results.every((resolved) => resolved) &&
+              _hasConfirmedSources(video, confirmedMoves);
         },
       );
     } on Object catch (error, stackTrace) {
@@ -301,17 +299,7 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     Map<String, Set<String>> confirmedMoves,
   ) {
     final confirmed = confirmedMoves[video.addressableId] ?? const <String>{};
-    return _sourcesToConfirm(video).every(confirmed.contains);
-  }
-
-  Set<String> _sourcesToConfirm(VideoEvent video) {
-    final tagged = video.seriesCoordinate;
-    return {
-      ..._otherSeriesOf(video),
-      ...?_observedSources[video.addressableId],
-      if (tagged != null && tagged != '30005:$seriesId')
-        tagged.substring('30005:'.length),
-    };
+    return _otherSeriesOf(video).every(confirmed.contains);
   }
 
   Future<bool> _leaveOtherSeries(VideoEvent video, Set<String> sources) async {

@@ -375,83 +375,98 @@ void main() {
         );
       });
 
-      test('resolves a confirmed tagged source that has not synced', () async {
+      group('whose tag names a series this device has not synced', () {
         final source = '$_owner:unsynced';
-        final video = _video('four')
-            .copyWith(seriesCoordinate: '30005:$source');
-        when(() => service.refreshSeriesMoveSource(source))
-            .thenAnswer((_) async {
-              lists = [
-                ...lists,
-                _list('unsynced', ['four']),
-              ];
-              return true;
-            });
-        when(
-          () => publisher.publish(
-            any(),
-            any(),
-            allowMove: any(named: 'allowMove'),
-          ),
-        ).thenAnswer(
-          (call) =>
-              (call.namedArguments[#allowMove]
-                  as Future<bool> Function(Set<String>))(
-                {source},
-              ),
-        );
-        cubit.toggle(video);
-        final moves = cubit.movesToConfirm;
-        expect(
-          moves,
-          equals({
-            _address('four'): {source},
-          }),
-        );
+        late VideoEvent video;
 
-        await cubit.addSelected(confirmedMoves: moves);
-
-        verify(() => service.refreshSeriesMoveSource(source)).called(1);
-        verify(
-          () => service.removeVideoFromList(
-            source,
-            _address('four'),
-            confirmed: true,
-          ),
-        ).called(1);
-        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
-      });
-
-      test(
-        'offers a new confirmation when the signed revision names a source',
-        () async {
-          final source = '$_owner:unsynced';
+        setUp(() {
+          video = _video('four').copyWith(seriesCoordinate: '30005:$source');
           when(
             () => publisher.publish(
               any(),
               any(),
               allowMove: any(named: 'allowMove'),
             ),
-          ).thenAnswer(
-            (call) =>
-                (call.namedArguments[#allowMove]
-                    as Future<bool> Function(Set<String>))(
-                  {source},
-                ),
-          );
-          cubit.toggle(_video('four'));
+          ).thenAnswer((call) {
+            final allowMove =
+                call.namedArguments[#allowMove]
+                    as Future<bool> Function(Set<String>);
+            return allowMove({source});
+          });
+          cubit.toggle(video);
+        });
 
-          await cubit.addSelected();
+        test('asks once the read finds the video there', () async {
+          when(() => service.refreshSeriesMoveSource(source)).thenAnswer((
+            _,
+          ) async {
+            lists = [
+              ...lists,
+              _list('unsynced', ['four']),
+            ];
+            return true;
+          });
+
+          await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
           verifyNever(() => service.appendAllToSeries(any(), any()));
+          expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
+          final moves = cubit.movesToConfirm;
           expect(
-            cubit.movesToConfirm,
+            moves,
             equals({
               _address('four'): {source},
             }),
           );
-        },
-      );
+
+          await cubit.addSelected(confirmedMoves: moves);
+
+          verify(() => service.refreshSeriesMoveSource(source)).called(1);
+          verify(
+            () => service.removeVideoFromList(
+              source,
+              _address('four'),
+              confirmed: true,
+            ),
+          ).called(1);
+          expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
+        });
+
+        test('adds it without asking when no series holds it', () async {
+          when(
+            () => service.refreshSeriesMoveSource(source),
+          ).thenAnswer((_) async => true);
+          expect(cubit.movesToConfirm, isEmpty);
+
+          await cubit.addSelected();
+
+          verifyNever(
+            () => service.removeVideoFromList(any(), any(), confirmed: true),
+          );
+          expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
+        });
+
+        test('keeps it picked when that series cannot be read', () async {
+          when(
+            () => service.refreshSeriesMoveSource(source),
+          ).thenAnswer((_) async => false);
+
+          await cubit.addSelected();
+
+          verifyNever(() => service.appendAllToSeries(any(), any()));
+          expect(cubit.state.selected, equals([video]));
+          expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
+        });
+      });
+
+      test('does not count a video removed from the series it still names', () {
+        // Removing an episode leaves its tag behind: the list decides.
+        cubit.toggle(
+          _video('four').copyWith(seriesCoordinate: '30005:$_owner:old-show'),
+        );
+
+        expect(cubit.movesToConfirm, isEmpty);
+      });
 
       test('leaves the other series once it is added', () async {
         cubit.toggle(_video('three'));
