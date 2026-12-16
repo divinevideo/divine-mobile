@@ -70,6 +70,7 @@ abstract final class CreationEntryPoint {
   static const postPublish = 'post_publish';
   static const editor = 'editor';
   static const collabRoom = 'collab_room';
+  static const directMessage = 'direct_message';
 
   static String fromName(String? value) => switch (value) {
     direct ||
@@ -81,7 +82,8 @@ abstract final class CreationEntryPoint {
     quickAction ||
     postPublish ||
     editor ||
-    collabRoom => value!,
+    collabRoom ||
+    directMessage => value!,
     _ => direct,
   };
 }

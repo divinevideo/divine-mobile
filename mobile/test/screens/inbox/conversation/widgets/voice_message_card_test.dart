@@ -12,6 +12,7 @@ import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 
+import '../../../../helpers/contrast.dart';
 import '../../../../helpers/test_provider_overrides.dart';
 
 const _id = 'voice';
@@ -43,10 +44,11 @@ void main() {
       DmVoicePlaybackState playback, {
       Locale? locale,
       Widget Function(Widget card)? within,
+      bool isOnSentFill = false,
     }) {
       final voiceCard = VoiceMessageCard(
         playback: playback,
-        isOnSentFill: false,
+        isOnSentFill: isOnSentFill,
         onToggle: () => toggles++,
         onSeek: sought.add,
       );
@@ -80,6 +82,18 @@ void main() {
         expect(find.bySemanticsLabel(l10n.inboxVoiceMessagePlay), findsOne);
         expect(find.text(l10n.inboxVoiceMessageLabel), findsOne);
         expect(find.byType(Slider), findsNothing);
+      });
+
+      testWidgets("keeps its caption readable on a sent bubble's green", (
+        tester,
+      ) async {
+        await tester.pumpWidget(card(playing, isOnSentFill: true));
+
+        final caption = tester.widget<Text>(find.text('0:05 / 0:12'));
+        expect(
+          contrastRatio(caption.style!.color!, VineTheme.primaryBubble),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       testWidgets("its caption in the reader's language", (tester) async {
