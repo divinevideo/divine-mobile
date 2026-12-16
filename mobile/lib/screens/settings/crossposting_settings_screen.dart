@@ -329,6 +329,14 @@ class _NoPlatforms extends StatelessWidget {
 }
 
 class _PlatformCard extends StatelessWidget {
+  static const double _rowGap = 10;
+
+  /// The padding a small DivineButton adds around its label.
+  static const double _actionButtonInsets = 40;
+
+  /// The narrowest account name that stays readable beside the button.
+  static const double _minNameWidth = 96;
+
   const _PlatformCard({required this.entry, required this.state});
 
   final CrosspostingPlatformSettings entry;
@@ -372,16 +380,19 @@ class _PlatformCard extends StatelessWidget {
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
           );
-          // Reserve room for the icon, row gaps, button insets, and a
-          // readable account name before putting the button on the same line.
-          const inlineSpace = 44 + 20 + 40 + 96;
+          // The button shares the row only if a readable name still fits.
+          const inlineSpace =
+              SettingsIconTile.defaultSize +
+              2 * _rowGap +
+              _actionButtonInsets +
+              _minNameWidth;
           final stacked = constraints.maxWidth < actionTextWidth + inlineSpace;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,
             children: [
               Row(
-                spacing: 10,
+                spacing: _rowGap,
                 children: [
                   SettingsIconTile(icon: entry.platform.icon),
                   Expanded(

@@ -110,7 +110,7 @@ class SettingsIconTile extends StatelessWidget {
   const SettingsIconTile({
     required this.icon,
     this.color,
-    this.size = 44,
+    this.size = defaultSize,
     super.key,
   }) : letter = null;
 
@@ -118,9 +118,12 @@ class SettingsIconTile extends StatelessWidget {
   const SettingsIconTile.letter(
     String this.letter, {
     this.color,
-    this.size = 44,
+    this.size = defaultSize,
     super.key,
   }) : icon = null;
+
+  /// The side of the tile when no [size] is given.
+  static const double defaultSize = 44;
 
   final DivineIconName? icon;
   final String? letter;
