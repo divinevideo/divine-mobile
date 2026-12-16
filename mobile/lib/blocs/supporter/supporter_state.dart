@@ -120,9 +120,11 @@ class SupporterState extends Equatable {
           monthly <= 0) {
         continue;
       }
-      // Whole hundredths, so 54 against 12 x 5 is exactly 10% and not 9.99.
-      final yearly = (monthly * 12 * 100).round();
-      final percent = (yearly - (annual * 100).round()) * 100 ~/ yearly;
+      // Keep the store's micro-unit precision before rounding the percentage.
+      const priceScale = 1000000;
+      final yearly = (monthly * priceScale).round() * 12;
+      if (yearly == 0) continue;
+      final percent = (yearly - (annual * priceScale).round()) * 100 ~/ yearly;
       return percent > 0 ? percent : null;
     }
     return null;

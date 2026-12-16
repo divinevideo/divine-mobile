@@ -63,6 +63,17 @@ void main() {
         }
       });
 
+      test('does not overstate savings for three-decimal prices', () {
+        final plan = annual(amount: 18.028, currency: 'KWD');
+        final state = SupporterState(
+          tiers: [
+            plan,
+            monthly(amount: 2.003, currency: 'KWD'),
+          ],
+        );
+        expect(state.savingsPercent(plan), 24);
+      });
+
       test('is null for the monthly plan', () {
         final state = SupporterState(tiers: [annual(), monthly()]);
         expect(state.savingsPercent(monthly()), isNull);
