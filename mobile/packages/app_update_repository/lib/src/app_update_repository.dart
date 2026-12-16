@@ -136,7 +136,10 @@ class AppUpdateRepository {
     final latestVersion = _prefs.getString(UpdatePrefsKeys.latestVersion);
     final cachedDownloadUrl = _prefs.getString(UpdatePrefsKeys.downloadUrl);
     if (latestVersion == null || cachedDownloadUrl == null) return null;
-    if (!isOlderThan(_currentVersion, latestVersion)) {
+    // Play may have just installed the newest version it offers, which can
+    // still be older than the cached GitHub release.
+    if (!isOlderThan(_currentVersion, latestVersion) ||
+        !await _storeHasUpdate()) {
       await _clearCachedUpdate();
       return null;
     }
@@ -188,9 +191,10 @@ class AppUpdateRepository {
   /// Whether the store this install updates from has a newer version yet.
   ///
   /// Google Play trails GitHub while a release is in review or rolling out in
-  /// stages, so a Play install is only told about an update Play can install.
-  /// When Play cannot be asked, the GitHub release decides, as it does for
-  /// every other install.
+  /// stages, so a Play install is only told about an update once Play has one
+  /// for it. Play reports only that it has an update, not which version, so
+  /// the GitHub release still names it. When Play cannot be asked, the GitHub
+  /// release decides, as it does for every other install.
   Future<bool> _storeHasUpdate() async {
     final updater = _inAppUpdater;
     if (_installSource != InstallSource.playStore || updater == null) {

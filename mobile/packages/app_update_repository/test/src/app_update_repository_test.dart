@@ -437,6 +437,56 @@ void main() {
         expect(result!.urgency, equals(UpdateUrgency.gentle));
       });
 
+      group('with a cached release', () {
+        setUp(() async {
+          SharedPreferences.setMockInitialValues({
+            UpdatePrefsKeys.lastChecked: DateTime.now()
+                .subtract(const Duration(hours: 1))
+                .toIso8601String(),
+            UpdatePrefsKeys.latestVersion: '1.0.8',
+            UpdatePrefsKeys.downloadUrl: DownloadUrls.playStore,
+          });
+          prefs = await SharedPreferences.getInstance();
+        });
+
+        test(
+          'drops it once Google Play has nothing newer to install',
+          () async {
+            // Play rolled out 1.0.7 and just installed it; GitHub has 1.0.8.
+            when(
+              () => updater.isUpdateAvailable(),
+            ).thenAnswer((_) async => false);
+
+            final repo = buildRepo(
+              currentVersion: '1.0.7',
+              installSource: InstallSource.playStore,
+              inAppUpdater: updater,
+            );
+            final result = await repo.checkForUpdate();
+
+            expect(result, isNull);
+            expect(prefs.getString(UpdatePrefsKeys.latestVersion), isNull);
+            expect(prefs.getString(UpdatePrefsKeys.downloadUrl), isNull);
+          },
+        );
+
+        test('keeps it while Google Play still has an update', () async {
+          when(
+            () => updater.isUpdateAvailable(),
+          ).thenAnswer((_) async => true);
+
+          final repo = buildRepo(
+            currentVersion: '1.0.7',
+            installSource: InstallSource.playStore,
+            inAppUpdater: updater,
+          );
+          final result = await repo.checkForUpdate();
+
+          expect(result!.urgency, equals(UpdateUrgency.none));
+          expect(result.latestVersion, equals('1.0.8'));
+        });
+      });
+
       test('does not ask Google Play about other installs', () async {
         final repo = buildRepo(
           installSource: InstallSource.zapstore,
