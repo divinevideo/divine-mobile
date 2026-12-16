@@ -380,7 +380,7 @@ void main() {
 
         await expectLater(
           validator.purchase(quote.productId, quotedTier: quote),
-          throwsA(isA<PurchaseFailedException>()),
+          throwsA(isA<StoreOfferChangedException>()),
         );
         verifyNever(
           () => store.buyNonConsumable(

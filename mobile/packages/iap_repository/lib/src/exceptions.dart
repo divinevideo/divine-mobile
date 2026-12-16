@@ -36,6 +36,13 @@ final class PurchaseFailedException extends EntitlementException {
   final String? responseCode;
 }
 
+/// The displayed offer changed before checkout could start.
+final class StoreOfferChangedException extends EntitlementException {
+  /// Creates a [StoreOfferChangedException].
+  const StoreOfferChangedException()
+    : super('The selected store offer changed.', 'StoreOfferChangedException');
+}
+
 /// The store already holds an unfinished purchase of the product, so it did
 /// not start another one. The entitlement is not yet active.
 ///

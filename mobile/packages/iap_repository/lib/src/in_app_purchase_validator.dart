@@ -309,10 +309,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
         }).firstOrNull;
         if (product == null) {
           _pendingPurchases.remove(productId);
-          throw const PurchaseFailedException(
-            'not_started',
-            'The selected store offer is unavailable.',
-          );
+          throw const StoreOfferChangedException();
         }
       } else {
         product = products.firstOrNull;

@@ -91,10 +91,10 @@ abstract class EntitlementValidator {
   /// canonical Worker verifies the emitted proof. Pass [quotedTier] to
   /// match a displayed Play offer to fresh store details.
   ///
-  /// Throws StoreUnavailableException, PurchaseFailedException, or
-  /// PurchasePendingException. PurchasePendingException means the store
-  /// already holds an unfinished purchase of [productId] and did not start
-  /// another one.
+  /// Throws StoreUnavailableException, StoreOfferChangedException,
+  /// PurchaseFailedException, or PurchasePendingException. The last means
+  /// the store already holds an unfinished purchase of [productId] and did
+  /// not start another one.
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,

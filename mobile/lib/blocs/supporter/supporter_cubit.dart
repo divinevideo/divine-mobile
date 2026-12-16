@@ -138,14 +138,22 @@ class SupporterCubit extends Cubit<SupporterState> {
   }
 
   /// Fetch the available supporter tiers from the store.
-  Future<void> loadTiers() async {
-    _emit(state.copyWith(status: SupporterStatus.loading, clearFailure: true));
+  Future<void> loadTiers({bool afterOfferChange = false}) async {
+    _emit(
+      state.copyWith(
+        status: SupporterStatus.loading,
+        tiers: afterOfferChange ? const [] : null,
+        awaitingPurchaseConfirmation: afterOfferChange ? false : null,
+        clearFailure: true,
+      ),
+    );
     try {
       final tiers = await _repository.validator.fetchProducts();
       if (isClosed) return;
       _emit(
         state.copyWith(
           tiers: tiers,
+          failure: afterOfferChange ? SupporterFailure.purchaseFailed : null,
           status: state.status == SupporterStatus.loading
               ? SupporterStatus.idle
               : state.status,
@@ -211,6 +219,9 @@ class SupporterCubit extends Cubit<SupporterState> {
           clearFailure: true,
         ),
       );
+    } on StoreOfferChangedException {
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
+      if (!isClosed) await loadTiers(afterOfferChange: true);
     } on EntitlementException catch (e) {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(
