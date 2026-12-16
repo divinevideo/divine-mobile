@@ -151,7 +151,7 @@ class AppUpdateRepository {
     return AppVersionInfo(
       latestVersion: store.version,
       publishedAt: store.releasedAt,
-      releaseNotesUrl: release.releaseNotesUrl,
+      releaseNotesUrl: sameVersion ? release.releaseNotesUrl : null,
       releaseHighlights: sameVersion ? release.releaseHighlights : const [],
       minimumVersion: release.minimumVersion,
     );

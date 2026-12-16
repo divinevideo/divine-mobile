@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-/// Version information parsed from the GitHub Releases API.
+/// Version information for an available app update.
 class AppVersionInfo extends Equatable {
   /// Creates an [AppVersionInfo].
   const AppVersionInfo({
@@ -11,14 +11,14 @@ class AppVersionInfo extends Equatable {
     this.minimumVersion,
   });
 
-  /// The latest release version tag (e.g. "1.0.8").
+  /// The latest available version (e.g. "1.0.8").
   final String latestVersion;
 
   /// When the latest release was published.
   final DateTime publishedAt;
 
-  /// URL to the release notes page on GitHub.
-  final String releaseNotesUrl;
+  /// URL to the matching release notes on GitHub, when available.
+  final String? releaseNotesUrl;
 
   /// Short feature names extracted from the release body.
   final List<String> releaseHighlights;

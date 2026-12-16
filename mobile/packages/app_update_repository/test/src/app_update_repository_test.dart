@@ -429,6 +429,7 @@ void main() {
         expect(result.latestVersion, equals('1.0.38'));
         expect(result.downloadUrl, equals(DownloadUrls.appStore));
         expect(result.releaseHighlights, isEmpty);
+        expect(result.releaseNotesUrl, isNull);
       });
 
       test('keeps the release notes when both versions match', () async {
@@ -438,6 +439,7 @@ void main() {
         final result = await repo.checkForUpdate();
 
         expect(result!.releaseHighlights, equals(['New feature']));
+        expect(result.releaseNotesUrl, endsWith('/tag/1.0.41'));
       });
 
       test('ignores cached updates from before the App Store check', () async {
