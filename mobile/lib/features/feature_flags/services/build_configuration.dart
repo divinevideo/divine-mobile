@@ -139,6 +139,10 @@ class BuildConfiguration {
           'FF_VIDEO_SERIES',
           defaultValue: true,
         );
+      case FeatureFlag.sixtySecondSeries:
+        // Default OFF until a 60s series has been posted end to end and its
+        // run of posts checked in followers' feeds (#8105).
+        return const bool.fromEnvironment('FF_SIXTY_SECOND_SERIES');
     }
   }
 
@@ -209,6 +213,8 @@ class BuildConfiguration {
         return 'FF_DM_TYPING_SEND';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
+      case FeatureFlag.sixtySecondSeries:
+        return 'FF_SIXTY_SECOND_SERIES';
       case FeatureFlag.manageSeriesEpisodes:
         return 'FF_MANAGE_SERIES_EPISODES';
       case FeatureFlag.seriesTabSelector:
