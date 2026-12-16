@@ -34,15 +34,9 @@ class _ObservedService extends CuratedListService {
     String listId,
     String videoId, {
     bool allowSeries = true,
-    bool confirmed = false,
   }) {
     lastRemovalCoordinate = listId;
-    return super.removeVideoFromList(
-      listId,
-      videoId,
-      allowSeries: allowSeries,
-      confirmed: confirmed,
-    );
+    return super.removeVideoFromList(listId, videoId, allowSeries: allowSeries);
   }
 }
 

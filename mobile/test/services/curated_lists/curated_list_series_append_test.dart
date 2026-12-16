@@ -265,6 +265,120 @@ void main() {
       });
     });
 
+    group('refreshSeriesForEpisodes', () {
+      test('accepts an owned public series without sending anything', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        sent.clear();
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isTrue,
+        );
+        expect(sent, isEmpty);
+      });
+
+      test('refuses a series another device stopped marking as one', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        relayEvents.add(
+          await publishedElsewhere(series, const [], marked: false),
+        );
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+
+      test('refuses a series whose current version cannot be read', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        failCurrentVersionReads();
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+
+      test('refuses a private series', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        expect(
+          await service.updateList(listId: series.id, isPublic: false),
+          isTrue,
+        );
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+    });
+
+    group('removeEpisodeFromSeries', () {
+      test('takes the episode out once a relay accepts it', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+        expect(addressTags(sent.last), equals([_episode2]));
+      });
+
+      test('keeps the video in a list another device stopped marking as a '
+          'series', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        relayEvents.add(
+          await publishedElsewhere(series, [_episode1], marked: false),
+        );
+        sent.clear();
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+
+        expect(sent, isEmpty);
+        final list = service.getListById(series.authorScopedId);
+        expect(list?.isSeries, isFalse);
+        expect(list?.videoEventIds, equals([_episode1]));
+      });
+
+      test('queues nothing when the series cannot be read', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        failCurrentVersionReads();
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isFalse,
+        );
+
+        // A queued removal would also run on a list that stopped being a
+        // series meanwhile.
+        final list = service.getListById(series.authorScopedId);
+        expect(list?.localEditDraft, isNull);
+        expect(list?.seriesEpisodes, equals([_episode1]));
+      });
+    });
+
     group('appendAllToSeries', () {
       test('appends every episode in order, in one revision', () async {
         final service = await buildService();

@@ -104,10 +104,13 @@ void main() {
       () => publisher.publish(any(), any(), allowMove: any(named: 'allowMove')),
     ).thenAnswer((_) async => true);
     when(
+      () => service.refreshSeriesForEpisodes(_seriesId),
+    ).thenAnswer((_) async => true);
+    when(
       () => service.appendAllToSeries(any(), any()),
     ).thenAnswer((_) async => SeriesEpisodeAppended(lists.first));
     when(
-      () => service.removeVideoFromList(any(), any(), confirmed: true),
+      () => service.removeEpisodeFromSeries(any(), any()),
     ).thenAnswer((_) async => true);
   });
 
@@ -407,10 +410,9 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
 
         verify(
-          () => service.removeVideoFromList(
+          () => service.removeEpisodeFromSeries(
             '$_owner:old-show',
             '34236:$_owner:three',
-            confirmed: true,
           ),
         ).called(1);
         expect(results, equals([1]));

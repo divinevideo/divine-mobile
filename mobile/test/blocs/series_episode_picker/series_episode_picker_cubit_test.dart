@@ -78,6 +78,9 @@ void main() {
       when(
         () => service.appendAllToSeries(any(), any()),
       ).thenAnswer((_) async => SeriesEpisodeAppended(lists.first));
+      when(
+        () => service.refreshSeriesForEpisodes(_seriesId),
+      ).thenAnswer((_) async => true);
       cubit = SeriesEpisodePickerCubit(
         service: service,
         tagPublisher: publisher,
@@ -179,7 +182,58 @@ void main() {
       });
     });
 
+    group('refreshSelectedRevisions', () {
+      VideoEvent revision(String id, int createdAt) =>
+          _video('three').copyWith(id: id, eventCreatedAt: createdAt);
+
+      test('keeps the newest revision of a picked video', () {
+        cubit
+          ..toggle(revision('older', 100))
+          ..refreshSelectedRevisions([revision('newer', 200)]);
+
+        expect(cubit.state.selected.single.id, equals('newer'));
+      });
+
+      test('drops a picked video that became a reply', () {
+        cubit
+          ..toggle(_video('four'))
+          ..toggle(revision('older', 100))
+          ..refreshSelectedRevisions([
+            revision('newer', 200).copyWith(
+              nostrEventTags: [
+                ['E', 'a' * 64, '', _owner],
+                ['K', '34236'],
+                ['e', 'a' * 64, '', _owner],
+                ['k', '34236'],
+              ],
+            ),
+          ]);
+
+        expect(cubit.state.selectedCoordinates, equals({_address('four')}));
+      });
+    });
+
     group('addSelected', () {
+      test('changes no video when the series cannot take episodes', () async {
+        when(
+          () => service.refreshSeriesForEpisodes(_seriesId),
+        ).thenAnswer((_) async => false);
+        cubit.toggle(_video('three'));
+
+        await cubit.addSelected();
+
+        verifyNever(
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
+        );
+        verifyNever(() => service.appendAllToSeries(any(), any()));
+        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
+        expect(cubit.state.selectedCoordinates, equals({_address('three')}));
+      });
+
       test('names the series in each video, then adds them in the order '
           'picked', () async {
         cubit
@@ -358,7 +412,7 @@ void main() {
           _list('favorites', ['three', 'four'], series: false),
         ];
         when(
-          () => service.removeVideoFromList(any(), any(), confirmed: true),
+          () => service.removeEpisodeFromSeries(any(), any()),
         ).thenAnswer((_) async => true);
       });
 
@@ -423,10 +477,9 @@ void main() {
 
           verify(() => service.refreshSeriesMoveSource(source)).called(1);
           verify(
-            () => service.removeVideoFromList(
+            () => service.removeEpisodeFromSeries(
               source,
               _address('four'),
-              confirmed: true,
             ),
           ).called(1);
           expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
@@ -441,7 +494,7 @@ void main() {
           await cubit.addSelected();
 
           verifyNever(
-            () => service.removeVideoFromList(any(), any(), confirmed: true),
+            () => service.removeEpisodeFromSeries(any(), any()),
           );
           expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
         });
@@ -474,17 +527,15 @@ void main() {
         await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
         verify(
-          () => service.removeVideoFromList(
+          () => service.removeEpisodeFromSeries(
             '$_owner:old-show',
             _address('three'),
-            confirmed: true,
           ),
         ).called(1);
         verifyNever(
-          () => service.removeVideoFromList(
+          () => service.removeEpisodeFromSeries(
             '$_owner:favorites',
             any(),
-            confirmed: true,
           ),
         );
       });
@@ -498,7 +549,7 @@ void main() {
         await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
         verifyNever(
-          () => service.removeVideoFromList(any(), any(), confirmed: true),
+          () => service.removeEpisodeFromSeries(any(), any()),
         );
       });
 
@@ -515,7 +566,7 @@ void main() {
         await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
         verifyNever(
-          () => service.removeVideoFromList(any(), any(), confirmed: true),
+          () => service.removeEpisodeFromSeries(any(), any()),
         );
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
         expect(cubit.state.selected, equals([video]));
@@ -528,10 +579,9 @@ void main() {
 
         verify(() => service.retryListSync(_seriesId)).called(1);
         verify(
-          () => service.removeVideoFromList(
+          () => service.removeEpisodeFromSeries(
             '$_owner:old-show',
             _address('three'),
-            confirmed: true,
           ),
         ).called(1);
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
@@ -571,7 +621,7 @@ void main() {
           await cubit.addSelected(confirmedMoves: cubit.movesToConfirm);
 
           verifyNever(
-            () => service.removeVideoFromList(any(), any(), confirmed: true),
+            () => service.removeEpisodeFromSeries(any(), any()),
           );
           expect(cubit.state.selected, equals([video]));
           expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
@@ -580,7 +630,7 @@ void main() {
 
       test('keeps a move picked when removal cannot be confirmed', () async {
         when(
-          () => service.removeVideoFromList(any(), any(), confirmed: true),
+          () => service.removeEpisodeFromSeries(any(), any()),
         ).thenAnswer((_) async => false);
         cubit.toggle(_video('three'));
 

@@ -125,7 +125,8 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
   }
 
   /// Keeps the newest revision the feed has shown for each picked address.
-  /// The publisher uses that revision as the minimum for its signed read.
+  /// The publisher uses that revision as the minimum for its signed read. A
+  /// video that became a reply is dropped: it is no longer offered.
   void refreshSelectedRevisions(Iterable<VideoEvent> videos) {
     if (state.selected.isEmpty ||
         state.status == SeriesEpisodePickerStatus.adding) {
@@ -143,7 +144,11 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
           video.eventCreatedAt != null &&
           (previous.eventCreatedAt == null ||
               isNewerVideoRevision(video, previous))) {
-        selected[coordinate] = video;
+        if (video.isVideoReply) {
+          selected.remove(coordinate);
+        } else {
+          selected[coordinate] = video;
+        }
         changed = true;
       }
     }
@@ -151,7 +156,8 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
   }
 
   /// Adds the picked videos and removes the [confirmedMoves] from their source
-  /// series. An incomplete add or move stays picked for retry.
+  /// series. An incomplete add or move stays picked for retry. No video is
+  /// changed unless the series can be read and still takes episodes.
   Future<void> addSelected({
     Map<String, Set<String>> confirmedMoves = const {},
   }) async {
@@ -166,6 +172,10 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     }
     emit(state.copyWith(status: SeriesEpisodePickerStatus.adding));
 
+    if (!await _destinationTakesEpisodes()) {
+      emitIfOpen(state.copyWith(status: SeriesEpisodePickerStatus.failure));
+      return;
+    }
     final tagged = await _tagAll(
       [
         for (final video in picked)
@@ -209,6 +219,15 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
         addedCount: state.addedCount + added.length,
       ),
     );
+  }
+
+  Future<bool> _destinationTakesEpisodes() async {
+    try {
+      return await _service.refreshSeriesForEpisodes(seriesId);
+    } on Object catch (error, stackTrace) {
+      if (!isClosed) addError(error, stackTrace);
+      return false;
+    }
   }
 
   /// Makes each of [videos] name the series at [seriesCoordinate], and
@@ -308,10 +327,9 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     var complete = true;
     for (final source in sources) {
       try {
-        final removed = await _service.removeVideoFromList(
+        final removed = await _service.removeEpisodeFromSeries(
           source,
           coordinate,
-          confirmed: true,
         );
         complete = complete && removed;
       } on Object catch (error, stackTrace) {

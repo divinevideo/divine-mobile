@@ -610,25 +610,42 @@ class CuratedListService extends ChangeNotifier {
     }
   }
 
-  /// Removes [videoEventId]. With [allowSeries] false a series is refused.
-  /// With [confirmed], success requires a relay acknowledgment when signed in.
+  /// Removes [videoEventId]; with [allowSeries] false a series is refused.
   Future<bool> removeVideoFromList(
     String listId,
     String videoEventId, {
     bool allowSeries = true,
-    bool confirmed = false,
   }) => _serializeListOperation(
     listId,
-    () => _removeVideoFromList(listId, videoEventId, confirmed: confirmed),
+    () => _removeVideoFromList(listId, videoEventId),
     allowOfflineDraft: true,
     allowSeries: allowSeries,
+    cancelled: false,
+  );
+
+  /// Takes the video at [episodeCoordinate] out of the series [seriesId].
+  ///
+  /// Returns true once a relay accepted that, or when another device made the
+  /// series an ordinary list, which keeps its videos. A series that cannot be
+  /// read is left alone rather than queued: the queued removal would also run
+  /// on a list that stopped being a series meanwhile.
+  Future<bool> removeEpisodeFromSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) => _serializeListOperation(
+    seriesId,
+    () async {
+      final series = getListById(seriesId);
+      if (series != null && !series.isSeries) return true;
+      return _removeVideoFromList(seriesId, episodeCoordinate, confirmed: true);
+    },
     cancelled: false,
   );
 
   Future<bool> _removeVideoFromList(
     String listId,
     String videoEventId, {
-    required bool confirmed,
+    bool confirmed = false,
   }) async {
     try {
       final listIndex = _listIndex(listId);
@@ -671,6 +688,16 @@ class CuratedListService extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Reads the series [seriesId] again and returns whether it can still take
+  /// episodes: another device can have made it private or an ordinary list.
+  /// False when its current version cannot be read.
+  Future<bool> refreshSeriesForEpisodes(String seriesId) =>
+      _serializeListOperation(
+        seriesId,
+        () async => _canTakeEpisodes(seriesId),
+        cancelled: false,
+      );
 
   /// Reads a source series again before changing a video's series tag.
   /// A complete relay read can establish that the source no longer exists, and

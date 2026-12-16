@@ -204,6 +204,12 @@ extension _CuratedListSeriesAppend on CuratedListService {
   bool _isSeriesOwnedBy(String owner, CuratedList list) =>
       list.isSeries && list.isPublic && list.pubkey == owner;
 
+  bool _canTakeEpisodes(String seriesId) {
+    final owner = _relayGateway.currentAuthenticatedPubkey();
+    final series = getListById(seriesId);
+    return owner != null && series != null && _isSeriesOwnedBy(owner, series);
+  }
+
   Future<void> _forgetSeriesLookup(String seriesCoordinate) async {
     final forget = _forgetCachedSeries;
     if (forget == null) return;
