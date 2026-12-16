@@ -60,7 +60,9 @@ void main() {
       );
     });
 
-    testWidgets('shows a list tile ink on the panel', (tester) async {
+    testWidgets('gives a list tile a material inside the clipped panel', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: VineTheme.theme,
@@ -74,7 +76,14 @@ void main() {
         ),
       );
 
-      expect(tester.takeException(), isNull);
+      final clip = tester.element(find.byType(ClipRRect));
+      final inkWell = tester.element(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(Material.of(inkWell), isNot(same(Material.of(clip))));
     });
 
     testWidgets('fills the space the page gives it', (tester) async {
