@@ -348,6 +348,106 @@ void main() {
         },
       );
 
+      for (final addedElsewhere in [false, true]) {
+        testWidgets(
+          'keeps a surviving episode visible when the removal was already '
+          'published elsewhere (with a new episode: $addedElsewhere)',
+          (tester) async {
+            final service = _MockCuratedListService();
+            when(() => service.isCurrentSession).thenReturn(true);
+            when(() => service.isOwnedList(_series.authorScopedId))
+                .thenReturn(true);
+            final baseline = _series.copyWith(nostrEventId: 'a' * 64);
+            final updated = baseline.copyWith(
+              videoEventIds: [_episode('day-2'), _episode('day-3')],
+            );
+            final localLists = _TestCuratedListsState(
+              service,
+              updated.copyWith(
+                pendingRepublish: true,
+                localEditDraft: CuratedListEditDraft(
+                  baseline: baseline,
+                  desired: updated,
+                ),
+              ),
+            );
+            final remote = updated.copyWith(
+              nostrEventId: 'b' * 64,
+              videoEventIds: [
+                ...updated.videoEventIds,
+                if (addedElsewhere) _episode('day-4'),
+              ],
+            );
+            final place = find.text(
+              l10n.videoSeriesChipEpisode('1', addedElsewhere ? '3' : '2'),
+            );
+            answerSeries(null);
+            await pumpChip(
+              tester,
+              SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+              localLists: localLists,
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.text(l10n.videoSeriesChipEpisode('1', '2')),
+              findsOneWidget,
+            );
+
+            // The sync first adopts the other device's revision, then sends
+            // this device's edit on top of it.
+            localLists.updateList(
+              remote.copyWith(
+                pendingRepublish: true,
+                localEditDraft: CuratedListEditDraft(
+                  baseline: remote,
+                  desired: remote,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(place, findsOneWidget);
+
+            localLists.updateList(remote.copyWith(nostrEventId: 'c' * 64));
+            await tester.pumpAndSettle();
+            expect(place, findsOneWidget);
+          },
+        );
+      }
+
+      testWidgets('hides the chip when a queued removal is discarded while the '
+          'relays cannot be read', (tester) async {
+        final service = _MockCuratedListService();
+        when(() => service.isCurrentSession).thenReturn(true);
+        when(() => service.isOwnedList(_series.authorScopedId))
+            .thenReturn(true);
+        final baseline = _series.copyWith(nostrEventId: 'a' * 64);
+        final updated = baseline.copyWith(
+          videoEventIds: [_episode('day-2'), _episode('day-3')],
+        );
+        final localLists = _TestCuratedListsState(
+          service,
+          updated.copyWith(
+            localEditDraft: CuratedListEditDraft(
+              baseline: baseline,
+              desired: updated,
+            ),
+          ),
+        );
+        answerSeries(null);
+        await pumpChip(
+          tester,
+          SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+          localLists: localLists,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Road trip'), findsOneWidget);
+
+        localLists.updateList(baseline);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Road trip'), findsNothing);
+      });
+
       testWidgets('the series name and the episode for an episode', (
         tester,
       ) async {

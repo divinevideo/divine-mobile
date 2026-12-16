@@ -41,8 +41,9 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   CuratedList? _relaySeries;
   CuratedList? _ownedSeries;
 
-  /// A queued revision this chip saw reach the relays after an offline read.
-  String? _syncedOwnedRevisionId;
+  /// Whether [_ownedSeries] comes from an episode edit this chip saw queued,
+  /// so it is shown even while no relay can be read.
+  bool _ownedCarriesEpisodeEdit = false;
   int _loadGeneration = 0;
 
   /// Reads the series and emits where the video sits in it.
@@ -79,20 +80,10 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
 
   /// Uses the current device's list after the owner changes it.
   void applyLocalRevision(CuratedList? list) {
-    final previous = _ownedSeries;
-    if (list != null &&
-        previous != null &&
-        list.localEditDraft == null &&
-        !list.pendingRepublish &&
-        list.nostrEventId != null &&
-        list.nostrEventId != previous.nostrEventId &&
-        _hasPendingEpisodeEdit(previous) &&
-        const ListEquality<String>().equals(
-          list.videoEventIds,
-          previous.videoEventIds,
-        )) {
-      _syncedOwnedRevisionId = list.nostrEventId;
-    }
+    _ownedCarriesEpisodeEdit =
+        list != null &&
+        (_hasPendingEpisodeEdit(list) ||
+            (_ownedCarriesEpisodeEdit && _continuesSync(list)));
     _ownedSeries = list;
     _emitCurrentEpisode();
   }
@@ -105,8 +96,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         owned != null &&
         (_hasPendingEpisodeEdit(owned) ||
             (relay == null
-                ? _syncedOwnedRevisionId != null &&
-                      owned.nostrEventId == _syncedOwnedRevisionId
+                ? _ownedCarriesEpisodeEdit
                 : _isNewer(owned, relay)));
     final series = useOwned ? owned : relay;
     final episode = series != null && series.isSeries && series.isPublic
@@ -114,6 +104,18 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         : null;
     emitIfOpen(episode ?? const VideoSeriesNone());
   }
+
+  /// Whether [list] follows [_ownedSeries] in sending its edit. Syncing first
+  /// merges the edit into the newest relay revision, which can already hold
+  /// it, and then records a relay accepting the same episodes. A discarded
+  /// edit does neither.
+  bool _continuesSync(CuratedList list) =>
+      list.localEditDraft != null ||
+      list.pendingRepublish ||
+      const ListEquality<String>().equals(
+        list.videoEventIds,
+        _ownedSeries?.videoEventIds,
+      );
 
   bool _hasPendingEpisodeEdit(CuratedList list) {
     final baseline = list.localEditDraft?.baseline;
