@@ -8,6 +8,7 @@ import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/repositories/minor_account_review_repository.dart';
 import 'package:openvine/router/routes/minor_account_review_routes.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:openvine/utils/validators.dart';
@@ -113,6 +114,11 @@ class _MinorAccountReviewParentContactScreenState
       if (!mounted) return;
       setState(() {
         _submittedEmail = email;
+      });
+    } on GreenlightRetiredException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = context.l10n.minorAccountReviewGreenlightRetired;
       });
     } catch (_) {
       if (!mounted) return;

@@ -10,7 +10,6 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/environment_provider.dart';
-import 'package:openvine/router/routes/minor_account_review_routes.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class FeatureFlagScreen extends ConsumerWidget {
@@ -84,18 +83,6 @@ class FeatureFlagScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (flag == FeatureFlag.minorConsentInAppRecording &&
-                        isEnabled)
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: DivineButton(
-                          label: context.l10n.minorAccountReviewTitle,
-                          expanded: true,
-                          onPressed: () =>
-                              const MinorAccountReviewWelcomeRouteData()
-                                  .push<void>(context),
-                        ),
-                      ),
                   ],
                 );
               },

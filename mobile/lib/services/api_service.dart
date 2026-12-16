@@ -119,6 +119,7 @@ class ApiService {
       throw ApiException(
         'Could not start Greenlight review',
         statusCode: response.statusCode,
+        responseBody: response.body,
       );
     }
     return jsonDecode(response.body) as Map<String, dynamic>;

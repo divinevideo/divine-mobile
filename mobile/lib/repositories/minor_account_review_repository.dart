@@ -1,11 +1,25 @@
 // ABOUTME: Repository for fetching the current account's parental consent /
 // ABOUTME: minor-account review restriction status from the backend.
 
+import 'dart:convert';
+
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/services/api_service.dart';
 import 'package:openvine/services/consent_upload_session.dart';
 import 'package:openvine/services/minor_account_review_override_service.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+/// The server no longer accepts Divine Greenlight applications.
+///
+/// Thrown when a Greenlight start, parent-contact or parent-consent request is
+/// refused with HTTP 410 and the `greenlight_retired` code. Accounts are for
+/// people 16 and older, so there is nothing to retry.
+class GreenlightRetiredException implements Exception {
+  const GreenlightRetiredException();
+
+  @override
+  String toString() => 'GreenlightRetiredException';
+}
 
 /// One confirmation form's submission lifetime, including its retry snapshot.
 class ParentConsentSubmission {
@@ -53,6 +67,9 @@ class MinorAccountReviewRepository {
 
   /// Submits the parent's contact email for [caseId].
   ///
+  /// Throws [GreenlightRetiredException] when the server no longer accepts
+  /// Greenlight applications.
+  ///
   /// [localReceipt] is the copy written into the developer override when one
   /// is simulating this case locally; see [_completedLocally].
   Future<void> submitParentContact({
@@ -61,13 +78,18 @@ class MinorAccountReviewRepository {
     MinorReviewInstructions? localReceipt,
   }) async {
     if (await _completedLocally(caseId, localReceipt)) return;
-    await _apiService.submitMinorAccountReviewParentContact(
-      caseId: caseId,
-      email: email,
+    await _translateRetired(
+      () => _apiService.submitMinorAccountReviewParentContact(
+        caseId: caseId,
+        email: email,
+      ),
     );
   }
 
   /// Submits the recorded parent-consent clip at [videoPath] for [caseId].
+  ///
+  /// Throws [GreenlightRetiredException] when the server no longer accepts
+  /// Greenlight applications.
   ///
   /// Retain [submission] across retries and dispose it when the form closes.
   ///
@@ -83,7 +105,7 @@ class MinorAccountReviewRepository {
     var submissionCaseId = submission?._uploadSession.caseId ?? caseId;
     if (submissionCaseId == null) {
       final status = MinorAccountReviewStatus.fromJson(
-        await _apiService.startGreenlight(),
+        await _translateRetired(_apiService.startGreenlight),
       );
       final reviewCase = status.currentCase;
       if (reviewCase == null ||
@@ -96,13 +118,42 @@ class MinorAccountReviewRepository {
     }
     submission?._uploadSession.caseId = submissionCaseId;
     if (await _completedLocally(submissionCaseId, localReceipt)) return;
-    await _apiService.submitMinorAccountReviewParentConsent(
-      caseId: submissionCaseId,
-      email: email,
-      videoPath: videoPath,
-      session: submission?._uploadSession,
+    final consentCaseId = submissionCaseId;
+    await _translateRetired(
+      () => _apiService.submitMinorAccountReviewParentConsent(
+        caseId: consentCaseId,
+        email: email,
+        videoPath: videoPath,
+        session: submission?._uploadSession,
+      ),
     );
   }
+
+  /// Runs [request], turning the server's "Greenlight has ended" refusal into
+  /// a [GreenlightRetiredException]. Every other failure is rethrown as is.
+  Future<T> _translateRetired<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on ApiException catch (e) {
+      if (_isGreenlightRetired(e)) throw const GreenlightRetiredException();
+      rethrow;
+    }
+  }
+
+  static bool _isGreenlightRetired(ApiException e) {
+    final body = e.responseBody;
+    if (e.statusCode != 410 || body == null) return false;
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> &&
+          decoded['code'] == greenlightRetiredCode;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  /// The `code` the server sends when it refuses a Greenlight request.
+  static const greenlightRetiredCode = 'greenlight_retired';
 
   /// Marks a locally simulated case submitted instead of calling the backend.
   ///

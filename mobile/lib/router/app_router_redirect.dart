@@ -655,8 +655,9 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     return VideoFeedPage.pathForIndex(0);
   }
 
-  // Consent is available for a voluntary Greenlight application as well as
-  // an existing restriction. The repository creates an owned case on submit.
+  // The in-app consent recording was for Divine Greenlight, which has ended,
+  // so its flag is always off. Anyone who still reaches the recording route
+  // goes back to their review, or to the 16+ family guide without one.
   if (authState == AuthState.authenticated && isRecordConsentRoute) {
     final reviewCase = reviewStatus?.currentCase;
     if (reviewCase != null && !reviewCase.allowsParentVideoOrEmail) {
@@ -670,7 +671,9 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     if (!ref.read(
       isFeatureEnabledProvider(FeatureFlag.minorConsentInAppRecording),
     )) {
-      return MinorAccountReviewParentConsentScreen.path;
+      return reviewStatus?.isRestricted == true
+          ? MinorAccountReviewScreen.path
+          : MinorAccountReviewScreen.welcomePath;
     }
   }
 

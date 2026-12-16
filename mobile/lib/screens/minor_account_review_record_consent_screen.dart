@@ -24,7 +24,6 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/repositories/minor_account_review_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/minor_account_review_routes.dart';
-import 'package:openvine/screens/minor_account_review_parent_consent_screen.dart';
 import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/minor_account_review_checklist_card.dart';
 
@@ -36,9 +35,9 @@ final minorConsentPreviewControllerProvider =
 
 /// Records the parent-consent video in-app, then lets the parent review it.
 ///
-/// Reachable only while `FeatureFlag.minorConsentInAppRecording` is on; the
-/// email route on [MinorAccountReviewParentConsentScreen] stays available as a
-/// fallback either way.
+/// Reachable only while `FeatureFlag.minorConsentInAppRecording` is on, which
+/// no build allows now that Divine Greenlight has ended. The router sends any
+/// visit back to the review screen or the 16+ family guide.
 class MinorAccountReviewRecordConsentScreen extends ConsumerWidget {
   /// Route name for this screen.
   static const routeName = 'minor-account-review-record-consent';
@@ -443,10 +442,13 @@ class _MinorConsentSubmitFormState
             ),
           ),
         ),
-        if (state.status == MinorConsentSubmitStatus.failure) ...[
+        if (state.status == MinorConsentSubmitStatus.failure ||
+            state.status == MinorConsentSubmitStatus.retired) ...[
           const SizedBox(height: 12),
           Text(
-            state.rejectionStatus == null
+            state.status == MinorConsentSubmitStatus.retired
+                ? l10n.minorAccountReviewGreenlightRetired
+                : state.rejectionStatus == null
                 ? l10n.minorAccountReviewRecordConsentSubmitError
                 : l10n.minorAccountReviewRecordConsentRejected,
             style: VineTheme.bodyMediumFont(
@@ -462,6 +464,7 @@ class _MinorConsentSubmitFormState
           expanded: true,
           onPressed:
               isSubmitting ||
+                  state.status == MinorConsentSubmitStatus.retired ||
                   state.rejectionStatus == 413 ||
                   state.rejectionStatus == 415
               ? null

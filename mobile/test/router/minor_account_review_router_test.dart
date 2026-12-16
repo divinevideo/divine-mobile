@@ -21,7 +21,6 @@ import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/account_deletion_recovery_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
-import 'package:openvine/screens/minor_account_review_parent_consent_screen.dart';
 import 'package:openvine/screens/minor_account_review_parent_contact_screen.dart';
 import 'package:openvine/screens/minor_account_review_record_consent_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
@@ -818,36 +817,51 @@ void main() {
       );
     });
 
-    testWidgets(
-      'redirects the record consent route to parent consent while the '
-      'recording flag is off',
-      (tester) async {
-        final container = ProviderContainer(
-          overrides: [
-            ...routerOverrides(),
-            nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-            currentMinorAccountReviewStatusProvider.overrideWith(
-              (ref) async => restrictedStatus(),
-            ),
-            isFeatureEnabledProvider(
-              FeatureFlag.minorConsentInAppRecording,
-            ).overrideWithValue(false),
-          ],
-        );
-        registerContainerTearDown(tester, container);
-        await container.read(currentMinorAccountReviewStatusProvider.future);
-        await pumpRouter(tester, container, activateRouteNormalizer: true);
+    // Divine Greenlight has ended, so the recording flag is always off and
+    // the route must not lead on to the parent-consent screen.
+    for (final (description, status, expectedPath) in [
+      (
+        'a restricted account back to its review',
+        restrictedStatus(),
+        MinorAccountReviewScreen.path,
+      ),
+      (
+        'an account under no review to the 16+ family guide',
+        MinorAccountReviewStatus.active(),
+        MinorAccountReviewScreen.welcomePath,
+      ),
+    ]) {
+      testWidgets(
+        'sends $description from the record consent route while the '
+        'recording flag is off',
+        (tester) async {
+          final container = ProviderContainer(
+            overrides: [
+              ...routerOverrides(),
+              nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
+              currentMinorAccountReviewStatusProvider.overrideWith(
+                (ref) async => status,
+              ),
+              isFeatureEnabledProvider(
+                FeatureFlag.minorConsentInAppRecording,
+              ).overrideWithValue(false),
+            ],
+          );
+          registerContainerTearDown(tester, container);
+          await container.read(currentMinorAccountReviewStatusProvider.future);
+          await pumpRouter(tester, container, activateRouteNormalizer: true);
 
-        final router = container.read(goRouterProvider);
-        router.go(MinorAccountReviewRecordConsentScreen.path);
-        await tester.pumpAndSettle();
+          final router = container.read(goRouterProvider);
+          router.go(MinorAccountReviewRecordConsentScreen.path);
+          await tester.pumpAndSettle();
 
-        expect(
-          router.routeInformationProvider.value.uri.toString(),
-          MinorAccountReviewParentConsentScreen.path,
-        );
-      },
-    );
+          expect(
+            router.routeInformationProvider.value.uri.toString(),
+            expectedPath,
+          );
+        },
+      );
+    }
 
     testWidgets('redirects under-13 cases away from the record consent route', (
       tester,
