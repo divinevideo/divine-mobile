@@ -442,6 +442,18 @@ void main() {
         );
       });
 
+      test('refuses to load while the segments still take taps', () {
+        expect(
+          () => DivineSegmentedControl<int>(
+            segments: _segments,
+            selected: 1,
+            onChanged: (_) {},
+            isLoading: true,
+          ),
+          throwsAssertionError,
+        );
+      });
+
       testWidgets('shows a spinner on the chosen segment while saving', (
         tester,
       ) async {

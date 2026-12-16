@@ -82,7 +82,11 @@ class DivineSegmentedControl<T> extends StatelessWidget {
     this.isLoading = false,
     this.semanticLabel,
     super.key,
-  }) : assert(segments.length >= 2, 'A choice needs at least two segments');
+  }) : assert(segments.length >= 2, 'A choice needs at least two segments'),
+       assert(
+         !isLoading || onChanged == null,
+         'Hold the control with a null onChanged while it is loading',
+       );
 
   /// The options, in the order they are shown.
   final List<DivineSegment<T>> segments;
@@ -101,7 +105,7 @@ class DivineSegmentedControl<T> extends StatelessWidget {
   final DivineSegmentedControlStyle style;
 
   /// Whether the chosen segment is still being saved: it shows a spinner in
-  /// place of its label. Pass a null [onChanged] with it to hold the control.
+  /// place of its label. Requires a null [onChanged], so the control holds.
   final bool isLoading;
 
   /// What screen readers announce for the control as a whole.
