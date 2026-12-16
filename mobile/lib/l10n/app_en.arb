@@ -1802,6 +1802,10 @@
   "@seriesSheetPlaying": {
     "description": "Beside the episode playing now, in a series' episodes sheet."
   },
+  "seriesSheetNew": "New",
+  "@seriesSheetNew": {
+    "description": "Badge beside an episode the viewer has not watched that came out since they last watched the series, in a series' episodes sheet. Agrees with the word for episode."
+  },
   "seriesStripShowAllEpisodes": "Show all episodes",
   "@seriesStripShowAllEpisodes": {
     "description": "Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up."

@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "シリーズページ",
   "seriesSheetPlaying": "再生中",
+  "seriesSheetNew": "新着",
   "seriesStripShowAllEpisodes": "すべてのエピソードを表示",
   "seriesStartNudgeMessage": "第{episode}話から見ますか？",
   "seriesStartNudgeAction": "第{first}話から見る",

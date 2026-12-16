@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Halaman siri",
   "seriesSheetPlaying": "Sedang dimainkan",
+  "seriesSheetNew": "Baharu",
   "seriesStripShowAllEpisodes": "Tunjukkan semua episod",
   "seriesStartNudgeMessage": "Mula pada Ep {episode}?",
   "seriesStartNudgeAction": "Mula dari Ep {first}",

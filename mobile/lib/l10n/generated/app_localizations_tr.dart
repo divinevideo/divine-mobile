@@ -2251,6 +2251,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesSheetPlaying => 'Oynatılıyor';
 
   @override
+  String get seriesSheetNew => 'Yeni';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Tüm bölümleri göster';
 
   @override

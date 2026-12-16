@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Seri sayfası",
   "seriesSheetPlaying": "Oynatılıyor",
+  "seriesSheetNew": "Yeni",
   "seriesStripShowAllEpisodes": "Tüm bölümleri göster",
   "seriesStartNudgeMessage": "{episode}. bölümden mi başlıyorsun?",
   "seriesStartNudgeAction": "{first}. bölümden başla",

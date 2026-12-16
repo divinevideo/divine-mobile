@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Seriesida",
   "seriesSheetPlaying": "Spelas",
+  "seriesSheetNew": "Nytt",
   "seriesStripShowAllEpisodes": "Visa alla avsnitt",
   "seriesStartNudgeMessage": "Hoppar du in i avsnitt {episode}?",
   "seriesStartNudgeAction": "Börja från avsnitt {first}",

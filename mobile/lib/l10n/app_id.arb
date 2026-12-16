@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Halaman seri",
   "seriesSheetPlaying": "Sedang diputar",
+  "seriesSheetNew": "Baru",
   "seriesStripShowAllEpisodes": "Tampilkan semua episode",
   "seriesStartNudgeMessage": "Langsung mulai di Ep {episode}?",
   "seriesStartNudgeAction": "Mulai dari Ep {first}",

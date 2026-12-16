@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "سیریز کا صفحہ",
   "seriesSheetPlaying": "چل رہی ہے",
+  "seriesSheetNew": "نئی",
   "seriesStripShowAllEpisodes": "تمام اقساط دکھائیں",
   "seriesStartNudgeMessage": "قسط {episode} سے شروع؟",
   "seriesStartNudgeAction": "قسط {first} سے شروع کریں",

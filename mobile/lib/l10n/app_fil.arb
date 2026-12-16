@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Page ng series",
   "seriesSheetPlaying": "Nagpe-play",
+  "seriesSheetNew": "Bago",
   "seriesStripShowAllEpisodes": "Ipakita ang lahat ng episode",
   "seriesStartNudgeMessage": "Tatalon ka sa Ep {episode}?",
   "seriesStartNudgeAction": "Simulan sa Ep {first}",

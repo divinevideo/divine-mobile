@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Page de la série",
   "seriesSheetPlaying": "En lecture",
+  "seriesSheetNew": "Nouveau",
   "seriesStripShowAllEpisodes": "Voir tous les épisodes",
   "seriesStartNudgeMessage": "Tu commences à l’épisode {episode} ?",
   "seriesStartNudgeAction": "Commencer à l’ép. {first}",

@@ -2158,6 +2158,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesSheetPlaying => '正在播放';
 
   @override
+  String get seriesSheetNew => '新';
+
+  @override
   String get seriesStripShowAllEpisodes => '显示全部剧集';
 
   @override
