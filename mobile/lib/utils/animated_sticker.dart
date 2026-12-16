@@ -7,7 +7,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:async/async.dart' show RestartableTimer;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart' show StickerData;
 import 'package:openvine/config/app_config.dart';
@@ -129,6 +129,7 @@ Future<File> _download(String url) async {
   final cached = await _cache.getFileFromCache(url);
   if (cached != null && cached.file.existsSync()) return cached.file;
 
+  await _appInForeground();
   final operation = _cache.cacheFileCancellable(url, key: url);
   final stall = RestartableTimer(_stallTimeout, operation.cancel);
   final progress = operation.progressBytes.listen((_) => stall.reset());
@@ -139,6 +140,27 @@ Future<File> _download(String url) async {
   } finally {
     stall.cancel();
     unawaited(progress.cancel());
+  }
+}
+
+/// Completes once the app is in the foreground, right away when it is.
+///
+/// In the background the cache turns every download away at once, so an export
+/// that carries on through a short app switch would use up its attempts.
+Future<void> _appInForeground() async {
+  switch (WidgetsBinding.instance.lifecycleState) {
+    case null || AppLifecycleState.resumed || AppLifecycleState.inactive:
+      return;
+    case AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached:
+      final resumed = Completer<void>();
+      final listener = AppLifecycleListener(onResume: resumed.complete);
+      try {
+        await resumed.future;
+      } finally {
+        listener.dispose();
+      }
   }
 }
 

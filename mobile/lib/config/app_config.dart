@@ -60,7 +60,8 @@ class AppConfig {
   static const String metaAppId = String.fromEnvironment('META_APP_ID');
 
   /// The folder the animated stickers are downloaded from, set per build with
-  /// `ANIMATED_STICKERS_URL`.
+  /// `ANIMATED_STICKERS_URL`. It has to be an `https` address without a slash
+  /// at the end: the media cache turns any other scheme away.
   ///
   /// The sticker picker offers its Animated mode only in builds that set one.
   static const String animatedStickersUrl = String.fromEnvironment(

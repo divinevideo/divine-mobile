@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
@@ -93,6 +94,44 @@ void main() {
 
         expect(operation.isCancelled, isFalse);
         unawaited(progress.close());
+      });
+    });
+
+    test('waits for the app to come back before it downloads', () {
+      final binding = TestWidgetsFlutterBinding.instance;
+      void enter(List<AppLifecycleState> states) =>
+          states.forEach(binding.handleAppLifecycleStateChanged);
+      const back = [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ];
+      enter(const [
+        AppLifecycleState.resumed,
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      addTearDown(() {
+        if (binding.lifecycleState == AppLifecycleState.paused) enter(back);
+      });
+
+      fakeAsync((async) {
+        final operation = stalled();
+        serve([operation]);
+        loadAnimatedStickerFrames(animatedTestStickerUrl).ignore();
+
+        async.elapse(const Duration(minutes: 1));
+        verifyNever(
+          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+        );
+
+        enter(back);
+        async.flushMicrotasks();
+        verify(
+          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+        ).called(1);
+        expect(operation.isCancelled, isFalse);
       });
     });
 
