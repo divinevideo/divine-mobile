@@ -137,6 +137,17 @@ extension CuratedListPublication on CuratedListService {
       if (!published && isCurrentSession) {
         _cacheStore.refreshUnchangedLists(_lists);
       }
+      final baseline = sourceList.localEditDraft?.baseline;
+      if (published && confirmed && baseline != null && baseline.isSeries) {
+        final remaining = target.videoEventIds.toSet();
+        if (baseline.seriesEpisodes.any(
+          (episode) => !remaining.contains(episode),
+        )) {
+          // A lookup can cache the previous relay revision while the removal
+          // is queued. Drop it again after the new revision is accepted.
+          await _forgetSeriesLookup('30005:${target.authorScopedId}');
+        }
+      }
       return published;
     } finally {
       _inFlightListPublications.remove(sourceList.authorScopedId);
