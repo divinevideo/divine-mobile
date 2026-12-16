@@ -338,6 +338,7 @@ void main() {
         final service = await buildService();
         final series = await createSeries(service);
         await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        forgotten.clear();
 
         expect(
           await service.removeEpisodeFromSeries(
@@ -347,6 +348,8 @@ void main() {
           isTrue,
         );
         expect(addressTags(sent.last), equals([_episode2]));
+        // A cached copy would still count the episode that left.
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
       });
 
       test('keeps the video in a list another device stopped marking as a '
@@ -378,6 +381,7 @@ void main() {
         final series = await createSeries(service);
         await service.appendToSeries(series.id, _episode1);
         final before = service.getListById(series.authorScopedId);
+        forgotten.clear();
         answerPublishes(rejectedOutcome);
 
         expect(
@@ -388,6 +392,7 @@ void main() {
           isFalse,
         );
 
+        expect(forgotten, isEmpty);
         expect(service.getListById(series.authorScopedId), equals(before));
         final saved = (await savedLists()).singleWhere(
           (list) => list.id == series.id,
@@ -458,6 +463,7 @@ void main() {
             onEose: any(named: 'onEose'),
           ),
         ).thenAnswer((_) => Stream.fromIterable([relayEvents.last]));
+        forgotten.clear();
         String? storedWhileSending;
         when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
           final event = i.positionalArguments.single as Event;
@@ -477,6 +483,7 @@ void main() {
           isTrue,
         );
         expect(storedWhileSending, equals(relayEvents.last.id));
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
         final list = service.getListById(series.authorScopedId);
         expect(list?.videoEventIds, equals([_episode2]));
         expect(list?.needsSync, isFalse);

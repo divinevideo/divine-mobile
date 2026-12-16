@@ -632,15 +632,22 @@ class CuratedListService extends ChangeNotifier {
   Future<bool> removeEpisodeFromSeries(
     String seriesId,
     String episodeCoordinate,
-  ) => _serializeListOperation(
-    seriesId,
-    () async {
-      final series = getListById(seriesId);
-      if (series != null && !series.isSeries) return true;
-      return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
-    },
-    cancelled: false,
-  );
+  ) async {
+    final removed = await _serializeListOperation(
+      seriesId,
+      () async {
+        final series = getListById(seriesId);
+        if (series != null && !series.isSeries) return true;
+        return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
+      },
+      cancelled: false,
+    );
+    final series = getListById(seriesId);
+    if (removed && series != null) {
+      await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
+    }
+    return removed;
+  }
 
   Future<bool> _removeVideoFromList(
     String listId,

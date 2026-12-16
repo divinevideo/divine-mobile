@@ -220,7 +220,7 @@ extension _CuratedListSeriesAppend on CuratedListService {
       await forget(seriesCoordinate);
     } on Object catch (error, stackTrace) {
       // Reaching the repository can throw while its provider fails to build.
-      // The episode is appended either way, and a stale lookup copy expires
+      // The series is changed either way, and a stale lookup copy expires
       // with its TTL.
       Log.error(
         'Forgetting the cached series $seriesCoordinate failed',
