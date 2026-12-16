@@ -409,7 +409,10 @@ void main() {
             await repo.checkForUpdate(),
             equals(const UpdateCheckResult.none()),
           );
-          expect(prefs.getString(UpdatePrefsKeys.latestVersion), isNull);
+          expect(
+            prefs.getString(UpdatePrefsKeys.appStoreLatestVersion),
+            isNull,
+          );
         });
       }
 
@@ -436,6 +439,43 @@ void main() {
 
         expect(result!.releaseHighlights, equals(['New feature']));
       });
+
+      test('ignores cached updates from before the App Store check', () async {
+        await prefs.setString(
+          UpdatePrefsKeys.lastChecked,
+          DateTime.now().toIso8601String(),
+        );
+        await prefs.setString(UpdatePrefsKeys.latestVersion, '1.0.41');
+        await prefs.setString(
+          UpdatePrefsKeys.downloadUrl,
+          DownloadUrls.appStore,
+        );
+        final repo = buildRepo(
+          currentVersion: '1.0.38',
+          installSource: InstallSource.appStore,
+        );
+
+        expect(await repo.checkForUpdate(), isNull);
+      });
+
+      test(
+        'restores a store-verified update inside the check window',
+        () async {
+          stubVersions(gitHub: '1.0.41', store: '1.0.38');
+          final repo = buildRepo(
+            currentVersion: '1.0.37',
+            installSource: InstallSource.appStore,
+          );
+
+          await repo.checkForUpdate();
+          final cached = await repo.checkForUpdate();
+
+          expect(cached!.latestVersion, '1.0.38');
+          expect(cached.downloadUrl, DownloadUrls.appStore);
+          expect(cached.urgency, UpdateUrgency.none);
+          verify(client.fetchAppStoreVersion).called(1);
+        },
+      );
 
       test('measures the age from the store release', () async {
         stubVersions(gitHub: '1.0.41', store: '1.0.38', storeAgeInDays: 15);

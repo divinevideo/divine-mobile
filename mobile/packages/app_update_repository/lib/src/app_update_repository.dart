@@ -11,6 +11,7 @@ abstract class UpdatePrefsKeys {
     dismissedAt,
     lastChecked,
     latestVersion,
+    appStoreLatestVersion,
     downloadUrl,
   ];
 
@@ -25,6 +26,9 @@ abstract class UpdatePrefsKeys {
 
   /// Key for the latest version found during the last successful check.
   static const latestVersion = 'update_latest_version';
+
+  /// Key for the last App Store version verified by a store lookup.
+  static const appStoreLatestVersion = 'update_app_store_latest_version';
 
   /// Key for the store URL resolved during the last successful check.
   static const downloadUrl = 'update_download_url';
@@ -54,6 +58,16 @@ class AppUpdateRepository {
   final SharedPreferences _prefs;
   final String _currentVersion;
   final InstallSource _installSource;
+
+  bool get _usesAppStore =>
+      _installSource == InstallSource.appStore ||
+      _installSource == InstallSource.testFlight;
+
+  // Older iOS builds cached the GitHub version even when it wasn't in the
+  // store. Only a version verified by the store may be restored on iOS.
+  String get _latestVersionKey => _usesAppStore
+      ? UpdatePrefsKeys.appStoreLatestVersion
+      : UpdatePrefsKeys.latestVersion;
 
   /// Checks for updates, respecting the 24h cache TTL.
   ///
@@ -109,7 +123,7 @@ class AppUpdateRepository {
     final urgency = _applyDismissalRules(rawUrgency, info.latestVersion);
 
     await Future.wait([
-      _prefs.setString(UpdatePrefsKeys.latestVersion, info.latestVersion),
+      _prefs.setString(_latestVersionKey, info.latestVersion),
       _prefs.setString(UpdatePrefsKeys.downloadUrl, downloadUrl),
     ]);
 
@@ -129,28 +143,22 @@ class AppUpdateRepository {
   /// longer supported.
   Future<AppVersionInfo> _fetchAvailableRelease() async {
     final release = await _client.fetchLatestRelease();
-    switch (_installSource) {
-      case InstallSource.appStore || InstallSource.testFlight:
-        final store = await _client.fetchAppStoreVersion();
-        final sameVersion =
-            compareVersions(store.version, release.latestVersion) == 0;
-        return AppVersionInfo(
-          latestVersion: store.version,
-          publishedAt: store.releasedAt,
-          releaseNotesUrl: release.releaseNotesUrl,
-          // These describe the GitHub release, not an older store version.
-          releaseHighlights: sameVersion ? release.releaseHighlights : const [],
-          minimumVersion: release.minimumVersion,
-        );
-      case InstallSource.playStore ||
-          InstallSource.zapstore ||
-          InstallSource.sideload:
-        return release;
-    }
+    if (!_usesAppStore) return release;
+
+    final store = await _client.fetchAppStoreVersion();
+    final sameVersion =
+        compareVersions(store.version, release.latestVersion) == 0;
+    return AppVersionInfo(
+      latestVersion: store.version,
+      publishedAt: store.releasedAt,
+      releaseNotesUrl: release.releaseNotesUrl,
+      releaseHighlights: sameVersion ? release.releaseHighlights : const [],
+      minimumVersion: release.minimumVersion,
+    );
   }
 
   Future<UpdateCheckResult?> _restoreCachedUpdate() async {
-    final latestVersion = _prefs.getString(UpdatePrefsKeys.latestVersion);
+    final latestVersion = _prefs.getString(_latestVersionKey);
     final cachedDownloadUrl = _prefs.getString(UpdatePrefsKeys.downloadUrl);
     if (latestVersion == null || cachedDownloadUrl == null) return null;
     if (!isOlderThan(_currentVersion, latestVersion)) {
@@ -170,7 +178,7 @@ class AppUpdateRepository {
 
   Future<void> _clearCachedUpdate() async {
     await Future.wait([
-      _prefs.remove(UpdatePrefsKeys.latestVersion),
+      _prefs.remove(_latestVersionKey),
       _prefs.remove(UpdatePrefsKeys.downloadUrl),
     ]);
   }
