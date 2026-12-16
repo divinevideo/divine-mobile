@@ -107,7 +107,6 @@ extension CuratedListPublication on CuratedListService {
     bool saveBeforeSend = true,
     bool duringInitialization = false,
     bool explicitDefaultIntent = false,
-    bool forgetSeriesAfterSync = false,
     void Function()? onPublicationUnconfirmed,
   }) async {
     if (!isCurrentSession ||
@@ -137,15 +136,6 @@ extension CuratedListPublication on CuratedListService {
       );
       if (!published && isCurrentSession) {
         _cacheStore.refreshUnchangedLists(_lists);
-      }
-      // A change saved to send later can be looked up before it is sent, which
-      // caches the revision this one replaces. A read during the send can
-      // store the new one, so [published] alone does not tell.
-      if ((sourceList.isSeries || forgetSeriesAfterSync) &&
-          isCurrentSession &&
-          getListById(sourceList.authorScopedId)?.nostrEventId !=
-              sourceList.nostrEventId) {
-        await _forgetSeriesLookup('30005:${target.authorScopedId}');
       }
       return published;
     } finally {
@@ -265,12 +255,7 @@ extension CuratedListPublication on CuratedListService {
             }
           }
           if (current.pubkey != currentOwner) return false;
-          await _publishListToNostr(
-            current,
-            confirmed: true,
-            forgetSeriesAfterSync:
-                _hasSeriesDraft(list) || _hasSeriesDraft(current),
-          );
+          await _publishListToNostr(current, confirmed: true);
           return _isCurrent(owner);
         },
         cancelled: false,
@@ -298,8 +283,7 @@ extension CuratedListPublication on CuratedListService {
       );
     }
 
-    final beforeReconciliation = getListById(listId);
-    final requestedPermissions = permissionIntent(beforeReconciliation);
+    final requestedPermissions = permissionIntent(getListById(listId));
     return _serializeListOperation(
       listId,
       () async {
@@ -365,18 +349,10 @@ extension CuratedListPublication on CuratedListService {
           signedRetry: signedRetry,
           confirmed: true,
           explicitDefaultIntent: true,
-          // Reconciliation can absorb a removal another device already sent.
-          forgetSeriesAfterSync:
-              _hasSeriesDraft(beforeReconciliation) || _hasSeriesDraft(list),
         );
       },
       cancelled: false,
       recovering: true,
     );
-  }
-
-  bool _hasSeriesDraft(CuratedList? list) {
-    final draft = list?.localEditDraft;
-    return draft != null && (draft.baseline.isSeries || draft.desired.isSeries);
   }
 }

@@ -214,6 +214,17 @@ extension _CuratedListSeriesAppend on CuratedListService {
         _canCommitTo(series);
   }
 
+  /// The series [_saveLists] is about to give another relay revision, published
+  /// here or read from a relay. A lookup can hold the one it replaces, also
+  /// when the new one is an ordinary list.
+  List<String> _seriesWithNewRevision() => [
+    for (final list in _lists)
+      if (_cacheStore.acknowledgedList(list.authorScopedId) case final saved?
+          when (saved.isSeries || list.isSeries) &&
+              saved.nostrEventId != list.nostrEventId)
+        '30005:${list.authorScopedId}',
+  ];
+
   Future<void> _forgetSeriesLookup(String seriesCoordinate) async {
     final forget = _forgetCachedSeries;
     if (forget == null) return;

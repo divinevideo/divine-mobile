@@ -623,8 +623,8 @@ class CuratedListService extends ChangeNotifier {
       allowSeries: allowSeries,
       cancelled: false,
     );
-    // Publishing forgets the lookup itself; a removal saved to send later,
-    // which returns false, was not published.
+    // A removal saved to send later returns false and leaves the revision as it
+    // was, so saving it did not forget the lookup.
     final list = getListById(listId);
     if (!removed &&
         list != null &&
@@ -1422,11 +1422,13 @@ class CuratedListService extends ChangeNotifier {
         return false;
       }
       enteredCacheWrite = true;
+      final revisedSeries = _seriesWithNewRevision();
       await _cacheStore.saveListsOrThrow(
         _lists,
         isCurrent: () => _isCurrent(owner),
         ownershipClaims: claims,
       );
+      await revisedSeries.map(_forgetSeriesLookup).wait;
       return true;
     } on Exception catch (error, stackTrace) {
       Log.error(

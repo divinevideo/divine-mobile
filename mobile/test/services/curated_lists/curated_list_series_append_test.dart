@@ -610,7 +610,7 @@ void main() {
             expect(await service.retryListSync(series.id), isTrue);
 
             expect(addressTags(sent.last), [_episode2]);
-            expect(forgotten, equals(['30005:$_owner:${series.id}']));
+            expect(forgotten.toSet(), equals({'30005:$_owner:${series.id}'}));
           },
         );
       }
@@ -648,9 +648,7 @@ void main() {
           return service;
         }
 
-        Future<void> expectEpisodeGone(CuratedListService service) async {
-          expect(addressTags(sent.last), equals([_episode2]));
-          final series = service.lists.singleWhere((list) => list.isSeries);
+        Future<void> expectEpisodeGone(CuratedList series) async {
           expect(
             await lookups.fetchSeriesContaining(
               seriesCoordinate: '30005:$_owner:${series.id}',
@@ -660,34 +658,71 @@ void main() {
           );
         }
 
-        test(
-          'the automatic backup forgets the series cached meanwhile',
-          () async {
-            final service = await queueRemoval();
-            when(
-              () => client.subscribe(
-                any(),
-                onEose: any(named: 'onEose'),
-                closeOnEose: any(named: 'closeOnEose'),
-              ),
-            ).thenAnswer((i) => completedOwnedListSnapshot(i, relayEvents));
+        for (final ordinaryNow in [false, true]) {
+          group('(made an ordinary list elsewhere: $ordinaryNow)', () {
+            late CuratedListService service;
+            late CuratedList series;
 
-            await service.fetchUserListsFromRelays(force: true);
+            setUp(() async {
+              service = await queueRemoval();
+              series = service.lists.singleWhere((list) => list.isSeries);
+              if (ordinaryNow) {
+                relayEvents.add(
+                  await publishedElsewhere(
+                    series,
+                    [_episode1, _episode2],
+                    marked: false,
+                  ),
+                );
+              }
+            });
 
-            await expectEpisodeGone(service);
-          },
-        );
+            test('a retry forgets the series cached meanwhile', () async {
+              expect(await service.retryListSync(series.id), isTrue);
 
-        test('so does another edit that carries the removal', () async {
+              expect(addressTags(sent.last), equals([_episode2]));
+              await expectEpisodeGone(series);
+            });
+
+            test('the automatic backup forgets it', () async {
+              when(
+                () => client.subscribe(
+                  any(),
+                  onEose: any(named: 'onEose'),
+                  closeOnEose: any(named: 'closeOnEose'),
+                ),
+              ).thenAnswer((i) => completedOwnedListSnapshot(i, relayEvents));
+
+              await service.fetchUserListsFromRelays(force: true);
+
+              expect(addressTags(sent.last), equals([_episode2]));
+              await expectEpisodeGone(series);
+            });
+
+            test('another edit that carries the removal forgets it', () async {
+              expect(
+                await service.updateList(listId: series.id, name: 'Coast days'),
+                isTrue,
+              );
+
+              expect(addressTags(sent.last), equals([_episode2]));
+              await expectEpisodeGone(series);
+            });
+          });
+        }
+
+        test('discarding it for a revision published elsewhere forgets the '
+            'series cached meanwhile', () async {
           final service = await queueRemoval();
           final series = service.lists.singleWhere((list) => list.isSeries);
+          relayEvents.add(await publishedElsewhere(series, [_episode2]));
 
           expect(
-            await service.updateList(listId: series.id, name: 'Coast days'),
+            await service.discardLocalEditsAndAdoptRelay(series.id),
             isTrue,
           );
 
-          await expectEpisodeGone(service);
+          await expectEpisodeGone(series);
         });
       });
 
@@ -1090,7 +1125,8 @@ void main() {
 
           expect(result, isA<SeriesEpisodeAlreadyInSeries>());
           expect(sent, hasLength(1));
-          expect(forgotten, isEmpty);
+          // The read brought a revision the cached lookup may predate.
+          expect(forgotten, equals(['30005:$_owner:${series.id}']));
         });
       });
 
@@ -1180,7 +1216,8 @@ void main() {
           expect(service.getListById(series.id)?.isSeries, isFalse);
           expect(service.getListById(series.id)?.videoEventIds, isEmpty);
           expect(sent, hasLength(1));
-          expect(forgotten, isEmpty);
+          // The read brought a revision the cached lookup may predate.
+          expect(forgotten, equals(['30005:$_owner:${series.id}']));
         });
 
         for (final (name, episode) in [
