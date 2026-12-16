@@ -1377,15 +1377,6 @@
   "authRecoveryDraftsOwner": "Dina utkast och klipp är sparade för det här kontot",
   "authRecoveryOtherAccountWarning": "Loggar du in här döljs de utkasten och klippen",
   "authWatchClassicsAsGuest": "Titta på klassiker som gäst",
-  "authTermsPrefix": "Genom att välja ett alternativ nedan bekräftar du att du är minst 16 år (eller har genomfört ",
-  "authTermsAgeAuthorizationCta": "Divines åldersgodkännande",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") och godkänner ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Användarvillkor",
   "authPrivacyPolicy": "Integritetspolicy",
   "authTermsAnd": ", och ",
@@ -5065,7 +5056,6 @@
   "reportReasonCsamSubtitle": "Innehåll som skildrar sexuella övergrepp mot minderåriga",
   "minorAccountReviewWelcomePageTitle": "Familjeguide",
   "minorAccountReviewWelcomeTitle": "Inte 16 än? Det är okej.",
-  "minorAccountReviewWelcomeBody": "Att du klickade dig vidare till den här sidan i stället för att bara välja svaret som släppte in dig – det betyder något. Det visar ärlighet, ryggrad och en genuin omtanke om människorna runt dig.\n\nReglerna för den som är under 16 skiljer sig åt beroende på var du bor. På Divine vill vi att familjer pratar igenom det tillsammans och bestämmer hur ett sunt användande av sociala medier ser ut.",
   "minorAccountReviewModerationTitle": "Vi behöver ett steg till",
   "minorAccountReviewModerationBody": "Vi ombads titta närmare på det här kontot eftersom det kan tillhöra någon under 16 år. Det här flödet håller nästa steg privata och pekar dig mot rätt väg för din ålder.",
   "minorAccountReviewRulesTitle": "Reglerna är inte lika överallt",
@@ -5074,9 +5064,6 @@
   "minorAccountReviewApproachBody": "Vi tror att sunda tekniska vanor kommer av att pausa, reflektera och rikta om uppmärksamheten mot bättre saker – inte av att spionera på barn eller göra föräldrar till vakter. Forskningen håller med.",
   "minorAccountReviewLearnMoreTitle": "Mer för familjer",
   "minorAccountReviewKidsPolicyCta": "Läs Divines barnpolicy",
-  "minorAccountReviewChooseAgeBandTitle": "Välj vägen som passar",
-  "minorAccountReviewUnder13Cta": "Under 13",
-  "minorAccountReviewTeenCta": "13–15 år",
   "minorAccountReviewFamilyResourcesBody": "Besök Divines familjeguide för praktiska tips, samtalsverktyg och material som hjälper tonåringar att använda sociala medier tryggare.",
   "minorAccountReviewFamilyResourcesCta": "Hämta familjeguider och tips",
   "minorAccountReviewFooter": "Om du är 16 eller äldre och hamnade här av misstag, kontakta Divines support så att en riktig människa kan titta på det.",
@@ -5118,7 +5105,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Vi kan inte ge dig ett konto än",
   "minorAccountReviewUnder13PublicBody": "Divine är inte byggt för barn under 13, och reglerna för sociala medier runt om i världen binder våra händer.\n\nMycket på internet pressar dig att ljuga för att få det du vill ha, och det avskyr vi. Det är fel läxa för livet, och den tänker vi inte lära ut här.",
-  "minorAccountReviewTeenBody": "Om kontot tillhör någon mellan 13 och 15 år, använd modereringsmeddelandet eller supportvägen för att följa instruktionerna om föräldrasamtycke.",
   "minorAccountReviewParentConsentTitle": "Om kontot ska tillhöra någon mellan 13 och 15 år",
   "minorAccountReviewParentConsentBody": "En förälder eller vårdnadshavare ska mejla Divines support med en kort privat video. Vårt team granskar den och hjälper till med nästa steg.\n\nOm det inte går att kontakta en förälder eller vårdnadshavare, eller om det skulle utsätta någon för risk, mejla Divines support och berätta det för oss.",
   "minorAccountReviewParentConsentChecklist": "Vad videon ska visa",
@@ -5133,7 +5119,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Hjälp med Divine Greenlight-granskning (13–15 år)",
   "minorAccountReviewParentConsentEmailBody": "Hej Divine-support,\n\njag hör av mig om Divine Greenlight för en tonåring som är 13–15 år.\n\nJag har bifogat en kort privat video som visar:\n- tonåringen\n- en förälder eller vårdnadshavare som pratar i kameran\n- att tonåringen har tillåtelse att använda Divine\n- att föräldern eller vårdnadshavaren känner till kontot och kommer att ha uppsikt över användningen\n\nBosättningsland:\n\nBra att veta:\n\nTack.",
   "minorAccountReviewParentSupportInstructions": "Supportinstruktioner för föräldrar",
-  "minorAccountReviewContinue": "Fortsätt",
   "minorAccountReviewErrorTitle": "Vi kunde inte läsa in status för din kontogranskning.",
   "minorAccountReviewErrorBody": "Försök igen om en stund.",
   "minorAccountReviewTryAgain": "Försök igen",
@@ -5233,7 +5218,6 @@
   "minorAccountReviewUnder13FamilyBody": "En förälder eller vårdnadshavare kan ha kontot och sköta postandet – och du får absolut vara med i videorna. Vi vill att familjer får njuta av Divine på det sätt som passar dem.",
   "minorAccountReviewUnder13ComeBackTitle": "När du fyller 13",
   "minorAccountReviewUnder13ComeBackBody": "Beroende på reglerna där du bor kan du kanske komma tillbaka och ansöka om ett eget konto. Är du då mellan 13 och 15 behöver du samtycke från en förälder eller vårdnadshavare.",
-  "minorAccountReviewParentConsentPauseNote": "Det här är en paus medan Divines supportteam granskar videon. Om den godkänns guidar de dig genom att sätta upp det nya kontot.",
   "minorAccountReviewUnder13WhyTitle": "Här är varför",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5977,18 +5961,9 @@
   "minorAccountReviewUnder13LegalBody": "Vi försöker hjälpa unga att använda Divine på sätt som är hälsosamma och positiva för dem och för människorna omkring dem. Vi måste också följa lagar som skiljer sig åt på olika platser. Så om du är under 13 är svaret att du inte kan ha ett eget konto i dag.",
   "minorAccountReviewParentConsentHonestyTitle": "Varför vi ber en förälder eller vårdnadshavare att vara delaktig",
   "minorAccountReviewParentConsentHonestyBody": "Divine måste följa åldersrelaterade lagar runt om i världen. Vi vet också att de flesta tekniska ålderskontroller är bristfälliga. I stället för att låtsas att reglerna inte finns eller att det är coolt att ljuga om sin ålder vill vi att tonåringar och familjer ska fatta genomtänkta beslut om hur Divine bäst används. Därför ber vi föräldrar att vara en del av kontoskapandet för 13–15-åringar.",
-  "minorAccountReviewParentConsentLegalBody": "Vi måste också följa lagen, och de reglerna skiljer sig åt beroende på var man bor. Så i stället för att låtsas att reglerna inte finns ber vi en förälder eller vårdnadshavare att vara en del av processen.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Inte 16 än? Det är okej. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Här är dina alternativ.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "Redigera undertexter",
   "subtitleEditorTitle": "Redigera undertexter",

@@ -3105,14 +3105,9 @@
   "@authWatchClassicsAsGuest": {
     "description": "Welcome-screen action that opens the curated Classics player without signing in."
   },
-  "authTermsPrefix": "By selecting an option below, you confirm you are at least 16 years old (or have completed ",
-  "authTermsAgeAuthorizationCta": "Divine age authorization",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") and agree to the ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
+  "authTermsAgeConfirmation": "By selecting an option below, you confirm you are at least 16 years old and agree to the ",
+  "@authTermsAgeConfirmation": {
+    "description": "Opening of the welcome-screen terms notice, shown above the sign-in options that record age and terms acceptance. It is followed by links to the Terms of Service, Privacy Policy and Safety Standards. Legal consent copy: keep the 16+ affirmation and 'agree to the' wording."
   },
   "authTermsOfService": "Terms of Service",
   "authPrivacyPolicy": "Privacy Policy",
@@ -12655,7 +12650,10 @@
   },
   "minorAccountReviewWelcomePageTitle": "Family guide",
   "minorAccountReviewWelcomeTitle": "Not 16 yet? That's OK.",
-  "minorAccountReviewWelcomeBody": "If you clicked through to this page instead of just picking the answer that got you in, that matters. It shows honesty, backbone, and real care for the people around you.\n\nRules for people under 16 vary depending on where you live. At Divine, we want families to talk it through together and decide what healthy social media use looks like.",
+  "minorAccountReviewFamilyGuideBody": "You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you're welcome to make your own.",
+  "@minorAccountReviewFamilyGuideBody": {
+    "description": "Family guide body under 'Not 16 yet? That's OK.'. Explains the 16+ account rule and that a parent or guardian may hold an account and use it with their family."
+  },
   "minorAccountReviewModerationTitle": "We need one more step",
   "minorAccountReviewModerationBody": "We were asked to take a closer look at this account because it may belong to someone under 16. This flow keeps the next steps private and points you to the right path for your age.",
   "minorAccountReviewRulesTitle": "The rules are not the same everywhere",
@@ -12664,9 +12662,6 @@
   "minorAccountReviewApproachBody": "We think healthy tech habits come from pausing, reflecting, and redirecting attention toward better things, not from spying on kids or turning parents into hall monitors. Research backs that up too.",
   "minorAccountReviewLearnMoreTitle": "More for families",
   "minorAccountReviewKidsPolicyCta": "Read Divine's kids policy",
-  "minorAccountReviewChooseAgeBandTitle": "Choose the path that fits",
-  "minorAccountReviewUnder13Cta": "Under 13",
-  "minorAccountReviewTeenCta": "Age 13-15",
   "minorAccountReviewFamilyResourcesBody": "Visit the Divine family guide for practical tips, conversation tools, and resources for helping teens use social media more safely.",
   "minorAccountReviewFamilyResourcesCta": "Get family guides and tips",
   "minorAccountReviewFooter": "If you are 16 or older and got sent here by mistake, contact Divine support so a real person can review it.",
@@ -12696,6 +12691,10 @@
   "minorAccountReviewContentBody": "Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.",
   "@minorAccountReviewContentBody": {
     "description": "Explains that existing videos are hidden during review, restored after clearance, and deleted if an unanswered review closes."
+  },
+  "minorAccountReviewContentReviewBody": "We've hidden your videos while this review is open. If your account is cleared, they come back.",
+  "@minorAccountReviewContentReviewBody": {
+    "description": "What happens to videos during an account review that is not on the under-13 path. Unlike the under-13 copy, it must not promise that the account closes at the deadline: those cases go to a moderator instead."
   },
   "minorAccountReviewResponseClockRunningTitle": "Time to respond",
   "minorAccountReviewResponseClockRunningDays": "{days, plural, =1 {1 day} other {{days} days}} left to respond. Deadline: {date}.",
@@ -12753,6 +12752,18 @@
   "minorAccountReviewNextStepBody": "Open the support center or your moderation message if you need help with this review.",
   "minorAccountReviewInProgressTitle": "Review in progress",
   "minorAccountReviewInProgressBody": "We have what we need for now. Our team is reviewing this case before restoring normal account access.",
+  "minorAccountReviewFollowUpTitle": "Our team is reviewing this account",
+  "@minorAccountReviewFollowUpTitle": {
+    "description": "Account review card title for a case waiting on a moderator (needs_follow_up): the account is restricted, not closed."
+  },
+  "minorAccountReviewFollowUpBody": "This account stays restricted while our team reviews it. We haven't closed it or deleted your videos. Use Check Again to see the latest.",
+  "@minorAccountReviewFollowUpBody": {
+    "description": "Account review card body for a case waiting on a moderator (needs_follow_up). Must not promise a closure or a deadline. 'Check Again' is the button label minorAccountReviewCheckAgain."
+  },
+  "minorAccountReviewSupportReviewBody": "Contact Divine support so our team can review this account.",
+  "@minorAccountReviewSupportReviewBody": {
+    "description": "Next-step card body for a restricted account (13-15 or claimed 16+) whose only path is a support review. The Contact Support button sits below it."
+  },
   "minorAccountReviewUnder13Title": "Under-13 accounts",
   "minorAccountReviewUnder13Body": "If this account belongs to someone under 13, a parent or guardian must email {supportEmail} and include the case ID.",
   "@minorAccountReviewUnder13Body": {
@@ -12771,13 +12782,10 @@
   "minorAccountReviewUnder13HonestyTitle": "Why we won't tell you to just click back",
   "minorAccountReviewUnder13HonestyBody": "A lot of the internet is set up to reward people for saying whatever gets them through the gate. We don't think that's great. Yes, you could go back and say you're older than you are, but that wouldn't be honest, and we're not going to coach you into lying to get what you want.",
   "minorAccountReviewUnder13LegalBody": "We're trying to help young people use Divine in ways that are healthy and positive for them and the people around them. We also have to follow laws that are different in different places. So, if you're under 13, the answer is that you can't have your own account today.",
-  "minorAccountReviewTeenBody": "If this account belongs to someone 13 to 15, use the moderation message or support path to follow the parental consent instructions.",
   "minorAccountReviewParentConsentTitle": "If the account will belong to someone 13 to 15",
   "minorAccountReviewParentConsentBody": "A parent or guardian should email Divine support with a short private video. Our team will review it and help with next steps.\n\nIf parent or guardian contact is not possible or would put someone at risk, email Divine support and let us know.",
-  "minorAccountReviewParentConsentPauseNote": "This is a pause while the Divine support team reviews the video. If it is approved, they will guide you through setting up the new account.",
   "minorAccountReviewParentConsentHonestyTitle": "Why we ask a parent or guardian to be involved",
   "minorAccountReviewParentConsentHonestyBody": "Divine has to follow age-related laws around the world. We also know that most technical age gates are imperfect. Rather than pretending the rules don't exist or that it's cool to lie about your age, we want teens and families to make thoughtful decisions about how best to use Divine. That's why, for 13-15 year olds, we ask parents to be part of the account creation process.",
-  "minorAccountReviewParentConsentLegalBody": "We also have to follow the law, and those rules are different depending on where someone lives. So instead of pretending the rules do not exist, we ask for a parent or guardian to be part of the process.",
   "minorAccountReviewParentConsentChecklist": "What the video should show",
   "minorAccountReviewParentConsentChecklistKid": "The teen in the video",
   "minorAccountReviewParentConsentChecklistPermission": "A parent or guardian speaking on camera",
@@ -12811,7 +12819,6 @@
   "minorAccountReviewRecordConsentSubmitCta": "Submit video",
   "minorAccountReviewRecordConsentSubmitError": "Could not submit your video. Please try again.",
   "minorAccountReviewParentSupportInstructions": "Parent Support Instructions",
-  "minorAccountReviewContinue": "Continue",
   "minorAccountReviewErrorTitle": "We could not load your account review status.",
   "minorAccountReviewErrorBody": "Please try again in a moment.",
   "minorAccountReviewTryAgain": "Try Again",
@@ -13089,17 +13096,17 @@
       }
     }
   },
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Not 16 yet? That's OK. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
   },
-  "authUnder16ChoicesCta": "Here are your choices.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
+  "authAgeRequirementNotice": "Divine accounts are for people 16 and older.",
+  "@authAgeRequirementNotice": {
+    "description": "Welcome-screen line above the sign-in buttons stating Divine's minimum account age."
+  },
+  "authUnder16FamilyCta": "Here's how families can use Divine.",
+  "@authUnder16FamilyCta": {
+    "description": "Tappable link after 'Not 16 yet? That's OK.' on the welcome screen. Opens the family guide, which explains the 16+ rule and how a parent's account can be used with the family."
   },
   "minorAccountReviewUnder13WhyTitle": "Here's why",
   "generalSettingsHoldToRecord": "Hold to record",
@@ -14995,17 +15002,13 @@
   "@accountStatusAgeClosureHeading": {
     "description": "Heading for an account closed by age review (support-trust-safety#260). Read mostly by kids; keep it plain."
   },
-  "accountStatusAgeClosureBody": "You didn't do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you're under 16, you also need a parent's permission. Because of these rules, we've closed your account and removed your videos.",
-  "@accountStatusAgeClosureBody": {
-    "description": "Explains an age-review closure without saying which age the reader was judged to be, since most closures are a lapsed parent-consent window, not a confirmed under-13. Says videos were removed, not that all data was deleted."
+  "accountStatusAgeClosureAgeRuleBody": "You didn't do anything wrong. Divine accounts are for people 16 and older, so we've closed your account and removed your videos.",
+  "@accountStatusAgeClosureAgeRuleBody": {
+    "description": "Account Status body for an account closed by age review. Kid-facing; plain and kind."
   },
-  "accountStatusAgeClosureRejoinBody": "You're welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent's permission.",
-  "@accountStatusAgeClosureRejoinBody": {
-    "description": "The way back after an age-review closure: the Divine Greenlight program for 13-15 year olds with parental permission."
-  },
-  "accountStatusAgeClosureGreenlightCta": "Learn about Divine Greenlight",
-  "@accountStatusAgeClosureGreenlightCta": {
-    "description": "Button that opens the Divine Greenlight section of the kids policy page. 'Divine Greenlight' is a program name; do not translate it."
+  "accountStatusAgeClosureFamilyBody": "A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you're welcome to make your own.",
+  "@accountStatusAgeClosureFamilyBody": {
+    "description": "The way back after an age-review closure: use a parent's or guardian's account with the family, or return at 16. Followed by a link to the kids policy page."
   },
   "accountStatusAgeClosureMistakeHeading": "Think we got this wrong?",
   "@accountStatusAgeClosureMistakeHeading": {
@@ -16369,6 +16372,10 @@
   "minorAccountReviewVideoSubmittedTitle": "Video submitted",
   "minorAccountReviewRecordConsentPrivacyBody": "Your video goes privately to Divine Support and Trust & Safety for review. It is not published or shared with other users.",
   "minorAccountReviewRecordConsentRejected": "Your submission wasn't accepted. Check your email, retake the video, or use email instead.",
+  "minorAccountReviewGreenlightRetired": "Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.",
+  "@minorAccountReviewGreenlightRetired": {
+    "description": "Shown when the server refuses a Greenlight start, parent-contact or parent-consent request because Divine Greenlight has ended. 'Greenlight' is a program name; do not translate it."
+  },
   "dmVideoOutcomeInChat": "{chat}: {outcome}",
   "@dmVideoOutcomeInChat": {
     "description": "Video DM outcome shown outside its conversation. The chat is resolved through the same identity presentation as the inbox.",

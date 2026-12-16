@@ -1823,15 +1823,6 @@
   "authRecoveryDraftsOwner": "آپ کے مسودے اور کلپس اس اکاؤنٹ کے لیے محفوظ ہیں",
   "authRecoveryOtherAccountWarning": "یہاں سائن ان کرنے سے وہ مسودے اور کلپس چھپ جائیں گے",
   "authWatchClassicsAsGuest": "بطور مہمان کلاسکس دیکھیں",
-  "authTermsPrefix": "نیچے کوئی آپشن منتخب کر کے، آپ تصدیق کرتے ہیں کہ آپ کی عمر کم از کم 16 سال ہے (یا آپ نے ",
-  "authTermsAgeAuthorizationCta": "Divine عمر کی اجازت",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": " مکمل کر لی ہے) اور آپ ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "شرائطِ خدمت",
   "authPrivacyPolicy": "رازداری کی پالیسی",
   "authTermsAnd": "، اور ",
@@ -6679,7 +6670,6 @@
   "profileBadgeFallbackSemanticLabel": "بیج",
   "minorAccountReviewWelcomePageTitle": "خاندانی رہنما",
   "minorAccountReviewWelcomeTitle": "ابھی 16 کے نہیں؟ کوئی بات نہیں۔",
-  "minorAccountReviewWelcomeBody": "اگر آپ نے صرف وہ جواب منتخب کرنے کے بجائے اس صفحے پر آنے کا فیصلہ کیا جو آپ کو اندر لے آتا، تو یہ اہم ہے۔ یہ ایمانداری، ہمت اور اپنے اردگرد کے لوگوں کی حقیقی فکر دکھاتا ہے۔\n\n16 سال سے کم لوگوں کے قواعد ہر جگہ مختلف ہوتے ہیں۔ Divine پر ہم چاہتے ہیں کہ خاندان مل کر بات کریں اور فیصلہ کریں کہ سوشل میڈیا کا صحت مند استعمال کیسا دکھتا ہے۔",
   "minorAccountReviewModerationTitle": "ہمیں ایک اور قدم درکار ہے",
   "minorAccountReviewModerationBody": "ہمیں اس اکاؤنٹ کا قریب سے جائزہ لینے کو کہا گیا کیونکہ ممکن ہے یہ کسی 16 سال سے کم شخص کا ہو۔ یہ عمل اگلے قدموں کو نجی رکھتا ہے اور آپ کو آپ کی عمر کے مطابق صحیح راستہ دکھاتا ہے۔",
   "minorAccountReviewRulesTitle": "قواعد ہر جگہ ایک جیسے نہیں ہیں",
@@ -6688,9 +6678,6 @@
   "minorAccountReviewApproachBody": "ہمارے خیال میں صحت مند ٹیک عادات رک کر سوچنے اور توجہ کو بہتر چیزوں کی طرف موڑنے سے آتی ہیں، بچوں پر جاسوسی کرنے یا والدین کو نگران بنا دینے سے نہیں۔ تحقیق بھی اسی کی تائید کرتی ہے۔",
   "minorAccountReviewLearnMoreTitle": "خاندانوں کے لیے مزید",
   "minorAccountReviewKidsPolicyCta": "Divine کی بچوں کی پالیسی پڑھیں",
-  "minorAccountReviewChooseAgeBandTitle": "وہ راستہ منتخب کریں جو مناسب ہو",
-  "minorAccountReviewUnder13Cta": "13 سال سے کم",
-  "minorAccountReviewTeenCta": "عمر 13-15",
   "minorAccountReviewFamilyResourcesBody": "عملی مشوروں، بات چیت کے ٹولز اور نوجوانوں کے محفوظ سوشل میڈیا استعمال میں مدد کے وسائل کے لیے Divine خاندانی رہنما دیکھیں۔",
   "minorAccountReviewFamilyResourcesCta": "خاندانی رہنما اور مشورے حاصل کریں",
   "minorAccountReviewFooter": "اگر آپ 16 سال یا زیادہ کے ہیں اور غلطی سے یہاں بھیج دیے گئے ہیں، تو Divine سپورٹ سے رابطہ کریں تاکہ کوئی حقیقی شخص جائزہ لے سکے۔",
@@ -6739,13 +6726,10 @@
   "minorAccountReviewUnder13HonestyTitle": "ہم آپ سے صرف 'واپس جائیں' کیوں نہیں کہتے",
   "minorAccountReviewUnder13HonestyBody": "انٹرنیٹ کا ایک بڑا حصہ ایسے بنا ہے جو لوگوں کو دروازہ پار کرنے کے لیے کچھ بھی کہہ دینے پر انعام دیتا ہے۔ ہم نہیں سمجھتے کہ یہ ٹھیک ہے۔ ہاں، آپ واپس جا کر کہہ سکتے ہیں کہ آپ اپنی عمر سے بڑے ہیں، لیکن یہ ایمانداری نہیں ہوگی، اور ہم آپ کو اپنی مرضی کی چیز پانے کے لیے جھوٹ بولنا نہیں سکھائیں گے۔",
   "minorAccountReviewUnder13LegalBody": "ہم نوجوانوں کی مدد کرنا چاہتے ہیں کہ وہ Divine ایسے طریقوں سے استعمال کریں جو ان کے لیے اور ان کے اردگرد کے لوگوں کے لیے صحت مند اور مثبت ہوں۔ ہمیں ان قوانین کی بھی پابندی کرنی ہے جو مختلف جگہوں پر مختلف ہیں۔ تو اگر آپ 13 سال سے کم ہیں، تو جواب یہ ہے کہ آج آپ اپنا اکاؤنٹ نہیں بنا سکتے۔",
-  "minorAccountReviewTeenBody": "اگر یہ اکاؤنٹ کسی 13 تا 15 سال کے شخص کا ہے، تو والدین کی رضامندی کی ہدایات کے لیے موڈریشن پیغام یا سپورٹ کا راستہ استعمال کریں۔",
   "minorAccountReviewParentConsentTitle": "اگر اکاؤنٹ کسی 13 تا 15 سال کے شخص کا ہوگا",
   "minorAccountReviewParentConsentBody": "والدین یا سرپرست کو ایک چھوٹی نجی ویڈیو کے ساتھ Divine سپورٹ کو ای میل کرنی چاہیے۔ ہماری ٹیم اس کا جائزہ لے گی اور اگلے قدموں میں مدد کرے گی۔\n\nاگر والدین یا سرپرست سے رابطہ ممکن نہیں یا کسی کو خطرے میں ڈال سکتا ہے، تو Divine سپورٹ کو ای میل کر کے ہمیں بتائیں۔",
-  "minorAccountReviewParentConsentPauseNote": "یہ ایک وقفہ ہے جب تک Divine سپورٹ ٹیم ویڈیو کا جائزہ لیتی ہے۔ اگر منظور ہو گئی، تو وہ آپ کو نیا اکاؤنٹ سیٹ اپ کرنے میں رہنمائی کرے گی۔",
   "minorAccountReviewParentConsentHonestyTitle": "ہم والدین یا سرپرست کو شامل کیوں کرتے ہیں",
   "minorAccountReviewParentConsentHonestyBody": "Divine کو دنیا بھر کے عمر سے متعلق قوانین کی پابندی کرنی ہے۔ ہم یہ بھی جانتے ہیں کہ زیادہ تر تکنیکی عمر کی رکاوٹیں نامکمل ہیں۔ قواعد کے نہ ہونے کا بہانہ کرنے یا عمر چھپانے کو 'ٹھیک' سمجھنے کے بجائے، ہم چاہتے ہیں کہ نوجوان اور خاندان Divine کے بہترین استعمال کے بارے میں سوچ سمجھ کر فیصلے کریں۔ اسی لیے 13-15 سال کے بچوں کے لیے ہم چاہتے ہیں کہ والدین اکاؤنٹ بنانے کے عمل کا حصہ ہوں۔",
-  "minorAccountReviewParentConsentLegalBody": "ہمیں قانون کی بھی پابندی کرنی ہے، اور وہ قواعد جگہ کے حساب سے مختلف ہوتے ہیں۔ اس لیے قواعد کے نہ ہونے کا بہانہ کرنے کے بجائے، ہم والدین یا سرپرست کو عمل کا حصہ بننے کو کہتے ہیں۔",
   "minorAccountReviewParentConsentChecklist": "ویڈیو میں کیا ہونا چاہیے",
   "minorAccountReviewParentConsentChecklistKid": "ویڈیو میں نوجوان",
   "minorAccountReviewParentConsentChecklistPermission": "کوئی والد یا سرپرست کیمرے پر بولتا ہوا",
@@ -6759,7 +6743,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight جائزہ مدد (عمر 13-15)",
   "minorAccountReviewParentConsentEmailBody": "Divine سپورٹ، السلام علیکم،\n\nمیں 13-15 سال کے نوجوان کے لیے Divine Greenlight کے بارے میں Divine سے رابطہ کر رہا/رہی ہوں۔\n\nمیں نے ایک چھوٹی نجی ویڈیو منسلک کی ہے جس میں ہے:\n- نوجوان\n- کوئی والد یا سرپرست کیمرے پر بولتا ہوا\n- کہ نوجوان کو Divine استعمال کرنے کی اجازت ہے\n- کہ والد یا سرپرست کو اکاؤنٹ کا علم ہے اور وہ اس کے استعمال کی نگرانی کرے گا\n\nرہائشی ملک:\n\nمفید پس منظر:\n\nشکریہ۔",
   "minorAccountReviewParentSupportInstructions": "والدین کی سپورٹ ہدایات",
-  "minorAccountReviewContinue": "جاری رکھیں",
   "minorAccountReviewErrorTitle": "ہم آپ کے اکاؤنٹ جائزہ کی صورتحال لوڈ نہیں کر سکے۔",
   "minorAccountReviewErrorBody": "براہ کرم تھوڑی دیر میں دوبارہ کوشش کریں۔",
   "minorAccountReviewTryAgain": "دوبارہ کوشش کریں",
@@ -6949,17 +6932,9 @@
     }
   },
   "videoMetadataTagsPickerStickerTag": "{tag}، آپ کی ویڈیو کے ایک اسٹیکر سے",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "ابھی 16 کے نہیں؟ کوئی بات نہیں۔ ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "یہ ہیں آپ کے اختیارات۔",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "minorAccountReviewUnder13WhyTitle": "یہ ہے وجہ",
   "generalSettingsHoldToRecord": "دبا کر ریکارڈ کریں",

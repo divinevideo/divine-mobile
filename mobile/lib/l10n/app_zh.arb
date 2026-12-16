@@ -1823,15 +1823,6 @@
   "authRecoveryDraftsOwner": "你的草稿和片段都保存在此账号下",
   "authRecoveryOtherAccountWarning": "在这里登录会隐藏那些草稿和片段",
   "authWatchClassicsAsGuest": "以访客身份观看经典视频",
-  "authTermsPrefix": "选择下方任一选项，即表示你确认自己已满 16 周岁（或已完成 ",
-  "authTermsAgeAuthorizationCta": "Divine 年龄授权",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": "），并同意",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "服务条款",
   "authPrivacyPolicy": "隐私政策",
   "authTermsAnd": "，以及",
@@ -6679,7 +6670,6 @@
   "profileBadgeFallbackSemanticLabel": "徽章",
   "minorAccountReviewWelcomePageTitle": "家庭指南",
   "minorAccountReviewWelcomeTitle": "还没满 16 岁？没关系。",
-  "minorAccountReviewWelcomeBody": "如果你点进了这个页面，而不是随便选一个能混进去的答案，这很重要。这说明你诚实、有骨气，也真的在乎身边的人。\n\n各地对 16 岁以下人群的规定不一样。在 Divine，我们希望家人们一起聊一聊，共同决定什么样的社交媒体使用方式才是健康的。",
   "minorAccountReviewModerationTitle": "我们还需要一步",
   "minorAccountReviewModerationBody": "我们被要求更仔细地审核这个账号，因为它可能属于 16 岁以下的人。这个流程会保护接下来步骤的隐私，并指引你走上适合你年龄的路径。",
   "minorAccountReviewRulesTitle": "各地规则不一样",
@@ -6688,9 +6678,6 @@
   "minorAccountReviewApproachBody": "我们认为，健康的科技使用习惯来自停下来、想一想、把注意力转向更好的事情，而不是监视孩子，或把家长变成走廊监工。研究也支持这一点。",
   "minorAccountReviewLearnMoreTitle": "给家庭的更多内容",
   "minorAccountReviewKidsPolicyCta": "阅读 Divine 儿童政策",
-  "minorAccountReviewChooseAgeBandTitle": "选择适合你的路径",
-  "minorAccountReviewUnder13Cta": "13 岁以下",
-  "minorAccountReviewTeenCta": "13-15 岁",
   "minorAccountReviewFamilyResourcesBody": "访问 Divine 家庭指南，获取实用建议、沟通工具和资源，帮助青少年更安全地使用社交媒体。",
   "minorAccountReviewFamilyResourcesCta": "获取家庭指南和建议",
   "minorAccountReviewFooter": "如果你已满 16 岁却被误送到这里，请联系 Divine 客服，会有真人为你审核。",
@@ -6739,13 +6726,10 @@
   "minorAccountReviewUnder13HonestyTitle": "为什么我们不会叫你直接点返回",
   "minorAccountReviewUnder13HonestyBody": "互联网上的很多东西，都在奖励那些说什么能混过门槛就说什么的人。我们不认为这是好事。没错，你可以回去谎称自己的年龄，但那不诚实，我们也不会教你靠撒谎来得到想要的东西。",
   "minorAccountReviewUnder13LegalBody": "我们希望帮助年轻人以健康、积极的方式使用 Divine，对自己和身边的人都有益。我们也必须遵守各地不同的法律。所以，如果你未满 13 岁，答案就是：今天你还不能拥有自己的账号。",
-  "minorAccountReviewTeenBody": "如果该账号属于 13 到 15 岁的人，请通过管理消息或客服渠道，按照家长同意流程的指引操作。",
   "minorAccountReviewParentConsentTitle": "如果账号将属于 13 到 15 岁的人",
   "minorAccountReviewParentConsentBody": "家长或监护人应向 Divine 客服发送邮件，附上一段简短的私密视频。我们的团队会审核并协助后续步骤。\n\n如果无法联系到家长或监护人，或这样做会让某人陷入危险，请发邮件告知 Divine 客服。",
-  "minorAccountReviewParentConsentPauseNote": "在 Divine 客服团队审核视频期间，账号会处于暂停状态。如果审核通过，他们会指导你完成新账号的设置。",
   "minorAccountReviewParentConsentHonestyTitle": "为什么我们要求家长或监护人参与",
   "minorAccountReviewParentConsentHonestyBody": "Divine 必须遵守世界各地与年龄相关的法律。我们也知道，大多数技术上的年龄门槛并不完美。与其假装规则不存在，或者觉得谎报年龄很酷，我们更希望青少年和家庭认真考虑如何更好地使用 Divine。所以对于 13-15 岁的用户，我们要求家长参与账号创建过程。",
-  "minorAccountReviewParentConsentLegalBody": "我们也必须遵守法律，而这些规则因居住地不同而不同。所以，与其假装规则不存在，我们请家长或监护人参与到这个流程中来。",
   "minorAccountReviewParentConsentChecklist": "视频需要包含的内容",
   "minorAccountReviewParentConsentChecklistKid": "青少年本人出现在视频中",
   "minorAccountReviewParentConsentChecklistPermission": "家长或监护人在镜头前讲话",
@@ -6759,7 +6743,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight 审核协助（13-15 岁）",
   "minorAccountReviewParentConsentEmailBody": "Divine 客服团队，你们好：\n\n我就 Divine Greenlight 联系你们，对象是一位 13-15 岁的青少年。\n\n我附上了一段简短的私密视频，视频中包含：\n- 青少年本人\n- 家长或监护人在镜头前讲话\n- 该青少年获准使用 Divine\n- 家长或监护人知晓该账号，并将监督其使用\n\n居住国家/地区：\n\n其他有帮助的背景信息：\n\n谢谢。",
   "minorAccountReviewParentSupportInstructions": "家长协助指引",
-  "minorAccountReviewContinue": "继续",
   "minorAccountReviewErrorTitle": "无法加载你的账号审核状态。",
   "minorAccountReviewErrorBody": "请稍后再试。",
   "minorAccountReviewTryAgain": "再试一次",
@@ -6949,17 +6932,9 @@
     }
   },
   "videoMetadataTagsPickerStickerTag": "{tag}，来自视频中的贴纸",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "还没满 16 岁？没关系。",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "这里是你的选择。",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "minorAccountReviewUnder13WhyTitle": "原因在这里",
   "generalSettingsHoldToRecord": "按住录制",

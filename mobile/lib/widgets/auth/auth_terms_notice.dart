@@ -1,12 +1,10 @@
 // ABOUTME: Age and terms notice shown above the sign-in options that count as
-// ABOUTME: accepting them, with links to the terms, policies and age choices.
+// ABOUTME: accepting them, with links to the terms and policies.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Passive age and terms notice with tappable links.
@@ -24,7 +22,6 @@ class _AuthTermsNoticeState extends State<AuthTermsNotice> {
   late final TapGestureRecognizer _termsRecognizer;
   late final TapGestureRecognizer _privacyRecognizer;
   late final TapGestureRecognizer _safetyRecognizer;
-  late final TapGestureRecognizer _ageAuthorizationRecognizer;
 
   Future<void> _openUrl(String urlString) async {
     final uri = Uri.parse(urlString);
@@ -42,8 +39,6 @@ class _AuthTermsNoticeState extends State<AuthTermsNotice> {
       ..onTap = () => _openUrl('https://divine.video/privacy');
     _safetyRecognizer = TapGestureRecognizer()
       ..onTap = () => _openUrl('https://divine.video/safety');
-    _ageAuthorizationRecognizer = TapGestureRecognizer()
-      ..onTap = () => context.push(MinorAccountReviewScreen.pathFor());
   }
 
   @override
@@ -51,7 +46,6 @@ class _AuthTermsNoticeState extends State<AuthTermsNotice> {
     _termsRecognizer.dispose();
     _privacyRecognizer.dispose();
     _safetyRecognizer.dispose();
-    _ageAuthorizationRecognizer.dispose();
     super.dispose();
   }
 
@@ -71,13 +65,7 @@ class _AuthTermsNoticeState extends State<AuthTermsNotice> {
       text: TextSpan(
         style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
         children: [
-          TextSpan(text: context.l10n.authTermsPrefix),
-          TextSpan(
-            text: context.l10n.authTermsAgeAuthorizationCta,
-            style: linkStyle,
-            recognizer: _ageAuthorizationRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAfterAgeAuthorization),
+          TextSpan(text: context.l10n.authTermsAgeConfirmation),
           TextSpan(
             text: context.l10n.authTermsOfService,
             style: linkStyle,

@@ -272,12 +272,15 @@ void main() {
         );
 
         expect(find.text(l10n.accountStatusAgeClosureHeading), findsOneWidget);
-        expect(find.text(l10n.accountStatusAgeClosureBody), findsOneWidget);
+        expect(
+          find.text(l10n.accountStatusAgeClosureAgeRuleBody),
+          findsOneWidget,
+        );
         expect(find.text(l10n.accountStatusBannedHeading), findsNothing);
       });
 
       // A kid should not be told the account "still belongs to you" or sent
-      // to move it elsewhere: the way back is Greenlight, not portability.
+      // to move it elsewhere: the way back is a family account or turning 16.
       testWidgets('drops the keys and move-account paths', (tester) async {
         await _pumpWith(
           tester,
@@ -314,7 +317,7 @@ void main() {
         expect(find.text(l10n.accountStatusAppealBody), findsNothing);
       });
 
-      testWidgets('Greenlight opens the 13-15 section of the kids page', (
+      testWidgets('points the way back at the kids policy, not Greenlight', (
         tester,
       ) async {
         final originalPlatform = UrlLauncherPlatform.instance;
@@ -328,13 +331,13 @@ void main() {
           category: AccountEnforcementCategory.ageReview,
         );
         expect(
-          find.text(l10n.accountStatusAgeClosureRejoinBody),
+          find.text(l10n.accountStatusAgeClosureFamilyBody),
           findsOneWidget,
         );
-        await tester.tap(find.text(l10n.accountStatusAgeClosureGreenlightCta));
+        await tester.tap(find.text(l10n.minorAccountReviewKidsPolicyCta));
         await tester.pumpAndSettle();
 
-        expect(launcher.launched.single.url, AppConstants.kidsGreenlightUrl);
+        expect(launcher.launched.single.url, AppConstants.kidsPolicyUrl);
       });
 
       // A rejected like or upload opens the screen with publish evidence while

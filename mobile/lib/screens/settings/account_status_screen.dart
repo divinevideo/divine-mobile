@@ -300,7 +300,7 @@ class _StatusBody extends StatelessWidget {
         ? l10n.accountStatusAgeClosureHeading
         : l10n.accountEnforcementHeading(kind);
     final body = isAgeReviewClosure
-        ? l10n.accountStatusAgeClosureBody
+        ? l10n.accountStatusAgeClosureAgeRuleBody
         : l10n.accountEnforcementBody(kind);
 
     return ListView(
@@ -390,9 +390,9 @@ class _StatusBody extends StatelessWidget {
 /// The way back and the dispute path for an account closed by age review.
 ///
 /// Leaves out the keys and move-account sections on purpose: most readers are
-/// kids, and the honest way back for them is Divine Greenlight, not taking the
-/// account to another app. The dispute path speaks to a parent, or to an account
-/// holder of 16 or older closed by mistake.
+/// kids, and the honest way back for them is a parent's account or their own at
+/// 16, not taking the account to another app. The dispute path speaks to a
+/// parent, or to an account holder of 16 or older closed by mistake.
 class _AgeReviewClosurePaths extends StatelessWidget {
   const _AgeReviewClosurePaths({this.openSupportMessages, this.composeEmail});
 
@@ -408,15 +408,15 @@ class _AgeReviewClosurePaths extends StatelessWidget {
       children: [
         const SizedBox(height: 16),
         Text(
-          l10n.accountStatusAgeClosureRejoinBody,
+          l10n.accountStatusAgeClosureFamilyBody,
           style: VineTheme.bodyMediumFont(color: colors.primaryText),
         ),
         const SizedBox(height: 16),
         DivineButton(
-          label: l10n.accountStatusAgeClosureGreenlightCta,
+          label: l10n.minorAccountReviewKidsPolicyCta,
           expanded: true,
           onPressed: () =>
-              openExternalLink(context, AppConstants.kidsGreenlightUrl),
+              openExternalLink(context, AppConstants.kidsPolicyUrl),
         ),
         const SizedBox(height: 32),
         Text(

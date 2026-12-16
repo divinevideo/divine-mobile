@@ -1823,15 +1823,6 @@
   "authRecoveryDraftsOwner": "Draf dan klip anda disimpan untuk akaun ini",
   "authRecoveryOtherAccountWarning": "Log masuk di sini akan menyembunyikan draf dan klip itu",
   "authWatchClassicsAsGuest": "Tonton video klasik sebagai tetamu",
-  "authTermsPrefix": "Dengan memilih pilihan di bawah, anda mengesahkan bahawa anda berumur sekurang-kurangnya 16 tahun (atau telah melengkapkan ",
-  "authTermsAgeAuthorizationCta": "kebenaran umur Divine",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") dan bersetuju dengan ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Terma Perkhidmatan",
   "authPrivacyPolicy": "Dasar Privasi",
   "authTermsAnd": ", dan ",
@@ -6679,7 +6670,6 @@
   "profileBadgeFallbackSemanticLabel": "Lencana",
   "minorAccountReviewWelcomePageTitle": "Panduan keluarga",
   "minorAccountReviewWelcomeTitle": "Belum 16? Tidak mengapa.",
-  "minorAccountReviewWelcomeBody": "Jika anda mengklik ke halaman ini dan bukannya hanya memilih jawapan yang memasukkan anda, itu bermakna sesuatu. Ia menunjukkan kejujuran, keteguhan dan keprihatinan sebenar terhadap orang di sekeliling anda.\n\nPeraturan untuk orang bawah 16 tahun berbeza mengikut tempat anda tinggal. Di Divine, kami mahu keluarga membincangkannya bersama dan memutuskan bagaimana penggunaan media sosial yang sihat itu sepatutnya.",
   "minorAccountReviewModerationTitle": "Kami perlukan satu langkah lagi",
   "minorAccountReviewModerationBody": "Kami diminta untuk menyemak akaun ini dengan lebih teliti kerana ia mungkin milik seseorang yang berumur bawah 16 tahun. Aliran ini memastikan langkah seterusnya peribadi dan menunjukkan laluan yang betul untuk umur anda.",
   "minorAccountReviewRulesTitle": "Peraturannya tidak sama di mana-mana",
@@ -6688,9 +6678,6 @@
   "minorAccountReviewApproachBody": "Kami percaya tabiat teknologi yang sihat datang daripada berhenti sejenak, berfikir dan mengalihkan perhatian kepada perkara yang lebih baik, bukan daripada mengintip kanak-kanak atau menjadikan ibu bapa pengawal. Penyelidikan juga menyokong perkara itu.",
   "minorAccountReviewLearnMoreTitle": "Lagi untuk keluarga",
   "minorAccountReviewKidsPolicyCta": "Baca dasar kanak-kanak Divine",
-  "minorAccountReviewChooseAgeBandTitle": "Pilih laluan yang sesuai",
-  "minorAccountReviewUnder13Cta": "Bawah 13",
-  "minorAccountReviewTeenCta": "Umur 13-15",
   "minorAccountReviewFamilyResourcesBody": "Lawati panduan keluarga Divine untuk petua praktikal, alat perbualan dan sumber untuk membantu remaja menggunakan media sosial dengan lebih selamat.",
   "minorAccountReviewFamilyResourcesCta": "Dapatkan panduan dan petua keluarga",
   "minorAccountReviewFooter": "Jika anda berumur 16 tahun ke atas dan sampai ke sini secara tidak sengaja, hubungi sokongan Divine supaya orang sebenar dapat menyemaknya.",
@@ -6739,13 +6726,10 @@
   "minorAccountReviewUnder13HonestyTitle": "Kenapa kami tidak akan menyuruh anda kembali sahaja",
   "minorAccountReviewUnder13HonestyBody": "Kebanyakan internet disusun untuk memberi ganjaran kepada orang yang mengatakan apa sahaja yang membolehkan mereka masuk. Kami tidak fikir itu bagus. Ya, anda boleh kembali dan mengatakan anda lebih tua daripada umur anda, tetapi itu bukan jujur, dan kami tidak akan melatih anda untuk berbohong untuk mendapatkan apa yang anda mahu.",
   "minorAccountReviewUnder13LegalBody": "Kami cuba membantu golongan muda menggunakan Divine dengan cara yang sihat dan positif untuk mereka dan orang di sekeliling mereka. Kami juga perlu mematuhi undang-undang yang berbeza di tempat yang berbeza. Jadi, jika anda bawah 13 tahun, jawapannya ialah anda tidak boleh mempunyai akaun sendiri hari ini.",
-  "minorAccountReviewTeenBody": "Jika akaun ini milik seseorang yang berumur 13 hingga 15 tahun, gunakan mesej kesederhanaan atau laluan sokongan untuk mengikut arahan kebenaran ibu bapa.",
   "minorAccountReviewParentConsentTitle": "Jika akaun akan menjadi milik seseorang yang berumur 13 hingga 15 tahun",
   "minorAccountReviewParentConsentBody": "Ibu bapa atau penjaga perlu menghantar e-mel kepada sokongan Divine dengan video peribadi yang ringkas. Pasukan kami akan menyemaknya dan membantu dengan langkah seterusnya.\n\nJika hubungan ibu bapa atau penjaga tidak mungkin atau akan membahayakan seseorang, hantar e-mel kepada sokongan Divine dan beritahu kami.",
-  "minorAccountReviewParentConsentPauseNote": "Ini adalah jeda sementara pasukan sokongan Divine menyemak video itu. Jika ia diluluskan, mereka akan membimbing anda menyediakan akaun baharu.",
   "minorAccountReviewParentConsentHonestyTitle": "Kenapa kami meminta ibu bapa atau penjaga terlibat",
   "minorAccountReviewParentConsentHonestyBody": "Divine perlu mematuhi undang-undang berkaitan umur di seluruh dunia. Kami juga tahu bahawa kebanyakan pintu umur teknikal tidak sempurna. Daripada berpura-pura peraturan itu tidak wujud atau bahawa berbohong tentang umur anda itu keren, kami mahu remaja dan keluarga membuat keputusan yang bernas tentang cara terbaik menggunakan Divine. Itulah sebabnya, untuk remaja berumur 13-15 tahun, kami meminta ibu bapa menjadi sebahagian daripada proses penciptaan akaun.",
-  "minorAccountReviewParentConsentLegalBody": "Kami juga perlu mematuhi undang-undang, dan peraturan itu berbeza bergantung pada tempat seseorang tinggal. Jadi, daripada berpura-pura peraturan itu tidak wujud, kami meminta ibu bapa atau penjaga menjadi sebahagian daripada proses itu.",
   "minorAccountReviewParentConsentChecklist": "Apa yang video itu patut tunjukkan",
   "minorAccountReviewParentConsentChecklistKid": "Remaja itu dalam video",
   "minorAccountReviewParentConsentChecklistPermission": "Ibu bapa atau penjaga bercakap di depan kamera",
@@ -6759,7 +6743,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Bantuan semakan Divine Greenlight (umur 13-15)",
   "minorAccountReviewParentConsentEmailBody": "Hai sokongan Divine,\n\nSaya menghubungi Divine tentang Divine Greenlight untuk remaja berumur 13-15 tahun.\n\nSaya telah melampirkan video peribadi ringkas yang menunjukkan:\n- remaja itu\n- ibu bapa atau penjaga bercakap di depan kamera\n- bahawa remaja itu mempunyai kebenaran untuk menggunakan Divine\n- bahawa ibu bapa atau penjaga mengetahui tentang akaun itu dan akan mengawasi penggunaannya\n\nNegara tempat tinggal:\n\nKonteks berguna:\n\nTerima kasih.",
   "minorAccountReviewParentSupportInstructions": "Arahan Sokongan Ibu Bapa",
-  "minorAccountReviewContinue": "Teruskan",
   "minorAccountReviewErrorTitle": "Kami tidak dapat memuatkan status semakan akaun anda.",
   "minorAccountReviewErrorBody": "Sila cuba lagi sebentar nanti.",
   "minorAccountReviewTryAgain": "Cuba Lagi",
@@ -6949,17 +6932,9 @@
     }
   },
   "videoMetadataTagsPickerStickerTag": "{tag}, daripada pelekat dalam video anda",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Belum 16? Tidak mengapa. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Ini pilihan anda.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "minorAccountReviewUnder13WhyTitle": "Ini sebabnya",
   "generalSettingsHoldToRecord": "Tahan untuk merakam",

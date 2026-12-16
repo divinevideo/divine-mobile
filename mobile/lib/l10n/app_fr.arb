@@ -1377,15 +1377,6 @@
   "authRecoveryDraftsOwner": "Tes brouillons et clips sont enregistrés pour ce compte",
   "authRecoveryOtherAccountWarning": "Se connecter ici masquera ces brouillons et clips",
   "authWatchClassicsAsGuest": "Regarder les classiques en tant qu’invité",
-  "authTermsPrefix": "En choisissant une option ci-dessous, tu confirmes avoir au moins 16 ans (ou avoir effectué l'",
-  "authTermsAgeAuthorizationCta": "autorisation d'âge Divine",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") et tu acceptes les ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Conditions d'utilisation",
   "authPrivacyPolicy": "Politique de confidentialité",
   "authTermsAnd": ", et les ",
@@ -5065,7 +5056,6 @@
   "reportReasonCsamSubtitle": "Contenu représentant des abus sexuels sur mineurs",
   "minorAccountReviewWelcomePageTitle": "Guide famille",
   "minorAccountReviewWelcomeTitle": "Pas encore 16 ans ? Aucun souci.",
-  "minorAccountReviewWelcomeBody": "Le fait que tu sois venu jusqu'à cette page au lieu de simplement cocher la réponse qui te faisait entrer, ça compte. Ça montre de l'honnêteté, du caractère et une vraie attention aux gens autour de toi.\n\nLes règles pour les moins de 16 ans varient selon l'endroit où tu vis. Chez Divine, on veut que les familles en discutent ensemble et décident à quoi ressemble un usage sain des réseaux sociaux.",
   "minorAccountReviewModerationTitle": "Il nous manque une étape",
   "minorAccountReviewModerationBody": "On nous a demandé de regarder ce compte de plus près, car il pourrait appartenir à une personne de moins de 16 ans. Ce parcours garde les étapes suivantes privées et t'oriente vers la voie adaptée à ton âge.",
   "minorAccountReviewRulesTitle": "Les règles ne sont pas les mêmes partout",
@@ -5074,9 +5064,6 @@
   "minorAccountReviewApproachBody": "On pense que des habitudes numériques saines viennent du fait de faire une pause, de réfléchir et de rediriger son attention vers de meilleures choses – pas d'espionner les enfants ni de transformer les parents en surveillants. La recherche va dans ce sens aussi.",
   "minorAccountReviewLearnMoreTitle": "Plus pour les familles",
   "minorAccountReviewKidsPolicyCta": "Lire la politique enfants de Divine",
-  "minorAccountReviewChooseAgeBandTitle": "Choisis la voie qui correspond",
-  "minorAccountReviewUnder13Cta": "Moins de 13 ans",
-  "minorAccountReviewTeenCta": "13-15 ans",
   "minorAccountReviewFamilyResourcesBody": "Consulte le guide famille de Divine : conseils pratiques, outils de discussion et ressources pour aider les ados à utiliser les réseaux sociaux plus sereinement.",
   "minorAccountReviewFamilyResourcesCta": "Voir les guides et conseils famille",
   "minorAccountReviewFooter": "Si tu as 16 ans ou plus et que tu es arrivé ici par erreur, contacte le support Divine pour qu'une vraie personne vérifie.",
@@ -5118,7 +5105,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "On ne peut pas encore te donner de compte",
   "minorAccountReviewUnder13PublicBody": "Divine n'est pas conçu pour les enfants de moins de 13 ans, et les règles des réseaux sociaux à travers le monde nous lient les mains.\n\nBeaucoup de choses sur internet te poussent à mentir pour obtenir ce que tu veux, et on déteste ça. C'est la mauvaise leçon pour la vie, et on ne va pas te l'apprendre ici.",
-  "minorAccountReviewTeenBody": "Si ce compte appartient à une personne de 13 à 15 ans, utilise le message de modération ou le support pour suivre les instructions sur l'accord parental.",
   "minorAccountReviewParentConsentTitle": "Si le compte sera celui d'une personne de 13 à 15 ans",
   "minorAccountReviewParentConsentBody": "Un parent ou tuteur doit écrire au support Divine avec une courte vidéo privée. Notre équipe l'examinera et t'aidera pour les étapes suivantes.\n\nSi contacter un parent ou tuteur n'est pas possible ou mettrait quelqu'un en danger, écris au support Divine et dis-le-nous.",
   "minorAccountReviewParentConsentChecklist": "Ce que la vidéo doit montrer",
@@ -5133,7 +5119,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Aide pour l'examen Divine Greenlight (13-15 ans)",
   "minorAccountReviewParentConsentEmailBody": "Bonjour l'équipe support Divine,\n\nje vous écris au sujet de Divine Greenlight pour un ado de 13 à 15 ans.\n\nJ'ai joint une courte vidéo privée qui montre :\n- l'ado\n- un parent ou tuteur qui parle face caméra\n- que l'ado a l'autorisation d'utiliser Divine\n- que le parent ou tuteur connaît le compte et en surveillera l'usage\n\nPays de résidence :\n\nContexte utile :\n\nMerci.",
   "minorAccountReviewParentSupportInstructions": "Instructions du support pour les parents",
-  "minorAccountReviewContinue": "Continuer",
   "minorAccountReviewErrorTitle": "On n'a pas pu charger l'état de l'examen de ton compte.",
   "minorAccountReviewErrorBody": "Réessaie dans un instant.",
   "minorAccountReviewTryAgain": "Réessayer",
@@ -5233,7 +5218,6 @@
   "minorAccountReviewUnder13FamilyBody": "Un parent ou tuteur peut tenir le compte et publier, et tu peux tout à fait apparaître dans les vidéos avec eux. On veut que les familles profitent de Divine de la façon qui leur convient.",
   "minorAccountReviewUnder13ComeBackTitle": "Quand tu auras 13 ans",
   "minorAccountReviewUnder13ComeBackBody": "Selon les règles là où tu vis, tu pourras peut-être revenir et demander ton propre compte. Dans ce cas, si tu as entre 13 et 15 ans, il te faudra l'accord d'un parent ou tuteur.",
-  "minorAccountReviewParentConsentPauseNote": "C'est une pause le temps que l'équipe du support Divine examine la vidéo. Si elle est approuvée, elle te guidera pour créer le nouveau compte.",
   "minorAccountReviewUnder13WhyTitle": "Voilà pourquoi",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5977,18 +5961,9 @@
   "minorAccountReviewUnder13LegalBody": "On essaie d'aider les jeunes à utiliser Divine d'une manière saine et positive pour eux et pour leur entourage. On doit aussi respecter des lois qui diffèrent selon les endroits. Donc, si tu as moins de 13 ans, la réponse est que tu ne peux pas avoir ton propre compte aujourd'hui.",
   "minorAccountReviewParentConsentHonestyTitle": "Pourquoi on demande qu'un parent ou tuteur soit impliqué",
   "minorAccountReviewParentConsentHonestyBody": "Divine doit respecter les lois liées à l'âge partout dans le monde. On sait aussi que la plupart des contrôles d'âge techniques sont imparfaits. Plutôt que de faire comme si les règles n'existaient pas ou que c'est cool de mentir sur son âge, on veut que les ados et les familles prennent des décisions réfléchies sur la meilleure façon d'utiliser Divine. C'est pourquoi, pour les 13-15 ans, on demande aux parents de faire partie du processus de création du compte.",
-  "minorAccountReviewParentConsentLegalBody": "On doit aussi respecter la loi, et ces règles diffèrent selon l'endroit où quelqu'un vit. Donc, au lieu de faire comme si les règles n'existaient pas, on demande qu'un parent ou tuteur fasse partie du processus.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Pas encore 16 ans ? Pas de souci. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Voici tes choix.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "Modifier les sous-titres",
   "subtitleEditorTitle": "Modifier les sous-titres",

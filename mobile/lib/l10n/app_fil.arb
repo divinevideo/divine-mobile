@@ -1020,15 +1020,6 @@
   "authRecoveryDraftsOwner": "Ang iyong mga draft at clip ay naka-save para sa account na ito",
   "authRecoveryOtherAccountWarning": "Ang pag-sign in dito ay magtatago ng mga draft at clip na iyon",
   "authWatchClassicsAsGuest": "Manood ng mga klasiko bilang bisita",
-  "authTermsPrefix": "Sa pagpili ng opsyon sa ibaba, kinukumpirma mong hindi ka bababa sa 16 taong gulang (o natapos mo na ang ",
-  "authTermsAgeAuthorizationCta": "pag-authorize ng edad ng Divine",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") at sumasang-ayon ka sa ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Mga Tuntunin ng Serbisyo",
   "authPrivacyPolicy": "Patakaran sa Privacy",
   "authTermsAnd": ", at ",
@@ -4118,7 +4109,6 @@
   },
   "minorAccountReviewWelcomePageTitle": "Gabay para sa pamilya",
   "minorAccountReviewWelcomeTitle": "Hindi ka pa 16? Ayos lang.",
-  "minorAccountReviewWelcomeBody": "Ang pag-click mo papunta sa page na ito imbes na piliin na lang ang sagot na magpapapasok sa iyo ay may halaga. Ipinapakita nitong tapat ka, may tapang, at totoong may malasakit sa mga tao sa paligid mo.\n\nMagkakaiba ang mga panuntunan para sa mga wala pang 16 depende sa kung saan ka nakatira. Sa Divine, gusto naming pag-usapan ito nang sama-sama ng pamilya at magpasya kung ano ang malusog na paggamit ng social media.",
   "minorAccountReviewModerationTitle": "May isa pang hakbang na kailangan",
   "minorAccountReviewModerationBody": "Hiniling sa amin na tingnang mabuti ang account na ito dahil maaaring pag-aari ito ng wala pang 16 taong gulang. Pinapanatiling pribado ng daloy na ito ang mga susunod na hakbang at itinuturo ang tamang landas para sa edad mo.",
   "minorAccountReviewRulesTitle": "Hindi pare-pareho ang mga patakaran sa bawat lugar",
@@ -4127,9 +4117,6 @@
   "minorAccountReviewApproachBody": "Naniniwala kaming nagmumula ang malusog na ugali sa teknolohiya sa paghinto, pagninilay, at paglilipat ng atensyon sa mas magagandang bagay — hindi sa panunubaybay sa mga bata o sa pagiging bantay ng mga magulang. Sinusuportahan din ito ng pananaliksik.",
   "minorAccountReviewLearnMoreTitle": "Higit pa para sa mga pamilya",
   "minorAccountReviewKidsPolicyCta": "Basahin ang patakaran ng Divine para sa mga bata",
-  "minorAccountReviewChooseAgeBandTitle": "Piliin ang landas na bagay sa iyo",
-  "minorAccountReviewUnder13Cta": "Wala pang 13",
-  "minorAccountReviewTeenCta": "Edad 13-15",
   "minorAccountReviewFamilyResourcesBody": "Bisitahin ang gabay ng Divine para sa pamilya para sa mga praktikal na tip, kagamitan sa pag-uusap, at materyales na tumutulong sa mga teenager na gumamit ng social media nang mas ligtas.",
   "minorAccountReviewFamilyResourcesCta": "Kunin ang mga gabay at tip para sa pamilya",
   "minorAccountReviewFooter": "Kung 16 ka na o mas matanda at napunta ka rito nang hindi sinasadya, kontakin ang Divine support para may totoong tao na tumingin dito.",
@@ -4171,7 +4158,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Hindi ka pa namin mabibigyan ng account",
   "minorAccountReviewUnder13PublicBody": "Hindi ginawa ang Divine para sa mga batang wala pang 13, at nakatali ang kamay namin sa mga patakaran sa social media sa buong mundo.\n\nMaraming bagay sa internet ang nagtutulak sa iyong magsinungaling para makuha ang gusto mo, at ayaw na ayaw namin iyon. Maling aral iyon sa buhay, at hindi namin iyon ituturo sa iyo dito.",
-  "minorAccountReviewTeenBody": "Kung ang account na ito ay pag-aari ng 13 hanggang 15 taong gulang, gamitin ang moderation message o ang support para sundin ang mga tagubilin sa pahintulot ng magulang.",
   "minorAccountReviewParentConsentTitle": "Kung ang account ay mapupunta sa 13 hanggang 15 taong gulang",
   "minorAccountReviewParentConsentBody": "Dapat mag-email ang magulang o tagapag-alaga sa Divine support kasama ang maikling pribadong video. Susuriin ito ng team namin at tutulong sa mga susunod na hakbang.\n\nKung hindi posibleng makontak ang magulang o tagapag-alaga o kung maglalagay ito sa panganib ng kahit sino, mag-email sa Divine support at sabihin sa amin.",
   "minorAccountReviewParentConsentChecklist": "Ano ang dapat ipakita ng video",
@@ -4186,7 +4172,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Tulong sa pagsusuri ng Divine Greenlight (edad 13-15)",
   "minorAccountReviewParentConsentEmailBody": "Kumusta Divine support,\n\nnakikipag-ugnayan ako tungkol sa Divine Greenlight para sa isang teenager na 13-15 taong gulang.\n\nNaglakip ako ng maikli at pribadong video na nagpapakita ng:\n- ang teenager\n- isang magulang o tagapag-alaga na nagsasalita sa harap ng camera\n- na may pahintulot ang teenager na gumamit ng Divine\n- na alam ng magulang o tagapag-alaga ang account at babantayan nila ang paggamit nito\n\nBansang tinitirhan:\n\nKaragdagang impormasyon:\n\nSalamat.",
   "minorAccountReviewParentSupportInstructions": "Mga tagubilin sa support para sa magulang",
-  "minorAccountReviewContinue": "Magpatuloy",
   "minorAccountReviewErrorTitle": "Hindi namin na-load ang status ng pagsusuri sa account mo.",
   "minorAccountReviewErrorBody": "Subukan ulit mamaya.",
   "minorAccountReviewTryAgain": "Subukan ulit",
@@ -4270,7 +4255,6 @@
   "minorAccountReviewUnder13FamilyBody": "Pwedeng ang magulang o tagapag-alaga ang may hawak ng account at siyang mag-post, at pwedeng-pwede kang lumabas sa mga video kasama nila. Gusto naming ma-enjoy ng mga pamilya ang Divine sa paraang bagay sa kanila.",
   "minorAccountReviewUnder13ComeBackTitle": "Kapag naging 13 ka na",
   "minorAccountReviewUnder13ComeBackBody": "Depende sa mga patakaran sa lugar mo, baka pwede kang bumalik at mag-apply ng sarili mong account. Kung 13 hanggang 15 ka noon, kakailanganin mo ng pahintulot ng magulang o tagapag-alaga.",
-  "minorAccountReviewParentConsentPauseNote": "Pansamantalang paghinto lang ito habang sinusuri ng Divine support team ang video. Kapag naaprubahan, gagabayan ka nila sa pag-set up ng bagong account.",
   "minorAccountReviewUnder13WhyTitle": "Narito ang dahilan",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5014,18 +4998,9 @@
   "minorAccountReviewUnder13LegalBody": "Sinusubukan naming tulungan ang mga kabataan na gamitin ang Divine sa mga paraang malusog at positibo para sa kanila at sa mga tao sa paligid nila. Kailangan din naming sumunod sa mga batas na magkakaiba sa iba't ibang lugar. Kaya, kung wala ka pang 13, ang sagot ay hindi ka pa maaaring magkaroon ng sarili mong account sa ngayon.",
   "minorAccountReviewParentConsentHonestyTitle": "Bakit hinihiling namin na masangkot ang isang magulang o guardian",
   "minorAccountReviewParentConsentHonestyBody": "Kailangang sumunod ng Divine sa mga batas na may kinalaman sa edad sa buong mundo. Alam din namin na karamihan sa mga technical age gate ay hindi perpekto. Sa halip na magpanggap na walang mga panuntunan o na cool ang magsinungaling tungkol sa edad, gusto namin na ang mga teen at pamilya ay gumawa ng maingat na desisyon kung paano pinakamainam na gamitin ang Divine. Kaya naman, para sa mga 13-15 taong gulang, hinihiling namin na maging bahagi ang mga magulang sa proseso ng paggawa ng account.",
-  "minorAccountReviewParentConsentLegalBody": "Kailangan din naming sumunod sa batas, at magkakaiba ang mga panuntunang iyon depende sa kung saan nakatira ang isang tao. Kaya sa halip na magpanggap na walang mga panuntunan, hinihiling namin na maging bahagi ng proseso ang isang magulang o guardian.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Wala pang 16? Okay lang iyon. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Narito ang mga pagpipilian mo.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "I-edit ang subtitles",
   "subtitleEditorTitle": "I-edit ang subtitles",

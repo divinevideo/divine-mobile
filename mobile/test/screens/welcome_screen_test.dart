@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:db_client/db_client.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -521,7 +520,7 @@ void main() {
         expect(
           logo.bottom,
           lessThanOrEqualTo(
-            tester.getTopLeft(find.text(l10n.authMinAgeNotice)).dy,
+            tester.getTopLeft(find.text(l10n.authAgeRequirementNotice)).dy,
           ),
         );
       });
@@ -598,29 +597,30 @@ void main() {
       });
 
       testWidgets(
-        'renders Greenlight label, under-16 link, and terms above the auth buttons',
+        'renders the 16+ notice, family link, and terms above the auth buttons',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
 
-          final greenlightLabel = find.text(l10n.authMinAgeNotice);
+          final ageNotice = find.text(l10n.authAgeRequirementNotice);
           final under16Link = find.byWidgetPredicate((widget) {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
               return text.contains("Not 16 yet? That's OK. ") &&
-                  text.contains('Here are your choices.');
+                  text.contains(
+                    lookupAppLocalizations(
+                      const Locale('en'),
+                    ).authUnder16FamilyCta,
+                  );
             }
             return false;
           });
           final termsNotice = find.byWidgetPredicate((widget) {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
-              return text.contains('By selecting an option below') &&
-                  text.contains(
-                    'at least 16 years old (or have completed '
-                    'Divine age authorization) and agree',
-                  ) &&
+              return text.contains(l10n.authTermsAgeConfirmation) &&
+                  !text.contains('age authorization') &&
                   text.contains('Terms of Service');
             }
             return false;
@@ -634,19 +634,19 @@ void main() {
             'Sign in with an existing account',
           );
 
-          expect(greenlightLabel, findsOneWidget);
+          expect(ageNotice, findsOneWidget);
           expect(under16Link, findsOneWidget);
           expect(termsNotice, findsOneWidget);
           expect(createButton, findsOneWidget);
           expect(loginButton, findsOneWidget);
 
-          final greenlightTop = tester.getTopLeft(greenlightLabel).dy;
+          final ageNoticeTop = tester.getTopLeft(ageNotice).dy;
           final under16Top = tester.getTopLeft(under16Link).dy;
           final termsTop = tester.getTopLeft(termsNotice).dy;
           final createTop = tester.getTopLeft(createButton).dy;
           final loginTop = tester.getTopLeft(loginButton).dy;
 
-          expect(under16Top, greaterThan(greenlightTop));
+          expect(under16Top, greaterThan(ageNoticeTop));
           expect(termsTop, greaterThan(under16Top));
           expect(createTop, greaterThan(termsTop));
           expect(loginTop, greaterThan(createTop));
@@ -681,47 +681,7 @@ void main() {
       });
 
       testWidgets(
-        'tapping "Divine age authorization" navigates to the public family guide',
-        (tester) async {
-          await tester.pumpWidget(createTestWidget());
-          await tester.pumpAndSettle();
-
-          final termsRichText = find.byWidgetPredicate((widget) {
-            if (widget is RichText) {
-              final text = widget.text.toPlainText();
-              return text.contains('Divine age authorization') &&
-                  text.contains('Terms of Service');
-            }
-            return false;
-          });
-          expect(termsRichText, findsOneWidget);
-
-          final richText = tester.widget<RichText>(termsRichText);
-          final fullText = richText.text.toPlainText();
-          final linkStart = fullText.indexOf('Divine age authorization');
-          expect(linkStart, isNonNegative);
-          final renderParagraph = tester.renderObject<RenderParagraph>(
-            termsRichText,
-          );
-          final linkBoxes = renderParagraph.getBoxesForSelection(
-            TextSelection(
-              baseOffset: linkStart,
-              extentOffset: linkStart + 'Divine age authorization'.length,
-            ),
-          );
-          expect(linkBoxes, isNotEmpty);
-          final linkCenter = renderParagraph.localToGlobal(
-            linkBoxes.first.toRect().center,
-          );
-          await tester.tapAt(linkCenter);
-          await tester.pumpAndSettle();
-
-          expect(find.text('Family Guide Page'), findsOneWidget);
-        },
-      );
-
-      testWidgets(
-        'tapping "Here are your choices." navigates to the public family guide',
+        'tapping the family link navigates to the public family guide',
         (tester) async {
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
@@ -730,7 +690,11 @@ void main() {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
               return text.contains("Not 16 yet? That's OK. ") &&
-                  text.contains('Here are your choices.');
+                  text.contains(
+                    lookupAppLocalizations(
+                      const Locale('en'),
+                    ).authUnder16FamilyCta,
+                  );
             }
             return false;
           });
@@ -997,10 +961,10 @@ void main() {
         final termsNotice = find.byWidgetPredicate((widget) {
           if (widget is RichText) {
             final text = widget.text.toPlainText();
-            return text.contains('By selecting an option below') &&
-                text.contains(
-                  'at least 16 years old (or have completed '
-                  'Divine age authorization) and agree',
+            return text.contains(
+                  lookupAppLocalizations(
+                    const Locale('en'),
+                  ).authTermsAgeConfirmation,
                 ) &&
                 text.contains('Terms of Service');
           }
