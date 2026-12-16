@@ -281,6 +281,47 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('jumps to the episode picked under the player, past what it '
+        'still reports of the one it left', (tester) async {
+      final events = _PlayerEvents();
+      final calls = installSeriesPlayerChannels(tester, events: events);
+      late FullscreenFeedBottomBarState bar;
+
+      await tester.pumpWidget(
+        buildSubject(
+          onUnavailable: (_) {},
+          bottomBarBuilder: (context, player) {
+            bar = player;
+            return const SizedBox(height: 40);
+          },
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      events.playing(0);
+      await tester.pump();
+      expect(_overlayEpisode(tester), 'part-1');
+
+      bar.jumpTo(2);
+      await tester.pump();
+      expect(_jumps(calls), [
+        {'index': 2},
+      ]);
+      expect(_overlayEpisode(tester), 'part-3');
+
+      events.playing(0, clipPositionMs: 5900);
+      await tester.pump();
+      expect(_overlayEpisode(tester), 'part-3');
+
+      events.playing(2);
+      await tester.pump();
+      events.playing(1);
+      await tester.pump();
+      expect(_overlayEpisode(tester), 'part-2');
+
+      await unmount(tester);
+    });
+
     testWidgets('starts at the first episode without jumping', (tester) async {
       final calls = installSeriesPlayerChannels(tester);
 
