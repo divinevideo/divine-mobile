@@ -42,13 +42,27 @@ class AddSeriesEpisodesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lists = ref.watch(curatedListsStateProvider);
+    if (!lists.hasValue) {
+      if (lists.hasError) {
+        return _MessageScaffold(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Message(context.l10n.listErrorLoading),
+              DivineButton(
+                label: context.l10n.commonRetry,
+                onPressed: () => ref.invalidate(curatedListsStateProvider),
+              ),
+            ],
+          ),
+        );
+      }
+      return const _MessageScaffold(child: BrandedLoadingIndicator());
+    }
     final service = ref.read(curatedListsStateProvider.notifier).service;
     final tagPublisher = ref.watch(videoSeriesTagPublisherProvider);
     final canAdd = ref.watch(canPostIntoSeriesProvider);
     final series = service?.getListById('$ownerPubkey:$listId');
-    if (!lists.hasValue) {
-      return const _MessageScaffold(child: BrandedLoadingIndicator());
-    }
     if (service == null ||
         series == null ||
         !canAdd ||

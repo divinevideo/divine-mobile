@@ -33,15 +33,19 @@ class _MockCuratedListService extends Mock implements CuratedListService {}
 class _MockTagPublisher extends Mock implements VideoSeriesTagPublisher {}
 
 class _ListsState extends CuratedListsState {
-  _ListsState(this._service);
+  _ListsState(this._service, {this.loadError});
 
   final CuratedListService _service;
+  final Object? Function()? loadError;
 
   @override
   CuratedListService get service => _service;
 
   @override
-  Future<List<CuratedList>> build() async => _service.lists;
+  Future<List<CuratedList>> build() async {
+    if (loadError?.call() case final failure?) throw failure;
+    return _service.lists;
+  }
 }
 
 final String _owner = testPubkeyFromSeed(1);
@@ -434,6 +438,40 @@ void main() {
   });
 
   group(AddSeriesEpisodesScreen, () {
+    testWidgets('can retry a failed series list load', (tester) async {
+      var loads = 0;
+      lists = [_series('road-trip', [], isPublic: false)];
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            curatedListsStateProvider.overrideWith(() {
+              return _ListsState(
+                service,
+                loadError: () =>
+                    ++loads == 1 ? StateError('list store unavailable') : null,
+              );
+            }),
+          ],
+          home: AddSeriesEpisodesScreen(
+            ownerPubkey: _owner,
+            listId: 'road-trip',
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(l10n.listErrorLoading), findsOneWidget);
+      expect(find.byType(BrandedLoadingIndicator), findsNothing);
+      final previousLoads = loads;
+      await tester.tap(addButton(l10n.commonRetry));
+      await tester.pump();
+      await tester.pump();
+
+      expect(loads, greaterThan(previousLoads));
+      expect(find.text(l10n.routeInvalidListId), findsOneWidget);
+    });
+
     testWidgets('refuses a list that is not a public series', (tester) async {
       lists = [_series('road-trip', [], isPublic: false)];
 
