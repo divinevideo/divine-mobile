@@ -5,7 +5,7 @@
 // ABOUTME: a campaign opt-in reaches the notification analytics tracker.
 
 import 'dart:async';
-import 'dart:ui' show CheckedState;
+import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:analytics/analytics.dart';
@@ -200,7 +200,7 @@ void main() {
     });
 
     testWidgets(
-      'swaps the action card caret for a spinner while marking as read',
+      'shows progress and disables the action while marking as read',
       (tester) async {
         final inFlight = Completer<void>();
         when(mockRepo.markAllAsRead).thenAnswer((_) => inFlight.future);
@@ -236,6 +236,10 @@ void main() {
         await tester.pump();
 
         expect(spinner, findsOneWidget);
+        expect(
+          tester.getSemantics(actionTile).flagsCollection.isEnabled,
+          Tristate.isFalse,
+        );
         expect(
           tester.getSemantics(spinner).getSemanticsData().label,
           equals(l10n.commonLoading),

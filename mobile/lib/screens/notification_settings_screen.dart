@@ -510,6 +510,7 @@ class _ActionCard extends StatelessWidget {
             icon: DivineIconName.caretRight,
             color: VineTheme.primary,
           ),
+    enabled: onTap != null,
     onTap: onTap,
   );
 }
