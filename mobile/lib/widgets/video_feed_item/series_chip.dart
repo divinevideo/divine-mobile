@@ -82,6 +82,11 @@ class SeriesChip extends ConsumerWidget {
       return list != null && _isLocallyOwned(ref, list) ? list : null;
     }
 
+    bool wasSeriesDeleted() =>
+        context.mounted &&
+        currentOwnedSeries() == null &&
+        _wasDeletedHere(ref, seriesCoordinate);
+
     return BlocProvider<VideoSeriesCubit>(
       key: ValueKey((
         repository,
@@ -94,6 +99,7 @@ class SeriesChip extends ConsumerWidget {
           repository: repository,
           seriesCoordinate: seriesCoordinate,
           episodeCoordinate: episodeCoordinate,
+          wasSeriesDeleted: isOwnVideo ? wasSeriesDeleted : null,
         );
         runDetached(
           cubit.load(
@@ -129,6 +135,15 @@ bool _isLocallyOwned(WidgetRef ref, CuratedList list) {
       service.isOwnedList(list.authorScopedId);
 }
 
+bool _wasDeletedHere(WidgetRef ref, String seriesCoordinate) {
+  final service = ref.read(curatedListsStateProvider.notifier).service;
+  return service != null &&
+      service.isCurrentSession &&
+      service.wasListDeleted(
+        seriesCoordinate.substring('$_curatedListKind:'.length),
+      );
+}
+
 /// Applies edits from Manage to a chip that stays mounted behind the list.
 class _OwnedSeriesChipView extends ConsumerWidget {
   const _OwnedSeriesChipView({required this.seriesCoordinate});
@@ -142,6 +157,9 @@ class _OwnedSeriesChipView extends ConsumerWidget {
         (snapshot) => _seriesFrom(snapshot, seriesCoordinate),
       ),
       (_, list) {
+        // Lists also go missing while the service restarts, which says nothing
+        // about this series.
+        if (list == null && !_wasDeletedHere(ref, seriesCoordinate)) return;
         context.read<VideoSeriesCubit>().applyLocalRevision(
           list != null && _isLocallyOwned(ref, list) ? list : null,
         );

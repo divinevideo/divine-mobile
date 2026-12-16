@@ -1029,6 +1029,10 @@ class CuratedListService extends ChangeNotifier {
     }
   }
 
+  /// Whether this device deleted the owned list at [authorScopedId].
+  bool wasListDeleted(String authorScopedId) =>
+      _cacheStore.wasScopedListDeleted(authorScopedId);
+
   /// Deletes the captured owned coordinate after confirming any relay deletion.
   Future<bool> deleteOwnedList(String listId) {
     final owner = _relayGateway.currentAuthenticatedPubkey();
@@ -1422,13 +1426,13 @@ class CuratedListService extends ChangeNotifier {
         return false;
       }
       enteredCacheWrite = true;
-      final revisedSeries = _seriesWithNewRevision();
+      final replacedSeries = _replacedSeriesRevisions();
       await _cacheStore.saveListsOrThrow(
         _lists,
         isCurrent: () => _isCurrent(owner),
         ownershipClaims: claims,
       );
-      await revisedSeries.map(_forgetSeriesLookup).wait;
+      await replacedSeries.map(_forgetSeriesLookup).wait;
       return true;
     } on Exception catch (error, stackTrace) {
       Log.error(

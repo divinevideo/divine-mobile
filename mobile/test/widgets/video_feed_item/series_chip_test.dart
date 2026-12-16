@@ -36,6 +36,8 @@ class _TestCuratedListsState extends CuratedListsState {
   Future<List<CuratedList>> build() async => [initialList];
 
   void updateList(CuratedList list) => state = AsyncData([list]);
+
+  void removeList() => state = const AsyncData([]);
 }
 
 final String _author = testPubkeyFromSeed(1);
@@ -413,6 +415,67 @@ void main() {
           },
         );
       }
+
+      for (final deleted in [false, true]) {
+        testWidgets(
+          "keeps a removed episode's chip hidden when the series leaves this "
+          'device (deleted by its owner: $deleted)',
+          (tester) async {
+            final service = _MockCuratedListService();
+            when(() => service.isCurrentSession).thenReturn(true);
+            when(() => service.isOwnedList(_series.authorScopedId))
+                .thenReturn(true);
+            when(() => service.wasListDeleted(_series.authorScopedId))
+                .thenReturn(deleted);
+            final localLists = _TestCuratedListsState(service, _series);
+            answerSeries(_series);
+            await pumpChip(
+              tester,
+              SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+              localLists: localLists,
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('Road trip'), findsOneWidget);
+            localLists.updateList(
+              _series.copyWith(
+                updatedAt: DateTime(2026, 1, 2),
+                videoEventIds: [_episode('day-1'), _episode('day-3')],
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('Road trip'), findsNothing);
+
+            localLists.removeList();
+            await tester.pumpAndSettle();
+
+            expect(find.text('Road trip'), findsNothing);
+          },
+        );
+      }
+
+      testWidgets('hides the chip of an episode once its owner deletes the '
+          'series', (tester) async {
+        final service = _MockCuratedListService();
+        when(() => service.isCurrentSession).thenReturn(true);
+        when(() => service.isOwnedList(_series.authorScopedId))
+            .thenReturn(true);
+        when(() => service.wasListDeleted(_series.authorScopedId))
+            .thenReturn(true);
+        final localLists = _TestCuratedListsState(service, _series);
+        answerSeries(_series);
+        await pumpChip(
+          tester,
+          SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+          localLists: localLists,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Road trip'), findsOneWidget);
+
+        localLists.removeList();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Road trip'), findsNothing);
+      });
 
       for (final relayIsNewer in [false, true]) {
         testWidgets(

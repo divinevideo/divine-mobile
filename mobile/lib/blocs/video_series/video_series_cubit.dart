@@ -25,9 +25,11 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
     required CuratedListRepository repository,
     required String seriesCoordinate,
     required String episodeCoordinate,
+    bool Function()? wasSeriesDeleted,
   }) : _repository = repository,
        _seriesCoordinate = seriesCoordinate,
        _episodeCoordinate = episodeCoordinate,
+       _wasSeriesDeleted = wasSeriesDeleted,
        super(const VideoSeriesLoading());
 
   final CuratedListRepository _repository;
@@ -37,6 +39,10 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
 
   /// The video's own `kind:pubkey:d-tag` address.
   final String _episodeCoordinate;
+
+  /// Whether the viewer deleted the series on this device. A relay, or an
+  /// earlier read of one, can still hold it.
+  final bool Function()? _wasSeriesDeleted;
 
   CuratedList? _relaySeries;
   CuratedList? _ownedSeries;
@@ -89,6 +95,10 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   }
 
   void _emitCurrentEpisode() {
+    if (_wasSeriesDeleted?.call() ?? false) {
+      emitIfOpen(const VideoSeriesNone());
+      return;
+    }
     final owned = _ownedSeries;
     final relay = _relaySeries;
     // A send can finish locally before a relay serves the new revision.

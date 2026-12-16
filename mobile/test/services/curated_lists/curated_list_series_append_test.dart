@@ -738,6 +738,36 @@ void main() {
       });
     });
 
+    group('deleteOwnedList', () {
+      test('forgets the cached series and remembers the deletion', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        expect(service.wasListDeleted(series.authorScopedId), isFalse);
+        forgotten.clear();
+
+        expect(await service.deleteOwnedList(series.authorScopedId), isTrue);
+
+        expect(service.getListById(series.authorScopedId), isNull);
+        expect(service.wasListDeleted(series.authorScopedId), isTrue);
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+      });
+
+      test('forgets nothing when no relay accepts the deletion', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        forgotten.clear();
+        answerPublishes(rejectedOutcome);
+
+        expect(await service.deleteOwnedList(series.authorScopedId), isFalse);
+
+        expect(service.getListById(series.authorScopedId), isNotNull);
+        expect(service.wasListDeleted(series.authorScopedId), isFalse);
+        expect(forgotten, isEmpty);
+      });
+    });
+
     group('appendAllToSeries', () {
       test('appends every episode in order, in one revision', () async {
         final service = await buildService();
