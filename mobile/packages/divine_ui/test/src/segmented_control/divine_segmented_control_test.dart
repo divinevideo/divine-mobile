@@ -208,6 +208,28 @@ void main() {
         expect(received, 4);
       });
 
+      testWidgets('a press paints inside the track', (tester) async {
+        for (final size in DivineSegmentedControlSize.values) {
+          await tester.pumpWidget(buildWidget(onChanged: (_) {}, size: size));
+
+          final track = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(DivineSegmentedControl<int>),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          );
+          final inks = find.byType(InkWell);
+          expect(inks, findsNWidgets(_segments.length));
+          for (var i = 0; i < _segments.length; i++) {
+            final ink = tester.getRect(inks.at(i));
+            expect(ink.top, greaterThanOrEqualTo(track.top));
+            expect(ink.bottom, lessThanOrEqualTo(track.bottom));
+          }
+        }
+      });
+
       testWidgets('switches without animating under reduced motion', (
         tester,
       ) async {
