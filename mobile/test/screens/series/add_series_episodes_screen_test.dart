@@ -1,6 +1,8 @@
 // ABOUTME: Widget tests for picking published videos to add to a series: the
 // ABOUTME: episode numbers, the add button, moves, failures and leaving.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -289,6 +291,31 @@ void main() {
           ]),
         ).called(1);
         expect(results, equals([2]));
+      });
+
+      testWidgets('uses a newer visible revision when publishing a pick', (
+        tester,
+      ) async {
+        final initial = ready(['three']);
+        final replacement = initial.videos.single.copyWith(
+          id: 'newer-three',
+          eventCreatedAt: 1704067260,
+        );
+        final updates = StreamController<ProfileFeedState>();
+        addTearDown(updates.close);
+        stubFeed(initial, updates: updates.stream);
+        await pumpPicker(tester);
+        await tester.tap(find.text('Video three'));
+        await tester.pump();
+
+        updates.add(initial.copyWith(videos: [replacement]));
+        await tester.pump();
+        await tester.tap(addButton(l10n.seriesAddEpisodesButton(1)));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        verify(() => publisher.publish(replacement, '30005:$_seriesId'))
+            .called(1);
       });
 
       testWidgets('keeps what failed picked, says so, and still reports what '

@@ -8,6 +8,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show isNewerVideoRevision;
 
 part 'series_episode_picker_state.dart';
 
@@ -108,6 +110,32 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
             : kept.toList(),
       ),
     );
+  }
+
+  /// Keeps the newest revision the feed has shown for each picked address.
+  /// The publisher uses that revision as the minimum for its signed read.
+  void refreshSelectedRevisions(Iterable<VideoEvent> videos) {
+    if (state.selected.isEmpty ||
+        state.status == SeriesEpisodePickerStatus.adding) {
+      return;
+    }
+
+    final selected = {
+      for (final video in state.selected) video.addressableId: video,
+    };
+    var changed = false;
+    for (final video in videos) {
+      final coordinate = video.addressableId;
+      final previous = selected[coordinate];
+      if (previous != null &&
+          video.eventCreatedAt != null &&
+          (previous.eventCreatedAt == null ||
+              isNewerVideoRevision(video, previous))) {
+        selected[coordinate] = video;
+        changed = true;
+      }
+    }
+    if (changed) emit(state.copyWith(selected: selected.values.toList()));
   }
 
   /// Adds the picked videos to the series, taking each out of any other

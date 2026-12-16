@@ -169,15 +169,13 @@ class _LoadMoreUntilFilled extends StatelessWidget {
   Widget build(BuildContext context) =>
       BlocListener<ProfileFeedCubit, ProfileFeedState>(
         listener: (context, feed) {
+          final picker = context.read<SeriesEpisodePickerCubit>();
+          picker.refreshSelectedRevisions(feed.videos);
           if (feed.hasMoreContent &&
               !feed.isLoadingMore &&
               !feed.isLoadingVideos &&
               !feed.hasLoadMoreError &&
-              context
-                      .read<SeriesEpisodePickerCubit>()
-                      .candidatesAmong(feed.videos)
-                      .length <
-                  _enough) {
+              picker.candidatesAmong(feed.videos).length < _enough) {
             context.read<ProfileFeedCubit>().add(
               const ProfileFeedLoadMoreRequested(),
             );
