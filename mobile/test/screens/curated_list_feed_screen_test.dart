@@ -2414,6 +2414,61 @@ void main() {
         expect(gridVideoIds(tester), equals([part(1).id, part(3).id]));
       });
 
+      testWidgets(
+        'keeps its episodes when an older copy loads while it plays',
+        (
+          tester,
+        ) async {
+          final series = roadTrip(isSeries: true);
+          isSubscribed = false;
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              discoveredList: series,
+              initialListIndex: 2,
+              overrideVideoEvents: false,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.seriesPlayer,
+                ).overrideWithValue(true),
+                videoEventsByIdsProvider.overrideWith(
+                  (ref, ids) => Stream.value([part(1), part(2), part(3)]),
+                ),
+                curatedListVideoEventsProvider(
+                  'external-list',
+                ).overrideWith((ref) => Stream.value([part(1)])),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          when(() => mockService.getListById('external-list')).thenReturn(
+            series.copyWith(
+              videoEventIds: [part(1).addressableId!],
+              updatedAt: series.updatedAt.subtract(const Duration(days: 1)),
+            ),
+          );
+          isSubscribed = true;
+          ProviderScope.containerOf(
+            tester.element(find.byType(CuratedListFeedScreen)),
+          ).invalidate(curatedListsStateProvider);
+          await tester.pump();
+          await tester.pump();
+
+          final mode = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(mode.videos, hasLength(3));
+          expect(mode.series?.seriesEpisodes, equals(series.seriesEpisodes));
+
+          mode.onExit();
+          await tester.pump();
+          await tester.pump();
+
+          expect(gridVideoIds(tester), equals([part(1).id]));
+        },
+      );
+
       testWidgets("offers to start someone else's series from its first "
           'episode', (tester) async {
         final nudges = (

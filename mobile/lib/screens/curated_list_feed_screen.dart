@@ -124,13 +124,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   /// Keeps a discovered list on its navigation-time ids while fullscreen
   /// playback stays open so following from the player never swaps in a partial
-  /// or differently-ordered stored stream mid-episode.
+  /// or differently-ordered stored stream mid-episode. The grid always shows
+  /// the stored list.
   bool _pinFrozenSourceWhilePlaying = false;
-
-  /// Whether playback started from a newer revision than the stored one, which
-  /// may lack the requested video. It stands in for the stored list until
-  /// playback ends; the grid always shows the stored one.
-  bool _playsNewerRevision = false;
 
   /// Live while manage-posts mode is active; each entry into the mode gets a
   /// fresh cubit so the captured service never outlives its auth session.
@@ -185,10 +181,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final localList = _localList();
     final frozenIds = _frozenIdsToLoad;
     // Only an open player keeps the source it started from.
-    if (_activeVideoId == null) {
-      _pinFrozenSourceWhilePlaying = false;
-      _playsNewerRevision = false;
-    }
+    if (_activeVideoId == null) _pinFrozenSourceWhilePlaying = false;
     final openedNewerRevision =
         frozenIds != null &&
         _activeVideoId == null &&
@@ -196,24 +189,25 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final requested = _requestedReference(
       canUseStoredPosition: !openedNewerRevision,
     );
+    var playsNewerRevision = false;
     var awaitsNewerRevision = false;
     if (openedNewerRevision && requested != null) {
       final opened = ref.watch(videoEventsByIdsProvider(frozenIds));
       final videos = opened.isLoading || opened.hasError ? null : opened.value;
-      _playsNewerRevision =
+      playsNewerRevision =
           videos != null && _indexOfRequested(requested, videos) != null;
-      awaitsNewerRevision = !_playsNewerRevision && !opened.hasError;
+      awaitsNewerRevision = !playsNewerRevision && !opened.hasError;
     }
     final useFrozenIds =
         frozenIds != null &&
         (localList == null ||
             _pinFrozenSourceWhilePlaying ||
-            _playsNewerRevision);
+            playsNewerRevision);
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final list = _playsNewerRevision
-        ? widget.discoveredList
+    final list = useFrozenIds
+        ? widget.discoveredList ?? localList
         : localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
     final playingVideos = _playingVideos;
