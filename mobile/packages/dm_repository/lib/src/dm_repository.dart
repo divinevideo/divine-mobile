@@ -12601,9 +12601,9 @@ class DmRepository {
             rumorId: rumorId,
             conversationId: conversationId,
           );
-          // A pending retraction stays in the thread, so the refresh at
-          // delete time could still pick this message. It has only now left,
-          // which makes this the first refresh able to move past it.
+          // The preview can still show this message: one whose retries ran
+          // out previews it again, and so can a preview written before an
+          // account switch. Only now has it left the thread for good.
           try {
             await _refreshPreviewAfterRetractionSettles(
               rumorId: rumorId,
@@ -12794,11 +12794,12 @@ class DmRepository {
   /// only once their inbox is found (#10012).
   ///
   /// [automatic] is for the retry sweep. A retraction whose retries ran out
-  /// keeps its warning through an automatic attempt, so a launch shows no
-  /// spinner and a kill mid-attempt leaves it on its reduced allowance. The
-  /// default is the sender's Try again, which moves it back to pending for
-  /// the spinner and writes the warning back when nothing confirms it, even
-  /// when it joins an automatic attempt already running (#10012).
+  /// keeps its warning through an automatic attempt, so a launch does not
+  /// fold the message away again and a kill mid-attempt leaves it on its
+  /// reduced allowance. The default is the sender's Try again, which moves it
+  /// back to pending, folding the message away, and writes the warning back
+  /// when nothing confirms it, even when it joins an automatic attempt
+  /// already running (#10012).
   Future<DmMessageDeletionOutcome> retryMessageDeletion({
     required String rumorId,
     bool automatic = false,
@@ -12821,8 +12822,8 @@ class DmRepository {
 
   /// The sender's Try again of [rumorId] while another attempt of it is
   /// [running]: an automatic one leaves a retraction whose retries ran out
-  /// showing the warning, so move it to pending for the spinner before
-  /// joining, and write the warning back unless it settles (#10012).
+  /// showing the warning, so move it to pending, folding the message away,
+  /// before joining, and write the warning back unless it settles (#10012).
   /// The move is a compare-and-set, since the running attempt can settle the
   /// row at any moment, and a settled row must never be reopened.
   Future<DmMessageDeletionOutcome> _tryAgainWhileRetrying({
@@ -12894,8 +12895,8 @@ class DmRepository {
         );
 
     // The sender's retry of a blocked row, or of one whose automatic retries
-    // ran out (#10012), moves it back through pending so the bubble swaps its
-    // warning icon for progress. An automatic retry leaves a ran-out row as
+    // ran out (#10012), moves it back through pending so the message folds
+    // away again. An automatic retry leaves a ran-out row as
     // it is. A freshly minted rumor must also cross the durability boundary
     // before the wire, so the sweep can re-drive it. Sweep retries of an
     // already-pending row need neither.
@@ -12931,8 +12932,9 @@ class DmRepository {
           : decodeHeldWraps(row.heldDeletionWraps),
     );
     // It came back to pending with its retries spent and nothing confirmed
-    // it: show the warning again now, rather than a spinner until the
-    // sweep's next pass (#10012). This call holds the in-flight slot, so it
+    // it: show the message and its warning again now, rather than keep it
+    // folded away until the sweep's next pass (#10012). This call holds the
+    // in-flight slot, so it
     // writes through [_markDeletionUnconfirmed] rather than
     // [markMessageDeletionUnconfirmed].
     if (retriesRanOut && backToPending && !_settlesDeletion(outcome)) {
