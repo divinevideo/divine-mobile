@@ -51,7 +51,7 @@ class CollapsingToggle<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   /// How long the pill takes to move and the labels to open and close.
-  static const transitionDuration = Duration(milliseconds: 300);
+  static const transitionDuration = SegmentedToggle.transitionDuration;
 
   /// The toggle's height, its outline included.
   static const double height = 48;
@@ -164,21 +164,21 @@ class _PillLayer extends ImplicitlyAnimatedWidget {
 }
 
 class _PillLayerState extends AnimatedWidgetBaseState<_PillLayer> {
-  _PillInsetTween? _start;
-  _PillInsetTween? _end;
+  TogglePillInsetTween? _start;
+  TogglePillInsetTween? _end;
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
     _start = visitor(
       _start,
       _Metrics.pillEdge(widget.index),
-      (value) => _PillInsetTween(begin: value as double),
-    ) as _PillInsetTween?;
+      (value) => TogglePillInsetTween(begin: value as double),
+    ) as TogglePillInsetTween?;
     _end = visitor(
       _end,
       _Metrics.pillEdge(widget.segmentCount - 1 - widget.index),
-      (value) => _PillInsetTween(begin: value as double),
-    ) as _PillInsetTween?;
+      (value) => TogglePillInsetTween(begin: value as double),
+    ) as TogglePillInsetTween?;
   }
 
   @override
@@ -195,13 +195,7 @@ class _PillLayerState extends AnimatedWidgetBaseState<_PillLayer> {
           end: end,
           top: _Metrics.pillInset,
           bottom: _Metrics.pillInset,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              color: VineTheme.primary,
-              borderRadius: BorderRadius.all(Radius.circular(16)),
-              boxShadow: VineTheme.buttonBoxShadows,
-            ),
-          ),
+          child: const TogglePill(),
         ),
         ShaderMask(
           blendMode: BlendMode.srcIn,
@@ -219,22 +213,6 @@ class _PillLayerState extends AnimatedWidgetBaseState<_PillLayer> {
         ),
       ],
     );
-  }
-}
-
-/// Moves one edge of the pill: quickly when it is the edge in front, held back
-/// when it is the one behind.
-class _PillInsetTween extends Tween<double> {
-  _PillInsetTween({required super.begin});
-
-  static const Curve _front = Curves.easeOutCubic;
-  static const Curve _behind = Curves.easeInOut;
-
-  @override
-  double lerp(double t) {
-    // The edge in front is the one getting closer to its end of the toggle.
-    final isInFront = end! < begin!;
-    return super.lerp((isInFront ? _front : _behind).transform(t));
   }
 }
 

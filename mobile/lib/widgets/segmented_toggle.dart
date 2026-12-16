@@ -142,21 +142,21 @@ class _IndicatorPill extends ImplicitlyAnimatedWidget {
 }
 
 class _IndicatorPillState extends AnimatedWidgetBaseState<_IndicatorPill> {
-  _PillEdgeTween? _start;
-  _PillEdgeTween? _end;
+  TogglePillInsetTween? _start;
+  TogglePillInsetTween? _end;
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
     _start = visitor(
       _start,
       widget.index / widget.segmentCount,
-      (value) => _PillEdgeTween(begin: value as double, isEndEdge: false),
-    ) as _PillEdgeTween?;
+      (value) => TogglePillInsetTween(begin: value as double),
+    ) as TogglePillInsetTween?;
     _end = visitor(
       _end,
-      (widget.index + 1) / widget.segmentCount,
-      (value) => _PillEdgeTween(begin: value as double, isEndEdge: true),
-    ) as _PillEdgeTween?;
+      (widget.segmentCount - widget.index - 1) / widget.segmentCount,
+      (value) => TogglePillInsetTween(begin: value as double),
+    ) as TogglePillInsetTween?;
   }
 
   @override
@@ -168,36 +168,41 @@ class _IndicatorPillState extends AnimatedWidgetBaseState<_IndicatorPill> {
           padding: EdgeInsetsDirectional.fromSTEB(
             width * _start!.evaluate(animation) + 4,
             4,
-            width * (1 - _end!.evaluate(animation)) + 4,
+            width * _end!.evaluate(animation) + 4,
             4,
           ),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              color: VineTheme.primary,
-              borderRadius: BorderRadius.all(Radius.circular(16)),
-              boxShadow: VineTheme.buttonBoxShadows,
-            ),
-          ),
+          child: const TogglePill(),
         );
       },
     );
   }
 }
 
-/// Moves one edge of the pill: quickly when it is the edge in front, held back
-/// when it is the one behind.
-class _PillEdgeTween extends Tween<double> {
-  _PillEdgeTween({required super.begin, required this.isEndEdge});
+/// The selected indicator shared by both toggle layouts.
+class TogglePill extends StatelessWidget {
+  const TogglePill({super.key});
 
-  final bool isEndEdge;
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: VineTheme.primary,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        boxShadow: VineTheme.buttonBoxShadowsFor(context.vineColors),
+      ),
+    );
+  }
+}
 
-  static const Curve _front = Curves.easeOutCubic;
-  static const Curve _behind = Curves.easeInOut;
+/// Moves the front edge of a [TogglePill] faster than the trailing edge.
+class TogglePillInsetTween extends Tween<double> {
+  TogglePillInsetTween({required super.begin});
 
   @override
   double lerp(double t) {
-    final isInFront = (end! > begin!) == isEndEdge;
-    return super.lerp((isInFront ? _front : _behind).transform(t));
+    // The front edge moves closer to its own end of the toggle.
+    final curve = end! < begin! ? Curves.easeOutCubic : Curves.easeInOut;
+    return super.lerp(curve.transform(t));
   }
 }
 
