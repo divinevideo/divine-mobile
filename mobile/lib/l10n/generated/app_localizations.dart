@@ -14843,10 +14843,10 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get publishErrorGeneric;
 
-  /// Upload error when one part of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again.
+  /// Upload error when one episode of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again.
   ///
   /// In en, this message translates to:
-  /// **'This part is up, but it\'s not in your series yet. Try again to add it.'**
+  /// **'This episode is up, but it\'s not in your series yet. Try again to add it.'**
   String get publishErrorSeriesEpisodeNotAdded;
 
   /// No description provided for @publishErrorRateLimited.
@@ -26158,10 +26158,10 @@ abstract class AppLocalizations {
   /// **'Remove cut'**
   String get videoEditorSeriesRemoveCut;
 
-  /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between part 2 and part 3'. The numbers are positions, not quantities, so they are passed already formatted.
+  /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between episode 2 and episode 3'. The numbers are positions, not quantities, so they are passed already formatted.
   ///
   /// In en, this message translates to:
-  /// **'Cut between part {first} and part {second}'**
+  /// **'Cut between episode {first} and episode {second}'**
   String videoEditorSeriesCutSemanticLabel(String first, String second);
 
   /// Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other.
@@ -26173,13 +26173,13 @@ abstract class AppLocalizations {
   /// Title of the sheet shown the first time the user opens the 60-second recording mode.
   ///
   /// In en, this message translates to:
-  /// **'A minute, in parts'**
+  /// **'A minute, in episodes'**
   String get videoRecorderSixtySecondsTitle;
 
-  /// Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into parts of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor.
+  /// Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into episodes of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor.
   ///
   /// In en, this message translates to:
-  /// **'Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.'**
+  /// **'Divine posts run up to 6.3 seconds, so your minute is cut into episodes that post in order as a series. Want different cuts? Move or add them in the editor.'**
   String get videoRecorderSixtySecondsSubtitle;
 
   /// No description provided for @videoMetadataTagsPickerSearchHint.

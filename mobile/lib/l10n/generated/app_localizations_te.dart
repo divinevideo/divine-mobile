@@ -9148,7 +9148,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'ఈ భాగం పోస్ట్ అయ్యింది, కానీ ఇంకా మీ సిరీస్‌లో లేదు. దాన్ని జోడించడానికి మళ్లీ ప్రయత్నించండి.';
+      'ఈ ఎపిసోడ్ పోస్ట్ అయ్యింది, కానీ ఇంకా మీ సిరీస్‌లో లేదు. దాన్ని జోడించడానికి మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15827,18 +15827,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'భాగం $first మరియు భాగం $second మధ్య కట్';
+    return 'ఎపిసోడ్ $first మరియు ఎపిసోడ్ $second మధ్య కట్';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60s సిరీస్';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'ఒక నిమిషం, భాగాలుగా';
+  String get videoRecorderSixtySecondsTitle => 'ఒక నిమిషం, ఎపిసోడ్‌లుగా';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Divine వీడియోలు గరిష్టంగా 6.3 సెకన్లు, కాబట్టి మీ నిమిషం భాగాలుగా కత్తిరించబడి సిరీస్‌గా వరుసగా పోస్ట్ అవుతుంది. వేరే చోట కత్తిరించాలా? ఎడిటర్‌లో కట్‌లను జరపండి లేదా జోడించండి.';
+      'Divine వీడియోలు గరిష్టంగా 6.3 సెకన్లు, కాబట్టి మీ నిమిషం ఎపిసోడ్‌లుగా కత్తిరించబడి సిరీస్‌గా వరుసగా పోస్ట్ అవుతుంది. వేరే చోట కత్తిరించాలా? ఎడిటర్‌లో కట్‌లను జరపండి లేదా జోడించండి.';
 
   @override
   String get videoMetadataTagsPickerSearchHint =>

@@ -8961,7 +8961,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Na-post na ang bahaging ito pero wala pa sa series mo. Subukan ulit para maidagdag ito.';
+      'Na-post na ang episode na ito pero wala pa sa series mo. Subukan ulit para maidagdag ito.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15617,7 +15617,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Putol sa pagitan ng bahagi $first at bahagi $second';
+    return 'Putol sa pagitan ng episode $first at episode $second';
   }
 
   @override
@@ -15625,11 +15625,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderSixtySecondsTitle =>
-      'Isang minuto, hinati sa mga bahagi';
+      'Isang minuto, hinati sa mga episode';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Hanggang 6.3 segundo lang ang mga video sa Divine, kaya hinahati ang minuto mo sa mga bahaging ipo-post nang sunod-sunod bilang isang serye. Gusto mo ng ibang putol? Ilipat o magdagdag ng putol sa editor.';
+      'Hanggang 6.3 segundo lang ang mga video sa Divine, kaya hinahati ang minuto mo sa mga episode na ipo-post nang sunod-sunod bilang isang serye. Gusto mo ng ibang putol? Ilipat o magdagdag ng putol sa editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Maghanap o magdagdag ng tag';

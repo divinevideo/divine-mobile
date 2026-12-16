@@ -8854,7 +8854,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Phần này đã được đăng nhưng chưa có trong loạt video của bạn. Hãy thử lại để thêm vào.';
+      'Tập này đã được đăng nhưng chưa có trong loạt video của bạn. Hãy thử lại để thêm vào.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15434,18 +15434,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Điểm cắt giữa phần $first và phần $second';
+    return 'Điểm cắt giữa tập $first và tập $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => 'Loạt 60s';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'Một phút, chia thành phần';
+  String get videoRecorderSixtySecondsTitle => 'Một phút, chia thành các tập';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Video Divine dài tối đa 6,3 giây, nên một phút của bạn được cắt thành các phần và đăng theo thứ tự thành một loạt. Muốn cắt khác? Hãy di chuyển hoặc thêm điểm cắt trong trình chỉnh sửa.';
+      'Video Divine dài tối đa 6,3 giây, nên một phút của bạn được cắt thành các tập và đăng theo thứ tự thành một loạt. Muốn cắt khác? Hãy di chuyển hoặc thêm điểm cắt trong trình chỉnh sửa.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Tìm hoặc thêm thẻ';

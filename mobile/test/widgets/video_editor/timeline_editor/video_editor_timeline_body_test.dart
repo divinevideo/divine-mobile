@@ -374,7 +374,11 @@ void main() {
         // Parts end at 6.3 s and 12.6 s; the last runs on to 15 s.
         expect(scissors, findsNWidgets(2));
         expect(
-          find.bySemanticsLabel('Cut between part 2 and part 3'),
+          find.bySemanticsLabel(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoEditorSeriesCutSemanticLabel('2', '3'),
+          ),
           findsOneWidget,
         );
       });

@@ -8945,7 +8945,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Dit deel staat online, maar zit nog niet in je serie. Probeer het opnieuw om het toe te voegen.';
+      'Deze aflevering staat online, maar zit nog niet in je serie. Probeer het opnieuw om hem toe te voegen.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15566,18 +15566,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Knip tussen deel $first en deel $second';
+    return 'Knip tussen aflevering $first en aflevering $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60s-serie';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'Een minuut, in delen';
+  String get videoRecorderSixtySecondsTitle => 'Een minuut, in afleveringen';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Divine-video’s duren maximaal 6,3 seconden, dus je minuut wordt geknipt in delen die op volgorde als serie verschijnen. Liever anders knippen? Verschuif of voeg knippen toe in de editor.';
+      'Divine-video’s duren maximaal 6,3 seconden, dus je minuut wordt geknipt in afleveringen die op volgorde als serie verschijnen. Liever anders knippen? Verschuif of voeg knippen toe in de editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Tags zoeken of toevoegen';

@@ -8992,7 +8992,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Esta parte foi publicada, mas ainda não está na sua série. Tente novamente para adicioná-la.';
+      'Este episódio foi publicado, mas ainda não está na sua série. Tente novamente para adicioná-lo.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15634,18 +15634,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Corte entre a parte $first e a parte $second';
+    return 'Corte entre o episódio $first e o episódio $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => 'Série 60s';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'Um minuto, em partes';
+  String get videoRecorderSixtySecondsTitle => 'Um minuto, em episódios';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Os vídeos do Divine duram até 6,3 segundos, então o seu minuto é cortado em partes publicadas em ordem como uma série. Quer outros cortes? Mova ou adicione cortes no editor.';
+      'Os vídeos do Divine duram até 6,3 segundos, então o seu minuto é cortado em episódios publicados em ordem como uma série. Quer outros cortes? Mova ou adicione cortes no editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Pesquisar ou adicionar tags';
