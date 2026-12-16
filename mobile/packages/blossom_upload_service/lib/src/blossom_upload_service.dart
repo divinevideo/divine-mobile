@@ -1435,10 +1435,12 @@ class BlossomUploadService {
   }
 
   Future<BlossomResumableUploadSession> _queryResumableUploadSession(
-    BlossomResumableUploadSession session,
-  ) async {
+    BlossomResumableUploadSession session, {
+    CancelToken? cancelToken,
+  }) async {
     final response = await dio.head<dynamic>(
       session.uploadUrl,
+      cancelToken: cancelToken,
       options: Options(
         headers: session.requiredHeaders,
         validateStatus: _validateHttpStatus,
@@ -1559,6 +1561,26 @@ class BlossomUploadService {
               category: LogCategory.video,
             );
             await Future<void>.delayed(_chunkRetryDelay);
+          }
+        }
+
+        // 416: the server expects another offset. After a network switch it
+        // has often stored the chunk and only the reply was lost, so the
+        // resend asks for a range it already holds. Go on from its offset.
+        if (response.statusCode == 416) {
+          final serverSession = await _queryResumableUploadSession(
+            currentSession,
+            cancelToken: cancelToken,
+          );
+          if (serverSession.nextOffset > start) {
+            Log.warning(
+              'Chunk at offset $start was already stored; '
+              'continuing at ${serverSession.nextOffset}',
+              name: 'BlossomUploadService',
+              category: LogCategory.video,
+            );
+            currentSession = serverSession;
+            continue;
           }
         }
 
@@ -1716,6 +1738,7 @@ class BlossomUploadService {
       serverUrl: serverUrl,
       fileHash: fileHash,
       onProgress: onProgress,
+      conflictMeansStored: false,
     );
   }
 
@@ -1745,7 +1768,10 @@ class BlossomUploadService {
             fileName: source.filename,
             cancelToken: cancelToken,
           )
-        : await _queryResumableUploadSession(resumableSession);
+        : await _queryResumableUploadSession(
+            resumableSession,
+            cancelToken: cancelToken,
+          );
     onResumableSessionUpdated?.call(initialSession);
 
     final uploadedSession = await _uploadChunks(
@@ -1768,11 +1794,15 @@ class BlossomUploadService {
     );
   }
 
+  /// A 409 on a direct PUT means the blob is already stored. On a resumable
+  /// completion it means bytes are missing or the hash differs, so pass
+  /// [conflictMeansStored] `false` there.
   BlossomUploadResult _parseUploadResponse(
     Response<dynamic> response, {
     required String serverUrl,
     required String fileHash,
     void Function(double)? onProgress,
+    bool conflictMeansStored = true,
   }) {
     if (response.statusCode == 200 || response.statusCode == 201) {
       final responseData = response.data;
@@ -1837,7 +1867,7 @@ class BlossomUploadService {
       );
     }
 
-    if (response.statusCode == 409) {
+    if (response.statusCode == 409 && conflictMeansStored) {
       final existingUrl = _blobUrl(serverUrl, fileHash);
       onProgress?.call(1);
 
@@ -3464,7 +3494,9 @@ class BlossomUploadService {
   /// Like [uploadVideo], a server that advertises resumable sessions gets the
   /// ciphertext in chunks: Divine's upload origin rejects a direct PUT body
   /// over 16 MiB with 413, and DM attachments go up to 100 MiB. A failed
-  /// resumable upload to a Divine host falls back to one direct PUT.
+  /// resumable upload to a Divine host falls back to one direct PUT, unless
+  /// a chunk failed on the network or with 408/429 after its retries; that
+  /// failure is returned as is.
   ///
   /// [onUploadAttempt] fires before each transfer to a server, including the
   /// direct PUT a failed resumable upload falls back to, since each transfer

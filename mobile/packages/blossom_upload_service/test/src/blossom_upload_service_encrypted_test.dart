@@ -78,15 +78,19 @@ class _FallbackAdapter implements HttpClientAdapter {
 /// returns for a body over 16 MiB. [hold] keeps the request of that step
 /// (`init`, `chunk` or `complete`) pending until it is cancelled.
 /// [abortRange] drops the first PUT of that chunk the way a network switch
-/// does on Android.
+/// does on Android, before the server stores it; [lostReplyRange] drops it
+/// after. Like the server, a chunk that does not start at the stored offset
+/// gets 416. Completion answers [completeStatus].
 class _UploadOriginAdapter implements HttpClientAdapter {
   _UploadOriginAdapter({
     required this.hash,
     this.resumableHosts = const {'media.divine.video'},
     this.initStatus = 200,
     this.directPutStatus = 413,
+    this.completeStatus = 200,
     this.hold,
     this.abortRange,
+    this.lostReplyRange,
   });
 
   static const chunkSize = 16;
@@ -95,9 +99,13 @@ class _UploadOriginAdapter implements HttpClientAdapter {
   final Set<String> resumableHosts;
   final int initStatus;
   final int directPutStatus;
+  final int completeStatus;
   final String? hold;
   final String? abortRange;
+  final String? lostReplyRange;
   var _aborted = false;
+  var _replyLost = false;
+  var _storedOffset = 0;
 
   /// Every request but the capability probe, as `<step> <host> <detail>`.
   final requests = <String>[];
@@ -123,6 +131,7 @@ class _UploadOriginAdapter implements HttpClientAdapter {
     final step = switch ((options.method, options.uri.path)) {
       ('HEAD', '/upload') => 'head',
       ('POST', '/upload/init') => 'init',
+      ('HEAD', '/sessions/s1') => 'status',
       ('PUT', '/sessions/s1') => 'chunk',
       ('POST', '/upload/s1/complete') => 'complete',
       ('PUT', '/upload') => 'direct',
@@ -148,14 +157,36 @@ class _UploadOriginAdapter implements HttpClientAdapter {
     };
     requests.add('$step $host$detail');
     if (step == 'init') initBodies.add(options.data);
-    if (step == 'chunk' &&
-        options.headers['Content-Range'] == abortRange &&
-        !_aborted) {
-      _aborted = true;
-      throw HttpException(
-        'Software caused connection abort',
-        uri: options.uri,
+    if (step == 'status') {
+      return ResponseBody.fromString(
+        '',
+        200,
+        headers: {
+          DivineUploadHeaders.uploadOffset: ['$_storedOffset'],
+        },
       );
+    }
+    if (step == 'chunk') {
+      final range = options.headers['Content-Range'] as String;
+      if (range == abortRange && !_aborted) {
+        _aborted = true;
+        throw HttpException(
+          'Software caused connection abort',
+          uri: options.uri,
+        );
+      }
+      final bounds = RegExp(r'bytes (\d+)-(\d+)/').firstMatch(range)!;
+      if (int.parse(bounds[1]!) != _storedOffset) {
+        return _json({'error': 'Expected next offset $_storedOffset'}, 416);
+      }
+      _storedOffset = int.parse(bounds[2]!) + 1;
+      if (range == lostReplyRange && !_replyLost) {
+        _replyLost = true;
+        throw HttpException(
+          'Software caused connection abort',
+          uri: options.uri,
+        );
+      }
     }
 
     if (step == hold) {
@@ -177,7 +208,12 @@ class _UploadOriginAdapter implements HttpClientAdapter {
             : {'message': 'Payload Too Large'},
         directPutStatus,
       ),
-      _ => _json({'url': 'https://$host/$hash', 'sha256': hash}, 200),
+      _ => _json(
+        completeStatus < 300
+            ? {'url': 'https://$host/$hash', 'sha256': hash}
+            : {'error': 'Upload incomplete'},
+        completeStatus,
+      ),
     };
   }
 
@@ -661,6 +697,48 @@ void main() {
             expect(attempts, 1);
           },
         );
+
+        test(
+          'goes on after a chunk the server stored but whose reply was lost',
+          () async {
+            final adapter = _UploadOriginAdapter(
+              hash: hash,
+              lostReplyRange: 'bytes 16-31/40',
+            );
+
+            final result = await serviceFor(adapter).uploadEncryptedFile(
+              ciphertextFile: _ciphertextFile(bytes),
+              onUploadAttempt: () => attempts++,
+            );
+
+            expect(adapter.requests, [
+              'init media.divine.video',
+              'chunk upload.divine.video bytes 0-15/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'status upload.divine.video',
+              'chunk upload.divine.video bytes 32-39/40',
+              'complete media.divine.video',
+            ]);
+            expect(result.success, isTrue);
+            expect(attempts, 1);
+          },
+        );
+
+        test('fails when completion reports missing bytes', () async {
+          final adapter = _UploadOriginAdapter(hash: hash, completeStatus: 409);
+
+          final result = await serviceFor(adapter).uploadEncryptedFile(
+            ciphertextFile: _ciphertextFile(bytes),
+          );
+
+          expect(adapter.requests.sublist(4), [
+            'complete media.divine.video',
+            'direct media.divine.video application/octet-stream',
+          ]);
+          expect(result.success, isFalse);
+          expect(result.url, isNull);
+        });
 
         test(
           'falls back to one direct PUT, announced as a new attempt, '
