@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:app_update_repository/app_update_repository.dart';
+import 'package:db_client/db_client.dart' show hasAndroidDatabaseDirectory;
 import 'package:divine_text_looks/divine_text_looks.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
@@ -27,6 +28,7 @@ import 'package:openvine/bootstrap/shorebird_licenses.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/features/app/startup/startup_phase.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
+import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
@@ -551,11 +553,12 @@ Future<void> startOpenVineApp({
     updaterFactory: () => startupShorebirdUpdater ??= ShorebirdUpdater(),
   );
 
-  // Resolve the at-rest database cipher key before the container so the
-  // database provider opens an encrypted SQLite3MultipleCiphers connection on
-  // first use. This also verifies package:sqlite3 loaded the sqlite3mc hook
-  // build and runs the one-time plaintext→encrypted migration, both of which
-  // must happen before any Drift database open. (#570, finding C2)
+  // Verify the SQLite3MultipleCiphers runtime, resolve the at-rest key and run
+  // any plaintext migration before the first Drift database open. Returning
+  // installs also need this before building the app, so auth can restore data.
+  final deferDatabaseBootstrap = await shouldDeferAndroidDatabaseBootstrap(
+    sharedPreferences,
+  );
   final dbCipherSecureStorage = FlutterSecureStorage(
     aOptions: const AndroidOptions(encryptedSharedPreferences: true),
     // Readable while the device is locked once it has been unlocked since
@@ -643,14 +646,16 @@ Future<void> startOpenVineApp({
         persistRecoveryOutcome: databaseRecoveryStore.record,
       );
 
-  // The fail-closed screen below renders before the app's own MaterialApp
-  // exists, so it cannot inherit a locale — pass the user's language override
-  // through. Null falls back to the device locales, same as the running app.
+  // The fail-closed screen has its own MaterialApp. Pass the saved UI locale
+  // through so it can use the same override or fall back to device locales.
   final savedUiLocale = LocalePreferenceService(
     sharedPreferences: sharedPreferences,
   ).getLocale();
 
-  final dbCipherKeyResult = await resolveDatabaseBootstrapForAppStart(
+  final databaseBootstrap = resolveDatabaseBootstrapForAppStart(
+    firstFrameRasterized: deferDatabaseBootstrap
+        ? widgetsBinding.waitUntilFirstFrameRasterized
+        : null,
     locale: savedUiLocale == null ? null : Locale(savedUiLocale),
     resolveCipherKey: () => resolveStartupDatabaseCipherKey(
       // resetOnError MUST stay false here: the cipher key is the one secret
@@ -745,15 +750,20 @@ Future<void> startOpenVineApp({
     runApp: runApp,
     removeNativeSplash: FlutterNativeSplash.remove,
   );
-  if (dbCipherKeyResult.didRenderFailureApp) return;
-  final dbCipherKey = dbCipherKeyResult.cipherKey;
+  final databaseBootstrapResult = deferDatabaseBootstrap
+      ? null
+      : await databaseBootstrap;
+  if (databaseBootstrapResult?.didRenderFailureApp ?? false) return;
 
   // Build the device-scoped dependencies ONCE, before any container. The
   // database in particular holds the single open SQLite connection that must
   // survive account switches — every container (initial and swapped-in) shares
   // it via DeviceScope so a switch never opens a second connection.
   final deviceDatabase = createAppDatabase(
-    cipherKey: dbCipherKey,
+    cipherKey: databaseBootstrapResult?.cipherKey,
+    resolveCipherKey: deferDatabaseBootstrap
+        ? () async => (await databaseBootstrap).cipherKey
+        : null,
     // Same instance the bootstrap above consulted, so the interceptor the
     // database installs writes the flag the next launch reads.
     corruptionService: databaseCorruptionService,
@@ -795,7 +805,6 @@ Future<void> startOpenVineApp({
     startupPerformance: startupPerformance,
     crashReporting: crashReporting,
     logMessageBatcher: logMessageBatcher,
-    dbCipherKey: dbCipherKey,
     databaseCorruptionService: databaseCorruptionService,
     installSource: installSource,
     // The updater the recovery-critical patch check constructed above; its
@@ -872,6 +881,27 @@ Future<void> startOpenVineApp({
       ),
     ),
   );
+}
+
+/// Only a fresh, signed-out Android install can render before local database
+/// bootstrap. Restored installs and older builds may lack the launch stamp.
+@visibleForTesting
+Future<bool> shouldDeferAndroidDatabaseBootstrap(
+  SharedPreferences preferences,
+) async {
+  if (kIsWeb ||
+      defaultTargetPlatform != TargetPlatform.android ||
+      preferences.containsKey(AppEngagementStore.firstLaunchAtKey) ||
+      preferences.containsKey(kAuthenticationSourceKey)) {
+    return false;
+  }
+
+  try {
+    return !await hasAndroidDatabaseDirectory();
+  } on Exception {
+    // An inconclusive filesystem check uses the standard fail-closed path.
+    return false;
+  }
 }
 
 Future<void> _recordBuildProvenance({
