@@ -90,7 +90,11 @@ void main() {
       });
     });
 
-    Future<bool> publish(Event newest, {Event? opened}) {
+    Future<bool> publish(
+      Event newest, {
+      Event? opened,
+      Future<bool> Function(Set<String>)? allowMove,
+    }) {
       latest = LatestVideoRevisionFound(newest);
       return VideoSeriesTagPublisher(
         authService: auth,
@@ -98,7 +102,11 @@ void main() {
         personalEventCache: cache,
         videoEventService: videos,
         readLatestRevision: (_, {notOlderThan}) async => latest,
-      ).publish(VideoEvent.fromNostrEvent(opened ?? newest), _series);
+      ).publish(
+        VideoEvent.fromNostrEvent(opened ?? newest),
+        _series,
+        allowMove: allowMove,
+      );
     }
 
     group('publish', () {
@@ -178,6 +186,10 @@ void main() {
                 ['a', _otherSeries, '', 'series'],
               ],
             ),
+            allowMove: (sources) async {
+              expect(sources, equals({'$_owner:old-show'}));
+              return true;
+            },
           ),
           isTrue,
         );
@@ -189,6 +201,25 @@ void main() {
           ]),
         );
       });
+
+      test(
+        'does not replace a source the signed revision alone names',
+        () async {
+          expect(
+            await publish(
+              _event(
+                createdAt: _createdAt + 60,
+                extraTags: [
+                  ['a', _otherSeries, '', 'series'],
+                ],
+              ),
+              opened: _event(),
+            ),
+            isFalse,
+          );
+          expect(sent, isEmpty);
+        },
+      );
 
       test('builds on the newest revision, not the one in hand', () async {
         final newest = _event(

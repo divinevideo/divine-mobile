@@ -11,6 +11,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool recovering = false,
     bool allowOfflineDraft = false,
     bool allowSeries = true,
+    bool readUncachedOwnedList = false,
   }) {
     if (!isReadyForMutations) return Future.value(cancelled as T);
     final owner = _relayGateway.currentAuthenticatedPubkey();
@@ -24,6 +25,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
             owner,
             recovering: recovering,
             allowOfflineDraft: allowOfflineDraft,
+            readUncachedOwnedList: readUncachedOwnedList,
           )) {
             return cancelled;
           }

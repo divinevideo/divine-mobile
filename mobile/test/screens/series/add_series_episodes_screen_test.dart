@@ -96,7 +96,9 @@ void main() {
     when(() => service.lists).thenAnswer((_) => lists);
     when(() => service.getListById(_seriesId)).thenAnswer((_) => lists.first);
     when(() => service.isOwnedList(_seriesId)).thenReturn(true);
-    when(() => publisher.publish(any(), any())).thenAnswer((_) async => true);
+    when(
+      () => publisher.publish(any(), any(), allowMove: any(named: 'allowMove')),
+    ).thenAnswer((_) async => true);
     when(
       () => service.appendAllToSeries(any(), any()),
     ).thenAnswer((_) async => SeriesEpisodeAppended(lists.first));
@@ -314,14 +316,25 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
-        verify(() => publisher.publish(replacement, '30005:$_seriesId'))
-            .called(1);
+        verify(
+          () => publisher.publish(
+            replacement,
+            '30005:$_seriesId',
+            allowMove: any(named: 'allowMove'),
+          ),
+        ).called(1);
       });
 
       testWidgets('keeps what failed picked, says so, and still reports what '
           'was added on leaving', (tester) async {
         stubFeed(ready(['three', 'four']));
-        when(() => publisher.publish(any(), any())).thenAnswer(
+        when(
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
+        ).thenAnswer(
           (call) async =>
               (call.positionalArguments.first as VideoEvent).id != 'id-four',
         );
@@ -377,7 +390,13 @@ void main() {
       testWidgets('moves only after the creator agrees', (tester) async {
         final results = await pumpPicker(tester);
         await confirmAdd(tester);
-        verifyNever(() => publisher.publish(any(), any()));
+        verifyNever(
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
+        );
 
         await tester.tap(addButton(l10n.seriesMoveEpisodesAction));
         await tester.pump();
@@ -401,7 +420,13 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
-        verifyNever(() => publisher.publish(any(), any()));
+        verifyNever(
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
+        );
         expect(addButton(l10n.seriesAddEpisodesButton(1)), findsOneWidget);
         expect(results, isEmpty);
       });

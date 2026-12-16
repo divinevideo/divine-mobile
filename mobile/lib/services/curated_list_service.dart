@@ -672,6 +672,16 @@ class CuratedListService extends ChangeNotifier {
     }
   }
 
+  /// Resolves an uncached source before changing a video's series tag.
+  /// A complete relay read can establish that the source no longer exists.
+  Future<bool> refreshSeriesMoveSource(String authorScopedId) =>
+      _serializeListOperation(
+        authorScopedId,
+        () async => true,
+        readUncachedOwnedList: true,
+        cancelled: false,
+      );
+
   /// Retries this list's pending publication without changing its members.
   Future<bool> retryListSync(String listId) => _retryListSync(listId);
 

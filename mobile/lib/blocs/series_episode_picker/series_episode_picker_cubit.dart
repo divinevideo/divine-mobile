@@ -36,6 +36,7 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
 
   final CuratedListService _service;
   final VideoSeriesTagPublisher _tagPublisher;
+  final _observedSources = <String, Set<String>>{};
 
   /// The author-scoped id of the series the videos are added to.
   final String seriesId;
@@ -96,7 +97,7 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     for (final video in state.selected) {
       final coordinate = video.addressableId;
       if (coordinate == null) continue;
-      final sources = _otherSeriesOf(video);
+      final sources = _sourcesToConfirm(video);
       if (sources.isNotEmpty) moves[coordinate] = sources;
     }
     return moves;
@@ -164,10 +165,14 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     }
     emit(state.copyWith(status: SeriesEpisodePickerStatus.adding));
 
-    final tagged = await _tagAll([
-      for (final video in picked)
-        if (_hasConfirmedSources(video, confirmedMoves)) video,
-    ], '30005:$owner:${series.id}');
+    final tagged = await _tagAll(
+      [
+        for (final video in picked)
+          if (_hasConfirmedSources(video, confirmedMoves)) video,
+      ],
+      '30005:$owner:${series.id}',
+      confirmedMoves,
+    );
     final result = tagged.isEmpty
         ? const SeriesAppendFailed()
         : await _append(tagged, series);
@@ -210,11 +215,14 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
   Future<List<VideoEvent>> _tagAll(
     List<VideoEvent> videos,
     String seriesCoordinate,
+    Map<String, Set<String>> confirmedMoves,
   ) async {
     final tagged = <VideoEvent>[];
+    final sourceReads = <String, Future<bool>>{};
     for (final batch in videos.slices(republishBatchSize)) {
       final results = await [
-        for (final video in batch) _tag(video, seriesCoordinate),
+        for (final video in batch)
+          _tag(video, seriesCoordinate, confirmedMoves, sourceReads),
       ].wait;
       for (final (index, published) in results.indexed) {
         if (published) tagged.add(batch[index]);
@@ -223,9 +231,35 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     return tagged;
   }
 
-  Future<bool> _tag(VideoEvent video, String seriesCoordinate) async {
+  Future<bool> _tag(
+    VideoEvent video,
+    String seriesCoordinate,
+    Map<String, Set<String>> confirmedMoves,
+    Map<String, Future<bool>> sourceReads,
+  ) async {
     try {
-      return await _tagPublisher.publish(video, seriesCoordinate);
+      return await _tagPublisher.publish(
+        video,
+        seriesCoordinate,
+        allowMove: (sourceIds) async {
+          final coordinate = video.addressableId;
+          if (coordinate == null) return false;
+          _observedSources[coordinate] = sourceIds;
+          final confirmed = confirmedMoves[coordinate] ?? const <String>{};
+          if (!sourceIds.every(confirmed.contains)) return false;
+
+          final cachedSources = _otherSeriesOf(video);
+          final results = await [
+            for (final source in sourceIds)
+              if (!cachedSources.contains(source))
+                sourceReads.putIfAbsent(
+                  source,
+                  () => _service.refreshSeriesMoveSource(source),
+                ),
+          ].wait;
+          return results.every((resolved) => resolved);
+        },
+      );
     } on Object catch (error, stackTrace) {
       // Expected: a signer or relay that fails. The video stays picked.
       if (!isClosed) addError(error, stackTrace);
@@ -267,7 +301,17 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     Map<String, Set<String>> confirmedMoves,
   ) {
     final confirmed = confirmedMoves[video.addressableId] ?? const <String>{};
-    return _otherSeriesOf(video).every(confirmed.contains);
+    return _sourcesToConfirm(video).every(confirmed.contains);
+  }
+
+  Set<String> _sourcesToConfirm(VideoEvent video) {
+    final tagged = video.seriesCoordinate;
+    return {
+      ..._otherSeriesOf(video),
+      ...?_observedSources[video.addressableId],
+      if (tagged != null && tagged != '30005:$seriesId')
+        tagged.substring('30005:'.length),
+    };
   }
 
   Future<bool> _leaveOtherSeries(VideoEvent video, Set<String> sources) async {

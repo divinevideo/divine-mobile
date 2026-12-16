@@ -213,6 +213,42 @@ void main() {
       SharedPreferencesStorePlatform.instance = previousStorage;
     });
 
+    group('refreshSeriesMoveSource', () {
+      test('loads an uncached source series before the move', () async {
+        final service = await buildService();
+        final target = await createSeries(service);
+        final source = target.copyWith(id: 'old-show');
+        relayEvents.add(await publishedElsewhere(source, [_episode1]));
+        sent.clear();
+
+        expect(service.getListById(source.authorScopedId), isNull);
+        expect(
+          await service.refreshSeriesMoveSource(source.authorScopedId),
+          isTrue,
+        );
+
+        expect(
+          service.getListById(source.authorScopedId)?.seriesEpisodes,
+          equals([_episode1]),
+        );
+        expect(sent, isEmpty);
+      });
+
+      test(
+        'distinguishes an absent source from an incomplete relay read',
+        () async {
+          final service = await buildService();
+
+          expect(await service.refreshSeriesMoveSource('$_owner:gone'), isTrue);
+          failCurrentVersionReads();
+          expect(
+            await service.refreshSeriesMoveSource('$_owner:unknown'),
+            isFalse,
+          );
+        },
+      );
+    });
+
     group('appendAllToSeries', () {
       test('appends every episode in order, in one revision', () async {
         final service = await buildService();

@@ -52,12 +52,17 @@ class VideoSeriesTagPublisher {
   /// Makes [video] name the series at [seriesCoordinate]
   /// (`30005:<pubkey>:<d-tag>`) in place of any other, and returns whether
   /// its newest revision now does. A video that already does is not
-  /// published again.
+  /// published again. [allowMove] must approve the source series named by the
+  /// signed revision before those tags can be replaced.
   ///
   /// Returns false, having published nothing a relay took, when [video] is
   /// not the signed-in account's, when no revision of it can be built from,
   /// or when signing or publishing fails.
-  Future<bool> publish(VideoEvent video, String seriesCoordinate) async {
+  Future<bool> publish(
+    VideoEvent video,
+    String seriesCoordinate, {
+    Future<bool> Function(Set<String> sourceIds)? allowMove,
+  }) async {
     bool ownsVideo() => _authService.currentPublicKeyHex == video.pubkey;
     final address = video.addressableId;
     if (!ownsVideo()) {
@@ -76,6 +81,19 @@ class VideoSeriesTagPublisher {
     final seriesTags = latest.tags.where(_isSeriesTag).toList();
     if (seriesTags.length == 1 && seriesTags.single[1] == seriesCoordinate) {
       return true;
+    }
+    final ownSeriesPrefix = '30005:${video.pubkey}:';
+    final sourceIds = {
+      for (final tag in seriesTags)
+        if (tag[1] != seriesCoordinate &&
+            tag[1].startsWith(ownSeriesPrefix) &&
+            tag[1].length > ownSeriesPrefix.length)
+          tag[1].substring('30005:'.length),
+    };
+    if (sourceIds.isNotEmpty &&
+        (allowMove == null || !await allowMove(sourceIds))) {
+      _logNotPublished(address, 'its source series was not confirmed');
+      return false;
     }
     // The parser uses the last date value. An absent or unreadable date
     // falls back to the original event timestamp so the video stays in place.

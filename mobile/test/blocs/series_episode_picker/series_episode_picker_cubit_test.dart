@@ -71,7 +71,10 @@ void main() {
       when(() => service.getListById(_seriesId)).thenAnswer(
         (_) => lists.where((list) => list.id == 'road-trip').firstOrNull,
       );
-      when(() => publisher.publish(any(), any())).thenAnswer((_) async => true);
+      when(
+        () =>
+            publisher.publish(any(), any(), allowMove: any(named: 'allowMove')),
+      ).thenAnswer((_) async => true);
       when(
         () => service.appendAllToSeries(any(), any()),
       ).thenAnswer((_) async => SeriesEpisodeAppended(lists.first));
@@ -158,7 +161,11 @@ void main() {
       test('is ignored while videos are being added', () async {
         final gate = Completer<bool>();
         when(
-          () => publisher.publish(any(), any()),
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
         ).thenAnswer((_) => gate.future);
         cubit.toggle(_video('three'));
         final adding = cubit.addSelected();
@@ -182,8 +189,16 @@ void main() {
         await cubit.addSelected();
 
         final order = verifyInOrder([
-          () => publisher.publish(captureAny(), _seriesCoordinate),
-          () => publisher.publish(captureAny(), _seriesCoordinate),
+          () => publisher.publish(
+            captureAny(),
+            _seriesCoordinate,
+            allowMove: any(named: 'allowMove'),
+          ),
+          () => publisher.publish(
+            captureAny(),
+            _seriesCoordinate,
+            allowMove: any(named: 'allowMove'),
+          ),
           () => service.appendAllToSeries(_seriesId, [
             _address('four'),
             _address('three'),
@@ -225,7 +240,13 @@ void main() {
 
       test('adds the rest when one cannot be republished, and keeps it '
           'picked', () async {
-        when(() => publisher.publish(any(), any())).thenAnswer(
+        when(
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
+        ).thenAnswer(
           (call) async =>
               (call.positionalArguments.first as VideoEvent).id != 'id-four',
         );
@@ -244,7 +265,11 @@ void main() {
 
         // A retry counts on top of what the first attempt added.
         when(
-          () => publisher.publish(any(), any()),
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
         ).thenAnswer((_) async => true);
         await cubit.addSelected();
 
@@ -256,7 +281,11 @@ void main() {
         'leaves the series alone when no video can be republished',
         () async {
           when(
-            () => publisher.publish(any(), any()),
+            () => publisher.publish(
+              any(),
+              any(),
+              allowMove: any(named: 'allowMove'),
+            ),
           ).thenThrow(Exception('signer unavailable'));
           cubit.toggle(_video('three'));
 
@@ -304,7 +333,11 @@ void main() {
       test('ends quietly when the screen closed meanwhile', () async {
         final gate = Completer<bool>();
         when(
-          () => publisher.publish(any(), any()),
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
         ).thenAnswer((_) => gate.future);
         cubit.toggle(_video('three'));
         final adding = cubit.addSelected();
@@ -341,6 +374,84 @@ void main() {
           }),
         );
       });
+
+      test('resolves a confirmed tagged source that has not synced', () async {
+        final source = '$_owner:unsynced';
+        final video = _video('four')
+            .copyWith(seriesCoordinate: '30005:$source');
+        when(() => service.refreshSeriesMoveSource(source))
+            .thenAnswer((_) async {
+              lists = [
+                ...lists,
+                _list('unsynced', ['four']),
+              ];
+              return true;
+            });
+        when(
+          () => publisher.publish(
+            any(),
+            any(),
+            allowMove: any(named: 'allowMove'),
+          ),
+        ).thenAnswer(
+          (call) =>
+              (call.namedArguments[#allowMove]
+                  as Future<bool> Function(Set<String>))(
+                {source},
+              ),
+        );
+        cubit.toggle(video);
+        final moves = cubit.movesToConfirm;
+        expect(
+          moves,
+          equals({
+            _address('four'): {source},
+          }),
+        );
+
+        await cubit.addSelected(confirmedMoves: moves);
+
+        verify(() => service.refreshSeriesMoveSource(source)).called(1);
+        verify(
+          () => service.removeVideoFromList(
+            source,
+            _address('four'),
+            confirmed: true,
+          ),
+        ).called(1);
+        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
+      });
+
+      test(
+        'offers a new confirmation when the signed revision names a source',
+        () async {
+          final source = '$_owner:unsynced';
+          when(
+            () => publisher.publish(
+              any(),
+              any(),
+              allowMove: any(named: 'allowMove'),
+            ),
+          ).thenAnswer(
+            (call) =>
+                (call.namedArguments[#allowMove]
+                    as Future<bool> Function(Set<String>))(
+                  {source},
+                ),
+          );
+          cubit.toggle(_video('four'));
+
+          await cubit.addSelected();
+
+          verifyNever(() => service.appendAllToSeries(any(), any()));
+          expect(
+            cubit.movesToConfirm,
+            equals({
+              _address('four'): {source},
+            }),
+          );
+        },
+      );
 
       test('leaves the other series once it is added', () async {
         cubit.toggle(_video('three'));
@@ -427,7 +538,13 @@ void main() {
         'keeps a move picked if a source appears without confirmation',
         () async {
           final video = _video('four');
-          when(() => publisher.publish(any(), any())).thenAnswer((_) async {
+          when(
+            () => publisher.publish(
+              any(),
+              any(),
+              allowMove: any(named: 'allowMove'),
+            ),
+          ).thenAnswer((_) async {
             lists = [
               ...lists,
               _list('other-device', ['four']),
