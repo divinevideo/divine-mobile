@@ -98,6 +98,7 @@ class _UpdateCard extends StatelessWidget {
                     );
                     return Column(
                       mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Row(
                           children: [

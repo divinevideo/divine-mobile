@@ -106,6 +106,32 @@ void main() {
       expect(find.text(l10n.updateGentleBody('1.0.41')), findsOneWidget);
     });
 
+    testWidgets('centers its content vertically in the card', (tester) async {
+      when(() => bloc.state).thenReturn(gentleUpdate);
+
+      await tester.pumpWidget(buildSubject());
+
+      final card = find.ancestor(
+        of: find.byTooltip(l10n.commonClose),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color ==
+                  VineTheme.accentLime,
+        ),
+      );
+      final centerY = tester.getCenter(card).dy;
+      expect(
+        tester.getCenter(find.byTooltip(l10n.commonClose)).dy,
+        moreOrLessEquals(centerY, epsilon: 0.5),
+      );
+      expect(
+        tester.getCenter(find.byType(DivineButton)).dy,
+        moreOrLessEquals(centerY, epsilon: 0.5),
+      );
+    });
+
     testWidgets('exposes the update text as a live region when it appears', (
       tester,
     ) async {
