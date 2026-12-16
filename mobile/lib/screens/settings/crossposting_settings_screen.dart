@@ -373,7 +373,10 @@ class _PlatformCard extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final actionTextWidth = TextPainter.computeWidth(
-            text: TextSpan(text: label, style: VineTheme.titleMediumFont()),
+            text: TextSpan(
+              text: label,
+              style: VineTheme.titleMediumFont(color: colors.primaryText),
+            ),
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
           );
