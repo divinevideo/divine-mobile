@@ -615,13 +615,23 @@ class CuratedListService extends ChangeNotifier {
     String listId,
     String videoEventId, {
     bool allowSeries = true,
-  }) => _serializeListOperation(
-    listId,
-    () => _removeVideoFromList(listId, videoEventId),
-    allowOfflineDraft: true,
-    allowSeries: allowSeries,
-    cancelled: false,
-  );
+  }) async {
+    final removed = await _serializeListOperation(
+      listId,
+      () => _removeVideoFromList(listId, videoEventId),
+      allowOfflineDraft: true,
+      allowSeries: allowSeries,
+      cancelled: false,
+    );
+    // Also after a removal saved to send later, which returns false.
+    final list = getListById(listId);
+    if (list != null &&
+        list.isSeries &&
+        !list.videoEventIds.contains(videoEventId)) {
+      await _forgetSeriesLookup('30005:${list.pubkey}:${list.id}');
+    }
+    return removed;
+  }
 
   /// Takes the video at [episodeCoordinate] out of the series [seriesId].
   ///

@@ -511,6 +511,49 @@ void main() {
       });
     });
 
+    group('removeVideoFromList', () {
+      test('forgets the cached series the episode left', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        forgotten.clear();
+
+        expect(await service.removeVideoFromList(series.id, _episode1), isTrue);
+
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+      });
+
+      test('forgets it when the removal is saved to send later', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        failCurrentVersionReads();
+        forgotten.clear();
+
+        expect(
+          await service.removeVideoFromList(series.id, _episode1),
+          isFalse,
+        );
+
+        expect(
+          service.getListById(series.id)?.videoEventIds,
+          equals([_episode2]),
+        );
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+      });
+
+      test('forgets nothing for an ordinary list', () async {
+        final service = await buildService();
+        final list = await service.createList(name: 'Favorites');
+        await service.addVideoToList(list!.id, _episode1);
+        forgotten.clear();
+
+        expect(await service.removeVideoFromList(list.id, _episode1), isTrue);
+
+        expect(forgotten, isEmpty);
+      });
+    });
+
     group('appendAllToSeries', () {
       test('appends every episode in order, in one revision', () async {
         final service = await buildService();
