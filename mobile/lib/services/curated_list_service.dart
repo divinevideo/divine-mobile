@@ -626,9 +626,9 @@ class CuratedListService extends ChangeNotifier {
   /// Takes the video at [episodeCoordinate] out of the series [seriesId].
   ///
   /// Returns true once a relay accepted that, or when another device made the
-  /// series an ordinary list, which keeps its videos. A series that cannot be
-  /// read is left alone rather than queued: the queued removal would also run
-  /// on a list that stopped being a series meanwhile.
+  /// series an ordinary list, which keeps its videos. A removal that cannot be
+  /// sent now is not queued: it would also run on a list that stopped being a
+  /// series meanwhile.
   Future<bool> removeEpisodeFromSeries(
     String seriesId,
     String episodeCoordinate,
@@ -637,7 +637,7 @@ class CuratedListService extends ChangeNotifier {
     () async {
       final series = getListById(seriesId);
       if (series != null && !series.isSeries) return true;
-      return _removeVideoFromList(seriesId, episodeCoordinate, confirmed: true);
+      return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
     },
     cancelled: false,
   );
@@ -645,7 +645,7 @@ class CuratedListService extends ChangeNotifier {
   Future<bool> _removeVideoFromList(
     String listId,
     String videoEventId, {
-    bool confirmed = false,
+    bool queued = true,
   }) async {
     try {
       final listIndex = _listIndex(listId);
@@ -668,7 +668,7 @@ class CuratedListService extends ChangeNotifier {
         updatedAt: clock.now(),
       );
 
-      if (!await _commitListMutation(updatedList, confirmed: confirmed)) {
+      if (!await _commitListMutation(updatedList, queueUnsent: queued)) {
         return false;
       }
 

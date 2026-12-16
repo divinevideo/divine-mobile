@@ -140,10 +140,13 @@ extension _CuratedListDraftRecovery on CuratedListService {
   /// Saves [updatedList] and, while signed in, publishes it. True means it was
   /// sent, or with [confirmed] that a relay accepted it; signed out, only that
   /// it was saved. Signed in, an offline draft is saved but not sent, and
-  /// returns false.
+  /// returns false. An edit no relay took stays queued for the next sync; with
+  /// [queueUnsent] false it is saved only once a relay accepted it, so a
+  /// failure or a closed app leaves nothing to replay.
   Future<bool> _commitListMutation(
     CuratedList updatedList, {
     bool confirmed = false,
+    bool queueUnsent = true,
   }) async {
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
@@ -167,6 +170,15 @@ extension _CuratedListDraftRecovery on CuratedListService {
     if (changesPermissions && !_authService.isAuthenticated) return false;
     final intent = _defaultAuthority.reserveMutation(previous, ownedUpdate);
     if (intent == null) return false;
+    if (!queueUnsent) {
+      final accepted = await _publishListToNostr(
+        ownedUpdate,
+        confirmed: true,
+        saveBeforeSend: false,
+      );
+      if (!accepted) intent.rollback();
+      return accepted;
+    }
     final retainPermissions =
         _offlineListOperations.contains(previous.id) ||
         _offlineListOperations.contains(previous.authorScopedId);

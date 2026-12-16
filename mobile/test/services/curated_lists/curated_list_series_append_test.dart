@@ -373,6 +373,115 @@ void main() {
         expect(list?.videoEventIds, equals([_episode1]));
       });
 
+      test('queues nothing when no relay accepts the removal', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        final before = service.getListById(series.authorScopedId);
+        answerPublishes(rejectedOutcome);
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isFalse,
+        );
+
+        expect(service.getListById(series.authorScopedId), equals(before));
+        final saved = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(saved.localEditDraft, isNull);
+        expect(saved.pendingRepublish, isFalse);
+
+        // Another device makes it an ordinary list, which keeps its video.
+        answerPublishes(acceptedOutcome);
+        relayEvents.add(
+          await publishedElsewhere(series, [_episode1], marked: false),
+        );
+        sent.clear();
+        await service.retryListSync(series.authorScopedId);
+
+        expect(
+          sent.map(addressTags),
+          everyElement(contains(_episode1)),
+        );
+        expect(
+          service.getListById(series.authorScopedId)?.videoEventIds,
+          equals([_episode1]),
+        );
+      });
+
+      test('saves nothing until a relay accepts the removal', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        final savedWhileSending = <CuratedList>[];
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
+          savedWhileSending.addAll(await savedLists());
+          final event = i.positionalArguments.single as Event;
+          relayEvents.add(event);
+          return acceptedOutcome(event);
+        });
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+
+        final whileSending = savedWhileSending.singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(whileSending.videoEventIds, equals([_episode1, _episode2]));
+        expect(whileSending.needsSync, isFalse);
+        final after = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(after.videoEventIds, equals([_episode2]));
+        expect(after.nostrEventId, equals(relayEvents.last.id));
+        expect(after.needsSync, isFalse);
+      });
+
+      test('succeeds when a read stores the removal before it is '
+          'confirmed', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        when(
+          () => client.subscribe(
+            any(),
+            closeOnEose: any(named: 'closeOnEose'),
+            onEose: any(named: 'onEose'),
+          ),
+        ).thenAnswer((_) => Stream.fromIterable([relayEvents.last]));
+        String? storedWhileSending;
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
+          final event = i.positionalArguments.single as Event;
+          relayEvents.add(event);
+          await service.fetchUserListsFromRelays(force: true);
+          storedWhileSending = service
+              .getListById(series.authorScopedId)
+              ?.nostrEventId;
+          return acceptedOutcome(event);
+        });
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+        expect(storedWhileSending, equals(relayEvents.last.id));
+        final list = service.getListById(series.authorScopedId);
+        expect(list?.videoEventIds, equals([_episode2]));
+        expect(list?.needsSync, isFalse);
+      });
+
       test('queues nothing when the series cannot be read', () async {
         final service = await buildService();
         final series = await createSeries(service);

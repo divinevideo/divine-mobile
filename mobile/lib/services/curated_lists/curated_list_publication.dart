@@ -104,6 +104,7 @@ extension CuratedListPublication on CuratedListService {
     CuratedList sourceList, {
     Event? signedRetry,
     bool confirmed = false,
+    bool saveBeforeSend = true,
     bool duringInitialization = false,
     bool explicitDefaultIntent = false,
     void Function()? onPublicationUnconfirmed,
@@ -130,6 +131,7 @@ extension CuratedListPublication on CuratedListService {
         sourceList,
         signedRetry: signedRetry,
         confirmed: confirmed,
+        saveBeforeSend: saveBeforeSend,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
       );
       if (!published && isCurrentSession) {
