@@ -1494,6 +1494,118 @@ void main() {
       });
     });
 
+    group('a sound the app no longer ships', () {
+      final moved = movedBundledSounds['freesound_yay']!;
+      final listed = VineSound(
+        id: 'freesound_yay',
+        title: 'YAY!',
+        duration: const Duration(milliseconds: 4754),
+      );
+
+      /// The sound as a draft saved it while the app still shipped its file.
+      AudioEvent storedWithAsset({
+        String id = '${AudioEvent.bundledMarker}_freesound_yay',
+        String? url = 'asset://assets/sounds/yay.mp3',
+        String? originalUrl,
+        String? linkedEventId,
+      }) => AudioEvent(
+        id: id,
+        pubkey: AudioEvent.bundledMarker,
+        createdAt: 0,
+        url: url,
+        mimeType: 'audio/mpeg',
+        originalUrl: originalUrl,
+        originalMimeType: originalUrl == null ? null : 'audio/mpeg',
+        linkedEventId: linkedEventId,
+        startOffset: const Duration(milliseconds: 500),
+        volume: 0.4,
+      );
+
+      test('plays its published copy from the manifest', () {
+        final sound = AudioEvent.fromBundledSound(listed);
+
+        expect(sound.isBundled, isTrue);
+        expect(sound.url, moved.url);
+        expect(sound.mimeType, 'audio/mp4');
+        expect(sound.assetPath, isNull);
+        expect(
+          sound.resolvedSource,
+          (kind: AudioSourceKind.network, path: moved.url),
+        );
+      });
+
+      test('references the event that publishes it', () {
+        final sound = AudioEvent.fromBundledSound(listed);
+
+        expect(sound.linkedEventId, moved.eventId);
+        expect(sound.attributionEventId, moved.eventId);
+      });
+
+      test('a stored asset address is read as the published copy', () {
+        final restored = AudioEvent.fromJson(storedWithAsset().toJson());
+
+        expect(restored.url, moved.url);
+        expect(restored.mimeType, 'audio/mp4');
+        expect(restored.attributionEventId, moved.eventId);
+        expect(restored.startOffset, const Duration(milliseconds: 500));
+        expect(restored.volume, 0.4);
+      });
+
+      test('a timeline copy of it is read as the published copy', () {
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(
+            id: '${AudioEvent.bundledMarker}_freesound_yay-1712345678_copy_9',
+          ).toJson(),
+        );
+
+        expect(restored.url, moved.url);
+        expect(restored.attributionEventId, moved.eventId);
+      });
+
+      test('a voice effect keeps its copy and is remade from the new one', () {
+        const processed = '/documents/voice_effect_audio/yay.m4a';
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(
+            url: processed,
+            originalUrl: 'asset://assets/sounds/yay.mp3',
+          ).toJson(),
+        );
+
+        expect(restored.url, processed);
+        expect(restored.originalUrl, moved.url);
+        expect(restored.originalMimeType, 'audio/mp4');
+      });
+
+      test('keeps an event it was already tied to', () {
+        final other = 'c' * 64;
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(linkedEventId: other).toJson(),
+        );
+
+        expect(restored.url, moved.url);
+        expect(restored.linkedEventId, other);
+      });
+
+      test('leaves a sound the app still ships playing its file', () {
+        final stored = storedWithAsset(
+          id: '${AudioEvent.bundledMarker}_wednesday',
+          url: 'asset://assets/sounds/wednesday.mp3',
+        );
+
+        final restored = AudioEvent.fromJson(stored.toJson());
+
+        expect(restored.url, 'asset://assets/sounds/wednesday.mp3');
+        expect(restored.linkedEventId, isNull);
+      });
+
+      test('names no source for a bundled sound off the web', () {
+        expect(
+          storedWithAsset(url: 'content://media/yay.mp3').resolvedSource,
+          isNull,
+        );
+      });
+    });
+
     group('toTags', () {
       test('generates complete tags list', () {
         // Arrange

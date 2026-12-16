@@ -1,6 +1,6 @@
 # Divine's own sounds
 
-Divine ships a library of sounds with the app (`assets/sounds/sounds_manifest.json`). This document describes how those sounds, and any Divine adds later, are published to the network, and what the app does with them. The app side is in place; nothing has been published yet. The 22 shipped sounds whose licence allows it go into the imported library instead (see [Sources](#sources)).
+Divine lists its own sounds in the app's manifest (`assets/sounds/sounds_manifest.json`). This document describes how those sounds, and any Divine adds later, are published to the network, and what the app does with them. The 22 manifest sounds whose licence allows it were published with the imported library on 2026-11-24 (see [Sources](#sources)), and the app no longer ships their files: it plays the published copies (see [Sounds the app no longer ships](#sounds-the-app-no-longer-ships)). The other 69 have no licence or an unknown one; the app ships them and they are not published.
 
 ## Why publish them
 
@@ -44,10 +44,23 @@ No `a` tag: that is what marks a video's sound.
 - Published Divine sounds the app does not ship appear in For You beside the shipped ones.
 - Each Divine sound shows once in For You, also for a viewer who follows the sound account: the followed accounts' sounds leave Divine's own out.
 - With nothing published, the app behaves exactly as before, so a release can ship before the events exist.
+- A sound the app no longer ships is listed and tied to its event the same way, from the app itself rather than from a lookup: see [Sounds the app no longer ships](#sounds-the-app-no-longer-ships).
+
+## Sounds the app no longer ships
+
+The manifest lists such a sound without an `assetPath`, and `movedBundledSounds` (`packages/models/lib/src/moved_bundled_sounds.dart`) names, by its manifest id, the published copy it plays and the event that publishes it. All 22 are the library account's copies.
+
+- The sound keeps its `bundled_<id>` identity, so it stays among Divine's own sounds in For you, a page opened by that id still finds it, and its kind and search words still come from the manifest. `AudioEvent.fromBundledSound` gives it the published copy's URL and the event's id as its `linkedEventId`, so a video made with it references the event, Popular counts it, and its page shows the videos that use it.
+- It plays from the network like any published sound.
+- Drafts, saved sounds and backups store the old `asset://` address. `AudioEvent.fromJson` reads such an address of a moved sound as the published copy, also as the source a voice effect is remade from, and keeps the timing the user set. Where the library trimmed edge silence, the copy starts up to 0.7 s earlier. The table is Dart rather than manifest data because `fromJson` runs synchronously, before the manifest has loaded.
+- The library's own event for it, a copy with `isPublishedCopyOfShippedSound` (`lib/extensions/divine_sound_extensions.dart`), is left out of For you, which lists the shipped entry instead. Elsewhere, in New, Popular and search, the event shows as a library sound.
+- The manifest's `edited` key says the copy played was changed from the recording. The library trims edge silence and normalizes loudness, and writes an `Edited:` line in the event for it. Under a CC BY licence, the sound's page then says "edited".
+
+To move another sound: publish it, add its manifest id, URL and event id to `movedBundledSounds`, drop its `assetPath` from the manifest and delete the file. In the same change, set `durationMs` to the published copy's and `edited` where the event says so. `test/services/sound_library_service_test.dart` checks that every manifest sound ships its file or has a moved copy.
 
 ## Publishing
 
-No Divine sound account publishes the shipped sounds. The 22 whose licence allows it go out with the imported library: the importer's `app` source (`tools/sound_import/app_sounds.dart`) reads them from the manifest and the library account signs them, each with its manifest id as the `divine_sound` tag (see [The imported library](#the-imported-library)). The other 69 have no licence or an unknown one and are not published at all.
+No Divine sound account publishes the shipped sounds. The 22 whose licence allows it went out with the imported library on 2026-11-24: the importer's `app` source (`tools/sound_import/app_sounds.dart`) read them from the manifest and the library account signed them, each with its manifest id as the `divine_sound` tag (see [The imported library](#the-imported-library)). The other 69 have no licence or an unknown one and are not published at all.
 
 To publish a sound that should rank with the shipped ones, sign it with an account in `kDivineSoundPublisherPubkeys` and give it the event shape above. The key never goes into the app. Check in the app that the sound plays and that a test video referencing it is counted, on a staging environment, not with production posts. Publishing a sound again with the same `divine_sound` id replaces the link; the app takes the newest event.
 
@@ -55,6 +68,7 @@ To publish a sound that should rank with the shipped ones, sign it with an accou
 
 - Older app versions show the published events in New and in search as ordinary community sounds, beside their shipped copies.
 - Popular counts only videos posted by versions that reference the events.
+- Saved sounds sync between a viewer's devices. A saved sound the app moved is read with its new address and synced once more with it. An older app version on another device may then not play it everywhere, since its code expects a shipped sound to name its file.
 
 ## The imported library
 
@@ -77,7 +91,7 @@ Only sources whose terms allow publishing the sounds as a library:
 - The app's own sounds (`assets/sounds/sounds_manifest.json`, read at the revision `appSoundsCommit` in `tools/sound_import/app_sounds.dart` pins) that carry CC0, CC BY 4.0 or CC BY 3.0 and name their Freesound page: 22 of the 91. Each is credited to its Freesound user and carries the `divine_sound` tag with its manifest id. The six under CC BY are credited with the recording's Freesound title, and the two the app ships as excerpts say so. Like the app, the importer files a sound tagged `music` as music and every other one as an effect. The others have no licence or an unknown one and stay in the app only.
 - Not Freesound as a source, nor Pixabay or the Sonniss bundles. Freesound's API terms forbid copying its database, and the others' terms forbid this use. The app's own Freesound sounds above are single files, shared under their own licences.
 
-The app ties a published sound to the file it ships only when a Divine sound account signed it (`linkDivineSounds`). Until it also ties the library's, each of those 22 shows twice in the picker: as the shipped sound and as the library's. Once they are published, their event ids can go into the manifest so the shipped sounds reference them.
+`linkDivineSounds` ties a looked-up event to a shipped sound only when a Divine sound account signed it. The library's copies of those 22 are tied from the app instead: their event ids are in `movedBundledSounds`, and the app plays them rather than the files it no longer ships (see [Sounds the app no longer ships](#sounds-the-app-no-longer-ships)).
 
 The CC0 catalog tree and all audio/source URLs are pinned to the verified
 revision `f2b6264f9ab89fabc266914c3654685d68c5a39b`, not upstream `main`.
@@ -135,4 +149,4 @@ Keys come from the environment of the maintainer who runs the step and never go 
 
 - **Signing account.** HQ is configured. A dedicated sound account keeps HQ's own posts apart; changing it is one line in `official_accounts.dart` and needs a release, like the other official sets. The imported library has its own account, decided 2026-11-04 and created 2026-11-24; its pubkey is in `kSoundLibraryPublisherPubkeys`, and it is the `--expect-pubkey` for `publish`.
 - **Tag schema.** `divine_sound` and the use of `music`/`sfx` should be confirmed before the first publish. The app also reads the effect synonyms above.
-- **The shipped set.** Once the library is published, the app can ship a small starter set and load the rest from the network.
+- **The shipped set.** Decided 2026-12-16: the 22 published sounds play from the network, and the app ships only the 69 that cannot be published. Whether those stay in the app at all is a separate decision.

@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 import 'package:models/src/audio_reuse_policy.dart';
 import 'package:models/src/equalizer_settings.dart';
+import 'package:models/src/moved_bundled_sounds.dart';
 import 'package:models/src/nostr_hex_utils.dart';
 import 'package:models/src/sound_search_terms.dart';
 import 'package:models/src/video_event.dart';
@@ -259,6 +260,9 @@ class AudioEvent {
   ///
   /// Uses a special `asset://` URL scheme to indicate this is a bundled sound.
   /// The ID is prefixed with [bundledMarker] to distinguish from Nostr events.
+  /// A sound the app no longer ships as a file ([movedBundledSounds]) keeps
+  /// that id and plays its published copy instead, tied to the event that
+  /// publishes it through [linkedEventId].
   ///
   /// Usage:
   /// ```dart
@@ -275,13 +279,16 @@ class AudioEvent {
           ? '${sound.artist} via Freesound'
           : sound.artist;
     }
+    final assetPath = sound.assetPath;
+    final moved = assetPath == null ? movedBundledSounds[sound.id] : null;
 
     return AudioEvent(
       id: '${bundledMarker}_${sound.id}',
       pubkey: bundledMarker, // Indicates this is not from a Nostr user
       createdAt: index, // List position as recency proxy
-      url: 'asset://${sound.assetPath}',
-      mimeType: 'audio/mpeg',
+      url: assetPath != null ? 'asset://$assetPath' : moved?.url,
+      mimeType: moved?.mimeType ?? 'audio/mpeg',
+      linkedEventId: moved?.eventId,
       duration: sound.durationInSeconds,
       title: sound.title,
       source: source,
@@ -368,8 +375,12 @@ class AudioEvent {
   }
 
   /// Deserialize from JSON for draft restoration.
+  ///
+  /// A bundled sound the app no longer ships as a file
+  /// ([movedBundledSounds]) is read playing its published copy, since the
+  /// `asset://` address a draft or saved sound stored for it no longer loads.
   factory AudioEvent.fromJson(Map<String, dynamic> json) {
-    return AudioEvent(
+    final event = AudioEvent(
       id: json['id'] as String,
       pubkey: json['pubkey'] as String,
       createdAt: json['createdAt'] as int,
@@ -453,6 +464,37 @@ class AudioEvent {
           json['hasExplicitReuseConsent'] as bool? ?? false,
       requiresCurrentReuseVerification:
           json['requiresCurrentReuseVerification'] as bool? ?? false,
+    );
+    return event._withMovedBundledSource();
+  }
+
+  /// This sound playing its published copy when it is a bundled sound the app
+  /// no longer ships as a file ([movedBundledSounds]) and still names the
+  /// asset; otherwise this sound unchanged.
+  ///
+  /// Only the addresses change: an `asset://` [url], or the [originalUrl] a
+  /// voice effect's processed copy was made from. A processed copy itself is
+  /// a local file and keeps playing. Its timing stays as the user set it,
+  /// though the published copy can start a little earlier where edge silence
+  /// was trimmed.
+  AudioEvent _withMovedBundledSource() {
+    if (!isBundled) return this;
+    final pageId = soundPageId;
+    if (pageId == null) return this;
+    final moved =
+        movedBundledSounds[pageId.substring('${bundledMarker}_'.length)];
+    if (moved == null) return this;
+    bool namesAsset(String? address) =>
+        address != null && address.startsWith('asset://');
+    final movesUrl = namesAsset(url);
+    final movesOriginal = namesAsset(originalUrl);
+    if (!movesUrl && !movesOriginal) return this;
+    return copyWith(
+      url: movesUrl ? moved.url : null,
+      mimeType: movesUrl ? moved.mimeType : null,
+      originalUrl: movesOriginal ? moved.url : null,
+      originalMimeType: movesOriginal ? moved.mimeType : null,
+      linkedEventId: linkedEventId ?? moved.eventId,
     );
   }
 
@@ -593,7 +635,9 @@ class AudioEvent {
   bool matchesSearch(String query) =>
       matchesSearchTerms(query, searchableValues);
 
-  /// Whether this audio is a bundled sound (from app assets).
+  /// Whether this audio is a bundled sound: one of Divine's own the app
+  /// lists from its manifest, played from app assets or, for one it no
+  /// longer ships ([movedBundledSounds]), from its published copy.
   bool get isBundled => id.startsWith('${bundledMarker}_');
 
   /// Whether its publisher gave it no title of its own: none at all, the
@@ -747,8 +791,9 @@ class AudioEvent {
   bool get isExternalProviderSound => externalSource != null;
 
   /// Get the asset path for bundled sounds.
-  /// Returns null if this is not a bundled sound, and for a bundled sound
-  /// that [playsProcessedCopy], whose [url] is then a local file.
+  /// Returns null if this is not a bundled sound, for a bundled sound that
+  /// [playsProcessedCopy], whose [url] is then a local file, and for one the
+  /// app no longer ships ([movedBundledSounds]), whose [url] is on the web.
   String? get assetPath {
     if (!isBundled || url == null) return null;
     const prefix = 'asset://';
@@ -788,7 +833,16 @@ class AudioEvent {
     if (rawUrl == null || rawUrl.isEmpty) return null;
     if (isBundled) {
       const prefix = 'asset://';
-      if (!rawUrl.startsWith(prefix)) return null;
+      if (!rawUrl.startsWith(prefix)) {
+        // A sound the app no longer ships plays its published copy
+        // ([movedBundledSounds]); a bundled sound names nothing else.
+        final uri = Uri.tryParse(rawUrl);
+        final isWeb =
+            uri != null &&
+            (uri.isScheme('https') || uri.isScheme('http')) &&
+            uri.host.isNotEmpty;
+        return isWeb ? (kind: AudioSourceKind.network, path: rawUrl) : null;
+      }
       final path = rawUrl.substring(prefix.length);
       return path.isEmpty ? null : (kind: AudioSourceKind.asset, path: path);
     }

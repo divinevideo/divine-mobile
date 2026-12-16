@@ -654,9 +654,10 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
   String? _licenseUrl;
   String? _sourceUrl;
 
-  /// Whether the app ships only a cut of this bundled sound's recording; a
-  /// published sound says so in its own description instead.
-  bool _isBundledExcerpt = false;
+  /// Whether this bundled sound plays a changed copy of its recording: a cut
+  /// of it, or the edited copy the app plays for a sound it no longer ships.
+  /// A published sound says so in its own description instead.
+  bool _isBundledChanged = false;
 
   @override
   void initState() {
@@ -686,7 +687,7 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
       _license = vineSound.license;
       _licenseUrl = _launchableUrl(vineSound.licenseUrl);
       _sourceUrl = _launchableUrl(vineSound.sourceUrl);
-      _isBundledExcerpt = vineSound.isExcerpt;
+      _isBundledChanged = vineSound.isExcerpt || vineSound.isEdited;
     }
   }
 
@@ -726,11 +727,12 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
     final profileCreditPubkey = _profileCreditPubkey(sound);
     // Divine's imported library changes most of its recordings before
     // sharing them (loudness, edge silence, length) and says so in the
-    // event, and the app ships two CC BY sounds as cuts of longer
-    // recordings. An Attribution licence asks the credit to say so.
+    // event; the app plays those copies for the sounds it no longer ships,
+    // two of them CC BY cuts of longer recordings. An Attribution licence
+    // asks the credit to say so.
     final isEdited =
         sound.requiresAttribution &&
-        (sound.isChangedFromOriginal || _isBundledExcerpt);
+        (sound.isChangedFromOriginal || _isBundledChanged);
     // Matches the feed pill and the metadata sheet: a credited creator who is
     // not the signer means the signer only shared the sound. Bundled sounds
     // carry a marker pubkey rather than a real signer, so they are excluded

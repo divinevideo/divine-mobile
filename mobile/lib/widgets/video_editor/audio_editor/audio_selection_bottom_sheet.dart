@@ -1492,6 +1492,11 @@ class _AudioSelectionBottomSheetState
           if (_isOfKind(sound) && !_cannotBeReused(sound, matchCovers)) sound,
       ];
       final matchedIds = {for (final sound in matched) sound.id};
+      // A match may be the library's copy of a sound For you lists as
+      // shipped, which is tied to it rather than sharing its id.
+      bool isMatched(AudioEvent sound) =>
+          matchedIds.contains(sound.id) ||
+          matchedIds.contains(sound.linkedEventId);
       return _SoundsContent(
         scrollController: listScrollController,
         selectionCardHeight: _selectionCardHeight,
@@ -1503,7 +1508,7 @@ class _AudioSelectionBottomSheetState
         sounds: [
           ...matched,
           for (final sound in _rankedForYou(followedPages, divineSounds))
-            if (!matchedIds.contains(sound.id)) sound,
+            if (!isMatched(sound)) sound,
         ],
         selectedSound: _selectedItem,
         audioService: _audioService,

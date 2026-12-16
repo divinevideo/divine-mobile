@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show AudioEvent, SoundKind, VineSound;
+import 'package:models/models.dart'
+    show AudioEvent, SoundKind, VineSound, movedBundledSounds;
 import 'package:nostr_sdk/nostr_sdk.dart' show pubkeyIsOnCurve;
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/extensions/divine_sound_extensions.dart';
@@ -48,6 +49,42 @@ void main() {
 
         expect(sound.isLibrary, isFalse);
         expect(sound.isCommunitySound, isTrue);
+      });
+    });
+
+    group('isPublishedCopyOfShippedSound', () {
+      final moved = movedBundledSounds['freesound_yay']!;
+
+      AudioEvent published({
+        String pubkey = kSoundLibraryPubkeyHex,
+        String? divineSoundId = 'freesound_yay',
+      }) => AudioEvent(
+        id: moved.eventId,
+        pubkey: pubkey,
+        createdAt: 1,
+        divineSoundId: divineSoundId,
+      );
+
+      test('is true for the library copy of a sound the app moved', () {
+        expect(published().isPublishedCopyOfShippedSound, isTrue);
+      });
+
+      test('is false for a library sound the app never shipped', () {
+        expect(
+          published(divineSoundId: null).isPublishedCopyOfShippedSound,
+          isFalse,
+        );
+        expect(
+          published(divineSoundId: 'wednesday').isPublishedCopyOfShippedSound,
+          isFalse,
+        );
+      });
+
+      test('is false for a copy someone else published', () {
+        expect(
+          published(pubkey: otherPubkey).isPublishedCopyOfShippedSound,
+          isFalse,
+        );
       });
     });
 

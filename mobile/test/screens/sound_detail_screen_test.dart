@@ -1138,6 +1138,49 @@ void main() {
           expect(find.textContaining(edited), findsOneWidget);
         });
 
+        testWidgets(
+          'says the copy played for a sound the app moved was changed',
+          (tester) async {
+            SharedPreferences.setMockInitialValues({});
+            final soundLibraryService = SoundLibraryService();
+            final vineSound = VineSound(
+              id: 'freesound_yay',
+              title: 'YAY!',
+              duration: const Duration(milliseconds: 4754),
+              artist: 'IFartInUrGeneralDirection',
+              license: 'CC BY 4.0',
+              licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+              isEdited: true,
+            );
+            await soundLibraryService.addCustomSound(vineSound);
+            final testSound = AudioEvent.fromBundledSound(vineSound);
+            final eventId = movedBundledSounds['freesound_yay']!.eventId;
+
+            await tester.pumpWidget(
+              createTestWidget(
+                child: SoundDetailScreen(sound: testSound),
+                overrides: [
+                  soundLibraryServiceSyncProvider.overrideWithValue(
+                    soundLibraryService,
+                  ),
+                  soundUsageCountProvider(
+                    eventId,
+                  ).overrideWith((ref) => Future.value(0)),
+                  videosUsingSoundProvider(
+                    eventId,
+                  ).overrideWith((ref) => Future.value(<String>[])),
+                  audioPlaybackServiceProvider.overrideWithValue(
+                    mockAudioService,
+                  ),
+                ],
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.textContaining(edited), findsOneWidget);
+          },
+        );
+
         testWidgets('leaves it out under a licence that asks for no credit', (
           tester,
         ) async {
