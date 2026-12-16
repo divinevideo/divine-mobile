@@ -160,6 +160,23 @@ void main() {
         expect(tiers.single.title, 'Divine Supporter');
       });
 
+      test('shows only the first offer that checkout can buy', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [
+              _product('divine.supporter.monthly'),
+              _product('divine.supporter.monthly', price: r'$1.99'),
+            ],
+            notFoundIDs: [],
+          ),
+        );
+
+        final tiers = await validator.fetchProducts();
+
+        expect(tiers.single.price, r'$4.99');
+      });
+
       test('returns empty when no products found', () async {
         when(store.isAvailable).thenAnswer((_) async => true);
         when(() => store.queryProductDetails(any())).thenAnswer(

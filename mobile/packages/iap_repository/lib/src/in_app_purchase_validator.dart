@@ -218,11 +218,18 @@ class InAppPurchaseValidator implements EntitlementValidator {
     if (_productIds.isEmpty) return const <SupporterTier>[];
     final response = await _store.queryProductDetails(_productIds);
     final displayOrder = _productIds.toList();
-    return response.productDetails.map(_tierFromProduct).toList()..sort(
-      (a, b) => displayOrder
-          .indexOf(a.productId)
-          .compareTo(displayOrder.indexOf(b.productId)),
-    );
+    // Play can return several offers for the same product. Checkout buys the
+    // first one, so expose only that offer as a selectable plan.
+    final seenProductIds = <String>{};
+    return response.productDetails
+        .where((product) => seenProductIds.add(product.id))
+        .map(_tierFromProduct)
+        .toList()
+      ..sort(
+        (a, b) => displayOrder
+            .indexOf(a.productId)
+            .compareTo(displayOrder.indexOf(b.productId)),
+      );
   }
 
   SupporterTier _tierFromProduct(ProductDetails product) => SupporterTier(
