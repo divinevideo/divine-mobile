@@ -100,6 +100,10 @@ void main() {
 
       final frenchTile = await findLocaleTile(tester, 'Français');
       expect((frenchTile.trailing! as DivineIcon).icon, DivineIconName.check);
+      expect(
+        tester.getSemantics(find.widgetWithText(DivineListItem, 'Français')),
+        isSemantics(hasSelectedState: true, isSelected: true),
+      );
     });
 
     testWidgets('leaves a non-current locale unmarked', (tester) async {
@@ -116,6 +120,10 @@ void main() {
         find.widgetWithText(DivineListItem, 'Deutsch'),
       );
       expect(deutschTile.trailing, isNull);
+      expect(
+        tester.getSemantics(find.widgetWithText(DivineListItem, 'Deutsch')),
+        isSemantics(hasSelectedState: true, isSelected: false),
+      );
     });
 
     testWidgets('renders visible locale tiles from supportedLocales', (
