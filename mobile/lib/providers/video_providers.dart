@@ -574,6 +574,10 @@ final videoDmOutboxProvider = Provider<VideoDmOutbox>((ref) {
   final outbox = VideoDmOutbox(
     sendService: () => ref.read(dmVideoSendServiceProvider),
     isAccountCurrent: ownsSession,
+    keepSentPreview: (messageId, frame) async {
+      if (!ownsSession()) return null;
+      return ref.read(dmVideoStoreProvider)?.keepSentPreview(messageId, frame);
+    },
     waitUntilReady: waitUntilReady,
     clipVerifier: () => ref.read(clipProvenanceVerifierProvider),
     signOwnRecordings: NativeProofModeService.signOwnRecordings,

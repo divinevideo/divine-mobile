@@ -644,6 +644,55 @@ void main() {
       expect(ciphertext.existsSync(), isFalse);
     });
 
+    for (final (reason, cause) in [
+      (
+        BlossomUploadFailureReason.network,
+        DmVideoUploadFailureCause.connection,
+      ),
+      (BlossomUploadFailureReason.server, DmVideoUploadFailureCause.server),
+      (
+        BlossomUploadFailureReason.fileTooLarge,
+        DmVideoUploadFailureCause.other,
+      ),
+      (null, DmVideoUploadFailureCause.other),
+    ]) {
+      test('a ${reason?.name ?? 'unclassified'} upload failure has the '
+          '${cause.name} cause', () async {
+        final videoFile = File('${tempDir.path}/clip.mp4')
+          ..writeAsBytesSync(const [9, 9, 9]);
+        final ciphertext = ciphertextFile();
+        final enc = encryptedVideo(ciphertext);
+
+        when(
+          () => encryption.encryptFile(videoFile),
+        ).thenAnswer((_) async => enc);
+        when(
+          () => blossom.uploadEncryptedFile(ciphertextFile: ciphertext),
+        ).thenAnswer(
+          (_) async => BlossomUploadResult(
+            success: false,
+            errorMessage: 'boom',
+            failureReason: reason,
+          ),
+        );
+
+        await expectLater(
+          createService().uploadVideo(
+            videoFile: videoFile,
+            mimeType: 'video/mp4',
+          ),
+          throwsA(
+            isA<DmVideoUploadFailed>().having(
+              (e) => e.cause,
+              'cause',
+              cause,
+            ),
+          ),
+        );
+        await ciphertext.deleted.future;
+      });
+    }
+
     test(
       'upload reporting success without a videoId fails and publishes nothing',
       () async {

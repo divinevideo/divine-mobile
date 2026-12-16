@@ -265,7 +265,10 @@ void main() {
 
         await tester.tap(find.byType(_ConversationOpener));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.dmPendingVideoUploading('50%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('50%')),
+          findsOneWidget,
+        );
 
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
@@ -273,13 +276,19 @@ void main() {
 
         await tester.tap(find.byType(_ConversationOpener));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.dmPendingVideoUploading('50%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('50%')),
+          findsOneWidget,
+        );
 
         upload.complete(uploaded);
         await tester.pumpAndSettle();
         // Sent while its row has not arrived: the bubble stays, without its
         // upload status.
-        expect(find.text(l10n.dmPendingVideoUploading('50%')), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('50%')),
+          findsNothing,
+        );
         expect(find.byType(PendingVideoBubble), findsOneWidget);
       });
 

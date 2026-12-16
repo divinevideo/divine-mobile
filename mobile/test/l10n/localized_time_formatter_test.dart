@@ -323,6 +323,23 @@ void main() {
         });
       });
 
+      testWidgets('renders time-of-day for <60 seconds without "Now"', (
+        tester,
+      ) async {
+        final en = await _loadL10n(tester, const Locale('en'));
+        final ts = _unixSecondsAgo(const Duration(seconds: 30));
+
+        final result = _withFixedClock(
+          () => LocalizedTimeFormatter.formatMessageTime(
+            en,
+            ts,
+            locale: 'en',
+            nowForLastMinute: false,
+          ),
+        );
+        expect(result, matches(RegExp(r'^\d{1,2}:\d{2}\s?(AM|PM)?$')));
+      });
+
       testWidgets('renders time-of-day for same calendar day', (tester) async {
         final en = await _loadL10n(tester, const Locale('en'));
         final now = _fixedNow;

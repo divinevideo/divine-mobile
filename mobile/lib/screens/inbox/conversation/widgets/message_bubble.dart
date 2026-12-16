@@ -21,6 +21,7 @@ import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/video_link_preview_cubit.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
@@ -141,6 +142,10 @@ class _DmBubbleContent {
 /// than the card when a personal note wraps below it).
 const double _videoCardWidth = 248;
 
+/// The size a sticker message is drawn at, the size of a cell in the sticker
+/// sheet it was picked from.
+const double _stickerSize = 140;
+
 /// Height of the video share card thumbnail.
 const double _videoCardHeight = 350;
 
@@ -149,15 +154,23 @@ const double _videoCardHeight = 350;
 /// `part/video thumbnail` component's radius/16.
 const double _videoCardRadius = 16;
 
-/// Text on a sent bubble's fixed [VineTheme.primaryAccessible] fill: 5.95:1 in
-/// both appearances, where white measures 3.17:1.
-const Color _sentBubbleInk = VineTheme.onPrimary;
+/// Text on a sent bubble's fixed [VineTheme.primaryBubble] fill, as Figma
+/// draws it: 4.54:1 in both appearances. Anything laid over that fill darkens
+/// it rather than lightens it, so the text keeps the 4.5:1 bar there too.
+const Color _sentBubbleInk = VineTheme.whiteText;
+
+/// The time on a sent bubble: Figma's `fg/on-surface-muted`, white at 55%.
+final Color _sentBubbleTimeInk = _sentBubbleInk.withValues(alpha: 0x8C / 0xFF);
+
+/// A wash over the sent fill for a chip or quote, darker so white text on it
+/// stays readable.
+final Color _sentFillWash = VineTheme.onPrimary.withValues(alpha: 0.25);
 
 /// A single chat message bubble.
 ///
-/// Text bubbles — sent (right-aligned): primaryAccessible background;
-/// received (left-aligned): surfaceContainer background. Shared-video
-/// bubbles use a neutral themed frame (mediaCard) in both directions so the
+/// Sent bubbles (right-aligned), media included: primaryBubble background.
+/// Received text bubbles (left-aligned): surfaceContainer background.
+/// Received media bubbles use a neutral themed frame (mediaCard) so the
 /// thumbnail reads as a media card, matching the Figma
 /// `part/video thumbnail` share bubble.
 ///
@@ -191,7 +204,7 @@ class MessageBubble extends StatefulWidget {
     this.quotedVideoRef,
     this.fileMetadata,
     this.draftAttachment,
-    this.isClip = false,
+    this.sticker,
     this.encryptedVideoFramePath,
     this.encryptedVideoHold,
     this.encryptedVideoFrameBlurhash,
@@ -282,9 +295,9 @@ class MessageBubble extends StatefulWidget {
   /// The card for an encrypted editing project.
   final Widget? draftAttachment;
 
-  /// Whether the encrypted video is a clip the sender shared from their
-  /// library. Labels the [EncryptedVideoCard].
-  final bool isClip;
+  /// The Divine sticker this message is, drawn large without a bubble; null
+  /// for any other message.
+  final DivineStickerName? sticker;
 
   /// Path of the frame this device read from the encrypted video it keeps,
   /// shown on the [EncryptedVideoCard]. Null until there is one.
@@ -408,11 +421,15 @@ class _MessageBubbleState extends State<MessageBubble> {
     // standalone grouping.
     final hasMediaCard =
         hasVideo || hasEncryptedVideo || widget.draftAttachment != null;
-    // A sent media card sits on the neutral frame, so being sent does not say
-    // what is behind the text.
-    final isOnSentFill = isSent && !hasMediaCard;
-    final effectiveIsFirstInGroup = hasMediaCard || isFirstInGroup;
-    final effectiveIsLastInGroup = hasMediaCard || isLastInGroup;
+    // A sticker stands on its own, on the page rather than in a bubble.
+    final sticker = hasMediaCard ? null : widget.sticker;
+    final hasSticker = sticker != null;
+    // Every message of your own sits on the sent fill, media included; only a
+    // received media card keeps the neutral frame.
+    final isOnSentFill = isSent && !hasSticker;
+    final effectiveIsFirstInGroup =
+        hasMediaCard || hasSticker || isFirstInGroup;
+    final effectiveIsLastInGroup = hasMediaCard || hasSticker || isLastInGroup;
     // Shared by the bubble itself and the failed/blocked status line below
     // it, so both stay capped to the same width instead of the status line
     // duplicating this expression and drifting from it.
@@ -510,8 +527,8 @@ class _MessageBubbleState extends State<MessageBubble> {
                   // Deliberately NOT dimmed for an unconfirmed retraction.
                   // `Opacity` here composites the text and its own fill toward
                   // the page together, so the ratio between them collapses:
-                  // the sent ink on primaryAccessible measures 5.95:1 at full
-                  // opacity and 2.27:1 at 0.55 over the light message list.
+                  // the sent ink on its fill reads at full opacity and fails
+                  // far below the bar at 0.55 over the light message list.
                   // Dimming that far fails the bar, so the state is carried by
                   // [_RetractionIndicator] and its semantics instead of by
                   // contrast.
@@ -541,25 +558,33 @@ class _MessageBubbleState extends State<MessageBubble> {
                         // 12 px vertical padding (Figma spacing/16 +
                         // spacing/12) so the thumbnail and text sit in the
                         // same frame rhythm.
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          // Shared-video bubbles sit on a neutral frame in
-                          // both directions so the thumbnail reads as a media
-                          // card rather than a bright accent pill — matching
-                          // the Figma `part/video thumbnail` share bubble.
-                          // Text bubbles keep the sent/received accent split.
-                          color: hasMediaCard
-                              ? context.vineColors.mediaCard
-                              : isSent
-                              ? VineTheme.primaryAccessible
-                              : context.vineColors.surfaceContainer,
-                          borderRadius: _borderRadiusFor(
-                            effectiveIsLastInGroup,
-                          ),
-                        ),
+                        // A sent media card leaves 16 below the card, as much
+                        // as there is below the buttons of one still sending.
+                        padding: hasSticker
+                            ? EdgeInsets.zero
+                            : EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                hasMediaCard && isSent ? 16 : 12,
+                              ),
+                        decoration: hasSticker
+                            ? null
+                            : BoxDecoration(
+                                // A received media card sits on a neutral frame
+                                // so the thumbnail reads as a media card rather
+                                // than a bright accent pill, matching the Figma
+                                // `part/video thumbnail` share bubble. Your own
+                                // messages are all on the sent fill.
+                                color: isSent
+                                    ? VineTheme.primaryBubble
+                                    : hasMediaCard
+                                    ? context.vineColors.mediaCard
+                                    : context.vineColors.surfaceContainer,
+                                borderRadius: _borderRadiusFor(
+                                  effectiveIsLastInGroup,
+                                ),
+                              ),
                         child: Column(
                           crossAxisAlignment: isSent
                               ? CrossAxisAlignment.end
@@ -576,10 +601,10 @@ class _MessageBubbleState extends State<MessageBubble> {
                                 child: Text(
                                   timestamp,
                                   style: VineTheme.labelSmallFont(
-                                    color: hasMediaCard
+                                    color: isOnSentFill
+                                        ? _sentBubbleTimeInk
+                                        : hasMediaCard || hasSticker
                                         ? context.vineColors.secondaryText
-                                        : isSent
-                                        ? _sentBubbleInk
                                         : context.vineColors.onSurfaceMuted,
                                   ),
                                 ),
@@ -593,7 +618,6 @@ class _MessageBubbleState extends State<MessageBubble> {
                               EncryptedVideoCard(
                                 fileMetadata: fileMetadata!,
                                 isSent: isSent,
-                                isClip: widget.isClip,
                                 framePath: widget.encryptedVideoFramePath,
                                 hold: widget.encryptedVideoHold,
                                 frameBlurhash:
@@ -615,7 +639,30 @@ class _MessageBubbleState extends State<MessageBubble> {
                                     : widget.onToggleVoiceMessage,
                                 onSeek: widget.onSeekVoiceMessage,
                               ),
-                            ] else if (videoTarget != null) ...[
+                            ] else if (sticker != null)
+                              Semantics(
+                                image: true,
+                                label: context.l10n.dmSticker,
+                                child: ExcludeSemantics(
+                                  // Your own sticker is where the one sent
+                                  // from the field lands.
+                                  child: isSent
+                                      ? DmSendFlightTarget(
+                                          flightKey: DmSendFlightKeys.sticker(
+                                            sticker.fileName,
+                                          ),
+                                          child: DivineSticker(
+                                            sticker: sticker,
+                                            size: _stickerSize,
+                                          ),
+                                        )
+                                      : DivineSticker(
+                                          sticker: sticker,
+                                          size: _stickerSize,
+                                        ),
+                                ),
+                              )
+                            else if (videoTarget != null) ...[
                               _VideoLinkPreview(
                                 target: videoTarget,
                                 isSent: isSent,
@@ -823,8 +870,8 @@ class _MessageExpansionControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The sent bubble keeps the fixed primaryAccessible green, where the
-    // accent green measures 1.4:1 — invisible. Mirror [_MessageText]'s link
+    // The sent bubble keeps the fixed primaryBubble green, where the accent
+    // green is all but invisible. Mirror [_MessageText]'s link
     // rule: the fixed ink on sent bubbles, the palette accent elsewhere.
     final actionStyle = VineTheme.bodySmallFont(
       color: isOnSentFill ? _sentBubbleInk : context.vineColors.accentPositive,
@@ -958,7 +1005,7 @@ class _MessageTextState extends ConsumerState<_MessageText> {
 
   @override
   Widget build(BuildContext context) {
-    // Sent bubbles keep the fixed primaryAccessible green in both appearance
+    // Sent bubbles keep the fixed primaryBubble green in both appearance
     // modes, so their text takes the fixed ink; received bubbles and media
     // cards sit on themed fills and follow the palette.
     final defaultStyle = VineTheme.bodyMediumFont(
@@ -976,11 +1023,11 @@ class _MessageTextState extends ConsumerState<_MessageText> {
       decoration: TextDecoration.underline,
       decorationColor: linkColor,
     );
-    // The sent bubble keeps the fixed green, so a translucent white wash
-    // reads there; themed fills follow the palette and take an
-    // on-surface wash so the code chip stays visible in both modes.
+    // The sent bubble keeps the fixed green, so a dark wash marks the chip
+    // there; themed fills follow the palette and take an on-surface wash so
+    // the code chip stays visible in both modes.
     final codeBackground = widget.isOnSentFill
-        ? VineTheme.whiteText.withValues(alpha: 0.18)
+        ? _sentFillWash
         : context.vineColors.onSurface.withValues(alpha: 0.10);
     final codeStyle = VineTheme.codeFont(color: defaultStyle.color);
 
@@ -1371,7 +1418,7 @@ class _QuotedVideoFrame extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: isSent
-              ? VineTheme.whiteText.withValues(alpha: 0.14)
+              ? _sentFillWash
               : context.vineColors.onSurface.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(8),
           border: Border(left: BorderSide(color: accent, width: 3)),

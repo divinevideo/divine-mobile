@@ -1072,6 +1072,10 @@ class VineTheme {
   /// Primary accessible color for high-contrast use on dark backgrounds.
   static const Color primaryAccessible = Color(0xFF00A572);
 
+  /// Figma `primary/primary-bubble`: the fill of a message the user sent,
+  /// the same in both appearances. White text on it measures 4.54:1.
+  static const Color primaryBubble = Color(0xFF00875E);
+
   /// Navigation bar green background.
   static const Color navGreen = Color(0xFF00150D);
 

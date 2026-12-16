@@ -4461,9 +4461,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Salvează cu filigran';
 
   @override
-  String get dmAttachVideo => 'Atașează videoclipul';
-
-  @override
   String get dmVideoUnavailable => 'Nu am putut deschide acest videoclip';
 
   @override
@@ -4471,6 +4468,22 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Nu am putut trimite videoclipul';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Conexiunea s-a întrerupt în timpul trimiterii. Încearcă din nou.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Conexiunea s-a întrerupt în timpul trimiterii ciornei. Încearcă din nou.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Serverul nostru a avut o problemă. Încearcă din nou puțin mai târziu.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Serverul nostru a avut o problemă la trimiterea ciornei. Încearcă din nou puțin mai târziu.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4482,6 +4495,41 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Videoclip din galeria ta';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Ciornă din biblioteca ta';
+
+  @override
+  String get dmDraftPickerTitle => 'Adaugă o ciornă';
+
+  @override
+  String get dmComposerShowEmoji => 'Arată emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Arată tastatura';
+
+  @override
+  String get dmAttachRecordVideo => 'Înregistrează un videoclip';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Videoclip';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Ciornă';
+
+  @override
+  String get dmAttachSticker => 'Adaugă un sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Persoana poate folosi ce trimiți';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4540,8 +4588,19 @@ class AppLocalizationsRo extends AppLocalizations {
       'Videoclipul nu a putut fi trimis';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Nu am putut confirma că acest clip a fost filmat cu camera Divine, așa că nu poate fi trimis ca clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Nu am putut confirma că acest clip a fost filmat cu camera Divine, așa că persoana nu îl va putea adăuga la clipurile sale.';
+
+  @override
+  String get dmClipSendAnyway => 'Trimite oricum';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Un clip nu a putut fi verificat. Deschide chatul ca să-l trimiți oricum.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Clipul nu a fost trimis încă';
 
   @override
   String get dmAttachReuseNotice =>
