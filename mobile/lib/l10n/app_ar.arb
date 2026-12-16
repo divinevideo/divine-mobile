@@ -216,7 +216,7 @@
   "publishErrorInterrupted": "تم قطع هذا الرفع. هل ترغب في المحاولة مرّة أخرى؟",
   "publishErrorAccountChanged": "هذا الفيديو يخصّ حسابًا آخر. ارجع إلى ذلك الحساب لنشره.",
   "publishErrorGeneric": "حدث خطأ ما. يرجى المحاولة مرّة أخرى.",
-  "publishErrorSeriesEpisodeNotAdded": "نُشر هذا الجزء، لكنه ليس في سلسلتك بعد. أعد المحاولة لإضافته.",
+  "publishErrorSeriesEpisodeNotAdded": "نُشرت هذه الحلقة، لكنها ليست في سلسلتك بعد. أعد المحاولة لإضافتها.",
   "publishErrorRateLimited": "عمليات رفع كثيرة جدًا الآن. انتظر قليلًا وحاول مرّة أخرى.",
   "publishErrorUploadSessionExpired": "انتهت صلاحية جلسة الرفع. يرجى المحاولة مرّة أخرى.",
   "publishErrorPermissionDenied": "ليست لدى Divine صلاحية الرفع. تحقّق من أذونات التطبيق في إعدادات جهازك وحاول مرّة أخرى.",
@@ -4893,10 +4893,10 @@
   "videoMetadataSeriesEpisodeLabel": "الحلقة {number} من {count}",
   "videoEditorSeriesAddCut": "قص هنا",
   "videoEditorSeriesRemoveCut": "إزالة القص",
-  "videoEditorSeriesCutSemanticLabel": "القص بين الجزء {first} والجزء {second}",
+  "videoEditorSeriesCutSemanticLabel": "القص بين الحلقة {first} والحلقة {second}",
   "videoRecorderSixtySecondsMode": "سلسلة 60 ث",
-  "videoRecorderSixtySecondsTitle": "دقيقة واحدة على أجزاء",
-  "videoRecorderSixtySecondsSubtitle": "مدة فيديوهات Divine لا تتجاوز 6.3 ثانية، لذا تُقص دقيقتك إلى أجزاء تُنشر بالترتيب كسلسلة. تريد قصًا مختلفًا؟ حرّك نقاط القص أو أضف المزيد في المحرّر.",
+  "videoRecorderSixtySecondsTitle": "دقيقة واحدة على حلقات",
+  "videoRecorderSixtySecondsSubtitle": "مدة فيديوهات Divine لا تتجاوز 6.3 ثانية، لذا تُقص دقيقتك إلى حلقات تُنشر بالترتيب كسلسلة. تريد قصًا مختلفًا؟ حرّك نقاط القص أو أضف المزيد في المحرّر.",
   "userPickerRemoveSelectionSemantics": "إزالة {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -216,7 +216,7 @@
   "publishErrorInterrupted": "Uppladdningen avbröts. Vill du försöka igen?",
   "publishErrorAccountChanged": "Den här videon hör till ett annat konto. Byt tillbaka till det kontot för att posta den.",
   "publishErrorGeneric": "Något gick fel. Försök igen.",
-  "publishErrorSeriesEpisodeNotAdded": "Den här delen är uppe men finns inte i din serie än. Försök igen för att lägga till den.",
+  "publishErrorSeriesEpisodeNotAdded": "Det här avsnittet är uppe men finns inte i din serie än. Försök igen för att lägga till det.",
   "publishErrorRateLimited": "För många uppladdningar just nu. Vänta en stund och försök igen.",
   "publishErrorUploadSessionExpired": "Din uppladdningssession har gått ut. Försök igen.",
   "publishErrorPermissionDenied": "Divine har inte behörighet att ladda upp. Kontrollera appens behörigheter i dina inställningar och försök igen.",
@@ -4893,10 +4893,10 @@
   "videoMetadataSeriesEpisodeLabel": "Avsnitt {number} av {count}",
   "videoEditorSeriesAddCut": "Klipp här",
   "videoEditorSeriesRemoveCut": "Ta bort klipp",
-  "videoEditorSeriesCutSemanticLabel": "Klipp mellan del {first} och del {second}",
+  "videoEditorSeriesCutSemanticLabel": "Klipp mellan avsnitt {first} och avsnitt {second}",
   "videoRecorderSixtySecondsMode": "60s-serie",
-  "videoRecorderSixtySecondsTitle": "En minut, i delar",
-  "videoRecorderSixtySecondsSubtitle": "Divine-videor är högst 6,3 sekunder, så din minut klipps i delar som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.",
+  "videoRecorderSixtySecondsTitle": "En minut, i avsnitt",
+  "videoRecorderSixtySecondsSubtitle": "Divine-videor är högst 6,3 sekunder, så din minut klipps i avsnitt som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.",
   "userPickerRemoveSelectionSemantics": "Ta bort {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

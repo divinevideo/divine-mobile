@@ -8438,7 +8438,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'このパートは投稿できたけど、まだシリーズに入ってないよ。もう一度試して追加してね。';
+      'このエピソードは投稿できたけど、まだシリーズに入ってないよ。もう一度試して追加してね。';
 
   @override
   String get publishErrorRateLimited => '今はアップロードが多すぎるよ。少し待ってからもう一回試してみて。';
@@ -14767,18 +14767,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'パート$firstとパート$secondの間のカット';
+    return '第$first話と第$second話の間のカット';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60秒シリーズ';
 
   @override
-  String get videoRecorderSixtySecondsTitle => '1分をパートに分けて';
+  String get videoRecorderSixtySecondsTitle => '1分を数話に分けて';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Divineの動画は最長6.3秒なので、1分の動画はパートに分けられ、シリーズとして順番に投稿されます。別の位置で分けたい場合は、エディターでカットを動かしたり追加したりできます。';
+      'Divineの動画は最長6.3秒なので、1分の動画は数話に分けられ、シリーズとして順番に投稿されます。別の位置で分けたい場合は、エディターでカットを動かしたり追加したりできます。';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'タグを検索または追加';

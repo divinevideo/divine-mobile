@@ -8791,7 +8791,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Bagian ini sudah diposting, tapi belum masuk ke serimu. Coba lagi untuk menambahkannya.';
+      'Episode ini sudah diposting, tapi belum masuk ke serimu. Coba lagi untuk menambahkannya.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15368,7 +15368,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Potongan antara bagian $first dan bagian $second';
+    return 'Potongan antara episode $first dan episode $second';
   }
 
   @override
@@ -15376,11 +15376,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoRecorderSixtySecondsTitle =>
-      'Satu menit, dalam beberapa bagian';
+      'Satu menit, dalam beberapa episode';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Video Divine berdurasi maksimal 6,3 detik, jadi menitmu dipotong menjadi bagian-bagian yang diposting berurutan sebagai seri. Mau potongan lain? Geser atau tambahkan potongan di editor.';
+      'Video Divine berdurasi maksimal 6,3 detik, jadi menitmu dipotong menjadi beberapa episode yang diposting berurutan sebagai seri. Mau potongan lain? Geser atau tambahkan potongan di editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambahkan tag';
