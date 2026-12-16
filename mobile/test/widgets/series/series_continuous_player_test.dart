@@ -12,10 +12,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/providers/series_playback_providers.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/utils/continuous_series_playback.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
@@ -84,6 +88,14 @@ class _PlayerEvents extends MockStreamHandler {
     'clipPositionMs': clipPositionMs,
     'clipDurationMs': 6000,
   });
+
+  /// Reports that the player failed while episode [index] played.
+  void failed(int index) => _sink!.success({
+    'status': 'error',
+    'currentClipIndex': index,
+    'clipCount': 3,
+    'errorMessage': 'decoder failed',
+  });
 }
 
 /// Records the views the player reports, by episode.
@@ -105,6 +117,29 @@ class _RecordingAnalyticsService extends TestAnalyticsService {
     String? sourceDetail,
   }) async {
     if (eventType == 'view_start') viewStarts.add(video.id);
+  }
+}
+
+/// Records the errors reported from the series player's own detached work;
+/// the overlay's stubbed repositories report theirs as well.
+class _RecordingCrashReporter implements CrashReporter {
+  final recordedErrors = <Object>[];
+
+  @override
+  Future<void> setCustomKey(String key, Object value) async {}
+
+  @override
+  void log(String message) {}
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stack, {
+    String? reason,
+  }) async {
+    if (reason == 'runDetached SeriesContinuousPlayer') {
+      recordedErrors.add(error);
+    }
   }
 }
 
@@ -146,6 +181,7 @@ void main() {
       VideoVolumeState volumeState = const VideoVolumeState(),
       AnalyticsService? analyticsService,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
+      ContinuousEpisodeClip? clipFor,
     }) {
       final volume = _MockVideoVolumeCubit();
       when(() => volume.state).thenReturn(volumeState);
@@ -153,6 +189,10 @@ void main() {
         value: volume,
         child: testMaterialApp(
           analyticsService: analyticsService,
+          additionalOverrides: [
+            if (clipFor != null)
+              continuousEpisodeClipProvider.overrideWithValue(clipFor),
+          ],
           home: SeriesContinuousPlayer(
             episodes: episodes ?? _episodes,
             startIndex: startIndex,
@@ -541,6 +581,98 @@ void main() {
         await tester.pump();
 
         expect(unavailable, [1]);
+
+        await unmount(tester);
+      });
+    });
+
+    group('when playing them as one video fails', () {
+      late CrashReporter originalReporter;
+      late _RecordingCrashReporter reporter;
+
+      setUp(() {
+        originalReporter = detachedFailureReporter;
+        reporter = _RecordingCrashReporter();
+        detachedFailureReporter = reporter;
+      });
+
+      tearDown(() => detachedFailureReporter = originalReporter);
+
+      testWidgets('plays them one at a time from the one playing when the '
+          'player fails while it plays', (tester) async {
+        final events = _PlayerEvents();
+        installSeriesPlayerChannels(tester, events: events);
+        final unavailable = <int>[];
+
+        await tester.pumpWidget(buildSubject(onUnavailable: unavailable.add));
+        await tester.pump();
+        await tester.pump();
+        events.playing(1);
+        await tester.pump();
+        expect(unavailable, isEmpty);
+
+        events.failed(1);
+        await tester.pump();
+        await tester.pump();
+
+        expect(unavailable, [1]);
+        expect(reporter.recordedErrors, isEmpty);
+
+        await unmount(tester);
+      });
+
+      testWidgets('plays them one at a time when they take too long to '
+          'load, and reports nothing', (tester) async {
+        final stalled = Completer<Object?>();
+        final calls = installSeriesPlayerChannels(
+          tester,
+          answer: (call) =>
+              call.method == 'setClips' ? stalled.future : Future.value(),
+        );
+        final unavailable = <int>[];
+
+        await tester.pumpWidget(
+          buildSubject(startIndex: 1, onUnavailable: unavailable.add),
+        );
+        await tester.pump();
+        expect(calls.map((call) => call.method), contains('setClips'));
+        await tester.pump(
+          SeriesContinuousPlayer.loadTimeout - const Duration(seconds: 1),
+        );
+        expect(unavailable, isEmpty);
+
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+
+        expect(unavailable, [1]);
+        expect(reporter.recordedErrors, isEmpty);
+
+        await unmount(tester);
+      });
+
+      testWidgets('plays them one at a time and reports a bug in the app', (
+        tester,
+      ) async {
+        installSeriesPlayerChannels(tester);
+        final unavailable = <int>[];
+
+        await tester.pumpWidget(
+          buildSubject(
+            onUnavailable: unavailable.add,
+            clipFor: (_) => throw StateError('no clip'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(unavailable, [0]);
+        expect(reporter.recordedErrors, [
+          isA<Reportable<Object>>().having(
+            (error) => error.unwrap(),
+            'unwrap',
+            isA<StateError>(),
+          ),
+        ]);
 
         await unmount(tester);
       });

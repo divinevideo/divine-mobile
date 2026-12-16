@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
@@ -24,6 +25,7 @@ import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
 import 'package:openvine/widgets/video_feed_item/double_tap_heart_overlay.dart';
@@ -91,6 +93,12 @@ class SeriesContinuousPlayer extends ConsumerStatefulWidget {
   /// Builds the bar under the player, such as the series' episode strip.
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
+  /// How long the episodes may take to load before they play one at a time.
+  ///
+  /// Android gives up on a load after as long, but iOS waits for the network
+  /// to fail, which on a stalled connection takes much longer.
+  static const loadTimeout = Duration(seconds: 10);
+
   @override
   ConsumerState<SeriesContinuousPlayer> createState() =>
       _SeriesContinuousPlayerState();
@@ -149,7 +157,7 @@ class _SeriesContinuousPlayerState
     super.initState();
     _showEpisode(widget.startIndex.clamp(0, widget.episodes.length - 1));
     _startingEpisode = widget.episodes[_episodeIndex];
-    unawaited(_start());
+    _runDetached(_start());
   }
 
   @override
@@ -174,7 +182,7 @@ class _SeriesContinuousPlayerState
       index >= 0 ? index : _episodeIndex.clamp(0, episodes.length - 1),
     );
     // A load under way picks the new list up when it ends.
-    if (_loaded && !_failed) unawaited(_loadClips());
+    if (_loaded && !_failed) _runDetached(_loadClips());
   }
 
   /// Shows the episode at [index] in [SeriesContinuousPlayer.episodes].
@@ -208,17 +216,7 @@ class _SeriesContinuousPlayerState
       await _controller.setVolume(volume.state.volume);
       await _controller.setLooping(looping: true);
     } on Object catch (error, stackTrace) {
-      Log.warning(
-        'Series could not play as one video: $error',
-        name: 'SeriesContinuousPlayer',
-        category: LogCategory.video,
-      );
-      Log.debug(
-        '$stackTrace',
-        name: 'SeriesContinuousPlayer',
-        category: LogCategory.video,
-      );
-      _fail();
+      _fallBack('Series could not play as one video', error, stackTrace);
       return;
     }
     await _loadClips();
@@ -240,9 +238,10 @@ class _SeriesContinuousPlayerState
         _loaded = false;
         _playing = null;
         _jumpTarget = startIndex > 0 ? startIndex : null;
-        await _controller.setClips(clips.cast<VideoClip>());
-        if (!mounted) return;
-        if (startIndex > 0) await _controller.jumpToClip(startIndex);
+        await _load(
+          clips.cast<VideoClip>(),
+          startIndex,
+        ).timeout(SeriesContinuousPlayer.loadTimeout);
         if (!mounted) return;
         if (!_sameEpisodes(episodes, widget.episodes)) continue;
         _loadedIds = [for (final episode in episodes) episode.id];
@@ -251,19 +250,44 @@ class _SeriesContinuousPlayerState
         return;
       }
     } on Object catch (error, stackTrace) {
-      Log.warning(
-        'Series episodes could not load as one video: $error',
-        name: 'SeriesContinuousPlayer',
-        category: LogCategory.video,
+      _fallBack(
+        'Series episodes could not load as one video',
+        error,
+        stackTrace,
       );
-      Log.debug(
-        '$stackTrace',
-        name: 'SeriesContinuousPlayer',
-        category: LogCategory.video,
-      );
-      _fail();
     }
   }
+
+  /// Hands [clips] to the player and stands it at the clip [startIndex].
+  Future<void> _load(List<VideoClip> clips, int startIndex) async {
+    await _controller.setClips(clips);
+    if (!mounted || _failed || startIndex == 0) return;
+    await _controller.jumpToClip(startIndex);
+  }
+
+  /// Plays the episodes one at a time after [error], which is expected when
+  /// the native player fails or the load times out, and otherwise a bug that
+  /// is thrown on to be logged and reported.
+  void _fallBack(String message, Object error, StackTrace stackTrace) {
+    // Disposed during the load: nothing is left to fall back from.
+    if (!mounted) return;
+    _fail();
+    if (error is! PlatformException && error is! TimeoutException) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    Log.warning(
+      '$message: $error',
+      name: 'SeriesContinuousPlayer',
+      category: LogCategory.video,
+    );
+  }
+
+  void _runDetached(Future<void> operation) => runDetached(
+    operation,
+    'play the series as one video',
+    logName: 'SeriesContinuousPlayer',
+    category: LogCategory.video,
+  );
 
   void _onState(DivineVideoPlayerState state) {
     if (!mounted || _failed) return;
@@ -318,9 +342,13 @@ class _SeriesContinuousPlayerState
     if (_failed) return;
     _failed = true;
     if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onUnavailable(_episodeIndex);
-    });
+    // After the frame, as this can run while building; a load that fails
+    // on a still screen has no frame coming otherwise.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) widget.onUnavailable(_episodeIndex);
+      })
+      ..ensureVisualUpdate();
   }
 
   /// Plays while the player is on screen and the viewer has not paused it.

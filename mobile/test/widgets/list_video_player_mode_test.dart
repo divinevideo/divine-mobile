@@ -105,6 +105,7 @@ void main() {
           CuratedList? series,
           List<VideoEvent>? videos,
           bool Function(VideoEvent video)? isThumbnailWarned,
+          bool followListUpdates = false,
         }) {
           final volume = _MockVideoVolumeCubit();
           when(() => volume.state).thenReturn(const VideoVolumeState());
@@ -121,6 +122,7 @@ void main() {
                 series: series,
                 lastSeenAt: (_) => null,
                 isThumbnailWarned: isThumbnailWarned,
+                followListUpdates: followListUpdates,
               ),
             ),
           );
@@ -199,8 +201,13 @@ void main() {
                 ),
             ];
 
+            // Lists follow their updates in the app.
             await tester.pumpWidget(
-              buildSubject(series: oneVideo, videos: episodes),
+              buildSubject(
+                series: oneVideo,
+                videos: episodes,
+                followListUpdates: true,
+              ),
             );
             await tester.pump();
             await tester.pump();
@@ -212,14 +219,11 @@ void main() {
             await tester.pump();
 
             expect(find.byType(SeriesContinuousPlayer), findsNothing);
-            expect(
-              tester
-                  .widget<PooledFullscreenVideoFeedScreen>(
-                    find.byType(PooledFullscreenVideoFeedScreen),
-                  )
-                  .initialIndex,
-              2,
+            final pageByPage = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
             );
+            expect(pageByPage.initialIndex, 2);
+            expect(pageByPage.initialVideoId, 'part-3-event');
             await unmount(tester);
           });
 
@@ -236,8 +240,13 @@ void main() {
                 ),
             ];
 
+            // Lists follow their updates in the app.
             await tester.pumpWidget(
-              buildSubject(series: oneVideo, videos: episodes),
+              buildSubject(
+                series: oneVideo,
+                videos: episodes,
+                followListUpdates: true,
+              ),
             );
             await tester.pump();
             await tester.pump();
@@ -253,19 +262,17 @@ void main() {
                 series: oneVideo,
                 videos: episodes,
                 isThumbnailWarned: (video) => video.id == episode.id,
+                followListUpdates: true,
               ),
             );
             await tester.pump();
 
             expect(find.byType(SeriesContinuousPlayer), findsNothing);
-            expect(
-              tester
-                  .widget<PooledFullscreenVideoFeedScreen>(
-                    find.byType(PooledFullscreenVideoFeedScreen),
-                  )
-                  .initialIndex,
-              2,
+            final pageByPage = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
             );
+            expect(pageByPage.initialIndex, 2);
+            expect(pageByPage.initialVideoId, 'part-3-event');
             await unmount(tester);
           });
         });
