@@ -279,6 +279,7 @@ class _TutorialCardsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.vineColors;
     return Semantics(
       label: context.l10n.cameraTipsLoadingLabel,
       child: ExcludeSemantics(
@@ -288,7 +289,10 @@ class _TutorialCardsSkeleton extends StatelessWidget {
           child: Column(
             crossAxisAlignment: .start,
             children: [
-              Bone.text(words: 2, style: VineTheme.labelLargeFont()),
+              Bone.text(
+                words: 2,
+                style: VineTheme.labelLargeFont(color: colors.secondaryText),
+              ),
               const SizedBox(height: 8),
               for (var i = 0; i < _cardCount; i++)
                 const Padding(

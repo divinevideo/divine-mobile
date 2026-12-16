@@ -443,8 +443,15 @@ class CameraTipsTutorialCardSkeleton extends StatelessWidget {
                 crossAxisAlignment: .start,
                 spacing: 8,
                 children: [
-                  Bone.text(words: 4, style: VineTheme.titleSmallFont()),
-                  Bone.multiText(style: VineTheme.bodySmallFont()),
+                  Bone.text(
+                    words: 4,
+                    style: VineTheme.titleSmallFont(color: colors.primaryText),
+                  ),
+                  Bone.multiText(
+                    style: VineTheme.bodySmallFont(
+                      color: colors.secondaryText,
+                    ),
+                  ),
                 ],
               ),
             ),
