@@ -45,6 +45,8 @@ class _UpdateCard extends StatelessWidget {
   static const double _minHeight = 68;
   static const double _margin = 12;
   static const double _radius = 20;
+  static const double _inlineActionMinWidth = 300;
+  static const double _actionFontSize = 14;
 
   final String downloadUrl;
   final String version;
@@ -76,20 +78,50 @@ class _UpdateCard extends StatelessWidget {
               onTap: () => _launchUpdate(downloadUrl),
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 8),
-                child: Row(
-                  children: [
-                    const _ConfettiSticker(),
-                    const SizedBox(width: 8),
-                    Expanded(child: _UpdateMessage(version: version)),
-                    const SizedBox(width: 8),
-                    DivineButton(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Leave room for the translated label and the dismiss
+                    // target when the screen is narrow or the text is large.
+                    final actionScale =
+                        MediaQuery.textScalerOf(context)
+                            .scale(_actionFontSize) /
+                        _actionFontSize;
+                    final inlineAction =
+                        constraints.maxWidth >=
+                        _inlineActionMinWidth * actionScale;
+                    final action = DivineButton(
                       label: context.l10n.updateAction,
                       type: DivineButtonType.tertiary,
                       size: DivineButtonSize.tiny,
+                      maxLines: inlineAction ? 1 : 3,
                       onPressed: () => _launchUpdate(downloadUrl),
-                    ),
-                    const _DismissButton(),
-                  ],
+                    );
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            const _ConfettiSticker(),
+                            const SizedBox(width: 8),
+                            Expanded(child: _UpdateMessage(version: version)),
+                            if (inlineAction) ...[
+                              const SizedBox(width: 8),
+                              action,
+                            ],
+                            const _DismissButton(),
+                          ],
+                        ),
+                        if (!inlineAction)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              end: 8,
+                              bottom: 8,
+                            ),
+                            child: action,
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),

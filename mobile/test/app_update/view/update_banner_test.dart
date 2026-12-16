@@ -46,8 +46,12 @@ void main() {
       bloc = _MockAppUpdateBloc();
     });
 
-    Widget buildSubject({bool disableAnimations = false}) {
+    Widget buildSubject({
+      bool disableAnimations = false,
+      Locale locale = const Locale('en'),
+    }) {
       return MaterialApp(
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
@@ -137,9 +141,15 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       when(() => bloc.state).thenReturn(gentleUpdate);
 
-      await tester.pumpWidget(buildSubject());
+      await tester.pumpWidget(buildSubject(locale: const Locale('bg')));
 
       expect(tester.takeException(), isNull);
+      expect(
+        find
+            .byTooltip(lookupAppLocalizations(const Locale('bg')).commonClose)
+            .hitTestable(),
+        findsOneWidget,
+      );
     });
 
     testWidgets('dismiss button carries a localized label', (tester) async {
