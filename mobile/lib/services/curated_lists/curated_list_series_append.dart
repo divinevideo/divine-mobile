@@ -96,11 +96,12 @@ extension _CuratedListSeriesAppend on CuratedListService {
       cancelled: const SeriesAppendFailed(),
     );
     switch (result) {
-      case SeriesEpisodeAppended() || SeriesEpisodeAppendedLocally():
+      case SeriesEpisodeAppendedLocally():
         await _forgetSeriesLookup('30005:$owner:${series.id}');
       case SeriesAppendFailed():
         _logAppendFailed(series.authorScopedId, episodeCoordinates);
-      case SeriesEpisodeAlreadyInSeries() ||
+      case SeriesEpisodeAppended() ||
+          SeriesEpisodeAlreadyInSeries() ||
           SeriesAppendSeriesUnavailable() ||
           SeriesAppendInvalidEpisode() ||
           SeriesAppendUnauthenticated():

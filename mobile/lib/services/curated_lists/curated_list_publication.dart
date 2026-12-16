@@ -138,8 +138,13 @@ extension CuratedListPublication on CuratedListService {
       if (!published && isCurrentSession) {
         _cacheStore.refreshUnchangedLists(_lists);
       }
-      if (published && forgetSeriesAfterSync) {
-        // A lookup can cache the previous relay revision while an edit waits.
+      // A change saved to send later can be looked up before it is sent, which
+      // caches the revision this one replaces. A read during the send can
+      // store the new one, so [published] alone does not tell.
+      if ((sourceList.isSeries || forgetSeriesAfterSync) &&
+          isCurrentSession &&
+          getListById(sourceList.authorScopedId)?.nostrEventId !=
+              sourceList.nostrEventId) {
         await _forgetSeriesLookup('30005:${target.authorScopedId}');
       }
       return published;

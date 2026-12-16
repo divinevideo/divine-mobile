@@ -623,9 +623,11 @@ class CuratedListService extends ChangeNotifier {
       allowSeries: allowSeries,
       cancelled: false,
     );
-    // Also after a removal saved to send later, which returns false.
+    // Publishing forgets the lookup itself; a removal saved to send later,
+    // which returns false, was not published.
     final list = getListById(listId);
-    if (list != null &&
+    if (!removed &&
+        list != null &&
         list.isSeries &&
         !list.videoEventIds.contains(videoEventId)) {
       await _forgetSeriesLookup('30005:${list.pubkey}:${list.id}');
@@ -642,22 +644,18 @@ class CuratedListService extends ChangeNotifier {
   Future<bool> removeEpisodeFromSeries(
     String seriesId,
     String episodeCoordinate,
-  ) async {
-    final removed = await _serializeListOperation(
-      seriesId,
-      () async {
-        final series = getListById(seriesId);
-        if (series != null && !series.isSeries) return true;
-        return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
-      },
-      cancelled: false,
-    );
-    final series = getListById(seriesId);
-    if (removed && series != null) {
-      await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
-    }
-    return removed;
-  }
+  ) => _serializeListOperation(
+    seriesId,
+    () async {
+      final series = getListById(seriesId);
+      if (series != null && !series.isSeries) {
+        await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
+        return true;
+      }
+      return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
+    },
+    cancelled: false,
+  );
 
   Future<bool> _removeVideoFromList(
     String listId,

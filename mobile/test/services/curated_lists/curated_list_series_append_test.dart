@@ -4,12 +4,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cache_sync/cache_sync.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -25,6 +28,46 @@ import '../../helpers/test_pubkeys.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _InMemoryCacheDao implements CacheDao {
+  final Map<String, String> store = {};
+
+  /// Keys whose entries read as expired, as a past-TTL row would.
+  final Set<String> staleKeys = {};
+
+  @override
+  Future<CacheEntry?> readEntry(String key) async {
+    final payload = store[key];
+    return payload == null
+        ? null
+        : CacheEntry(payload: payload, isStale: staleKeys.contains(key));
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async {
+    store[key] = payload;
+  }
+
+  @override
+  Future<void> delete(String key) async => store.remove(key);
+
+  @override
+  Future<void> deletePrefix(String prefix) async =>
+      store.removeWhere((key, _) => key.startsWith(prefix));
+
+  @override
+  Future<int> totalPayloadBytes() async =>
+      store.values.fold<int>(0, (sum, v) => sum + v.length);
+
+  @override
+  Future<void> evictOldest(int bytesToFree) async {}
+}
 
 /// Can refuse the next write of the list cache that holds a coordinate.
 class _Storage extends InMemorySharedPreferencesStore {
@@ -166,6 +209,8 @@ void main() {
       for (final tag in event.tags)
         if (tag.first == 'a') tag[1],
     ];
+
+    setUpAll(() => registerFallbackValue(<Filter>[]));
 
     setUp(() async {
       previousStorage = SharedPreferencesStorePlatform.instance;
@@ -569,6 +614,82 @@ void main() {
           },
         );
       }
+
+      group('when a queued removal is sent later', () {
+        late CuratedListRepository lookups;
+
+        Future<CuratedListService> queueRemoval() async {
+          await CacheSync.init(dao: _InMemoryCacheDao());
+          lookups = CuratedListRepository(
+            nostrClient: client,
+            funnelcakeApiClient: _MockFunnelcakeApiClient(),
+          );
+          forgetCachedSeries = lookups.forgetSeries;
+          when(
+            () => client.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer((_) async => relayEvents);
+          final service = await buildService();
+          final series = await createSeries(service);
+          await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+          failCurrentVersionReads();
+          expect(
+            await service.removeVideoFromList(series.id, _episode1),
+            isFalse,
+          );
+          // Opening the video now caches the revision relays still hold.
+          expect(
+            (await lookups.fetchSeriesContaining(
+              seriesCoordinate: '30005:$_owner:${series.id}',
+              episodeCoordinate: _episode1,
+            ))?.seriesEpisodes,
+            equals([_episode1, _episode2]),
+          );
+          stubAuthoritativeListRead(client, events: () => relayEvents);
+          return service;
+        }
+
+        Future<void> expectEpisodeGone(CuratedListService service) async {
+          expect(addressTags(sent.last), equals([_episode2]));
+          final series = service.lists.singleWhere((list) => list.isSeries);
+          expect(
+            await lookups.fetchSeriesContaining(
+              seriesCoordinate: '30005:$_owner:${series.id}',
+              episodeCoordinate: _episode1,
+            ),
+            isNull,
+          );
+        }
+
+        test(
+          'the automatic backup forgets the series cached meanwhile',
+          () async {
+            final service = await queueRemoval();
+            when(
+              () => client.subscribe(
+                any(),
+                onEose: any(named: 'onEose'),
+                closeOnEose: any(named: 'closeOnEose'),
+              ),
+            ).thenAnswer((i) => completedOwnedListSnapshot(i, relayEvents));
+
+            await service.fetchUserListsFromRelays(force: true);
+
+            await expectEpisodeGone(service);
+          },
+        );
+
+        test('so does another edit that carries the removal', () async {
+          final service = await queueRemoval();
+          final series = service.lists.singleWhere((list) => list.isSeries);
+
+          expect(
+            await service.updateList(listId: series.id, name: 'Coast days'),
+            isTrue,
+          );
+
+          await expectEpisodeGone(service);
+        });
+      });
 
       test('forgets nothing for an ordinary list', () async {
         final service = await buildService();
