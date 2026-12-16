@@ -281,6 +281,7 @@ void main() {
         final result = await oauth.getSession();
 
         expect(result, isNull);
+        expect((await oauth.getStoredSession())?.toJson(), session.toJson());
       });
 
       test('returns null when no session stored', () async {

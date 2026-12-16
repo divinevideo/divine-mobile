@@ -269,6 +269,12 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   bool _isRpcUpgradeInProgress = false;
   bool _registeredWithBackgroundActivity = false;
   KeycastRpc? _keycastSigner;
+  ({
+    String owner,
+    int generation,
+    Future<String?> token,
+  })?
+  _pendingActiveKeycastToken;
 
   // RPC capability state — separate from AuthState so the router doesn't
   // need to know about remote signer warmup.
@@ -3315,44 +3321,76 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Throws [OAuthNetworkException] when the refresh cannot reach Keycast.
   Future<String?> activeAccountKeycastToken({String? forAccount}) async {
     final client = _oauthClient;
-    if (client == null) return null;
-
     final ownerPubkey = currentPublicKeyHex;
-    if (ownerPubkey == null ||
+    if (client == null ||
+        !isAuthenticated ||
+        ownerPubkey == null ||
         (forAccount != null && forAccount != ownerPubkey)) {
       return null;
     }
 
-    // getSession() answers null for an expired session, so this refreshes on
-    // exactly the same condition getSessionOrRefresh() would.
-    var session = await client.getSession();
-    if (session == null && currentPublicKeyHex == ownerPubkey) {
-      // The refresh token lives in the same global slot, and a refresh
-      // stamps the expected owner onto whatever it mints, so the stored
-      // session's owner has to be checked before the refresh, not after.
-      session = await _oauthCoordinator.refreshSession(
-        expectedOwnerPubkey: ownerPubkey,
-        storedSessionReader: () => KeycastSession.load(_flutterSecureStorage),
-        caller: 'activeAccountKeycastToken',
-      );
+    final generation = _activation.generation;
+    final pending = _pendingActiveKeycastToken;
+    if (pending != null &&
+        pending.owner == ownerPubkey &&
+        pending.generation == generation) {
+      return pending.token;
     }
-    if (session == null || currentPublicKeyHex != ownerPubkey) return null;
 
-    // Strict equality also rejects a session that never carried an owner:
-    // it cannot be attributed to this account, and a token whose account we
-    // cannot name must not be spent on that account's behalf.
-    if (session.userPubkey != ownerPubkey) {
-      Log.warning(
-        'Refusing a Keycast session that is not bound to the signed-in '
-        'account: session owner ${pubkeyForLogs(session.userPubkey, whenNull: "unbound")}, '
-        'signed-in account ${pubkeyForLogs(ownerPubkey)}',
-        name: 'AuthService',
-        category: LogCategory.auth,
-      );
+    // Share the lookup between overlapping account status checks. The
+    // completed result is released so later calls see credential changes.
+    final token = _readActiveKeycastToken(client, ownerPubkey, generation);
+    _pendingActiveKeycastToken = (
+      owner: ownerPubkey,
+      generation: generation,
+      token: token,
+    );
+    try {
+      return await token;
+    } finally {
+      if (identical(_pendingActiveKeycastToken?.token, token)) {
+        _pendingActiveKeycastToken = null;
+      }
+    }
+  }
+
+  Future<String?> _readActiveKeycastToken(
+    KeycastOAuth client,
+    String ownerPubkey,
+    int generation,
+  ) async {
+    bool isCurrent() =>
+        isAuthenticated &&
+        currentPublicKeyHex == ownerPubkey &&
+        _activation.generation == generation;
+
+    final session = await client.getStoredSession();
+    if (!isCurrent()) return null;
+    if (session != null) {
+      if (session.userPubkey != ownerPubkey) {
+        Log.warning(
+          'Refusing a Keycast session that is not bound to the signed-in '
+          'account: session owner ${pubkeyForLogs(session.userPubkey, whenNull: "unbound")}, '
+          'signed-in account ${pubkeyForLogs(ownerPubkey)}',
+          name: 'AuthService',
+          category: LogCategory.auth,
+        );
+        return null;
+      }
+      if (!session.isExpired) return session.accessToken;
+    } else if (_authSource != AuthenticationSource.divineOAuth) {
+      // A standalone refresh token has no owner metadata. Only a restored
+      // Divine OAuth account should try recovery without a session record.
       return null;
     }
 
-    return session.accessToken;
+    // Native refresh rechecks ownership inside its credential transaction.
+    final refreshed = await _oauthCoordinator.refreshSession(
+      expectedOwnerPubkey: ownerPubkey,
+    );
+    return isCurrent() && refreshed?.userPubkey == ownerPubkey
+        ? refreshed?.accessToken
+        : null;
   }
 
   /// Fetch the signing key Keycast holds for the signed-in Divine Login
