@@ -11549,12 +11549,6 @@ abstract class AppLocalizations {
   /// **'Nobody is reading this conversation. Message Divine Moderation instead.'**
   String get dmSendBlockedRetiredMessage;
 
-  /// Names an own message whose delete-for-everyone is still in flight. Used twice: as the screen-reader label on the bubble's spinner, and as the visible title of the sheet that offers to try again. Keep it short enough to read as a sheet title.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleting for everyone'**
-  String get dmDeletePendingLabel;
-
   /// Temporary SnackBar text and failed-retraction sheet title shown when Delete for everyone was not confirmed for every recipient (#8201).
   ///
   /// In en, this message translates to:

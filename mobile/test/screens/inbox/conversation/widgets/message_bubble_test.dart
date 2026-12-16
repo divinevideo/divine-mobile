@@ -252,50 +252,17 @@ void main() {
       expect(tapHints, isNot(contains(l10n.dmMessageBubbleFailedTapHint)));
     });
 
-    testWidgets('names the retry action for a PENDING retraction too', (
-      tester,
-    ) async {
-      // The tap is wired for any unconfirmed retraction, and both states open
-      // the same Try again sheet — so keying the hint on `failed` alone left
-      // a pending bubble announcing the resend hint.
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: MessageBubble(
-              message: 'Still recognizable',
-              timestamp: '2:30 PM',
-              isSent: true,
-              retractionStatus: DmRetractionStatus.pending,
-              onTap: () {},
-            ),
-          ),
-        ),
-      );
-
-      final l10n = AppLocalizationsEn();
-      final tapHints = tester
-          .widgetList<Semantics>(find.byType(Semantics))
-          .map((s) => s.properties.hintOverrides?.onTapHint)
-          .whereType<String>()
-          .toList();
-      expect(tapHints, contains(l10n.authTryAgain));
-      expect(tapHints, isNot(contains(l10n.dmMessageBubbleFailedTapHint)));
-    });
-
-    testWidgets('announces an in-flight retraction to assistive tech', (
-      tester,
-    ) async {
-      // The spinner is the only visual signal; without a label the state is
-      // conveyed to sighted users alone.
+    testWidgets('shows neither progress nor a warning while deletion is '
+        'pending', (tester) async {
+      // The conversation folds the message away while its delete is
+      // pending, so the bubble carries no state of its own for it.
       await tester.pumpWidget(
         const MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: MessageBubble(
-              message: 'Still recognizable',
+              message: 'Being deleted',
               timestamp: '2:30 PM',
               isSent: true,
               retractionStatus: DmRetractionStatus.pending,
@@ -304,37 +271,7 @@ void main() {
         ),
       );
 
-      // Asserted on the indicator's own label rather than through
-      // find.bySemanticsLabel: the enclosing bubble Semantics absorbs it, so
-      // the tree finder reports nothing even when the label is set.
-      final indicator = tester.widget<CircularProgressIndicator>(
-        find.byType(CircularProgressIndicator),
-      );
-      expect(
-        indicator.semanticsLabel,
-        equals(AppLocalizationsEn().dmDeletePendingLabel),
-      );
-    });
-
-    testWidgets('shows progress without a warning while deletion is pending', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: MessageBubble(
-              message: 'Still recognizable',
-              timestamp: '2:30 PM',
-              isSent: true,
-              retractionStatus: DmRetractionStatus.pending,
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(_divineIcon(DivineIconName.warningCircle), findsNothing);
     });
   });

@@ -6462,9 +6462,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '没有人会看到这个对话。请改为给 Divine Moderation 发私信。';
 
   @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
-
-  @override
   String get dmDeleteRefusedMessage => '无法对所有人删除。';
 
   @override

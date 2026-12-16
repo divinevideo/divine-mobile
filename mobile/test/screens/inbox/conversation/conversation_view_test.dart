@@ -5152,6 +5152,202 @@ void main() {
       });
     });
 
+    group('a message deleted for everyone', () {
+      // The message folds away the moment its delete starts, and comes back
+      // only if that delete does not reach everyone (#8201).
+      const ownId =
+          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+      const conversationId =
+          'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+
+      DmMessage own({
+        DmRetractionStatus retraction = DmRetractionStatus.none,
+        int age = 0,
+      }) => DmMessage(
+        id: ownId,
+        conversationId: conversationId,
+        senderPubkey: currentPubkey,
+        content: 'Deleting this',
+        createdAt: now.millisecondsSinceEpoch ~/ 1000 - age,
+        giftWrapId:
+            'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+        retractionStatus: retraction,
+      );
+
+      DmMessage received(String id, String content, {required int age}) =>
+          DmMessage(
+            id: id,
+            conversationId: conversationId,
+            senderPubkey: otherPubkey,
+            content: content,
+            createdAt: now.millisecondsSinceEpoch ~/ 1000 - age,
+            giftWrapId: id,
+          );
+
+      final older = received(
+        'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+        'Older reply',
+        age: 60,
+      );
+
+      // The first pump delivers the state, the second builds the list with
+      // it and starts the fold.
+      Future<void> deliver(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('folds away as soon as its delete starts', (tester) async {
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [own(), older],
+            ),
+            stateStream: states.stream,
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Deleting this'), findsOneWidget);
+        final shownHeight = tester.getSize(find.byKey(const ValueKey(ownId)));
+
+        states.add(
+          ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [
+              own(retraction: DmRetractionStatus.pending),
+              older,
+            ],
+            awaitingRetraction: const {ownId},
+          ),
+        );
+        await deliver(tester);
+        await tester.pump(RetractingMessage.duration ~/ 2);
+
+        expect(
+          tester.getSize(find.byKey(const ValueKey(ownId))).height,
+          lessThan(shownHeight.height),
+        );
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Deleting this'), findsNothing);
+        expect(find.text('Older reply'), findsOneWidget);
+      });
+
+      testWidgets('takes no space when the thread opens while it is pending', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                own(retraction: DmRetractionStatus.pending),
+                older,
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Deleting this'), findsNothing);
+        expect(find.text('Older reply'), findsOneWidget);
+      });
+
+      testWidgets('comes back with its warning when the delete fails', (
+        tester,
+      ) async {
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                own(retraction: DmRetractionStatus.pending),
+                older,
+              ],
+              awaitingRetraction: const {ownId},
+            ),
+            stateStream: states.stream,
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Deleting this'), findsNothing);
+
+        states.add(
+          ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [
+              own(retraction: DmRetractionStatus.failed),
+              older,
+            ],
+          ),
+        );
+        await deliver(tester);
+        await tester.pump(RetractingMessage.duration);
+
+        expect(find.text('Deleting this'), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.warningCircle,
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmDeleteRefusedMessage), findsWidgets);
+
+        await tester.tap(find.text('Deleting this'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.authTryAgain));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBloc.add(
+            const ConversationMessageDeletionRetryRequested(rumorId: ownId),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('groups the messages around it as if it were gone', (
+        tester,
+      ) async {
+        final newer = received(
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+          'Newer reply',
+          age: 0,
+        );
+        final ownBetween = own(
+          retraction: DmRetractionStatus.pending,
+          age: 30,
+        );
+
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [newer, ownBetween, older],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        MessageBubble bubbleOf(String text) => tester.widget<MessageBubble>(
+          find.ancestor(
+            of: find.text(text),
+            matching: find.byType(MessageBubble),
+          ),
+        );
+        expect(bubbleOf('Newer reply').isFirstInGroup, isFalse);
+        expect(bubbleOf('Older reply').isLastInGroup, isFalse);
+      });
+    });
+
     group('renders', () {
       setUp(stubNobodyHiddenByPolicy);
 
@@ -5555,47 +5751,6 @@ void main() {
 
         await tester.tap(find.text(l10n.authTryAgain));
         await tester.pumpAndSettle();
-
-        verify(
-          () => mockBloc.add(
-            ConversationMessageDeletionRetryRequested(rumorId: message.id),
-          ),
-        ).called(1);
-      });
-
-      testWidgets('tapping a pending retraction dispatches the retry', (
-        tester,
-      ) async {
-        final message = DmMessage(
-          id: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
-          conversationId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-          senderPubkey: currentPubkey,
-          content: 'Still deleting',
-          createdAt: now.millisecondsSinceEpoch ~/ 1000,
-          giftWrapId: 'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
-          retractionStatus: DmRetractionStatus.pending,
-        );
-
-        await tester.pumpWidget(
-          buildSubject(
-            state: ConversationState(
-              status: ConversationStatus.loaded,
-              messages: [message],
-            ),
-          ),
-        );
-        await tester.pump();
-
-        await tester.tap(find.text('Still deleting'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-
-        expect(find.text(l10n.dmDeletePendingLabel), findsOneWidget);
-        expect(find.text(l10n.dmDeleteRefusedDetails), findsOneWidget);
-
-        await tester.tap(find.text(l10n.authTryAgain));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
 
         verify(
           () => mockBloc.add(

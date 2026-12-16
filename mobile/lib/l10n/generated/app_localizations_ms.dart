@@ -6868,9 +6868,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tiada sesiapa membaca perbualan ini. Hantar mesej kepada Divine Moderation sebaliknya.';
 
   @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
-
-  @override
   String get dmDeleteRefusedMessage => 'Tidak dapat memadam untuk semua orang.';
 
   @override

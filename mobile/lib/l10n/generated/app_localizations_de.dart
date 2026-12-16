@@ -6959,9 +6959,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Unterhaltung liest niemand. Schreib stattdessen an Divine Moderation.';
 
   @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
-
-  @override
   String get dmDeleteRefusedMessage => 'Für alle löschen hat nicht geklappt.';
 
   @override
