@@ -2462,6 +2462,70 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Sin serie';
 
   @override
+  String get seriesAddEpisodesAction => 'Agregar episodios';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Tocá los videos en el orden en que querés que se vean.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Agregar $count episodios',
+      many: 'Agregar $count de episodios',
+      one: 'Agregar $count episodio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se agregaron $count episodios',
+      many: 'Se agregaron $count de episodios',
+      one: 'Se agregó $count episodio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No pudimos agregar $count videos. Probá de nuevo.',
+      many: 'No pudimos agregar $count de videos. Probá de nuevo.',
+      one: 'No pudimos agregar $count video. Probá de nuevo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'No hay otros videos para agregar';
+
+  @override
+  String get seriesMoveEpisodesTitle => '¿Mover a esta serie?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos son episodios de otra serie. Van a salir de esa.',
+      many: '$count de videos son episodios de otra serie. Van a salir de esa.',
+      one: '$count video es episodio de otra serie. Va a salir de esa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Mover';
+
+  @override
   String get videoSeriesNewSeries => 'Nueva serie';
 
   @override

@@ -2493,6 +2493,73 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Fără serie';
 
   @override
+  String get seriesAddEpisodesAction => 'Adaugă episoade';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Atinge videoclipurile în ordinea în care vrei să fie redate.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Adaugă $count de episoade',
+      few: 'Adaugă $count episoade',
+      one: 'Adaugă $count episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de episoade adăugate',
+      few: '$count episoade adăugate',
+      one: '$count episod adăugat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nu am putut adăuga $count de videoclipuri. Încearcă din nou.',
+      few: 'Nu am putut adăuga $count videoclipuri. Încearcă din nou.',
+      one: 'Nu am putut adăuga $count videoclip. Încearcă din nou.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty =>
+      'Nu mai sunt alte videoclipuri de adăugat';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Muți în această serie?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count de videoclipuri sunt episoade în altă serie. Vor fi scoase de acolo.',
+      few:
+          '$count videoclipuri sunt episoade în altă serie. Vor fi scoase de acolo.',
+      one: '$count videoclip este episod în altă serie. Va fi scos de acolo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Mută';
+
+  @override
   String get videoSeriesNewSeries => 'Serie nouă';
 
   @override

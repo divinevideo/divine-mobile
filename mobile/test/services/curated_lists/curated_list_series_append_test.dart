@@ -213,6 +213,359 @@ void main() {
       SharedPreferencesStorePlatform.instance = previousStorage;
     });
 
+    group('refreshSeriesMoveSource', () {
+      test('loads an uncached source series before the move', () async {
+        final service = await buildService();
+        final target = await createSeries(service);
+        final source = target.copyWith(id: 'old-show');
+        relayEvents.add(await publishedElsewhere(source, [_episode1]));
+        sent.clear();
+
+        expect(service.getListById(source.authorScopedId), isNull);
+        expect(
+          await service.refreshSeriesMoveSource(source.authorScopedId),
+          isTrue,
+        );
+
+        expect(
+          service.getListById(source.authorScopedId)?.seriesEpisodes,
+          equals([_episode1]),
+        );
+        expect(sent, isEmpty);
+      });
+
+      test(
+        'distinguishes an absent source from an incomplete relay read',
+        () async {
+          final service = await buildService();
+
+          expect(await service.refreshSeriesMoveSource('$_owner:gone'), isTrue);
+          failCurrentVersionReads();
+          expect(
+            await service.refreshSeriesMoveSource('$_owner:unknown'),
+            isFalse,
+          );
+        },
+      );
+
+      test('resolves a source deleted here that a relay still sends', () async {
+        final service = await buildService();
+        final source = await createSeries(service);
+        expect(await service.deleteOwnedList(source.authorScopedId), isTrue);
+        relayEvents = [
+          await publishedElsewhere(source, [_episode1]),
+        ];
+
+        expect(
+          await service.refreshSeriesMoveSource(source.authorScopedId),
+          isTrue,
+        );
+
+        expect(service.getListById(source.authorScopedId), isNull);
+      });
+    });
+
+    group('refreshSeriesForEpisodes', () {
+      test('accepts an owned public series without sending anything', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        sent.clear();
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isTrue,
+        );
+        expect(sent, isEmpty);
+      });
+
+      test('refuses a series another device stopped marking as one', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        relayEvents.add(
+          await publishedElsewhere(series, const [], marked: false),
+        );
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+
+      test('refuses a series whose current version cannot be read', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        failCurrentVersionReads();
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+
+      test('refuses a series waiting to become private', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        failCurrentVersionReads();
+        await service.updateList(listId: series.id, isPublic: false);
+        stubAuthoritativeListRead(client, events: () => relayEvents);
+        final waiting = service.getListById(series.authorScopedId);
+        expect(waiting?.isPublic, isTrue);
+        expect(waiting?.hasPendingPermissionDraft, isTrue);
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+
+      test('refuses a private series', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        expect(
+          await service.updateList(listId: series.id, isPublic: false),
+          isTrue,
+        );
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+    });
+
+    group('removeEpisodeFromSeries', () {
+      test('takes the episode out once a relay accepts it', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        forgotten.clear();
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+        expect(addressTags(sent.last), equals([_episode2]));
+        // A cached copy would still count the episode that left.
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+      });
+
+      test('keeps the video in a list another device stopped marking as a '
+          'series', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        relayEvents.add(
+          await publishedElsewhere(series, [_episode1], marked: false),
+        );
+        sent.clear();
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+
+        expect(sent, isEmpty);
+        final list = service.getListById(series.authorScopedId);
+        expect(list?.isSeries, isFalse);
+        expect(list?.videoEventIds, equals([_episode1]));
+      });
+
+      test('queues nothing when no relay accepts the removal', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        final before = service.getListById(series.authorScopedId);
+        forgotten.clear();
+        answerPublishes(rejectedOutcome);
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isFalse,
+        );
+
+        expect(forgotten, isEmpty);
+        expect(service.getListById(series.authorScopedId), equals(before));
+        final saved = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(saved.localEditDraft, isNull);
+        expect(saved.pendingRepublish, isFalse);
+
+        // Another device makes it an ordinary list, which keeps its video.
+        answerPublishes(acceptedOutcome);
+        relayEvents.add(
+          await publishedElsewhere(series, [_episode1], marked: false),
+        );
+        sent.clear();
+        await service.retryListSync(series.authorScopedId);
+
+        expect(
+          sent.map(addressTags),
+          everyElement(contains(_episode1)),
+        );
+        expect(
+          service.getListById(series.authorScopedId)?.videoEventIds,
+          equals([_episode1]),
+        );
+      });
+
+      test('saves nothing until a relay accepts the removal', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        final savedWhileSending = <CuratedList>[];
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
+          savedWhileSending.addAll(await savedLists());
+          final event = i.positionalArguments.single as Event;
+          relayEvents.add(event);
+          return acceptedOutcome(event);
+        });
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+
+        final whileSending = savedWhileSending.singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(whileSending.videoEventIds, equals([_episode1, _episode2]));
+        expect(whileSending.needsSync, isFalse);
+        final after = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(after.videoEventIds, equals([_episode2]));
+        expect(after.nostrEventId, equals(relayEvents.last.id));
+        expect(after.needsSync, isFalse);
+      });
+
+      test('succeeds when a read stores the removal before it is '
+          'confirmed', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        when(
+          () => client.subscribe(
+            any(),
+            closeOnEose: any(named: 'closeOnEose'),
+            onEose: any(named: 'onEose'),
+          ),
+        ).thenAnswer((_) => Stream.fromIterable([relayEvents.last]));
+        forgotten.clear();
+        String? storedWhileSending;
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
+          final event = i.positionalArguments.single as Event;
+          relayEvents.add(event);
+          await service.fetchUserListsFromRelays(force: true);
+          storedWhileSending = service
+              .getListById(series.authorScopedId)
+              ?.nostrEventId;
+          return acceptedOutcome(event);
+        });
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+        expect(storedWhileSending, equals(relayEvents.last.id));
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+        final list = service.getListById(series.authorScopedId);
+        expect(list?.videoEventIds, equals([_episode2]));
+        expect(list?.needsSync, isFalse);
+      });
+
+      test('queues nothing when the series cannot be read', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        failCurrentVersionReads();
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isFalse,
+        );
+
+        // A queued removal would also run on a list that stopped being a
+        // series meanwhile.
+        final list = service.getListById(series.authorScopedId);
+        expect(list?.localEditDraft, isNull);
+        expect(list?.seriesEpisodes, equals([_episode1]));
+      });
+    });
+
+    group('appendAllToSeries', () {
+      test('appends every episode in order, in one revision', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        sent.clear();
+
+        final result = await service.appendAllToSeries(series.id, [
+          _episode2,
+          _episode1,
+        ]);
+
+        expect(result, isA<SeriesEpisodeAppended>());
+        expect(sent, hasLength(1));
+        expect(
+          service.getListById(series.id)!.videoEventIds,
+          equals([_episode2, _episode1]),
+        );
+      });
+
+      test('keeps the place of an episode the series holds', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+
+        await service.appendAllToSeries(series.id, [_episode2, _episode1]);
+
+        expect(
+          service.getListById(series.id)!.videoEventIds,
+          equals([_episode1, _episode2]),
+        );
+      });
+
+      for (final (name, episodes) in [
+        ('no episode', <String>[]),
+        (
+          "a batch holding someone else's video",
+          [_episode1, '34236:$_otherOwner:clip'],
+        ),
+      ]) {
+        test('refuses $name', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          sent.clear();
+
+          expect(
+            await service.appendAllToSeries(series.id, episodes),
+            isA<SeriesAppendInvalidEpisode>(),
+          );
+
+          expect(sent, isEmpty);
+          expect(service.getListById(series.id)!.videoEventIds, isEmpty);
+        });
+      }
+    });
+
     group('appendToSeries', () {
       group('when a relay accepts the series', () {
         test('appends the episode last and publishes the series', () async {

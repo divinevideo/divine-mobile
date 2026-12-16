@@ -2445,6 +2445,82 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'بلا سلسلة';
 
   @override
+  String get seriesAddEpisodesAction => 'إضافة حلقات';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'اضغط على مقاطع الفيديو بالترتيب الذي تريد تشغيلها به.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'إضافة $count حلقة',
+      many: 'إضافة $count حلقة',
+      few: 'إضافة $count حلقات',
+      two: 'إضافة حلقتين',
+      one: 'إضافة حلقة واحدة',
+      zero: 'إضافة حلقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تمت إضافة $count حلقة',
+      many: 'تمت إضافة $count حلقة',
+      few: 'تمت إضافة $count حلقات',
+      two: 'تمت إضافة حلقتين',
+      one: 'تمت إضافة حلقة واحدة',
+      zero: 'لم تُضف أي حلقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تعذّرت إضافة $count مقطع فيديو. أعد المحاولة.',
+      many: 'تعذّرت إضافة $count مقطع فيديو. أعد المحاولة.',
+      few: 'تعذّرت إضافة $count مقاطع فيديو. أعد المحاولة.',
+      two: 'تعذّرت إضافة مقطعي فيديو. أعد المحاولة.',
+      one: 'تعذّرت إضافة مقطع فيديو واحد. أعد المحاولة.',
+      zero: 'تعذّرت الإضافة. أعد المحاولة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'لا توجد مقاطع فيديو أخرى لإضافتها';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'هل تريد النقل إلى هذه السلسلة؟';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقطع فيديو هي حلقات في سلسلة أخرى وستتم إزالتها منها.',
+      many: '$count مقطع فيديو هي حلقات في سلسلة أخرى وستتم إزالتها منها.',
+      few: '$count مقاطع فيديو هي حلقات في سلسلة أخرى وستتم إزالتها منها.',
+      two: 'مقطعا فيديو هما حلقتان في سلسلة أخرى وستتم إزالتهما منها.',
+      one: 'مقطع فيديو واحد هو حلقة في سلسلة أخرى وستتم إزالته منها.',
+      zero: 'لا توجد مقاطع فيديو في سلسلة أخرى.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'نقل';
+
+  @override
   String get videoSeriesNewSeries => 'سلسلة جديدة';
 
   @override

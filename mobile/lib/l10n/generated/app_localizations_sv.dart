@@ -2431,6 +2431,67 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Ingen serie';
 
   @override
+  String get seriesAddEpisodesAction => 'Lägg till avsnitt';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Tryck på videorna i den ordning du vill att de ska spelas.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lägg till $count avsnitt',
+      one: 'Lägg till $count avsnitt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count avsnitt tillagda',
+      one: '$count avsnitt tillagt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Det gick inte att lägga till $count videor. Försök igen.',
+      one: 'Det gick inte att lägga till $count video. Försök igen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Inga andra videor att lägga till';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Flytta till den här serien?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videor är avsnitt i en annan serie. De tas bort därifrån.',
+      one:
+          '$count video är ett avsnitt i en annan serie. Den tas bort därifrån.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Flytta';
+
+  @override
   String get videoSeriesNewSeries => 'Ny serie';
 
   @override

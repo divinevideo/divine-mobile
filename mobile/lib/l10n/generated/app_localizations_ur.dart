@@ -2436,6 +2436,67 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'کوئی سیریز نہیں';
 
   @override
+  String get seriesAddEpisodesAction => 'اقساط شامل کریں';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'ویڈیوز پر اسی ترتیب سے ٹیپ کریں جس میں آپ انہیں چلانا چاہتے ہیں۔';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count اقساط شامل کریں',
+      one: '$count قسط شامل کریں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count اقساط شامل ہو گئیں',
+      one: '$count قسط شامل ہو گئی',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ویڈیوز شامل نہیں ہو سکیں۔ دوبارہ کوشش کریں۔',
+      one: '$count ویڈیو شامل نہیں ہو سکی۔ دوبارہ کوشش کریں۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'شامل کرنے کے لیے کوئی اور ویڈیو نہیں';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'اس سیریز میں منتقل کریں؟';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count ویڈیوز کسی اور سیریز کی اقساط ہیں۔ وہ اس سیریز سے نکل جائیں گی۔',
+      one: '$count ویڈیو کسی اور سیریز کی قسط ہے۔ وہ اس سیریز سے نکل جائے گی۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'منتقل کریں';
+
+  @override
   String get videoSeriesNewSeries => 'نئی سیریز';
 
   @override

@@ -2434,6 +2434,67 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Walang series';
 
   @override
+  String get seriesAddEpisodesAction => 'Magdagdag ng episode';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'I-tap ang mga video ayon sa pagkakasunod na gusto mong i-play.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Magdagdag ng $count na episode',
+      one: 'Magdagdag ng $count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nadagdag ang $count na episode',
+      one: 'Nadagdag ang $count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hindi naidagdag ang $count na video. Subukan ulit.',
+      one: 'Hindi naidagdag ang $count video. Subukan ulit.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Wala nang ibang video na maidadagdag';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Ilipat sa series na ito?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Episode ng ibang series ang $count na video. Maaalis ang mga ito doon.',
+      one: 'Episode ng ibang series ang $count video. Maaalis ito doon.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Ilipat';
+
+  @override
   String get videoSeriesNewSeries => 'Bagong series';
 
   @override

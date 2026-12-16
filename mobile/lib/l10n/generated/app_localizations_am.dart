@@ -2382,6 +2382,65 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'ተከታታይ የለም';
 
   @override
+  String get seriesAddEpisodesAction => 'ክፍሎችን ያክሉ';
+
+  @override
+  String get seriesAddEpisodesHint => 'ቪዲዮዎቹን እንዲጫወቱ በሚፈልጉት ቅደም ተከተል ይንኩ።';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክፍሎች ያክሉ',
+      one: '$count ክፍል ያክሉ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክፍሎች ታክለዋል',
+      one: '$count ክፍል ታክሏል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቪዲዮዎችን ማከል አልተቻለም። እንደገና ይሞክሩ።',
+      one: '$count ቪዲዮ ማከል አልተቻለም። እንደገና ይሞክሩ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'የሚታከል ሌላ ቪዲዮ የለም';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'ወደዚህ ተከታታይ ይዛወር?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቪዲዮዎች የሌላ ተከታታይ ክፍሎች ናቸው። ከዚያ ይወገዳሉ።',
+      one: '$count ቪዲዮ የሌላ ተከታታይ ክፍል ነው። ከዚያ ይወገዳል።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'አዛውር';
+
+  @override
   String get videoSeriesNewSeries => 'አዲስ ተከታታይ';
 
   @override

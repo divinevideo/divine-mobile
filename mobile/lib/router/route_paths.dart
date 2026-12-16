@@ -41,6 +41,9 @@ abstract final class RoutePaths {
   /// Every series a creator made, behind "See all" on their profile's
   /// series shelf.
   static const creatorSeries = '/series/:pubkey';
+
+  /// Adds the signed-in creator's published videos to one of their series.
+  static const seriesAddEpisodes = '/series/:pubkey/:listId/add-episodes';
   static const crosspostingSettings = '/crossposting-settings';
   static const curatedListFeedBase = '/list';
   static const developerOptions = '/developer-options';
@@ -184,6 +187,15 @@ abstract final class RoutePaths {
   /// Every series by the creator with [pubkey], `/series/{pubkey}`.
   static String creatorSeriesFor(String pubkey) =>
       '/series/${Uri.encodeComponent(pubkey)}';
+
+  /// The picker that adds published videos to the series [listId] of the
+  /// signed-in creator [pubkey].
+  static String seriesAddEpisodesFor({
+    required String pubkey,
+    required String listId,
+  }) =>
+      '${creatorSeriesFor(pubkey)}/${Uri.encodeComponent(listId)}'
+      '/add-episodes';
 
   /// A people list at the web's address, `/people-lists/{pubkey}/{listId}`,
   /// beside [curatedListByAuthorFor]: the shape `divine.video` routes and the

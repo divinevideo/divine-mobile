@@ -22,7 +22,9 @@ import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/series_start_nudge_provider.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
@@ -1186,6 +1188,180 @@ void main() {
 
         // The tap is inert: no manage mode.
         expect(find.text(l10n.listRemoveVideosButton(0)), findsNothing);
+      });
+
+      group('adding episodes to an own series', () {
+        const episode = '34236:owned-pubkey:one';
+
+        void stubOwnedSeries(List<String> episodes, {bool isPublic = true}) {
+          stubOwnedList();
+          when(() => mockService.getListById('owned-list')).thenReturn(
+            CuratedList(
+              id: 'owned-list',
+              name: 'Owned List',
+              pubkey: 'owned-pubkey',
+              videoEventIds: episodes,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              isPublic: isPublic,
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            ),
+          );
+        }
+
+        Future<void> pumpManaging(
+          WidgetTester tester, {
+          List<VideoEvent> videoEvents = const [],
+          bool canPost = true,
+          MockGoRouter? goRouter,
+          List<Override> extraOverrides = const [],
+          bool overrideVideoEvents = true,
+        }) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(
+            buildSubject(
+              listId: 'owned-list',
+              listName: 'Owned List',
+              videoEvents: videoEvents,
+              goRouter: goRouter,
+              overrideVideoEvents: overrideVideoEvents,
+              extraOverrides: [
+                canPostIntoSeriesProvider.overrideWithValue(canPost),
+                ...extraOverrides,
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await tester.tap(manageVideosButton());
+          await tester.pumpAndSettle();
+        }
+
+        Finder addEpisodes() =>
+            find.widgetWithText(DivineButton, l10n.seriesAddEpisodesAction);
+
+        testWidgets('is offered until a video is selected for removal', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          await pumpManaging(tester, videoEvents: [_videoEvent()]);
+
+          expect(addEpisodes(), findsOneWidget);
+
+          await tester.tap(find.text('A cat video'));
+          await tester.pump();
+
+          expect(addEpisodes(), findsNothing);
+          expect(find.text(l10n.listRemoveVideosButton(1)), findsOneWidget);
+        });
+
+        testWidgets('is offered on a series that has no episodes', (
+          tester,
+        ) async {
+          stubOwnedSeries(const []);
+
+          await pumpManaging(tester);
+
+          expect(addEpisodes(), findsOneWidget);
+        });
+
+        testWidgets('is not offered while series are off', (tester) async {
+          stubOwnedSeries(const [episode]);
+
+          await pumpManaging(
+            tester,
+            videoEvents: [_videoEvent()],
+            canPost: false,
+          );
+
+          expect(addEpisodes(), findsNothing);
+          expect(find.text(l10n.listRemoveVideosButton(0)), findsOneWidget);
+        });
+
+        testWidgets('is not offered on a private series', (tester) async {
+          stubOwnedSeries(const [episode], isPublic: false);
+
+          await pumpManaging(tester, videoEvents: [_videoEvent()]);
+
+          expect(addEpisodes(), findsNothing);
+        });
+
+        testWidgets('refreshes episodes after an unfinished move', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          final goRouter = MockGoRouter();
+          var returned = false;
+          when(
+            () => goRouter.push<int>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) async {
+            stubOwnedSeries(const [episode, '34236:owned-pubkey:two']);
+            returned = true;
+            return null;
+          });
+          await pumpManaging(
+            tester,
+            goRouter: goRouter,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              curatedListVideoEventsProvider('owned-list').overrideWith(
+                (ref) => Stream.value([
+                  _videoEvent(),
+                  if (returned)
+                    _videoEvent().copyWith(
+                      id: 'moved-video',
+                      title: 'Moved video',
+                    ),
+                ]),
+              ),
+            ],
+          );
+
+          await tester.tap(addEpisodes());
+          await tester.pumpAndSettle();
+
+          expect(find.text('Moved video'), findsOneWidget);
+          expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsNothing);
+        });
+
+        testWidgets('opens the picker and reports what it added', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          final goRouter = MockGoRouter();
+          when(
+            () => goRouter.push<int>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) async => 2);
+          await pumpManaging(
+            tester,
+            videoEvents: [_videoEvent()],
+            goRouter: goRouter,
+          );
+
+          await tester.tap(addEpisodes());
+          await tester.pumpAndSettle();
+
+          verify(
+            () => goRouter.push<int>(
+              RoutePaths.seriesAddEpisodesFor(
+                pubkey: 'owned-pubkey',
+                listId: 'owned-list',
+              ),
+              extra: any(named: 'extra'),
+            ),
+          ).called(1);
+          expect(
+            find.widgetWithText(
+              DivineSnackbarContainer,
+              l10n.seriesAddEpisodesSuccess(2),
+            ),
+            findsOneWidget,
+          );
+          // Back to the series, out of manage mode.
+          expect(manageVideosButton(), findsOneWidget);
+        });
       });
 
       testWidgets('disables manage posts when the videos fail to load', (
@@ -2382,7 +2558,7 @@ void main() {
         await tester.tap(manageVideosButton());
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.listRemoveVideosButton(0)), findsOneWidget);
+        expect(find.text(l10n.seriesAddEpisodesAction), findsOneWidget);
         expect(third, findsOneWidget);
 
         await tester.tap(third);

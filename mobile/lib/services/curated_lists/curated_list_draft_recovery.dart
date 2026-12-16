@@ -11,6 +11,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool recovering = false,
     bool allowOfflineDraft = false,
     bool allowSeries = true,
+    bool readUncachedOwnedList = false,
   }) {
     if (!isReadyForMutations) return Future.value(cancelled as T);
     final owner = _relayGateway.currentAuthenticatedPubkey();
@@ -24,6 +25,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
             owner,
             recovering: recovering,
             allowOfflineDraft: allowOfflineDraft,
+            readUncachedOwnedList: readUncachedOwnedList,
           )) {
             return cancelled;
           }
@@ -93,6 +95,16 @@ extension _CuratedListDraftRecovery on CuratedListService {
             _relayGateway.currentAuthenticatedPubkey() != null);
   }
 
+  /// Whether [_commitListMutation] can change [list]: it refuses one whose
+  /// permissions wait to be synced or recovered.
+  bool _canCommitTo(CuratedList list) {
+    final owner = list.pubkey;
+    return !recoveryNeedsRepair &&
+        _canMutateCachedList(list) &&
+        !list.hasPendingPermissionRecovery &&
+        (owner == null || !_recovery.needsPermissionRecovery(list, owner));
+  }
+
   /// Missing follow metadata is known empty; unreadable metadata is not proof
   /// that an ownerless row belongs to this account. Check both legacy aliases.
   bool _isUnpublishedLocalList(CuratedList list) {
@@ -128,19 +140,21 @@ extension _CuratedListDraftRecovery on CuratedListService {
   /// Saves [updatedList] and, while signed in, publishes it. True means it was
   /// sent, or with [confirmed] that a relay accepted it; signed out, only that
   /// it was saved. Signed in, an offline draft is saved but not sent, and
-  /// returns false.
+  /// returns false. An edit no relay took stays queued for the next sync; with
+  /// [queueUnsent] false it is saved only once a relay accepted it, so a
+  /// failure or a closed app leaves nothing to replay.
   Future<bool> _commitListMutation(
     CuratedList updatedList, {
     bool confirmed = false,
+    bool queueUnsent = true,
   }) async {
-    if (recoveryNeedsRepair) return false;
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
     );
     if (listIndex == -1) return false;
 
     final previous = _lists[listIndex];
-    if (!_canMutateCachedList(previous)) return false;
+    if (!_canCommitTo(previous)) return false;
     if (!updatedList.isPublic &&
         !_relayGateway.privateItemPayloadFits(updatedList)) {
       return false;
@@ -149,11 +163,6 @@ extension _CuratedListDraftRecovery on CuratedListService {
       pubkey: updatedList.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
     );
     final owner = _relayGateway.currentAuthenticatedPubkey();
-    if (previous.hasPendingPermissionRecovery ||
-        (previous.pubkey != null &&
-            _recovery.needsPermissionRecovery(previous, previous.pubkey!))) {
-      return false;
-    }
     _publishClock.observe(previous);
     final changesPermissions =
         CuratedListVisibility.fromList(previous) !=
@@ -161,6 +170,15 @@ extension _CuratedListDraftRecovery on CuratedListService {
     if (changesPermissions && !_authService.isAuthenticated) return false;
     final intent = _defaultAuthority.reserveMutation(previous, ownedUpdate);
     if (intent == null) return false;
+    if (!queueUnsent) {
+      final accepted = await _publishListToNostr(
+        ownedUpdate,
+        confirmed: true,
+        saveBeforeSend: false,
+      );
+      if (!accepted) intent.rollback();
+      return accepted;
+    }
     final retainPermissions =
         _offlineListOperations.contains(previous.id) ||
         _offlineListOperations.contains(previous.authorScopedId);

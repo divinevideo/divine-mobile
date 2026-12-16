@@ -61,10 +61,16 @@ class CuratedListPublisher {
   bool _owns(String owner) =>
       _isCurrentSession() && _gateway.currentAuthenticatedPubkey() == owner;
 
+  /// Signs and sends [source], and returns whether it was sent, or with
+  /// [confirmed] whether a relay accepted it.
+  ///
+  /// The attempt is saved first, so a sync can send it again. With
+  /// [saveBeforeSend] false the list is saved only after that success.
   Future<bool> publish(
     CuratedList source, {
     Event? signedRetry,
     bool confirmed = false,
+    bool saveBeforeSend = true,
     void Function()? onPublicationUnconfirmed,
   }) async {
     var attemptedConfirmedSend = false;
@@ -121,7 +127,7 @@ class CuratedListPublisher {
           ? current.pendingVisibility
           : null;
       final signedAt = event.createdAtDateTime;
-      final sending = target
+      final attempt = target
           .stageVisibilityFrom(current)
           .copyWith(
             nostrEventId: current.nostrEventId,
@@ -135,7 +141,8 @@ class CuratedListPublisher {
           );
       // Persist the attempted revision, but never a new unconfirmed proposal.
       // If this write fails, the cache callback restores only this candidate.
-      if (!await _persistList(current, sending) ||
+      final sending = saveBeforeSend ? attempt : current;
+      if ((saveBeforeSend && !await _persistList(current, sending)) ||
           !_owns(owner) ||
           !_isPublicationAuthorized(target)) {
         return false;
@@ -234,7 +241,9 @@ class CuratedListPublisher {
       if (current != sending) {
         // A newer durable relay revision wins; retain only advisory evidence.
         await _recovery.visibilityCommitted(owner, current.id, current);
-        return false;
+        // Without a saved attempt, a read during the send can store this very
+        // revision before its acceptance is handled here.
+        return !saveBeforeSend && current.nostrEventId == event.id;
       }
       final commitsPermissions =
           CuratedListVisibility.fromList(current) !=
@@ -273,7 +282,7 @@ class CuratedListPublisher {
           current.nostrEventId != null) {
         plaintextIds.add(current.nostrEventId!);
       }
-      final committed = current.copyWith(
+      final committed = (saveBeforeSend ? current : attempt).copyWith(
         nostrEventId: event.id,
         updatedAt: signedAt.isAfter(current.updatedAt)
             ? signedAt

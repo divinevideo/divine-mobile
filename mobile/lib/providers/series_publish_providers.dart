@@ -5,9 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Creates the series [request] names and returns it, or null when it was
@@ -122,6 +128,23 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
         }
       });
 });
+
+/// Names a series in a video its creator already published, so the video can
+/// be added to that series (#11408).
+final videoSeriesTagPublisherProvider = Provider<VideoSeriesTagPublisher>(
+  (ref) => VideoSeriesTagPublisher(
+    authService: ref.watch(authServiceProvider),
+    relayPublisher: SignedEventRelayPublisher(
+      nostrClient: ref.watch(nostrServiceProvider),
+      trustedRelayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
+    ),
+    personalEventCache: ref.watch(personalEventCacheServiceProvider),
+    videoEventService: ref.watch(videoEventServiceProvider),
+    readLatestRevision: ref
+        .watch(videosRepositoryProvider)
+        .fetchLatestVideoRevision,
+  ),
+);
 
 /// Runs [use] with the signed-in account's list service once its lists have
 /// loaded, holding them while it runs: a publish outlives the screens that
