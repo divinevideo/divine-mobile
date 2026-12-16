@@ -1147,7 +1147,7 @@ void main() {
               id: 'freesound_yay',
               title: 'YAY!',
               duration: const Duration(milliseconds: 4754),
-              artist: 'IFartInUrGeneralDirection',
+              artist: 'Test Artist',
               license: 'CC BY 4.0',
               licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
               isEdited: true,
