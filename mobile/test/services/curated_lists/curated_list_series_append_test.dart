@@ -247,6 +247,22 @@ void main() {
           );
         },
       );
+
+      test('resolves a source deleted here that a relay still sends', () async {
+        final service = await buildService();
+        final source = await createSeries(service);
+        expect(await service.deleteOwnedList(source.authorScopedId), isTrue);
+        relayEvents = [
+          await publishedElsewhere(source, [_episode1]),
+        ];
+
+        expect(
+          await service.refreshSeriesMoveSource(source.authorScopedId),
+          isTrue,
+        );
+
+        expect(service.getListById(source.authorScopedId), isNull);
+      });
     });
 
     group('appendAllToSeries', () {

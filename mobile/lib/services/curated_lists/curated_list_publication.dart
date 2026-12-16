@@ -77,7 +77,8 @@ extension CuratedListPublication on CuratedListService {
       return !cancel.isCompleted &&
           _isCurrent(owner) &&
           (current == null
-              ? list == null && events.isEmpty
+              ? list == null &&
+                    (events.isEmpty || _cacheStore.wasListDeleted(owner, dTag))
               : _relayEvidence.allows(current));
     } on Object catch (error) {
       Log.warning(
