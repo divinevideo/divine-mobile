@@ -542,27 +542,33 @@ void main() {
         expect(forgotten, equals(['30005:$_owner:${series.id}']));
       });
 
-      test(
-        'forgets the series again when a queued removal reaches relays',
-        () async {
-          final service = await buildService();
-          final series = await createSeries(service);
-          await service.appendAllToSeries(series.id, [_episode1, _episode2]);
-          failCurrentVersionReads();
-          expect(
-            await service.removeVideoFromList(series.id, _episode1),
-            isFalse,
-          );
-          // A lookup can have cached the still-published revision in the meantime.
-          forgotten.clear();
-          stubAuthoritativeListRead(client, events: () => relayEvents);
+      for (final removedElsewhere in [false, true]) {
+        test(
+          'forgets the series after syncing a queued removal '
+          '(already removed on another device: $removedElsewhere)',
+          () async {
+            final service = await buildService();
+            final series = await createSeries(service);
+            await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+            failCurrentVersionReads();
+            expect(
+              await service.removeVideoFromList(series.id, _episode1),
+              isFalse,
+            );
+            // A lookup can have cached the still-published revision in the meantime.
+            forgotten.clear();
+            if (removedElsewhere) {
+              relayEvents.add(await publishedElsewhere(series, [_episode2]));
+            }
+            stubAuthoritativeListRead(client, events: () => relayEvents);
 
-          expect(await service.retryListSync(series.id), isTrue);
+            expect(await service.retryListSync(series.id), isTrue);
 
-          expect(addressTags(sent.last), [_episode2]);
-          expect(forgotten, equals(['30005:$_owner:${series.id}']));
-        },
-      );
+            expect(addressTags(sent.last), [_episode2]);
+            expect(forgotten, equals(['30005:$_owner:${series.id}']));
+          },
+        );
+      }
 
       test('forgets nothing for an ordinary list', () async {
         final service = await buildService();

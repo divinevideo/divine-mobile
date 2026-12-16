@@ -107,6 +107,7 @@ extension CuratedListPublication on CuratedListService {
     bool saveBeforeSend = true,
     bool duringInitialization = false,
     bool explicitDefaultIntent = false,
+    bool forgetSeriesAfterSync = false,
     void Function()? onPublicationUnconfirmed,
   }) async {
     if (!isCurrentSession ||
@@ -137,16 +138,9 @@ extension CuratedListPublication on CuratedListService {
       if (!published && isCurrentSession) {
         _cacheStore.refreshUnchangedLists(_lists);
       }
-      final baseline = sourceList.localEditDraft?.baseline;
-      if (published && confirmed && baseline != null && baseline.isSeries) {
-        final remaining = target.videoEventIds.toSet();
-        if (baseline.seriesEpisodes.any(
-          (episode) => !remaining.contains(episode),
-        )) {
-          // A lookup can cache the previous relay revision while the removal
-          // is queued. Drop it again after the new revision is accepted.
-          await _forgetSeriesLookup('30005:${target.authorScopedId}');
-        }
+      if (published && forgetSeriesAfterSync) {
+        // A lookup can cache the previous relay revision while an edit waits.
+        await _forgetSeriesLookup('30005:${target.authorScopedId}');
       }
       return published;
     } finally {
@@ -266,7 +260,12 @@ extension CuratedListPublication on CuratedListService {
             }
           }
           if (current.pubkey != currentOwner) return false;
-          await _publishListToNostr(current, confirmed: true);
+          await _publishListToNostr(
+            current,
+            confirmed: true,
+            forgetSeriesAfterSync:
+                _hasSeriesDraft(list) || _hasSeriesDraft(current),
+          );
           return _isCurrent(owner);
         },
         cancelled: false,
@@ -294,7 +293,8 @@ extension CuratedListPublication on CuratedListService {
       );
     }
 
-    final requestedPermissions = permissionIntent(getListById(listId));
+    final beforeReconciliation = getListById(listId);
+    final requestedPermissions = permissionIntent(beforeReconciliation);
     return _serializeListOperation(
       listId,
       () async {
@@ -360,10 +360,18 @@ extension CuratedListPublication on CuratedListService {
           signedRetry: signedRetry,
           confirmed: true,
           explicitDefaultIntent: true,
+          // Reconciliation can absorb a removal another device already sent.
+          forgetSeriesAfterSync:
+              _hasSeriesDraft(beforeReconciliation) || _hasSeriesDraft(list),
         );
       },
       cancelled: false,
       recovering: true,
     );
+  }
+
+  bool _hasSeriesDraft(CuratedList? list) {
+    final draft = list?.localEditDraft;
+    return draft != null && (draft.baseline.isSeries || draft.desired.isSeries);
   }
 }
