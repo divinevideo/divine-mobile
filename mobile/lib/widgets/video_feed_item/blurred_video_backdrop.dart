@@ -314,10 +314,10 @@ List<Rect> letterboxBands(Rect video, Size box) {
 /// Where the fullscreen feed places a video it letterboxes above and below:
 /// a square video, or any video that does not fill the viewport.
 ///
-/// Above center, so the subtitles and the title below them, at the bottom of
-/// the page, cover less of the picture. A quarter of the way from center to
-/// the top keeps the video below the feed's header on phones with a notch or
-/// island. A video that fills the viewport is cropped evenly instead.
+/// Moving the picture a quarter of the way from center toward the top leaves
+/// more room below for subtitles and metadata. On shorter viewports the
+/// header can overlap the picture. A video that fills the viewport is cropped
+/// evenly.
 const Alignment feedLetterboxAlignment = Alignment(0, -0.25);
 
 /// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted in
