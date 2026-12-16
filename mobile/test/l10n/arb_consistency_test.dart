@@ -796,12 +796,6 @@ const _knownUntranslatedDebt = <String>{
   'dmReactionRemovalRefusedA11yLabel',
   'dmReactionRemovalRefusedTitle',
   'dmReactionRemovalRefusedDetails',
-  // Retraction-in-flight screen-reader label (#8201). Deferred to the next
-  // human translation pass rather than machine-translated: its translated
-  // siblings dmDeleteRefusedMessage / dmDeleteRefusedDetails each chose a
-  // per-locale verb for "delete for everyone", and this label has to match
-  // whichever one that locale picked.
-  'dmDeletePendingLabel',
   // Content-report image-rejection notice (#8210). The translated sibling
   // reportDetailsTextOnly already ships per locale; this reactive notice is
   // left in English until the same human translation pass picks it up, rather

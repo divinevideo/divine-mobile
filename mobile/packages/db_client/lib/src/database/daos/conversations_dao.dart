@@ -829,12 +829,13 @@ END
   /// message none of that conversation's excluded senders wrote, and whether
   /// anyone outside that set other than [ownerPubkey] wrote after both the
   /// read cursor and the owner's own newest message there, which a lagging
-  /// cursor does not see (#10150).
+  /// cursor does not see (#10150). That message counts while its deletion is
+  /// pending: the owner read the thread when they wrote it.
   ///
-  /// Reads the messages the thread shows — the owner's copy of a message over
-  /// an unattributed legacy one, confirmed retractions dropped, the owner's
-  /// own unconfirmed one kept, as
-  /// [DirectMessagesDao.getMessagesForConversation] does — newest first by
+  /// Reads the messages that preview the conversation — the owner's copy of a
+  /// message over an unattributed legacy one, confirmed and pending
+  /// retractions dropped, the owner's own failed one kept, as
+  /// [DirectMessagesDao.latestPreviewedMessage] does — newest first by
   /// `created_at DESC, id DESC`, the order the stored preview is chosen in, and
   /// previews a file message as [backfillLatestMessagePreviews] does. A
   /// conversation with no such message gets null content, timestamp and
@@ -870,12 +871,16 @@ END
       for (final pubkey in excludedSenders) pubkey.toLowerCase(),
     }.toList();
     // Numbered so every subquery binds the same values: ?1 conversation,
-    // ?2 owner, one per retraction state the owner still sees, the read
+    // ?2 owner, one per retraction state the sender still sees, the read
     // cursor, then one per excluded sender.
     const retractions = DirectMessagesDao.retractionsShownToSender;
-    final retractionPlaceholders = [
-      for (var i = 0; i < retractions.length; i++) '?${i + 3}',
+    String placeholdersFor(List<String> statuses) => [
+      for (final status in statuses) '?${retractions.indexOf(status) + 3}',
     ].join(', ');
+    final shownToSender = placeholdersFor(retractions);
+    final previewed = placeholdersFor(
+      DirectMessagesDao.retractionsPreviewedToSender,
+    );
     final readCursorPlaceholder = '?${retractions.length + 3}';
     final excludedPlaceholders = [
       for (var i = 0; i < excluded.length; i++)
@@ -884,10 +889,11 @@ END
     final notExcluded = excluded.isEmpty
         ? ''
         : 'AND lower(dm.sender_pubkey) NOT IN ($excludedPlaceholders)';
-    // What the thread shows of [table]'s rows. A legacy unowned copy counts
-    // only while the owner has no copy of the same message, whose own state
-    // (a retraction, say) wins.
-    String shownIn(String table) =>
+    // Which of [table]'s rows count, the owner's own retractions counting in
+    // [retractionPlaceholders]. A legacy unowned copy counts only while the
+    // owner has no copy of the same message, whose own state (a retraction,
+    // say) wins.
+    String shownIn(String table, String retractionPlaceholders) =>
         '''
 $table.conversation_id = ?1
   AND ($table.owner_pubkey = ?2
@@ -900,7 +906,7 @@ $table.conversation_id = ?1
        OR ($table.sender_pubkey = ?2
            AND $table.deletion_publish_status IN ($retractionPlaceholders)))
 ''';
-    final shown = '${shownIn('dm')}  $notExcluded';
+    final shown = '${shownIn('dm', previewed)}  $notExcluded';
     final row = await customSelect(
       '''
 SELECT newest.content AS content,
@@ -913,7 +919,7 @@ SELECT newest.content AS content,
          WHERE $shown
            AND dm.created_at > MAX($readCursorPlaceholder, COALESCE((
              SELECT MAX(own.created_at) FROM direct_messages own
-             WHERE ${shownIn('own')}
+             WHERE ${shownIn('own', shownToSender)}
                AND lower(own.sender_pubkey) = lower(?2)
            ), 0))
            AND lower(dm.sender_pubkey) != lower(?2)
@@ -959,7 +965,7 @@ LEFT JOIN (
   }) async {
     final results = <String, ConversationPreviewMetadata>{};
     final keys = ids.toList();
-    const shown = DirectMessagesDao.retractionsShownToSender;
+    const shown = DirectMessagesDao.retractionsPreviewedToSender;
     final visible =
         '''
 (m.owner_pubkey = ?1 OR (COALESCE(m.owner_pubkey, '') = ''
@@ -1200,25 +1206,33 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
   /// When only the preview changes, keep the sender's original timestamp for
   /// read-cursor restoration across account switches.
   ///
-  /// The preview is the newest message the thread shows, as
-  /// [visibleActivityExcluding] reads it: the sender's own retraction stays
-  /// there until it is confirmed, and an account switch keeps that row while
-  /// the rest of the history is downloaded again (#9772).
+  /// The preview is the newest message that previews the thread, as
+  /// [visibleActivityExcluding] reads it: the sender's own failed retraction
+  /// stays there, a pending one does not, and an account switch keeps those
+  /// rows while the rest of the history is downloaded again (#9772).
   ///
   /// Returns the number of conversations updated.
   Future<int> backfillLatestMessagePreviews({String? ownerPubkey}) {
+    // Every placeholder is ?1, the owner.
     final scopedConversationFilter = ownerPubkey == null
         ? '1 = 1'
-        : "(c.owner_pubkey = ? OR c.owner_pubkey = '' "
+        : "(c.owner_pubkey = ?1 OR c.owner_pubkey = '' "
               'OR c.owner_pubkey IS NULL)';
     // Legacy conversation rows may still be ownerless, but scoped reads expose
-    // them to the current user alongside that user's messages.
+    // them to the current user alongside that user's messages. A legacy
+    // unowned copy counts only while the owner has no copy of the same
+    // message, whose own state (a retraction, say) wins.
     final latestMessageOwnerFilter = ownerPubkey == null
         ? '1 = 1'
-        : "(dm.owner_pubkey = ? OR dm.owner_pubkey = '' "
-              'OR dm.owner_pubkey IS NULL)';
+        : '''
+(dm.owner_pubkey = ?1
+ OR ((dm.owner_pubkey = '' OR dm.owner_pubkey IS NULL)
+     AND NOT EXISTS (
+       SELECT 1 FROM direct_messages owned
+       WHERE owned.id = dm.id AND owned.owner_pubkey = ?1
+     )))''';
     final shownStatuses = [
-      for (final status in DirectMessagesDao.retractionsShownToSender)
+      for (final status in DirectMessagesDao.retractionsPreviewedToSender)
         "'$status'",
     ].join(', ');
     final shownInThread =
@@ -1268,11 +1282,7 @@ LIMIT 1
               COALESCE(($latestSenderSubquery), '')
         )
       ''',
-      variables: [
-        if (ownerPubkey != null) ...[
-          for (var i = 0; i < 11; i++) Variable(ownerPubkey),
-        ],
-      ],
+      variables: [if (ownerPubkey != null) Variable(ownerPubkey)],
       updates: {attachedDatabase.conversations},
       updateKind: UpdateKind.update,
     );

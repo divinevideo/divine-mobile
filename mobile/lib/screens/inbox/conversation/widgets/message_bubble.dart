@@ -267,7 +267,9 @@ class MessageBubble extends StatefulWidget {
   /// without churn.
   final DmDeliveryStatus deliveryStatus;
 
-  /// State of this own message's delete-for-everyone delivery.
+  /// State of this own message's delete-for-everyone delivery. Only a failed
+  /// one shows: the conversation collapses the message while its deletion is
+  /// pending.
   final DmRetractionStatus retractionStatus;
 
   /// Context for the in-player reply/reaction bar, used when this bubble's
@@ -464,8 +466,8 @@ class _MessageBubbleState extends State<MessageBubble> {
     final isNotSentToEveryone =
         isSent && deliveryStatus == DmDeliveryStatus.notSentToEveryone;
     final isNotSent = isSent && deliveryStatus == DmDeliveryStatus.notSent;
-    final hasUnconfirmedRetraction =
-        isSent && retractionStatus != DmRetractionStatus.none;
+    final hasFailedRetraction =
+        isSent && retractionStatus == DmRetractionStatus.failed;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -486,14 +488,13 @@ class _MessageBubbleState extends State<MessageBubble> {
               : context.l10n.dmMessageBubbleReceivedHint,
           // The tap affordance is otherwise invisible to assistive tech, so
           // key the button semantics off it. Two different sheets hang off
-          // this one callback: any unconfirmed retraction — pending or
-          // failed — opens the retraction sheet, whose action is Try again,
-          // while every other wired case opens resend/delete. The hint has
-          // to say which.
+          // this one callback: a failed retraction opens the retraction
+          // sheet, whose action is Try again, while every other wired case
+          // opens resend/delete. The hint has to say which.
           button: onTap != null,
           onTapHint: onTap == null
               ? null
-              : retractionStatus != DmRetractionStatus.none
+              : retractionStatus == DmRetractionStatus.failed
               ? context.l10n.authTryAgain
               : context.l10n.dmMessageBubbleFailedTapHint,
           onLongPressHint: onLongPress != null
@@ -524,13 +525,13 @@ class _MessageBubbleState extends State<MessageBubble> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Flexible(
-                  // Deliberately NOT dimmed for an unconfirmed retraction.
+                  // Deliberately NOT dimmed for a failed retraction.
                   // `Opacity` here composites the text and its own fill toward
                   // the page together, so the ratio between them collapses:
                   // the sent ink on its fill reads at full opacity and fails
                   // far below the bar at 0.55 over the light message list.
                   // Dimming that far fails the bar, so the state is carried by
-                  // [_RetractionIndicator] and its semantics instead of by
+                  // [_RetractionWarning] and its semantics instead of by
                   // contrast.
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -783,13 +784,10 @@ class _MessageBubbleState extends State<MessageBubble> {
                     ],
                   ),
                 ),
-                if (hasUnconfirmedRetraction)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 6,
-                      bottom: 8,
-                    ),
-                    child: _RetractionIndicator(status: retractionStatus),
+                if (hasFailedRetraction)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 6, bottom: 8),
+                    child: _RetractionWarning(),
                   ),
               ],
             ),
@@ -946,34 +944,20 @@ class _MessageExpansionAction extends StatelessWidget {
   }
 }
 
-/// Compact status beside an own bubble whose retraction is not confirmed.
-class _RetractionIndicator extends StatelessWidget {
-  const _RetractionIndicator({required this.status});
-
-  final DmRetractionStatus status;
+/// Warning beside an own bubble whose retraction did not reach everyone.
+class _RetractionWarning extends StatelessWidget {
+  const _RetractionWarning();
 
   @override
   Widget build(BuildContext context) {
-    return switch (status) {
-      DmRetractionStatus.none => const SizedBox.shrink(),
-      // The spinner is the only visual signal that a retraction is in flight,
-      // so without a label the state is conveyed to sighted users alone.
-      DmRetractionStatus.pending => SizedBox.square(
-        dimension: 16,
-        child: DivineCircularProgressIndicator(
-          strokeWidth: 2,
-          semanticsLabel: context.l10n.dmDeletePendingLabel,
-        ),
+    return Semantics(
+      label: context.l10n.dmDeleteRefusedMessage,
+      child: const DivineIcon(
+        icon: DivineIconName.warningCircle,
+        size: 18,
+        color: VineTheme.error,
       ),
-      DmRetractionStatus.failed => Semantics(
-        label: context.l10n.dmDeleteRefusedMessage,
-        child: const DivineIcon(
-          icon: DivineIconName.warningCircle,
-          size: 18,
-          color: VineTheme.error,
-        ),
-      ),
-    };
+    );
   }
 }
 

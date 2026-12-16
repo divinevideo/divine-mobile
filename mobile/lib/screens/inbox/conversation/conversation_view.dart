@@ -2345,7 +2345,7 @@ class _MessageList extends StatelessWidget {
     }
   }
 
-  Future<void> _onUnconfirmedRetractionTap(
+  Future<void> _onFailedRetractionTap(
     BuildContext context,
     DmMessage message,
   ) async {
@@ -2354,9 +2354,7 @@ class _MessageList extends StatelessWidget {
     final retry = await VineBottomSheetPrompt.show<bool>(
       context: context,
       sticker: DivineStickerName.alert,
-      title: message.retractionStatus == DmRetractionStatus.pending
-          ? context.l10n.dmDeletePendingLabel
-          : context.l10n.dmDeleteRefusedMessage,
+      title: context.l10n.dmDeleteRefusedMessage,
       subtitle: context.l10n.dmDeleteRefusedDetails,
       primaryButtonText: context.l10n.authTryAgain,
       onPrimaryPressed: () => navigator.pop(true),
@@ -2709,13 +2707,24 @@ class _MessageList extends StatelessWidget {
       // Grouping: in a reversed list, index 0 is newest (bottom of screen).
       // "Above" = index + 1 (older), "below" = index - 1 (newer). A sticker
       // or card stands alone, so the bubbles either side of it start and end
-      // their runs there, and keep their time and tail when it arrives.
+      // their runs there, and keep their time and tail when it arrives. A
+      // message being deleted for everyone has folded away, so it is skipped.
       bool joins(DmMessage neighbour) =>
           neighbour.senderPubkey == message.senderPubkey &&
           !standsAlone(neighbour);
-      final isFirstInGroup =
-          index == messages.length - 1 || !joins(messages[index + 1]);
-      final isLastInGroup = index == 0 || !joins(messages[index - 1]);
+      DmMessage? shownNeighbor(int from, int step) {
+        for (var i = from; i >= 0 && i < messages.length; i += step) {
+          if (messages[i].retractionStatus != DmRetractionStatus.pending) {
+            return messages[i];
+          }
+        }
+        return null;
+      }
+
+      final above = shownNeighbor(index + 1, 1);
+      final below = shownNeighbor(index - 1, -1);
+      final isFirstInGroup = above == null || !joins(above);
+      final isLastInGroup = below == null || !joins(below);
 
       // Context for the in-player reply/reaction bar when this bubble's
       // shared reel is opened. Carries the reel's structured video ref so a
@@ -2783,8 +2792,8 @@ class _MessageList extends StatelessWidget {
           // straight back to failed.
           onTap:
               retractionsEnabled &&
-                  message.retractionStatus != DmRetractionStatus.none
-              ? () => _onUnconfirmedRetractionTap(context, message)
+                  message.retractionStatus == DmRetractionStatus.failed
+              ? () => _onFailedRetractionTap(context, message)
               : sendRecoveryEnabled &&
                     isSent &&
                     status == DmDeliveryStatus.failed
@@ -2946,13 +2955,18 @@ class _MessageList extends StatelessWidget {
         );
       }
       // Opens up from the bottom when it was just sent from the field.
-      return DmSendFlightTarget(
-        flightKey: DmSendFlightKeys.message(message.content),
-        canShowFirst: false,
-        child: underRenameLine(
-          BlocSelector<ConversationBloc, ConversationState, DmDeliveryStatus>(
-            selector: (state) => state.statusFor(message.id),
-            builder: (_, status) => buildBubbleWithReactions(status),
+      // Deleted for everyone, it folds away at once and comes back only if
+      // the delete does not reach everyone.
+      return RetractingMessage(
+        visible: message.retractionStatus != DmRetractionStatus.pending,
+        child: DmSendFlightTarget(
+          flightKey: DmSendFlightKeys.message(message.content),
+          canShowFirst: false,
+          child: underRenameLine(
+            BlocSelector<ConversationBloc, ConversationState, DmDeliveryStatus>(
+              selector: (state) => state.statusFor(message.id),
+              builder: (_, status) => buildBubbleWithReactions(status),
+            ),
           ),
         ),
       );
