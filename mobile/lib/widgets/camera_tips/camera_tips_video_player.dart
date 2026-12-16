@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -24,7 +25,8 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// A tap pauses and resumes it. The full-screen button opens the tutorial
 /// full screen on the same native player, so it plays on without starting
-/// over.
+/// over. The web has no full screen: there a controller has a single video
+/// element, which only one view can show.
 class CameraTipsVideoPlayer extends StatefulWidget {
   const CameraTipsVideoPlayer({
     required this.videoUrl,
@@ -317,17 +319,20 @@ class _CameraTipsVideoPlayerState extends State<CameraTipsVideoPlayer> {
               ),
             ),
             if (!_isPlaying) const CameraTipsPausedIndicator(iconSize: 28),
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: DivineIconButton(
-                icon: .cornersOut,
-                semanticLabel: l10n.cameraTipsFullscreenLabel,
-                size: .small,
-                type: .ghostOverMedia,
-                onPressed: _onOpenFullscreen,
+            // On the web each controller has one <video> element, which a
+            // second view of it would take away from the card.
+            if (!kIsWeb)
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: DivineIconButton(
+                  icon: .cornersOut,
+                  semanticLabel: l10n.cameraTipsFullscreenLabel,
+                  size: .small,
+                  type: .ghostOverMedia,
+                  onPressed: _onOpenFullscreen,
+                ),
               ),
-            ),
           ],
           // The video flies from here. Its player stays mounted underneath, so
           // it shows again on landing without fading in from the thumbnail.

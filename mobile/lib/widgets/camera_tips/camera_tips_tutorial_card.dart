@@ -72,6 +72,11 @@ class _CameraTipsTutorialCardState extends State<CameraTipsTutorialCard>
   /// The ratio the player decoded, or `null` until it reports one.
   double? _decodedAspectRatio;
 
+  /// Keeps the player, and the controller a full-screen page may be showing,
+  /// when reduced motion toggles and the height animation around it comes
+  /// or goes.
+  final GlobalKey _playerKey = GlobalKey();
+
   double get _aspectRatio {
     if (_decodedAspectRatio case final ratio?) return ratio;
     final width = widget.video.width;
@@ -165,7 +170,7 @@ class _CameraTipsTutorialCardState extends State<CameraTipsTutorialCard>
           player: widget.isOpen
               ? widget.playerBuilder?.call(context, video: video) ??
                     CameraTipsVideoPlayer(
-                      key: ValueKey(video.id),
+                      key: _playerKey,
                       videoUrl: video.videoUrl ?? '',
                       thumbnailUrl: video.thumbnailUrl,
                       showOverlays: isSettledOpen,
