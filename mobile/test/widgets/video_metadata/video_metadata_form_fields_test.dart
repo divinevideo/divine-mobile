@@ -60,6 +60,7 @@ void main() {
       bool publishingIdeasEnabled = false,
       bool videoSeriesEnabled = false,
       bool seriesPlayerEnabled = true,
+      bool sixtySecondRecording = false,
       VideoReplyContext? replyContext,
       String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
@@ -80,7 +81,9 @@ void main() {
           isFeatureEnabledProvider(
             FeatureFlag.publishingIdeas,
           ).overrideWithValue(publishingIdeasEnabled),
-          clipManagerProvider.overrideWith(_IdeasClipManager.new),
+          clipManagerProvider.overrideWith(
+            () => _IdeasClipManager(sixtySeconds: sixtySecondRecording),
+          ),
           isFeatureEnabledProvider(
             FeatureFlag.videoSeries,
           ).overrideWithValue(videoSeriesEnabled),
@@ -372,6 +375,35 @@ void main() {
 
         expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
         expect(gapBetweenExpirationAndCollaborators(tester), equals(16));
+      });
+
+      testWidgets('hides for a 60s recording, which keeps its series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, sixtySecondRecording: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
+      });
+
+      testWidgets('shows a post time a 60s draft already holds, so it can be '
+          'cleared', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            sixtySecondRecording: true,
+            state: VideoEditorProviderState(
+              scheduledAt: DateTime.utc(2030, 1, 1, 9),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
       });
     });
 
@@ -1246,8 +1278,17 @@ class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
 }
 
 class _IdeasClipManager extends ClipManagerNotifier {
+  _IdeasClipManager({this.sixtySeconds = false});
+
+  /// Whether the clips are a 60s recording, posted as a series.
+  final bool sixtySeconds;
+
   @override
-  ClipManagerState build() => ClipManagerState();
+  ClipManagerState build() => sixtySeconds
+      ? ClipManagerState(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        )
+      : ClipManagerState();
 }
 
 /// The account's lists, loaded without a list service: no series to offer.
