@@ -919,6 +919,13 @@ void main() {
       expect(semantics.flagsCollection.isButton, isTrue);
       expect(semantics.flagsCollection.isEnabled, Tristate.isTrue);
       expect(semantics.flagsCollection.isSelected, Tristate.isTrue);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel(l10n.crosspostingModeOff))
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
+      );
     });
 
     testWidgets('narrow viewport and enlarged text do not overflow', (
