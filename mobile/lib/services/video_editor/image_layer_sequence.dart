@@ -1,7 +1,12 @@
 // ABOUTME: Folds the image layers one editor layer exports as, one per image
 // ABOUTME: shown after the other, into one layer that plays them in sequence,
-// ABOUTME: and loops the frames of a text effect that plays (#11945).
+// ABOUTME: and loops the frames of a text effect that plays (#11945) or of an
+// ABOUTME: animated sticker.
 
+import 'dart:typed_data';
+
+import 'package:openvine/services/video_editor/sticker_frames.dart'
+    show StickerLoopExportedLayer;
 import 'package:pro_image_editor/pro_image_editor.dart' show ExportedLayer;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show EditorLayerImage, ImageLayer, ImageLayerFrame;
@@ -9,10 +14,14 @@ import 'package:pro_video_editor/pro_video_editor.dart'
 /// The image layers [item] exports as, from [parts], one for each of its
 /// `ExportedLayer.frames`: one looping sequence of its
 /// [ExportedLayer.effectFrames] when its text effect plays (an animated
-/// look such as the glitch or the wave, see `TextLayer.playsEffect`), one
-/// sequence of [parts] when it shows several images one after the other, see
-/// [imageLayerSequence], or [parts] as they are.
+/// look such as the glitch or the wave, see `TextLayer.playsEffect`), the
+/// loop of an animated sticker, one sequence of [parts] when it shows several
+/// images one after the other, see [imageLayerSequence], or [parts] as they
+/// are.
 List<ImageLayer> foldImageLayers(ExportedLayer item, List<ImageLayer> parts) {
+  if (item is StickerLoopExportedLayer) {
+    return [_loopImageLayer(item.loop, parts.first)];
+  }
   if (item.effectFrames.isNotEmpty) {
     return [effectLoopImageLayer(item, parts.first)];
   }
@@ -22,13 +31,22 @@ List<ImageLayer> foldImageLayers(ExportedLayer item, List<ImageLayer> parts) {
 /// The frames of [item]'s text effect as one layer that loops them from its
 /// start, as the editor plays them, for as long as it shows. Where and how
 /// they are drawn comes from [still], the layer its still image exports as.
-ImageLayer effectLoopImageLayer(ExportedLayer item, ImageLayer still) {
+ImageLayer effectLoopImageLayer(ExportedLayer item, ImageLayer still) =>
+    _loopImageLayer([
+      for (final bytes in item.effectFrames)
+        (bytes: bytes, duration: item.effectFrameDuration),
+    ], still);
+
+ImageLayer _loopImageLayer(
+  List<({Uint8List bytes, Duration duration})> loop,
+  ImageLayer still,
+) {
   return ImageLayer.sequence(
     frames: [
-      for (final bytes in item.effectFrames)
+      for (final (:bytes, :duration) in loop)
         ImageLayerFrame(
           image: EditorLayerImage.memory(bytes),
-          duration: item.effectFrameDuration,
+          duration: duration,
         ),
     ],
     startTime: still.startTime,

@@ -59,6 +59,14 @@ class AppConfig {
   /// Instagram Stories is offered only in builds that set one.
   static const String metaAppId = String.fromEnvironment('META_APP_ID');
 
+  /// The folder the animated stickers are downloaded from, set per build with
+  /// `ANIMATED_STICKERS_URL`.
+  ///
+  /// The sticker picker offers its Animated mode only in builds that set one.
+  static const String animatedStickersUrl = String.fromEnvironment(
+    'ANIMATED_STICKERS_URL',
+  );
+
   // App configuration
   static const String appName = 'Divine';
 }

@@ -12967,6 +12967,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Orisinal';
 
   @override
+  String get videoEditorStickersStill => 'Diam';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animasi';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'Stiker diam atau animasi';
+
+  @override
   String get videoEditorStickerSearchHint => 'Cari stiker...';
 
   @override

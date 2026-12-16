@@ -13214,6 +13214,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originale';
 
   @override
+  String get videoEditorStickersStill => 'Statisch';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animiert';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Statische oder animierte Sticker';
+
+  @override
   String get videoEditorStickerSearchHint => 'Sticker suchen...';
 
   @override

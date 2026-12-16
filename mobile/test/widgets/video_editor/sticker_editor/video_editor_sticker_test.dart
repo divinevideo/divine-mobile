@@ -6,10 +6,13 @@ import 'package:flutter/rendering.dart' show RenderImage;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
+
+import '../../../helpers/animated_sticker_fixture.dart';
 
 void main() {
   group(VideoEditorSticker, () {
@@ -193,5 +196,89 @@ void main() {
         expect(find.byType(LayoutBuilder), findsNothing);
       },
     );
+
+    group('animated stickers', () {
+      tearDown(stopServingAnimatedStickers);
+
+      Matcher animationAt(String url) => isA<MediaCacheImageProvider>().having(
+        (image) => image.url,
+        'url',
+        url,
+      );
+
+      Iterable<ImageProvider> shownImages(WidgetTester tester) => tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image);
+
+      testWidgets('shows the light version, then the still image, until the '
+          'full-size one is loaded', (tester) async {
+        serveAnimatedStickers();
+        await tester.pumpWidget(
+          buildTestWidget(
+            sticker: animatedTestSticker,
+            enableLimitCacheSize: false,
+          ),
+        );
+
+        expect(shownImages(tester), [
+          animationAt(animatedTestStickerUrl),
+          animationAt(animatedTestStickerPreviewUrl),
+          const AssetImage('assets/divine_stickers/heart.webp'),
+        ]);
+      });
+
+      testWidgets('never downloads the full-size one for the picker', (
+        tester,
+      ) async {
+        serveAnimatedStickers();
+        await tester.pumpWidget(buildTestWidget(sticker: animatedTestSticker));
+
+        expect(shownImages(tester), [
+          animationAt(animatedTestStickerPreviewUrl),
+          isA<ResizeImage>(),
+        ]);
+      });
+
+      testWidgets("keeps the animation's proportions while it loads", (
+        tester,
+      ) async {
+        serveAnimatedStickers();
+        await tester.pumpWidget(
+          Center(
+            child: FittedBox(
+              child: Localizations(
+                locale: const Locale('en'),
+                delegates: const [DefaultWidgetsLocalizations.delegate],
+                child: const VideoEditorSticker(
+                  sticker: animatedTestSticker,
+                  enableLimitCacheSize: false,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Otherwise a layer on the canvas would change size once it loads.
+        expect(
+          tester.getSize(find.byType(VideoEditorSticker)),
+          const Size(512, 256),
+        );
+      });
+
+      testWidgets('shows only the still image in a build that does not know '
+          'where to download the moving one', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            sticker: animatedTestSticker,
+            enableLimitCacheSize: false,
+          ),
+        );
+
+        expect(
+          tester.widget<Image>(find.byType(Image)).image,
+          const AssetImage('assets/divine_stickers/heart.webp'),
+        );
+      });
+    });
   });
 }

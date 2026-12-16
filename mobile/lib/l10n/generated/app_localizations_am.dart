@@ -12778,6 +12778,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine ኦሪጅናል';
 
   @override
+  String get videoEditorStickersStill => 'የማይንቀሳቀሱ';
+
+  @override
+  String get videoEditorStickersAnimated => 'የሚንቀሳቀሱ';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'የማይንቀሳቀሱ ወይም የሚንቀሳቀሱ ተለጣፊዎች';
+
+  @override
   String get videoEditorStickerSearchHint => 'ተለጣፊዎችን ፈልግ...';
 
   @override

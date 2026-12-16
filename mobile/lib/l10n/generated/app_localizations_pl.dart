@@ -13304,6 +13304,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Oryginały';
 
   @override
+  String get videoEditorStickersStill => 'Statyczne';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animowane';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Naklejki statyczne lub animowane';
+
+  @override
   String get videoEditorStickerSearchHint => 'Szukaj naklejek...';
 
   @override

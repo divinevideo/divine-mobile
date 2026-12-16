@@ -13175,6 +13175,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Оригинали';
 
   @override
+  String get videoEditorStickersStill => 'Статични';
+
+  @override
+  String get videoEditorStickersAnimated => 'Анимирани';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Статични или анимирани стикери';
+
+  @override
   String get videoEditorStickerSearchHint => 'Търсене на стикери...';
 
   @override

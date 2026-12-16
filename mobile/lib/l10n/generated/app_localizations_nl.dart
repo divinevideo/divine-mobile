@@ -13122,6 +13122,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originelen';
 
   @override
+  String get videoEditorStickersStill => 'Statisch';
+
+  @override
+  String get videoEditorStickersAnimated => 'Geanimeerd';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Statische of geanimeerde stickers';
+
+  @override
   String get videoEditorStickerSearchHint => 'Stickers zoeken...';
 
   @override

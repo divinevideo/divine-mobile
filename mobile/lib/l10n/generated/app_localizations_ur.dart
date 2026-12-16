@@ -13064,6 +13064,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine اوریجنلز';
 
   @override
+  String get videoEditorStickersStill => 'ساکن';
+
+  @override
+  String get videoEditorStickersAnimated => 'متحرک';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'ساکن یا متحرک اسٹیکرز';
+
+  @override
   String get videoEditorStickerSearchHint => 'اسٹیکرز تلاش کریں...';
 
   @override

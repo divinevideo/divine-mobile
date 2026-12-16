@@ -27,6 +27,7 @@ import 'package:openvine/services/seed_media_cleanup_service.dart';
 import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/startup/timed_startup_task.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/library_audio_migration.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
@@ -219,13 +220,16 @@ Future<void> initializeVideoCacheManifest({
     task: () async {
       try {
         await initializeMediaCache();
-        // Reclaim leaked files, trim both caches under their budgets, then
-        // size them to the disk — detached so it never blocks startup.
+        // Reclaim leaked files, trim the caches under their budgets, then
+        // size the video and image ones to the disk — detached so it never
+        // blocks startup.
         runDetached(
           sweepThenBudgetMediaCaches(
             sweeps: [
               openVineMediaCache.enforceCacheLimits,
               openVineImageCache.enforceCacheLimits,
+              if (offersAnimatedStickers)
+                openVineStickerCache.enforceCacheLimits,
             ],
             refreshBudget: refreshMediaCacheBudget,
           ),

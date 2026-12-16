@@ -69,6 +69,18 @@ void main() {
         expect(find.text(l10n.videoMetadataGenerationFailed), findsNothing);
       });
 
+      testWidgets('the connection copy when an animated sticker could not be '
+          'fetched', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            renderFailed: true,
+            reason: VideoRenderFailureReason.stickerUnavailable,
+          ),
+        );
+
+        expect(find.text(l10n.publishErrorServerUnreachable), findsOneWidget);
+      });
+
       testWidgets('what to change when the device ran out of decoders', (
         tester,
       ) async {

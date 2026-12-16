@@ -13313,6 +13313,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originale';
 
   @override
+  String get videoEditorStickersStill => 'Statice';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animate';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Stickere statice sau animate';
+
+  @override
   String get videoEditorStickerSearchHint => 'Caută stickere...';
 
   @override

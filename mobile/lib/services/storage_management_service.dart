@@ -75,7 +75,7 @@ class CacheUsage extends Equatable {
   /// apart from what an older iOS build left behind.
   final CacheUsageCategory player;
 
-  /// Image and thumbnail cache.
+  /// Image and thumbnail cache, together with the animated sticker cache.
   final CacheUsageCategory images;
 
   /// Persisted transition previews: the seam renders, whose budget
@@ -228,11 +228,11 @@ bool _isCameraRecording(String fileName) =>
 /// documents directory, and audits the clip library for broken entries.
 ///
 /// What [clearCaches] clears: the feed video download cache, the native
-/// player's disk cache, the image/thumbnail cache, leftover temp render files
-/// and scratch directories, and the regenerable transition previews. What it
-/// never touches: the user's clip-library files (recorded/imported videos),
-/// drafts, sounds, keys, or preferences — those live outside the cleared
-/// directories.
+/// player's disk cache, the image/thumbnail and sticker caches, leftover temp
+/// render files and scratch directories, and the regenerable transition
+/// previews. What it never touches: the user's clip-library files
+/// (recorded/imported videos), drafts, sounds, keys, or preferences — those
+/// live outside the cleared directories.
 ///
 /// What [removeOrphanedFiles] removes: media files directly under the
 /// documents root that no clip row, draft row, or pending upload references —
@@ -248,8 +248,8 @@ bool _isCameraRecording(String fileName) =>
 class StorageManagementService {
   /// Creates a service.
   ///
-  /// [videoCache] and [imageCache] are the app's download caches;
-  /// [clipLibrary] is scoped to the current account. [clipsDao] and
+  /// [videoCache], [imageCache] and [stickerCache] are the app's download
+  /// caches; [clipLibrary] is scoped to the current account. [clipsDao] and
   /// [draftsDao] are deliberately unscoped: the orphan sweep judges a file
   /// against *every* row, so media belonging to a signed-out account is never
   /// mistaken for junk. The directory providers are injectable for tests and
@@ -262,6 +262,7 @@ class StorageManagementService {
   StorageManagementService({
     required MediaCacheManager videoCache,
     required MediaCacheManager imageCache,
+    required MediaCacheManager stickerCache,
     required ClipLibraryService clipLibrary,
     required ClipsDao clipsDao,
     required DraftsDao draftsDao,
@@ -279,6 +280,7 @@ class StorageManagementService {
     Set<String> Function()? protectedPaths,
   }) : _videoCache = videoCache,
        _imageCache = imageCache,
+       _stickerCache = stickerCache,
        _clipLibrary = clipLibrary,
        _clipsDao = clipsDao,
        _draftsDao = draftsDao,
@@ -300,6 +302,7 @@ class StorageManagementService {
 
   final MediaCacheManager _videoCache;
   final MediaCacheManager _imageCache;
+  final MediaCacheManager _stickerCache;
   final ClipLibraryService _clipLibrary;
   final ClipsDao _clipsDao;
   final DraftsDao _draftsDao;
@@ -328,7 +331,13 @@ class StorageManagementService {
   static const Duration orphanGraceAge = TempRenderJanitor.staleRenderAge;
 
   static const String _logName = 'StorageManagementService';
-  static const String _imageCacheDir = 'openvine_image_cache';
+
+  /// Temporary subdirectories Settings → Storage counts and clears as images.
+  static const Set<String> _imageCacheDirs = {
+    'openvine_image_cache',
+    kStickerCacheDirectoryName,
+  };
+
   static const String _seamDir = 'transition_seams';
 
   /// Boundary frames the transition picker extracts beside the seams; keyed
@@ -387,6 +396,13 @@ class StorageManagementService {
         Directory(p.join(temp.path, dir)),
       )).bytes;
     }
+    var imageBytes = 0;
+    for (final dir in _imageCacheDirs) {
+      imageBytes += (await _dirSize(
+        Directory(p.join(temp.path, dir)),
+      )).bytes;
+    }
+    final imageLimitBytes = _imageCache.maxCacheSizeBytes;
     return CacheUsage(
       video: CacheUsageCategory(
         usedBytes: (await _dirSize(
@@ -401,10 +417,10 @@ class StorageManagementService {
         limitBytes: _playerCacheLimitBytes,
       ),
       images: CacheUsageCategory(
-        usedBytes: (await _dirSize(
-          Directory(p.join(temp.path, _imageCacheDir)),
-        )).bytes,
-        limitBytes: _imageCache.maxCacheSizeBytes,
+        usedBytes: imageBytes,
+        limitBytes: imageLimitBytes == null
+            ? null
+            : imageLimitBytes + kStickerCacheMaxSizeBytes,
       ),
       transitionSeams: CacheUsageCategory(
         usedBytes: transitionBytes,
@@ -419,6 +435,7 @@ class StorageManagementService {
   Future<void> clearCaches() async {
     await _guard(_videoCache.clearCache);
     await _guard(_imageCache.clearCache);
+    await _guard(_stickerCache.clearCache);
     final temp = await _temporaryDirectoryProvider();
     // clearCache() only removes DB-tracked entries; orphaned/leaked files in
     // the cache directories survive (the leak from #5986). Delete the
@@ -433,7 +450,9 @@ class StorageManagementService {
         keep: (entity) => entity is File && p.extension(entity.path) == '.uid',
       );
     }
-    await _deleteDirContents(Directory(p.join(temp.path, _imageCacheDir)));
+    for (final dir in _imageCacheDirs) {
+      await _deleteDirContents(Directory(p.join(temp.path, dir)));
+    }
     final protectedPaths = _normalizedProtectedPaths();
     await _forEachTempRender(
       temp,

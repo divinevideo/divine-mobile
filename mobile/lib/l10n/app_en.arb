@@ -11054,6 +11054,18 @@
   "videoEditorHideTimelineSemanticLabel": "Hide timeline",
   "videoEditorFeedPreviewContent": "Avoid placing content behind these areas.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
+  "videoEditorStickersStill": "Still",
+  "@videoEditorStickersStill": {
+    "description": "Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated."
+  },
+  "videoEditorStickersAnimated": "Animated",
+  "@videoEditorStickersAnimated": {
+    "description": "Beside the Divine Originals heading of the sticker picker, the option that shows the moving versions of the stickers. Paired with videoEditorStickersStill."
+  },
+  "videoEditorStickersModeSemanticLabel": "Still or animated stickers",
+  "@videoEditorStickersModeSemanticLabel": {
+    "description": "What screen readers announce for the Still/Animated choice in the sticker picker as a whole."
+  },
   "videoEditorStickerSearchHint": "Search stickers...",
   "videoEditorInfoStickersTitle": "Info",
   "@videoEditorInfoStickersTitle": {

@@ -12476,6 +12476,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine オリジナル';
 
   @override
+  String get videoEditorStickersStill => '静止';
+
+  @override
+  String get videoEditorStickersAnimated => 'アニメ';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => '静止またはアニメーションのステッカー';
+
+  @override
   String get videoEditorStickerSearchHint => 'ステッカーを検索...';
 
   @override

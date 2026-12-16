@@ -12343,6 +12343,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine 原创';
 
   @override
+  String get videoEditorStickersStill => '静态';
+
+  @override
+  String get videoEditorStickersAnimated => '动态';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => '静态或动态贴纸';
+
+  @override
   String get videoEditorStickerSearchHint => '搜索贴纸...';
 
   @override

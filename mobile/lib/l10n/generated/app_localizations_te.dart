@@ -13367,6 +13367,16 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine ఒరిజినల్‌లు';
 
   @override
+  String get videoEditorStickersStill => 'స్థిరం';
+
+  @override
+  String get videoEditorStickersAnimated => 'యానిమేటెడ్';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'స్థిర లేదా యానిమేటెడ్ స్టిక్కర్లు';
+
+  @override
   String get videoEditorStickerSearchHint => 'స్టిక్కర్‌లను శోధించండి...';
 
   @override

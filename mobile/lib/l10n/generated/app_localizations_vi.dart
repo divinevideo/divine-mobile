@@ -13012,6 +13012,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
 
   @override
+  String get videoEditorStickersStill => 'Tĩnh';
+
+  @override
+  String get videoEditorStickersAnimated => 'Động';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'Nhãn dán tĩnh hoặc động';
+
+  @override
   String get videoEditorStickerSearchHint => 'Tìm nhãn dán...';
 
   @override

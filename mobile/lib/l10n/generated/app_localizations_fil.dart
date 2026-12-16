@@ -13159,6 +13159,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
 
   @override
+  String get videoEditorStickersStill => 'Hindi gumagalaw';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animated';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Mga sticker na hindi gumagalaw o animated';
+
+  @override
   String get videoEditorStickerSearchHint => 'Maghanap ng mga sticker...';
 
   @override

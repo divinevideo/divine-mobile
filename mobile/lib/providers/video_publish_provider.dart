@@ -694,10 +694,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           // error state, so the `.preparing` scrim would just vanish (#6058).
           // A draft whose stop-motion assembly failed has its own copy, a
           // device out of storage gets the same message an upload would
-          // (#7125), a sound that could not be fetched gets the
-          // server-unreachable one, and more detached clips than the device
-          // can decode send the user to the editor to put some back: there is
-          // no timeline here (#10141).
+          // (#7125), a sound or an animated sticker that could not be fetched
+          // gets the server-unreachable one, and more detached clips than the
+          // device can decode send the user to the editor to put some back:
+          // there is no timeline here (#10141).
           final l10n = currentAppL10n(sharedPreferences);
           final (message, analyticsReason) = switch (error.reason) {
             VideoRenderFailureReason.stopMotionAssembly => (
@@ -712,6 +712,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             VideoRenderFailureReason.audioUnavailable => (
               l10n.publishErrorMessage(PublishErrorKind.serverUnreachable),
               'render_audio_unavailable',
+            ),
+            VideoRenderFailureReason.stickerUnavailable => (
+              l10n.publishErrorMessage(PublishErrorKind.serverUnreachable),
+              'render_sticker_unavailable',
             ),
             VideoRenderFailureReason.tooManyDetachedClips => (
               l10n.publishErrorDraftTooManyDetachedClips,

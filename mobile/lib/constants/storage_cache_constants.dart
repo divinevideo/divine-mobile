@@ -17,6 +17,13 @@ const String kCacheLimitPrefKey = 'video_cache_max_bytes';
 /// Directory containing downloaded feed videos in the platform temp root.
 const String kVideoCacheDirectoryName = 'openvine_video_cache';
 
+/// Temporary-directory subfolder of the animated sticker cache.
+const String kStickerCacheDirectoryName = 'openvine_sticker_cache';
+
+/// Byte budget of the animated sticker cache: room for every sticker, light
+/// and full-size (110 MB).
+const int kStickerCacheMaxSizeBytes = 128 * 1024 * 1024;
+
 /// Rough average size of one cached short video, used to translate a byte
 /// budget into an approximate video count in the UI.
 const int kApproxVideoBytes = 4 * 1024 * 1024;

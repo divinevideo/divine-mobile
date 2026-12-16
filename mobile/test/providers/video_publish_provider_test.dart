@@ -1418,6 +1418,36 @@ void main() {
         );
       });
 
+      testWidgets('tells the user the server is out of reach when an animated '
+          'sticker could not be fetched', (tester) async {
+        final container = await pumpHarness(tester);
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              parameters,
+              taskId,
+            }) async => throw const VideoRenderFailedException(
+              VideoRenderFailureReason.stickerUnavailable,
+            );
+
+        final context = tester.element(find.byType(SizedBox));
+        await container
+            .read(videoPublishProvider.notifier)
+            .publishVideo(context, draft());
+        await tester.pump();
+
+        expect(
+          find.widgetWithText(
+            SnackBar,
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).publishErrorMessage(PublishErrorKind.serverUnreachable),
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('tells the user to put detached clips back when the device '
           'ran out of decoders (#10141)', (tester) async {
         final container = await pumpHarness(tester);

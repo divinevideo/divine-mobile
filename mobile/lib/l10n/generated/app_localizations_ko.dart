@@ -12496,6 +12496,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine 오리지널';
 
   @override
+  String get videoEditorStickersStill => '정지';
+
+  @override
+  String get videoEditorStickersAnimated => '움직임';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => '정지 또는 움직이는 스티커';
+
+  @override
   String get videoEditorStickerSearchHint => '스티커 검색...';
 
   @override

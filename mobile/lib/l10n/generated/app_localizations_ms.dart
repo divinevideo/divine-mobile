@@ -13069,6 +13069,16 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
 
   @override
+  String get videoEditorStickersStill => 'Statik';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animasi';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Pelekat statik atau animasi';
+
+  @override
   String get videoEditorStickerSearchHint => 'Cari pelekat...';
 
   @override

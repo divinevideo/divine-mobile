@@ -338,5 +338,75 @@ void main() {
         expect(event1.props, ['test']);
       });
     });
+
+    group('VideoEditorStickerModeChanged', () {
+      const animation = StickerAnimation(width: 512, height: 256);
+
+      setUp(() {
+        // As the repository builds them: plain StickerData, which never equals
+        // one made by its asset and network constructors.
+        testStickers = [for (final s in testStickers) s.copyWith()];
+        when(() => repository.loadStickers(any())).thenAnswer(
+          (_) async => [
+            testStickers[0].copyWith(animation: animation),
+            testStickers[1],
+            testStickers[2],
+          ],
+        );
+      });
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'starts with every sticker holding still',
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoEditorStickerLoad('en')),
+        skip: 1,
+        expect: () => [
+          isA<VideoEditorStickerLoaded>()
+              .having((s) => s.mode, 'mode', VideoEditorStickerMode.still)
+              .having((s) => s.offersAnimated, 'offersAnimated', isTrue)
+              .having((s) => s.stickers, 'stickers', testStickers),
+        ],
+      );
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'shows the moving stickers alone, and all of them still again',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoEditorStickerLoad('en'))
+          ..add(const VideoEditorStickerModeChanged(.animated))
+          ..add(const VideoEditorStickerModeChanged(.still)),
+        skip: 2,
+        expect: () => [
+          isA<VideoEditorStickerLoaded>()
+              .having((s) => s.mode, 'mode', VideoEditorStickerMode.animated)
+              .having((s) => s.stickers, 'stickers', [
+                testStickers[0].copyWith(animation: animation),
+              ]),
+          isA<VideoEditorStickerLoaded>()
+              .having((s) => s.mode, 'mode', VideoEditorStickerMode.still)
+              .having((s) => s.stickers, 'stickers', testStickers),
+        ],
+      );
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'keeps the mode when the search changes, and the search when the mode '
+        'does',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoEditorStickerLoad('en'))
+          ..add(const VideoEditorStickerModeChanged(.animated))
+          ..add(const VideoEditorStickerSearch('sad'))
+          ..add(const VideoEditorStickerModeChanged(.still)),
+        skip: 3,
+        expect: () => [
+          isA<VideoEditorStickerLoaded>()
+              .having((s) => s.mode, 'mode', VideoEditorStickerMode.animated)
+              .having((s) => s.stickers, 'stickers', isEmpty),
+          isA<VideoEditorStickerLoaded>()
+              .having((s) => s.searchQuery, 'searchQuery', 'sad')
+              .having((s) => s.stickers, 'stickers', [testStickers[1]]),
+        ],
+      );
+    });
   });
 }

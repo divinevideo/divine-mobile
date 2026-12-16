@@ -1,11 +1,13 @@
-// ABOUTME: Sticker display widget for bundled raster stickers, the legacy SVG
-// ABOUTME: stickers older drafts still name, and cached network images.
+// ABOUTME: Sticker display widget for bundled raster stickers, their animated
+// ABOUTME: versions, the legacy SVG stickers older drafts still name, and
+// ABOUTME: cached network images.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show StickerData;
+import 'package:models/models.dart' show StickerAnimation, StickerData;
 import 'package:openvine/models/video_editor/sticker_group.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_group.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -83,7 +85,9 @@ Future<void> precacheStickerPickerImage(
 /// A sticker widget that displays an image from either an asset or URL.
 ///
 /// Asset stickers are raster images, apart from the legacy SVGs described at
-/// [isLegacySvgStickerAsset]. Network stickers are cached raster images.
+/// [isLegacySvgStickerAsset]. One with a [StickerData.animation] moves, and
+/// shows its still image until the moving one is loaded. Network stickers are
+/// cached raster images.
 class VideoEditorSticker extends StatelessWidget {
   const VideoEditorSticker({
     required this.sticker,
@@ -117,7 +121,13 @@ class VideoEditorSticker extends StatelessWidget {
         behavior: .translucent,
         onTap: onTap,
         child: Center(
-          child: sticker.networkUrl == null
+          child: sticker.animation != null && sticker.assetPath != null
+              ? _AnimatedImage(
+                  sticker: sticker,
+                  animation: sticker.animation!,
+                  enableLimitCacheSize: enableLimitCacheSize,
+                )
+              : sticker.networkUrl == null
               ? _AssetImage(
                   assetPath: sticker.assetPath!,
                   enableLimitCacheSize: enableLimitCacheSize,
@@ -146,6 +156,80 @@ class VideoEditorSticker extends StatelessWidget {
               : _NetworkImage(sticker: sticker),
         ),
       ),
+    );
+  }
+}
+
+/// Renders the moving version of a bundled sticker, or the still one while it
+/// loads and when it cannot be loaded.
+///
+/// With [enableLimitCacheSize] it is the light version. Without, the light one
+/// the picker already loaded keeps moving until the full-size one is here.
+///
+/// Holds on its first frame when the system asks for reduced motion, as every
+/// [Image] does.
+class _AnimatedImage extends StatelessWidget {
+  const _AnimatedImage({
+    required this.sticker,
+    required this.animation,
+    required this.enableLimitCacheSize,
+  });
+
+  final StickerData sticker;
+  final StickerAnimation animation;
+  final bool enableLimitCacheSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = _AssetImage(
+      assetPath: sticker.assetPath!,
+      enableLimitCacheSize: enableLimitCacheSize,
+    );
+    final preview = _LoadingImage(
+      image: animatedStickerPreviewImage(sticker),
+      placeholder: still,
+    );
+
+    // Laid out at the animation's size from the start: it can be wider or
+    // taller than the still image, and a layer must not change size on the
+    // canvas once it loads.
+    return RepaintBoundary(
+      child: FittedBox(
+        child: SizedBox(
+          width: animation.width.toDouble(),
+          height: animation.height.toDouble(),
+          child: enableLimitCacheSize
+              ? preview
+              : _LoadingImage(
+                  image: animatedStickerImage(sticker),
+                  placeholder: preview,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Renders [image], or [placeholder] without one, while it loads and when it
+/// cannot be loaded.
+class _LoadingImage extends StatelessWidget {
+  const _LoadingImage({required this.image, required this.placeholder});
+
+  final ImageProvider? image;
+  final Widget placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = this.image;
+    if (image == null) return placeholder;
+
+    return Image(
+      image: image,
+      fit: BoxFit.contain,
+      // The surrounding Semantics already names the sticker.
+      excludeFromSemantics: true,
+      frameBuilder: (_, child, frame, _) => frame == null ? placeholder : child,
+      errorBuilder: (_, _, _) => placeholder,
     );
   }
 }

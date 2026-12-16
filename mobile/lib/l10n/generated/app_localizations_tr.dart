@@ -12975,6 +12975,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Orijinaller';
 
   @override
+  String get videoEditorStickersStill => 'Sabit';
+
+  @override
+  String get videoEditorStickersAnimated => 'Hareketli';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Sabit veya hareketli çıkartmalar';
+
+  @override
   String get videoEditorStickerSearchHint => 'Çıkartma ara...';
 
   @override

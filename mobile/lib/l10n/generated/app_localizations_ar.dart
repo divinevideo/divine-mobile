@@ -13071,6 +13071,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine الأصلية';
 
   @override
+  String get videoEditorStickersStill => 'ثابتة';
+
+  @override
+  String get videoEditorStickersAnimated => 'متحركة';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'ملصقات ثابتة أو متحركة';
+
+  @override
   String get videoEditorStickerSearchHint => 'البحث في الملصقات...';
 
   @override

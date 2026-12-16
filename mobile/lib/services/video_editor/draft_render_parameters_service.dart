@@ -564,6 +564,9 @@ class DraftRenderParametersService {
   /// mounted widget resolve on its first build, which also skips the fade
   /// (`AnimatedOpacity` does not animate into its initial value).
   ///
+  /// An animated sticker needs only its still image here: the export swaps
+  /// the capture for the frames of its loop, see `withStickerFrames`.
+  ///
   /// Failures are logged and swallowed: one unreachable sticker should cost
   /// that sticker, not the whole publish.
   Future<void> _precacheStickers(List<StickerData> stickers) async {

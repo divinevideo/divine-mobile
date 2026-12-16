@@ -1,5 +1,6 @@
 // ABOUTME: Renders the frames a sticker that moves with the video exports as
-// ABOUTME: (a REC timer, an animated sound credit): one image per video frame.
+// ABOUTME: (a REC timer, an animated sound credit): one image per video frame,
+// ABOUTME: or the frames of one loop for an animated sticker.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -8,9 +9,14 @@ import 'dart:ui' show Size;
 
 import 'package:clock/clock.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:models/models.dart' show StickerData;
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/sticker_group.dart'
+    show isAnimatedStickerMeta;
 import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/rec_timer_paint.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -120,10 +126,15 @@ class _StickerPaint {
   final void Function(ui.Canvas canvas, Size size, Duration shown) paint;
 }
 
-/// [layers] with every moving sticker among them swapped for a
-/// [StickerFramesExportedLayer] that brings the frames it exports as; see
-/// [stickerLayerFrames]. A sticker without an end moves until
+/// [layers] with every moving sticker among them swapped for one that brings
+/// the images it exports as: a [StickerFramesExportedLayer], see
+/// [stickerLayerFrames], or for an animated sticker a
+/// [StickerLoopExportedLayer]. A sticker without an end moves until
 /// [timelineMap]'s editor timeline ends.
+///
+/// Throws a [VideoRenderFailedException] for
+/// [VideoRenderFailureReason.stickerUnavailable] when an animated sticker
+/// cannot be loaded.
 Future<List<ExportedLayer>> withStickerFrames(
   List<ExportedLayer> layers,
   TransitionTimelineMap timelineMap, [
@@ -134,9 +145,133 @@ Future<List<ExportedLayer>> withStickerFrames(
     for (final item in layers)
       if (frames[item.layer.id] case final stickerFrames?)
         StickerFramesExportedLayer(item, stickerFrames)
+      else if (_animatedStickerUrlOf(item.layer) case final url?)
+        await _animatedStickerLoop(item, url)
       else
         item,
   ];
+}
+
+/// The address of the animated sticker [layer] shows, or `null` for any other
+/// layer, and where the canvas shows the sticker's still image too because
+/// this build cannot load the moving one.
+String? _animatedStickerUrlOf(Layer layer) {
+  final meta = layer is WidgetLayer
+      ? layer.exportConfigs.meta ?? layer.meta
+      : null;
+  if (meta == null || !isAnimatedStickerMeta(meta)) return null;
+  return animatedStickerUrl(StickerData.fromJson(meta));
+}
+
+/// [item] with the frames of the animated sticker at [url], each finished the
+/// way the capture finished its still.
+Future<StickerLoopExportedLayer> _animatedStickerLoop(
+  ExportedLayer item,
+  String url,
+) async {
+  final stopwatch = clock.stopwatch()..start();
+  final frames = await _animatedStickerFrames(url);
+  final loop = <({Uint8List bytes, Duration duration})>[];
+  try {
+    final box = await _loopFrameBox(item, frames.first.image, frames.length);
+    for (final ui.FrameInfo(:image, :duration) in frames) {
+      loop.add((
+        bytes: await _paintFrame(
+          item.layer,
+          _StickerPaint(
+            aspectRatio: image.width / image.height,
+            paint: (canvas, size, _) => canvas.drawImageRect(
+              image,
+              ui.Offset.zero &
+                  Size(image.width.toDouble(), image.height.toDouble()),
+              ui.Offset.zero & size,
+              ui.Paint()..filterQuality = ui.FilterQuality.medium,
+            ),
+          ),
+          box,
+          Duration.zero,
+        ),
+        duration: duration,
+      ));
+    }
+  } finally {
+    for (final frame in frames) {
+      frame.image.dispose();
+    }
+  }
+  Log.debug(
+    'Painted the ${loop.length} frames of an animated sticker of '
+    '${item.logicalSize} logical px for layer ${item.layer.id} in '
+    '${stopwatch.elapsedMilliseconds} ms',
+    name: 'StickerFrames',
+    category: LogCategory.video,
+  );
+  return StickerLoopExportedLayer(item, loop);
+}
+
+/// The frames of the animated sticker at [url].
+///
+/// Throws a [VideoRenderFailedException] for
+/// [VideoRenderFailureReason.stickerUnavailable] when they cannot be loaded.
+Future<List<ui.FrameInfo>> _animatedStickerFrames(String url) async {
+  try {
+    return await loadAnimatedStickerFrames(url);
+  } catch (error, stackTrace) {
+    Log.error(
+      'Failed to load an animated sticker for render — the export stops '
+      'rather than shipping it standing still',
+      name: 'StickerFrames',
+      category: LogCategory.video,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    throw VideoRenderFailedException(
+      VideoRenderFailureReason.stickerUnavailable,
+      cause: error,
+    );
+  }
+}
+
+/// The pixels each of [frameCount] frames like [artwork] is painted at: as
+/// captured, but not past the artwork's own size, which only costs the
+/// renderer memory, unless a mask has to keep its edge sharp, and within
+/// [stickerFramePixelBudget] for all of them.
+Future<Size> _loopFrameBox(
+  ExportedLayer item,
+  ui.Image artwork,
+  int frameCount,
+) async {
+  final captured =
+      _unturnedSize(
+        item.logicalSize,
+        item.layer.rotation,
+        artwork.width / artwork.height,
+      ) *
+      await _capturedPixelRatio(item);
+  final box = item.layer.mask == null && captured.width > artwork.width
+      ? Size(artwork.width.toDouble(), artwork.height.toDouble())
+      : captured;
+  final pixels = box.width * box.height * frameCount;
+  return pixels <= stickerFramePixelBudget
+      ? box
+      : box * math.sqrt(stickerFramePixelBudget / pixels);
+}
+
+/// A captured animated sticker that exports as [loop], the images it plays
+/// one after the other, again and again, instead of the one still the capture
+/// took.
+class StickerLoopExportedLayer extends ExportedLayer {
+  /// [captured] exporting as [loop].
+  StickerLoopExportedLayer(ExportedLayer captured, this.loop)
+    : super(
+        layer: captured.layer,
+        bytes: captured.bytes,
+        logicalSize: captured.logicalSize,
+        boxSize: captured.boxSize,
+      );
+
+  /// The images of one round of the loop, each with how long it shows.
+  final List<({Uint8List bytes, Duration duration})> loop;
 }
 
 /// A captured moving sticker that exports as [stickerFrames], painted for every

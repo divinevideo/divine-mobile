@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:models/models.dart';
+import 'package:openvine/config/app_config.dart';
 
 /// Loads [StickerData] from the bundled sticker manifest.
 ///
@@ -20,17 +21,24 @@ class StickerRepository {
   /// Creates a [StickerRepository].
   ///
   /// [assetBundle] defaults to [rootBundle]; inject a fake in tests.
-  StickerRepository({AssetBundle? assetBundle})
-    : _bundle = assetBundle ?? rootBundle;
+  /// [offersAnimations] defaults to whether this build knows where to
+  /// download the animated stickers from.
+  StickerRepository({AssetBundle? assetBundle, bool? offersAnimations})
+    : _bundle = assetBundle ?? rootBundle,
+      _offersAnimations =
+          offersAnimations ?? AppConfig.animatedStickersUrl.isNotEmpty;
 
   final AssetBundle _bundle;
+
+  final bool _offersAnimations;
 
   static const _manifestPath = 'assets/stickers/stickers.json';
   static const _i18nDirectory = 'assets/stickers/i18n';
   static const String _fallbackLocaleCode = LocalizedText.fallbackLocaleCode;
 
   /// Loads every sticker with descriptions resolved for [localeCode] and the
-  /// English fallback.
+  /// English fallback. A sticker that also comes animated carries its
+  /// [StickerData.animation].
   ///
   /// Throws a [FlutterError] / [FormatException] if the structural manifest or
   /// the English strings file is missing or malformed (a build invariant). A
@@ -48,11 +56,15 @@ class StickerRepository {
       final map = entry as Map<String, dynamic>;
       final assetPath = map['assetPath'] as String?;
       final networkUrl = map['networkUrl'] as String?;
+      final animation = map['animation'] as Map<String, dynamic>?;
       final key = assetPath ?? networkUrl ?? '';
 
       return StickerData(
         assetPath: assetPath,
         networkUrl: networkUrl,
+        animation: _offersAnimations && animation != null
+            ? StickerAnimation.fromJson(animation)
+            : null,
         description: LocalizedText({
           if (englishStrings[key] != null)
             _fallbackLocaleCode: englishStrings[key]!,

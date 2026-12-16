@@ -22314,6 +22314,24 @@ abstract class AppLocalizations {
   /// **'Divine Originals'**
   String get videoEditorStickersDivineOriginals;
 
+  /// Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Still'**
+  String get videoEditorStickersStill;
+
+  /// Beside the Divine Originals heading of the sticker picker, the option that shows the moving versions of the stickers. Paired with videoEditorStickersStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Animated'**
+  String get videoEditorStickersAnimated;
+
+  /// What screen readers announce for the Still/Animated choice in the sticker picker as a whole.
+  ///
+  /// In en, this message translates to:
+  /// **'Still or animated stickers'**
+  String get videoEditorStickersModeSemanticLabel;
+
   /// No description provided for @videoEditorStickerSearchHint.
   ///
   /// In en, this message translates to:

@@ -13076,6 +13076,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Original';
 
   @override
+  String get videoEditorStickersStill => 'Stilla';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animerade';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Stilla eller animerade klistermärken';
+
+  @override
   String get videoEditorStickerSearchHint => 'Sök stickers...';
 
   @override
