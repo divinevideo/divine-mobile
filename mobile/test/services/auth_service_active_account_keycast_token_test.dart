@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Event, Nip19, generatePrivateKey;
 import 'package:openvine/models/known_account.dart';
+import 'package:openvine/services/auth/account_session_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,7 +65,7 @@ void main() {
     }
 
     void stubSessionFor(String owner) {
-      when(() => oauthClient.getSession()).thenAnswer(
+      when(oauthClient.getStoredSession).thenAnswer(
         (_) async => KeycastSession(
           bunkerUrl: 'https://bunker.example.com',
           accessToken: accessToken,
@@ -72,6 +74,63 @@ void main() {
         ),
       );
     }
+
+    test('shares the cold-start Keycast lookup for an imported key', () async {
+      final privateKey = generatePrivateKey();
+      final owner = SecureKeyContainer.fromPrivateKeyHex(privateKey);
+      SharedPreferences.setMockInitialValues({
+        kKnownAccountsKey: '[]',
+        kAuthenticationSourceKey: AuthenticationSource.importedKeys.code,
+        kLastUsedNpubKey: owner.npub,
+        'tos_accepted': true,
+      });
+      channelMocks.secureStorage['nostr_primary_key'] =
+          'privateKeyHex:$privateKey|publicKeyHex:${owner.publicKeyHex}'
+          '|npub:${owner.npub}';
+      final client = KeycastOAuth(
+        config: const OAuthConfig(
+          serverUrl: 'https://bunker.example.com',
+          clientId: 'test',
+          redirectUri: 'divine://callback',
+        ),
+        storage: SecureKeycastStorage(const FlutterSecureStorage()),
+        httpClient: MockClient(
+          (_) async => throw StateError('Unexpected HTTP'),
+        ),
+      );
+      addTearDown(client.close);
+      final authService = buildTestAuthService(
+        cleanupService: cleanupService,
+        oauthClient: client,
+      );
+      addTearDown(authService.dispose);
+      await ignoringDiscoveryErrors(authService.initialize);
+      expect(
+        authService.authenticationSource,
+        AuthenticationSource.importedKeys,
+      );
+      expect(authService.currentPublicKeyHex, owner.publicKeyHex);
+
+      final tokens = await Future.wait([
+        authService.activeAccountKeycastToken(),
+        authService.activeAccountKeycastToken(forAccount: owner.publicKeyHex),
+      ]);
+
+      expect(tokens, [null, null]);
+      expect(
+        channelMocks.secureStorageReads.where(
+          (key) => key == 'keycast_session' || key == 'keycast_refresh_token',
+        ),
+        ['keycast_session'],
+      );
+
+      await KeycastSession(
+        bunkerUrl: 'https://bunker.example.com',
+        userPubkey: owner.publicKeyHex,
+        accessToken: accessToken,
+      ).save();
+      expect(await authService.activeAccountKeycastToken(), accessToken);
+    });
 
     test(
       'returns the token for the signed-in account it was asked for',
@@ -101,7 +160,7 @@ void main() {
           ),
           isNull,
         );
-        verifyNever(() => oauthClient.getSession());
+        verifyNever(oauthClient.getStoredSession);
       },
     );
 
@@ -111,7 +170,7 @@ void main() {
         final (authService, pubkeyHex) = await signedInAuthService();
         final pendingSession = Completer<KeycastSession?>();
         when(
-          () => oauthClient.getSession(),
+          oauthClient.getStoredSession,
         ).thenAnswer((_) => pendingSession.future);
 
         final tokenFuture = authService.activeAccountKeycastToken(
@@ -137,19 +196,18 @@ void main() {
     );
 
     group('refresh of an expired session', () {
-      void storeExpiredSessionFor(String owner) {
-        channelMocks.secureStorage['keycast_session'] = jsonEncode(
-          KeycastSession(
+      void stubExpiredSessionFor(String owner) {
+        when(oauthClient.getStoredSession).thenAnswer(
+          (_) async => KeycastSession(
             bunkerUrl: 'https://bunker.example.com',
             accessToken: 'expired-access-token',
             expiresAt: DateTime.now().subtract(const Duration(hours: 1)),
             userPubkey: owner,
-          ).toJson(),
+          ),
         );
       }
 
       void stubRefreshMintingFor(String owner) {
-        when(() => oauthClient.getSession()).thenAnswer((_) async => null);
         when(
           () => oauthClient.refreshSession(
             userPubkey: any(named: 'userPubkey'),
@@ -166,7 +224,7 @@ void main() {
 
       test('refreshes a session stored for the signed-in account', () async {
         final (authService, pubkeyHex) = await signedInAuthService();
-        storeExpiredSessionFor(pubkeyHex);
+        stubExpiredSessionFor(pubkeyHex);
         stubRefreshMintingFor(pubkeyHex);
 
         expect(
@@ -184,7 +242,7 @@ void main() {
         'does not refresh a session another account left in storage',
         () async {
           final (authService, pubkeyHex) = await signedInAuthService();
-          storeExpiredSessionFor(otherAccountPubkey);
+          stubExpiredSessionFor(otherAccountPubkey);
           stubRefreshMintingFor(pubkeyHex);
 
           expect(
