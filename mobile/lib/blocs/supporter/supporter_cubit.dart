@@ -138,7 +138,11 @@ class SupporterCubit extends Cubit<SupporterState> {
   }
 
   /// Fetch the available supporter tiers from the store.
-  Future<void> loadTiers({bool afterOfferChange = false}) async {
+  Future<void> loadTiers() => _loadTiers(afterOfferChange: false);
+
+  /// Fetches the plans, or with [afterOfferChange] drops the stale ones first
+  /// and reports the purchase as failed once fresh ones arrive.
+  Future<void> _loadTiers({required bool afterOfferChange}) async {
     _emit(
       state.copyWith(
         status: SupporterStatus.loading,
@@ -185,6 +189,10 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(state.copyWith(selectedProductId: productId));
 
   /// Begin a purchase for [productId].
+  ///
+  /// Pass [quotedTier], the plan on screen, so checkout buys that Play offer.
+  /// If the store's offer changed since it was shown, the plans reload and
+  /// no purchase starts.
   Future<void> subscribe(String productId, {SupporterTier? quotedTier}) async {
     if (state.isBusy) return;
     _foregroundOperationRevision++;
@@ -221,7 +229,7 @@ class SupporterCubit extends Cubit<SupporterState> {
       );
     } on StoreOfferChangedException {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
-      if (!isClosed) await loadTiers(afterOfferChange: true);
+      if (!isClosed) await _loadTiers(afterOfferChange: true);
     } on EntitlementException catch (e) {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(
