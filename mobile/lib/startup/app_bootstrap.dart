@@ -646,9 +646,8 @@ Future<void> startOpenVineApp({
         persistRecoveryOutcome: databaseRecoveryStore.record,
       );
 
-  // The fail-closed screen below renders before the app's own MaterialApp
-  // exists, so it cannot inherit a locale — pass the user's language override
-  // through. Null falls back to the device locales, same as the running app.
+  // The fail-closed screen has its own MaterialApp. Pass the saved UI locale
+  // through so it can use the same override or fall back to device locales.
   final savedUiLocale = LocalePreferenceService(
     sharedPreferences: sharedPreferences,
   ).getLocale();
