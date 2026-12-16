@@ -192,6 +192,7 @@ class TextLookControls extends StatelessWidget {
             ),
             rowExtent: VideoEditorCategoryPickerTile.rowExtent(
               MediaQuery.textScalerOf(context),
+              context.vineColors,
             ),
           ),
           itemCount: types.length,

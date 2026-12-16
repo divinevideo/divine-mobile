@@ -990,7 +990,7 @@ class _PickerMetrics {
       firstHeaderExtent: titleLine + _firstHeaderPadding.vertical,
       headerExtent: titleLine + _headerPadding.vertical,
       // A tile is its preview over one line of its name.
-      rowExtent: VideoEditorCategoryPickerTile.rowExtent(textScaler),
+      rowExtent: VideoEditorCategoryPickerTile.rowExtent(textScaler, colors),
     );
   }
 
@@ -1270,9 +1270,9 @@ class VideoEditorCategoryPickerTile extends StatelessWidget {
   );
 
   /// The preview and its label, measured at the system text size.
-  static double rowExtent(TextScaler textScaler) {
+  static double rowExtent(TextScaler textScaler, VineThemeColors colors) {
     final painter = TextPainter(
-      text: TextSpan(style: VineTheme.bodySmallFont()),
+      text: TextSpan(style: VineTheme.bodySmallFont(color: colors.onSurface)),
       textDirection: .ltr,
       textScaler: textScaler,
     );
