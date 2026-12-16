@@ -105,9 +105,10 @@ Every other package should be pure Dart, with nothing in its runtime
 dependency graph reaching Flutter. Many are not yet: a package reaches Flutter
 without declaring it when it depends on a Flutter plugin such as
 `shared_preferences`, or on a workspace package that needs Flutter, as
-`models` does through `nostr_sdk`. Either way its library needs the Flutter
-engine to load, so it no longer runs under plain `dart test`, and neither does
-anything that imports it. Four dependencies account for most of it, and #3338
+`models` does through `nostr_sdk`. The guard measures dependencies at the
+package level. A library whose imports use Flutter APIs needs the Flutter
+engine, while self-contained libraries in the same package can still load in
+the Dart VM. Four dependencies account for most of it, and #3338
 tracks taking Flutter out of each: `nostr_sdk`, which most repositories reach
 through `models` (#7752); `shared_preferences`, held directly by many
 repositories and clients; `unified_logger`; and `path_provider` in
@@ -191,7 +192,7 @@ Two things are worth knowing before doing more of this work:
   rather than an import nobody notices. (A package with no workflow of its
   own would get the local guard but no CI gate; as of #3347 every package
   under `mobile/packages/` carries one.)
-- **No package that reaches `nostr_sdk` can run under `dart test`.**
+- **Libraries that import Flutter through `nostr_sdk` need the Flutter engine.**
   `nostr_sdk` declares the Flutter SDK, four Flutter plugins
   (`android_content_provider`, `device_info_plus`, `path_provider`,
   `sqflite`) and the Flutter-only `flutter_socks_proxy`, and most packages
