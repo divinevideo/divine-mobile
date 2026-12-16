@@ -2251,6 +2251,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesSheetPlaying => 'Oynatılıyor';
 
   @override
+  String get seriesSheetNew => 'Yeni';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Tüm bölümleri göster';
 
   @override
@@ -4280,9 +4283,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Filigranlı Kaydet';
 
   @override
-  String get dmAttachVideo => 'Video ekle';
-
-  @override
   String get dmVideoUnavailable => 'Video açılamadı';
 
   @override
@@ -4290,6 +4290,22 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Video gönderilemedi';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Gönderirken bağlantın koptu. Tekrar dene.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Taslağı gönderirken bağlantın koptu. Tekrar dene.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Sunucumuzda bir aksilik oldu. Birazdan tekrar dene.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Taslak gönderilirken sunucumuzda bir aksilik oldu. Birazdan tekrar dene.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4301,6 +4317,41 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Galerinden video';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Kütüphanenden taslak';
+
+  @override
+  String get dmDraftPickerTitle => 'Taslak ekle';
+
+  @override
+  String get dmComposerShowEmoji => 'Emojileri göster';
+
+  @override
+  String get dmComposerShowKeyboard => 'Klavyeyi göster';
+
+  @override
+  String get dmAttachRecordVideo => 'Video kaydet';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Taslak';
+
+  @override
+  String get dmAttachSticker => 'Çıkartma ekle';
+
+  @override
+  String get dmSticker => 'Çıkartma';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Çıkartma: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Gönderdiklerini kullanabilirler';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4358,8 +4409,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gönderilemedi';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden klip olarak gönderilemez.';
+  String get dmClipNotVerifiedWarning =>
+      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden kendi kliplerine ekleyemezler.';
+
+  @override
+  String get dmClipSendAnyway => 'Yine de gönder';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Bir klip doğrulanamadı. Yine de göndermek için sohbeti aç.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip henüz gönderilmedi';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6803,9 +6864,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Bu sohbeti kimse okumuyor. Bunun yerine Divine Moderation\'a yazın.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Herkesten silinemedi.';
@@ -10264,6 +10322,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Kalp Atışı';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Yavaş Zoom';
+
+  @override
   String get videoEditorEffectPlasma => 'Plazma';
 
   @override
@@ -10298,6 +10359,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Kırık Cam';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Minik Gezegen';
 
   @override
   String get videoEditorEffectEightBit => '8-Bit';
@@ -10369,6 +10433,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Kabartma';
 
   @override
+  String get videoEditorEffectBlueprint => 'Teknik Çizim';
+
+  @override
   String get videoEditorEffectTealOrange => 'Turkuaz ve Turuncu';
 
   @override
@@ -10400,6 +10467,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Renk Vurgusu';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Siberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Gökkuşağı döngüsü';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10495,6 +10571,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Kanat Sayısı';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Lamel Sayısı';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10550,6 +10629,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Deklanşör Kapanış';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Jaluzi Açılış';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Jaluzi Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -11515,6 +11600,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Gölge rengi';
 
   @override
+  String get videoEditorTextLook => 'Efekt';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Parlama';
+
+  @override
+  String get videoEditorTextLookHollow => 'İçi boş';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nefes';
+
+  @override
+  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
+
+  @override
+  String get videoEditorTextLookColor => 'Efekt rengi';
+
+  @override
   String get videoEditorTextLineHeight => 'Satır yüksekliği';
 
   @override
@@ -11537,6 +11646,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Kavis';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Biçim';
+
+  @override
+  String get videoEditorTextThickness => 'Kalınlık';
+
+  @override
+  String get videoEditorTextStrength => 'Yoğunluk';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Kullanımda';
 
   @override
   String get videoEditorTextFillSolid => 'Düz';

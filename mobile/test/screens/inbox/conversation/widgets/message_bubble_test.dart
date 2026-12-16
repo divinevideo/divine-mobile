@@ -204,9 +204,9 @@ void main() {
       );
 
       // The bubble is NOT dimmed: `Opacity` composites the text and its own
-      // fill toward the page together, taking the sent ink on
-      // primaryAccessible from 5.95:1 to 2.27:1 on the light message list. The
-      // warning icon carries the state instead.
+      // fill toward the page together, taking the sent ink on its fill far
+      // below 4.5:1 on the light message list. The warning icon carries the
+      // state instead.
       expect(
         find.byWidgetPredicate(
           (widget) => widget is Opacity && widget.opacity < 1,
@@ -252,50 +252,17 @@ void main() {
       expect(tapHints, isNot(contains(l10n.dmMessageBubbleFailedTapHint)));
     });
 
-    testWidgets('names the retry action for a PENDING retraction too', (
-      tester,
-    ) async {
-      // The tap is wired for any unconfirmed retraction, and both states open
-      // the same Try again sheet — so keying the hint on `failed` alone left
-      // a pending bubble announcing the resend hint.
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: MessageBubble(
-              message: 'Still recognizable',
-              timestamp: '2:30 PM',
-              isSent: true,
-              retractionStatus: DmRetractionStatus.pending,
-              onTap: () {},
-            ),
-          ),
-        ),
-      );
-
-      final l10n = AppLocalizationsEn();
-      final tapHints = tester
-          .widgetList<Semantics>(find.byType(Semantics))
-          .map((s) => s.properties.hintOverrides?.onTapHint)
-          .whereType<String>()
-          .toList();
-      expect(tapHints, contains(l10n.authTryAgain));
-      expect(tapHints, isNot(contains(l10n.dmMessageBubbleFailedTapHint)));
-    });
-
-    testWidgets('announces an in-flight retraction to assistive tech', (
-      tester,
-    ) async {
-      // The spinner is the only visual signal; without a label the state is
-      // conveyed to sighted users alone.
+    testWidgets('shows neither progress nor a warning while deletion is '
+        'pending', (tester) async {
+      // The conversation folds the message away while its delete is
+      // pending, so the bubble carries no state of its own for it.
       await tester.pumpWidget(
         const MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: MessageBubble(
-              message: 'Still recognizable',
+              message: 'Being deleted',
               timestamp: '2:30 PM',
               isSent: true,
               retractionStatus: DmRetractionStatus.pending,
@@ -304,37 +271,7 @@ void main() {
         ),
       );
 
-      // Asserted on the indicator's own label rather than through
-      // find.bySemanticsLabel: the enclosing bubble Semantics absorbs it, so
-      // the tree finder reports nothing even when the label is set.
-      final indicator = tester.widget<CircularProgressIndicator>(
-        find.byType(CircularProgressIndicator),
-      );
-      expect(
-        indicator.semanticsLabel,
-        equals(AppLocalizationsEn().dmDeletePendingLabel),
-      );
-    });
-
-    testWidgets('shows progress without a warning while deletion is pending', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: MessageBubble(
-              message: 'Still recognizable',
-              timestamp: '2:30 PM',
-              isSent: true,
-              retractionStatus: DmRetractionStatus.pending,
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(_divineIcon(DivineIconName.warningCircle), findsNothing);
     });
   });
@@ -859,7 +796,7 @@ void main() {
                     widget is Container &&
                     widget.decoration is BoxDecoration &&
                     (widget.decoration! as BoxDecoration).color ==
-                        VineTheme.primaryAccessible,
+                        VineTheme.primaryBubble,
               ),
             ),
             findsNothing,
@@ -894,7 +831,7 @@ void main() {
                     widget is Container &&
                     widget.decoration is BoxDecoration &&
                     (widget.decoration! as BoxDecoration).color ==
-                        VineTheme.primaryAccessible,
+                        VineTheme.primaryBubble,
               ),
             ),
             findsNothing,
@@ -1174,7 +1111,7 @@ void main() {
                   widget is Container &&
                   widget.decoration is BoxDecoration &&
                   (widget.decoration! as BoxDecoration).color ==
-                      VineTheme.primaryAccessible,
+                      VineTheme.primaryBubble,
             ),
           );
           final statusTextRect = tester.getRect(
@@ -1225,7 +1162,7 @@ void main() {
                   widget is Container &&
                   widget.decoration is BoxDecoration &&
                   (widget.decoration! as BoxDecoration).color ==
-                      VineTheme.primaryAccessible,
+                      VineTheme.primaryBubble,
             ),
           );
           final statusTextRect = tester.getRect(
@@ -2324,7 +2261,7 @@ void main() {
         expect(find.text('"nice one"'), findsOneWidget);
       });
 
-      testWidgets('renders the shared-video bubble on a neutral dark frame', (
+      testWidgets("puts a sent shared video on the sent bubble's green", (
         tester,
       ) async {
         when(
@@ -2339,9 +2276,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // The shared-video bubble uses VineTheme.neutral10 (#1B1C1C) — the
-        // Figma `part/video thumbnail` share frame — not the bright sent-text
-        // accent, so the thumbnail reads as a media card (isSent is true here).
+        // Figma `sent video`: what was sent sits on the same green as sent
+        // text, media included (isSent is true here).
         final bubble = tester.widget<Container>(
           find.ancestor(
             of: find.byType(VideoThumbnailWidget),
@@ -2351,8 +2287,7 @@ void main() {
           ),
         );
         final decoration = bubble.decoration! as BoxDecoration;
-        expect(decoration.color, VineTheme.neutral10);
-        expect(decoration.color, isNot(VineTheme.primaryAccessible));
+        expect(decoration.color, VineTheme.primaryBubble);
       });
 
       testWidgets(
@@ -2442,8 +2377,8 @@ void main() {
         );
         expect(clip.borderRadius, BorderRadius.circular(16));
 
-        // Bubble frame uses 16 px horizontal / 12 px vertical padding
-        // (Figma spacing/16 + spacing/12), matching the text bubbles.
+        // Figma `sent video`: 16 px at the sides and below the video, 12 px
+        // above the time.
         final bubble = tester.widget<Container>(
           find.ancestor(
             of: find.byType(VideoThumbnailWidget),
@@ -2452,10 +2387,7 @@ void main() {
             ),
           ),
         );
-        expect(
-          bubble.padding,
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        );
+        expect(bubble.padding, const EdgeInsets.fromLTRB(16, 12, 16, 16));
       });
 
       testWidgets('drops the nostr: citation line beneath the card', (
@@ -3034,6 +2966,57 @@ void main() {
       });
     });
 
+    group('sticker message', () {
+      Widget bubble({bool isSent = false}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: MessageBubble(
+            message: ':balloon_dog:',
+            timestamp: '2:30 PM',
+            isSent: isSent,
+            sticker: DivineStickerName.balloonDog,
+          ),
+        ),
+      );
+
+      testWidgets('draws the sticker instead of its shortcode', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(bubble());
+
+        final sticker = tester.widget<DivineSticker>(
+          find.byType(DivineSticker),
+        );
+        expect(sticker.sticker, equals(DivineStickerName.balloonDog));
+        expect(find.text(':balloon_dog:'), findsNothing);
+        // Read with the time, as a text bubble's words are.
+        expect(
+          find.bySemanticsLabel(RegExp('\n${strings.dmSticker}\$')),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+
+      for (final isSent in [true, false]) {
+        testWidgets('stands on the page without a bubble fill '
+            '(isSent: $isSent)', (tester) async {
+          await tester.pumpWidget(bubble(isSent: isSent));
+
+          final framed = find.ancestor(
+            of: find.byType(DivineSticker),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Container && widget.decoration is BoxDecoration,
+            ),
+          );
+          expect(framed, findsNothing);
+          expect(find.text('2:30 PM'), findsOneWidget);
+        });
+      }
+    });
+
     group('encrypted video message', () {
       const blurhash = 'L6Pj0^jE.AyE_3t7t7R**0o#DgR4';
 
@@ -3075,27 +3058,28 @@ void main() {
         expect(find.textContaining('blossom.example'), findsNothing);
       });
 
-      testWidgets('uses the neutral media frame and card-width cap', (
-        tester,
-      ) async {
-        await tester.pumpWidget(bubble(isSent: true));
-        await tester.pump();
+      for (final (side, isSent, fill) in [
+        ('sent', true, VineTheme.primaryBubble),
+        ('received', false, VineTheme.neutral10),
+      ]) {
+        testWidgets('frames a $side video on its fill, at card width', (
+          tester,
+        ) async {
+          await tester.pumpWidget(bubble(isSent: isSent));
+          await tester.pump();
 
-        final frame = tester.widget<Container>(
-          find.ancestor(
-            of: find.byType(EncryptedVideoCard),
-            matching: find.byWidgetPredicate(
-              (w) => w is Container && w.decoration is BoxDecoration,
+          final frame = tester.widget<Container>(
+            find.ancestor(
+              of: find.byType(EncryptedVideoCard),
+              matching: find.byWidgetPredicate(
+                (w) => w is Container && w.decoration is BoxDecoration,
+              ),
             ),
-          ),
-        );
-        expect((frame.decoration! as BoxDecoration).color, VineTheme.neutral10);
-        expect(
-          (frame.decoration! as BoxDecoration).color,
-          isNot(VineTheme.primaryAccessible),
-        );
-        expect(frame.constraints?.maxWidth, 248 + 32);
-      });
+          );
+          expect((frame.decoration! as BoxDecoration).color, fill);
+          expect(frame.constraints?.maxWidth, 248 + 32);
+        });
+      }
 
       testWidgets('shows a play placeholder without a blurhash', (
         tester,

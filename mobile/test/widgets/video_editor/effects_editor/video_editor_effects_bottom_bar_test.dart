@@ -14,6 +14,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
@@ -865,6 +866,7 @@ void main() {
           l10n.videoEditorEffectXRay,
           l10n.videoEditorEffectHologram,
           l10n.videoEditorEffectEmboss,
+          l10n.videoEditorEffectBlueprint,
           l10n.videoEditorEffectPopArt,
           l10n.videoEditorEffectPaperCut,
           l10n.videoEditorEffectCrossStitch,
@@ -873,6 +875,7 @@ void main() {
           l10n.videoEditorEffectFrostedGlass,
           l10n.videoEditorEffectHeatHaze,
           l10n.videoEditorEffectShatteredGlass,
+          l10n.videoEditorEffectTinyPlanet,
           l10n.videoEditorEffectHandheldSway,
           l10n.videoEditorEffectSpeedLines,
           l10n.videoEditorEffectLightRays,
@@ -891,6 +894,7 @@ void main() {
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
           l10n.videoEditorEffectHeartbeat,
+          l10n.videoEditorEffectSlowZoom,
           l10n.videoEditorEffectPlasma,
           l10n.videoEditorEffectEnergyWave,
           l10n.videoEditorEffectSmokeBurst,
@@ -898,6 +902,9 @@ void main() {
           l10n.videoEditorEffectBleachBypass,
           l10n.videoEditorEffectSilver,
           l10n.videoEditorEffectColorSplash,
+          l10n.videoEditorEffectCyberpunk,
+          l10n.videoEditorEffectVaporwave,
+          l10n.videoEditorEffectRainbowCycle,
           l10n.videoEditorEffectFadeIn,
           l10n.videoEditorEffectFadeOut,
           l10n.videoEditorEffectCircleOpen,
@@ -910,6 +917,8 @@ void main() {
           l10n.videoEditorEffectFocusOut,
           l10n.videoEditorEffectShutterOpen,
           l10n.videoEditorEffectShutterClose,
+          l10n.videoEditorEffectBlindsOpen,
+          l10n.videoEditorEffectBlindsClose,
         ]),
       );
     });
@@ -993,9 +1002,10 @@ void main() {
       expect(shaderTileOf(EditorEffectType.watercolor)!.values[1], 0);
       expect(shaderTileOf(EditorEffectType.oilPaint)!.values[1], 1);
       // One shader draws every look, from the look's own table; the colour
-      // splash listed with them has its own.
+      // splash, the stylized looks and the rainbow cycle listed with them
+      // have their own.
       for (final type in EditorEffectCategory.looks.types.where(
-        (type) => type != EditorEffectType.colorSplash,
+        (type) => lookTableAssets.containsKey(type.customId),
       )) {
         expect(
           shaderTileOf(type)?.asset,
@@ -1099,6 +1109,19 @@ void main() {
         15.0,
         10.0,
       ]);
+      // One shader draws cyberpunk and vaporwave, told apart by its second
+      // value, at full strength.
+      final cyberpunk = shaderTileOf(EditorEffectType.cyberpunk)!;
+      expect(cyberpunk.asset, 'shaders/stylized_look.frag');
+      expect(cyberpunk.values, [1.0, 0.0]);
+      final vaporwave = shaderTileOf(EditorEffectType.vaporwave)!;
+      expect(vaporwave.asset, 'shaders/stylized_look.frag');
+      expect(vaporwave.values, [1.0, 1.0]);
+      // The rainbow cycle's still stands a third of the way round, at full
+      // strength.
+      final rainbow = shaderTileOf(EditorEffectType.rainbowCycle)!;
+      expect(rainbow.asset, 'shaders/rainbow_cycle.frag');
+      expect(rainbow.values, [1.0, closeTo(2 * pi / 3, 1e-12)]);
       // One shader draws both tunnels, the spiral one told apart by its last
       // value.
       final tunnels = [EditorEffectType.tunnel, EditorEffectType.spiralTunnel];
@@ -1130,6 +1153,13 @@ void main() {
         isA<ShaderTile>()
             .having((tile) => tile.asset, 'asset', 'shaders/frosted_glass.frag')
             .having((tile) => tile.values, 'values', [1.0, 1.0]),
+      );
+      // A whole tiny planet at full strength, its default size, upright.
+      expect(
+        shaderTileOf(EditorEffectType.tinyPlanet),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/tiny_planet.frag')
+            .having((tile) => tile.values, 'values', [1.0, 1.0, 1.0, 0.0]),
       );
       // The heat haze before its waves rise, at their default size.
       expect(shaderTileOf(EditorEffectType.heatHaze)!.values, [
@@ -1178,10 +1208,18 @@ void main() {
       final emboss = shaderTileOf(EditorEffectType.emboss)!;
       expect(emboss.asset, 'shaders/emboss.frag');
       expect(emboss.values, [1.0, 1.0]);
+      // The blueprint at full strength, its default sensitivity and grid.
+      final blueprint = shaderTileOf(EditorEffectType.blueprint)!;
+      expect(blueprint.asset, 'shaders/blueprint.frag');
+      expect(blueprint.values, [1.0, 0.5, 1.0]);
       // The handheld sway stands where its tile does with reduced motion.
       final still = handheldSwayTileOf(handheldSwayTileStill);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.asset, still.asset);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.values, still.values);
+      // So does the slow zoom.
+      final zoomed = slowZoomTileOf(slowZoomTileStill);
+      expect(shaderTileOf(EditorEffectType.slowZoom)!.asset, zoomed.asset);
+      expect(shaderTileOf(EditorEffectType.slowZoom)!.values, zoomed.values);
       // One shader draws both bass hits, the subwoofer told apart by its third
       // value: the shockwave with its ring on the way out, the subwoofer
       // bulged out right as it hits.
@@ -1499,6 +1537,80 @@ void main() {
         expect(still[2].abs(), greaterThan(0.9 * still[5]));
       });
     });
+
+    group('slowZoomTileOf', () {
+      test('zooms in as the effect does at full strength and its default '
+          "settings, through the effect's shader", () {
+        final tile = slowZoomTileOf(0.3);
+        final at = const SlowZoom().at(0.3);
+
+        expect(tile.asset, 'shaders/slow_zoom.frag');
+        expect(tile.values, [at.zoom, at.x, at.y]);
+        expect(
+          effectSettingValuesOf(EditorEffectType.slowZoom, const {}),
+          {
+            EffectSettingKeys.direction: 1,
+            EffectSettingKeys.centerX: const SlowZoom().centerX,
+            EffectSettingKeys.centerY: const SlowZoom().centerY,
+          },
+        );
+      });
+
+      test('starts on the whole thumbnail and stands still zoomed in as far '
+          'as it goes', () {
+        expect(slowZoomTileOf(0).values, [1.0, 0.5, 0.5]);
+        expect(
+          slowZoomTileOf(slowZoomTileStill).values.first,
+          closeTo(1 + SlowZoom.reach, 1e-12),
+        );
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'zooms the slow zoom tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const SlowZoomTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
+
+    group('rainbowCycleTileOf', () {
+      test('turns the hues once round the wheel over the loop, through the '
+          "effect's shader at full strength", () {
+        expect(rainbowCycleTileOf(0).values, [1.0, 0.0]);
+        expect(rainbowCycleTileOf(0.25).values, [1.0, closeTo(pi / 2, 1e-12)]);
+        expect(rainbowCycleTileOf(1).values, [1.0, closeTo(2 * pi, 1e-12)]);
+        expect(rainbowCycleTileOf(0.5).asset, 'shaders/rainbow_cycle.frag');
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'turns the rainbow cycle tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const RainbowCycleTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
 
     for (final reduceMotion in [false, true]) {
       testWidgets(

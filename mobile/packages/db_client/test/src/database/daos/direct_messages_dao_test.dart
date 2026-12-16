@@ -589,6 +589,100 @@ void main() {
       });
     });
 
+    group('latestPreviewedMessage', () {
+      const owner = 'pubkey_alice';
+
+      Future<void> seed() async {
+        await dao.insertMessage(
+          id: 'msg_older',
+          conversationId: conversationId1,
+          senderPubkey: 'pubkey_bob',
+          content: 'Older',
+          createdAt: 1700000000,
+          giftWrapId: 'gw_older',
+          ownerPubkey: owner,
+        );
+        await dao.insertMessage(
+          id: 'msg_own',
+          conversationId: conversationId1,
+          senderPubkey: owner,
+          content: 'Own newest',
+          createdAt: 1700000100,
+          giftWrapId: 'gw_own',
+          ownerPubkey: owner,
+        );
+        await dao.markMessageDeletionPending(
+          'msg_own',
+          deletionRumorJson: '{"kind":5}',
+          ownerPubkey: owner,
+        );
+      }
+
+      test("skips the sender's own pending retraction", () async {
+        await seed();
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_older'));
+        // The thread still holds it, folded away until it settles.
+        final thread = await dao.getMessagesForConversation(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+        expect(thread.map((row) => row.id), contains('msg_own'));
+      });
+
+      test('takes the retraction back once its retries ran out', () async {
+        await seed();
+        await dao.markMessageDeletionUnconfirmed('msg_own', ownerPubkey: owner);
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_own'));
+      });
+
+      test('takes the retraction back once it was blocked', () async {
+        await seed();
+        await dao.markMessageDeletionBlocked(
+          'msg_own',
+          restoreToThread: true,
+          ownerPubkey: owner,
+        );
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_own'));
+      });
+
+      test('skips a confirmed retraction', () async {
+        await seed();
+        await dao.markMessageDeletionSent('msg_own', ownerPubkey: owner);
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_older'));
+      });
+
+      test('returns null when nothing previews the conversation', () async {
+        expect(
+          await dao.latestPreviewedMessage(conversationId1, ownerPubkey: owner),
+          isNull,
+        );
+      });
+    });
+
     group('getMessagesForConversation', () {
       test(
         'returns messages sorted by createdAt desc (newest first)',

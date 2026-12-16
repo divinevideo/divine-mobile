@@ -52,8 +52,8 @@ class VoiceMessageCard extends StatelessWidget {
     final colors = context.vineColors;
     // A sent bubble keeps its fixed green in both appearance modes, so what
     // is drawn on it takes the fixed ink; a received one follows the palette.
-    final ink = isOnSentFill ? VineTheme.onPrimary : colors.onSurface;
-    final mutedInk = isOnSentFill ? VineTheme.onPrimary : colors.onSurfaceMuted;
+    final ink = isOnSentFill ? VineTheme.whiteText : colors.onSurface;
+    final mutedInk = isOnSentFill ? VineTheme.whiteText : colors.onSurfaceMuted;
     final length = playback.duration;
     final seek = onSeek;
     final canSeek = playback.isLoaded && length != null && seek != null;
@@ -153,7 +153,7 @@ class _Control extends StatelessWidget {
             child: DivineCircularProgressIndicator(
               strokeWidth: 2.5,
               color: isOnSentFill
-                  ? VineTheme.onPrimary
+                  ? VineTheme.whiteText
                   : context.vineColors.onSurface,
               semanticsLabel: l10n.inboxVoiceMessageLoading,
             ),
@@ -169,8 +169,8 @@ class _Control extends StatelessWidget {
       icon: isPlaying ? DivineIconName.pauseFill : DivineIconName.playFill,
       // The primary button is the sent bubble's own green, so there it is
       // drawn in the bubble's ink instead.
-      backgroundColor: isOnSentFill ? VineTheme.onPrimary : null,
-      foregroundColor: isOnSentFill ? VineTheme.primaryAccessible : null,
+      backgroundColor: isOnSentFill ? VineTheme.whiteText : null,
+      foregroundColor: isOnSentFill ? VineTheme.primaryBubble : null,
       showShadow: false,
       semanticLabel: isPlaying
           ? l10n.inboxVoiceMessagePause

@@ -21154,12 +21154,11 @@ void main() {
           ).thenAnswer((_) async => true);
 
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
 
           when(
             () => mockConversationsDao.upsertConversation(
@@ -21298,12 +21297,11 @@ void main() {
           ).thenAnswer((_) async => true);
 
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
 
           when(
             () => mockConversationsDao.upsertConversation(
@@ -21508,12 +21506,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.upsertConversation(
             id: any(named: 'id'),
@@ -21662,12 +21659,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.upsertConversation(
             id: any(named: 'id'),
@@ -21779,29 +21775,26 @@ void main() {
           stubSendRumor((_, _) => const NIP17SendResult.blocked('blocked'));
           var previewRead = 0;
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
           ).thenAnswer((_) async {
             previewRead++;
-            if (previewRead == 1) return [];
-            return [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _rumorEventId,
-                conversationId: conversationId,
-                senderPubkey: _validPubkeyA,
-                content: 'Hello',
-                createdAt: 1700000000,
-                giftWrapId: _giftWrapEventId,
-                messageKind: 14,
-                isDeleted: false,
-                twinCollapsed: false,
-                deletionPublishStatus: DirectMessagesDao.deletionBlocked,
-              ),
-            ];
+            if (previewRead == 1) return null;
+            return DirectMessageRow(
+              ownerPubkey: '',
+              id: _rumorEventId,
+              conversationId: conversationId,
+              senderPubkey: _validPubkeyA,
+              content: 'Hello',
+              createdAt: 1700000000,
+              giftWrapId: _giftWrapEventId,
+              messageKind: 14,
+              isDeleted: false,
+              twinCollapsed: false,
+              deletionPublishStatus: DirectMessagesDao.deletionBlocked,
+            );
           });
 
           final repo = createRepository();
@@ -21929,28 +21922,25 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
         ).thenAnswer(
-          (_) async => [
-            DirectMessageRow(
-              ownerPubkey: '',
-              id: _rumorEventId,
-              conversationId: conversationId,
-              senderPubkey: _validPubkeyA,
-              content: 'Hello',
-              createdAt: 1700000000,
-              giftWrapId: _giftWrapEventId,
-              messageKind: 14,
-              isDeleted: false,
-              twinCollapsed: false,
-              deletionRumorJson: rumorJson,
-              deletionPublishStatus: DirectMessagesDao.deletionBlocked,
-            ),
-          ],
+          (_) async => DirectMessageRow(
+            ownerPubkey: '',
+            id: _rumorEventId,
+            conversationId: conversationId,
+            senderPubkey: _validPubkeyA,
+            content: 'Hello',
+            createdAt: 1700000000,
+            giftWrapId: _giftWrapEventId,
+            messageKind: 14,
+            isDeleted: false,
+            twinCollapsed: false,
+            deletionRumorJson: rumorJson,
+            deletionPublishStatus: DirectMessagesDao.deletionBlocked,
+          ),
         );
         when(
           () => mockConversationsDao.upsertConversation(
@@ -24769,12 +24759,11 @@ void main() {
 
         // Stub _refreshConversationPreview: no messages remain
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             convId,
-            limit: 1,
             ownerPubkey: any(named: 'ownerPubkey'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
 
         when(
           () => mockConversationsDao.getConversation(
@@ -24882,12 +24871,11 @@ void main() {
             ),
           ).thenAnswer((_) async => true);
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
           when(
             () => mockConversationsDao.getConversation(
               convId,
@@ -25356,12 +25344,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             convId,
-            limit: 1,
             ownerPubkey: any(named: 'ownerPubkey'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.getConversation(
             convId,
@@ -26774,26 +26761,23 @@ void main() {
 
           // After deletion, one message remains
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer(
-            (_) async => [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _giftWrapEventId2,
-                conversationId: convId,
-                senderPubkey: _validPubkeyB,
-                content: 'Older message',
-                createdAt: 1699999000,
-                giftWrapId: _giftWrapEventId2,
-                messageKind: 14,
-                isDeleted: false,
-                twinCollapsed: false,
-              ),
-            ],
+            (_) async => DirectMessageRow(
+              ownerPubkey: '',
+              id: _giftWrapEventId2,
+              conversationId: convId,
+              senderPubkey: _validPubkeyB,
+              content: 'Older message',
+              createdAt: 1699999000,
+              giftWrapId: _giftWrapEventId2,
+              messageKind: 14,
+              isDeleted: false,
+              twinCollapsed: false,
+            ),
           );
 
           when(
@@ -26904,27 +26888,24 @@ void main() {
 
           // After deletion, a file message remains
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer(
-            (_) async => [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _giftWrapEventId2,
-                conversationId: convId,
-                senderPubkey: _validPubkeyB,
-                content: 'https://blossom.example.com/file.enc',
-                createdAt: 1699999000,
-                giftWrapId: _giftWrapEventId2,
-                messageKind: EventKind.fileMessage,
-                isDeleted: false,
-                twinCollapsed: false,
-                fileType: 'image/jpeg',
-              ),
-            ],
+            (_) async => DirectMessageRow(
+              ownerPubkey: '',
+              id: _giftWrapEventId2,
+              conversationId: convId,
+              senderPubkey: _validPubkeyB,
+              content: 'https://blossom.example.com/file.enc',
+              createdAt: 1699999000,
+              giftWrapId: _giftWrapEventId2,
+              messageKind: EventKind.fileMessage,
+              isDeleted: false,
+              twinCollapsed: false,
+              fileType: 'image/jpeg',
+            ),
           );
 
           when(

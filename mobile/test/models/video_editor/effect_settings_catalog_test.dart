@@ -142,6 +142,44 @@ void main() {
       expect(frost.max, 3);
     });
 
+    test('starts the tiny planet upright and still, in the ranges the native '
+        'renderers clamp it to, spinning whole turns only', () {
+      expect(effectSettingValuesOf(EditorEffectType.tinyPlanet, const {}), {
+        EffectSettingKeys.size: 1.0,
+        EffectSettingKeys.angle: 0.0,
+        EffectSettingKeys.spin: 0,
+        EffectSettingKeys.direction: 1,
+      });
+      final settings = {
+        for (final setting in effectSettingsOf(EditorEffectType.tinyPlanet))
+          setting.key: setting,
+      };
+      final size = settings[EffectSettingKeys.size]! as EffectSliderSetting;
+      expect((size.min, size.max), (0.5, 2.0));
+      final angle = settings[EffectSettingKeys.angle]! as EffectSliderSetting;
+      expect((angle.min, angle.max), (-180.0, 180.0));
+      expect(angle.unit, EffectSliderUnit.degrees);
+      final spin = settings[EffectSettingKeys.spin]! as EffectSliderSetting;
+      expect((spin.min, spin.max, spin.divisions), (0.0, 3.0, 3));
+      expect(spin.read(1.6), 2);
+    });
+
+    test('offers the way the tiny planet spins only once it spins', () {
+      final direction = effectSettingOf(
+        EditorEffectType.tinyPlanet,
+        EffectSettingKeys.direction,
+      )!;
+
+      expect(
+        direction.isShown(const {EffectSettingKeys.spin: 0}, onBeat: false),
+        isFalse,
+      );
+      expect(
+        direction.isShown(const {EffectSettingKeys.spin: 1}, onBeat: false),
+        isTrue,
+      );
+    });
+
     test('starts the handheld sway at its default roll and speed, and the '
         'speed lines white, from the middle, at their default look', () {
       expect(effectSettingValuesOf(EditorEffectType.handheldSway, const {}), {
@@ -157,6 +195,27 @@ void main() {
         EffectSettingKeys.reach: 0.55,
         EffectSettingKeys.speed: 1,
       });
+    });
+
+    // The native SlowZoomVideoEffect reads a negative direction as zooming
+    // out, and the point it zooms towards from 0 to 1; how far it zooms is its
+    // intensity.
+    test('starts the slow zoom zooming in towards the middle, and lets it '
+        'zoom out instead', () {
+      const type = EditorEffectType.slowZoom;
+      final direction =
+          effectSettingOf(type, EffectSettingKeys.direction)!
+              as EffectChoiceSetting;
+
+      expect(effectSettingValuesOf(type, const {}), {
+        EffectSettingKeys.direction: 1,
+        EffectSettingKeys.centerX: 0.5,
+        EffectSettingKeys.centerY: 0.5,
+      });
+      expect(direction.choices, [
+        (value: 1, label: EffectSettingLabel.zoomIn),
+        (value: -1, label: EffectSettingLabel.zoomOut),
+      ]);
     });
 
     test('keeps the speed lines between 16 and 96, whole', () {
@@ -671,6 +730,31 @@ void main() {
 
       expect(values[EffectSettingKeys.range], 90.0);
       expect(values[EffectSettingKeys.softness], 0.0);
+    });
+  });
+
+  group('stylized look and rainbow cycle settings', () {
+    test('leave cyberpunk and vaporwave with their intensity alone, as the '
+        'other looks are', () {
+      expect(effectSettingsOf(EditorEffectType.cyberpunk), isEmpty);
+      expect(effectSettingsOf(EditorEffectType.vaporwave), isEmpty);
+    });
+
+    test('turn the rainbow cycle at its own pace unless the creator speeds '
+        'it up or slows it down, but never stop it', () {
+      expect(effectSettingStartsOf(EditorEffectType.rainbowCycle), {
+        EffectSettingKeys.speed: 1.0,
+      });
+      final values = effectSettingValuesOf(EditorEffectType.rainbowCycle, {
+        EffectSettingKeys.speed: 0,
+      });
+      expect(values[EffectSettingKeys.speed], 0.25);
+      final fastest = effectSettingValuesOf(EditorEffectType.rainbowCycle, {
+        EffectSettingKeys.speed: 10,
+      });
+      // The native RainbowCycle caps its pace at three times the default,
+      // which keeps a red picture from flashing; see rainbow_cycle_test.dart.
+      expect(fastest[EffectSettingKeys.speed], 3.0);
     });
   });
 

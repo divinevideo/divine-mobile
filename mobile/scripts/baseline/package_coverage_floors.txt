@@ -35,6 +35,7 @@ divine_camera 100
 divine_device_attestation 100
 divine_quick_actions 76
 divine_status_client 100
+divine_text_looks 100
 divine_ui 100
 divine_video_player 100
 dm_repository 93

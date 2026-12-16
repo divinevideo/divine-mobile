@@ -300,6 +300,7 @@ void main() {
             };
 
         final clip = _createClip(trimStart: const Duration(seconds: 2));
+        final savedFrom = DateTime.now();
         final result =
             await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
               clip: clip,
@@ -317,6 +318,13 @@ void main() {
         expect(result!.video?.file?.path, equals('/documents/divine_1.mp4'));
         expect(result.id, isNot(equals(clip.id)));
         expect(result.targetAspectRatio, equals(model.AspectRatio.vertical));
+        expect(
+          result.recordedAt.isBefore(savedFrom),
+          isFalse,
+          reason:
+              'the library sorts newest first, so a clip saved now must not '
+              'keep the source clip date (${clip.recordedAt})',
+        );
         expect(
           forwardedPersistent,
           isTrue,

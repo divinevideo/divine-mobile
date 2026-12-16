@@ -32,7 +32,12 @@ import 'package:openvine/widgets/vine_bottom_nav.dart';
 /// video is published, and each line of them pushes the author row up. So
 /// the overlay shows the tallest form of each: a title line, a full
 /// two-line description, a sound row and a caption pill.
-class VideoEditorFeedPreviewOverlay extends ConsumerWidget {
+///
+/// The feed is only built while it shows or fades out. The canvas rebuilds
+/// this overlay on every editor change, such as each step of dragging a layer
+/// along the timeline, and laying out the whole feed UI each time cost those
+/// frames several milliseconds while nothing of it was on screen.
+class VideoEditorFeedPreviewOverlay extends StatefulWidget {
   /// Creates a [VideoEditorFeedPreviewOverlay].
   const VideoEditorFeedPreviewOverlay({
     required this.targetAspectRatio,
@@ -42,17 +47,56 @@ class VideoEditorFeedPreviewOverlay extends ConsumerWidget {
 
   static const _animationDuration = Duration(milliseconds: 200);
 
-  /// The phone the overlay shows the feed of in a wide or large window.
-  static const Size _phoneWindow = Size(402, 874);
-
-  /// The home indicator inset of [_phoneWindow].
-  static const double _phoneBottomInset = 34;
-
   /// The target aspect ratio of the video being edited.
   final double targetAspectRatio;
 
   /// Whether the feed preview is currently visible.
   final bool isFeedPreviewVisible;
+
+  @override
+  State<VideoEditorFeedPreviewOverlay> createState() =>
+      _VideoEditorFeedPreviewOverlayState();
+}
+
+class _VideoEditorFeedPreviewOverlayState
+    extends State<VideoEditorFeedPreviewOverlay> {
+  /// Whether the feed is on screen: visible, or still fading out.
+  late bool _isShown = widget.isFeedPreviewVisible;
+
+  @override
+  void didUpdateWidget(VideoEditorFeedPreviewOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isFeedPreviewVisible) _isShown = true;
+  }
+
+  void _onFadeEnd() {
+    if (widget.isFeedPreviewVisible || !_isShown) return;
+    setState(() => _isShown = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        duration: VideoEditorFeedPreviewOverlay._animationDuration,
+        opacity: widget.isFeedPreviewVisible ? 0.3 : 0.0,
+        curve: Curves.easeInOut,
+        onEnd: _onFadeEnd,
+        child: _isShown ? const _FeedPreview() : const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+/// The feed UI the overlay shows, framed like the feed frames the video.
+class _FeedPreview extends ConsumerWidget {
+  const _FeedPreview();
+
+  /// The phone the overlay shows the feed of in a wide or large window.
+  static const Size _phoneWindow = Size(402, 874);
+
+  /// The home indicator inset of [_phoneWindow].
+  static const double _phoneBottomInset = 34;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,60 +121,53 @@ class VideoEditorFeedPreviewOverlay extends ConsumerWidget {
         ? _phoneBottomInset
         : view.viewPadding.bottom / view.devicePixelRatio;
 
-    return IgnorePointer(
-      child: AnimatedOpacity(
-        duration: _animationDuration,
-        opacity: isFeedPreviewVisible ? 0.3 : 0.0,
-        curve: Curves.easeInOut,
-        child: Center(
-          child: FittedBox(
-            child: SizedBox(
-              width: screenSize.width,
-              height: screenSize.height - vineBottomNavBarHeight - bottomInset,
-              // The feed's video ends above the bottom nav, so its overlay
-              // sees no bottom inset.
-              child: MediaQuery.removeViewPadding(
-                context: context,
-                removeBottom: true,
-                // The feed's overlay sizes parts of itself from the screen.
-                child: _FeedScreenSize(
-                  size: screenSize,
-                  child: Stack(
-                    fit: .expand,
-                    children: [
-                      const FeedModeSwitch(isPreviewMode: true),
+    return Center(
+      child: FittedBox(
+        child: SizedBox(
+          width: screenSize.width,
+          height: screenSize.height - vineBottomNavBarHeight - bottomInset,
+          // The feed's video ends above the bottom nav, so its overlay
+          // sees no bottom inset.
+          child: MediaQuery.removeViewPadding(
+            context: context,
+            removeBottom: true,
+            // The feed's overlay sizes parts of itself from the screen.
+            child: _FeedScreenSize(
+              size: screenSize,
+              child: Stack(
+                fit: .expand,
+                children: [
+                  const FeedModeSwitch(isPreviewMode: true),
 
-                      VideoOverlayActions(
-                        video: VideoEvent(
-                          id: 'preview',
-                          pubkey: publicKey ?? '',
-                          timestamp: DateTime.now(),
-                          createdAt: DateTime.now().millisecondsSinceEpoch,
-                          title: l10n.videoMetadataTitleLabel,
-                          // The line break keeps the description at its full
-                          // two lines, however short each line is.
-                          content:
-                              '${l10n.videoMetadataDescriptionLabel}\n'
-                              '${l10n.videoEditorFeedPreviewContent}',
-                        ),
-                        subtitleLayer: Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: videoOverlaySubtitleGap,
-                          ),
-                          child: CaptionPill(
-                            text: captionCue ?? l10n.videoEditorCaptionsLabel,
-                          ),
-                        ),
-                        isVisible: true,
-                        isActive: true,
-                        isPreviewMode: true,
-                        isFullscreen: true,
-                        showBottomGradient: false,
-                        showSoundRowPlaceholder: true,
+                  VideoOverlayActions(
+                    video: VideoEvent(
+                      id: 'preview',
+                      pubkey: publicKey ?? '',
+                      timestamp: DateTime.now(),
+                      createdAt: DateTime.now().millisecondsSinceEpoch,
+                      title: l10n.videoMetadataTitleLabel,
+                      // The line break keeps the description at its full
+                      // two lines, however short each line is.
+                      content:
+                          '${l10n.videoMetadataDescriptionLabel}\n'
+                          '${l10n.videoEditorFeedPreviewContent}',
+                    ),
+                    subtitleLayer: Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: videoOverlaySubtitleGap,
                       ),
-                    ],
+                      child: CaptionPill(
+                        text: captionCue ?? l10n.videoEditorCaptionsLabel,
+                      ),
+                    ),
+                    isVisible: true,
+                    isActive: true,
+                    isPreviewMode: true,
+                    isFullscreen: true,
+                    showBottomGradient: false,
+                    showSoundRowPlaceholder: true,
                   ),
-                ),
+                ],
               ),
             ),
           ),

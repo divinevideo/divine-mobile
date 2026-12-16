@@ -24,6 +24,7 @@
 		3022EC47C146DD5616AECD1C /* ZoomBlurVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACBE0FACDF9FD247E54F0256 /* ZoomBlurVideoEffect.swift */; };
 		9C3A90FFB86D73E344690E54 /* BassHitVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = C758D97FA3DB6D866037E13A /* BassHitVideoEffect.swift */; };
 		E16EDE6A884CB139195DFB63 /* HeartbeatVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7031FD44107433E964E8BD49 /* HeartbeatVideoEffect.swift */; };
+		E2C578BCE9912EB6B6D291EB /* SlowZoomVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3657AC14621966B8CAED7E8A /* SlowZoomVideoEffect.swift */; };
 		066A814935C4244CB0A2B58A /* BlastVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = B727FBF6D12291C68DDA864B /* BlastVideoEffect.swift */; };
 		0B964F187C63C761CEA07B49 /* SpinBlurVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6BDF245745076FFA57D130 /* SpinBlurVideoEffect.swift */; };
 		768CADD7E65FAEA3BBE0BDD6 /* ComicVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDBBD1276DE7929A25452428 /* ComicVideoEffect.swift */; };
@@ -36,6 +37,7 @@
 		86C42D77A8DD60AFE529A0B2 /* SpeedLinesVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00A8359CBCA16E8EA30E55DD /* SpeedLinesVideoEffect.swift */; };
 		7D271CED97391C4DB056CE2B /* HandheldSwayVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34EEF6AA056A7B22A5FC3D49 /* HandheldSwayVideoEffect.swift */; };
 		58F680AA7AF70BD6E4BC7586 /* ShatteredGlassVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C0A938552CDC5A9CD1BC13 /* ShatteredGlassVideoEffect.swift */; };
+		9F35B3EB4C5F7FA6AC83042E /* TinyPlanetVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1BB63B53AF1BF1CC2DD42AF /* TinyPlanetVideoEffect.swift */; };
 		E643D7ED41609CAECBDE60D9 /* LightRaysVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DCCD1B4FE91217318DA362 /* LightRaysVideoEffect.swift */; };
 		8FCB8EEF354AACD2B31528B4 /* AnamorphicVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90591D699B2A7411E10B64AF /* AnamorphicVideoEffect.swift */; };
 		B2B586EE5CCD311F6254F28B /* PrismVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F966BB2EC250CD1C802A17C /* PrismVideoEffect.swift */; };
@@ -74,12 +76,15 @@
 		70A324E7C17D281C8AEF7E5A /* XRayVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F178E4A4F3909941224112FA /* XRayVideoEffect.swift */; };
 		681A0A0F1CD343C2B4B24C98 /* HologramVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F097E7FDFCC071742CD8B210 /* HologramVideoEffect.swift */; };
 		A2BD54406DFB80A768E515E4 /* EmbossVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D47C18885A8087A2678F2C /* EmbossVideoEffect.swift */; };
+		8E4EF00E957B77799B57EEE3 /* BlueprintVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4767749B971754A18411D28D /* BlueprintVideoEffect.swift */; };
 		96AFA3B7D9B30593590348EB /* PopArtVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFEA0D540785066AD46222CB /* PopArtVideoEffect.swift */; };
 		CAEF529431493EA93E061C8C /* PaperCutVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07DE48D73BAFAD61F46BF90A /* PaperCutVideoEffect.swift */; };
 		0C8EF03191AD61665D3D472D /* CrossStitchVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = A93B7C36659CA56AFAF76C8D /* CrossStitchVideoEffect.swift */; };
 		4AA410879953EAF907209CA5 /* BricksVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 409CC1FF635BE6F326FAB4DF /* BricksVideoEffect.swift */; };
 		E5D13268C70E0C097FA36A12 /* LookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B983AFC220414808CDD432 /* LookVideoEffect.swift */; };
 		3E188DF5D2C7934E4E754EF1 /* ColorSplashVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1C8F1354AF4E1899FCB3A3 /* ColorSplashVideoEffect.swift */; };
+		100AD754594D63E11BC0F501 /* StylizedLookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEE464A49EEBF105403EF29 /* StylizedLookVideoEffect.swift */; };
+		B00BD854C32AF47A7F11C030 /* RainbowCycleVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF9D5436F5E2CB80BB9AB1FF /* RainbowCycleVideoEffect.swift */; };
 		AD1A57E0B7D24F3E9A8C2C12 /* AdjustVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1A57E0B7D24F3E9A8C2C11 /* AdjustVideoEffect.swift */; };
 		4538A593ED259ADE95BE0F82 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9F614F010AAECBECA4DA109 /* Foundation.framework */; };
 		4F86E81FB269DE72E2131EBC /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E86217C65C2A7ED5885FDC2 /* NotificationService.swift */; };
@@ -228,6 +233,7 @@
 		ACBE0FACDF9FD247E54F0256 /* ZoomBlurVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ZoomBlurVideoEffect.swift; sourceTree = "<group>"; };
 		C758D97FA3DB6D866037E13A /* BassHitVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BassHitVideoEffect.swift; sourceTree = "<group>"; };
 		7031FD44107433E964E8BD49 /* HeartbeatVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HeartbeatVideoEffect.swift; sourceTree = "<group>"; };
+		3657AC14621966B8CAED7E8A /* SlowZoomVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SlowZoomVideoEffect.swift; sourceTree = "<group>"; };
 		B727FBF6D12291C68DDA864B /* BlastVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BlastVideoEffect.swift; sourceTree = "<group>"; };
 		FE6BDF245745076FFA57D130 /* SpinBlurVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SpinBlurVideoEffect.swift; sourceTree = "<group>"; };
 		DDBBD1276DE7929A25452428 /* ComicVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ComicVideoEffect.swift; sourceTree = "<group>"; };
@@ -240,6 +246,7 @@
 		00A8359CBCA16E8EA30E55DD /* SpeedLinesVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SpeedLinesVideoEffect.swift; sourceTree = "<group>"; };
 		34EEF6AA056A7B22A5FC3D49 /* HandheldSwayVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HandheldSwayVideoEffect.swift; sourceTree = "<group>"; };
 		92C0A938552CDC5A9CD1BC13 /* ShatteredGlassVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ShatteredGlassVideoEffect.swift; sourceTree = "<group>"; };
+		B1BB63B53AF1BF1CC2DD42AF /* TinyPlanetVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TinyPlanetVideoEffect.swift; sourceTree = "<group>"; };
 		98DCCD1B4FE91217318DA362 /* LightRaysVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LightRaysVideoEffect.swift; sourceTree = "<group>"; };
 		90591D699B2A7411E10B64AF /* AnamorphicVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AnamorphicVideoEffect.swift; sourceTree = "<group>"; };
 		6F966BB2EC250CD1C802A17C /* PrismVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PrismVideoEffect.swift; sourceTree = "<group>"; };
@@ -278,12 +285,15 @@
 		F178E4A4F3909941224112FA /* XRayVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = XRayVideoEffect.swift; sourceTree = "<group>"; };
 		F097E7FDFCC071742CD8B210 /* HologramVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HologramVideoEffect.swift; sourceTree = "<group>"; };
 		28D47C18885A8087A2678F2C /* EmbossVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EmbossVideoEffect.swift; sourceTree = "<group>"; };
+		4767749B971754A18411D28D /* BlueprintVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BlueprintVideoEffect.swift; sourceTree = "<group>"; };
 		CFEA0D540785066AD46222CB /* PopArtVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PopArtVideoEffect.swift; sourceTree = "<group>"; };
 		07DE48D73BAFAD61F46BF90A /* PaperCutVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PaperCutVideoEffect.swift; sourceTree = "<group>"; };
 		A93B7C36659CA56AFAF76C8D /* CrossStitchVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CrossStitchVideoEffect.swift; sourceTree = "<group>"; };
 		409CC1FF635BE6F326FAB4DF /* BricksVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BricksVideoEffect.swift; sourceTree = "<group>"; };
 		D4B983AFC220414808CDD432 /* LookVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LookVideoEffect.swift; sourceTree = "<group>"; };
 		CC1C8F1354AF4E1899FCB3A3 /* ColorSplashVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ColorSplashVideoEffect.swift; sourceTree = "<group>"; };
+		EAEE464A49EEBF105403EF29 /* StylizedLookVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StylizedLookVideoEffect.swift; sourceTree = "<group>"; };
+		AF9D5436F5E2CB80BB9AB1FF /* RainbowCycleVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RainbowCycleVideoEffect.swift; sourceTree = "<group>"; };
 		AD1A57E0B7D24F3E9A8C2C11 /* AdjustVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AdjustVideoEffect.swift; sourceTree = "<group>"; };
 		0E3A100F5AEE1456DCC23B03 /* Pods-Runner.debug-divineuitests.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug-divineuitests.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug-divineuitests.xcconfig"; sourceTree = "<group>"; };
 		0F9089E8B21DD51EA95A008F /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
@@ -570,6 +580,7 @@
 				ACBE0FACDF9FD247E54F0256 /* ZoomBlurVideoEffect.swift */,
 				C758D97FA3DB6D866037E13A /* BassHitVideoEffect.swift */,
 				7031FD44107433E964E8BD49 /* HeartbeatVideoEffect.swift */,
+				3657AC14621966B8CAED7E8A /* SlowZoomVideoEffect.swift */,
 				B727FBF6D12291C68DDA864B /* BlastVideoEffect.swift */,
 				FE6BDF245745076FFA57D130 /* SpinBlurVideoEffect.swift */,
 				DDBBD1276DE7929A25452428 /* ComicVideoEffect.swift */,
@@ -582,6 +593,7 @@
 				00A8359CBCA16E8EA30E55DD /* SpeedLinesVideoEffect.swift */,
 				34EEF6AA056A7B22A5FC3D49 /* HandheldSwayVideoEffect.swift */,
 				92C0A938552CDC5A9CD1BC13 /* ShatteredGlassVideoEffect.swift */,
+				B1BB63B53AF1BF1CC2DD42AF /* TinyPlanetVideoEffect.swift */,
 				98DCCD1B4FE91217318DA362 /* LightRaysVideoEffect.swift */,
 				90591D699B2A7411E10B64AF /* AnamorphicVideoEffect.swift */,
 				6F966BB2EC250CD1C802A17C /* PrismVideoEffect.swift */,
@@ -620,12 +632,15 @@
 				F178E4A4F3909941224112FA /* XRayVideoEffect.swift */,
 				F097E7FDFCC071742CD8B210 /* HologramVideoEffect.swift */,
 				28D47C18885A8087A2678F2C /* EmbossVideoEffect.swift */,
+				4767749B971754A18411D28D /* BlueprintVideoEffect.swift */,
 				CFEA0D540785066AD46222CB /* PopArtVideoEffect.swift */,
 				07DE48D73BAFAD61F46BF90A /* PaperCutVideoEffect.swift */,
 				A93B7C36659CA56AFAF76C8D /* CrossStitchVideoEffect.swift */,
 				409CC1FF635BE6F326FAB4DF /* BricksVideoEffect.swift */,
 				D4B983AFC220414808CDD432 /* LookVideoEffect.swift */,
 				CC1C8F1354AF4E1899FCB3A3 /* ColorSplashVideoEffect.swift */,
+				EAEE464A49EEBF105403EF29 /* StylizedLookVideoEffect.swift */,
+				AF9D5436F5E2CB80BB9AB1FF /* RainbowCycleVideoEffect.swift */,
 				AD1A57E0B7D24F3E9A8C2C11 /* AdjustVideoEffect.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				1D777AEE1B05282C0928DE2F /* PrivacyInfo.xcprivacy */,
@@ -1158,6 +1173,7 @@
 				3022EC47C146DD5616AECD1C /* ZoomBlurVideoEffect.swift in Sources */,
 				9C3A90FFB86D73E344690E54 /* BassHitVideoEffect.swift in Sources */,
 				E16EDE6A884CB139195DFB63 /* HeartbeatVideoEffect.swift in Sources */,
+				E2C578BCE9912EB6B6D291EB /* SlowZoomVideoEffect.swift in Sources */,
 				066A814935C4244CB0A2B58A /* BlastVideoEffect.swift in Sources */,
 				0B964F187C63C761CEA07B49 /* SpinBlurVideoEffect.swift in Sources */,
 				768CADD7E65FAEA3BBE0BDD6 /* ComicVideoEffect.swift in Sources */,
@@ -1170,6 +1186,7 @@
 				86C42D77A8DD60AFE529A0B2 /* SpeedLinesVideoEffect.swift in Sources */,
 				7D271CED97391C4DB056CE2B /* HandheldSwayVideoEffect.swift in Sources */,
 				58F680AA7AF70BD6E4BC7586 /* ShatteredGlassVideoEffect.swift in Sources */,
+				9F35B3EB4C5F7FA6AC83042E /* TinyPlanetVideoEffect.swift in Sources */,
 				E643D7ED41609CAECBDE60D9 /* LightRaysVideoEffect.swift in Sources */,
 				8FCB8EEF354AACD2B31528B4 /* AnamorphicVideoEffect.swift in Sources */,
 				B2B586EE5CCD311F6254F28B /* PrismVideoEffect.swift in Sources */,
@@ -1208,12 +1225,15 @@
 				70A324E7C17D281C8AEF7E5A /* XRayVideoEffect.swift in Sources */,
 				681A0A0F1CD343C2B4B24C98 /* HologramVideoEffect.swift in Sources */,
 				A2BD54406DFB80A768E515E4 /* EmbossVideoEffect.swift in Sources */,
+				8E4EF00E957B77799B57EEE3 /* BlueprintVideoEffect.swift in Sources */,
 				96AFA3B7D9B30593590348EB /* PopArtVideoEffect.swift in Sources */,
 				CAEF529431493EA93E061C8C /* PaperCutVideoEffect.swift in Sources */,
 				0C8EF03191AD61665D3D472D /* CrossStitchVideoEffect.swift in Sources */,
 				4AA410879953EAF907209CA5 /* BricksVideoEffect.swift in Sources */,
 				E5D13268C70E0C097FA36A12 /* LookVideoEffect.swift in Sources */,
 				3E188DF5D2C7934E4E754EF1 /* ColorSplashVideoEffect.swift in Sources */,
+				100AD754594D63E11BC0F501 /* StylizedLookVideoEffect.swift in Sources */,
+				B00BD854C32AF47A7F11C030 /* RainbowCycleVideoEffect.swift in Sources */,
 				AD1A57E0B7D24F3E9A8C2C12 /* AdjustVideoEffect.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				2F7B5DA248607A8E6E3461C2 /* RecorderActivityAttributes.swift in Sources */,

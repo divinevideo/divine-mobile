@@ -51,6 +51,10 @@ abstract final class EffectSettingKeys {
   /// down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
 
+  /// How many whole turns the tiny planet spins through over its window: 0
+  /// holds it still.
+  static const spin = 'spin';
+
   /// Where tilt-shift's sharp band lies, as a share of the frame.
   static const focus = 'focus';
 
@@ -201,6 +205,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       tunnelVideoEffectId || spiralTunnelVideoEffectId => _tunnelSettings,
       heatHazeVideoEffectId => _heatHazeSettings,
       shatteredGlassVideoEffectId => _shatteredGlassSettings,
+      tinyPlanetVideoEffectId => _tinyPlanetSettings,
       zoomBlurVideoEffectId || spinBlurVideoEffectId => _centerSettings,
       handheldSwayVideoEffectId => _handheldSwaySettings,
       speedLinesVideoEffectId => _speedLinesSettings,
@@ -250,6 +255,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
       colorSplashVideoEffectId => _colorSplashSettings,
+      rainbowCycleVideoEffectId => _rainbowCycleSettings,
       introCircleVideoEffectId || outroCircleVideoEffectId => _irisSettings,
       watercolorVideoEffectId || oilPaintVideoEffectId => _paintSettings,
       pencilSketchVideoEffectId => _pencilSketchSettings,
@@ -261,6 +267,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       xRayVideoEffectId => _xRaySettings,
       hologramVideoEffectId => _hologramSettings,
       embossVideoEffectId => _embossSettings,
+      blueprintVideoEffectId => _blueprintSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
@@ -277,6 +284,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
       heartbeatVideoEffectId => _heartbeatSettings,
+      slowZoomVideoEffectId => _slowZoomSettings,
       plasmaVideoEffectId => _plasmaSettings,
       energyWaveVideoEffectId => _energyWaveSettings,
       smokeBurstVideoEffectId => _smokeBurstSettings,
@@ -577,6 +585,25 @@ const _heartbeatSettings = <EffectSetting>[
   _hitRepeat,
   _heartbeatInterval,
   _hitPunch,
+];
+
+/// Whether the slow zoom zooms in or out over its window, and the point it
+/// zooms towards, the middle by default. Zoomed out it starts close in on
+/// that point and opens out to the whole frame. How far it zooms is its
+/// intensity.
+const _slowZoomSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.zoomIn),
+      (value: -1, label: EffectSettingLabel.zoomOut),
+    ],
+    defaultValue: 1,
+  ),
+  _centerX,
+  _centerY,
 ];
 
 /// The colour of a blast's glow, liquid or smoke: electric blue for the
@@ -903,6 +930,53 @@ const _shatteredGlassSettings = <EffectSetting>[
     max: 2,
   ),
 ];
+
+/// The tiny planet's size and turn, and how many whole turns it spins
+/// through over its window, so one over the whole video loops without a
+/// jump; which way it spins only matters once it does.
+const _tinyPlanetSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 0,
+    min: -180,
+    max: 180,
+    divisions: 72,
+    unit: EffectSliderUnit.degrees,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.spin,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 0,
+    max: 3,
+    divisions: 3,
+    unit: EffectSliderUnit.count,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.clockwise),
+      (value: -1, label: EffectSettingLabel.anticlockwise),
+    ],
+    defaultValue: 1,
+    shownWhen: _whenTinyPlanetSpins,
+  ),
+];
+
+bool _whenTinyPlanetSpins(EffectSettingValues values, {required bool onBeat}) =>
+    ((values[EffectSettingKeys.spin] as num?) ?? 0) > 0;
 
 /// How fast a light moves, from still to three times its pace.
 const _lightSpeed = EffectSliderSetting(
@@ -1487,6 +1561,26 @@ const _colorSplashSettings = <EffectSetting>[
   ),
 ];
 
+/// How fast the rainbow cycle turns the hues: from a quarter of its pace up
+/// to three times it. At its pace one turn takes five seconds, and even at
+/// three times it a red rises and falls once every 1.7 seconds, far below
+/// the more than three flashes a second that count as hazardous; see the
+/// native `RainbowCycleVideoEffect` and
+/// `test/shaders/rainbow_cycle_test.dart`. The hues only turn in whole turns
+/// over the effect's window, at least one, so a slow pace over a short window
+/// turns faster than it asks; only a window too short for one turn at the top
+/// pace, shorter than a second and two thirds, holds the hues still.
+const _rainbowCycleSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    min: 0.25,
+    max: 3,
+  ),
+];
+
 /// The shape the circle intro or outro opens or closes in: a circle, as every
 /// one saved before it had a shape, unless the user picks a heart, a star, a
 /// triangle, a diamond or a hexagon.
@@ -1664,6 +1758,26 @@ const _embossSettings = <EffectSetting>[
     label: EffectSettingLabel.depth,
     group: EffectSettingGroup.look,
     defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// How faint an outline the blueprint still draws, and how close together
+/// its grid lines lie, from half to twice the default; see the native
+/// `BlueprintVideoEffect`.
+const _blueprintSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.density,
+    label: EffectSettingLabel.density,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
     max: 2,
   ),
 ];

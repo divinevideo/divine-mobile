@@ -2263,6 +2263,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesSheetPlaying => 'እየተጫወተ ነው';
 
   @override
+  String get seriesSheetNew => 'አዲስ';
+
+  @override
   String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
 
   @override
@@ -4246,9 +4249,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'በውሃ ምልክት አስቀምጥ';
 
   @override
-  String get dmAttachVideo => 'ቪዲዮ አይዝ';
-
-  @override
   String get dmVideoUnavailable => 'ይህን ቪዲዮ መክፈት አልተቻለም';
 
   @override
@@ -4256,6 +4256,22 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'ቪዲዮ መላክ አልተቻለም';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'በመላክ ላይ ሳለ ግንኙነትዎ ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'ረቂቁን በመላክ ላይ ሳለ ግንኙነትዎ ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get dmVideoSendServerError =>
+      'አገልጋያችን ችግር አጋጥሞታል። ትንሽ ቆይተው እንደገና ይሞክሩ።';
+
+  @override
+  String get dmDraftSendServerError =>
+      'ረቂቁን በመላክ ላይ ሳለ አገልጋያችን ችግር አጋጥሞታል። ትንሽ ቆይተው እንደገና ይሞክሩ።';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4267,6 +4283,41 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ቪዲዮ ከጋለሪዎ';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ረቂቅ ከቤተ-መጽሐፍትዎ';
+
+  @override
+  String get dmDraftPickerTitle => 'ረቂቅ ያክሉ';
+
+  @override
+  String get dmComposerShowEmoji => 'ኢሞጂ አሳይ';
+
+  @override
+  String get dmComposerShowKeyboard => 'የቁልፍ ሰሌዳ አሳይ';
+
+  @override
+  String get dmAttachRecordVideo => 'ቪዲዮ ቅረጽ';
+
+  @override
+  String get dmComposerAttachmentVideo => 'ቪዲዮ';
+
+  @override
+  String get dmComposerAttachmentDraft => 'ረቂቅ';
+
+  @override
+  String get dmAttachSticker => 'ተለጣፊ ያክሉ';
+
+  @override
+  String get dmSticker => 'ተለጣፊ';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ተለጣፊ: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'የሚልኩትን መጠቀም ይችላሉ';
 
   @override
   String get dmClipBadge => 'ክሊፕ';
@@ -4323,8 +4374,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'ቪዲዮው አልተላከም';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን ማረጋገጥ አልቻልንም፣ ስለዚህ እንደ ክሊፕ መላክ አይቻልም።';
+  String get dmClipNotVerifiedWarning =>
+      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን ማረጋገጥ አልቻልንም፣ ስለዚህ ወደ ክሊፖቻቸው መጨመር አይችሉም።';
+
+  @override
+  String get dmClipSendAnyway => 'ቢሆንም ላክ';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'አንድ ክሊፕ ማረጋገጥ አልተቻለም። ቢሆንም ለመላክ ውይይቱን ይክፈቱ።';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'ክሊፑ ገና አልተላከም';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6709,9 +6770,6 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'ይህን ውይይት የሚያነበው የለም። በምትኩ Divine Moderation ላይ መልእክት ይላኩ።';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'ለሁሉም ሰው መሰረዝ አልተቻለም።';
@@ -10116,6 +10174,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'የልብ ምት';
 
   @override
+  String get videoEditorEffectSlowZoom => 'ቀስ ያለ ማጉላት';
+
+  @override
   String get videoEditorEffectPlasma => 'ፕላዝማ';
 
   @override
@@ -10150,6 +10211,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'የተሰበረ መስታወት';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'ትንሽ ፕላኔት';
 
   @override
   String get videoEditorEffectEightBit => '8-ቢት';
@@ -10221,6 +10285,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ጎልቶ የወጣ ቅርጽ';
 
   @override
+  String get videoEditorEffectBlueprint => 'የሕንፃ ንድፍ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ቲል እና ብርቱካናማ';
 
   @override
@@ -10252,6 +10319,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'የቀለም ፍንጣቂ';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'ሳይበርፐንክ';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ቬፐርዌቭ';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'የቀስተ ደመና ዑደት';
 
   @override
   String get videoEditorEffectCategoryRetro => 'ሬትሮ';
@@ -10347,6 +10423,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'የምላጮች ብዛት';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'የሳንቃዎች ብዛት';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10402,6 +10481,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'ሸተር መዝጊያ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ብላይንድስ መክፈቻ';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ብላይንድስ መዝጊያ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -11356,6 +11441,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextShadowColor => 'የጥላ ቀለም';
 
   @override
+  String get videoEditorTextLook => 'ውጤት';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'አንጸባራቂ';
+
+  @override
+  String get videoEditorTextLookHollow => 'ባዶ';
+
+  @override
+  String get videoEditorTextLookChrome => 'ክሮም';
+
+  @override
+  String get videoEditorTextLookBreathe => 'እስትንፋስ';
+
+  @override
+  String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
+
+  @override
+  String get videoEditorTextLookColor => 'የውጤት ቀለም';
+
+  @override
   String get videoEditorTextLineHeight => 'የመስመር ቁመት';
 
   @override
@@ -11378,6 +11487,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'ጥምዝ';
+
+  @override
+  String get videoEditorTextStyleFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorTextThickness => 'ውፍረት';
+
+  @override
+  String get videoEditorTextStrength => 'ጥንካሬ';
+
+  @override
+  String get videoEditorTextStyleInUse => 'በጥቅም ላይ';
 
   @override
   String get videoEditorTextFillSolid => 'ነጠላ ቀለም';

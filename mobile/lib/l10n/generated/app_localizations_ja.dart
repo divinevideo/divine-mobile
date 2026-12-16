@@ -2144,6 +2144,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesSheetPlaying => '再生中';
 
   @override
+  String get seriesSheetNew => '新着';
+
+  @override
   String get seriesStripShowAllEpisodes => 'すべてのエピソードを表示';
 
   @override
@@ -4078,9 +4081,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'ウォーターマーク付きで保存';
 
   @override
-  String get dmAttachVideo => '動画を添付';
-
-  @override
   String get dmVideoUnavailable => '動画を開けませんでした';
 
   @override
@@ -4088,6 +4088,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => '動画を送信できませんでした';
+
+  @override
+  String get dmVideoSendConnectionLost => '送信中に接続が切れました。もう一度お試しください。';
+
+  @override
+  String get dmDraftSendConnectionLost => '下書きの送信中に接続が切れました。もう一度お試しください。';
+
+  @override
+  String get dmVideoSendServerError => 'サーバーで問題が発生しました。少し時間をおいてもう一度お試しください。';
+
+  @override
+  String get dmDraftSendServerError =>
+      '下書きの送信中にサーバーで問題が発生しました。少し時間をおいてもう一度お試しください。';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4099,6 +4112,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ギャラリーの動画';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ライブラリの下書き';
+
+  @override
+  String get dmDraftPickerTitle => '下書きを追加';
+
+  @override
+  String get dmComposerShowEmoji => '絵文字を表示';
+
+  @override
+  String get dmComposerShowKeyboard => 'キーボードを表示';
+
+  @override
+  String get dmAttachRecordVideo => '動画を撮影';
+
+  @override
+  String get dmComposerAttachmentVideo => '動画';
+
+  @override
+  String get dmComposerAttachmentDraft => '下書き';
+
+  @override
+  String get dmAttachSticker => 'ステッカーを追加';
+
+  @override
+  String get dmSticker => 'ステッカー';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ステッカー：$name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '送ったものは相手が使えます';
 
   @override
   String get dmClipBadge => 'クリップ';
@@ -4154,8 +4202,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '動画を送信できませんでした';
 
   @override
-  String get dmClipSendNotVerified =>
-      'このクリップがDivineのカメラで撮影されたことを確認できなかったため、クリップとして送信できません';
+  String get dmClipNotVerifiedWarning =>
+      'このクリップがDivineのカメラで撮影されたことを確認できなかったため、相手は自分のクリップに追加できません';
+
+  @override
+  String get dmClipSendAnyway => 'このまま送信';
+
+  @override
+  String get dmClipNotVerifiedOutcome => 'クリップを確認できませんでした。チャットを開いて、このまま送信できます';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'クリップはまだ送信されていません';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6504,9 +6561,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'このスレッドは誰も読んでいません。Divine Moderation にメッセージを送ってください。';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => '全員から削除できませんでした。';
@@ -9861,6 +9915,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectHeartbeat => '鼓動';
 
   @override
+  String get videoEditorEffectSlowZoom => 'スローズーム';
+
+  @override
   String get videoEditorEffectPlasma => 'プラズマ';
 
   @override
@@ -9895,6 +9952,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => '割れたガラス';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'リトルプラネット';
 
   @override
   String get videoEditorEffectEightBit => '8ビット';
@@ -9966,6 +10026,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectEmboss => 'エンボス';
 
   @override
+  String get videoEditorEffectBlueprint => '青写真';
+
+  @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';
 
   @override
@@ -9997,6 +10060,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'パートカラー';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'サイバーパンク';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ヴェイパーウェイヴ';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '虹色サイクル';
 
   @override
   String get videoEditorEffectCategoryRetro => 'レトロ';
@@ -10091,6 +10163,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '羽根の数';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '羽根の数';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10146,6 +10221,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'シャッタークローズ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ブラインドオープン';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ブラインドクローズ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -11094,6 +11175,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextShadowColor => '影の色';
 
   @override
+  String get videoEditorTextLook => 'エフェクト';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'シャイン';
+
+  @override
+  String get videoEditorTextLookHollow => '中抜き';
+
+  @override
+  String get videoEditorTextLookChrome => 'クローム';
+
+  @override
+  String get videoEditorTextLookBreathe => '呼吸';
+
+  @override
+  String get videoEditorTextLookStrength => 'エフェクトの強さ';
+
+  @override
+  String get videoEditorTextLookColor => 'エフェクトの色';
+
+  @override
   String get videoEditorTextLineHeight => '行の高さ';
 
   @override
@@ -11116,6 +11221,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'カーブ';
+
+  @override
+  String get videoEditorTextStyleFormat => '書式';
+
+  @override
+  String get videoEditorTextThickness => '太さ';
+
+  @override
+  String get videoEditorTextStrength => '強さ';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
 
   @override
   String get videoEditorTextFillSolid => '単色';

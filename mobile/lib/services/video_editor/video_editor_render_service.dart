@@ -1322,7 +1322,7 @@ class VideoEditorRenderService {
               : null,
         ),
     ];
-    return split ? [imageLayerSequence(parts)] : parts;
+    return foldImageLayers(item, parts);
   }
 
   /// Builds the [ColorFilter]s applied to the exported video from the tune

@@ -3869,6 +3869,12 @@ abstract class AppLocalizations {
   /// **'Playing'**
   String get seriesSheetPlaying;
 
+  /// Badge beside an episode the viewer has not watched that came out since they last watched the series, in a series' episodes sheet. Agrees with the word for episode.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get seriesSheetNew;
+
   /// Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up.
   ///
   /// In en, this message translates to:
@@ -7235,12 +7241,6 @@ abstract class AppLocalizations {
   /// **'Save with Watermark'**
   String get shareSheetSaveWithWatermark;
 
-  /// Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach video'**
-  String get dmAttachVideo;
-
   /// Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing.
   ///
   /// In en, this message translates to:
@@ -7259,25 +7259,115 @@ abstract class AppLocalizations {
   /// **'Couldn\'t send video'**
   String get dmVideoSendFailed;
 
+  /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when a video or clip DM stopped uploading because the connection timed out, dropped or could not be made. The failed video offers Retry, which can succeed once the connection is back. Must not blame the server or the sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection dropped while sending. Try again.'**
+  String get dmVideoSendConnectionLost;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when an editable draft sent in a DM stopped uploading because the connection timed out, dropped or could not be made. The failed draft offers Retry, which can succeed once the connection is back.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection dropped while sending the draft. Try again.'**
+  String get dmDraftSendConnectionLost;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the media server answered a video or clip DM upload with a server error (HTTP 5xx). The failed video offers Retry, which can succeed once the server recovers. "Our" is Divine speaking about its own server; do not blame the sender or their connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Our server hit a snag. Try again in a bit.'**
+  String get dmVideoSendServerError;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when the media server answered an editable draft DM upload with a server error (HTTP 5xx). The failed draft offers Retry, which can succeed once the server recovers. "Our" is Divine speaking about its own server.
+  ///
+  /// In en, this message translates to:
+  /// **'Our server hit a snag sending the draft. Try again in a bit.'**
+  String get dmDraftSendServerError;
+
   /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the picked video exceeds the encrypted video DM size limit, before anything is uploaded.
   ///
   /// In en, this message translates to:
   /// **'That video\'s too big to send. Pick one under {maxMegabytes} MB'**
   String dmVideoTooLarge(String maxMegabytes);
 
-  /// Option in the DM composer's attach menu that opens the user's clip library to send a raw clip they recorded with the Divine camera. The recipient can add a sent clip to their own clip library.
+  /// Screen-reader label for the button in the DM composer's row of actions that opens the user's clip library. Picked clips wait in the field until the person taps send. The recipient can add a sent clip to their own clip library.
   ///
   /// In en, this message translates to:
   /// **'Clip from your library'**
   String get dmAttachClipFromLibrary;
 
-  /// Option in the DM composer's attach menu that opens the device photo gallery to send any video. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording.
+  /// Screen-reader label for the button in the DM composer's row of actions that opens the device photo gallery. The picked video waits in the field until the person taps send. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording.
   ///
   /// In en, this message translates to:
   /// **'Video from your gallery'**
   String get dmAttachVideoFromGallery;
 
-  /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video.
+  /// Screen-reader label for the button in the DM composer's row of actions that lists the user's drafts. The picked draft waits in the field until the person taps send, and goes to the other person as an editable project, with its original clips and edit history.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from your library'**
+  String get dmAttachDraftFromLibrary;
+
+  /// Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a draft'**
+  String get dmDraftPickerTitle;
+
+  /// Screen-reader label for the smiley button in the DM composer's row of actions. It replaces the keyboard with an emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show emoji'**
+  String get dmComposerShowEmoji;
+
+  /// Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get dmComposerShowKeyboard;
+
+  /// Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a video'**
+  String get dmAttachRecordVideo;
+
+  /// Screen-reader label for the thumbnail of a video from the gallery that waits in the DM composer, above the text, until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get dmComposerAttachmentVideo;
+
+  /// Screen-reader label for the thumbnail of an editable draft that waits in the DM composer, above the text, until the person taps send. The draft goes out as a project the other person can open and edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get dmComposerAttachmentDraft;
+
+  /// Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a sticker'**
+  String get dmAttachSticker;
+
+  /// Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get dmSticker;
+
+  /// Screen-reader label for a sticker that waits in the DM composer, above the text, until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker: {name}'**
+  String dmStickerLabel(String name);
+
+  /// Title of a sheet shown once, when the person first sends clips or a draft in a direct message. Below it, the sheet explains that the recipient can add the clips to their own and post them with credit, or open and edit the draft. The sheet's button sends.
+  ///
+  /// In en, this message translates to:
+  /// **'They can use what you send'**
+  String get dmShareNoticeTitle;
+
+  /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video. Also the screen-reader label of a clip's thumbnail while it waits in the DM composer's field.
   ///
   /// In en, this message translates to:
   /// **'Clip'**
@@ -7355,7 +7445,7 @@ abstract class AppLocalizations {
   /// **'Sending…'**
   String get dmPendingVideoSending;
 
-  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it.
+  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
@@ -7373,11 +7463,29 @@ abstract class AppLocalizations {
   /// **'Video failed to send'**
   String get dmPendingVideoFailedSemantics;
 
-  /// SnackBar shown anywhere in the app, and the status line under the failed clip in the conversation, when a clip picked from the sender's own library has no valid Divine camera credential, so it is not sent: the recipient could never add it to their clips.
+  /// Status line under a clip in the conversation that failed its Divine camera check. The clip has not gone out yet; the sender can still send it as a plain video (Send anyway) or remove it. Says why the recipient will not be able to add it to their clips.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t confirm this clip was shot with the Divine camera, so it can\'t be sent as a clip.'**
-  String get dmClipSendNotVerified;
+  /// **'We couldn\'t confirm this clip was shot with the Divine camera, so they won\'t be able to add it to their clips.'**
+  String get dmClipNotVerifiedWarning;
+
+  /// Button under a clip that failed its Divine camera check: sends it as a plain video that the recipient can watch but not add to their clips.
+  ///
+  /// In en, this message translates to:
+  /// **'Send anyway'**
+  String get dmClipSendAnyway;
+
+  /// SnackBar shown anywhere in the app after a clip failed its Divine camera check, so the clips wait unsent until the sender opens the chat and sends it anyway or removes it. Appears after the chat name, as '{chat}: {outcome}'.
+  ///
+  /// In en, this message translates to:
+  /// **'A clip couldn\'t be verified. Open the chat to send it anyway.'**
+  String get dmClipNotVerifiedOutcome;
+
+  /// Screen reader label for a clip that failed its Divine camera check and waits for the sender to send it anyway or remove it.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip not sent yet'**
+  String get dmPendingClipNotVerifiedSemantics;
 
   /// Short note at the top of the DM composer's attach menu. Tells the sender, before they pick what to send, that the recipient can add a sent video to their own clip library and post it, and that the sender is then credited publicly in that post.
   ///
@@ -11548,12 +11656,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nobody is reading this conversation. Message Divine Moderation instead.'**
   String get dmSendBlockedRetiredMessage;
-
-  /// Names an own message whose delete-for-everyone is still in flight. Used twice: as the screen-reader label on the bubble's spinner, and as the visible title of the sheet that offers to try again. Keep it short enough to read as a sheet title.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleting for everyone'**
-  String get dmDeletePendingLabel;
 
   /// Temporary SnackBar text and failed-retraction sheet title shown when Delete for everyone was not confirmed for every recipient (#8201).
   ///
@@ -17358,6 +17460,12 @@ abstract class AppLocalizations {
   /// **'Heartbeat'**
   String get videoEditorEffectHeartbeat;
 
+  /// Name of a video effect: the picture zooms slowly and smoothly in or out over the clip, like the Ken Burns move in documentaries, optionally drifting towards a chosen point. Unlike Zoom Blur it stays sharp.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow Zoom'**
+  String get videoEditorEffectSlowZoom;
+
   /// Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes.
   ///
   /// In en, this message translates to:
@@ -17429,6 +17537,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shattered Glass'**
   String get videoEditorEffectShatteredGlass;
+
+  /// Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiny Planet'**
+  String get videoEditorEffectTinyPlanet;
 
   /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
   ///
@@ -17568,6 +17682,12 @@ abstract class AppLocalizations {
   /// **'Emboss'**
   String get videoEditorEffectEmboss;
 
+  /// Name of a video effect: the picture looks like an architectural blueprint, its outlines drawn as thin white lines on deep blue paper with a faint grid. Use your language's usual word for an architect's or engineer's blueprint or technical drawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint'**
+  String get videoEditorEffectBlueprint;
+
   /// Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; "& " may become your language's "and".
   ///
   /// In en, this message translates to:
@@ -17633,6 +17753,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Color Splash'**
   String get videoEditorEffectColorSplash;
+
+  /// Name of a video effect in the Looks group: a neon night colour grade with deep blacks, teal shadows, hot pink highlights and a glow round the lights. Keep the English genre name where speakers use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyberpunk'**
+  String get videoEditorEffectCyberpunk;
+
+  /// Name of a video effect in the Looks group: a soft, faded pastel colour grade in pink, lavender and turquoise, after the 2010s internet art style that recalls the 80s and 90s. Keep the English name where speakers use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaporwave'**
+  String get videoEditorEffectVaporwave;
+
+  /// Name of a video effect in the Looks group: every colour of the video slowly turns round the colour wheel, through all the colours of the rainbow, while the brightness stays the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow Cycle'**
+  String get videoEditorEffectRainbowCycle;
 
   /// Name of a group in the video effects picker: effects that look like old media, such as VHS tape, old film or an old TV.
   ///
@@ -17802,6 +17940,12 @@ abstract class AppLocalizations {
   /// **'Number of blades'**
   String get videoEditorEffectShapeShutterBlades;
 
+  /// Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of slats'**
+  String get videoEditorEffectShapeBlindsSlats;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -17915,6 +18059,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shutter Close'**
   String get videoEditorEffectShutterClose;
+
+  /// Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Open'**
+  String get videoEditorEffectBlindsOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Close'**
+  String get videoEditorEffectBlindsClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -18420,7 +18576,7 @@ abstract class AppLocalizations {
   /// **'Brush size'**
   String get videoEditorEffectSettingBrushSize;
 
-  /// Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching.
+  /// Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching or the blueprint's grid.
   ///
   /// In en, this message translates to:
   /// **'Density'**
@@ -19734,6 +19890,54 @@ abstract class AppLocalizations {
   /// **'Shadow color'**
   String get videoEditorTextShadowColor;
 
+  /// Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine, hollow, echo, chrome, wave, rainbow, breathe).
+  ///
+  /// In en, this message translates to:
+  /// **'Effect'**
+  String get videoEditorTextLook;
+
+  /// Name of a text effect in the video editor: a solid block extruded behind the letters so the title stands out in 3D.
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get videoEditorTextLookBlock;
+
+  /// Name of an animated text effect in the video editor: a band of light sweeps across the letters of a title, then rests before the next sweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Shine'**
+  String get videoEditorTextLookShine;
+
+  /// Name of a text effect in the video editor: only the outline of the letters of a title is drawn, and their inside stays see-through.
+  ///
+  /// In en, this message translates to:
+  /// **'Hollow'**
+  String get videoEditorTextLookHollow;
+
+  /// Name of a text effect in the video editor: the letters of a title look like polished metal, with a sky above a dark horizon line and a warm ground below it, as in 80s titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome'**
+  String get videoEditorTextLookChrome;
+
+  /// Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe'**
+  String get videoEditorTextLookBreathe;
+
+  /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect strength'**
+  String get videoEditorTextLookStrength;
+
+  /// Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect color'**
+  String get videoEditorTextLookColor;
+
   /// Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size.
   ///
   /// In en, this message translates to:
@@ -19781,6 +19985,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Curve'**
   String get videoEditorTextCurve;
+
+  /// Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorTextStyleFormat;
+
+  /// Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get videoEditorTextThickness;
+
+  /// Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get videoEditorTextStrength;
+
+  /// Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get videoEditorTextStyleInUse;
 
   /// Tab in the text color panel of the video editor that fills the letters with a single color.
   ///

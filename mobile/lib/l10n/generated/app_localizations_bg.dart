@@ -2346,6 +2346,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesSheetPlaying => 'Възпроизвежда се';
 
   @override
+  String get seriesSheetNew => 'Нов';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
 
   @override
@@ -4393,9 +4396,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Запази с воден знак';
 
   @override
-  String get dmAttachVideo => 'Прикачи видео';
-
-  @override
   String get dmVideoUnavailable => 'Видеото не можа да се отвори';
 
   @override
@@ -4403,6 +4403,22 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Видеото не можа да се изпрати';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Връзката ти прекъсна по време на изпращането. Опитай пак.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Връзката ти прекъсна по време на изпращането на черновата. Опитай пак.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Сървърът ни се спъна. Опитай пак след малко.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Сървърът ни се спъна при изпращането на черновата. Опитай пак след малко.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4414,6 +4430,41 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Видео от галерията ти';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Чернова от библиотеката ти';
+
+  @override
+  String get dmDraftPickerTitle => 'Добави чернова';
+
+  @override
+  String get dmComposerShowEmoji => 'Покажи емоджита';
+
+  @override
+  String get dmComposerShowKeyboard => 'Покажи клавиатурата';
+
+  @override
+  String get dmAttachRecordVideo => 'Запиши видео';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Видео';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Чернова';
+
+  @override
+  String get dmAttachSticker => 'Добави стикер';
+
+  @override
+  String get dmSticker => 'Стикер';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Стикер: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Могат да използват това, което изпращаш';
 
   @override
   String get dmClipBadge => 'Клип';
@@ -4470,8 +4521,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Видеото не беше изпратено';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Не успяхме да потвърдим, че клипът е заснет с камерата на Divine, затова не може да се изпрати като клип.';
+  String get dmClipNotVerifiedWarning =>
+      'Не успяхме да потвърдим, че клипът е заснет с камерата на Divine, затова няма да могат да го добавят към клиповете си.';
+
+  @override
+  String get dmClipSendAnyway => 'Изпрати въпреки това';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Един клип не можа да бъде потвърден. Отвори чата, за да го изпратиш въпреки това.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Клипът още не е изпратен';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6929,9 +6990,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Никой не чете този разговор. Вместо това пишете на Divine Moderation.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Изтриването за всички не се получи.';
@@ -10434,6 +10492,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Сърцебиене';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Бавен зум';
+
+  @override
   String get videoEditorEffectPlasma => 'Плазма';
 
   @override
@@ -10468,6 +10529,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Счупено стъкло';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Малка планета';
 
   @override
   String get videoEditorEffectEightBit => '8-битов';
@@ -10539,6 +10603,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Релеф';
 
   @override
+  String get videoEditorEffectBlueprint => 'Чертеж';
+
+  @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';
 
   @override
@@ -10570,6 +10637,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Цветен акцент';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Киберпънк';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Вейпъруейв';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Цикъл на дъгата';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Ретро';
@@ -10667,6 +10743,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Брой ламели';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Брой ламели';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10722,6 +10801,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Затваряне на блендата';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Отваряне на щорите';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Затваряне на щорите';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -11690,6 +11775,30 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Цвят на сянката';
 
   @override
+  String get videoEditorTextLook => 'Ефект';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Блясък';
+
+  @override
+  String get videoEditorTextLookHollow => 'Кухо';
+
+  @override
+  String get videoEditorTextLookChrome => 'Хром';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Дишане';
+
+  @override
+  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
+
+  @override
+  String get videoEditorTextLookColor => 'Цвят на ефекта';
+
+  @override
   String get videoEditorTextLineHeight => 'Височина на реда';
 
   @override
@@ -11712,6 +11821,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Извиване';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Формат';
+
+  @override
+  String get videoEditorTextThickness => 'Дебелина';
+
+  @override
+  String get videoEditorTextStrength => 'Интензивност';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Използва се';
 
   @override
   String get videoEditorTextFillSolid => 'Плътен';

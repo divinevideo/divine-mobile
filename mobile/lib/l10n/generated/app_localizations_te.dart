@@ -2361,6 +2361,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesSheetPlaying => 'ప్లే అవుతోంది';
 
   @override
+  String get seriesSheetNew => 'కొత్తది';
+
+  @override
   String get seriesStripShowAllEpisodes => 'అన్ని ఎపిసోడ్‌లను చూపించు';
 
   @override
@@ -4482,9 +4485,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'వాటర్‌మార్క్‌తో సేవ్ చేయండి';
 
   @override
-  String get dmAttachVideo => 'వీడియోను అటాచ్ చేయండి';
-
-  @override
   String get dmVideoUnavailable => 'ఈ వీడియోను తెరవడం సాధ్యపడలేదు';
 
   @override
@@ -4492,6 +4492,22 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'వీడియోను పంపడం సాధ్యపడలేదు';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'పంపుతున్నప్పుడు మీ కనెక్షన్ తెగిపోయింది. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'డ్రాఫ్ట్‌ను పంపుతున్నప్పుడు మీ కనెక్షన్ తెగిపోయింది. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'మా సర్వర్‌లో సమస్య వచ్చింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'డ్రాఫ్ట్‌ను పంపుతున్నప్పుడు మా సర్వర్‌లో సమస్య వచ్చింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4503,6 +4519,41 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'మీ గ్యాలరీ నుండి వీడియో';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'మీ లైబ్రరీ నుండి డ్రాఫ్ట్';
+
+  @override
+  String get dmDraftPickerTitle => 'డ్రాఫ్ట్ జోడించండి';
+
+  @override
+  String get dmComposerShowEmoji => 'ఎమోజీలను చూపించు';
+
+  @override
+  String get dmComposerShowKeyboard => 'కీబోర్డ్ చూపించు';
+
+  @override
+  String get dmAttachRecordVideo => 'వీడియో రికార్డ్ చేయండి';
+
+  @override
+  String get dmComposerAttachmentVideo => 'వీడియో';
+
+  @override
+  String get dmComposerAttachmentDraft => 'డ్రాఫ్ట్';
+
+  @override
+  String get dmAttachSticker => 'స్టిక్కర్ జోడించండి';
+
+  @override
+  String get dmSticker => 'స్టిక్కర్';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'స్టిక్కర్: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'మీరు పంపినదాన్ని వారు ఉపయోగించవచ్చు';
 
   @override
   String get dmClipBadge => 'క్లిప్';
@@ -4560,8 +4611,18 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'వీడియో పంపడం విఫలమైంది';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని నిర్ధారించలేకపోయాం, కాబట్టి దీన్ని క్లిప్‌గా పంపలేరు.';
+  String get dmClipNotVerifiedWarning =>
+      'ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని నిర్ధారించలేకపోయాం, కాబట్టి వారు దీన్ని తమ క్లిప్‌లకు జోడించలేరు.';
+
+  @override
+  String get dmClipSendAnyway => 'అయినా పంపండి';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'ఒక క్లిప్‌ను నిర్ధారించలేకపోయాం. అయినా పంపడానికి చాట్‌ను తెరవండి.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'క్లిప్ ఇంకా పంపబడలేదు';
 
   @override
   String get dmAttachReuseNotice =>
@@ -7064,9 +7125,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'ఈ సంభాషణను ఎవరూ చదవడం లేదు. బదులుగా Divine మోడరేషన్ అని సందేశం పంపండి.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'అందరి కోసం తొలగించడం సాధ్యపడలేదు.';
@@ -10611,6 +10669,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'గుండె చప్పుడు';
 
   @override
+  String get videoEditorEffectSlowZoom => 'స్లో జూమ్';
+
+  @override
   String get videoEditorEffectPlasma => 'ప్లాస్మా';
 
   @override
@@ -10645,6 +10706,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'పగిలిన గాజు';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'చిన్న గ్రహం';
 
   @override
   String get videoEditorEffectEightBit => '8-బిట్';
@@ -10716,6 +10780,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ఎంబాస్';
 
   @override
+  String get videoEditorEffectBlueprint => 'బ్లూప్రింట్';
+
+  @override
   String get videoEditorEffectTealOrange => 'టీల్ & ఆరెంజ్';
 
   @override
@@ -10747,6 +10814,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'కలర్ స్ప్లాష్';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'సైబర్‌పంక్';
+
+  @override
+  String get videoEditorEffectVaporwave => 'వేపర్‌వేవ్';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'ఇంద్రధనస్సు చక్రం';
 
   @override
   String get videoEditorEffectCategoryRetro => 'రెట్రో';
@@ -10843,6 +10919,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'బ్లేడ్‌ల సంఖ్య';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'పలకల సంఖ్య';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -10898,6 +10977,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'షట్టర్ మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'బ్లైండ్స్ తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'బ్లైండ్స్ మూసుకోవడం';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -11868,6 +11953,30 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextShadowColor => 'నీడ రంగు';
 
   @override
+  String get videoEditorTextLook => 'ఎఫెక్ట్';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'షైన్';
+
+  @override
+  String get videoEditorTextLookHollow => 'బోలు';
+
+  @override
+  String get videoEditorTextLookChrome => 'క్రోమ్';
+
+  @override
+  String get videoEditorTextLookBreathe => 'శ్వాస';
+
+  @override
+  String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
+
+  @override
+  String get videoEditorTextLookColor => 'ఎఫెక్ట్ రంగు';
+
+  @override
   String get videoEditorTextLineHeight => 'లైన్ ఎత్తు';
 
   @override
@@ -11890,6 +11999,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'వంపు';
+
+  @override
+  String get videoEditorTextStyleFormat => 'ఫార్మాట్';
+
+  @override
+  String get videoEditorTextThickness => 'మందం';
+
+  @override
+  String get videoEditorTextStrength => 'తీవ్రత';
+
+  @override
+  String get videoEditorTextStyleInUse => 'వాడుకలో ఉంది';
 
   @override
   String get videoEditorTextFillSolid => 'ఒకే రంగు';

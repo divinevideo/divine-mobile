@@ -2282,6 +2282,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesSheetPlaying => 'Đang phát';
 
   @override
+  String get seriesSheetNew => 'Mới';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Xem tất cả các tập';
 
   @override
@@ -4305,9 +4308,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Lưu kèm watermark';
 
   @override
-  String get dmAttachVideo => 'Đính kèm video';
-
-  @override
   String get dmVideoUnavailable => 'Không mở được video này';
 
   @override
@@ -4315,6 +4315,22 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Không gửi được video';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Kết nối của bạn bị ngắt khi đang gửi. Thử lại nhé.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Kết nối của bạn bị ngắt khi đang gửi bản nháp. Thử lại nhé.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Máy chủ của chúng tôi gặp trục trặc. Thử lại sau ít phút nhé.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Máy chủ của chúng tôi gặp trục trặc khi gửi bản nháp. Thử lại sau ít phút nhé.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4326,6 +4342,41 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video từ thư viện ảnh của bạn';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Bản nháp từ thư viện của bạn';
+
+  @override
+  String get dmDraftPickerTitle => 'Thêm bản nháp';
+
+  @override
+  String get dmComposerShowEmoji => 'Hiện biểu tượng cảm xúc';
+
+  @override
+  String get dmComposerShowKeyboard => 'Hiện bàn phím';
+
+  @override
+  String get dmAttachRecordVideo => 'Quay video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Bản nháp';
+
+  @override
+  String get dmAttachSticker => 'Thêm nhãn dán';
+
+  @override
+  String get dmSticker => 'Nhãn dán';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Nhãn dán: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Người nhận có thể dùng nội dung bạn gửi';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4383,8 +4434,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Không gửi được video';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Chúng tôi không thể xác nhận clip này được quay bằng camera Divine, nên không thể gửi dưới dạng clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Chúng tôi không thể xác nhận clip này được quay bằng camera Divine, nên người nhận sẽ không thể thêm nó vào clip của họ.';
+
+  @override
+  String get dmClipSendAnyway => 'Vẫn gửi';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Không thể xác minh một clip. Mở cuộc trò chuyện để vẫn gửi clip đó.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clip chưa được gửi';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6824,9 +6885,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Không ai đọc cuộc trò chuyện này. Hãy nhắn cho Divine Moderation.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Không xóa được với mọi người.';
@@ -10301,6 +10359,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Nhịp tim';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Thu phóng chậm';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override
@@ -10335,6 +10396,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Kính vỡ';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Hành tinh tí hon';
 
   @override
   String get videoEditorEffectEightBit => '8-bit';
@@ -10406,6 +10470,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Chạm nổi';
 
   @override
+  String get videoEditorEffectBlueprint => 'Bản thiết kế';
+
+  @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
 
   @override
@@ -10437,6 +10504,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Điểm nhấn màu';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Chu kỳ cầu vồng';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10533,6 +10609,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Số lá khẩu';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Số nan';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10588,6 +10667,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Đóng màn trập';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Mở rèm sáo';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Đóng rèm sáo';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -11550,6 +11635,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Màu bóng';
 
   @override
+  String get videoEditorTextLook => 'Hiệu ứng';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Vệt sáng';
+
+  @override
+  String get videoEditorTextLookHollow => 'Rỗng';
+
+  @override
+  String get videoEditorTextLookChrome => 'Crôm';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nhịp thở';
+
+  @override
+  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
+
+  @override
+  String get videoEditorTextLookColor => 'Màu hiệu ứng';
+
+  @override
   String get videoEditorTextLineHeight => 'Chiều cao dòng';
 
   @override
@@ -11572,6 +11681,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Uốn cong';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Định dạng';
+
+  @override
+  String get videoEditorTextThickness => 'Độ dày';
+
+  @override
+  String get videoEditorTextStrength => 'Độ đậm';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Đang dùng';
 
   @override
   String get videoEditorTextFillSolid => 'Đơn sắc';

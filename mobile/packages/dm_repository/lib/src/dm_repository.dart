@@ -7574,11 +7574,18 @@ class DmRepository {
   /// members (#10150), and the leave took the queued send with it. Counted by
   /// [participants], as the send's rejoin is: a group send to one member is a
   /// one-to-one, which reopens on any newer message.
+  ///
+  /// The row previews the queued message as its send will store it: rumor id
+  /// [messageId], dated [messageCreatedAt]. A row dated when it was made would
+  /// be later than the message, and the send's own upsert, which only writes a
+  /// newer preview, could then never put the message's id on it.
   Future<void> _ensureConversationVisibleAfterSendFailure({
     required String conversationId,
     required List<String> participants,
     required bool isGroup,
     required String content,
+    required String messageId,
+    required int messageCreatedAt,
     String? ownerPubkey,
     int? expectedGeneration,
   }) async {
@@ -7611,8 +7618,9 @@ class DmRepository {
           participantPubkeys: jsonEncode(participants),
           isGroup: isGroup,
           createdAt: now,
+          lastMessageId: messageId,
           lastMessageContent: content,
-          lastMessageTimestamp: now,
+          lastMessageTimestamp: messageCreatedAt,
           lastMessageSenderPubkey: owner,
           ownerPubkey: owner,
         );
@@ -7925,6 +7933,11 @@ class DmRepository {
   ///
   /// A [recoverFullSend] for the same rumor issued before this call returns
   /// joins this attempt rather than publishing again.
+  ///
+  /// [createdAt] dates the message, in Unix seconds; it is now when null. A
+  /// caller sending several messages at once dates them apart, so every
+  /// device orders them as they were sent rather than settling a shared
+  /// second by event id.
   @useResult
   Future<NIP17SendResult> sendMessage({
     required String recipientPubkey,
@@ -7933,12 +7946,14 @@ class DmRepository {
     List<List<String>> additionalTags = const [],
     bool skipNip04Fallback = false,
     bool backgroundDelivery = false,
+    int? createdAt,
   }) async {
     final generation = _resetGeneration;
     final prep = await _prepareAndEnqueueSend(
       recipientPubkey: recipientPubkey,
       content: content,
       replyToId: replyToId,
+      createdAt: createdAt,
       additionalTags: additionalTags,
       skipNip04Fallback: skipNip04Fallback,
     );
@@ -7977,6 +7992,8 @@ class DmRepository {
         participants: prep.participants,
         isGroup: false,
         content: row.content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: rumor.pubkey,
         expectedGeneration: generation,
       );
@@ -8142,6 +8159,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -8171,6 +8190,8 @@ class DmRepository {
           participants: participants,
           isGroup: false,
           content: content,
+          messageId: rumor.id,
+          messageCreatedAt: rumor.createdAt,
           ownerPubkey: owner,
           expectedGeneration: generation,
         );
@@ -8213,6 +8234,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -8336,7 +8359,9 @@ class DmRepository {
             createdAt: existingSend?.createdAt ?? now,
             lastMessageId: rumor.id,
             lastMessageContent: content,
-            lastMessageTimestamp: now,
+            // The time the message row carries, so the preview follows the
+            // thread's order however long the relays took to confirm.
+            lastMessageTimestamp: rumor.createdAt,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: nextProtocol,
@@ -8433,6 +8458,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -8457,6 +8484,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -9658,7 +9687,7 @@ class DmRepository {
               createdAt: existing?.createdAt ?? now,
               lastMessageId: alreadyPersisted ? null : result.rumorEventId,
               lastMessageContent: row.content,
-              lastMessageTimestamp: alreadyPersisted ? row.createdAt : now,
+              lastMessageTimestamp: row.createdAt,
               lastMessageSenderPubkey: owner,
               ownerPubkey: owner,
               dmProtocol: nextProtocol,
@@ -11801,6 +11830,8 @@ class DmRepository {
               participants: participants,
               isGroup: true,
               content: content,
+              messageId: groupRumor.id,
+              messageCreatedAt: groupRumor.createdAt,
             );
           }
           return unwindResults;
@@ -11842,6 +11873,8 @@ class DmRepository {
           participants: participants,
           isGroup: true,
           content: content,
+          messageId: groupRumor.id,
+          messageCreatedAt: groupRumor.createdAt,
           ownerPubkey: groupRumor.pubkey,
           expectedGeneration: generation,
         );
@@ -12234,7 +12267,7 @@ class DmRepository {
                 ? null
                 : firstLiveSuccess.rumorEventId,
             lastMessageContent: content,
-            lastMessageTimestamp: alreadyPersisted ? batchCreatedAt : now,
+            lastMessageTimestamp: batchCreatedAt,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: existingGroup?.dmProtocol,
@@ -12346,6 +12379,8 @@ class DmRepository {
         participants: participants,
         isGroup: true,
         content: content,
+        messageId: groupRumor.id,
+        messageCreatedAt: groupRumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -12461,8 +12496,8 @@ class DmRepository {
   }
 
   /// Refreshes the preview of [conversationId] once the retraction of
-  /// [rumorId] is settled as sent or blocked, unless the preview shows a
-  /// newer message.
+  /// [rumorId] is settled as sent or blocked, or moves between pending and
+  /// unconfirmed, unless the preview shows a newer message.
   ///
   /// After an account switch the newer preview message may not be downloaded
   /// again yet (#9772, #10276). Keep that preview while refreshing the name
@@ -12594,9 +12629,9 @@ class DmRepository {
             rumorId: rumorId,
             conversationId: conversationId,
           );
-          // A pending retraction stays in the thread, so the refresh at
-          // delete time could still pick this message. It has only now left,
-          // which makes this the first refresh able to move past it.
+          // The preview can still show this message: one whose retries ran
+          // out previews it again, and so can a preview written before an
+          // account switch. Only now has it left the thread for good.
           try {
             await _refreshPreviewAfterRetractionSettles(
               rumorId: rumorId,
@@ -12709,10 +12744,59 @@ class DmRepository {
   /// Throws whatever the database throws.
   Future<void> markMessageDeletionUnconfirmed({required String rumorId}) async {
     if (_messageDeletionRecoveriesInFlight.containsKey(rumorId)) return;
-    await _directMessagesDao.markMessageDeletionUnconfirmed(
+    await _markDeletionUnconfirmed(rumorId);
+  }
+
+  /// Moves the pending retraction of [rumorId] to unconfirmed, and its
+  /// message back into the conversation's preview. Throws whatever the
+  /// database throws on the move.
+  Future<void> _markDeletionUnconfirmed(String rumorId) async {
+    final changed = await _directMessagesDao.markMessageDeletionUnconfirmed(
       rumorId,
       ownerPubkey: _ownerPubkey,
     );
+    if (changed) await _refreshPreviewForRetraction(rumorId);
+  }
+
+  /// Moves the unconfirmed retraction of [rumorId] back to pending for the
+  /// sender's Try again, and its message out of the conversation's preview.
+  /// Returns whether the row moved.
+  Future<bool> _markUnconfirmedDeletionPending(String rumorId) async {
+    final moved = await _directMessagesDao
+        .markUnconfirmedMessageDeletionPending(
+          rumorId,
+          ownerPubkey: _ownerPubkey,
+        );
+    if (moved) await _refreshPreviewForRetraction(rumorId);
+    return moved;
+  }
+
+  /// Moves [rumorId]'s message into or out of its conversation's preview
+  /// after its retraction moved between pending and failed: a pending one
+  /// previews nothing, as the thread shows it gone already.
+  ///
+  /// Never throws. The retraction's status is stored by now, and a preview
+  /// that could not follow must not turn into a failed retraction.
+  Future<void> _refreshPreviewForRetraction(String rumorId) async {
+    try {
+      final row = await _directMessagesDao.getMessageById(
+        rumorId,
+        ownerPubkey: _ownerPubkey,
+      );
+      if (row == null) return;
+      await _refreshPreviewAfterRetractionSettles(
+        rumorId: rumorId,
+        conversationId: row.conversationId,
+      );
+    } on Object catch (e, stackTrace) {
+      Log.error(
+        'Failed to refresh conversation preview after the retraction of '
+        '$rumorId changed: $e',
+        category: LogCategory.system,
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// Re-drive a delete-for-everyone that no relay confirmed.
@@ -12738,11 +12822,12 @@ class DmRepository {
   /// only once their inbox is found (#10012).
   ///
   /// [automatic] is for the retry sweep. A retraction whose retries ran out
-  /// keeps its warning through an automatic attempt, so a launch shows no
-  /// spinner and a kill mid-attempt leaves it on its reduced allowance. The
-  /// default is the sender's Try again, which moves it back to pending for
-  /// the spinner and writes the warning back when nothing confirms it, even
-  /// when it joins an automatic attempt already running (#10012).
+  /// keeps its warning through an automatic attempt, so a launch does not
+  /// fold the message away again and a kill mid-attempt leaves it on its
+  /// reduced allowance. The default is the sender's Try again, which moves it
+  /// back to pending, folding the message away, and writes the warning back
+  /// when nothing confirms it, even when it joins an automatic attempt
+  /// already running (#10012).
   Future<DmMessageDeletionOutcome> retryMessageDeletion({
     required String rumorId,
     bool automatic = false,
@@ -12765,25 +12850,18 @@ class DmRepository {
 
   /// The sender's Try again of [rumorId] while another attempt of it is
   /// [running]: an automatic one leaves a retraction whose retries ran out
-  /// showing the warning, so move it to pending for the spinner before
-  /// joining, and write the warning back unless it settles (#10012).
+  /// showing the warning, so move it to pending, folding the message away,
+  /// before joining, and write the warning back unless it settles (#10012).
   /// The move is a compare-and-set, since the running attempt can settle the
   /// row at any moment, and a settled row must never be reopened.
   Future<DmMessageDeletionOutcome> _tryAgainWhileRetrying({
     required String rumorId,
     required Future<DmMessageDeletionOutcome> running,
   }) async {
-    final movedToPending = await _directMessagesDao
-        .markUnconfirmedMessageDeletionPending(
-          rumorId,
-          ownerPubkey: _ownerPubkey,
-        );
+    final movedToPending = await _markUnconfirmedDeletionPending(rumorId);
     final outcome = await running;
     if (movedToPending && !_settlesDeletion(outcome)) {
-      await _directMessagesDao.markMessageDeletionUnconfirmed(
-        rumorId,
-        ownerPubkey: _ownerPubkey,
-      );
+      await _markDeletionUnconfirmed(rumorId);
     }
     return outcome;
   }
@@ -12845,8 +12923,8 @@ class DmRepository {
         );
 
     // The sender's retry of a blocked row, or of one whose automatic retries
-    // ran out (#10012), moves it back through pending so the bubble swaps its
-    // warning icon for progress. An automatic retry leaves a ran-out row as
+    // ran out (#10012), moves it back through pending so the message folds
+    // away again. An automatic retry leaves a ran-out row as
     // it is. A freshly minted rumor must also cross the durability boundary
     // before the wire, so the sweep can re-drive it. Sweep retries of an
     // already-pending row need neither.
@@ -12864,13 +12942,10 @@ class DmRepository {
       );
       backToPending = true;
       if (mintedFresh) _notifyRetryableWork();
+      await _refreshPreviewForRetraction(rumorId);
     } else if (retriesRanOut && !automatic) {
       // A compare-and-set, as for a Try again that joins a running attempt.
-      backToPending = await _directMessagesDao
-          .markUnconfirmedMessageDeletionPending(
-            rumorId,
-            ownerPubkey: _ownerPubkey,
-          );
+      backToPending = await _markUnconfirmedDeletionPending(rumorId);
     }
 
     final outcome = await _driveMessageDeletion(
@@ -12885,14 +12960,13 @@ class DmRepository {
           : decodeHeldWraps(row.heldDeletionWraps),
     );
     // It came back to pending with its retries spent and nothing confirmed
-    // it: show the warning again now, rather than a spinner until the
-    // sweep's next pass (#10012). This call holds the in-flight slot, so it
-    // writes through the DAO rather than [markMessageDeletionUnconfirmed].
+    // it: show the message and its warning again now, rather than keep it
+    // folded away until the sweep's next pass (#10012). This call holds the
+    // in-flight slot, so it
+    // writes through [_markDeletionUnconfirmed] rather than
+    // [markMessageDeletionUnconfirmed].
     if (retriesRanOut && backToPending && !_settlesDeletion(outcome)) {
-      await _directMessagesDao.markMessageDeletionUnconfirmed(
-        rumorId,
-        ownerPubkey: _ownerPubkey,
-      );
+      await _markDeletionUnconfirmed(rumorId);
     }
     return outcome;
   }
@@ -13228,9 +13302,10 @@ class DmRepository {
   /// name, from its actual messages (called after a deletion and after a
   /// duplicate merge).
   ///
-  /// The preview becomes the newest message still shown in the thread. The
-  /// sender's own retraction stays there until it is confirmed, so a delete
-  /// for everyone moves the preview only when this runs after confirmation.
+  /// The preview becomes the newest message that may preview the thread
+  /// ([DirectMessagesDao.latestPreviewedMessage]). The sender's own pending
+  /// retraction does not, so a delete for everyone moves the preview at once,
+  /// and a failed one moves it back when this runs after the failure.
   ///
   /// This refresh forwards the conversation's current `isRead` through the
   /// upsert to preserve its read state.
@@ -13245,9 +13320,8 @@ class DmRepository {
     // Keep reads and the title write together so a newly received rename
     // cannot be overwritten by a refresh computed from an older snapshot.
     return _conversationsDao.runInTransaction(() async {
-      final remaining = await _directMessagesDao.getMessagesForConversation(
+      final latest = await _directMessagesDao.latestPreviewedMessage(
         conversationId,
-        limit: 1,
         ownerPubkey: owner,
       );
 
@@ -13265,7 +13339,6 @@ class DmRepository {
             )
           : null;
 
-      final latest = remaining.firstOrNull;
       final previewContent = latest?.messageKind == EventKind.fileMessage
           ? _filePreviewToken(latest?.fileType)
           : latest?.content;
@@ -13586,7 +13659,10 @@ class DmRepository {
             conversationId: conversationId,
             senderPubkey: owner,
             content: fileUrl,
-            createdAt: now,
+            // The rumor's own time, NOT the time the upload and publish
+            // finished: a file sent with a text keeps its place before it,
+            // as the recipient sees it, even when the text was out first.
+            createdAt: rumorCreatedAt,
             giftWrapId: result.messageEventId!,
             messageKind: EventKind.fileMessage,
             replyToId: replyToId,
@@ -13617,7 +13693,8 @@ class DmRepository {
             createdAt: existingFile?.createdAt ?? now,
             lastMessageId: result.rumorEventId,
             lastMessageContent: _filePreviewToken(fileMetadata.fileType),
-            lastMessageTimestamp: now,
+            // A newer message already previewed keeps the preview.
+            lastMessageTimestamp: rumorCreatedAt,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: existingFile?.dmProtocol,
@@ -16812,7 +16889,7 @@ class DmRepository {
         currentUserHasSent: true,
         isDismissed: false,
       );
-      final shownSince = await _storedPreviewSentAt(row, owner);
+      final shownSince = row.lastMessageTimestamp;
       if (shownSince != null && send.createdAt < shownSince) continue;
       final tags = _rumorTagsOf(send);
       // The queued message's own name, or none: the stored preview's name
@@ -16887,27 +16964,6 @@ class DmRepository {
       stackTrace: stackTrace,
     );
     return const {};
-  }
-
-  /// When the message in [row]'s stored preview was written, to order it
-  /// against an unsent one.
-  ///
-  /// A received message's preview time is when it was written. One of the
-  /// user's own sends is previewed from when relays accepted it, which can be
-  /// after a later message was queued: two sends in quick succession would
-  /// show the first again once it is confirmed. Its stored message carries
-  /// the time it was written, as the thread orders it.
-  Future<int?> _storedPreviewSentAt(ConversationRow row, String owner) async {
-    final id = row.lastMessageId;
-    final sender = row.lastMessageSenderPubkey;
-    if (id != null && sender != null && pubkeysEqual(sender, owner)) {
-      final stored = await _directMessagesDao.getMessageById(
-        id,
-        ownerPubkey: owner,
-      );
-      if (stored != null) return stored.createdAt;
-    }
-    return row.lastMessageTimestamp;
   }
 
   /// The tags of [send]'s rumor, or none when the stored rumor is unreadable.

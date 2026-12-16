@@ -2158,6 +2158,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesSheetPlaying => '正在播放';
 
   @override
+  String get seriesSheetNew => '新';
+
+  @override
   String get seriesStripShowAllEpisodes => '显示全部剧集';
 
   @override
@@ -4065,9 +4068,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareSheetSaveWithWatermark => '保存（带水印）';
 
   @override
-  String get dmAttachVideo => '附加视频';
-
-  @override
   String get dmVideoUnavailable => '无法打开此视频';
 
   @override
@@ -4075,6 +4075,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => '无法发送视频';
+
+  @override
+  String get dmVideoSendConnectionLost => '发送时连接中断了，请重试。';
+
+  @override
+  String get dmDraftSendConnectionLost => '发送草稿时连接中断了，请重试。';
+
+  @override
+  String get dmVideoSendServerError => '我们的服务器出了点问题，请稍后再试。';
+
+  @override
+  String get dmDraftSendServerError => '发送草稿时我们的服务器出了点问题，请稍后再试。';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4086,6 +4098,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => '相册中的视频';
+
+  @override
+  String get dmAttachDraftFromLibrary => '作品库中的草稿';
+
+  @override
+  String get dmDraftPickerTitle => '添加草稿';
+
+  @override
+  String get dmComposerShowEmoji => '显示表情';
+
+  @override
+  String get dmComposerShowKeyboard => '显示键盘';
+
+  @override
+  String get dmAttachRecordVideo => '录制视频';
+
+  @override
+  String get dmComposerAttachmentVideo => '视频';
+
+  @override
+  String get dmComposerAttachmentDraft => '草稿';
+
+  @override
+  String get dmAttachSticker => '添加贴纸';
+
+  @override
+  String get dmSticker => '贴纸';
+
+  @override
+  String dmStickerLabel(String name) {
+    return '贴纸：$name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '对方可以使用你发送的内容';
 
   @override
   String get dmClipBadge => '片段';
@@ -4140,7 +4187,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '视频发送失败';
 
   @override
-  String get dmClipSendNotVerified => '无法确认这个片段是用 Divine 相机拍摄的，所以不能作为片段发送。';
+  String get dmClipNotVerifiedWarning =>
+      '无法确认这个片段是用 Divine 相机拍摄的，所以对方无法把它加入自己的片段库。';
+
+  @override
+  String get dmClipSendAnyway => '仍然发送';
+
+  @override
+  String get dmClipNotVerifiedOutcome => '有一个片段无法验证。打开聊天即可仍然发送。';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => '片段尚未发送';
 
   @override
   String get dmAttachReuseNotice => '对方可以把你发送的内容加入他们的片段库并发布，同时会注明你。';
@@ -6460,9 +6517,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       '没有人会看到这个对话。请改为给 Divine Moderation 发私信。';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => '无法对所有人删除。';
@@ -9762,6 +9816,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectHeartbeat => '心跳';
 
   @override
+  String get videoEditorEffectSlowZoom => '缓慢变焦';
+
+  @override
   String get videoEditorEffectPlasma => '等离子';
 
   @override
@@ -9796,6 +9853,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => '碎玻璃';
+
+  @override
+  String get videoEditorEffectTinyPlanet => '小星球';
 
   @override
   String get videoEditorEffectEightBit => '8 位';
@@ -9867,6 +9927,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectEmboss => '浮雕';
 
   @override
+  String get videoEditorEffectBlueprint => '蓝图';
+
+  @override
   String get videoEditorEffectTealOrange => '青橙';
 
   @override
@@ -9898,6 +9961,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => '局部留色';
+
+  @override
+  String get videoEditorEffectCyberpunk => '赛博朋克';
+
+  @override
+  String get videoEditorEffectVaporwave => '蒸汽波';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '彩虹循环';
 
   @override
   String get videoEditorEffectCategoryRetro => '复古';
@@ -9992,6 +10064,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '叶片数量';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '叶片数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10047,6 +10122,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => '快门关闭';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '百叶窗开启';
+
+  @override
+  String get videoEditorEffectBlindsClose => '百叶窗关闭';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -10987,6 +11068,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextShadowColor => '阴影颜色';
 
   @override
+  String get videoEditorTextLook => '效果';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => '流光';
+
+  @override
+  String get videoEditorTextLookHollow => '镂空';
+
+  @override
+  String get videoEditorTextLookChrome => '镀铬';
+
+  @override
+  String get videoEditorTextLookBreathe => '呼吸';
+
+  @override
+  String get videoEditorTextLookStrength => '效果强度';
+
+  @override
+  String get videoEditorTextLookColor => '效果颜色';
+
+  @override
   String get videoEditorTextLineHeight => '行高';
 
   @override
@@ -11009,6 +11114,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => '弯曲';
+
+  @override
+  String get videoEditorTextStyleFormat => '格式';
+
+  @override
+  String get videoEditorTextThickness => '粗细';
+
+  @override
+  String get videoEditorTextStrength => '强度';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
 
   @override
   String get videoEditorTextFillSolid => '纯色';

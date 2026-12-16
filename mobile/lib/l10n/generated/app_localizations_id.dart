@@ -2248,6 +2248,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesSheetPlaying => 'Sedang diputar';
 
   @override
+  String get seriesSheetNew => 'Baru';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Tampilkan semua episode';
 
   @override
@@ -4266,9 +4269,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Simpan dengan Watermark';
 
   @override
-  String get dmAttachVideo => 'Lampirkan video';
-
-  @override
   String get dmVideoUnavailable => 'Tidak dapat membuka video ini';
 
   @override
@@ -4276,6 +4276,22 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Tidak dapat mengirim video';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Koneksimu terputus saat mengirim. Coba lagi.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Koneksimu terputus saat mengirim draf. Coba lagi.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Server kami sedang bermasalah. Coba lagi sebentar lagi.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Server kami bermasalah saat mengirim draf. Coba lagi sebentar lagi.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4287,6 +4303,41 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video dari galerimu';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draf dari perpustakaanmu';
+
+  @override
+  String get dmDraftPickerTitle => 'Tambahkan draf';
+
+  @override
+  String get dmComposerShowEmoji => 'Tampilkan emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Tampilkan keyboard';
+
+  @override
+  String get dmAttachRecordVideo => 'Rekam video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draf';
+
+  @override
+  String get dmAttachSticker => 'Tambahkan stiker';
+
+  @override
+  String get dmSticker => 'Stiker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Stiker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mereka bisa memakai yang kamu kirim';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4343,8 +4394,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gagal dikirim';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Kami tidak dapat memastikan klip ini direkam dengan kamera Divine, jadi tidak bisa dikirim sebagai klip.';
+  String get dmClipNotVerifiedWarning =>
+      'Kami tidak dapat memastikan klip ini direkam dengan kamera Divine, jadi mereka tidak bisa menambahkannya ke klip mereka.';
+
+  @override
+  String get dmClipSendAnyway => 'Tetap kirim';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Satu klip tidak dapat diverifikasi. Buka chat untuk tetap mengirimnya.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip belum dikirim';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6788,9 +6849,6 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Tidak ada yang membaca percakapan ini. Kirim pesan ke Divine Moderation saja.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Gagal menghapus untuk semua orang.';
@@ -10254,6 +10312,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Detak Jantung';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Zoom Lambat';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override
@@ -10288,6 +10349,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Kaca Pecah';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Planet Mini';
 
   @override
   String get videoEditorEffectEightBit => '8-Bit';
@@ -10359,6 +10423,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Cetak Timbul';
 
   @override
+  String get videoEditorEffectBlueprint => 'Cetak Biru';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Oranye';
 
   @override
@@ -10390,6 +10457,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Aksen Warna';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Siklus pelangi';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10486,6 +10562,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Jumlah Bilah Rana';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Jumlah Bilah Kerai';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10541,6 +10620,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Rana Tertutup';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Kerai Terbuka';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Kerai Tertutup';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -11502,6 +11587,30 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Warna bayangan';
 
   @override
+  String get videoEditorTextLook => 'Efek';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kilau';
+
+  @override
+  String get videoEditorTextLookHollow => 'Berongga';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Napas';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan efek';
+
+  @override
+  String get videoEditorTextLookColor => 'Warna efek';
+
+  @override
   String get videoEditorTextLineHeight => 'Tinggi baris';
 
   @override
@@ -11524,6 +11633,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Lengkungan';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Ketebalan';
+
+  @override
+  String get videoEditorTextStrength => 'Kekuatan';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Digunakan';
 
   @override
   String get videoEditorTextFillSolid => 'Solid';

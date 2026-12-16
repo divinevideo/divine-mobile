@@ -158,6 +158,9 @@ class EditorOverlaySnapshot {
       revealBytes: item.revealBytes,
       drawOnBytes: item.drawOnBytes,
       drawOnFrameRate: item.drawOnFrameRate,
+      // The loop of a text effect starts over with the clip, like a loop
+      // animation does.
+      effectFrames: item.effectFrames,
     );
     if (item.drawOnBytes.isEmpty) return captured;
 

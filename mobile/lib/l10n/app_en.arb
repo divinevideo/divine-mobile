@@ -1802,6 +1802,10 @@
   "@seriesSheetPlaying": {
     "description": "Beside the episode playing now, in a series' episodes sheet."
   },
+  "seriesSheetNew": "New",
+  "@seriesSheetNew": {
+    "description": "Badge beside an episode the viewer has not watched that came out since they last watched the series, in a series' episodes sheet. Agrees with the word for episode."
+  },
   "seriesStripShowAllEpisodes": "Show all episodes",
   "@seriesStripShowAllEpisodes": {
     "description": "Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up."
@@ -3273,10 +3277,6 @@
   },
   "shareSheetSaveToGallery": "Save to Gallery",
   "shareSheetSaveWithWatermark": "Save with Watermark",
-  "dmAttachVideo": "Attach video",
-  "@dmAttachVideo": {
-    "description": "Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it."
-  },
   "dmVideoUnavailable": "Couldn't open this video",
   "@dmVideoUnavailable": {
     "description": "Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing."
@@ -3288,6 +3288,22 @@
   "dmVideoSendFailed": "Couldn't send video",
   "@dmVideoSendFailed": {
     "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when an encrypted video DM fails to upload or send. The failed video offers Retry."
+  },
+  "dmVideoSendConnectionLost": "Your connection dropped while sending. Try again.",
+  "@dmVideoSendConnectionLost": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when a video or clip DM stopped uploading because the connection timed out, dropped or could not be made. The failed video offers Retry, which can succeed once the connection is back. Must not blame the server or the sender."
+  },
+  "dmDraftSendConnectionLost": "Your connection dropped while sending the draft. Try again.",
+  "@dmDraftSendConnectionLost": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when an editable draft sent in a DM stopped uploading because the connection timed out, dropped or could not be made. The failed draft offers Retry, which can succeed once the connection is back."
+  },
+  "dmVideoSendServerError": "Our server hit a snag. Try again in a bit.",
+  "@dmVideoSendServerError": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the media server answered a video or clip DM upload with a server error (HTTP 5xx). The failed video offers Retry, which can succeed once the server recovers. \"Our\" is Divine speaking about its own server; do not blame the sender or their connection."
+  },
+  "dmDraftSendServerError": "Our server hit a snag sending the draft. Try again in a bit.",
+  "@dmDraftSendServerError": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when the media server answered an editable draft DM upload with a server error (HTTP 5xx). The failed draft offers Retry, which can succeed once the server recovers. \"Our\" is Divine speaking about its own server."
   },
   "dmVideoTooLarge": "That video's too big to send. Pick one under {maxMegabytes} MB",
   "@dmVideoTooLarge": {
@@ -3301,15 +3317,66 @@
   },
   "dmAttachClipFromLibrary": "Clip from your library",
   "@dmAttachClipFromLibrary": {
-    "description": "Option in the DM composer's attach menu that opens the user's clip library to send a raw clip they recorded with the Divine camera. The recipient can add a sent clip to their own clip library."
+    "description": "Screen-reader label for the button in the DM composer's row of actions that opens the user's clip library. Picked clips wait in the field until the person taps send. The recipient can add a sent clip to their own clip library."
   },
   "dmAttachVideoFromGallery": "Video from your gallery",
   "@dmAttachVideoFromGallery": {
-    "description": "Option in the DM composer's attach menu that opens the device photo gallery to send any video. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording."
+    "description": "Screen-reader label for the button in the DM composer's row of actions that opens the device photo gallery. The picked video waits in the field until the person taps send. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording."
+  },
+  "dmAttachDraftFromLibrary": "Draft from your library",
+  "@dmAttachDraftFromLibrary": {
+    "description": "Screen-reader label for the button in the DM composer's row of actions that lists the user's drafts. The picked draft waits in the field until the person taps send, and goes to the other person as an editable project, with its original clips and edit history."
+  },
+  "dmDraftPickerTitle": "Add a draft",
+  "@dmDraftPickerTitle": {
+    "description": "Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send."
+  },
+  "dmComposerShowEmoji": "Show emoji",
+  "@dmComposerShowEmoji": {
+    "description": "Screen-reader label for the smiley button in the DM composer's row of actions. It replaces the keyboard with an emoji panel."
+  },
+  "dmComposerShowKeyboard": "Show keyboard",
+  "@dmComposerShowKeyboard": {
+    "description": "Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back."
+  },
+  "dmAttachRecordVideo": "Record a video",
+  "@dmAttachRecordVideo": {
+    "description": "Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send."
+  },
+  "dmComposerAttachmentVideo": "Video",
+  "@dmComposerAttachmentVideo": {
+    "description": "Screen-reader label for the thumbnail of a video from the gallery that waits in the DM composer, above the text, until the person taps send."
+  },
+  "dmComposerAttachmentDraft": "Draft",
+  "@dmComposerAttachmentDraft": {
+    "description": "Screen-reader label for the thumbnail of an editable draft that waits in the DM composer, above the text, until the person taps send. The draft goes out as a project the other person can open and edit."
+  },
+  "dmAttachSticker": "Add a sticker",
+  "@dmAttachSticker": {
+    "description": "Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own."
+  },
+  "dmSticker": "Sticker",
+  "@dmSticker": {
+    "description": "Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
+  },
+  "dmStickerLabel": "Sticker: {name}",
+  "@dmStickerLabel": {
+    "description": "Screen-reader label for a sticker that waits in the DM composer, above the text, until the person taps send.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Balloon dog",
+        "description": "The sticker's name, already translated, as the video editor's sticker picker reads it."
+      }
+    }
+  },
+  "dmShareNoticeTitle": "They can use what you send",
+  "@dmShareNoticeTitle": {
+    "description": "Title of a sheet shown once, when the person first sends clips or a draft in a direct message. Below it, the sheet explains that the recipient can add the clips to their own and post them with credit, or open and edit the draft. The sheet's button sends."
   },
   "dmClipBadge": "Clip",
   "@dmClipBadge": {
-    "description": "Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video."
+    "description": "Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video. Also the screen-reader label of a clip's thumbnail while it waits in the DM composer's field."
   },
   "dmVideoCardTapToLoad": "Tap to load",
   "@dmVideoCardTapToLoad": {
@@ -3367,7 +3434,7 @@
   },
   "dmPendingVideoRemove": "Remove",
   "@dmPendingVideoRemove": {
-    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it."
+    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it."
   },
   "dmPendingVideoSemantics": "Sending video, {percent}",
   "@dmPendingVideoSemantics": {
@@ -3383,9 +3450,21 @@
   "@dmPendingVideoFailedSemantics": {
     "description": "Screen reader label for an outgoing video in a DM conversation that failed to send."
   },
-  "dmClipSendNotVerified": "We couldn't confirm this clip was shot with the Divine camera, so it can't be sent as a clip.",
-  "@dmClipSendNotVerified": {
-    "description": "SnackBar shown anywhere in the app, and the status line under the failed clip in the conversation, when a clip picked from the sender's own library has no valid Divine camera credential, so it is not sent: the recipient could never add it to their clips."
+  "dmClipNotVerifiedWarning": "We couldn't confirm this clip was shot with the Divine camera, so they won't be able to add it to their clips.",
+  "@dmClipNotVerifiedWarning": {
+    "description": "Status line under a clip in the conversation that failed its Divine camera check. The clip has not gone out yet; the sender can still send it as a plain video (Send anyway) or remove it. Says why the recipient will not be able to add it to their clips."
+  },
+  "dmClipSendAnyway": "Send anyway",
+  "@dmClipSendAnyway": {
+    "description": "Button under a clip that failed its Divine camera check: sends it as a plain video that the recipient can watch but not add to their clips."
+  },
+  "dmClipNotVerifiedOutcome": "A clip couldn't be verified. Open the chat to send it anyway.",
+  "@dmClipNotVerifiedOutcome": {
+    "description": "SnackBar shown anywhere in the app after a clip failed its Divine camera check, so the clips wait unsent until the sender opens the chat and sends it anyway or removes it. Appears after the chat name, as '{chat}: {outcome}'."
+  },
+  "dmPendingClipNotVerifiedSemantics": "Clip not sent yet",
+  "@dmPendingClipNotVerifiedSemantics": {
+    "description": "Screen reader label for a clip that failed its Divine camera check and waits for the sender to send it anyway or remove it."
   },
   "dmAttachReuseNotice": "They can add what you send to their clips and post it. You'll get credit.",
   "@dmAttachReuseNotice": {
@@ -5126,10 +5205,6 @@
   "dmSendBlockedRetiredMessage": "Nobody is reading this conversation. Message Divine Moderation instead.",
   "@dmSendBlockedRetiredMessage": {
     "description": "SnackBar text shown when a send is refused because the recipient is a moderation account Divine has rotated away from (#6416). Used instead of `dmSendBlockedMessage`, whose copy is wrong here: a retired moderation key IS an official Divine account, it is just one nobody reads any more. Reached only by deep link, queue drain, or share-to-DM — the conversation itself shows `dmRetiredThreadClosedTitle` in place of the composer."
-  },
-  "dmDeletePendingLabel": "Deleting for everyone",
-  "@dmDeletePendingLabel": {
-    "description": "Names an own message whose delete-for-everyone is still in flight. Used twice: as the screen-reader label on the bubble's spinner, and as the visible title of the sheet that offers to try again. Keep it short enough to read as a sheet title."
   },
   "dmDeleteRefusedMessage": "Couldn't delete for everyone.",
   "@dmDeleteRefusedMessage": {
@@ -8188,6 +8263,10 @@
   "@videoEditorEffectHeartbeat": {
     "description": "Name of a video effect: the picture pumps in a double pulse, a strong beat and a weaker one, like a pounding heart in a tense moment, while a red vignette in the corners swells with each beat."
   },
+  "videoEditorEffectSlowZoom": "Slow Zoom",
+  "@videoEditorEffectSlowZoom": {
+    "description": "Name of a video effect: the picture zooms slowly and smoothly in or out over the clip, like the Ken Burns move in documentaries, optionally drifting towards a chosen point. Unlike Zoom Blur it stays sharp."
+  },
   "videoEditorEffectPlasma": "Plasma",
   "@videoEditorEffectPlasma": {
     "description": "Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes."
@@ -8235,6 +8314,10 @@
   "videoEditorEffectShatteredGlass": "Shattered Glass",
   "@videoEditorEffectShatteredGlass": {
     "description": "Name of a video effect: the picture breaks into shards, as if seen through a shattered pane of glass, each shard slightly shifted and tilted, with bright cracks between them."
+  },
+  "videoEditorEffectTinyPlanet": "Tiny Planet",
+  "@videoEditorEffectTinyPlanet": {
+    "description": "Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo."
   },
   "videoEditorEffectEightBit": "8-Bit",
   "@videoEditorEffectEightBit": {
@@ -8328,6 +8411,10 @@
   "@videoEditorEffectEmboss": {
     "description": "Name of a video effect: the picture looks pressed into a grey metal plate, its shapes standing out in relief, lit from the top left like a stamped coin or medal."
   },
+  "videoEditorEffectBlueprint": "Blueprint",
+  "@videoEditorEffectBlueprint": {
+    "description": "Name of a video effect: the picture looks like an architectural blueprint, its outlines drawn as thin white lines on deep blue paper with a faint grid. Use your language's usual word for an architect's or engineer's blueprint or technical drawing."
+  },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
     "description": "Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; \"& \" may become your language's \"and\"."
@@ -8371,6 +8458,18 @@
   "videoEditorEffectColorSplash": "Color Splash",
   "@videoEditorEffectColorSplash": {
     "description": "Name of a video effect in the Looks group: the picture turns black and white except for one colour the creator picks, such as a red dress in a grey street. Use the name photo apps in your language give this effect, such as 'selective colour'."
+  },
+  "videoEditorEffectCyberpunk": "Cyberpunk",
+  "@videoEditorEffectCyberpunk": {
+    "description": "Name of a video effect in the Looks group: a neon night colour grade with deep blacks, teal shadows, hot pink highlights and a glow round the lights. Keep the English genre name where speakers use it."
+  },
+  "videoEditorEffectVaporwave": "Vaporwave",
+  "@videoEditorEffectVaporwave": {
+    "description": "Name of a video effect in the Looks group: a soft, faded pastel colour grade in pink, lavender and turquoise, after the 2010s internet art style that recalls the 80s and 90s. Keep the English name where speakers use it."
+  },
+  "videoEditorEffectRainbowCycle": "Rainbow Cycle",
+  "@videoEditorEffectRainbowCycle": {
+    "description": "Name of a video effect in the Looks group: every colour of the video slowly turns round the colour wheel, through all the colours of the rainbow, while the brightness stays the same."
   },
   "videoEditorEffectCategoryRetro": "Retro",
   "@videoEditorEffectCategoryRetro": {
@@ -8508,6 +8607,10 @@
   "@videoEditorEffectShapeShutterBlades": {
     "description": "Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve."
   },
+  "videoEditorEffectShapeBlindsSlats": "Number of slats",
+  "@videoEditorEffectShapeBlindsSlats": {
+    "description": "Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -8583,6 +8686,14 @@
   "videoEditorEffectShutterClose": "Shutter Close",
   "@videoEditorEffectShutterClose": {
     "description": "Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video."
+  },
+  "videoEditorEffectBlindsOpen": "Blinds Open",
+  "@videoEditorEffectBlindsOpen": {
+    "description": "Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video."
+  },
+  "videoEditorEffectBlindsClose": "Blinds Close",
+  "@videoEditorEffectBlindsClose": {
+    "description": "Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -8942,7 +9053,7 @@
   },
   "videoEditorEffectSettingDensity": "Density",
   "@videoEditorEffectSettingDensity": {
-    "description": "Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching."
+    "description": "Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching or the blueprint's grid."
   },
   "videoEditorEffectSettingGrain": "Grain",
   "@videoEditorEffectSettingGrain": {
@@ -9497,6 +9608,38 @@
   "videoEditorTextShadow": "Shadow",
   "videoEditorTextShadowStrength": "Shadow strength",
   "videoEditorTextShadowColor": "Shadow color",
+  "videoEditorTextLook": "Effect",
+  "@videoEditorTextLook": {
+    "description": "Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine, hollow, echo, chrome, wave, rainbow, breathe)."
+  },
+  "videoEditorTextLookBlock": "3D",
+  "@videoEditorTextLookBlock": {
+    "description": "Name of a text effect in the video editor: a solid block extruded behind the letters so the title stands out in 3D."
+  },
+  "videoEditorTextLookShine": "Shine",
+  "@videoEditorTextLookShine": {
+    "description": "Name of an animated text effect in the video editor: a band of light sweeps across the letters of a title, then rests before the next sweep."
+  },
+  "videoEditorTextLookHollow": "Hollow",
+  "@videoEditorTextLookHollow": {
+    "description": "Name of a text effect in the video editor: only the outline of the letters of a title is drawn, and their inside stays see-through."
+  },
+  "videoEditorTextLookChrome": "Chrome",
+  "@videoEditorTextLookChrome": {
+    "description": "Name of a text effect in the video editor: the letters of a title look like polished metal, with a sky above a dark horizon line and a warm ground below it, as in 80s titles."
+  },
+  "videoEditorTextLookBreathe": "Breathe",
+  "@videoEditorTextLookBreathe": {
+    "description": "Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing."
+  },
+  "videoEditorTextLookStrength": "Effect strength",
+  "@videoEditorTextLookStrength": {
+    "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."
+  },
+  "videoEditorTextLookColor": "Effect color",
+  "@videoEditorTextLookColor": {
+    "description": "Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in."
+  },
   "videoEditorTextLineHeight": "Line height",
   "@videoEditorTextLineHeight": {
     "description": "Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size."
@@ -9528,6 +9671,22 @@
   "videoEditorTextCurve": "Curve",
   "@videoEditorTextCurve": {
     "description": "Label and slider name in the video editor's text style panel that bends the lines of a text into an arc: up into an arch, or down into a bowl."
+  },
+  "videoEditorTextStyleFormat": "Format",
+  "@videoEditorTextStyleFormat": {
+    "description": "Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders."
+  },
+  "videoEditorTextThickness": "Thickness",
+  "@videoEditorTextThickness": {
+    "description": "Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount."
+  },
+  "videoEditorTextStrength": "Strength",
+  "@videoEditorTextStrength": {
+    "description": "Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of."
+  },
+  "videoEditorTextStyleInUse": "In use",
+  "@videoEditorTextStyleInUse": {
+    "description": "Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen."
   },
   "videoEditorTextFillSolid": "Solid",
   "@videoEditorTextFillSolid": {

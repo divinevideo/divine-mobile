@@ -21,7 +21,6 @@ lib/screens/followers/my_followers_screen.dart	1
 lib/screens/followers/others_followers_screen.dart	1
 lib/screens/following/my_following_screen.dart	1
 lib/screens/following/others_following_screen.dart	1
-lib/screens/inbox/conversation/widgets/message_input_bar.dart	1
 lib/screens/inbox/inbox_view.dart	2
 lib/screens/minor_account_review_screen.dart	1
 lib/screens/profile_setup/widgets/profile_setup_listeners.dart	2

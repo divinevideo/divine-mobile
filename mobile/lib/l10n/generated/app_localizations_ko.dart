@@ -2155,6 +2155,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesSheetPlaying => '재생 중';
 
   @override
+  String get seriesSheetNew => '신규';
+
+  @override
   String get seriesStripShowAllEpisodes => '모든 에피소드 보기';
 
   @override
@@ -4096,9 +4099,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => '워터마크와 함께 저장';
 
   @override
-  String get dmAttachVideo => '동영상 첨부';
-
-  @override
   String get dmVideoUnavailable => '영상을 열지 못했어요';
 
   @override
@@ -4106,6 +4106,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => '영상을 보내지 못했어요';
+
+  @override
+  String get dmVideoSendConnectionLost => '보내는 중에 연결이 끊겼어요. 다시 시도해보세요.';
+
+  @override
+  String get dmDraftSendConnectionLost => '초안을 보내는 중에 연결이 끊겼어요. 다시 시도해보세요.';
+
+  @override
+  String get dmVideoSendServerError => '서버에 문제가 생겼어요. 잠시 후 다시 시도해보세요.';
+
+  @override
+  String get dmDraftSendServerError =>
+      '초안을 보내는 중에 서버에 문제가 생겼어요. 잠시 후 다시 시도해보세요.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4117,6 +4130,41 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => '갤러리의 동영상';
+
+  @override
+  String get dmAttachDraftFromLibrary => '보관함의 초안';
+
+  @override
+  String get dmDraftPickerTitle => '초안 추가';
+
+  @override
+  String get dmComposerShowEmoji => '이모지 보기';
+
+  @override
+  String get dmComposerShowKeyboard => '키보드 보기';
+
+  @override
+  String get dmAttachRecordVideo => '동영상 촬영';
+
+  @override
+  String get dmComposerAttachmentVideo => '동영상';
+
+  @override
+  String get dmComposerAttachmentDraft => '초안';
+
+  @override
+  String get dmAttachSticker => '스티커 추가';
+
+  @override
+  String get dmSticker => '스티커';
+
+  @override
+  String dmStickerLabel(String name) {
+    return '스티커: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '보낸 건 상대방이 쓸 수 있어요';
 
   @override
   String get dmClipBadge => '클립';
@@ -4171,8 +4219,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '동영상을 보내지 못했어요';
 
   @override
-  String get dmClipSendNotVerified =>
-      '이 클립이 Divine 카메라로 촬영된 것을 확인할 수 없어서 클립으로 보낼 수 없어요.';
+  String get dmClipNotVerifiedWarning =>
+      '이 클립이 Divine 카메라로 촬영된 것을 확인할 수 없어서 상대방이 자기 클립에 추가할 수 없어요.';
+
+  @override
+  String get dmClipSendAnyway => '그래도 보내기';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      '클립 하나를 확인하지 못했어요. 채팅을 열어 그래도 보낼 수 있어요.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => '클립을 아직 보내지 않았어요';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6527,9 +6585,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       '이 대화는 아무도 읽지 않습니다. 대신 Divine Moderation에 메시지를 보내세요.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => '모두에게서 삭제하지 못했어요.';
@@ -9878,6 +9933,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectHeartbeat => '심장 박동';
 
   @override
+  String get videoEditorEffectSlowZoom => '슬로 줌';
+
+  @override
   String get videoEditorEffectPlasma => '플라즈마';
 
   @override
@@ -9912,6 +9970,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => '깨진 유리';
+
+  @override
+  String get videoEditorEffectTinyPlanet => '리틀 플래닛';
 
   @override
   String get videoEditorEffectEightBit => '8비트';
@@ -9983,6 +10044,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectEmboss => '엠보싱';
 
   @override
+  String get videoEditorEffectBlueprint => '청사진';
+
+  @override
   String get videoEditorEffectTealOrange => '틸 & 오렌지';
 
   @override
@@ -10014,6 +10078,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => '컬러 포인트';
+
+  @override
+  String get videoEditorEffectCyberpunk => '사이버펑크';
+
+  @override
+  String get videoEditorEffectVaporwave => '베이퍼웨이브';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '무지개 순환';
 
   @override
   String get videoEditorEffectCategoryRetro => '레트로';
@@ -10109,6 +10182,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '날개 개수';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '슬랫 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10164,6 +10240,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => '셔터 닫기';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '블라인드 열기';
+
+  @override
+  String get videoEditorEffectBlindsClose => '블라인드 닫기';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -11113,6 +11195,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextShadowColor => '그림자 색상';
 
   @override
+  String get videoEditorTextLook => '효과';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => '샤인';
+
+  @override
+  String get videoEditorTextLookHollow => '할로우';
+
+  @override
+  String get videoEditorTextLookChrome => '크롬';
+
+  @override
+  String get videoEditorTextLookBreathe => '숨쉬기';
+
+  @override
+  String get videoEditorTextLookStrength => '효과 강도';
+
+  @override
+  String get videoEditorTextLookColor => '효과 색상';
+
+  @override
   String get videoEditorTextLineHeight => '줄 높이';
 
   @override
@@ -11135,6 +11241,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => '곡선';
+
+  @override
+  String get videoEditorTextStyleFormat => '서식';
+
+  @override
+  String get videoEditorTextThickness => '두께';
+
+  @override
+  String get videoEditorTextStrength => '강도';
+
+  @override
+  String get videoEditorTextStyleInUse => '사용 중';
 
   @override
   String get videoEditorTextFillSolid => '단색';

@@ -41,14 +41,35 @@ class DmVideoUpload {
   String toString() => 'DmVideoUpload(fileUrl: $fileUrl)';
 }
 
+/// Why an encrypted upload did not succeed, as far as the sender can act on
+/// it.
+enum DmVideoUploadFailureCause {
+  /// The connection timed out, dropped or could not be made. The same upload
+  /// can succeed once the connection is back.
+  connection,
+
+  /// The media server answered with a server error (5xx). The same upload
+  /// can succeed once the server recovers.
+  server,
+
+  /// Anything else.
+  other,
+}
+
 /// The encrypted upload did not succeed, whether the media server refused it
 /// or it failed before reaching the server.
 class DmVideoUploadFailed implements Exception {
   /// Creates a [DmVideoUploadFailed] with a diagnostic [reason].
-  const DmVideoUploadFailed(this.reason);
+  const DmVideoUploadFailed(
+    this.reason, {
+    this.cause = DmVideoUploadFailureCause.other,
+  });
 
   /// Diagnostic text from the upload result.
   final String reason;
+
+  /// Why the upload failed.
+  final DmVideoUploadFailureCause cause;
 
   @override
   String toString() => 'DmVideoUploadFailed: $reason';
@@ -152,6 +173,13 @@ class DmVideoSendService {
       if (!upload.success || upload.videoId == null) {
         throw DmVideoUploadFailed(
           upload.errorMessage ?? 'Encrypted upload failed',
+          cause: switch (upload.failureReason) {
+            BlossomUploadFailureReason.network =>
+              DmVideoUploadFailureCause.connection,
+            BlossomUploadFailureReason.server =>
+              DmVideoUploadFailureCause.server,
+            _ => DmVideoUploadFailureCause.other,
+          },
         );
       }
 

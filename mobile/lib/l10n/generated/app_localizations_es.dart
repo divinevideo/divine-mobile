@@ -2342,6 +2342,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get seriesSheetPlaying => 'Reproduciendo';
 
   @override
+  String get seriesSheetNew => 'Nuevo';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Ver todos los episodios';
 
   @override
@@ -4393,9 +4396,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Guardar con marca de agua';
 
   @override
-  String get dmAttachVideo => 'Adjuntar video';
-
-  @override
   String get dmVideoUnavailable => 'No se pudo abrir este video';
 
   @override
@@ -4403,6 +4403,22 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'No se pudo enviar el video';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Se cortó tu conexión mientras se enviaba. Intentá de nuevo.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Se cortó tu conexión mientras se enviaba el borrador. Intentá de nuevo.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Nuestro servidor tuvo un problema. Probá de nuevo en un rato.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Nuestro servidor tuvo un problema al enviar el borrador. Probá de nuevo en un rato.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4414,6 +4430,41 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video de tu galería';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Borrador de tu biblioteca';
+
+  @override
+  String get dmDraftPickerTitle => 'Añadir un borrador';
+
+  @override
+  String get dmComposerShowEmoji => 'Mostrar emojis';
+
+  @override
+  String get dmComposerShowKeyboard => 'Mostrar teclado';
+
+  @override
+  String get dmAttachRecordVideo => 'Grabar un video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Borrador';
+
+  @override
+  String get dmAttachSticker => 'Añadir un sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Pueden usar lo que mandás';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4470,8 +4521,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'No se pudo enviar el video';
 
   @override
-  String get dmClipSendNotVerified =>
-      'No pudimos confirmar que este clip se grabó con la cámara de Divine, así que no se puede enviar como clip.';
+  String get dmClipNotVerifiedWarning =>
+      'No pudimos confirmar que este clip se grabó con la cámara de Divine, así que no lo van a poder agregar a sus clips.';
+
+  @override
+  String get dmClipSendAnyway => 'Enviar igual';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'No pudimos verificar un clip. Abrí el chat para enviarlo igual.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'El clip todavía no se envió';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6938,9 +6999,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Nadie lee esta conversación. Escribe a Divine Moderation en su lugar.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'No se pudo eliminar para todos.';
@@ -10455,6 +10513,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Latido';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Zoom lento';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override
@@ -10489,6 +10550,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Vidrio roto';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Planeta diminuto';
 
   @override
   String get videoEditorEffectEightBit => '8 bits';
@@ -10560,6 +10624,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Relieve';
 
   @override
+  String get videoEditorEffectBlueprint => 'Plano técnico';
+
+  @override
   String get videoEditorEffectTealOrange => 'Turquesa y naranja';
 
   @override
@@ -10591,6 +10658,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Toque de color';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Ciclo arcoíris';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10688,6 +10764,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Cantidad de láminas';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Cantidad de láminas';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fundido de entrada';
 
   @override
@@ -10743,6 +10822,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Cerrar obturador';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Abrir persiana';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Cerrar persiana';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11711,6 +11796,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Color de la sombra';
 
   @override
+  String get videoEditorTextLook => 'Efecto';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Brillo';
+
+  @override
+  String get videoEditorTextLookHollow => 'Hueco';
+
+  @override
+  String get videoEditorTextLookChrome => 'Cromo';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Respiro';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensidad del efecto';
+
+  @override
+  String get videoEditorTextLookColor => 'Color del efecto';
+
+  @override
   String get videoEditorTextLineHeight => 'Interlineado';
 
   @override
@@ -11733,6 +11842,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Curva';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Formato';
+
+  @override
+  String get videoEditorTextThickness => 'Grosor';
+
+  @override
+  String get videoEditorTextStrength => 'Intensidad';
+
+  @override
+  String get videoEditorTextStyleInUse => 'En uso';
 
   @override
   String get videoEditorTextFillSolid => 'Sólido';

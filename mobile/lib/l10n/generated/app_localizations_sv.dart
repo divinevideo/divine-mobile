@@ -2312,6 +2312,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesSheetPlaying => 'Spelas';
 
   @override
+  String get seriesSheetNew => 'Nytt';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Visa alla avsnitt';
 
   @override
@@ -4336,9 +4339,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Spara med vattenmärke';
 
   @override
-  String get dmAttachVideo => 'Bifoga video';
-
-  @override
   String get dmVideoUnavailable => 'Det gick inte att öppna videon';
 
   @override
@@ -4346,6 +4346,22 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Det gick inte att skicka videon';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Anslutningen bröts medan det skickades. Försök igen.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Anslutningen bröts medan utkastet skickades. Försök igen.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Vår server krånglade. Försök igen om en stund.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Vår server krånglade när utkastet skickades. Försök igen om en stund.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4357,6 +4373,41 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video från ditt galleri';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Utkast från ditt bibliotek';
+
+  @override
+  String get dmDraftPickerTitle => 'Lägg till ett utkast';
+
+  @override
+  String get dmComposerShowEmoji => 'Visa emojier';
+
+  @override
+  String get dmComposerShowKeyboard => 'Visa tangentbordet';
+
+  @override
+  String get dmAttachRecordVideo => 'Spela in en video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Utkast';
+
+  @override
+  String get dmAttachSticker => 'Lägg till klistermärke';
+
+  @override
+  String get dmSticker => 'Klistermärke';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Klistermärke: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mottagaren kan använda det du skickar';
 
   @override
   String get dmClipBadge => 'Klipp';
@@ -4413,8 +4464,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Videon kunde inte skickas';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Vi kunde inte bekräfta att klippet är filmat med Divine-kameran, så det kan inte skickas som klipp.';
+  String get dmClipNotVerifiedWarning =>
+      'Vi kunde inte bekräfta att klippet är filmat med Divine-kameran, så mottagaren kan inte lägga till det i sina klipp.';
+
+  @override
+  String get dmClipSendAnyway => 'Skicka ändå';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Ett klipp kunde inte bekräftas. Öppna chatten för att skicka det ändå.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Klippet har inte skickats än';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6863,9 +6925,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Ingen läser den här konversationen. Skriv till Divine Moderation i stället.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Det gick inte att radera för alla.';
@@ -10349,6 +10408,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Hjärtslag';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Långsam zoom';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override
@@ -10383,6 +10445,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Krossat glas';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Liten planet';
 
   @override
   String get videoEditorEffectEightBit => '8-bitars';
@@ -10454,6 +10519,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Relief';
 
   @override
+  String get videoEditorEffectBlueprint => 'Ritning';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -10485,6 +10553,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Färgaccent';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Regnbågscykel';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10581,6 +10658,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Antal lameller';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Antal lameller';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10636,6 +10716,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Slutaren stängs';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Persiennen öppnas';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Persiennen stängs';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -11601,6 +11687,30 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Skuggfärg';
 
   @override
+  String get videoEditorTextLook => 'Effekt';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Glans';
+
+  @override
+  String get videoEditorTextLookHollow => 'Ihålig';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Andas';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effektstyrka';
+
+  @override
+  String get videoEditorTextLookColor => 'Effektfärg';
+
+  @override
   String get videoEditorTextLineHeight => 'Radhöjd';
 
   @override
@@ -11623,6 +11733,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Böjning';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Tjocklek';
+
+  @override
+  String get videoEditorTextStrength => 'Styrka';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Används';
 
   @override
   String get videoEditorTextFillSolid => 'Enfärgad';

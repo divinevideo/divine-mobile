@@ -2372,6 +2372,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesSheetPlaying => 'Se redă';
 
   @override
+  String get seriesSheetNew => 'Nou';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Arată toate episoadele';
 
   @override
@@ -4461,9 +4464,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Salvează cu filigran';
 
   @override
-  String get dmAttachVideo => 'Atașează videoclipul';
-
-  @override
   String get dmVideoUnavailable => 'Nu am putut deschide acest videoclip';
 
   @override
@@ -4471,6 +4471,22 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Nu am putut trimite videoclipul';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Conexiunea s-a întrerupt în timpul trimiterii. Încearcă din nou.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Conexiunea s-a întrerupt în timpul trimiterii ciornei. Încearcă din nou.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Serverul nostru a avut o problemă. Încearcă din nou puțin mai târziu.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Serverul nostru a avut o problemă la trimiterea ciornei. Încearcă din nou puțin mai târziu.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4482,6 +4498,41 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Videoclip din galeria ta';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Ciornă din biblioteca ta';
+
+  @override
+  String get dmDraftPickerTitle => 'Adaugă o ciornă';
+
+  @override
+  String get dmComposerShowEmoji => 'Arată emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Arată tastatura';
+
+  @override
+  String get dmAttachRecordVideo => 'Înregistrează un videoclip';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Videoclip';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Ciornă';
+
+  @override
+  String get dmAttachSticker => 'Adaugă un sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Persoana poate folosi ce trimiți';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4540,8 +4591,19 @@ class AppLocalizationsRo extends AppLocalizations {
       'Videoclipul nu a putut fi trimis';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Nu am putut confirma că acest clip a fost filmat cu camera Divine, așa că nu poate fi trimis ca clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Nu am putut confirma că acest clip a fost filmat cu camera Divine, așa că persoana nu îl va putea adăuga la clipurile sale.';
+
+  @override
+  String get dmClipSendAnyway => 'Trimite oricum';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Un clip nu a putut fi verificat. Deschide chatul ca să-l trimiți oricum.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Clipul nu a fost trimis încă';
 
   @override
   String get dmAttachReuseNotice =>
@@ -7041,9 +7103,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Nimeni nu citește această conversație. Scrie către Divine Moderation.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage =>
@@ -10569,6 +10628,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Bătăi de inimă';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Zoom lent';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasmă';
 
   @override
@@ -10603,6 +10665,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'Sticlă spartă';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'Planetă mică';
 
   @override
   String get videoEditorEffectEightBit => '8 biți';
@@ -10674,6 +10739,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Relief';
 
   @override
+  String get videoEditorEffectBlueprint => 'Plan tehnic';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -10705,6 +10773,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Accent de culoare';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Ciclu curcubeu';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10802,6 +10879,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Numărul de lamele';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Numărul de lamele';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -10857,6 +10937,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Închiderea obturatorului';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Deschiderea jaluzelelor';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Închiderea jaluzelelor';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11829,6 +11915,30 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Culoarea umbrei';
 
   @override
+  String get videoEditorTextLook => 'Efect';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Luciu';
+
+  @override
+  String get videoEditorTextLookHollow => 'Gol';
+
+  @override
+  String get videoEditorTextLookChrome => 'Crom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Respirație';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensitatea efectului';
+
+  @override
+  String get videoEditorTextLookColor => 'Culoarea efectului';
+
+  @override
   String get videoEditorTextLineHeight => 'Înălțimea rândului';
 
   @override
@@ -11851,6 +11961,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Curbură';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Grosime';
+
+  @override
+  String get videoEditorTextStrength => 'Intensitate';
+
+  @override
+  String get videoEditorTextStyleInUse => 'În uz';
 
   @override
   String get videoEditorTextFillSolid => 'Uniformă';

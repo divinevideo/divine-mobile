@@ -2316,6 +2316,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesSheetPlaying => 'چل رہی ہے';
 
   @override
+  String get seriesSheetNew => 'نئی';
+
+  @override
   String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
 
   @override
@@ -4345,9 +4348,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'واٹر مارک کے ساتھ محفوظ کریں';
 
   @override
-  String get dmAttachVideo => 'ویڈیو منسلک کریں';
-
-  @override
   String get dmVideoUnavailable => 'یہ ویڈیو نہیں کھل سکی';
 
   @override
@@ -4355,6 +4355,22 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'ویڈیو نہیں بھیجی جا سکی';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'مسودہ بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmVideoSendServerError =>
+      'ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendServerError =>
+      'مسودہ بھیجتے وقت ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4366,6 +4382,42 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'آپ کی گیلری سے ویڈیو';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'آپ کی لائبریری سے مسودہ';
+
+  @override
+  String get dmDraftPickerTitle => 'مسودہ شامل کریں';
+
+  @override
+  String get dmComposerShowEmoji => 'ایموجی دکھائیں';
+
+  @override
+  String get dmComposerShowKeyboard => 'کی بورڈ دکھائیں';
+
+  @override
+  String get dmAttachRecordVideo => 'ویڈیو ریکارڈ کریں';
+
+  @override
+  String get dmComposerAttachmentVideo => 'ویڈیو';
+
+  @override
+  String get dmComposerAttachmentDraft => 'مسودہ';
+
+  @override
+  String get dmAttachSticker => 'اسٹیکر شامل کریں';
+
+  @override
+  String get dmSticker => 'اسٹیکر';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'اسٹیکر: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle =>
+      'وہ آپ کی بھیجی ہوئی چیز استعمال کر سکتے ہیں';
 
   @override
   String get dmClipBadge => 'کلپ';
@@ -4422,8 +4474,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'ویڈیو نہیں بھیجی جا سکی';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ہم تصدیق نہیں کر سکے کہ یہ کلپ Divine کیمرے سے بنی ہے، اس لیے اسے کلپ کے طور پر نہیں بھیجا جا سکتا۔';
+  String get dmClipNotVerifiedWarning =>
+      'ہم تصدیق نہیں کر سکے کہ یہ کلپ Divine کیمرے سے بنی ہے، اس لیے وہ اسے اپنی کلپس میں شامل نہیں کر سکیں گے۔';
+
+  @override
+  String get dmClipSendAnyway => 'پھر بھی بھیجیں';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'ایک کلپ کی تصدیق نہیں ہو سکی۔ اسے پھر بھی بھیجنے کے لیے چیٹ کھولیں۔';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'کلپ ابھی نہیں بھیجی گئی';
 
   @override
   String get dmAttachReuseNotice =>
@@ -6873,9 +6935,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'یہ گفتگو کوئی نہیں پڑھ رہا۔ اس کے بجائے Divine Moderation کو پیغام بھیجیں۔';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'سب کے لیے حذف نہیں ہو سکا۔';
@@ -10345,6 +10404,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'دل کی دھڑکن';
 
   @override
+  String get videoEditorEffectSlowZoom => 'آہستہ زوم';
+
+  @override
   String get videoEditorEffectPlasma => 'پلازما';
 
   @override
@@ -10379,6 +10441,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShatteredGlass => 'ٹوٹا ہوا شیشہ';
+
+  @override
+  String get videoEditorEffectTinyPlanet => 'ننھا سیارہ';
 
   @override
   String get videoEditorEffectEightBit => '8 بٹ';
@@ -10450,6 +10515,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ابھرا نقش';
 
   @override
+  String get videoEditorEffectBlueprint => 'بلیو پرنٹ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';
 
   @override
@@ -10481,6 +10549,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'رنگ کی جھلک';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'سائبر پنک';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ویپر ویو';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'قوس قزح کا چکر';
 
   @override
   String get videoEditorEffectCategoryRetro => 'ریٹرو';
@@ -10578,6 +10655,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'بلیڈوں کی تعداد';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'تختیوں کی تعداد';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -10633,6 +10713,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'شٹر بند ہونا';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'بلائنڈز کھلنا';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'بلائنڈز بند ہونا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -11595,6 +11681,30 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'سائے کا رنگ';
 
   @override
+  String get videoEditorTextLook => 'ایفیکٹ';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'چمک';
+
+  @override
+  String get videoEditorTextLookHollow => 'کھوکھلا';
+
+  @override
+  String get videoEditorTextLookChrome => 'کروم';
+
+  @override
+  String get videoEditorTextLookBreathe => 'سانس';
+
+  @override
+  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
+
+  @override
+  String get videoEditorTextLookColor => 'ایفیکٹ کا رنگ';
+
+  @override
   String get videoEditorTextLineHeight => 'لائن کی اونچائی';
 
   @override
@@ -11617,6 +11727,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'خم';
+
+  @override
+  String get videoEditorTextStyleFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorTextThickness => 'موٹائی';
+
+  @override
+  String get videoEditorTextStrength => 'شدت';
+
+  @override
+  String get videoEditorTextStyleInUse => 'زیرِ استعمال';
 
   @override
   String get videoEditorTextFillSolid => 'ایک رنگ';
