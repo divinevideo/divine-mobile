@@ -3571,14 +3571,21 @@ void main() {
     });
 
     group(ConversationComposerTyped, () {
-      test('supports value equality', () {
+      test('compares composer events by their recipients', () {
+        const event = ConversationComposerTyped(
+          recipientPubkeys: [recipientPubkey],
+        );
+        final recipients = [recipientPubkey];
+
         expect(
-          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
-          equals(
-            const ConversationComposerTyped(
-              recipientPubkeys: [recipientPubkey],
-            ),
+          ConversationComposerTyped(recipientPubkeys: recipients),
+          equals(event),
+        );
+        expect(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey2],
           ),
+          isNot(equals(event)),
         );
       });
 
