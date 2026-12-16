@@ -86,6 +86,43 @@ void main() {
       expect(Material.of(inkWell), isNot(same(Material.of(clip))));
     });
 
+    testWidgets('lays the Divine rows inside it out roomily', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: VineTheme.theme,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Column(
+              children: [
+                DivineListTile(title: 'Outside', onTap: () {}),
+                Expanded(
+                  child: RoundedContentPanel(
+                    child: DivineListTile(title: 'Inside', onTap: () {}),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.ancestor(
+          of: find.text('Inside'),
+          matching: find.byType(DivineListItem),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Outside'),
+          matching: find.byType(DivineListItem),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('fills the space the page gives it', (tester) async {
       await pumpPanel(tester, theme: VineTheme.theme);
 
