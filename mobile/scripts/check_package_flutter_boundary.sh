@@ -3,7 +3,7 @@
 # mobile/packages reaches the Flutter SDK through its RUNTIME dependencies, as
 # resolved in mobile/.dart_tool/package_graph.json. Each baseline key is
 # `package:kind`, strongest kind first:
-#   sdk     the package declares flutter (or flutter_web_plugins) itself;
+#   sdk     the package declares flutter, flutter_web_plugins, or sky_engine;
 #   plugin  a direct dependency from outside the workspace pulls Flutter in,
 #           usually a Flutter plugin such as shared_preferences;
 #   via     the package reaches Flutter only through other workspace packages.
@@ -76,7 +76,7 @@ print_baseline_header() {
 # Frozen baseline (#3338): how each package under mobile/packages reaches the
 # Flutter SDK through its RUNTIME dependencies, as `package:kind`, read from
 # mobile/.dart_tool/package_graph.json:
-#   sdk     declares flutter (or flutter_web_plugins) itself
+#   sdk     declares flutter, flutter_web_plugins, or sky_engine
 #   plugin  a direct dependency from outside the workspace pulls Flutter in
 #   via     reaches Flutter only through other workspace packages
 # A package that is not listed does not reach Flutter; dev_dependencies are not

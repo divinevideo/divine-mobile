@@ -56,7 +56,7 @@ class FlutterGraphException implements Exception {
 }
 
 /// SDK packages whose runtime declaration is a declaration of Flutter itself.
-const _flutterSdkPackages = {'flutter', 'flutter_web_plugins'};
+const _flutterSdkPackages = {'flutter', 'flutter_web_plugins', 'sky_engine'};
 
 const _refreshGraph = 'Run `flutter pub get` in mobile/ to refresh it.';
 
@@ -77,8 +77,8 @@ List<FlutterReachEntry> classifyFlutterReach({
     }
   });
 
-  final reachesFlutter = {'flutter'};
-  final pending = ['flutter'];
+  final reachesFlutter = {..._flutterSdkPackages};
+  final pending = _flutterSdkPackages.toList();
   while (pending.isNotEmpty) {
     for (final dependent
         in dependents[pending.removeLast()] ?? const <String>[]) {

@@ -123,7 +123,7 @@ per package:
 
 | Kind | The package |
 |------|-------------|
-| `sdk` | declares `flutter` (or `flutter_web_plugins`) itself |
+| `sdk` | declares `flutter`, `flutter_web_plugins`, or `sky_engine` itself |
 | `plugin` | depends on a package from outside the workspace that pulls Flutter in, usually a Flutter plugin |
 | `via` | reaches Flutter only through other workspace packages |
 

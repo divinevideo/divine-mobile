@@ -14,8 +14,10 @@ void main() {
   group('classifyFlutterReach', () {
     /// Resolved packages outside the workspace, with their runtime deps.
     const hosted = <String, List<String>>{
-      'flutter': [],
+      'flutter': ['sky_engine'],
       'flutter_web_plugins': ['flutter'],
+      'sky_engine': [],
+      'engine_wrapper': ['sky_engine'],
       'prefs_plugin': ['flutter'],
       'pure_hosted': [],
       'wraps_prefs': ['prefs_plugin'],
@@ -42,6 +44,16 @@ void main() {
           'web': ['flutter_web_plugins'],
         }),
         equals(['web:sdk']),
+      );
+    });
+
+    test('finds direct and transitive paths to the Flutter engine', () {
+      expect(
+        classify({
+          'pixels': ['sky_engine'],
+          'repo': ['engine_wrapper'],
+        }),
+        equals(['pixels:sdk', 'repo:plugin']),
       );
     });
 
