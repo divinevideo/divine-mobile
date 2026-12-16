@@ -1,7 +1,8 @@
 // ABOUTME: Names a series in one of its creator's published videos, so the
 // ABOUTME: video can join that series after it was posted (#11408).
 
-import 'package:models/models.dart' show VideoEvent, videoSeriesTagMarker;
+import 'package:models/models.dart'
+    show NIP71VideoKinds, VideoEvent, videoSeriesTagMarker;
 import 'package:nostr_client/nostr_client.dart' show Nip89ClientTag;
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
@@ -57,7 +58,8 @@ class VideoSeriesTagPublisher {
   ///
   /// Returns false, having published nothing a relay took, when [video] is
   /// not the signed-in account's, when no revision of it can be built from,
-  /// or when signing or publishing fails.
+  /// when the newest one is a video reply or not a kind-34236 video, which no
+  /// series counts as an episode, or when signing or publishing fails.
   Future<bool> publish(
     VideoEvent video,
     String seriesCoordinate, {
@@ -77,6 +79,13 @@ class VideoSeriesTagPublisher {
       cachedEvent: _personalEventCache.getEventById,
     );
     if (latest == null) return false;
+    // The copy in hand passed this already, but another device can have
+    // replaced the video since.
+    if (latest.kind != NIP71VideoKinds.addressableShortVideo ||
+        VideoEvent.fromNostrEvent(latest, permissive: true).isVideoReply) {
+      _logNotPublished(address, 'its newest revision cannot be an episode');
+      return false;
+    }
 
     final seriesTags = latest.tags.where(_isSeriesTag).toList();
     if (seriesTags.length == 1 && seriesTags.single[1] == seriesCoordinate) {

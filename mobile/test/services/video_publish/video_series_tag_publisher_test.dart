@@ -30,12 +30,21 @@ final String _otherSeries = '30005:$_owner:old-show';
 /// 2024-01-01, well before any replacement.
 const int _createdAt = 1704067200;
 
+/// Tags that make a video a reply to another one.
+final List<List<String>> _replyTags = [
+  ['E', 'a' * 64, '', _owner],
+  ['K', '34236'],
+  ['e', 'a' * 64, '', _owner],
+  ['k', '34236'],
+];
+
 Event _event({
   List<List<String>> extraTags = const [],
   int createdAt = _createdAt,
+  int kind = 34236,
 }) => Event(
   _owner,
-  34236,
+  kind,
   [
     ['d', 'clip'],
     ['title', 'A clip'],
@@ -258,6 +267,30 @@ void main() {
 
         expect(sent, isEmpty);
       });
+
+      for (final (name, kind, tags) in [
+        ('a video reply', 34236, _replyTags),
+        (
+          'a video reply that already names the series',
+          34236,
+          [
+            ..._replyTags,
+            ['a', _series, '', 'series'],
+          ],
+        ),
+        ('a normal-length video', 34235, const <List<String>>[]),
+      ]) {
+        test('refuses a video whose newest revision is $name', () async {
+          expect(
+            await publish(
+              _event(createdAt: _createdAt + 60, kind: kind, extraTags: tags),
+              opened: _event(),
+            ),
+            isFalse,
+          );
+          expect(sent, isEmpty);
+        });
+      }
 
       test("refuses a video that is not the account's", () async {
         when(
