@@ -67,6 +67,21 @@ void main() {
       );
     });
 
+    testWidgets('tapping the banner starts the update', (tester) async {
+      when(() => bloc.state).thenReturn(
+        const AppUpdateState(
+          status: AppUpdateStatus.resolved,
+          urgency: UpdateUrgency.gentle,
+          downloadUrl: DownloadUrls.playStore,
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.tap(find.text(l10n.updateGentleBanner));
+
+      verify(() => bloc.add(const AppUpdateStartRequested())).called(1);
+    });
+
     testWidgets('dismiss button carries a localized label', (tester) async {
       when(() => bloc.state).thenReturn(
         const AppUpdateState(

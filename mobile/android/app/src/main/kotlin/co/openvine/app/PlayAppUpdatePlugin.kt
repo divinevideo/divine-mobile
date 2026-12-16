@@ -1,0 +1,158 @@
+// ABOUTME: Google Play in-app updates for installs from Play: whether Play has a
+// ABOUTME: newer version for this device, and Play's full-screen update flow.
+
+package co.openvine.app
+
+import android.app.Activity
+import android.util.Log
+import com.google.android.play.core.appupdate.AppUpdateInfo
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.UpdateAvailability
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * The Android side of `PlayInAppUpdateService`.
+ *
+ * Play answers only for an install it made, so Dart calls this for Play
+ * installs alone. On a device without the Play Store every call fails, and
+ * Dart falls back to the store link.
+ */
+class PlayAppUpdatePlugin :
+    FlutterPlugin,
+    ActivityAware,
+    MethodChannel.MethodCallHandler {
+
+    companion object {
+        private const val CHANNEL = "divine/play_app_update"
+        private const val TAG = "PlayAppUpdate"
+
+        private val immediateOptions = AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE)
+    }
+
+    private var channel: MethodChannel? = null
+    private var appUpdateManager: AppUpdateManager? = null
+    private var activity: Activity? = null
+
+    // Set while an update this process started may still be running, so a
+    // return to the app resumes it without asking Play on every resume.
+    private var immediateUpdateStarted = false
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        appUpdateManager = AppUpdateManagerFactory.create(binding.applicationContext)
+        channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
+            it.setMethodCallHandler(this)
+        }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        channel?.setMethodCallHandler(null)
+        channel = null
+        appUpdateManager = null
+    }
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        activity = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        activity = binding.activity
+    }
+
+    override fun onDetachedFromActivity() {
+        activity = null
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "isUpdateAvailable" -> isUpdateAvailable(result)
+            "startImmediateUpdate" -> startImmediateUpdate(result)
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun isUpdateAvailable(result: MethodChannel.Result) {
+        val manager = appUpdateManager
+            ?: return result.error("unavailable", "Play update manager is not attached", null)
+        manager.appUpdateInfo
+            .addOnSuccessListener { info ->
+                when (info.updateAvailability()) {
+                    UpdateAvailability.UPDATE_AVAILABLE,
+                    UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS,
+                    -> result.success(true)
+                    UpdateAvailability.UPDATE_NOT_AVAILABLE -> result.success(false)
+                    else -> result.error("unknown", "Play could not tell whether an update is available", null)
+                }
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Play update check failed", e)
+                result.error("unavailable", e.message, null)
+            }
+    }
+
+    private fun startImmediateUpdate(result: MethodChannel.Result) {
+        val manager = appUpdateManager ?: return result.success("unavailable")
+        manager.appUpdateInfo
+            .addOnSuccessListener { info ->
+                val activity = activity
+                if (activity == null || !canUpdateImmediately(info)) {
+                    result.success("unavailable")
+                    return@addOnSuccessListener
+                }
+                immediateUpdateStarted = true
+                manager.startUpdateFlow(info, activity, immediateOptions)
+                    .addOnSuccessListener { code ->
+                        val outcome = when (code) {
+                            Activity.RESULT_OK -> "accepted"
+                            Activity.RESULT_CANCELED -> "canceled"
+                            // ActivityResult.RESULT_IN_APP_UPDATE_FAILED.
+                            else -> "failed"
+                        }
+                        if (outcome != "accepted") immediateUpdateStarted = false
+                        result.success(outcome)
+                    }
+                    .addOnFailureListener { e ->
+                        Log.w(TAG, "Play update flow failed to start", e)
+                        immediateUpdateStarted = false
+                        result.success("failed")
+                    }
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Play update check failed before the update", e)
+                result.success("unavailable")
+            }
+    }
+
+    private fun canUpdateImmediately(info: AppUpdateInfo): Boolean {
+        val availability = info.updateAvailability()
+        // An update already running only needs its screen brought back.
+        if (availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) return true
+        return availability == UpdateAvailability.UPDATE_AVAILABLE &&
+            info.isUpdateTypeAllowed(immediateOptions)
+    }
+
+    /**
+     * Brings back Play's update screen when the user left the app while an
+     * update it started was still downloading, as Play asks apps to do.
+     */
+    fun resumeInterruptedUpdate() {
+        if (!immediateUpdateStarted) return
+        val manager = appUpdateManager ?: return
+        manager.appUpdateInfo.addOnSuccessListener { info ->
+            val activity = activity ?: return@addOnSuccessListener
+            if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                manager.startUpdateFlow(info, activity, immediateOptions)
+            }
+        }
+    }
+}

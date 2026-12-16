@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// A slim dismissible banner shown above the bottom navigation
 /// when a gentle update is available.
@@ -14,24 +13,21 @@ class UpdateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<AppUpdateBloc, AppUpdateState, String?>(
-      selector: (state) {
-        if (state.status != AppUpdateStatus.resolved) return null;
-        if (state.urgency != UpdateUrgency.gentle) return null;
-        return state.downloadUrl;
-      },
-      builder: (context, downloadUrl) {
-        if (downloadUrl == null) return const SizedBox.shrink();
-        return _BannerContent(downloadUrl: downloadUrl);
+    return BlocSelector<AppUpdateBloc, AppUpdateState, bool>(
+      selector: (state) =>
+          state.status == AppUpdateStatus.resolved &&
+          state.urgency == UpdateUrgency.gentle &&
+          state.downloadUrl != null,
+      builder: (context, visible) {
+        if (!visible) return const SizedBox.shrink();
+        return const _BannerContent();
       },
     );
   }
 }
 
 class _BannerContent extends StatelessWidget {
-  const _BannerContent({required this.downloadUrl});
-
-  final String downloadUrl;
+  const _BannerContent();
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +44,9 @@ class _BannerContent extends StatelessWidget {
         children: [
           Expanded(
             child: GestureDetector(
-              onTap: () => _launchUpdate(downloadUrl),
+              onTap: () => context.read<AppUpdateBloc>().add(
+                const AppUpdateStartRequested(),
+              ),
               child: Text(
                 context.l10n.updateGentleBanner,
                 style: Theme.of(
@@ -73,12 +71,5 @@ class _BannerContent extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _launchUpdate(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 }
