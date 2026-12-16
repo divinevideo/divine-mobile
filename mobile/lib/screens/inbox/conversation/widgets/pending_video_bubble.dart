@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
@@ -332,7 +333,8 @@ class _PendingVideoBubbleBody extends StatelessWidget {
 }
 
 /// The fixed-size card: the frame, and over it a scrim with the ring or the
-/// warning icon. A sent video drops the overlay.
+/// warning icon. A sent video drops the overlay. A draft's badge sits on top,
+/// where the field showed it on the picture that flew up.
 class _PendingCard extends StatelessWidget {
   const _PendingCard({required this.entry});
 
@@ -376,6 +378,12 @@ class _PendingCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (entry.isDraft)
+              const PositionedDirectional(
+                start: DmDraftBadge.inset,
+                bottom: DmDraftBadge.inset,
+                child: DmDraftBadge(),
+              ),
           ],
         ),
       ),

@@ -11,6 +11,7 @@ import 'package:models/models.dart' as models show AspectRatio;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/pending_video_bubble.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
@@ -300,6 +301,34 @@ void main() {
           equals('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
         );
         expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+      });
+
+      testWidgets(
+        "puts the draft badge in the bottom start corner of a draft's "
+        'cover, as the field did',
+        (tester) async {
+          await tester.pumpWidget(
+            _host(
+              _entry(
+                phase: OutgoingVideoDmPhase.uploading,
+                uploadProgress: 0.42,
+                isDraft: true,
+                draftBlurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+              ),
+            ),
+          );
+
+          final cover = tester.getRect(find.byType(BlurhashDisplay));
+          final badge = tester.getRect(find.byType(DmDraftBadge));
+          expect(badge.left, cover.left + DmDraftBadge.inset);
+          expect(badge.bottom, cover.bottom - DmDraftBadge.inset);
+        },
+      );
+
+      testWidgets('shows no draft badge on a video', (tester) async {
+        await tester.pumpWidget(_host(_entry()));
+
+        expect(find.byType(DmDraftBadge), findsNothing);
       });
 
       testWidgets('shows no card for a draft without a cover', (tester) async {
@@ -824,6 +853,28 @@ void main() {
         expect(
           bySemanticsLabelContaining(l10n.dmPendingVideoUploading('42%')),
           findsOneWidget,
+        );
+        handle.dispose();
+      });
+
+      testWidgets("a draft's badge adds nothing to what is read", (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              phase: OutgoingVideoDmPhase.uploading,
+              uploadProgress: 0.42,
+              isDraft: true,
+              draftBlurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+            ),
+          ),
+        );
+
+        expect(
+          tester.getSemantics(find.byType(DmDraftBadge)).label,
+          [l10n.dmSharedDraft, l10n.dmPendingVideoUploading('42%')].join('\n'),
         );
         handle.dispose();
       });
