@@ -19219,30 +19219,45 @@ class AppLocalizationsFil extends AppLocalizations {
       'Bumalik muli para sa mga bagong 6-segundong tutorial mula kay @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Nagpe-play';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'I-play ang tutorial';
 
   @override
   String get cameraTipsPauseVideoLabel => 'I-pause ang tutorial';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'I-mute ang tutorial';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'I-unmute ang tutorial';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Isara ang tutorial player';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Hindi available ang preview ngayon';
+  String get cameraTipsFullscreenLabel =>
+      'Panoorin ang tutorial nang full screen';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '${seconds}s';
+  String get cameraTipsExitFullscreenLabel => 'Lumabas sa full screen';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Nilo-load ang mga tutorial';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musika: $work ni $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Gumawa';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author sa $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Lisensya';
+
+  @override
+  String get cameraTipsCreditEdited => 'Inedit para sa tutorial na ito';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Hindi available ang preview ngayon';
 
   @override
   String get cameraTipsQuickTipCapture =>

@@ -19308,30 +19308,44 @@ class AppLocalizationsIt extends AppLocalizations {
       'Torna presto per nuovi tutorial di 6 secondi da @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'In riproduzione';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Riproduci tutorial';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Metti in pausa il tutorial';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Disattiva audio del tutorial';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Attiva audio del tutorial';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Chiudi il player del tutorial';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Anteprima non disponibile ora';
+  String get cameraTipsFullscreenLabel => 'Guarda il tutorial a schermo intero';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds s';
+  String get cameraTipsExitFullscreenLabel => 'Esci dallo schermo intero';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Caricamento dei tutorial';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musica: $work di $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Autore';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author su $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Licenza';
+
+  @override
+  String get cameraTipsCreditEdited => 'Modificata per questo tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Anteprima non disponibile ora';
 
   @override
   String get cameraTipsQuickTipCapture =>

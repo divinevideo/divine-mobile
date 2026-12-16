@@ -19409,31 +19409,45 @@ class AppLocalizationsRo extends AppLocalizations {
       'Revino curând pentru noi tutoriale de 6 secunde de la @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Se redă';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Redă tutorialul';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Pune tutorialul pe pauză';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Oprește sunetul tutorialului';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Pornește sunetul tutorialului';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Închide playerul tutorialului';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'Vezi tutorialul pe tot ecranul';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Ieși din ecranul complet';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Se încarcă tutorialele';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Muzică: $work de $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Creator';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author pe $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Licență';
+
+  @override
+  String get cameraTipsCreditEdited => 'Editată pentru acest tutorial';
 
   @override
   String get cameraTipsVideoUnavailable =>
       'Previzualizarea nu este disponibilă acum';
-
-  @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds s';
-  }
 
   @override
   String get cameraTipsQuickTipCapture =>

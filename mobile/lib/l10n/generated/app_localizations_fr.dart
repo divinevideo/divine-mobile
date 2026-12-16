@@ -19352,30 +19352,44 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reviens bientôt pour de nouveaux tutos de 6 secondes de @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'En cours';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Lire le tuto';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Mettre le tuto en pause';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Couper le son du tuto';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Activer le son du tuto';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Fermer le lecteur du tuto';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Aperçu indisponible pour le moment';
+  String get cameraTipsFullscreenLabel => 'Regarder le tuto en plein écran';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds s';
+  String get cameraTipsExitFullscreenLabel => 'Quitter le plein écran';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Chargement des tutos';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musique : $work par $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Créateur';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author sur $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Licence';
+
+  @override
+  String get cameraTipsCreditEdited => 'Modifiée pour ce tuto';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Aperçu indisponible pour le moment';
 
   @override
   String get cameraTipsQuickTipCapture =>

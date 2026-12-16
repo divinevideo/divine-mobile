@@ -70,8 +70,8 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
     }
   }
 
-  /// Selects [video] to play inline in the tips sheet, or clears the inline
-  /// player when `null` is passed (or when tapping the already-selected video).
+  /// Opens [video]'s card to play it in the tips sheet, or closes the open
+  /// card when `null` is passed (or when the open video is selected again).
   void selectVideo(VideoEvent? video) {
     if (isClosed) return;
     if (video == null || state.selectedVideo?.id == video.id) {
@@ -79,11 +79,5 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
       return;
     }
     emit(state.copyWith(selectedVideo: video));
-  }
-
-  /// Toggles mute state for inline tutorial playback.
-  void toggleMute() {
-    if (isClosed) return;
-    emit(state.copyWith(isMuted: !state.isMuted));
   }
 }

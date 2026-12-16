@@ -18965,30 +18965,44 @@ class AppLocalizationsTr extends AppLocalizations {
       '@howtodivine hesabından yeni 6 saniyelik eğitimler için yakında tekrar bak.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Oynatılıyor';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Eğitimi oynat';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Eğitimi duraklat';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Eğitimin sesini kapat';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Eğitimin sesini aç';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Eğitim oynatıcısını kapat';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Önizleme şu anda kullanılamıyor';
+  String get cameraTipsFullscreenLabel => 'Eğitimi tam ekran izle';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds sn';
+  String get cameraTipsExitFullscreenLabel => 'Tam ekrandan çık';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Eğitimler yükleniyor';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Müzik: $author - $work';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Eser sahibi';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source üzerinde $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Lisans';
+
+  @override
+  String get cameraTipsCreditEdited => 'Bu eğitim için düzenlendi';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Önizleme şu anda kullanılamıyor';
 
   @override
   String get cameraTipsQuickTipCapture =>

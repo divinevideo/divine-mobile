@@ -19451,30 +19451,46 @@ class AppLocalizationsTe extends AppLocalizations {
       '@howtodivine నుండి కొత్త 6 సెకన్ల ట్యుటోరియల్స్ కోసం త్వరలో మళ్ళీ చూడండి.';
 
   @override
-  String get cameraTipsPlayingBadge => 'ప్లే అవుతోంది';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'ట్యుటోరియల్ ప్లే చేయండి';
 
   @override
   String get cameraTipsPauseVideoLabel => 'ట్యుటోరియల్ పాజ్ చేయండి';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'ట్యుటోరియల్ మ్యూట్ చేయండి';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'ట్యుటోరియల్ అన్‌మ్యూట్ చేయండి';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'ట్యుటోరియల్ ప్లేయర్ మూసివేయండి';
 
   @override
-  String get cameraTipsVideoUnavailable => 'ప్రివ్యూ ప్రస్తుతం అందుబాటులో లేదు';
+  String get cameraTipsFullscreenLabel =>
+      'ట్యుటోరియల్‌ను పూర్తి స్క్రీన్‌లో చూడండి';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$secondsసె';
+  String get cameraTipsExitFullscreenLabel =>
+      'పూర్తి స్క్రీన్ నుండి నిష్క్రమించండి';
+
+  @override
+  String get cameraTipsLoadingLabel => 'ట్యుటోరియల్స్ లోడ్ అవుతున్నాయి';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'సంగీతం: $author రూపొందించిన $work';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'సృష్టికర్త';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$sourceలో $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'లైసెన్స్';
+
+  @override
+  String get cameraTipsCreditEdited => 'ఈ ట్యుటోరియల్ కోసం సవరించబడింది';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'ప్రివ్యూ ప్రస్తుతం అందుబాటులో లేదు';
 
   @override
   String get cameraTipsQuickTipCapture =>

@@ -95,6 +95,9 @@ enum DivineIconName {
   copyNpub('copy_npub'),
   copySimple('copy_simple'),
   copySimpleFill('copy_simple_fill'),
+
+  /// Four corners pointing outward: open a video full screen.
+  cornersOut('corners_out'),
   cropSquare('crop_square'),
   cropPortrait('crop_portrait'),
 

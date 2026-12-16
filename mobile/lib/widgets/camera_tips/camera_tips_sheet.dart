@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
@@ -13,24 +12,11 @@ import 'package:openvine/blocs/camera_tips/camera_tips_cubit.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
-import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/widgets/branded_loading_indicator.dart';
-import 'package:openvine/widgets/camera_tips/camera_tips_video_player.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_tutorial_card.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
-import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:videos_repository/videos_repository.dart';
-
-/// Builder for the inline tutorial video player, overrideable in tests so
-/// widget tests can exercise selection and mute controls without native player
-/// channels.
-typedef CameraTipsPlayerBuilder = Widget Function(
-  BuildContext context, {
-  required VideoEvent video,
-  required bool isMuted,
-  required VoidCallback onToggleMute,
-  required VoidCallback onClose,
-});
 
 /// Opens the contextual 6-second tips sheet without discarding clips or drafts.
 ///
@@ -135,30 +121,20 @@ class CameraTipsSheetBody extends StatelessWidget {
         final selectedVideo = state.selectedVideo;
         return ListView(
           controller: scrollController,
-          padding: const .fromLTRB(16, 12, 16, 28),
+          // The sheet runs under the system navigation bar.
+          padding: .fromLTRB(
+            16,
+            12,
+            16,
+            28 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           children: [
             _QuickTipBanner(tipsContext: state.tipsContext),
             const SizedBox(height: 16),
 
-            if (selectedVideo != null) ...[
-              _SelectedTutorialStage(
-                video: selectedVideo,
-                isMuted: state.isMuted,
-                playerBuilder: playerBuilder,
-                onToggleMute: () =>
-                    context.read<CameraTipsCubit>().toggleMute(),
-                onClose: () =>
-                    context.read<CameraTipsCubit>().selectVideo(null),
-              ),
-              const SizedBox(height: 20),
-            ],
-
             switch (state.status) {
               CameraTipsStatus.initial ||
-              CameraTipsStatus.loading => const Padding(
-                padding: .symmetric(vertical: 36),
-                child: Center(child: BrandedLoadingIndicator(size: 40)),
-              ),
+              CameraTipsStatus.loading => const _TutorialCardsSkeleton(),
               CameraTipsStatus.failure => _TipsErrorState(
                 onRetry: () => unawaited(
                   context.read<CameraTipsCubit>().load(forceRefresh: true),
@@ -178,39 +154,27 @@ class CameraTipsSheetBody extends StatelessWidget {
                   if (state.hasSplitSections) ...[
                     _SectionHeading(label: l10n.cameraTipsRecommendedSection),
                     const SizedBox(height: 8),
-                    for (final video in state.recommended)
-                      Padding(
-                        padding: const .only(bottom: 10),
-                        child: _TutorialCard(
-                          video: video,
-                          isSelected: selectedVideo?.id == video.id,
-                          onTap: () => _selectAndScrollToTop(context, video),
-                        ),
-                      ),
+                    _TutorialCards(
+                      videos: state.recommended,
+                      openVideo: selectedVideo,
+                      playerBuilder: playerBuilder,
+                    ),
                     const SizedBox(height: 10),
                     _SectionHeading(label: l10n.cameraTipsMoreSection),
                     const SizedBox(height: 8),
-                    for (final video in state.more)
-                      Padding(
-                        padding: const .only(bottom: 10),
-                        child: _TutorialCard(
-                          video: video,
-                          isSelected: selectedVideo?.id == video.id,
-                          onTap: () => _selectAndScrollToTop(context, video),
-                        ),
-                      ),
+                    _TutorialCards(
+                      videos: state.more,
+                      openVideo: selectedVideo,
+                      playerBuilder: playerBuilder,
+                    ),
                   ] else ...[
                     _SectionHeading(label: l10n.cameraTipsAllSection),
                     const SizedBox(height: 8),
-                    for (final video in state.allVideos)
-                      Padding(
-                        padding: const .only(bottom: 10),
-                        child: _TutorialCard(
-                          video: video,
-                          isSelected: selectedVideo?.id == video.id,
-                          onTap: () => _selectAndScrollToTop(context, video),
-                        ),
-                      ),
+                    _TutorialCards(
+                      videos: state.allVideos,
+                      openVideo: selectedVideo,
+                      playerBuilder: playerBuilder,
+                    ),
                   ],
                 ],
               ),
@@ -227,23 +191,6 @@ class CameraTipsSheetBody extends StatelessWidget {
         );
       },
     );
-  }
-
-  void _selectAndScrollToTop(BuildContext context, VideoEvent video) {
-    final cubit = context.read<CameraTipsCubit>();
-    final willSelect = cubit.state.selectedVideo?.id != video.id;
-    cubit.selectVideo(video);
-    if (willSelect && scrollController.hasClients) {
-      if (context.reduceMotion) {
-        scrollController.jumpTo(0);
-        return;
-      }
-      scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      );
-    }
   }
 }
 
@@ -290,74 +237,66 @@ class _QuickTipBanner extends StatelessWidget {
   }
 }
 
-class _SelectedTutorialStage extends StatelessWidget {
-  const _SelectedTutorialStage({
-    required this.video,
-    required this.isMuted,
-    required this.onToggleMute,
-    required this.onClose,
-    this.playerBuilder,
+class _TutorialCards extends StatelessWidget {
+  const _TutorialCards({
+    required this.videos,
+    required this.openVideo,
+    required this.playerBuilder,
   });
 
-  final VideoEvent video;
-  final bool isMuted;
-  final VoidCallback onToggleMute;
-  final VoidCallback onClose;
+  final List<VideoEvent> videos;
+  final VideoEvent? openVideo;
   final CameraTipsPlayerBuilder? playerBuilder;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.vineColors;
-    final title = tutorialDisplayTitle(video);
-    final summary = tutorialSummaryCaption(video);
-    final videoUrl = video.videoUrl ?? '';
-
-    final player = playerBuilder != null
-        ? playerBuilder!(
-            context,
-            video: video,
-            isMuted: isMuted,
-            onToggleMute: onToggleMute,
-            onClose: onClose,
-          )
-        : CameraTipsVideoPlayer(
+    final cubit = context.read<CameraTipsCubit>();
+    return Column(
+      children: [
+        for (final video in videos)
+          Padding(
             key: ValueKey(video.id),
-            videoUrl: videoUrl,
-            thumbnailUrl: video.thumbnailUrl,
-            isMuted: isMuted,
-            onToggleMute: onToggleMute,
-            onClose: onClose,
-          );
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: .circular(20),
-        border: Border.all(color: colors.accentBrand.withValues(alpha: 0.4)),
-      ),
-      child: Padding(
-        padding: const .all(12),
-        child: Column(
-          crossAxisAlignment: .start,
-          spacing: 10,
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 260),
-                child: player,
-              ),
+            padding: const .only(bottom: 10),
+            child: CameraTipsTutorialCard(
+              video: video,
+              isOpen: openVideo?.id == video.id,
+              onOpen: () => cubit.selectVideo(video),
+              onClose: () => cubit.selectVideo(null),
+              playerBuilder: playerBuilder,
             ),
-            if (title.isNotEmpty)
-              Text(
-                title,
-                style: VineTheme.titleSmallFont(color: colors.primaryText),
-              ),
-            if (summary.isNotEmpty)
-              Text(
-                summary,
-                style: VineTheme.bodySmallFont(color: colors.secondaryText),
-              ),
-          ],
+          ),
+      ],
+    );
+  }
+}
+
+/// The heading and closed tutorial cards as a shimmering skeleton, laid
+/// out like the list that replaces them.
+class _TutorialCardsSkeleton extends StatelessWidget {
+  const _TutorialCardsSkeleton();
+
+  static const _cardCount = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: context.l10n.cameraTipsLoadingLabel,
+      child: ExcludeSemantics(
+        child: Skeletonizer(
+          effect: vineSkeletonEffectOf(context),
+          ignoreContainers: true,
+          child: Column(
+            crossAxisAlignment: .start,
+            children: [
+              Bone.text(words: 2, style: VineTheme.labelLargeFont()),
+              const SizedBox(height: 8),
+              for (var i = 0; i < _cardCount; i++)
+                const Padding(
+                  padding: .only(bottom: 10),
+                  child: CameraTipsTutorialCardSkeleton(),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -374,167 +313,6 @@ class _SectionHeading extends StatelessWidget {
     return Text(
       label,
       style: VineTheme.labelLargeFont(color: context.vineColors.secondaryText),
-    );
-  }
-}
-
-class _TutorialCard extends StatelessWidget {
-  const _TutorialCard({
-    required this.video,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final VideoEvent video;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.vineColors;
-    final title = tutorialDisplayTitle(video);
-    final summary = tutorialSummaryCaption(video);
-    final thumbUrl = video.thumbnailUrl;
-    final duration = video.duration;
-
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        selected: isSelected,
-        child: Material(
-          color: colors.surfaceContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: .circular(16),
-            side: BorderSide(
-              color: isSelected ? colors.accentBrand : colors.outline,
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const .all(10),
-              child: Row(
-                spacing: 12,
-                children: [
-                  ClipRRect(
-                    borderRadius: .circular(10),
-                    child: SizedBox(
-                      width: 56,
-                      height: 76,
-                      child: Stack(
-                        fit: .expand,
-                        children: [
-                          if (thumbUrl != null && thumbUrl.isNotEmpty)
-                            VineCachedImage(
-                              imageUrl: thumbUrl,
-                              width: 56,
-                              height: 76,
-                            )
-                          else
-                            ColoredBox(
-                              color: colors.surfaceContainerHigh,
-                              child: Center(
-                                child: DivineIcon(
-                                  icon: DivineIconName.videoCamera,
-                                  color: colors.secondaryText,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ColoredBox(
-                            color: isSelected
-                                ? VineTheme.scrim50
-                                : VineTheme.scrim35,
-                            child: Center(
-                              child: DivineIcon(
-                                icon: isSelected
-                                    ? DivineIconName.pauseFill
-                                    : DivineIconName.playFill,
-                                color: isSelected
-                                    ? VineTheme.primary
-                                    : VineTheme.whiteText,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      mainAxisSize: .min,
-                      spacing: 4,
-                      children: [
-                        Row(
-                          spacing: 8,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: VineTheme.titleSmallFont(
-                                  color: colors.primaryText,
-                                ),
-                              ),
-                            ),
-                            if (isSelected)
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: colors.accentBrand.withValues(
-                                    alpha: 0.16,
-                                  ),
-                                  borderRadius: .circular(999),
-                                ),
-                                child: Padding(
-                                  padding: const .symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  child: Text(
-                                    l10n.cameraTipsPlayingBadge,
-                                    style: VineTheme.labelSmallFont(
-                                      color: colors.accentBrand,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else if (duration != null && duration > 0)
-                              Text(
-                                l10n.cameraTipsDurationSeconds(
-                                  NumberFormat.decimalPattern(
-                                    l10n.localeName,
-                                  ).format(duration),
-                                ),
-                                style: VineTheme.labelSmallFont(
-                                  color: colors.mutedText,
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (summary.isNotEmpty)
-                          Text(
-                            summary,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: VineTheme.bodySmallFont(
-                              color: colors.secondaryText,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

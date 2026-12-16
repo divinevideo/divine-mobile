@@ -1,6 +1,7 @@
 // ABOUTME: Context mapping and contextual tutorial ranking for the camera and
 // ABOUTME: editor 6-second How-To tips sheet.
 
+import 'package:equatable/equatable.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart'
     show SubEditorType;
@@ -282,16 +283,181 @@ String tutorialSummaryCaption(VideoEvent video) {
   return usefulLines.join(' ');
 }
 
-List<String> _cleanCaptionLines(String content) {
-  final result = <String>[];
-  for (final rawLine in content.split('\n')) {
-    final withoutTags = rawLine
-        .replaceAll(_inlineHashtagPattern, ' ')
-        .replaceAll(_multiSpacePattern, ' ')
-        .trim();
-    if (withoutTags.isNotEmpty) {
-      result.add(withoutTags);
+List<String> _cleanCaptionLines(String content) => [
+  for (final rawLine in content.split('\n'))
+    if (_cleanLine(rawLine) case final line when line.isNotEmpty) line,
+];
+
+String _cleanLine(String rawLine) => rawLine
+    .replaceAll(_inlineHashtagPattern, ' ')
+    .replaceAll(_multiSpacePattern, ' ')
+    .trim();
+
+final RegExp _numberedLinePattern = RegExp(r'^(\d{1,2})[.)]\s+(.+)$');
+final RegExp _bulletLinePattern = RegExp(r'^[-•*]\s+(.+)$');
+
+/// Starts a music or license credit line, such as the tutorials' own
+/// "♪ Elevator Music – YellowTree, CC BY 4.0".
+const _creditMarker = '♪';
+
+/// The tutorials' credit shape: "Work – Author via Source `url`, License
+/// `url` (edited)", where the source, both links and the note are optional.
+final RegExp _creditPattern = RegExp(
+  r'^(?<work>.+?)\s+[–—-]\s+(?<author>.+?)'
+  r'(?:\s+via\s+(?<source>[^\s,]+)(?:\s+(?<sourceUrl>https?://[^\s,]+))?)?'
+  r',\s*(?<license>[^,]+?)(?:\s+(?<licenseUrl>https?://\S+?))?'
+  r'(?:\s+\((?<edited>edited)\))?$',
+  caseSensitive: false,
+);
+
+/// One block of a tutorial's description, in reading order.
+sealed class TutorialTextBlock extends Equatable {
+  const TutorialTextBlock();
+}
+
+/// Prose, keeping the line breaks its author wrote.
+final class TutorialParagraph extends TutorialTextBlock {
+  const TutorialParagraph(this.text);
+
+  final String text;
+
+  @override
+  List<Object?> get props => [text];
+}
+
+/// Consecutive list lines, such as numbered steps.
+final class TutorialList extends TutorialTextBlock {
+  const TutorialList(this.items);
+
+  /// Each item's marker, "1." or "•", and its text.
+  final List<({String marker, String text})> items;
+
+  @override
+  List<Object?> get props => [items];
+}
+
+/// A named place on the web, such as a license and its deed.
+typedef TutorialCreditLink = ({String name, Uri? url});
+
+/// A music or license credit.
+///
+/// [work] and [author] are set when the line has the tutorials' credit
+/// shape; otherwise only [text] is.
+final class TutorialCredit extends TutorialTextBlock {
+  const TutorialCredit(
+    this.text, {
+    this.work,
+    this.author,
+    this.source,
+    this.license,
+    this.isEdited = false,
+  });
+
+  /// Reads a credit [line], without its "♪".
+  factory TutorialCredit.parse(String line) {
+    final match = _creditPattern.firstMatch(line);
+    if (match == null) return TutorialCredit(line);
+    final source = match.namedGroup('source');
+    return TutorialCredit(
+      line,
+      work: match.namedGroup('work'),
+      author: match.namedGroup('author'),
+      source: source == null
+          ? null
+          : (name: source, url: _webUri(match.namedGroup('sourceUrl'))),
+      license: (
+        name: match.namedGroup('license')!,
+        url: _webUri(match.namedGroup('licenseUrl')),
+      ),
+      isEdited: match.namedGroup('edited') != null,
+    );
+  }
+
+  /// The whole credit as written, without its "♪".
+  final String text;
+
+  /// The credited work, such as a song's title.
+  final String? work;
+
+  final String? author;
+
+  /// Where [author] published the work, such as Freesound, and its page
+  /// there.
+  final TutorialCreditLink? source;
+
+  /// The license the work is used under, and its deed.
+  final TutorialCreditLink? license;
+
+  /// Whether the tutorial uses the work changed, as its license asks to be
+  /// told.
+  final bool isEdited;
+
+  @override
+  List<Object?> get props => [text, work, author, source, license, isEdited];
+}
+
+Uri? _webUri(String? link) {
+  final uri = link == null ? null : Uri.tryParse(link);
+  return uri != null && (uri.isScheme('https') || uri.isScheme('http'))
+      ? uri
+      : null;
+}
+
+/// Splits a tutorial [video]'s description into paragraphs, lists and
+/// credits, without its hashtags or a line that repeats the title.
+///
+/// A blank line ends a paragraph or a list, and a list line ends the
+/// paragraph before it, since the tutorials often lead straight from a
+/// sentence into their steps.
+List<TutorialTextBlock> tutorialDescriptionBlocks(VideoEvent video) {
+  final title = tutorialDisplayTitle(video).toLowerCase();
+  final blocks = <TutorialTextBlock>[];
+  final paragraph = <String>[];
+  final items = <({String marker, String text})>[];
+
+  void endBlock() {
+    if (paragraph.isNotEmpty) {
+      blocks.add(TutorialParagraph(paragraph.join('\n')));
+      paragraph.clear();
+    }
+    if (items.isNotEmpty) {
+      blocks.add(TutorialList(List.unmodifiable(items)));
+      items.clear();
     }
   }
-  return result;
+
+  for (final rawLine in video.content.split('\n')) {
+    final line = _cleanLine(rawLine);
+    if (line.isEmpty) {
+      endBlock();
+      continue;
+    }
+    if (line.toLowerCase() == title) continue;
+
+    final item = switch ((
+      _numberedLinePattern.firstMatch(line),
+      _bulletLinePattern.firstMatch(line),
+    )) {
+      (final RegExpMatch numbered, _) => (
+        marker: '${numbered[1]}.',
+        text: numbered[2]!,
+      ),
+      (null, final RegExpMatch bullet) => (marker: '•', text: bullet[1]!),
+      _ => null,
+    };
+    if (item != null) {
+      if (paragraph.isNotEmpty) endBlock();
+      items.add(item);
+    } else if (line.startsWith(_creditMarker)) {
+      endBlock();
+      blocks.add(
+        TutorialCredit.parse(line.substring(_creditMarker.length).trim()),
+      );
+    } else {
+      if (items.isNotEmpty) endBlock();
+      paragraph.add(line);
+    }
+  }
+  endBlock();
+  return blocks;
 }

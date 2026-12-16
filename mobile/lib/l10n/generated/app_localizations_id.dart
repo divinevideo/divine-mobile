@@ -18935,30 +18935,44 @@ class AppLocalizationsId extends AppLocalizations {
       'Cek lagi nanti untuk tutorial 6 detik terbaru dari @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Diputar';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Putar tutorial';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Jeda tutorial';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Bisukan tutorial';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Bunyikan tutorial';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Tutup pemutar tutorial';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Pratinjau tidak tersedia saat ini';
+  String get cameraTipsFullscreenLabel => 'Tonton tutorial layar penuh';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds dtk';
+  String get cameraTipsExitFullscreenLabel => 'Keluar dari layar penuh';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Memuat tutorial';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musik: $work oleh $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Kreator';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author di $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Lisensi';
+
+  @override
+  String get cameraTipsCreditEdited => 'Disunting untuk tutorial ini';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Pratinjau tidak tersedia saat ini';
 
   @override
   String get cameraTipsQuickTipCapture =>

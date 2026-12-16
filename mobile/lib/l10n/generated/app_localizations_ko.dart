@@ -18214,30 +18214,44 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cameraTipsEmptyMessage => '@howtodivine의 새 6초 튜토리얼이 곧 올라올 예정이에요.';
 
   @override
-  String get cameraTipsPlayingBadge => '재생 중';
-
-  @override
   String get cameraTipsPlayVideoLabel => '튜토리얼 재생';
 
   @override
   String get cameraTipsPauseVideoLabel => '튜토리얼 일시정지';
 
   @override
-  String get cameraTipsMuteVideoLabel => '튜토리얼 음소거';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => '튜토리얼 음소거 해제';
-
-  @override
   String get cameraTipsClosePlayerLabel => '튜토리얼 플레이어 닫기';
 
   @override
-  String get cameraTipsVideoUnavailable => '지금은 미리보기를 재생할 수 없어요';
+  String get cameraTipsFullscreenLabel => '튜토리얼 전체 화면으로 보기';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds초';
+  String get cameraTipsExitFullscreenLabel => '전체 화면 종료';
+
+  @override
+  String get cameraTipsLoadingLabel => '튜토리얼 불러오는 중';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return '음악: $author의 $work';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => '제작자';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source의 $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => '라이선스';
+
+  @override
+  String get cameraTipsCreditEdited => '이 튜토리얼에 맞게 편집함';
+
+  @override
+  String get cameraTipsVideoUnavailable => '지금은 미리보기를 재생할 수 없어요';
 
   @override
   String get cameraTipsQuickTipCapture =>

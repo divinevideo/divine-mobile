@@ -19091,31 +19091,45 @@ class AppLocalizationsSv extends AppLocalizations {
       'Titta in snart igen för nya 6-sekundersguider från @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Spelar';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Spela upp guide';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Pausa guide';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Stäng av ljudet på guiden';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Slå på ljudet på guiden';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Stäng guidespelaren';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'Se guiden i helskärm';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Avsluta helskärm';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Läser in guider';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musik: $work av $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Upphovsperson';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author på $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Licens';
+
+  @override
+  String get cameraTipsCreditEdited => 'Redigerad för den här guiden';
 
   @override
   String get cameraTipsVideoUnavailable =>
       'Förhandsvisning är inte tillgänglig just nu';
-
-  @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds s';
-  }
 
   @override
   String get cameraTipsQuickTipCapture =>
