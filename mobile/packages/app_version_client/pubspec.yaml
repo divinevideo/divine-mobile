@@ -1,5 +1,5 @@
 name: app_version_client
-description: Fetches latest app version info from GitHub Releases API
+description: Fetches latest app version info from the GitHub Releases and App Store lookup APIs
 version: 0.1.0+1
 publish_to: none
 

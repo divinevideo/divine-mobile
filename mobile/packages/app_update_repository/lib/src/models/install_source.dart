@@ -1,3 +1,5 @@
+import 'package:app_version_client/app_version_client.dart';
+
 /// How the app was installed, used to determine the correct upgrade URL.
 enum InstallSource {
   /// Google Play Store.
@@ -30,7 +32,8 @@ abstract class DownloadUrls {
       'https://play.google.com/store/apps/details?id=co.openvine.app';
 
   /// Apple App Store listing.
-  static const appStore = 'https://apps.apple.com/app/id6747959501';
+  static const appStore =
+      'https://apps.apple.com/app/id${AppVersionConstants.appStoreId}';
 
   /// Store listing for users running a TestFlight build.
   static const String testFlight = appStore;

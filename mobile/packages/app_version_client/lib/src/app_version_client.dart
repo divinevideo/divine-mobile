@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:app_version_client/app_version_client.dart';
 import 'package:http/http.dart' as http;
 
-/// Fetches the latest release info from the GitHub Releases API.
+/// Fetches release info from the GitHub Releases and App Store lookup APIs.
 class AppVersionClient {
   /// Creates an [AppVersionClient].
   ///
@@ -52,6 +52,49 @@ class AppVersionClient {
       rethrow;
     } catch (e) {
       throw AppVersionFetchException('Failed to fetch release info: $e');
+    }
+  }
+
+  /// Fetches the version the App Store offers now.
+  ///
+  /// It can trail [fetchLatestRelease]: a GitHub release goes out without
+  /// waiting for Apple's review, and some releases are Android only.
+  ///
+  /// Throws [AppVersionFetchException] on network or parsing errors, or when
+  /// the store does not list the app.
+  Future<AppStoreVersion> fetchAppStoreVersion() async {
+    final uri = Uri.https('itunes.apple.com', '/lookup', {
+      'id': AppVersionConstants.appStoreId,
+    });
+
+    try {
+      final response = await _httpClient.get(uri);
+
+      if (response.statusCode != 200) {
+        throw AppVersionFetchException(
+          'App Store lookup returned ${response.statusCode}',
+        );
+      }
+
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      final results = json['results'] as List<dynamic>;
+      if (results.isEmpty) {
+        throw const AppVersionFetchException(
+          'App Store lookup returned no listing',
+        );
+      }
+
+      final listing = results.first as Map<String, dynamic>;
+      return AppStoreVersion(
+        version: listing['version'] as String,
+        releasedAt: DateTime.parse(
+          listing['currentVersionReleaseDate'] as String,
+        ),
+      );
+    } on AppVersionFetchException {
+      rethrow;
+    } catch (e) {
+      throw AppVersionFetchException('Failed to fetch App Store version: $e');
     }
   }
 

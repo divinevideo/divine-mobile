@@ -238,12 +238,13 @@ macOS artifact. Add later platform artifacts only from the same candidate,
 using the publisher's digest checks.
 
 **Current update-prompt limitation:** stable GitHub publication updates Latest.
-The shipped update checker reads that version for every install source, then
-opens the install source's own download URL. It does not check that store's
-available version. Store users may therefore see a prompt before their store
-has the update. Record that limitation when channels differ; it is not a veto
-on direct downloads. Update availability should ultimately be checked per
-installation channel. This policy change does not change shipped clients.
+App Store and TestFlight installs are offered only the version the App Store
+lists. Every other install source, including Google Play, gets the GitHub
+version and then its own download URL, without a check that the store has it.
+Google Play users, and iOS users on a build older than this check, may
+therefore see a prompt before their store has the update. Record that
+limitation when channels differ; it is not a veto on direct downloads. Update
+availability should ultimately be checked per installation channel.
 
 Do not start another iOS or Android build merely to promote a tested beta:
 iOS preflight rejects a version already live in the store, and Android would

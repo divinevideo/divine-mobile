@@ -1,4 +1,4 @@
-/// Constants for the GitHub Releases API integration.
+/// Constants for the GitHub Releases and App Store lookup APIs.
 abstract class AppVersionConstants {
   /// GitHub repository owner.
   static const repoOwner = 'divinevideo';
@@ -6,7 +6,10 @@ abstract class AppVersionConstants {
   /// GitHub repository name.
   static const repoName = 'divine-mobile';
 
-  /// Duration to cache the GitHub API response.
+  /// Divine's App Store id.
+  static const appStoreId = '6747959501';
+
+  /// Duration to cache the result of a version check.
   static const cacheTtl = Duration(hours: 24);
 
   /// Regex to extract minimum_version from release body HTML comment.

@@ -86,7 +86,7 @@ class AppUpdateRepository {
 
     final AppVersionInfo info;
     try {
-      info = await _client.fetchLatestRelease();
+      info = await _fetchAvailableRelease();
     } on AppVersionFetchException {
       // An offline launch must not retract an update the app already found.
       final cached = await _restoreCachedUpdate();
@@ -120,6 +120,33 @@ class AppUpdateRepository {
       releaseHighlights: info.releaseHighlights,
       releaseNotesUrl: info.releaseNotesUrl,
     );
+  }
+
+  /// The newest release this install can get.
+  ///
+  /// The App Store often trails GitHub, so installs that update from it are
+  /// only offered the version it has. GitHub still says which versions are no
+  /// longer supported.
+  Future<AppVersionInfo> _fetchAvailableRelease() async {
+    final release = await _client.fetchLatestRelease();
+    switch (_installSource) {
+      case InstallSource.appStore || InstallSource.testFlight:
+        final store = await _client.fetchAppStoreVersion();
+        final sameVersion =
+            compareVersions(store.version, release.latestVersion) == 0;
+        return AppVersionInfo(
+          latestVersion: store.version,
+          publishedAt: store.releasedAt,
+          releaseNotesUrl: release.releaseNotesUrl,
+          // These describe the GitHub release, not an older store version.
+          releaseHighlights: sameVersion ? release.releaseHighlights : const [],
+          minimumVersion: release.minimumVersion,
+        );
+      case InstallSource.playStore ||
+          InstallSource.zapstore ||
+          InstallSource.sideload:
+        return release;
+    }
   }
 
   Future<UpdateCheckResult?> _restoreCachedUpdate() async {
