@@ -77,6 +77,8 @@ class _FallbackAdapter implements HttpClientAdapter {
 /// chunks. A direct PUT gets [directPutStatus], by default the 413 production
 /// returns for a body over 16 MiB. [hold] keeps the request of that step
 /// (`init`, `chunk` or `complete`) pending until it is cancelled.
+/// [abortRange] drops the first PUT of that chunk the way a network switch
+/// does on Android.
 class _UploadOriginAdapter implements HttpClientAdapter {
   _UploadOriginAdapter({
     required this.hash,
@@ -84,6 +86,7 @@ class _UploadOriginAdapter implements HttpClientAdapter {
     this.initStatus = 200,
     this.directPutStatus = 413,
     this.hold,
+    this.abortRange,
   });
 
   static const chunkSize = 16;
@@ -93,6 +96,8 @@ class _UploadOriginAdapter implements HttpClientAdapter {
   final int initStatus;
   final int directPutStatus;
   final String? hold;
+  final String? abortRange;
+  var _aborted = false;
 
   /// Every request but the capability probe, as `<step> <host> <detail>`.
   final requests = <String>[];
@@ -143,6 +148,15 @@ class _UploadOriginAdapter implements HttpClientAdapter {
     };
     requests.add('$step $host$detail');
     if (step == 'init') initBodies.add(options.data);
+    if (step == 'chunk' &&
+        options.headers['Content-Range'] == abortRange &&
+        !_aborted) {
+      _aborted = true;
+      throw HttpException(
+        'Software caused connection abort',
+        uri: options.uri,
+      );
+    }
 
     if (step == hold) {
       held.complete();
@@ -618,6 +632,32 @@ void main() {
             expect(result.url, 'https://media.divine.video/$hash');
             expect(result.fallbackUrl, 'https://media.divine.video/$hash');
             expect(progress, [0.1, 1.0]);
+            expect(attempts, 1);
+          },
+        );
+
+        test(
+          'resends a chunk the network dropped instead of falling back',
+          () async {
+            final adapter = _UploadOriginAdapter(
+              hash: hash,
+              abortRange: 'bytes 16-31/40',
+            );
+
+            final result = await serviceFor(adapter).uploadEncryptedFile(
+              ciphertextFile: _ciphertextFile(bytes),
+              onUploadAttempt: () => attempts++,
+            );
+
+            expect(adapter.requests, [
+              'init media.divine.video',
+              'chunk upload.divine.video bytes 0-15/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 16-31/40',
+              'chunk upload.divine.video bytes 32-39/40',
+              'complete media.divine.video',
+            ]);
+            expect(result.success, isTrue);
             expect(attempts, 1);
           },
         );

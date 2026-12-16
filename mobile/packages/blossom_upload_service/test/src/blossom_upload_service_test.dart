@@ -2697,6 +2697,22 @@ void main() {
             );
           });
 
+          test('returns network for an aborted connection', () {
+            // What Android reports when the network switches mid-request.
+            expect(
+              BlossomUploadFailureReason.fromDioException(
+                DioException(
+                  requestOptions: RequestOptions(path: '/upload'),
+                  error: HttpException(
+                    'Software caused connection abort',
+                    uri: Uri.parse('https://upload.divine.video/sessions/s1'),
+                  ),
+                ),
+              ),
+              equals(BlossomUploadFailureReason.network),
+            );
+          });
+
           test('returns network for unknown OSError socket close detail', () {
             expect(
               BlossomUploadFailureReason.fromDioException(

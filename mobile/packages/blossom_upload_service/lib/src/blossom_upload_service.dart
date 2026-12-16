@@ -102,7 +102,9 @@ bool _isRecoverableSocketCloseError(DioException error) {
       detail.contains('bad file descriptor') ||
       detail.contains('connection closed') ||
       detail.contains('connection reset') ||
-      detail.contains('connection aborted') ||
+      // Also Android's ECONNABORTED, "Software caused connection abort",
+      // which a network switch raises mid-request.
+      detail.contains('connection abort') ||
       detail.contains('broken pipe') ||
       detail.contains('socket closed');
 }
