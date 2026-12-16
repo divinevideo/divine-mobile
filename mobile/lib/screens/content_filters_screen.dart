@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_content_label_name.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -34,6 +35,7 @@ class ContentFiltersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final contentFilterService = ref.watch(contentFilterServiceProvider);
     final ageVerificationService = ref.watch(ageVerificationServiceProvider);
+    final isProtectedMinor = ref.watch(isProtectedMinorProvider);
     return BlocProvider(
       // Both are moderation services that can be rebuilt; re-key so the Cubit
       // reloads with fresh instances rather than operating on stale ones.
@@ -51,7 +53,7 @@ class ContentFiltersScreen extends ConsumerWidget {
         );
         return cubit;
       },
-      child: const ContentFiltersView(),
+      child: ContentFiltersView(isProtectedMinor: isProtectedMinor),
     );
   }
 }
@@ -59,7 +61,9 @@ class ContentFiltersScreen extends ConsumerWidget {
 /// View: renders the per-category filter controls from the Cubit state.
 class ContentFiltersView extends StatelessWidget {
   @visibleForTesting
-  const ContentFiltersView({super.key});
+  const ContentFiltersView({this.isProtectedMinor = false, super.key});
+
+  final bool isProtectedMinor;
 
   static const List<ContentLabel> _adultLabels = [
     ContentLabel.nudity,
@@ -109,7 +113,7 @@ class ContentFiltersView extends StatelessWidget {
                     32 + MediaQuery.viewPaddingOf(context).bottom,
                   ),
                   children: [
-                    if (state.isAgeVerified)
+                    if (state.isAgeVerified || isProtectedMinor)
                       const _FilterKey()
                     else
                       const _AgeGateCard(),

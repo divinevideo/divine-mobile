@@ -12,6 +12,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/age_verification_service.dart';
@@ -80,10 +81,11 @@ void main() {
       when(() => ageService.isMatureContentVerified).thenReturn(false);
     });
 
-    Widget buildSubject() => testMaterialApp(
+    Widget buildSubject({bool isProtectedMinor = false}) => testMaterialApp(
       additionalOverrides: [
         contentFilterServiceProvider.overrideWithValue(filterService),
         ageVerificationServiceProvider.overrideWithValue(ageService),
+        isProtectedMinorProvider.overrideWithValue(isProtectedMinor),
       ],
       home: const ContentFiltersScreen(),
     );
@@ -157,6 +159,21 @@ void main() {
         find.text(l10nOf(tester).contentFiltersAgeGateTitle),
         findsOneWidget,
       );
+    });
+
+    testWidgets('shows the filter key instead of asking a protected minor to '
+        'confirm their age', (tester) async {
+      await tester.pumpWidget(buildSubject(isProtectedMinor: true));
+      await tester.pumpAndSettle();
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.contentFiltersAgeGateTitle), findsNothing);
+      expect(find.text(l10n.contentFiltersShowDescription), findsOneWidget);
+      final row = find.byKey(
+        ValueKey('content-filter-${ContentLabel.nudity.value}'),
+      );
+      await scrollUntilTappable(tester, row, 80);
+      expect(_choice(row, DivineIconName.eye), findsNothing);
     });
 
     testWidgets(
