@@ -109,7 +109,7 @@ without declaring it when it depends on a Flutter plugin such as
 package level. A library whose imports use Flutter APIs needs the Flutter
 engine, while self-contained libraries in the same package can still load in
 the Dart VM. Four dependencies account for most of it, and #3338
-tracks taking Flutter out of each: `nostr_sdk`, which most repositories reach
+tracks taking Flutter out of each: `nostr_sdk`, which many repositories reach
 through `models` (#7752); `shared_preferences`, held directly by many
 repositories and clients; `unified_logger`; and `path_provider` in
 `cache_sync` and `db_client`. `divine_text_looks` reaches Flutter through
@@ -128,9 +128,10 @@ per package:
 | `via` | reaches Flutter only through other workspace packages |
 
 An entry may only disappear or weaken, in the order `sdk` > `plugin` > `via`.
-The `guards` job fails when a package that existed before starts reaching
-Flutter or moves to a stronger kind, and when a new package arrives as
-`plugin`, or as `sdk` without a `flutter: plugin:` block of its own. A new
+The guard identifies packages by directory. It fails when a package in an
+existing directory starts reaching Flutter or moves to a stronger kind. A new
+package directory fails as `plugin`, or as `sdk` without a
+`flutter: plugin:` block of its own. A new
 package may join as `via`, so new repositories are not blocked while
 `nostr_sdk` is in the way, and a newly created first-party native plugin may
 join as `sdk`.
@@ -195,7 +196,7 @@ Two things are worth knowing before doing more of this work:
 - **Libraries that import Flutter through `nostr_sdk` need the Flutter engine.**
   `nostr_sdk` declares the Flutter SDK, four Flutter plugins
   (`android_content_provider`, `device_info_plus`, `path_provider`,
-  `sqflite`) and the Flutter-only `flutter_socks_proxy`, and most packages
+  `sqflite`) and the Flutter-only `flutter_socks_proxy`, and many packages
   reach it — `models` included, via `models -> nostr_sdk`. So a package with
   no `flutter:` line is not necessarily pure Dart; the guard's `plugin` and
   `via` kinds are what show it. Splitting out the Android NIP-55 signer
