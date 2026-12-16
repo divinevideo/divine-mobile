@@ -7,6 +7,7 @@ import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_tutorial_card.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_video_player.dart';
 
 const _cardWidth = 400.0;
 const ValueKey<String> _playerKey = ValueKey('fake-player');
@@ -42,6 +43,7 @@ void main() {
     VideoEvent? video,
     bool disableAnimations = false,
     double spaceAbove = 0,
+    TextDirection textDirection = TextDirection.ltr,
   }) {
     return MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
@@ -55,13 +57,16 @@ void main() {
           body: ListView(
             children: [
               SizedBox(height: spaceAbove),
-              CameraTipsTutorialCard(
-                video: video ?? _tutorial(),
-                isOpen: isOpen,
-                onOpen: onOpen ?? () {},
-                onClose: onClose ?? () {},
-                playerBuilder: (context, {required video}) =>
-                    const SizedBox.expand(key: _playerKey),
+              Directionality(
+                textDirection: textDirection,
+                child: CameraTipsTutorialCard(
+                  video: video ?? _tutorial(),
+                  isOpen: isOpen,
+                  onOpen: onOpen ?? () {},
+                  onClose: onClose ?? () {},
+                  playerBuilder: (context, {required video}) =>
+                      const SizedBox.expand(key: _playerKey),
+                ),
               ),
             ],
           ),
@@ -84,6 +89,27 @@ void main() {
         expect(find.textContaining('To blur part of your video:'), findsOne);
         expect(find.byKey(_playerKey), findsNothing);
       });
+
+      for (final direction in TextDirection.values) {
+        testWidgets('keeps the thumbnail beside the text in '
+            '${direction.name}', (tester) async {
+          await tester.pumpWidget(
+            buildCard(isOpen: false, textDirection: direction),
+          );
+
+          final thumbnail = tester.getRect(find.byType(CameraTipsThumbnail));
+          final title = tester.getRect(
+            find.text('Need to censor part of your video?'),
+          );
+          expect(thumbnail.overlaps(title), isFalse);
+          expect(
+            direction == TextDirection.ltr
+                ? thumbnail.right <= title.left
+                : thumbnail.left >= title.right,
+            isTrue,
+          );
+        });
+      }
 
       testWidgets('opens when tapped', (tester) async {
         var opens = 0;

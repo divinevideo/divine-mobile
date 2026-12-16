@@ -272,8 +272,13 @@ class _CardLayers extends StatelessWidget {
           playerSize.width,
           playerSize.height,
         );
+        // Where the closed content's row leaves room for it: its start.
+        final thumbnailLeft = switch (Directionality.of(context)) {
+          TextDirection.ltr => _closedPadding,
+          TextDirection.rtl => width - _closedPadding - _thumbnailSize.width,
+        };
         final thumbnailRect =
-            const Offset(_closedPadding, _closedPadding) & _thumbnailSize;
+            Offset(thumbnailLeft, _closedPadding) & _thumbnailSize;
         final openOpacity = const Interval(0.45, 1).transform(fade);
 
         final closed = Opacity(
@@ -346,10 +351,10 @@ class _CardLayers extends StatelessWidget {
               ),
             ),
             if (isOpen || fade > 0)
-              Positioned(
+              PositionedDirectional(
                 key: const ValueKey('close'),
                 top: 4,
-                right: 4,
+                end: 4,
                 child: Opacity(
                   opacity: openOpacity,
                   child: IgnorePointer(
