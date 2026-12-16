@@ -341,6 +341,34 @@ void main() {
             ),
       ],
     );
+
+    test('refreshes changed Play prices without retrying checkout', () async {
+      const previous = SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Supporter',
+        price: r'$4.99',
+      );
+      const updated = SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Supporter',
+        price: r'$5.99',
+      );
+      final repo = _FakeRepository(controller)
+        ..purchaseError = const StoreOfferChangedException();
+      repo.validator.products = [previous];
+      final cubit = SupporterCubit(repository: repo);
+      addTearDown(cubit.close);
+      await cubit.loadTiers();
+      expect(cubit.state.selectedTier, previous);
+      repo.validator.products = [updated];
+
+      await cubit.subscribe(previous.productId, quotedTier: previous);
+
+      expect(cubit.state.selectedTier, updated);
+      expect(cubit.state.awaitingPurchaseConfirmation, isFalse);
+      expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+      expect(repo.purchaseCalls, 1);
+    });
   });
 
   group('restore', () {
@@ -408,34 +436,6 @@ void main() {
         ),
       ],
     );
-  });
-
-  test('refreshes changed Play prices without retrying checkout', () async {
-    const previous = SupporterTier(
-      productId: 'divine.supporter.monthly',
-      title: 'Supporter',
-      price: r'$4.99',
-    );
-    const updated = SupporterTier(
-      productId: 'divine.supporter.monthly',
-      title: 'Supporter',
-      price: r'$5.99',
-    );
-    final repo = _FakeRepository(controller)
-      ..purchaseError = const StoreOfferChangedException();
-    repo.validator.products = [previous];
-    final cubit = SupporterCubit(repository: repo);
-    addTearDown(cubit.close);
-    await cubit.loadTiers();
-    expect(cubit.state.selectedTier, previous);
-    repo.validator.products = [updated];
-
-    await cubit.subscribe(previous.productId, quotedTier: previous);
-
-    expect(cubit.state.selectedTier, updated);
-    expect(cubit.state.awaitingPurchaseConfirmation, isFalse);
-    expect(cubit.state.failure, SupporterFailure.purchaseFailed);
-    expect(repo.purchaseCalls, 1);
   });
 
   group('setPublicRecognition', () {
