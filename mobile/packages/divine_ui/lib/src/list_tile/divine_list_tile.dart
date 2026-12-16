@@ -119,25 +119,47 @@ class DivineListTile extends StatelessWidget {
             titleColor: titleColor,
             onTap: onTap,
           )
-        : _compactTile(colors, leadingWidget, trailingWidget);
+        : _CompactListTile(
+            title: title,
+            subtitle: subtitle,
+            leading: leadingWidget,
+            trailing: trailingWidget,
+            titleColor: titleColor,
+            onTap: onTap,
+          );
 
     final identifier = semanticIdentifier;
     if (identifier == null) return tile;
 
-    // ListTile merges its title and subtitle into one node; wrap rather than
-    // exclude so the row keeps announcing that copy and only gains the
-    // anchor.
+    // Wrap rather than exclude so the row keeps announcing its title and
+    // subtitle and only gains the anchor.
     return Semantics(identifier: identifier, child: tile);
   }
+}
 
-  Widget _compactTile(
-    VineThemeColors colors,
-    Widget? leadingWidget,
-    Widget? trailingWidget,
-  ) {
+class _CompactListTile extends StatelessWidget {
+  const _CompactListTile({
+    required this.title,
+    required this.subtitle,
+    required this.leading,
+    required this.trailing,
+    required this.titleColor,
+    required this.onTap,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final Color? titleColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
     return ListTile(
-      minTileHeight: minHeight,
-      leading: leadingWidget,
+      minTileHeight: DivineListTile.minHeight,
+      leading: leading,
       title: Text(
         title,
         style: VineTheme.titleMediumFont(
@@ -150,7 +172,7 @@ class DivineListTile extends StatelessWidget {
               subtitle!,
               style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
             ),
-      trailing: trailingWidget,
+      trailing: trailing,
       onTap: onTap,
     );
   }
