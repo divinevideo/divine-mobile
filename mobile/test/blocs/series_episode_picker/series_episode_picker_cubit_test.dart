@@ -364,6 +364,50 @@ void main() {
         verifyNever(() => service.removeVideoFromList(any(), any()));
       });
 
+      test('keeps a move picked until the destination is published', () async {
+        final video = _video('three');
+        final localSeries = _list('road-trip', ['one', 'two', 'three']);
+        when(() => service.appendAllToSeries(any(), any()))
+            .thenAnswer((_) async {
+              lists = [localSeries, ...lists.skip(1)];
+              return SeriesEpisodeAppendedLocally(localSeries);
+            });
+        cubit.toggle(video);
+
+        await cubit.addSelected();
+
+        verifyNever(() => service.removeVideoFromList(any(), any()));
+        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
+        expect(cubit.state.selected, equals([video]));
+        expect(cubit.state.addedCount, isZero);
+        expect(cubit.episodeNumberOf(video), equals(3));
+
+        when(() => service.retryListSync(_seriesId))
+            .thenAnswer((_) async => true);
+        await cubit.addSelected();
+
+        verify(() => service.retryListSync(_seriesId)).called(1);
+        verify(
+          () => service.removeVideoFromList(
+            '$_owner:old-show',
+            _address('three'),
+          ),
+        ).called(1);
+        expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
+      });
+
+      test('offers an unfinished move when the picker is reopened', () {
+        lists = [
+          _list('road-trip', ['one', 'two', 'three']),
+          ...lists.skip(1),
+        ];
+        final video = _video('three').copyWith(
+          seriesCoordinate: _seriesCoordinate,
+        );
+
+        expect(cubit.candidatesAmong([video]), equals([video]));
+      });
+
       test('is still added when it cannot leave the other one', () async {
         when(
           () => service.removeVideoFromList(any(), any()),

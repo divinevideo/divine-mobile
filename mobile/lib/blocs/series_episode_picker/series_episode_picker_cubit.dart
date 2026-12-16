@@ -40,20 +40,26 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
 
   CuratedList? get _series => _service.getListById(seriesId);
 
-  /// The [videos] that can become episodes: the series author's own kind-34236
-  /// videos that the series does not hold yet. A video reply belongs under
-  /// the video it answers, so it is not offered.
+  /// The author's videos that can become episodes or resume an unfinished
+  /// move. Video replies belong under the video they answer.
   List<VideoEvent> candidatesAmong(Iterable<VideoEvent> videos) {
     final series = _series;
     final owner = series?.pubkey;
     if (series == null || owner == null) return const [];
     final held = series.videoEventIds.toSet();
+    final selected = state.selectedCoordinates;
+    final otherEpisodes = {
+      for (final other in _otherSeries(owner)) ...other.seriesEpisodes,
+    };
     final offered = <String>{};
     return [
       for (final video in videos)
         if (_episodeCoordinate(video, owner) case final coordinate?
             when !video.isVideoReply &&
-                !held.contains(coordinate) &&
+                (!held.contains(coordinate) ||
+                    (otherEpisodes.contains(coordinate) &&
+                        (selected.contains(coordinate) ||
+                            video.seriesCoordinate == '30005:$seriesId'))) &&
                 offered.add(coordinate))
           video,
     ];
@@ -66,8 +72,17 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     final index = state.selected.indexWhere(
       (picked) => picked.addressableId == coordinate,
     );
-    final held = _series?.seriesEpisodes.length;
-    return index < 0 || held == null ? null : held + index + 1;
+    final series = _series;
+    if (coordinate == null || index < 0 || series == null) return null;
+    final episodes = series.seriesEpisodes;
+    final existing = episodes.indexOf(coordinate);
+    if (existing >= 0) return existing + 1;
+
+    final earlier = state.selected
+        .take(index)
+        .where((picked) => !episodes.contains(picked.addressableId))
+        .length;
+    return episodes.length + earlier + 1;
   }
 
   /// How many picked videos are an episode of another of the account's
@@ -110,11 +125,25 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     emit(state.copyWith(status: SeriesEpisodePickerStatus.adding));
 
     final tagged = await _tagAll(picked, '30005:$owner:${series.id}');
-    final added = tagged.isNotEmpty && await _append(tagged)
-        ? tagged
-        : const <VideoEvent>[];
-    for (final video in added) {
-      await _leaveOtherSeries(video);
+    final result = tagged.isEmpty
+        ? const SeriesAppendFailed()
+        : await _append(tagged, series);
+    final added = switch (result) {
+      SeriesEpisodeAppended() || SeriesEpisodeAlreadyInSeries() => tagged,
+      SeriesEpisodeAppendedLocally() => [
+        for (final video in tagged)
+          if (_otherSeriesOf(video).isEmpty) video,
+      ],
+      SeriesAppendSeriesUnavailable() ||
+      SeriesAppendInvalidEpisode() ||
+      SeriesAppendUnauthenticated() ||
+      SeriesAppendFailed() => const <VideoEvent>[],
+    };
+    if (result is SeriesEpisodeAppended ||
+        result is SeriesEpisodeAlreadyInSeries) {
+      for (final video in added) {
+        await _leaveOtherSeries(video);
+      }
     }
 
     final addedIds = {for (final video in added) video.id};
@@ -161,25 +190,32 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     }
   }
 
-  /// Whether the series now holds [videos], on this device at least: a relay
-  /// that refused the series is asked again by the next sync.
-  Future<bool> _append(List<VideoEvent> videos) async {
+  Future<SeriesAppendResult> _append(
+    List<VideoEvent> videos,
+    CuratedList before,
+  ) async {
     try {
-      final result = await _service.appendAllToSeries(seriesId, [
-        for (final video in videos) ?video.addressableId,
-      ]);
-      return switch (result) {
-        SeriesEpisodeAppended() ||
-        SeriesEpisodeAppendedLocally() ||
-        SeriesEpisodeAlreadyInSeries() => true,
-        SeriesAppendSeriesUnavailable() ||
-        SeriesAppendInvalidEpisode() ||
-        SeriesAppendUnauthenticated() ||
-        SeriesAppendFailed() => false,
-      };
+      final coordinates = [for (final video in videos) ?video.addressableId];
+      final result = await _service.appendAllToSeries(seriesId, coordinates);
+      // A move stays picked while the destination is only saved locally.
+      // A retry can send that saved revision without appending it again.
+      if (result is SeriesEpisodeAppendedLocally &&
+          !result.series.hasPendingPermissionDraft &&
+          coordinates.every(before.videoEventIds.contains) &&
+          videos.any((video) => _otherSeriesOf(video).isNotEmpty) &&
+          await _service.retryListSync(seriesId)) {
+        final current = _series;
+        if (current != null &&
+            current.isPublic &&
+            current.isSeries &&
+            coordinates.every(current.videoEventIds.contains)) {
+          return SeriesEpisodeAppended(current);
+        }
+      }
+      return result;
     } on Object catch (error, stackTrace) {
       if (!isClosed) addError(error, stackTrace);
-      return false;
+      return const SeriesAppendFailed();
     }
   }
 
@@ -203,14 +239,17 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     final coordinate = video.addressableId;
     if (owner == null || coordinate == null) return const [];
     return [
-      for (final list in _service.lists)
-        if (list.isSeries &&
-            list.pubkey == owner &&
-            list.authorScopedId != seriesId &&
-            list.seriesEpisodes.contains(coordinate))
-          list,
+      for (final list in _otherSeries(owner))
+        if (list.seriesEpisodes.contains(coordinate)) list,
     ];
   }
+
+  Iterable<CuratedList> _otherSeries(String owner) => _service.lists.where(
+    (list) =>
+        list.isSeries &&
+        list.pubkey == owner &&
+        list.authorScopedId != seriesId,
+  );
 
   /// [video]'s address when it is a kind-34236 video by [owner], the only
   /// kind of video [CuratedList.seriesEpisodes] counts as an episode.
