@@ -302,6 +302,22 @@ void main() {
         );
       });
 
+      test('refuses a series waiting to become private', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        failCurrentVersionReads();
+        await service.updateList(listId: series.id, isPublic: false);
+        stubAuthoritativeListRead(client, events: () => relayEvents);
+        final waiting = service.getListById(series.authorScopedId);
+        expect(waiting?.isPublic, isTrue);
+        expect(waiting?.hasPendingPermissionDraft, isTrue);
+
+        expect(
+          await service.refreshSeriesForEpisodes(series.authorScopedId),
+          isFalse,
+        );
+      });
+
       test('refuses a private series', () async {
         final service = await buildService();
         final series = await createSeries(service);

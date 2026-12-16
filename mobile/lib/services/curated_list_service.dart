@@ -691,7 +691,8 @@ class CuratedListService extends ChangeNotifier {
 
   /// Reads the series [seriesId] again and returns whether it can still take
   /// episodes: another device can have made it private or an ordinary list.
-  /// False when its current version cannot be read.
+  /// False when its current version cannot be read, or when a change to who
+  /// can see it still waits to be synced.
   Future<bool> refreshSeriesForEpisodes(String seriesId) =>
       _serializeListOperation(
         seriesId,

@@ -95,6 +95,16 @@ extension _CuratedListDraftRecovery on CuratedListService {
             _relayGateway.currentAuthenticatedPubkey() != null);
   }
 
+  /// Whether [_commitListMutation] can change [list]: it refuses one whose
+  /// permissions wait to be synced or recovered.
+  bool _canCommitTo(CuratedList list) {
+    final owner = list.pubkey;
+    return !recoveryNeedsRepair &&
+        _canMutateCachedList(list) &&
+        !list.hasPendingPermissionRecovery &&
+        (owner == null || !_recovery.needsPermissionRecovery(list, owner));
+  }
+
   /// Missing follow metadata is known empty; unreadable metadata is not proof
   /// that an ownerless row belongs to this account. Check both legacy aliases.
   bool _isUnpublishedLocalList(CuratedList list) {
@@ -135,14 +145,13 @@ extension _CuratedListDraftRecovery on CuratedListService {
     CuratedList updatedList, {
     bool confirmed = false,
   }) async {
-    if (recoveryNeedsRepair) return false;
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
     );
     if (listIndex == -1) return false;
 
     final previous = _lists[listIndex];
-    if (!_canMutateCachedList(previous)) return false;
+    if (!_canCommitTo(previous)) return false;
     if (!updatedList.isPublic &&
         !_relayGateway.privateItemPayloadFits(updatedList)) {
       return false;
@@ -151,11 +160,6 @@ extension _CuratedListDraftRecovery on CuratedListService {
       pubkey: updatedList.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
     );
     final owner = _relayGateway.currentAuthenticatedPubkey();
-    if (previous.hasPendingPermissionRecovery ||
-        (previous.pubkey != null &&
-            _recovery.needsPermissionRecovery(previous, previous.pubkey!))) {
-      return false;
-    }
     _publishClock.observe(previous);
     final changesPermissions =
         CuratedListVisibility.fromList(previous) !=
