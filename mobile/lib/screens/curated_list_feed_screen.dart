@@ -196,7 +196,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       final videos = opened.isLoading || opened.hasError ? null : opened.value;
       playsNewerRevision =
           videos != null && _indexOfRequested(requested, videos) != null;
-      awaitsNewerRevision = !playsNewerRevision && !opened.hasError;
+      awaitsNewerRevision =
+          !playsNewerRevision &&
+          !opened.hasError &&
+          !ref.watch(videoEventsByIdsSettledProvider(frozenIds));
     }
     final useFrozenIds =
         frozenIds != null &&

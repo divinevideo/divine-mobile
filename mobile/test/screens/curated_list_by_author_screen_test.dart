@@ -38,6 +38,11 @@ class _TestCuratedListsState extends CuratedListsState {
   Future<List<CuratedList>> build() async => [];
 }
 
+class _SettledVideoEventsByIds extends VideoEventsByIdsSettled {
+  @override
+  bool build(List<String> videoIds) => true;
+}
+
 const _authorPubkey =
     'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
 
@@ -394,6 +399,7 @@ void main() {
           required Stream<List<VideoEvent>> openedVideos,
           List<VideoEvent>? storedVideos,
           CuratedList? openedList,
+          bool settled = false,
         }) async {
           final local = revision(storedVideos ?? [b], day: 2);
           when(() => mockService.getListById(stored.id)).thenReturn(local);
@@ -409,6 +415,10 @@ void main() {
                   stored.id,
                 ).overrideWith((_) => Stream.value(storedVideos ?? [b])),
                 videoEventsByIdsProvider.overrideWith((_, _) => openedVideos),
+                if (settled)
+                  videoEventsByIdsSettledProvider.overrideWith2(
+                    (_) => _SettledVideoEventsByIds(),
+                  ),
               ],
             ),
           );
@@ -545,6 +555,33 @@ void main() {
           );
           expect(player.videos[player.activeIndex].id, equals(b.id));
         });
+
+        for (final settled in [false, true]) {
+          testWidgets(
+            '${settled ? 'plays the stored video' : 'stays on the grid'} when '
+            'a read that ${settled ? 'is over' : 'goes on'} has not found the '
+            'requested one',
+            (tester) async {
+              await pumpOpened(
+                tester,
+                play: 1,
+                openedVideos: Stream.value([a]),
+                settled: settled,
+              );
+
+              final players = tester.widgetList<ListVideoPlayerMode>(
+                find.byType(ListVideoPlayerMode),
+              );
+              expect(
+                [
+                  for (final player in players)
+                    player.videos[player.activeIndex].id,
+                ],
+                equals([if (settled) b.id]),
+              );
+            },
+          );
+        }
 
         testWidgets('plays the stored video when the opened revision cannot '
             'be loaded', (tester) async {

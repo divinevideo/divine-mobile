@@ -1213,6 +1213,64 @@ void main() {
     });
   });
 
+  group(videoEventsByIdsSettledProvider, () {
+    test('settles once the read is over, even when it failed after a first '
+        'paint, and unsettles when it starts over', () async {
+      registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
+      final videoEventService = _MockVideoEventService();
+      final videosRepository = _MockVideosRepository();
+      when(() => videoEventService.discoveryVideos).thenReturn(const []);
+      when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(() => videoEventService.profileVideos).thenReturn(const []);
+      when(() => videoEventService.getVideoById(any())).thenReturn(null);
+      when(
+        () => videoEventService.getVideoById(_allowedVideoId),
+      ).thenReturn(_video(id: _allowedVideoId, pubkey: _ownerA));
+      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
+      final reads = <StreamController<List<VideoEvent>>>[];
+      when(
+        () => videosRepository.watchVideosForList(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+          relayOnly: any(named: 'relayOnly'),
+          prioritizeFirstPage: true,
+        ),
+      ).thenAnswer((_) {
+        final read = StreamController<List<VideoEvent>>();
+        addTearDown(() => unawaited(read.close()));
+        reads.add(read);
+        return read.stream;
+      });
+      final container = ProviderContainer(
+        overrides: [
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ids = [_allowedVideoId, '34236:$_ownerB:missing'];
+      // Only the read is listened to: whoever asks later still learns that it
+      // ended.
+      final videos = container.listen(videoEventsByIdsProvider(ids), (_, _) {});
+      addTearDown(videos.close);
+      bool isSettled() => container.read(videoEventsByIdsSettledProvider(ids));
+
+      await pumpEventQueue();
+      expect(videos.read().value, hasLength(1));
+      expect(isSettled(), isFalse);
+
+      reads.single.addError(Exception('offline'));
+      await pumpEventQueue();
+      expect(videos.read().hasError, isFalse);
+      expect(isSettled(), isTrue);
+
+      container.read(blocklistVersionProvider.notifier).increment();
+      await pumpEventQueue();
+      expect(reads, hasLength(2));
+      expect(isSettled(), isFalse);
+    });
+  });
+
   group(curatedListVideoEventsProvider, () {
     test('emits the videos in the list order as the read answers', () async {
       const listId = 'series-list';
