@@ -307,6 +307,28 @@ void main() {
       expect(checked, isFalse);
     });
 
+    for (final value in [true, false]) {
+      testWidgets('$DivineCheckboxTile reads as checked: $value', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _app(
+            DivineCheckboxTile(
+              title: 'I confirm I am 18 years or older',
+              value: value,
+              onChanged: (_) {},
+            ),
+            layout: DivineListLayout.spacious,
+          ),
+        );
+
+        expect(
+          tester.getSemantics(find.text('I confirm I am 18 years or older')),
+          isSemantics(hasCheckedState: true, isChecked: value),
+        );
+      });
+    }
+
     testWidgets('$DivineCheckboxTile dims when disabled', (tester) async {
       await tester.pumpWidget(
         _app(
