@@ -36,6 +36,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Completer<SupporterEntitlement>? purchaseCompleter;
   Completer<SupporterAccountSnapshot>? refreshCompleter;
   int purchaseCalls = 0;
+  SupporterTier? lastQuotedTier;
 
   @override
   Future<SupporterAccountSnapshot> refreshFromServer() async {
@@ -74,6 +75,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
     SupporterTier? quotedTier,
   }) async {
     purchaseCalls++;
+    lastQuotedTier = quotedTier;
     if (purchaseError != null) throw purchaseError!;
     return purchaseCompleter?.future ?? validator.purchase(productId);
   }
@@ -341,6 +343,21 @@ void main() {
             ),
       ],
     );
+
+    test('hands the plan on screen to checkout', () async {
+      const annual = SupporterTier(
+        productId: 'divine.supporter.annual',
+        title: 'Supporter',
+        price: r'$49.99',
+      );
+      final repo = _FakeRepository(controller);
+      final cubit = SupporterCubit(repository: repo);
+      addTearDown(cubit.close);
+
+      await cubit.subscribe(annual.productId, quotedTier: annual);
+
+      expect(repo.lastQuotedTier, same(annual));
+    });
 
     test('refreshes changed Play prices without retrying checkout', () async {
       const previous = SupporterTier(
