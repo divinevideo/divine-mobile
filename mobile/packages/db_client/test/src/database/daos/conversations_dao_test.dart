@@ -2103,8 +2103,8 @@ void main() {
       const userA = 'pubkey_a';
       const userB = 'pubkey_b';
 
-      test("keeps the preview on the sender's own unconfirmed retraction, "
-          'which the thread still shows (#9772)', () async {
+      test("moves the preview off the sender's own pending retraction, which "
+          'the thread has folded away (#9772)', () async {
         // What an account switch leaves behind: every other row went with
         // the account, and the queued retraction stayed to be sent.
         await dao.upsertConversation(
@@ -2130,6 +2130,51 @@ void main() {
           await database.directMessagesDao.markMessageDeletionPending(
             'msg_retracted',
             deletionRumorJson: '{"kind":5}',
+            ownerPubkey: userA,
+          ),
+          isTrue,
+        );
+
+        final updated = await dao.backfillLatestMessagePreviews(
+          ownerPubkey: userA,
+        );
+
+        expect(updated, equals(1));
+        final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
+        expect(conv!.lastMessageContent, isNull);
+        expect(conv.lastMessageTimestamp, isNull);
+        expect(conv.lastMessageSenderPubkey, isNull);
+      });
+
+      test("keeps the preview on the sender's own retraction whose retries "
+          'ran out, which the thread shows again (#9772)', () async {
+        await dao.upsertConversation(
+          id: 'conv_1',
+          participantPubkeys: '["$userA","$userB"]',
+          isGroup: false,
+          createdAt: 1700000000,
+          lastMessageContent: 'sent to the wrong room',
+          lastMessageTimestamp: 1700000002,
+          lastMessageSenderPubkey: userA,
+          ownerPubkey: userA,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'msg_retracted',
+          conversationId: 'conv_1',
+          senderPubkey: userA,
+          content: 'sent to the wrong room',
+          createdAt: 1700000002,
+          giftWrapId: 'gw_retracted',
+          ownerPubkey: userA,
+        );
+        await database.directMessagesDao.markMessageDeletionPending(
+          'msg_retracted',
+          deletionRumorJson: '{"kind":5}',
+          ownerPubkey: userA,
+        );
+        expect(
+          await database.directMessagesDao.markMessageDeletionUnconfirmed(
+            'msg_retracted',
             ownerPubkey: userA,
           ),
           isTrue,
@@ -2506,8 +2551,8 @@ void main() {
           expect(seen?.content, equals('text of kept'));
         });
 
-        test("keeps the owner's own unconfirmed retraction, as the thread "
-            'does', () async {
+        test("skips the owner's own pending retraction, which the thread has "
+            'folded away', () async {
           await seedRoom();
           await message('visible', sender: visibleMember, createdAt: 100);
           await message('own', sender: owner, createdAt: 150);
@@ -2520,8 +2565,8 @@ void main() {
 
           final seen = await activity();
 
-          expect(seen?.content, equals('text of own'));
-          expect(seen?.senderPubkey, equals(owner));
+          expect(seen?.content, equals('text of visible'));
+          expect(seen?.senderPubkey, equals(visibleMember));
         });
 
         test("keeps the owner's own retraction whose retries ran out, as the "

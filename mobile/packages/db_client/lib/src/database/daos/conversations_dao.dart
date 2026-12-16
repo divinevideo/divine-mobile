@@ -831,10 +831,10 @@ END
   /// read cursor and the owner's own newest message there, which a lagging
   /// cursor does not see (#10150).
   ///
-  /// Reads the messages the thread shows — the owner's copy of a message over
-  /// an unattributed legacy one, confirmed retractions dropped, the owner's
-  /// own unconfirmed one kept, as
-  /// [DirectMessagesDao.getMessagesForConversation] does — newest first by
+  /// Reads the messages that preview the conversation — the owner's copy of a
+  /// message over an unattributed legacy one, confirmed and pending
+  /// retractions dropped, the owner's own failed one kept, as
+  /// [DirectMessagesDao.latestPreviewedMessage] does — newest first by
   /// `created_at DESC, id DESC`, the order the stored preview is chosen in, and
   /// previews a file message as [backfillLatestMessagePreviews] does. A
   /// conversation with no such message gets null content, timestamp and
@@ -870,9 +870,9 @@ END
       for (final pubkey in excludedSenders) pubkey.toLowerCase(),
     }.toList();
     // Numbered so every subquery binds the same values: ?1 conversation,
-    // ?2 owner, one per retraction state the owner still sees, the read
+    // ?2 owner, one per retraction state that still previews, the read
     // cursor, then one per excluded sender.
-    const retractions = DirectMessagesDao.retractionsShownToSender;
+    const retractions = DirectMessagesDao.retractionsPreviewedToSender;
     final retractionPlaceholders = [
       for (var i = 0; i < retractions.length; i++) '?${i + 3}',
     ].join(', ');
@@ -884,9 +884,9 @@ END
     final notExcluded = excluded.isEmpty
         ? ''
         : 'AND lower(dm.sender_pubkey) NOT IN ($excludedPlaceholders)';
-    // What the thread shows of [table]'s rows. A legacy unowned copy counts
-    // only while the owner has no copy of the same message, whose own state
-    // (a retraction, say) wins.
+    // Which of [table]'s rows may preview the conversation. A legacy unowned
+    // copy counts only while the owner has no copy of the same message, whose
+    // own state (a retraction, say) wins.
     String shownIn(String table) =>
         '''
 $table.conversation_id = ?1
@@ -959,7 +959,7 @@ LEFT JOIN (
   }) async {
     final results = <String, ConversationPreviewMetadata>{};
     final keys = ids.toList();
-    const shown = DirectMessagesDao.retractionsShownToSender;
+    const shown = DirectMessagesDao.retractionsPreviewedToSender;
     final visible =
         '''
 (m.owner_pubkey = ?1 OR (COALESCE(m.owner_pubkey, '') = ''
@@ -1200,10 +1200,10 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
   /// When only the preview changes, keep the sender's original timestamp for
   /// read-cursor restoration across account switches.
   ///
-  /// The preview is the newest message the thread shows, as
-  /// [visibleActivityExcluding] reads it: the sender's own retraction stays
-  /// there until it is confirmed, and an account switch keeps that row while
-  /// the rest of the history is downloaded again (#9772).
+  /// The preview is the newest message that previews the thread, as
+  /// [visibleActivityExcluding] reads it: the sender's own failed retraction
+  /// stays there, a pending one does not, and an account switch keeps those
+  /// rows while the rest of the history is downloaded again (#9772).
   ///
   /// Returns the number of conversations updated.
   Future<int> backfillLatestMessagePreviews({String? ownerPubkey}) {
@@ -1218,7 +1218,7 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
         : "(dm.owner_pubkey = ? OR dm.owner_pubkey = '' "
               'OR dm.owner_pubkey IS NULL)';
     final shownStatuses = [
-      for (final status in DirectMessagesDao.retractionsShownToSender)
+      for (final status in DirectMessagesDao.retractionsPreviewedToSender)
         "'$status'",
     ].join(', ');
     final shownInThread =
