@@ -136,12 +136,11 @@ void main() {
     });
 
     /// Stores [content] as the newest message of the conversation, written by
-    /// [sender] at [sentAt] and shown in the preview from [shownAt].
+    /// [sender] at [sentAt].
     Future<void> store(
       String content, {
       required String sender,
       required int sentAt,
-      int? shownAt,
       bool userHasSent = true,
     }) async {
       final id = 'stored-$sentAt';
@@ -161,7 +160,7 @@ void main() {
         createdAt: 1700000000,
         lastMessageId: id,
         lastMessageContent: content,
-        lastMessageTimestamp: shownAt ?? sentAt,
+        lastMessageTimestamp: sentAt,
         lastMessageSenderPubkey: sender,
         currentUserHasSent: userHasSent,
         ownerPubkey: owner,
@@ -379,15 +378,9 @@ void main() {
     });
 
     test(
-      'shows a queued send over an earlier one relays confirmed after it',
+      'shows a queued send over a sent one from the same second',
       () async {
-        // Sent in the same second as the queued one, confirmed a second later.
-        await store(
-          'running late',
-          sender: owner,
-          sentAt: 1700000100,
-          shownAt: 1700000101,
-        );
+        await store('running late', sender: owner, sentAt: 1700000100);
 
         await queueSend('ten minutes', createdAt: 1700000100);
 

@@ -7574,11 +7574,18 @@ class DmRepository {
   /// members (#10150), and the leave took the queued send with it. Counted by
   /// [participants], as the send's rejoin is: a group send to one member is a
   /// one-to-one, which reopens on any newer message.
+  ///
+  /// The row previews the queued message as its send will store it: rumor id
+  /// [messageId], dated [messageCreatedAt]. A row dated when it was made would
+  /// be later than the message, and the send's own upsert, which only writes a
+  /// newer preview, could then never put the message's id on it.
   Future<void> _ensureConversationVisibleAfterSendFailure({
     required String conversationId,
     required List<String> participants,
     required bool isGroup,
     required String content,
+    required String messageId,
+    required int messageCreatedAt,
     String? ownerPubkey,
     int? expectedGeneration,
   }) async {
@@ -7611,8 +7618,9 @@ class DmRepository {
           participantPubkeys: jsonEncode(participants),
           isGroup: isGroup,
           createdAt: now,
+          lastMessageId: messageId,
           lastMessageContent: content,
-          lastMessageTimestamp: now,
+          lastMessageTimestamp: messageCreatedAt,
           lastMessageSenderPubkey: owner,
           ownerPubkey: owner,
         );
@@ -7984,6 +7992,8 @@ class DmRepository {
         participants: prep.participants,
         isGroup: false,
         content: row.content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: rumor.pubkey,
         expectedGeneration: generation,
       );
@@ -8149,6 +8159,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -8178,6 +8190,8 @@ class DmRepository {
           participants: participants,
           isGroup: false,
           content: content,
+          messageId: rumor.id,
+          messageCreatedAt: rumor.createdAt,
           ownerPubkey: owner,
           expectedGeneration: generation,
         );
@@ -8220,6 +8234,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -8343,7 +8359,9 @@ class DmRepository {
             createdAt: existingSend?.createdAt ?? now,
             lastMessageId: rumor.id,
             lastMessageContent: content,
-            lastMessageTimestamp: now,
+            // The time the message row carries, so the preview follows the
+            // thread's order however long the relays took to confirm.
+            lastMessageTimestamp: rumor.createdAt,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: nextProtocol,
@@ -8440,6 +8458,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -8464,6 +8484,8 @@ class DmRepository {
         participants: participants,
         isGroup: false,
         content: content,
+        messageId: rumor.id,
+        messageCreatedAt: rumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -9665,7 +9687,7 @@ class DmRepository {
               createdAt: existing?.createdAt ?? now,
               lastMessageId: alreadyPersisted ? null : result.rumorEventId,
               lastMessageContent: row.content,
-              lastMessageTimestamp: alreadyPersisted ? row.createdAt : now,
+              lastMessageTimestamp: row.createdAt,
               lastMessageSenderPubkey: owner,
               ownerPubkey: owner,
               dmProtocol: nextProtocol,
@@ -11808,6 +11830,8 @@ class DmRepository {
               participants: participants,
               isGroup: true,
               content: content,
+              messageId: groupRumor.id,
+              messageCreatedAt: groupRumor.createdAt,
             );
           }
           return unwindResults;
@@ -11849,6 +11873,8 @@ class DmRepository {
           participants: participants,
           isGroup: true,
           content: content,
+          messageId: groupRumor.id,
+          messageCreatedAt: groupRumor.createdAt,
           ownerPubkey: groupRumor.pubkey,
           expectedGeneration: generation,
         );
@@ -12241,7 +12267,7 @@ class DmRepository {
                 ? null
                 : firstLiveSuccess.rumorEventId,
             lastMessageContent: content,
-            lastMessageTimestamp: alreadyPersisted ? batchCreatedAt : now,
+            lastMessageTimestamp: batchCreatedAt,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: existingGroup?.dmProtocol,
@@ -12353,6 +12379,8 @@ class DmRepository {
         participants: participants,
         isGroup: true,
         content: content,
+        messageId: groupRumor.id,
+        messageCreatedAt: groupRumor.createdAt,
         ownerPubkey: owner,
         expectedGeneration: generation,
       );
@@ -13593,7 +13621,10 @@ class DmRepository {
             conversationId: conversationId,
             senderPubkey: owner,
             content: fileUrl,
-            createdAt: now,
+            // The rumor's own time, NOT the time the upload and publish
+            // finished: a file sent with a text keeps its place before it,
+            // as the recipient sees it, even when the text was out first.
+            createdAt: rumorCreatedAt,
             giftWrapId: result.messageEventId!,
             messageKind: EventKind.fileMessage,
             replyToId: replyToId,
@@ -13624,7 +13655,8 @@ class DmRepository {
             createdAt: existingFile?.createdAt ?? now,
             lastMessageId: result.rumorEventId,
             lastMessageContent: _filePreviewToken(fileMetadata.fileType),
-            lastMessageTimestamp: now,
+            // A newer message already previewed keeps the preview.
+            lastMessageTimestamp: rumorCreatedAt,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: existingFile?.dmProtocol,
@@ -16819,7 +16851,7 @@ class DmRepository {
         currentUserHasSent: true,
         isDismissed: false,
       );
-      final shownSince = await _storedPreviewSentAt(row, owner);
+      final shownSince = row.lastMessageTimestamp;
       if (shownSince != null && send.createdAt < shownSince) continue;
       final tags = _rumorTagsOf(send);
       // The queued message's own name, or none: the stored preview's name
@@ -16894,27 +16926,6 @@ class DmRepository {
       stackTrace: stackTrace,
     );
     return const {};
-  }
-
-  /// When the message in [row]'s stored preview was written, to order it
-  /// against an unsent one.
-  ///
-  /// A received message's preview time is when it was written. One of the
-  /// user's own sends is previewed from when relays accepted it, which can be
-  /// after a later message was queued: two sends in quick succession would
-  /// show the first again once it is confirmed. Its stored message carries
-  /// the time it was written, as the thread orders it.
-  Future<int?> _storedPreviewSentAt(ConversationRow row, String owner) async {
-    final id = row.lastMessageId;
-    final sender = row.lastMessageSenderPubkey;
-    if (id != null && sender != null && pubkeysEqual(sender, owner)) {
-      final stored = await _directMessagesDao.getMessageById(
-        id,
-        ownerPubkey: owner,
-      );
-      if (stored != null) return stored.createdAt;
-    }
-    return row.lastMessageTimestamp;
   }
 
   /// The tags of [send]'s rumor, or none when the stored rumor is unreadable.
