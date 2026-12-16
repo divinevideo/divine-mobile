@@ -164,6 +164,54 @@ void main() {
         expect(requestedPosition(tester), equals(2));
       });
 
+      testWidgets('plays the episode selected in the navigation snapshot '
+          'when the stored series order differs', (tester) async {
+        VideoEvent part(int number) => VideoEvent(
+          id: '$number' * 64,
+          pubkey: _authorPubkey,
+          createdAt: 1767225600,
+          timestamp: DateTime.utc(2026),
+          content: '',
+          videoUrl: 'https://example.com/part-$number.mp4',
+          addressableDTag: 'part-$number',
+          eventKind: 34236,
+        );
+
+        final first = part(1);
+        final second = part(2);
+        final stored = list.copyWith(
+          videoEventIds: [first.addressableId!, second.addressableId!],
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        final opened = stored.copyWith(
+          videoEventIds: stored.videoEventIds.reversed.toList(),
+        );
+        when(() => mockService.getListById(stored.id)).thenReturn(stored);
+        when(
+          () => mockService.getOrderedVideoIds(stored.id),
+        ).thenReturn(stored.videoEventIds);
+        await tester.pumpWidget(
+          buildSubject(
+            discoveredList: opened,
+            initialListIndex: 0,
+            extraOverrides: [
+              curatedListVideoEventsProvider(stored.id).overrideWith(
+                (_) => Stream.value([first, second]),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final player = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(player.videos[player.activeIndex].id, second.id);
+      });
+
       testWidgets('opens playback when navigation changes the play position', (
         tester,
       ) async {

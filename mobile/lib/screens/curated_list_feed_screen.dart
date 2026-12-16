@@ -72,6 +72,7 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
     this.authorPubkey,
     this.discoveredList,
     this.initialListIndex,
+    this.initialVideoReference,
     super.key,
   });
 
@@ -100,6 +101,10 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// another one when that video, or that position, does not exist, or when
   /// the list is a series and that video is not one of its episodes.
   final int? initialListIndex;
+
+  /// The video selected at [initialListIndex] in the navigation snapshot.
+  /// Its reference survives a different order in the list we open.
+  final String? initialVideoReference;
 
   @override
   ConsumerState<CuratedListFeedScreen> createState() =>
@@ -415,22 +420,23 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     });
   }
 
-  /// Where the video at the pending list position sits in [videos], or
+  /// Where the requested video sits in [videos], or
   /// null while it has not resolved, or when it never will.
   int? _pendingPlaybackIndex(
     List<VideoEvent> videos, {
     required bool useFrozenIds,
   }) {
     final position = _pendingListIndex;
-    if (position == null) return null;
-    final references = useFrozenIds
-        ? widget.videoIds
-        : ref.watch(curatedListVideosProvider(_cacheListId)).value;
-    if (references == null || position < 0 || position >= references.length) {
-      return null;
-    }
+    if (position == null || position < 0) return null;
+    final reference =
+        widget.initialVideoReference ??
+        (useFrozenIds
+                ? widget.videoIds
+                : ref.watch(curatedListVideosProvider(_cacheListId)).value)
+            ?.elementAtOrNull(position);
+    if (reference == null) return null;
     final index = ListVideoOrder.indexOfReference(
-      references[position],
+      reference,
       videos,
       isEligible: ref.watch(curatedListPlaybackEligibilityProvider),
     );
