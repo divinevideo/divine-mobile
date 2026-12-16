@@ -155,8 +155,8 @@ class NotificationSettingsView extends StatelessWidget {
                         ),
                         SettingsSearchTarget(
                           id: SettingsSearchItem.notificationSettingsLikes.name,
-                          child: _NotificationCard(
-                            icon: DivineIconName.heart,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.heart,
                             title: SettingsSearchItem.notificationSettingsLikes
                                 .title(context.l10n),
                             subtitle:
@@ -172,8 +172,8 @@ class NotificationSettingsView extends StatelessWidget {
                           id: SettingsSearchItem
                               .notificationSettingsComments
                               .name,
-                          child: _NotificationCard(
-                            icon: DivineIconName.chat,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.chat,
                             title: SettingsSearchItem
                                 .notificationSettingsComments
                                 .title(context.l10n),
@@ -191,8 +191,8 @@ class NotificationSettingsView extends StatelessWidget {
                           id: SettingsSearchItem
                               .notificationSettingsFollows
                               .name,
-                          child: _NotificationCard(
-                            icon: DivineIconName.user,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.user,
                             title: SettingsSearchItem
                                 .notificationSettingsFollows
                                 .title(context.l10n),
@@ -210,8 +210,8 @@ class NotificationSettingsView extends StatelessWidget {
                           id: SettingsSearchItem
                               .notificationSettingsMentions
                               .name,
-                          child: _NotificationCard(
-                            icon: DivineIconName.chat,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.chat,
                             title: SettingsSearchItem
                                 .notificationSettingsMentions
                                 .title(context.l10n),
@@ -229,8 +229,8 @@ class NotificationSettingsView extends StatelessWidget {
                           id: SettingsSearchItem
                               .notificationSettingsReposts
                               .name,
-                          child: _NotificationCard(
-                            icon: DivineIconName.repeat,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.repeat,
                             title: SettingsSearchItem
                                 .notificationSettingsReposts
                                 .title(context.l10n),
@@ -249,8 +249,8 @@ class NotificationSettingsView extends StatelessWidget {
                             id: SettingsSearchItem
                                 .notificationSettingsDirectMessages
                                 .name,
-                            child: _NotificationCard(
-                              icon: DivineIconName.envelopeSimple,
+                            child: DivineSwitchTile(
+                              leadingIcon: DivineIconName.envelopeSimple,
                               title: SettingsSearchItem
                                   .notificationSettingsDirectMessages
                                   .title(context.l10n),
@@ -269,8 +269,8 @@ class NotificationSettingsView extends StatelessWidget {
                             id: SettingsSearchItem
                                 .notificationSettingsNewPosts
                                 .name,
-                            child: _NotificationCard(
-                              icon: DivineIconName.bellSimple,
+                            child: DivineSwitchTile(
+                              leadingIcon: DivineIconName.bellSimple,
                               title: SettingsSearchItem
                                   .notificationSettingsNewPosts
                                   .title(context.l10n),
@@ -288,8 +288,8 @@ class NotificationSettingsView extends StatelessWidget {
                           id: SettingsSearchItem
                               .notificationSettingsCampaigns
                               .name,
-                          child: _NotificationCard(
-                            icon: DivineIconName.bellSimple,
+                          child: DivineSwitchTile(
+                            leadingIcon: DivineIconName.bellSimple,
                             title: SettingsSearchItem
                                 .notificationSettingsCampaigns
                                 .title(context.l10n),
@@ -371,31 +371,6 @@ class NotificationSettingsView extends StatelessWidget {
       ),
     );
   }
-}
-
-class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final DivineIconName icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => DivineSwitchTile(
-    leadingIcon: icon,
-    title: title,
-    subtitle: subtitle,
-    value: value,
-    onChanged: onChanged,
-  );
 }
 
 /// Instant or summarized push delivery, as a single-select pair of rows.
