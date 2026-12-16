@@ -142,7 +142,7 @@ void main() {
       when(() => bloc.state).thenReturn(gentleUpdate);
 
       await tester.pumpWidget(buildSubject());
-      await tester.tap(find.text(l10n.updateAction));
+      tester.semantics.tap(find.semantics.byLabel(l10n.updateAction));
       await tester.tap(find.text(l10n.updateGentleTitle));
       await tester.pump();
 
@@ -170,12 +170,9 @@ void main() {
       await tester.pumpWidget(buildSubject(locale: const Locale('bg')));
 
       expect(tester.takeException(), isNull);
-      expect(
-        find
-            .byTooltip(lookupAppLocalizations(const Locale('bg')).commonClose)
-            .hitTestable(),
-        findsOneWidget,
-      );
+      final bg = lookupAppLocalizations(const Locale('bg'));
+      expect(find.text(bg.updateAction).hitTestable(), findsOneWidget);
+      expect(find.byTooltip(bg.commonClose).hitTestable(), findsOneWidget);
     });
 
     testWidgets('dismiss button carries a localized label', (tester) async {
