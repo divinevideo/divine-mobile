@@ -186,11 +186,13 @@ class _ConfettiSticker extends StatelessWidget {
               sticker: DivineStickerName.confetti,
               size: _size,
             )
-          : Image.asset(
-              'assets/animated_stickers/confetti_small.webp',
-              width: _size,
-              height: _size,
-              fit: BoxFit.contain,
+          : RepaintBoundary(
+              child: Image.asset(
+                'assets/animated_stickers/confetti_small.webp',
+                width: _size,
+                height: _size,
+                fit: BoxFit.contain,
+              ),
             ),
     );
   }
