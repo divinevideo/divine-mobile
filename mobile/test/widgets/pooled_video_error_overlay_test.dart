@@ -709,6 +709,19 @@ void main() {
         expect(image.alignment, equals(feedLetterboxAlignment));
       });
 
+      testWidgets('keeps a covering poster centered', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(errorType: VideoErrorType.notFound),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.cover));
+        expect(image.alignment, equals(Alignment.center));
+      });
+
       testWidgets('renders a blurhash when the thumbnail URL is missing', (
         tester,
       ) async {
