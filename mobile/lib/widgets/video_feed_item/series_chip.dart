@@ -2,6 +2,7 @@
 // ABOUTME: Tapping it opens the series in the list player at this episode.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_series/video_series_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
@@ -68,24 +70,95 @@ class SeriesChip extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final repository = ref.watch(curatedListRepositoryProvider);
+    final viewer = ref.watch(
+      authServiceProvider.select((auth) => auth.currentPublicKeyHex),
+    );
+    final isOwnVideo = viewer == video.pubkey;
     return BlocProvider<VideoSeriesCubit>(
-      key: ValueKey((repository, seriesCoordinate, episodeCoordinate)),
+      key: ValueKey((
+        repository,
+        seriesCoordinate,
+        episodeCoordinate,
+        isOwnVideo,
+      )),
       create: (_) {
         final cubit = VideoSeriesCubit(
           repository: repository,
           seriesCoordinate: seriesCoordinate,
           episodeCoordinate: episodeCoordinate,
         );
-        runDetached(
-          cubit.load(),
-          'load video series',
-          logName: 'SeriesChip',
-          category: LogCategory.ui,
-        );
+        final pending = isOwnVideo
+            ? _seriesFrom(ref.read(curatedListsStateProvider), seriesCoordinate)
+            : null;
+        if (pending != null &&
+            _hasPendingEpisodeEdit(pending) &&
+            _isLocallyOwned(ref, pending)) {
+          cubit.applyLocalRevision(pending);
+        } else {
+          runDetached(
+            cubit.load(),
+            'load video series',
+            logName: 'SeriesChip',
+            category: LogCategory.ui,
+          );
+        }
         return cubit;
       },
-      child: const SeriesChipView(),
+      child: isOwnVideo
+          ? _OwnedSeriesChipView(seriesCoordinate: seriesCoordinate)
+          : const SeriesChipView(),
     );
+  }
+}
+
+CuratedList? _seriesFrom(
+  AsyncValue<List<CuratedList>> snapshot,
+  String coordinate,
+) {
+  for (final list in snapshot.asData?.value ?? const <CuratedList>[]) {
+    if ('$_curatedListKind:${list.authorScopedId}' == coordinate) return list;
+  }
+  return null;
+}
+
+bool _hasPendingEpisodeEdit(CuratedList list) {
+  final baseline = list.localEditDraft?.baseline;
+  return baseline != null &&
+      !listEquals(baseline.videoEventIds, list.videoEventIds);
+}
+
+bool _isLocallyOwned(WidgetRef ref, CuratedList list) {
+  final service = ref.read(curatedListsStateProvider.notifier).service;
+  return service != null &&
+      service.isCurrentSession &&
+      service.isOwnedList(list.authorScopedId);
+}
+
+/// Applies edits from Manage to a chip that stays mounted behind the list.
+class _OwnedSeriesChipView extends ConsumerWidget {
+  const _OwnedSeriesChipView({required this.seriesCoordinate});
+
+  final String seriesCoordinate;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(
+      curatedListsStateProvider.select(
+        (snapshot) => _seriesFrom(snapshot, seriesCoordinate),
+      ),
+      (previous, list) {
+        if (list == null) return;
+        final membershipChanged = previous == null
+            ? _hasPendingEpisodeEdit(list)
+            : previous.isSeries != list.isSeries ||
+                  previous.isPublic != list.isPublic ||
+                  !listEquals(previous.videoEventIds, list.videoEventIds);
+        if (membershipChanged && _isLocallyOwned(ref, list)) {
+          context.read<VideoSeriesCubit>().applyLocalRevision(list);
+        }
+      },
+    );
+    return const SeriesChipView();
   }
 }
 

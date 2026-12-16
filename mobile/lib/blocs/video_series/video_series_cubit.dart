@@ -37,15 +37,20 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   /// The video's own `kind:pubkey:d-tag` address.
   final String _episodeCoordinate;
 
+  int _revision = 0;
+
   /// Reads the series and emits where the video sits in it.
   Future<void> load() async {
+    final revision = ++_revision;
     try {
       final series = await _repository.fetchSeriesContaining(
         seriesCoordinate: _seriesCoordinate,
         episodeCoordinate: _episodeCoordinate,
       );
+      if (revision != _revision) return;
       emitIfOpen(_episodeIn(series) ?? const VideoSeriesNone());
     } on Object catch (error, stackTrace) {
+      if (revision != _revision) return;
       Log.error(
         'Reading the series of a video failed',
         name: 'VideoSeriesCubit',
@@ -58,6 +63,13 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       addError(Reportable(error, context: 'load'), stackTrace);
       emitIfOpen(const VideoSeriesNone());
     }
+  }
+
+  /// Uses the current device's list after the owner changes it.
+  void applyLocalRevision(CuratedList list) {
+    _revision++;
+    final episode = list.isSeries && list.isPublic ? _episodeIn(list) : null;
+    emitIfOpen(episode ?? const VideoSeriesNone());
   }
 
   VideoSeriesEpisode? _episodeIn(CuratedList? series) {

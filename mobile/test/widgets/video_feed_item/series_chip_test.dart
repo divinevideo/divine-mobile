@@ -3,15 +3,18 @@
 
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
+import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -19,6 +22,21 @@ import '../../helpers/test_pubkeys.dart';
 
 class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}
+
+class _MockCuratedListService extends Mock implements CuratedListService {}
+
+class _TestCuratedListsState extends CuratedListsState {
+  _TestCuratedListsState(this.service, this.initialList);
+
+  @override
+  final CuratedListService service;
+  final CuratedList initialList;
+
+  @override
+  Future<List<CuratedList>> build() async => [initialList];
+
+  void updateList(CuratedList list) => state = AsyncData([list]);
+}
 
 final String _author = testPubkeyFromSeed(1);
 final String _seriesCoordinate = '30005:$_author:road-trip';
@@ -66,7 +84,11 @@ void main() {
       ).thenAnswer((_) async => series);
     }
 
-    Future<void> pumpChip(WidgetTester tester, Widget chip) async {
+    Future<void> pumpChip(
+      WidgetTester tester,
+      Widget chip, {
+      _TestCuratedListsState? localLists,
+    }) async {
       final router = GoRouter(
         initialLocation: '/',
         routes: [
@@ -85,10 +107,18 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
+      final auth = MockAuthService();
+      when(() => auth.currentPublicKeyHex).thenReturn(
+        localLists == null ? null : _author,
+      );
       await tester.pumpWidget(
         testProviderScope(
           additionalOverrides: [
             curatedListRepositoryProvider.overrideWithValue(repository),
+            if (localLists != null) ...[
+              authServiceProvider.overrideWithValue(auth),
+              curatedListsStateProvider.overrideWith(() => localLists),
+            ],
           ],
           child: MaterialApp.router(
             localizationsDelegates: appLocalizationsDelegates,
@@ -107,6 +137,87 @@ void main() {
     });
 
     group('renders', () {
+      testWidgets(
+        'updates an already mounted chip when Manage removes episodes',
+        (
+          tester,
+        ) async {
+          final service = _MockCuratedListService();
+          when(() => service.isCurrentSession).thenReturn(true);
+          when(() => service.isOwnedList(_series.authorScopedId))
+              .thenReturn(true);
+          final localLists = _TestCuratedListsState(service, _series);
+          answerSeries(_series);
+          await pumpChip(
+            tester,
+            SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+            localLists: localLists,
+          );
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(SeriesChip)),
+            listen: false,
+          );
+          final subscription = container.listen(
+            curatedListsStateProvider,
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+          await container.read(curatedListsStateProvider.future);
+          await tester.pumpAndSettle();
+          expect(
+            find.text(l10n.videoSeriesChipEpisode('2', '3')),
+            findsOneWidget,
+          );
+
+          localLists.updateList(
+            _series.copyWith(
+              videoEventIds: [_episode('day-2'), _episode('day-3')],
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.text(l10n.videoSeriesChipEpisode('1', '2')),
+            findsOneWidget,
+          );
+
+          localLists.updateList(
+            _series.copyWith(videoEventIds: [_episode('day-3')]),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Road trip'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'uses the queued removal when the relay still has the episode',
+        (
+          tester,
+        ) async {
+          final service = _MockCuratedListService();
+          when(() => service.isCurrentSession).thenReturn(true);
+          when(() => service.isOwnedList(_series.authorScopedId))
+              .thenReturn(true);
+          final updated = _series.copyWith(
+            videoEventIds: [_episode('day-1'), _episode('day-3')],
+          );
+          final pending = updated.copyWith(
+            localEditDraft: CuratedListEditDraft(
+              baseline: _series,
+              desired: updated,
+            ),
+          );
+          answerSeries(_series);
+          await pumpChip(
+            tester,
+            SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+            localLists: _TestCuratedListsState(service, pending),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Road trip'), findsNothing);
+        },
+      );
+
       testWidgets('the series name and the episode for an episode', (
         tester,
       ) async {
