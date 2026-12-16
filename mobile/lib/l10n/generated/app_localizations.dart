@@ -9923,7 +9923,7 @@ abstract class AppLocalizations {
   /// **'Create New List'**
   String get listCreateNewList;
 
-  /// Title of the sheet that asks which kind of list to create from the profile Lists tab.
+  /// Title of the sheet that asks which kind of list to create, from the profile Lists tab or the Explore Lists tab.
   ///
   /// In en, this message translates to:
   /// **'New list'**
