@@ -73,7 +73,6 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
     this.authorPubkey,
     this.discoveredList,
     this.initialListIndex,
-    this.initialVideoReference,
     super.key,
   });
 
@@ -102,10 +101,6 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// another one when that video, or that position, does not exist, or when
   /// the list is a series and that video is not one of its episodes.
   final int? initialListIndex;
-
-  /// The video selected at [initialListIndex] in the navigation snapshot.
-  /// Its reference survives a different order in the list we open.
-  final String? initialVideoReference;
 
   @override
   ConsumerState<CuratedListFeedScreen> createState() =>
@@ -189,33 +184,31 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // this screen never watches, and tiles stick (#8453 review).
     final localList = _localList();
     final frozenIds = _frozenIdsToLoad;
-    final hasActivePlayback =
-        _activeVideoId != null || _pendingListIndex != null;
-    if (!hasActivePlayback) {
+    // Only an open player keeps the source it started from.
+    if (_activeVideoId == null) {
       _pinFrozenSourceWhilePlaying = false;
       _playsNewerRevision = false;
-    } else if (frozenIds != null && localList == null) {
-      _pinFrozenSourceWhilePlaying = true;
     }
-    var awaitsNewerRevision = false;
-    if (frozenIds != null &&
+    final openedNewerRevision =
+        frozenIds != null &&
         _activeVideoId == null &&
-        !_playsNewerRevision &&
-        _openedNewerRevisionThan(localList) &&
-        frozenIds.contains(_openedReference)) {
+        _openedNewerRevisionThan(localList);
+    final requested = _requestedReference(
+      canUseStoredPosition: !openedNewerRevision,
+    );
+    var awaitsNewerRevision = false;
+    if (openedNewerRevision && requested != null) {
       final opened = ref.watch(videoEventsByIdsProvider(frozenIds));
       final videos = opened.isLoading || opened.hasError ? null : opened.value;
-      if (videos != null &&
-          _pendingPlaybackIndex(videos, useFrozenIds: true) != null) {
-        _pinFrozenSourceWhilePlaying = true;
-        _playsNewerRevision = true;
-      } else {
-        awaitsNewerRevision = !opened.hasError;
-      }
+      _playsNewerRevision =
+          videos != null && _indexOfRequested(requested, videos) != null;
+      awaitsNewerRevision = !_playsNewerRevision && !opened.hasError;
     }
     final useFrozenIds =
         frozenIds != null &&
-        (localList == null || _pinFrozenSourceWhilePlaying);
+        (localList == null ||
+            _pinFrozenSourceWhilePlaying ||
+            _playsNewerRevision);
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
@@ -235,12 +228,15 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ? null
         : videosAsync.value;
     final pendingIndex =
-        activeVideoId == null &&
+        requested != null &&
             !awaitsNewerRevision &&
             videos != null &&
             !videosAsync.isLoading
-        ? _pendingPlaybackIndex(videos, useFrozenIds: useFrozenIds)
+        ? _indexOfRequested(requested, videos)
         : null;
+    if (useFrozenIds && (activeVideoId != null || pendingIndex != null)) {
+      _pinFrozenSourceWhilePlaying = true;
+    }
     if (pendingIndex != null) _keepPendingPlayback(videos![pendingIndex].id);
     final activeVideoIndex = activeVideoId == null
         ? pendingIndex
@@ -441,13 +437,21 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     );
   }
 
-  /// The video requested at the pending position of the opened list, or null
-  /// when nothing is pending or the list has no such position.
-  String? get _openedReference {
+  /// The video waiting to open, or null when none is or the list has no such
+  /// position.
+  ///
+  /// The position counts in the list that was opened, whatever order or videos
+  /// the stored one has. The stored list decides only when it may know better:
+  /// nothing was opened, or that list is older and too short.
+  String? _requestedReference({required bool canUseStoredPosition}) {
     final position = _pendingListIndex;
-    if (position == null || position < 0) return null;
-    return widget.initialVideoReference ??
-        widget.videoIds?.elementAtOrNull(position);
+    if (_activeVideoId != null || position == null || position < 0) return null;
+    final opened = widget.videoIds?.elementAtOrNull(position);
+    if (opened != null || !canUseStoredPosition) return opened;
+    return ref
+        .watch(curatedListVideosProvider(_cacheListId))
+        .value
+        ?.elementAtOrNull(position);
   }
 
   bool _openedNewerRevisionThan(CuratedList? localList) {
@@ -467,21 +471,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     });
   }
 
-  /// Where the requested video sits in [videos], or
-  /// null while it has not resolved, or when it never will.
-  int? _pendingPlaybackIndex(
-    List<VideoEvent> videos, {
-    required bool useFrozenIds,
-  }) {
-    final position = _pendingListIndex;
-    if (position == null || position < 0) return null;
-    final reference =
-        widget.initialVideoReference ??
-        (useFrozenIds
-                ? widget.videoIds
-                : ref.watch(curatedListVideosProvider(_cacheListId)).value)
-            ?.elementAtOrNull(position);
-    if (reference == null) return null;
+  /// Where the video [reference] names sits in [videos], or null while it has
+  /// not resolved, or when it never will.
+  int? _indexOfRequested(String reference, List<VideoEvent> videos) {
     final index = ListVideoOrder.indexOfReference(
       reference,
       videos,

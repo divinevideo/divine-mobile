@@ -84,7 +84,6 @@ class CuratedListByAuthorScreen extends ConsumerWidget {
         authorPubkey: authorPubkey,
         discoveredList: initial,
         initialListIndex: initialListIndex,
-        initialVideoReference: reference,
       );
     }
     final listAsync = ref.watch(

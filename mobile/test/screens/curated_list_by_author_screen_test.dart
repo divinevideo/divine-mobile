@@ -289,6 +289,80 @@ void main() {
         );
       }
 
+      for (final (:play, :opens) in [
+        (play: 0, opens: null),
+        (play: 1, opens: 'part-2'),
+      ]) {
+        testWidgets(
+          'a link to position $play opens ${opens ?? 'the grid'} when the first '
+          'episode was removed on this device',
+          (tester) async {
+            VideoEvent part(int number) => VideoEvent(
+              id: '$number' * 64,
+              pubkey: _authorPubkey,
+              createdAt: 1767225600,
+              timestamp: DateTime.utc(2026),
+              content: '',
+              videoUrl: 'https://example.com/part-$number.mp4',
+              addressableDTag: 'part-$number',
+              eventKind: 34236,
+            );
+            final published = list.copyWith(
+              nostrEventId: '2' * 64,
+              videoEventIds: [part(1).addressableId!, part(2).addressableId!],
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            );
+            final edited = published.copyWith(
+              updatedAt: DateTime.utc(2026, 1, 9),
+              videoEventIds: [part(2).addressableId!],
+            );
+            final stored = edited.copyWith(
+              localEditDraft: CuratedListEditDraft(
+                baseline: published,
+                desired: edited,
+              ),
+            );
+            when(
+              () => mockService.fetchPublicList(
+                authorPubkey: _authorPubkey,
+                listId: stored.id,
+              ),
+            ).thenAnswer((_) async => published);
+            when(() => mockService.getListById(stored.id)).thenReturn(stored);
+            when(
+              () => mockService.getOrderedVideoIds(stored.id),
+            ).thenReturn(stored.videoEventIds);
+            await tester.pumpWidget(
+              buildSubject(
+                initialListIndex: play,
+                extraOverrides: [
+                  curatedListVideoEventsProvider(
+                    stored.id,
+                  ).overrideWith((_) => Stream.value([part(2)])),
+                ],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(CuratedListFeedScreen), findsOneWidget);
+            final players = tester.widgetList<ListVideoPlayerMode>(
+              find.byType(ListVideoPlayerMode),
+            );
+            expect(
+              [
+                for (final player in players)
+                  player.videos[player.activeIndex].addressableDTag,
+              ],
+              equals([?opens]),
+            );
+          },
+        );
+      }
+
       group('with a newer opened revision', () {
         VideoEvent part(int number) => VideoEvent(
           id: '$number' * 64,
@@ -318,19 +392,22 @@ void main() {
           WidgetTester tester, {
           required int play,
           required Stream<List<VideoEvent>> openedVideos,
+          List<VideoEvent>? storedVideos,
+          CuratedList? openedList,
         }) async {
-          when(() => mockService.getListById(stored.id)).thenReturn(stored);
+          final local = revision(storedVideos ?? [b], day: 2);
+          when(() => mockService.getListById(stored.id)).thenReturn(local);
           when(
             () => mockService.getOrderedVideoIds(stored.id),
-          ).thenReturn(stored.videoEventIds);
+          ).thenReturn(local.videoEventIds);
           await tester.pumpWidget(
             buildSubject(
-              discoveredList: opened,
+              discoveredList: openedList ?? opened,
               initialListIndex: play,
               extraOverrides: [
                 curatedListVideoEventsProvider(
                   stored.id,
-                ).overrideWith((_) => Stream.value([b])),
+                ).overrideWith((_) => Stream.value(storedVideos ?? [b])),
                 videoEventsByIdsProvider.overrideWith((_, _) => openedVideos),
               ],
             ),
@@ -355,6 +432,57 @@ void main() {
               play: play,
               openedVideos: Stream.value([a, b]),
             );
+
+            expect(find.byType(ListVideoPlayerMode), findsNothing);
+            expect(gridVideos(tester), equals([b.id]));
+          });
+        }
+
+        testWidgets('does not play the stored video at a position the opened '
+            'revision no longer has', (tester) async {
+          await pumpOpened(
+            tester,
+            play: 1,
+            storedVideos: [a, b],
+            openedList: revision([a], day: 3),
+            openedVideos: Stream.value([a]),
+          );
+
+          expect(find.byType(ListVideoPlayerMode), findsNothing);
+          expect(gridVideos(tester), equals([a.id, b.id]));
+        });
+
+        for (final play in [-1, 2]) {
+          testWidgets('shows the stored grid once the store loads, after '
+              'opening at position $play', (tester) async {
+            when(() => mockService.getListById(stored.id)).thenReturn(null);
+            await tester.pumpWidget(
+              buildSubject(
+                discoveredList: opened,
+                initialListIndex: play,
+                extraOverrides: [
+                  curatedListVideoEventsProvider(
+                    stored.id,
+                  ).overrideWith((_) => Stream.value([b])),
+                  videoEventsByIdsProvider.overrideWith(
+                    (_, _) => Stream.value([a, b]),
+                  ),
+                ],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            expect(gridVideos(tester), equals([a.id, b.id]));
+
+            when(() => mockService.getListById(stored.id)).thenReturn(stored);
+            when(
+              () => mockService.getOrderedVideoIds(stored.id),
+            ).thenReturn(stored.videoEventIds);
+            ProviderScope.containerOf(
+              tester.element(find.byType(CuratedListFeedScreen)),
+            ).invalidate(curatedListsStateProvider);
+            await tester.pump();
+            await tester.pump();
 
             expect(find.byType(ListVideoPlayerMode), findsNothing);
             expect(gridVideos(tester), equals([b.id]));
