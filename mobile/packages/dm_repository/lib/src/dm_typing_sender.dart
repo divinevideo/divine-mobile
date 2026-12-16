@@ -83,7 +83,7 @@ typedef DmTypingSendSession = ({
 /// 2. the session, and that the person is not the account itself;
 /// 3. that the account shares typing and is not restricted, read before
 ///    anything is listened to;
-/// 4. the 30-second slot, and no signal to the person in flight;
+/// 4. the 30-second slot, and no current signal to the person in flight;
 /// 5. the chat's eligibility, the person's marker and their inbox;
 /// 6. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
 ///    this device;
@@ -179,9 +179,11 @@ class DmTypingSender {
   /// failing signer is asked at most once per slot, and never for longer than
   /// the slot's [dmTypingMaxPublishDelay]. A successful write starts the
   /// interval again at the time it went out, unless a relay accepted a
-  /// message to the person meanwhile, which frees it. A refusing send policy, a
-  /// failing signer or a failing publish is an outcome; an error reading the
-  /// chat's eligibility or the person's stored messages propagates.
+  /// message to the person meanwhile, which frees it. That also frees the
+  /// person for a new signal while the one it dropped is still unwinding.
+  /// A refusing send policy, a failing signer or a failing publish is an
+  /// outcome; an error reading the chat's eligibility or the person's stored
+  /// messages propagates.
   Future<DmTypingSendOutcome> send(
     String peerPubkey, {
     bool Function()? canContinue,
@@ -198,10 +200,10 @@ class DmTypingSender {
       return DmTypingSendOutcome.notEligible;
     }
     final state = _stateFor(session, peer);
-    if (state.sending || state.holdsSlot(_now())) {
+    if (state.attempt != null || state.holdsSlot(_now())) {
       return DmTypingSendOutcome.throttled;
     }
-    state.sending = true;
+    final attempt = state.attempt = Object();
     final epochBefore = state.messageEpoch;
     final initialEligibility = Completer<DmTypingSendOutcome?>();
     var eligible = false;
@@ -248,10 +250,12 @@ class DmTypingSender {
           state.messageEpoch == epochBefore &&
           _isEnabled() &&
           _mayShare(owner);
-      return await _send(session, peer, state, isCurrent);
+      return await _send(session, peer, state, attempt, isCurrent);
     } finally {
       eligible = false;
-      state.sending = false;
+      // A message a relay accepted may have released this attempt already:
+      // the one that replaced it keeps its own.
+      if (identical(state.attempt, attempt)) state.attempt = null;
       await eligibility?.cancel();
     }
   }
@@ -276,13 +280,15 @@ class DmTypingSender {
 
   /// Records that the account's message to [peerPubkey], dated
   /// [createdAtSeconds], reached a relay: the next keystroke may signal at
-  /// once, and its signal is dated after that message. A signal still being
-  /// sent is dropped, as by [messageStarting].
+  /// once, and its signal is dated after that message, even while a signal
+  /// still being sent is unwinding. That signal is dropped, as by
+  /// [messageStarting].
   void messageSent(String peerPubkey, int createdAtSeconds) {
     final session = _session();
     if (session == null) return;
     final state = _stateFor(session, peerPubkey.toLowerCase())
       ..slotTakenAt = null
+      ..attempt = null
       ..messageEpoch += 1;
     final newest = state.newestOwnMessageAt;
     if (newest == null || createdAtSeconds > newest) {
@@ -294,10 +300,11 @@ class DmTypingSender {
     DmTypingSendSession session,
     String peer,
     _PersonState state,
+    Object attempt,
     bool Function() isCurrent,
   ) async {
     if (!isCurrent()) return DmTypingSendOutcome.dropped;
-    final relays = await _qualifyingRelays(peer, state);
+    final relays = await _qualifyingRelays(peer, state, attempt);
     if (relays.isEmpty) return DmTypingSendOutcome.noQualifyingRelay;
 
     final window = _PublishWindow(now: _now, monotonicClock: _monotonicClock);
@@ -369,10 +376,14 @@ class DmTypingSender {
       return DmTypingSendOutcome.dropped;
     }
     if (result is PublishSuccess) {
-      // Spaced from the write, unless a message a relay accepted has freed
-      // the slot: only `messageSent` clears it.
-      if (state.slotTakenAt != null) state.slotTakenAt = _now();
-      state.lastSentAt = createdAt;
+      // Spaced from the write, unless a message a relay accepted released
+      // this attempt: its slot is then free, or a newer signal's.
+      if (identical(state.attempt, attempt)) state.slotTakenAt = _now();
+      // Only up: a signal confirmed late must not lower the date floor.
+      final lastSentAt = state.lastSentAt;
+      if (lastSentAt == null || createdAt > lastSentAt) {
+        state.lastSentAt = createdAt;
+      }
       return DmTypingSendOutcome.sent;
     }
     return writable()
@@ -390,6 +401,7 @@ class DmTypingSender {
   Future<List<String>> _qualifyingRelays(
     String peer,
     _PersonState state,
+    Object attempt,
   ) async {
     final askedAt = _now();
     var inbox = state.inbox;
@@ -399,7 +411,8 @@ class DmTypingSender {
             (inbox.unreadable ? dmTypingSendInterval : dmTypingInboxMemory)) {
       final read = await _inboxRelays(peer);
       inbox = (relays: read.relays, unreadable: read.unreadable, at: askedAt);
-      state.inbox = inbox;
+      // A superseded attempt must not replace a newer attempt's lookup.
+      if (identical(state.attempt, attempt)) state.inbox = inbox;
     }
     return [
       for (final relay in inbox.relays ?? const <String>[])
@@ -502,8 +515,10 @@ final class _PersonState {
   /// Local time the current 30-second slot was taken, or `null` when free.
   DateTime? slotTakenAt;
 
-  /// Whether a signal to this person is being sent now.
-  bool sending = false;
+  /// The signal to this person that is being sent now, or `null`. Only the
+  /// attempt that set it clears it, unless a message a relay accepted releases
+  /// it first, so one that is still unwinding cannot free its successor's.
+  Object? attempt;
 
   /// Moves on when a message to this person starts going out, and again when
   /// a relay accepts it; a signal raised in an earlier epoch is not sent.

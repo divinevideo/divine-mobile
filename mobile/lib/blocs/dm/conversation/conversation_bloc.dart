@@ -201,9 +201,10 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       _onClipSentAnyway,
       transformer: sequential(),
     );
-    // Input arriving while a signal is in flight is dropped: the sender
-    // already throttles to one signal per person every 30 s.
-    on<ConversationComposerTyped>(_onComposerTyped, transformer: droppable());
+    // A request still waiting on a slow inbox lookup or signer must not hold
+    // back later keystrokes. The handler emits nothing and the sender call
+    // cannot be cancelled, so the sender's own throttle bounds it.
+    on<ConversationComposerTyped>(_onComposerTyped, transformer: concurrent());
   }
 
   final DmRepository _dmRepository;

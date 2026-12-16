@@ -187,6 +187,8 @@ void main() {
       late List<({List<String>? targets, List<int>? types})> peerLookupRoutes;
       late Completer<void> firstLookupReached;
       late Completer<void>? firstLookupHeld;
+      late Map<int, ({Completer<void> reached, Completer<void> release})>
+      lookupHolds;
       late NIP17SendResult? sendPolicyRefusal;
       late List<_Publish> published;
       late FutureOr<PublishResult> Function(_Publish publish)? relayAnswer;
@@ -219,6 +221,7 @@ void main() {
         peerLookupRoutes = [];
         firstLookupReached = Completer<void>();
         firstLookupHeld = null;
+        lookupHolds = {};
         sendPolicyRefusal = null;
         published = [];
         relayAnswer = null;
@@ -280,6 +283,7 @@ void main() {
             return (events: const <Event>[], timedOut: false, noRelays: false);
           }
           inboxLookups++;
+          final lookupNumber = inboxLookups;
           peerLookupRoutes.add((
             targets: tempRelays,
             types: call.namedArguments[#relayTypes] as List<int>?,
@@ -287,9 +291,14 @@ void main() {
           final error = peerInboxError;
           if (error != null) throw error;
           final held = firstLookupHeld;
-          if (inboxLookups == 1 && held != null) {
+          if (lookupNumber == 1 && held != null) {
             firstLookupReached.complete();
             await held.future;
+          }
+          final hold = lookupHolds[lookupNumber];
+          if (hold != null) {
+            hold.reached.complete();
+            await hold.release.future;
           }
           if (peerInboxOffFilter) {
             // A list by someone else, which the lookup must ignore.
@@ -1340,6 +1349,28 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
             expect(published, isEmpty);
           });
 
+          test('keeps a signal still looking up their inbox from being '
+              'replaced while the message goes out', () async {
+            await peerWrites();
+            final held = firstLookupHeld = Completer<void>();
+            final repo = repository();
+            final raised = signal(repo);
+            // It has not taken the slot yet.
+            await firstLookupReached.future;
+
+            await startMessage(
+              () => sendMessageAt(
+                repo,
+                _seconds(now),
+                whileSending: publishUntilFinished,
+              ),
+            );
+
+            expect(await signal(repo), DmTypingSendOutcome.throttled);
+            held.complete();
+            expect(await raised, DmTypingSendOutcome.dropped);
+          });
+
           test('keeps the slot of the dropped signal until a relay accepts '
               'the message', () async {
             await peerWrites();
@@ -1527,6 +1558,144 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           });
         });
 
+        group('a superseded signal', () {
+          test('does not keep the next keystroke from signalling at once '
+              'after a relay accepts the message', () async {
+            await peerWrites();
+            final repo = repository();
+            final gate = signer.sealGate = Completer<void>();
+            final superseded = signal(repo);
+            await signer.sealReached.future;
+            final at = _seconds(now);
+            await sendMessageAt(repo, at);
+            // The next keystroke seals without waiting on the stuck seal.
+            signer.sealGate = null;
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            gate.complete();
+
+            expect(await superseded, DmTypingSendOutcome.dropped);
+            expect(published, hasLength(1), reason: 'the keystroke only');
+            final rumor = await _openAsPeer(published.single.event);
+            expect(rumor['created_at'], at + 1);
+          });
+
+          test('does not release the signal that replaced it when it '
+              'unwinds', () async {
+            await peerWrites();
+            final supersededLookup = firstLookupHeld = Completer<void>();
+            // The message's own inbox lookup is the second.
+            final replacementLookup = lookupHolds[3] = (
+              reached: Completer<void>(),
+              release: Completer<void>(),
+            );
+            final repo = repository();
+            final superseded = signal(repo);
+            await firstLookupReached.future;
+            await sendMessageAt(repo, _seconds(now));
+            final replacement = signal(repo);
+            await Future.any([replacementLookup.reached.future, replacement]);
+            expect(
+              replacementLookup.reached.isCompleted,
+              isTrue,
+              reason: 'the keystroke starts a new signal at once',
+            );
+
+            supersededLookup.complete();
+            expect(await superseded, DmTypingSendOutcome.dropped);
+
+            expect(await signal(repo), DmTypingSendOutcome.throttled);
+            replacementLookup.release.complete();
+            expect(await replacement, DmTypingSendOutcome.sent);
+            expect(published, hasLength(1), reason: 'the replacement only');
+          });
+
+          test('does not restart the slot of the signal that replaced it '
+              'when its write is confirmed late', () async {
+            await peerWrites();
+            final repo = repository();
+            final writing = Completer<void>();
+            final confirmWrite = Completer<void>();
+            relayAnswer = (publish) async {
+              if (published.length == 1) {
+                writing.complete();
+                await confirmWrite.future;
+              }
+              return PublishSuccess(event: publish.event);
+            };
+            final superseded = signal(repo);
+            await writing.future;
+            await sendMessageAt(repo, _seconds(now));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+
+            now = now.add(const Duration(seconds: 10));
+            confirmWrite.complete();
+            expect(await superseded, DmTypingSendOutcome.sent);
+
+            // 30 s after the replacement went out, 20 s after the late
+            // confirmation.
+            now = _start.add(const Duration(seconds: 30));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            expect(published, hasLength(3));
+          });
+
+          test('does not lower the date the next signal follows when its '
+              'write is confirmed late', () async {
+            await peerWrites();
+            final repo = repository();
+            final writing = Completer<void>();
+            final confirmWrite = Completer<void>();
+            relayAnswer = (publish) async {
+              if (published.length == 1) {
+                writing.complete();
+                await confirmWrite.future;
+              }
+              return PublishSuccess(event: publish.event);
+            };
+            final superseded = signal(repo);
+            await writing.future;
+            // The replacement is dated after a message 40 s ahead, well past
+            // the superseded signal's own date.
+            final at = _seconds(now) + 40;
+            await sendMessageAt(repo, at);
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            confirmWrite.complete();
+            expect(await superseded, DmTypingSendOutcome.sent);
+
+            now = _start.add(const Duration(seconds: 30));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+
+            final dates = [
+              for (final publish in published)
+                (await _openAsPeer(publish.event))['created_at'],
+            ];
+            expect(dates, [_seconds(_start), at + 1, at + 2]);
+          });
+
+          test('does not replace a newer inbox lookup when its own lookup '
+              'returns late', () async {
+            await peerWrites();
+            final staleLookup = firstLookupHeld = Completer<void>();
+            final repo = repository();
+            final superseded = signal(repo);
+            await firstLookupReached.future;
+            await sendMessageAt(repo, _seconds(now));
+            now = now.add(const Duration(seconds: 5));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+
+            // The superseded lookup, asked first, now finds no inbox.
+            peerInbox = null;
+            staleLookup.complete();
+            expect(
+              await superseded,
+              DmTypingSendOutcome.noQualifyingRelay,
+            );
+
+            now = _start.add(const Duration(seconds: 40));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          });
+        });
+
         for (final (stopped, stop) in <(String, void Function())>[
           ('sending typing is switched off', () => sendEnabled = false),
           ('typing stops being shared', () => sharesTyping = false),
@@ -1669,6 +1838,25 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
 
           final rumor = await _openAsPeer(published.last.event);
           expect(rumor['created_at'], first + 1);
+        });
+
+        test('a clock set back still caches the fresh inbox lookup', () async {
+          await peerWrites();
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 1);
+
+          // 80 s before the stored lookup, which is not so far back that the
+          // next signal would be dated too far ahead.
+          now = _start.subtract(const Duration(seconds: 80));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          now = now.add(const Duration(seconds: 30));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 2, reason: 'the stored lookup is in the future');
+
+          now = now.add(const Duration(seconds: 30));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 2, reason: 'the fresh lookup was kept');
         });
 
         test('drops a signal that could not be written within 30 s', () async {

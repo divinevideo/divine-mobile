@@ -2763,7 +2763,7 @@ void main() {
       );
 
       blocTest<ConversationBloc, ConversationState>(
-        'drops input that arrives while a signal is in flight',
+        'asks the repository again while an earlier request is still pending',
         setUp: () {
           final inFlight = Completer<DmTypingSendOutcome>();
           when(
@@ -2784,6 +2784,7 @@ void main() {
           bloc
             ..add(event)
             ..add(event);
+          await pumpEventQueue();
         },
         expect: () => const <ConversationState>[],
         verify: (_) {
@@ -2792,7 +2793,7 @@ void main() {
               peerPubkey: recipientPubkey,
               canContinue: any(named: 'canContinue'),
             ),
-          ).called(1);
+          ).called(3);
         },
       );
 
