@@ -1486,6 +1486,18 @@ class BlossomUploadService {
     var chunkIndex = 0;
     final uploadStopwatch = Stopwatch()..start();
 
+    // Every stored chunk, however it was confirmed, reports the new offset
+    // and then yields bandwidth between chunks when the host asks for
+    // backpressure (e.g. foreground video is streaming). No yield after the
+    // final chunk.
+    Future<void> advance(BlossomResumableUploadSession stored) async {
+      currentSession = stored;
+      onResumableSessionUpdated?.call(stored);
+      if (stored.nextOffset < fileSize) {
+        await _betweenChunks?.call();
+      }
+    }
+
     Log.info(
       '📤 Chunk upload starting: '
       '${(fileSize / 1024 / 1024).toStringAsFixed(2)} MB '
@@ -1579,7 +1591,7 @@ class BlossomUploadService {
               name: 'BlossomUploadService',
               category: LogCategory.video,
             );
-            currentSession = serverSession;
+            await advance(serverSession);
             continue;
           }
         }
@@ -1637,20 +1649,14 @@ class BlossomUploadService {
           category: LogCategory.video,
         );
 
-        currentSession = currentSession.copyWith(
-          nextOffset: _parseUploadOffset(response.headers) ?? endExclusive,
-          expiresAt:
-              _parseUploadExpiresAt(response.headers) ??
-              currentSession.expiresAt,
+        await advance(
+          currentSession.copyWith(
+            nextOffset: _parseUploadOffset(response.headers) ?? endExclusive,
+            expiresAt:
+                _parseUploadExpiresAt(response.headers) ??
+                currentSession.expiresAt,
+          ),
         );
-        onResumableSessionUpdated?.call(currentSession);
-
-        // Yield bandwidth between chunks when the host asks for backpressure
-        // (e.g. foreground video is streaming). No-op when no policy is set
-        // or when this was the final chunk.
-        if (currentSession.nextOffset < fileSize) {
-          await _betweenChunks?.call();
-        }
       }
 
       uploadStopwatch.stop();

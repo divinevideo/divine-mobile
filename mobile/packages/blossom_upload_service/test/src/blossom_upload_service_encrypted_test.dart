@@ -705,11 +705,16 @@ void main() {
               hash: hash,
               lostReplyRange: 'bytes 16-31/40',
             );
+            var yields = 0;
 
-            final result = await serviceFor(adapter).uploadEncryptedFile(
-              ciphertextFile: _ciphertextFile(bytes),
-              onUploadAttempt: () => attempts++,
-            );
+            final result =
+                await serviceFor(
+                  adapter,
+                  betweenChunks: () async => yields++,
+                ).uploadEncryptedFile(
+                  ciphertextFile: _ciphertextFile(bytes),
+                  onUploadAttempt: () => attempts++,
+                );
 
             expect(adapter.requests, [
               'init media.divine.video',
@@ -720,6 +725,8 @@ void main() {
               'chunk upload.divine.video bytes 32-39/40',
               'complete media.divine.video',
             ]);
+            // The recovered chunk counts like any stored one: after it too.
+            expect(yields, 2);
             expect(result.success, isTrue);
             expect(attempts, 1);
           },
