@@ -205,7 +205,8 @@ class DmTypingSender {
   /// is repeated for [dmTypingSendInterval] without reading the chat, the
   /// person's messages or their inbox again, until a message to the person
   /// clears it. It is not kept if a message to the person started going out
-  /// during the checks.
+  /// during the checks, and a check that passes forgets an older answer unless
+  /// a message to the person superseded that check.
   /// A refusing send policy, a failing signer or a failing publish is an
   /// outcome; an error reading the chat's eligibility or the person's stored
   /// messages propagates.
@@ -281,8 +282,12 @@ class DmTypingSender {
       final refusal = await initialEligibility.future;
       if (refusal != null) return remember(refusal);
       // An old refusal must not outlive a check that passed: a clock set back
-      // would revive it.
-      state.remembered = null;
+      // would revive it. Not by a check a message superseded: it is about to
+      // be dropped, and a newer attempt may have remembered its own refusal.
+      if (identical(state.attempt, attempt) &&
+          state.messageEpoch == epochBefore) {
+        state.remembered = null;
+      }
       bool isCurrent() =>
           eligible &&
           canContinue?.call() != false &&

@@ -2477,6 +2477,40 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(storedReads, readsBefore + 1, reason: 'checked at once');
         });
 
+        test('a late pass of a check a message superseded does not forget '
+            'the answer a newer check remembered', () async {
+          await peerWrites(tags: noMarker);
+          final held = storedReadHeld = Completer<void>();
+          final repo = repository();
+          final superseded = signal(repo);
+          await storedReadReached.future;
+
+          await sendMessageAt(repo, _seconds(now));
+          storedReadHeld = null;
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 2, reason: 'the first keystroke and this one');
+
+          // The first keystroke's read lands late, and finds a marker.
+          await DirectMessagesDao(db).insertMessage(
+            id: 'peer-message-with-marker',
+            conversationId: DmRepository.computeConversationId([
+              _owner,
+              _peer,
+            ]),
+            senderPubkey: _peer,
+            content: 'hi again',
+            createdAt: _seconds(_start) - 30,
+            giftWrapId: 'peer-wrap-with-marker',
+            tagsJson: jsonEncode(_markerTags),
+            ownerPubkey: _owner,
+          );
+          held.complete();
+          expect(await superseded, DmTypingSendOutcome.dropped);
+
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 2, reason: 'answered without reading');
+        });
+
         test('a clock set back restarts the remembered answer', () async {
           await peerWrites(tags: noMarker);
           final repo = repository();
