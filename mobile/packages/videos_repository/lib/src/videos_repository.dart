@@ -57,6 +57,8 @@ typedef _RecentApiCursorState = ({
   Map<String, _ApiIdDecision> decisionsById,
   Set<String> relayHiddenIds,
   List<VideoEvent> headVideos,
+  Set<String> deliveredIds,
+  Map<String, String> knownKeyById,
 });
 
 class _RecentRelayFallbackWindow {
@@ -1710,6 +1712,11 @@ class VideosRepository {
         // resurrect a row already refused by a newer read.
         final liveDecisionsById =
             liveApiState?.decisionsById ?? const <String, _ApiIdDecision>{};
+        final allKnownKeyById = <String, String>{
+          ...?priorApiCursorState?.knownKeyById,
+          ...?liveApiState?.knownKeyById,
+          ...page.seenKeyById,
+        };
         final staleRefusedApiIds = <String>{};
         final reconciledCandidates = <VideoEvent>[];
         for (final video in candidateVideos) {
@@ -1723,11 +1730,16 @@ class VideosRepository {
               reconciledCandidates.add(
                 !newerVideo.hasAddressableDTag && video.hasAddressableDTag
                     ? _applyModerationMetadataFrom(video, newerVideo)
-                    : newerVideo,
+                    : _applyKnownCoordinateFrom(
+                        newerVideo,
+                        allKnownKeyById[lowerId],
+                      ),
               );
             }
           } else {
-            reconciledCandidates.add(video);
+            reconciledCandidates.add(
+              _applyKnownCoordinateFrom(video, allKnownKeyById[lowerId]),
+            );
           }
         }
         final reconciledIds = <String>{
@@ -1747,24 +1759,30 @@ class VideosRepository {
               decision.video != null &&
               page.refusedApiKeys.contains(entry.key) &&
               !reconciledIds.contains(entry.key)) {
+            final recoveredVideo = _applyKnownCoordinateFrom(
+              decision.video!,
+              allKnownKeyById[entry.key],
+            );
             final pageWinner =
-                page.seenApiRevisions[decision.video!.feedDedupKey] ??
-                page.displacedApiAliases[entry.key];
+                page.seenApiRevisions[recoveredVideo.feedDedupKey];
             if (pageWinner != null &&
                 pageWinner.id != entry.key &&
                 _isNewerRevisionRecord(pageWinner, (
                   createdAt:
-                      _sourceRevisionTime(decision.video!) ??
+                      _sourceRevisionTime(recoveredVideo) ??
                       _unknownSourceOrderTime,
                   id: entry.key,
                   visible: true,
                 ))) {
               continue;
             }
-            reconciledCandidates.add(decision.video!);
+            reconciledCandidates.add(recoveredVideo);
             reconciledIds.add(entry.key);
             recoveredApiIds.add(entry.key);
           }
+        }
+        if (recoveredApiIds.isNotEmpty) {
+          reconciledCandidates.sort(_compareLatestPublicationDesc);
         }
         final allSeenVisibleApiIds = {
           ...page.visibleApiIds,
@@ -1841,6 +1859,10 @@ class VideosRepository {
             finalRefusedApiKeys
               ..remove(entry.key)
               ..remove(decision.video!.feedDedupKey);
+            final knownCoord = allKnownKeyById[entry.key];
+            if (knownCoord != null) {
+              finalRefusedApiKeys.remove(knownCoord);
+            }
           }
         }
         for (final entry in [
@@ -1953,7 +1975,12 @@ class VideosRepository {
             final winnerFromThisPage =
                 finalResultIds.contains(winner.id) ||
                 effectivePageHiddenRevisions[entry.value]?.id == winner.id;
-            if (!isFirstPage && winnerFromThisPage) {
+            final previouslyDelivered =
+                !allKnownDisplacedApiIds.contains(entry.key) &&
+                ((priorApiCursorState?.deliveredIds.contains(entry.key) ??
+                        false) ||
+                    (liveApiState?.deliveredIds.contains(entry.key) ?? false));
+            if (!isFirstPage && (winnerFromThisPage || previouslyDelivered)) {
               displacedApiIds.add(entry.key);
             }
           }
@@ -2084,6 +2111,8 @@ class VideosRepository {
               decisionsById: recordedApiDecisions,
               relayHiddenIds: allRelayHiddenIds,
               headVideos: isFirstPage ? resultVideos : null,
+              deliveredIds: finalResultIds,
+              knownKeyById: allKnownKeyById,
             );
             if (page.nextCursor != null) {
               nextApiCursor =
@@ -2558,15 +2587,41 @@ class VideosRepository {
           ),
       ];
       final representedRawKeys = <String>{};
+      final batchLearnedKeyById = <String, String>{};
       for (final row in [...pageRawRows, ...rejectedRows]) {
         if (row.id.isNotEmpty) {
           representedRawKeys.add(row.id);
           if (row.key.contains(':')) {
             seenKeyById[row.id] = row.key;
+            batchLearnedKeyById[row.id] = row.key;
           }
         }
         if (row.key.isNotEmpty) {
           representedRawKeys.add(row.key);
+        }
+      }
+      for (final video in transformed) {
+        final lowerId = video.id.toLowerCase();
+        if (video.feedDedupKey.contains(':')) {
+          seenKeyById[lowerId] = video.feedDedupKey;
+          batchLearnedKeyById[lowerId] = video.feedDedupKey;
+        }
+      }
+      for (final entry in batchLearnedKeyById.entries) {
+        final id = entry.key;
+        final coord = entry.value;
+        final bareRev = seenApiRevisions[id] ?? priorRevisions[id];
+        if (bareRev != null &&
+            bareRev.id == id &&
+            !bareRev.visible &&
+            priorRevisions[coord]?.id != id) {
+          final existing = seenApiRevisions[coord];
+          if (existing == null ||
+              (existing.id == bareRev.id && !bareRev.visible) ||
+              (existing.id != bareRev.id &&
+                  _isNewerRevisionRecord(bareRev, existing))) {
+            seenApiRevisions[coord] = bareRev;
+          }
         }
       }
       final batchRevisions = <String, _RelayRevisionRecord>{};
@@ -3221,6 +3276,17 @@ class VideosRepository {
     }
   }
 
+  VideoEvent _applyKnownCoordinateFrom(
+    VideoEvent video,
+    String? canonicalCoord,
+  ) {
+    if (video.hasAddressableDTag || canonicalCoord == null) return video;
+    final firstColon = canonicalCoord.indexOf(':');
+    final secondColon = canonicalCoord.indexOf(':', firstColon + 1);
+    final dTag = canonicalCoord.substring(secondColon + 1);
+    return video.copyWith(addressableDTag: dTag);
+  }
+
   _RecentApiCursorState _storeRecentApiWindow(
     String windowId, {
     required int generation,
@@ -3232,6 +3298,8 @@ class VideosRepository {
         const <String, _ApiIdDecision>{},
     Set<String> relayHiddenIds = const <String>{},
     List<VideoEvent>? headVideos,
+    Set<String> deliveredIds = const <String>{},
+    Map<String, String> knownKeyById = const <String, String>{},
   }) {
     final existing = _recentApiWindows.remove(windowId);
     if (_recentApiWindows.length >= _maxRecentRelayFallbackWindows) {
@@ -3251,6 +3319,10 @@ class VideosRepository {
     for (final entry in displacedByWinnerId.entries) {
       (mergedDisplaced[entry.key] ??= <String>{}).addAll(entry.value);
     }
+    final mergedKnownKeyById = <String, String>{
+      ...?existing?.knownKeyById,
+      ...knownKeyById,
+    };
     final mergedDecisions = <String, _ApiIdDecision>{
       ...?existing?.decisionsById,
     };
@@ -3258,6 +3330,18 @@ class VideosRepository {
       final current = mergedDecisions[entry.key];
       if (current == null || entry.value.seq >= current.seq) {
         mergedDecisions[entry.key] = entry.value;
+      }
+    }
+    for (final entry in mergedDecisions.entries.toList()) {
+      final video = entry.value.video;
+      if (video != null && !video.hasAddressableDTag) {
+        final knownCoord = mergedKnownKeyById[entry.key];
+        if (knownCoord != null) {
+          mergedDecisions[entry.key] = (
+            seq: entry.value.seq,
+            video: _applyKnownCoordinateFrom(video, knownCoord),
+          );
+        }
       }
     }
     final mergedRelayHiddenIds = <String>{
@@ -3291,6 +3375,11 @@ class VideosRepository {
       decisionsById: mergedDecisions,
       relayHiddenIds: mergedRelayHiddenIds,
       headVideos: existing?.headVideos ?? headVideos ?? const <VideoEvent>[],
+      deliveredIds: {
+        ...?existing?.deliveredIds,
+        ...deliveredIds,
+      },
+      knownKeyById: mergedKnownKeyById,
     );
     _recentApiWindows[windowId] = state;
     return state;
