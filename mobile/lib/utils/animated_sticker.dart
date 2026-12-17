@@ -240,7 +240,7 @@ Future<File> _download(String url) async {
   final cached = await _cache.getFileFromCache(url);
   if (cached != null && cached.file.existsSync()) return cached.file;
 
-  await _appInForeground();
+  await _waitForAppResume();
   final operation = _cache.cacheFileCancellable(url, key: url);
   final stall = RestartableTimer(_stallTimeout, operation.cancel);
   final progress = operation.progressBytes.listen((_) => stall.reset());
@@ -254,15 +254,16 @@ Future<File> _download(String url) async {
   }
 }
 
-/// Completes once the app is in the foreground, right away when it is.
+/// Completes when the cache has been allowed to resume downloads.
 ///
-/// In the background the cache turns every download away at once, so an export
-/// that carries on through a short app switch would use up its attempts.
-Future<void> _appInForeground() async {
+/// The app leaves the cache suspended until it regains focus, including
+/// while it is visible but inactive on the way back from the background.
+Future<void> _waitForAppResume() async {
   switch (WidgetsBinding.instance.lifecycleState) {
-    case null || AppLifecycleState.resumed || AppLifecycleState.inactive:
+    case null || AppLifecycleState.resumed:
       return;
-    case AppLifecycleState.hidden ||
+    case AppLifecycleState.inactive ||
+        AppLifecycleState.hidden ||
         AppLifecycleState.paused ||
         AppLifecycleState.detached:
       final resumed = Completer<void>();

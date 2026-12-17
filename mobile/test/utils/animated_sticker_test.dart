@@ -115,12 +115,16 @@ void main() {
         AppLifecycleState.paused,
       ]);
       addTearDown(() {
-        if (binding.lifecycleState == AppLifecycleState.paused) enter(back);
+        if (binding.lifecycleState == AppLifecycleState.paused) {
+          enter(back);
+        } else if (binding.lifecycleState == AppLifecycleState.inactive) {
+          enter([AppLifecycleState.resumed]);
+        }
       });
 
       fakeAsync((async) {
         final operation = stalled();
-        serve([operation]);
+        serve([operation, for (var i = 0; i < 5; i++) stalled()]);
         keepAnimatedSticker(animatedTestSticker).ignore();
 
         async.elapse(const Duration(minutes: 1));
@@ -128,12 +132,31 @@ void main() {
           () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
         );
 
-        enter(back);
+        enter(back.take(2).toList());
+        async.elapse(const Duration(seconds: 5));
+        verifyNever(
+          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+        );
+
+        // A new attempt while the app is visible but still unfocused must
+        // wait too. The app keeps the cache suspended until resumed.
+        keepAnimatedSticker(
+          animatedTestSticker.copyWith(
+            assetPath: 'assets/divine_stickers/fire.webp',
+          ),
+        ).ignore();
+        async.flushMicrotasks();
+        verifyNever(
+          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+        );
+
+        enter([AppLifecycleState.resumed]);
         async.flushMicrotasks();
         verify(
           () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
-        ).called(1);
+        ).called(2);
         expect(operation.isCancelled, isFalse);
+        async.elapse(const Duration(minutes: 2));
       });
     });
 
