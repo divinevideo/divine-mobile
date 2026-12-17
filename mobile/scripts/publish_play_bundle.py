@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +19,31 @@ from release_train.release_notes import bundle_from_env, notes_for
 
 # The release coordinator checks this declaration in the tagged build source.
 PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"
+
+
+def verify_flutter_libraries(path):
+    """Check the signed phone AAB before retaining it for immediate or later upload."""
+    # ELF class and e_machine. A directory can exist solely for a native plugin.
+    targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
+    try:
+        with zipfile.ZipFile(path) as bundle:
+            for abi, (elf_class, machine) in targets.items():
+                for library in ("libflutter.so", "libapp.so"):
+                    name = f"base/lib/{abi}/{library}"
+                    try:
+                        with bundle.open(name) as stream:
+                            header = stream.read(64)
+                    except KeyError:
+                        raise ProviderError(f"Missing Android library: {name}") from None
+                    if (
+                        len(header) < (52 if elf_class == 1 else 64)
+                        or header[:6] != b"\x7fELF" + bytes([elf_class, 1])
+                        or int.from_bytes(header[16:18], "little") != 3  # ET_DYN
+                        or int.from_bytes(header[18:20], "little") != machine
+                    ):
+                        raise ProviderError(f"Invalid Android library for {abi}: {name}")
+    except zipfile.BadZipFile:
+        raise ProviderError("Unreadable Android app bundle") from None
 
 
 def publish_bundle(env=os.environ, *, ledger=None, play=None):
@@ -36,6 +62,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     if len(artifacts) != 1:
         raise ProviderError("Expected exactly one signed AAB")
     path = artifacts[0]
+    verify_flutter_libraries(path)
     number = int(identity["SHOREBIRD_BUILD_NUMBER"])
     ledger = ledger or GhLedgerStore(
         env.get(

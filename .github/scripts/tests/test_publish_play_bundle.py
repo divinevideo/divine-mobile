@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -12,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "mobile" / "scripts
 
 import publish_play_bundle
 from release_train.providers import ConsoleReviewRequired, DeferredReview, Play, ProviderError
-from release_train_fakes import TRANSLATED_SEARCH_NOTES, MemoryLedgerStore
+from release_train_fakes import TRANSLATED_SEARCH_NOTES, MemoryLedgerStore, write_android_bundle
 
 SOURCE = 'a' * 40
 
@@ -51,7 +52,8 @@ class PublishBundleTest(unittest.TestCase):
             'SHOREBIRD_RELEASE_VERSION=1.0.1+123\nRELEASE_SOURCE_SHA=' + SOURCE + '\n')
         artifacts = Path('build/app/outputs/bundle/release')
         artifacts.mkdir(parents=True)
-        (artifacts / 'app.aab').write_bytes(b'original signed artifact')
+        self.aab = artifacts / 'app.aab'
+        write_android_bundle(self.aab)
         self.ledger = MemoryLedgerStore()
         self.play = RecordingPlay()
         self.env = {'CM_BUILD_ID': 'synthetic-build', 'RELEASE_NOTES_BUNDLE': json.dumps(android_bundle())}
@@ -72,6 +74,43 @@ class PublishBundleTest(unittest.TestCase):
         ])
         self.play = Play("synthetic", request=request)
         return request
+
+    def test_missing_engine_or_app_blocks_publication_before_retention(self):
+        for abi in ("armeabi-v7a", "arm64-v8a", "x86_64"):
+            for library in ("libflutter.so", "libapp.so"):
+                name = f"base/lib/{abi}/{library}"
+                with self.subTest(name=name):
+                    write_android_bundle(self.aab, omit=name)
+                    with self.assertRaisesRegex(ProviderError, name):
+                        self.publish()
+                    self.assertFalse(self.ledger.creates)
+                    self.assertFalse(self.play.calls)
+
+    def test_mislabeled_or_empty_library_cannot_satisfy_an_abi(self):
+        with zipfile.ZipFile(self.aab) as bundle:
+            arm32 = "base/lib/armeabi-v7a/libflutter.so"
+            arm64 = "base/lib/arm64-v8a/libflutter.so"
+            x86_64 = "base/lib/x86_64/libflutter.so"
+            cases = (
+                (arm64, b""),
+                (arm64, bundle.read(arm32)),
+                (arm32, bundle.read(arm64)),
+                (arm64, bundle.read(x86_64)),
+            )
+        for name, data in cases:
+            with self.subTest(name=name, header=data[:20]):
+                write_android_bundle(self.aab, replace={name: data})
+                with self.assertRaisesRegex(ProviderError, name):
+                    self.publish()
+                self.assertFalse(self.ledger.creates)
+                self.assertFalse(self.play.calls)
+
+    def test_corrupt_bundle_stops_before_retention(self):
+        self.aab.write_bytes(b"invalid archive")
+        with self.assertRaisesRegex(ProviderError, "Unreadable Android app bundle"):
+            self.publish()
+        self.assertFalse(self.ledger.creates)
+        self.assertFalse(self.play.calls)
 
     def test_manual_upload_commits_without_sending_for_review(self):
         request = self.play_requiring_console_submission()

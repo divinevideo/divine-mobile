@@ -14,7 +14,7 @@ and a wrong upload — do not recur.
 | `minSdk` | **28 (Android 9.0)** | The lowest `c2pa_flutter` (ProofMode/C2PA) allows; its own `minSdk` is 28. It is **not** a Google requirement, and Google does not ask us to raise it. Our own telemetry (Nov 2026) puts only ~0.5% of active users on Android 9 and under 2% on Android 9–10, but we keep the floor as low as the C2PA dependency allows. |
 | ABIs | **`armeabi-v7a` (32-bit) + `arm64-v8a` (64-bit) + `x86_64`** | 64-bit is a Google requirement; 32-bit is ours, to keep low-end/budget devices. `flutter build appbundle` ships all three by default — we do not restrict them. |
 | `targetSdk` / `compileSdk` | **36 (Android 16)** via Flutter's default | Google requires app updates to target a recent API (API 36 since 31 Aug 2026). Raising `targetSdk` is a behavioral/compliance change and **drops no devices**. We track `flutter.targetSdkVersion`; do not pin a lower value. |
-| Delivery | AAB, Play splits per device | Each device downloads only its ABI/density slice. |
+| Delivery | AAB with `bundle.abi.enableSplit = false` | The base APK carries the Flutter engine, app code and native plugins for all three ABIs. This increases download size but lets Flutter start without a separate ABI APK. Play can still split language and density resources. |
 
 The two axes are independent: **supporting new Android (raise `targetSdk`) never
 drops old devices; keeping old devices (keep `minSdk` + all ABIs) never blocks
@@ -40,10 +40,13 @@ The third lives in the Python suite because that job runs on every pull
 request, while the `Guards` job skips a change that touches only
 `codemagic.yaml`.
 
-Neither check can **inspect the built AAB** — they protect the repo, not the
-upload. The upload is covered by the runbook below.
+The configuration suite also checks that ABI splitting stays disabled.
+`mobile/scripts/publish_play_bundle.py` inspects the signed AAB before retaining
+it for scheduled release or uploading it directly. It requires both Flutter
+libraries for each ABI and checks that their ELF headers match the target
+architecture and word size.
 
-## Play upload runbook (the part the checks can't see)
+## Play upload runbook
 
 The repo builds **two different Android artifacts**, and mixing them up is how
 the Nov 2026 1.0.29 release lost ~16,000 devices:
@@ -76,6 +79,23 @@ unzip -l app-release.aab | grep -E 'base/lib/[^/]+/lib(flutter|app)\.so'
 Expect `libflutter.so` and `libapp.so` under each of `armeabi-v7a/`,
 `arm64-v8a/` and `x86_64/`. A missing pair is the regression; a directory that
 holds only other libraries does not count.
+
+### Check what a phone downloads
+
+With a test phone connected, use bundletool to inspect the generated base APK
+and measure compressed download size before rollout. Run in a fresh directory.
+
+```sh
+bundletool get-device-spec --output=device.json
+bundletool build-apks --bundle=app-release.aab --output=phone.apks --device-spec=device.json
+bundletool get-size total --apks=phone.apks --device-spec=device.json
+unzip -p phone.apks splits/base-master.apk > base.apk
+unzip -Z1 base.apk | grep -E '^lib/[^/]+/lib(flutter|app)\.so$'
+```
+
+Expect all six libraries in the base APK itself. Compare the size against the
+previous release using the same device spec. Direct download APKs remain
+per-ABI.
 
 ### When Play warns
 

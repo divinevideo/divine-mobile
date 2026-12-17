@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="incomplete_install">Divine의 일부 파일이 없어요. 앱을 처음 받은 곳에서 업데이트해 주세요. 데이터를 유지하려면 앱을 삭제하지 마세요.</string>
-    <string name="open_download_address">%1$s 열기</string>
-</resources>

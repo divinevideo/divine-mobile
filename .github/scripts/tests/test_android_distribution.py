@@ -37,7 +37,7 @@ class OriginalDownloadsTest(unittest.TestCase):
             "SHOREBIRD_RELEASE_VERSION=1.0.1+123\nRELEASE_SOURCE_SHA=" + SOURCE + "\n")
         aab = Path("build/app/outputs/bundle/release")
         aab.mkdir(parents=True)
-        (aab / "app.aab").write_bytes(b"original aab")
+        release_train_fakes.write_android_bundle(aab / "app.aab")
         self.apk_root = Path("build/app/outputs/apk/release")
         self.apk_root.mkdir(parents=True)
         for name in APK_NAMES:

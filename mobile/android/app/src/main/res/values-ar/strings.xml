@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="incomplete_install">جزء من تطبيق Divine مفقود. يُرجى تحديث التطبيق من مصدر تنزيله الأصلي وعدم إلغاء تثبيته حفاظًا على بياناتك.</string>
-    <string name="open_download_address">فتح %1$s</string>
-</resources>

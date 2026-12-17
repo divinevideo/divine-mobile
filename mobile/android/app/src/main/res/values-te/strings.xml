@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="incomplete_install">Divineలో కొంత భాగం లేదు. మీరు యాప్‌ను డౌన్‌లోడ్ చేసిన చోటే అప్‌డేట్ చేయండి. మీ డేటా పోకుండా ఉండాలంటే యాప్‌ను అన్‌ఇన్‌స్టాల్ చేయకండి.</string>
-    <string name="open_download_address">%1$s తెరవండి</string>
-</resources>

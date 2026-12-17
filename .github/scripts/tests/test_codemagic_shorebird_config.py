@@ -1283,6 +1283,12 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         for command in self._shorebird_patch_commands():
             self.assertNotIn("--extra-gen-snapshot-options", command)
 
+    def test_play_keeps_native_libraries_in_the_base_apk(self) -> None:
+        self.assertRegex(
+            APP_GRADLE_PATH.read_text(),
+            r"(?m)^\s*bundle\.abi\.enableSplit\s*=\s*false\s*$",
+        )
+
     def test_android_shorebird_builds_target_every_abi(self) -> None:
         # Flutter's Gradle plugin keeps abiFilters at armeabi-v7a, arm64-v8a
         # and x86_64 whatever --target-platform says; the flag only drops

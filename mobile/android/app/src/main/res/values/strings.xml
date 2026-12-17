@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="incomplete_install">Part of Divine is missing. Update the app from the same place you got it. To keep your data, don’t uninstall it.</string>
-    <string name="open_download_address">Open %1$s</string>
-    <string name="download_address" translatable="false">divine.video/download</string>
-</resources>

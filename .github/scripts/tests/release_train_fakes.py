@@ -1,11 +1,25 @@
 import copy
 import sys
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "mobile" / "scripts"))
 
 from release_train.ledger import LedgerError
+
+
+def write_android_bundle(path, *, omit=None, replace=None):
+    """A minimal Play bundle with synthetic ELF headers for the three phone targets."""
+    with zipfile.ZipFile(path, "w") as bundle:
+        for abi, width, machine in (
+            ("armeabi-v7a", 1, 40), ("arm64-v8a", 2, 183), ("x86_64", 2, 62),
+        ):
+            header = b"\x7fELF" + bytes([width, 1, 1]) + bytes(9) + bytes([3, 0, machine, 0])
+            for library in ("libflutter.so", "libapp.so"):
+                name = f"base/lib/{abi}/{library}"
+                if name != omit:
+                    bundle.writestr(name, (replace or {}).get(name, header + bytes(44)))
 
 
 class MemoryLedgerStore:

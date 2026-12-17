@@ -97,8 +97,6 @@
     <application
         android:label="Divine"
         android:name="${applicationName}"
-        android:appComponentFactory="co.openvine.app.DivineComponentFactory"
-        tools:replace="android:appComponentFactory"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/NormalTheme"
         android:localeConfig="@xml/locales_config"
