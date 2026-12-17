@@ -30,8 +30,7 @@ final minorAccountReviewSupportEmailComposerProvider =
       return composer.compose;
     });
 
-/// Repository for the current account's parental consent / minor-account
-/// review restriction state.
+/// Repository for the current account's minor-account review restriction state.
 final minorAccountReviewRepositoryProvider =
     Provider<MinorAccountReviewRepository>((ref) {
       return MinorAccountReviewRepository(

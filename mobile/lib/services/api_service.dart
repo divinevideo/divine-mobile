@@ -10,10 +10,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// Exception thrown by API service
 /// REFACTORED: Removed ChangeNotifier - now uses pure state management via Riverpod
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode, this.responseBody});
+  const ApiException(this.message, {this.statusCode});
   final String message;
   final int? statusCode;
-  final String? responseBody;
 
   @override
   String toString() => 'ApiException: $message (${statusCode ?? 'no status'})';
@@ -62,7 +61,7 @@ class ApiService {
       );
       final response = await _request(
         () async =>
-            _client.get(uri, headers: await _getHeaders(url: uri.toString())),
+            _client.get(uri, headers: await _getHeaders(uri.toString())),
       );
 
       if (response.statusCode == 200) {
@@ -72,7 +71,6 @@ class ApiService {
       throw ApiException(
         'Failed to get minor-account review status',
         statusCode: response.statusCode,
-        responseBody: response.body,
       );
     } on TimeoutException {
       throw const ApiException('Request timeout for moderation status');
@@ -86,7 +84,7 @@ class ApiService {
       request().timeout(_requestTimeout);
 
   /// Get standard headers for API requests
-  Future<Map<String, String>> _getHeaders({String? url}) async {
+  Future<Map<String, String>> _getHeaders(String url) async {
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -94,7 +92,7 @@ class ApiService {
     };
 
     // Add NIP-98 authentication if available
-    if (_authService?.canCreateTokens == true && url != null) {
+    if (_authService?.canCreateTokens == true) {
       final authToken = await _authService!.createAuthToken(
         url: url,
         method: HttpMethod.get,
