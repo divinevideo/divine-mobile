@@ -1350,6 +1350,47 @@ void main() {
 
       group('group message', () {
         blocTest<ConversationBloc, ConversationState>(
+          'dates a group message with the time it carries',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: [recipientPubkey, recipientPubkey2],
+                content: 'after the videos',
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer(
+              (_) async => [
+                for (final pubkey in [recipientPubkey, recipientPubkey2])
+                  NIP17SendResult.success(
+                    rumorEventId: sentEventId,
+                    messageEventId: sentEventId,
+                    recipientPubkey: pubkey,
+                  ),
+              ],
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey, recipientPubkey2],
+              content: 'after the videos',
+              createdAt: 1700000002,
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: [recipientPubkey, recipientPubkey2],
+                content: 'after the videos',
+                createdAt: 1700000002,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
           'emits [sending with optimistic message, sent] '
           'when at least one sendGroupMessage succeeds',
           setUp: () {

@@ -597,6 +597,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           recipientPubkeys: event.recipientPubkeys,
           content: event.content,
           additionalTags: event.additionalTags,
+          createdAt: event.createdAt,
         );
         if (!results.any((r) => r.success)) {
           if (results.isNotEmpty && results.every((r) => r.blocked)) {

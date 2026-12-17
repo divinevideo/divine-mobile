@@ -11553,6 +11553,10 @@ class DmRepository {
   /// Returns failure results, publishing nothing, when every recipient is the
   /// sender. One result is returned for each supplied recipient.
   ///
+  /// [createdAt] dates the message, in Unix seconds; it is now when null, as
+  /// in [sendMessage]: a text sent after attachments keeps its place below
+  /// them on every device.
+  ///
   /// When an [OutgoingDmsDao] is injected, each per-recipient send
   /// goes through the durable queue with the same atomicity contract
   /// as [sendMessage]: enqueue a `pending`/`pending` row keyed by a
@@ -11585,6 +11589,7 @@ class DmRepository {
     String? replyToId,
     List<List<String>> additionalTags = const [],
     bool backgroundDelivery = false,
+    int? createdAt,
   }) async {
     final generation = _resetGeneration;
     _assertInitialized();
@@ -11705,7 +11710,8 @@ class DmRepository {
     // The batch token still separates two whole invocations of identical text
     // in the same second (#6046) — it is one shared tag, so it does not
     // re-fork the id within a batch.
-    final batchCreatedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final batchCreatedAt =
+        createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final groupRumor = messageService.buildGroupRumor(
       recipientPubkeys: recipientPubkeys,
       content: content,
