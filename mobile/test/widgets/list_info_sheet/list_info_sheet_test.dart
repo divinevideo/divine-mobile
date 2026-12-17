@@ -492,9 +492,7 @@ void main() {
     );
 
     group('renders', () {
-      testWidgets('the create form, public', (
-        tester,
-      ) async {
+      testWidgets('the create form, public by default', (tester) async {
         await openSheet(tester);
 
         expect(find.text(l10n.listCreateNewList), findsOneWidget);
@@ -1431,8 +1429,6 @@ void main() {
       });
     });
 
-    // TODO(#10501): Replace with the picker's own tests if video-list
-    // collaborators are offered again.
     group('collaborators', () {
       /// The arguments of the one update the sheet sent.
       void verifyUpdate({
