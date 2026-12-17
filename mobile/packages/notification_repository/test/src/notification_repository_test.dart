@@ -9659,7 +9659,25 @@ void main() {
           ),
         );
 
-        expect(page.items, hasLength(3));
+        final byId = {for (final item in page.items) item.id: item};
+        expect(
+          byId['cached_34236:$userPubkey:listed-vine'],
+          isA<VideoNotification>()
+              .having(
+                (n) => n.videoEventId,
+                'videoEventId',
+                equals('34236:$userPubkey:listed-vine'),
+              )
+              .having((n) => n.videoTitle, 'videoTitle', isNull),
+        );
+        expect(
+          byId['cached_$secondId'],
+          isA<VideoNotification>().having(
+            (n) => n.videoTitle,
+            'videoTitle',
+            equals('Second'),
+          ),
+        );
         final requested = verify(
           () => funnelcakeApiClient.getVideosByIds(captureAny()),
         ).captured;
