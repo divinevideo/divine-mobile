@@ -1298,17 +1298,18 @@ void main() {
         expect(find.byType(DivineCircularProgressIndicator), findsNothing);
       });
 
-      // Check Again can return a case that now needs action. The appeal must
-      // keep its in-flight open across that refresh, or a second tap starts a
-      // second one.
+      // Check Again can return a case where there was none, which adds the
+      // response-clock card above the appeal. The appeal must keep its
+      // in-flight open as it moves down, or a second tap starts a second one.
       testWidgets(
-        'a teen appeal stays opening when a refresh changes the case',
+        'a teen appeal stays opening when a refresh moves it down',
         (tester) async {
           final opening = Completer<bool>();
           var openCalls = 0;
           await _pumpAppeal(
             tester,
             ageBand: SuspectedAgeBand.age13To15,
+            caseArrivesOnRefresh: true,
             stateAfterRefresh:
                 MinorReviewCaseState.restrictedPendingUserResponse,
             openSupportMessages: () {
@@ -1695,6 +1696,8 @@ Future<void> _pumpRestrictedReview(
 /// renders no primary action. [noCase] pumps a restriction with no case, in
 /// which [ageBand], [state] and [allowedResolution] are ignored. Every fetch
 /// after the first returns [stateAfterRefresh] when it is given.
+/// [caseArrivesOnRefresh] makes only the first fetch a restriction with no
+/// case.
 Future<void> _pumpAppeal(
   WidgetTester tester, {
   required SuspectedAgeBand ageBand,
@@ -1702,6 +1705,7 @@ Future<void> _pumpAppeal(
   MinorReviewCaseState? stateAfterRefresh,
   MinorReviewResolutionType? allowedResolution,
   bool noCase = false,
+  bool caseArrivesOnRefresh = false,
   MockGoRouter? goRouter,
   OpenSupportMessages? openSupportMessages,
   ComposeSupportEmail? composeEmail,
@@ -1726,10 +1730,11 @@ Future<void> _pumpAppeal(
       overrides: [
         ..._diagnosticOverrides(),
         currentMinorAccountReviewStatusProvider.overrideWith((ref) async {
-          final caseState = fetches++ == 0 ? state : stateAfterRefresh ?? state;
+          final isFirstFetch = fetches++ == 0;
+          final caseState = isFirstFetch ? state : stateAfterRefresh ?? state;
           return MinorAccountReviewStatus(
             restrictionStatus: AccountRestrictionStatus.restrictedMinorReview,
-            currentCase: noCase
+            currentCase: noCase || (caseArrivesOnRefresh && isFirstFetch)
                 ? null
                 : _reviewCase(
                     ageBand: ageBand,
