@@ -68,6 +68,7 @@ void main() {
     late Set<String> unreadableInboxes;
     late Set<String> refusingRecipients;
     late Set<String> unapprovedRecipients;
+    late Future<void> Function(Event event)? beforePublish;
     late DmRepository repository;
 
     List<Event> wrapsTo(String pubkey) => [
@@ -100,6 +101,7 @@ void main() {
       unreadableInboxes = {};
       refusingRecipients = {};
       unapprovedRecipients = {};
+      beforePublish = null;
 
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
       when(() => nostrClient.configuredRelayCount).thenReturn(1);
@@ -157,6 +159,7 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
+        await beforePublish?.call(event);
         final targets =
             invocation.namedArguments[#targetRelays] as List<String>? ??
             const [_poolRelay];
@@ -198,6 +201,7 @@ void main() {
         ),
         directMessagesDao: DirectMessagesDao(db),
         conversationsDao: ConversationsDao(db),
+        removedConversationsDao: RemovedConversationsDao(db),
         userPubkey: owner,
         signer: signer,
       );
@@ -264,6 +268,7 @@ void main() {
         recipientPubkeys: members,
         fileUrl: _fileUrl,
         fileMetadata: _fileMetadata,
+        createdAt: 1700000000,
         onRumorCreated: (rumor) => retained = rumor,
         onDelivered: delivered.add,
       );
@@ -275,17 +280,20 @@ void main() {
 
       refusingRecipients = {};
       published.clear();
+      final reported = <Event>[];
       final retry = await repository.sendGroupFileMessage(
         recipientPubkeys: members,
         fileUrl: _fileUrl,
         fileMetadata: _fileMetadata,
         rumor: retained,
+        onRumorCreated: reported.add,
         deliveredPubkeys: delivered,
         onDelivered: delivered.add,
       );
 
       expect(retry.success, isTrue);
       expect(retry.rumorEventId, equals(retained!.id));
+      expect(reported.single, same(retained));
       expect(wrapsTo(members[0]), isEmpty);
       expect(wrapsTo(members[1]), isEmpty);
       final lastRumor = await openAs(
@@ -295,6 +303,80 @@ void main() {
       expect(lastRumor?.id, equals(retained!.id));
       expect(wrapsTo(owner), hasLength(1));
       expect((await storedMessages()).single.id, equals(retained!.id));
+    });
+
+    group('after the user left the group', () {
+      Future<RemovedConversation?> tombstone() => RemovedConversationsDao(
+        db,
+      ).tombstoneFor(conversationId: conversationId, ownerPubkey: owner);
+
+      Future<void> leaveAt(int removedAt) => RemovedConversationsDao(db).record(
+        conversationId: conversationId,
+        ownerPubkey: owner,
+        removedAt: removedAt,
+      );
+
+      test('brings back a group left before the send was asked for', () async {
+        await leaveAt(1699999000);
+
+        final result = await repository.sendGroupFileMessage(
+          recipientPubkeys: members,
+          fileUrl: _fileUrl,
+          fileMetadata: _fileMetadata,
+          createdAt: 1700000000,
+        );
+
+        expect(result.success, isTrue);
+        expect((await tombstone())?.rejoinedAt, equals(1700000000));
+        expect(await storedMessages(), hasLength(1));
+      });
+
+      test('sends nothing when the group was left after the send was asked '
+          'for, while the video uploaded', () async {
+        await leaveAt(1700000100);
+
+        final result = await repository.sendGroupFileMessage(
+          recipientPubkeys: members,
+          fileUrl: _fileUrl,
+          fileMetadata: _fileMetadata,
+          createdAt: 1700000000,
+        );
+
+        expect(result.success, isFalse);
+        expect(published, isEmpty);
+        expect((await tombstone())?.rejoinedAt, isNull);
+        expect(await storedMessages(), isEmpty);
+      });
+
+      test('does not store a file whose last copies went out after the '
+          'Leave', () async {
+        beforePublish = (event) async {
+          final toOwner = event.tags.any(
+            (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == owner,
+          );
+          if (toOwner) await leaveAt(1700000100);
+        };
+
+        final result = await repository.sendGroupFileMessage(
+          recipientPubkeys: members,
+          fileUrl: _fileUrl,
+          fileMetadata: _fileMetadata,
+          createdAt: 1700000000,
+        );
+
+        expect(result.success, isTrue);
+        for (final member in members) {
+          expect(wrapsTo(member), hasLength(1));
+        }
+        expect((await tombstone())?.rejoinedAt, isNull);
+        expect(await storedMessages(), isEmpty);
+        expect(
+          await ConversationsDao(
+            db,
+          ).getConversation(conversationId, ownerPubkey: owner),
+          isNull,
+        );
+      });
     });
 
     test('does not send to a member whose inbox cannot be read', () async {

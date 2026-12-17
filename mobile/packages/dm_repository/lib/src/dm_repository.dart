@@ -13748,10 +13748,16 @@ class DmRepository {
   /// A retained rumor must match this account, the members and the file.
   ///
   /// Returns a success carrying the rumor's id once every member has the
-  /// message and it is stored. Its `recipientPubkey` is the first member, in
-  /// the order the rumor tags them. Returns a blocked result when a protected
-  /// minor's group holds a member they may not message, and a failure
-  /// otherwise.
+  /// message and it is stored; if the session ends after the own copy is
+  /// published, or the group is left while the last copies go out, the
+  /// success comes back without the local row. Its `recipientPubkey` is the
+  /// first member, in the order the rumor tags them. Returns a blocked
+  /// result, sending nothing, when the send policy refuses any member, as
+  /// [sendGroupMessage] does, and a failure otherwise.
+  ///
+  /// A Leave made after the send was asked for, at the rumor's `created_at`,
+  /// cancels it rather than being undone by it; a group left before then is
+  /// brought back, as a text written in it is (#10150).
   ///
   /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if fewer than two members are given, a member is
@@ -13802,9 +13808,10 @@ class DmRepository {
     const accountChanged = NIP17SendResult.failure(
       'The account changed before the group file message was sent',
     );
+    const leftGroup = NIP17SendResult.failure('group send cancelled by Leave');
 
-    // The group all-or-nothing gate of [sendGroupMessage] (#176): a protected
-    // minor may only send to a group whose every member is approved.
+    // All or nothing, as [sendGroupMessage] (#176): if the send policy refuses
+    // any member, nobody gets the file.
     for (final pubkey in members) {
       final permitted = await service.canSendTo(pubkey);
       if (ended()) return accountChanged;
@@ -13851,6 +13858,8 @@ class DmRepository {
         );
       }
       groupRumor = rumor;
+      onRumorCreated?.call(groupRumor);
+      if (ended()) return accountChanged;
     } else {
       groupRumor = service.buildGroupRumor(
         recipientPubkeys: members,
@@ -13867,7 +13876,19 @@ class DmRepository {
     }
 
     // Writing in a group the user left brings it back, as a text does
-    // (#10150).
+    // (#10150). The rejoin of a local send counts whatever its stamp, and
+    // this runs after the upload, so a Leave made since the send was asked
+    // for is checked first: it wins.
+    final tombstone = await _removedConversationsDao?.tombstoneFor(
+      conversationId: conversationId,
+      ownerPubkey: owner,
+    );
+    if (ended()) return accountChanged;
+    if (tombstone != null &&
+        tombstone.rejoinedAt == null &&
+        tombstone.removedAt > groupRumor.createdAt) {
+      return leftGroup;
+    }
     await _removedConversationsDao?.markRejoined(
       conversationId: conversationId,
       ownerPubkey: owner,
@@ -13904,9 +13925,7 @@ class DmRepository {
     final wrapIds = <String>[];
     for (final pubkey in pending) {
       if (ended()) return accountChanged;
-      if (await _isLeftConversation(conversationId)) {
-        return const NIP17SendResult.failure('group send cancelled by Leave');
-      }
+      if (await _isLeftConversation(conversationId)) return leftGroup;
       // Without a readable inbox a pool `OK` is not delivery, and with no
       // queue row nothing would send it again (#9883).
       if (inboxes[pubkey]?.state == DmInboxResolution.unreadable) continue;
@@ -13951,6 +13970,15 @@ class DmRepository {
     }
     if (ended()) return accountChanged;
     if (delivered.length < members.length) {
+      final missing = [
+        for (final pubkey in members)
+          if (!delivered.contains(pubkey)) pubkeyForLogs(pubkey),
+      ];
+      Log.warning(
+        'Group file message ${groupRumor.id} still missing for '
+        '${missing.join(', ')}; kept for a retry',
+        category: LogCategory.system,
+      );
       return NIP17SendResult.failure(
         'Group file message reached ${delivered.length} of '
         '${members.length} members',
@@ -13985,6 +14013,18 @@ class DmRepository {
     try {
       await _conversationsDao.runInTransaction(() async {
         requireCurrentSession();
+        // A Leave during the last copies' publish found nothing to remove.
+        // Storing now would bring the group back while the Leave stands and
+        // keep its members' replies out, so the Leave wins, as it does for
+        // a group text (#10150). Every member has the file all the same.
+        if (await _isLeftConversation(conversationId)) {
+          Log.info(
+            'Group file message ${groupRumor.id} went out after the user '
+            'left conversation $conversationId; not stored.',
+            category: LogCategory.system,
+          );
+          return;
+        }
         await _directMessagesDao.insertMessage(
           id: groupRumor.id,
           conversationId: conversationId,
