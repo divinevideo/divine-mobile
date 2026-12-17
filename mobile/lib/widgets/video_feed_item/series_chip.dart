@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_series/video_series_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
@@ -70,7 +70,7 @@ class SeriesChip extends ConsumerWidget {
     }
     final repository = ref.watch(curatedListRepositoryProvider);
     final viewer = ref.watch(
-      authServiceProvider.select((auth) => auth.currentPublicKeyHex),
+      nostrSessionProvider.select((session) => session.signedInPubkey),
     );
     final isOwnVideo = viewer == video.pubkey;
     CuratedList? currentOwnedSeries() {
