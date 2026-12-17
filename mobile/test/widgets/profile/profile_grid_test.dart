@@ -2339,6 +2339,10 @@ void main() {
         await showPeopleLists(tester);
 
         expect(scrollController.offset, before);
+
+        // A real switch from here does bring the header down.
+        await showVideoLists(tester);
+        expect(scrollController.offset, lessThan(before));
       },
     );
 
