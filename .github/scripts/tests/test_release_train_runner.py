@@ -297,6 +297,78 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
+    def test_acknowledging_invalid_deferred_bundle_allows_new_android_build(self):
+        import hashlib
+
+        missing = "base/lib/armeabi-v7a/libapp.so"
+        data = release_train_fakes.android_bundle_bytes(omit=missing)
+        record = {
+            "number": 10, "version": "1.0.31", "sha": "a" * 40,
+            "digest": hashlib.sha256(data).hexdigest(),
+            "build_id": "123", "artifact_name": "app.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        candidate = "b" * 40
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android/10.json": record,
+            "uploads/android/10.json": record | {"status": "deferred"},
+        })
+        runtime.cm = Mock(return_value={"data": {
+            "commit": {"hash": record["sha"]},
+            "artifacts": [{"name": record["artifact_name"], "url": "private"}],
+        }})
+        runtime.download = lambda url, path: path.write_bytes(data)
+        runtime.prepare_action = lambda action, snapshot: action.update(
+            release_notes=record["release_notes"],
+        )
+        runtime.refresh_store_authorization = Mock()
+        runtime.play = Mock()
+        runtime.audit_observations = Mock(return_value=[])
+        runtime.snapshot = Mock(return_value={
+            "now": 2000000000, "candidate": candidate, "ci_passed": True,
+            "changes": {"android": True}, "cm": [],
+            "android": {"internal": [], "production": [], "lifecycle_complete": True},
+        })
+        runtime.store = Store()
+        runtime.store.save({})
+        runtime.store.load = lambda: copy.deepcopy(runtime.store.saves[-1])
+        env = {
+            "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/release_train.yml@refs/heads/main",
+            "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate,
+            "RELEASE_TRAIN_ANDROID": "build",
+        }
+        output = io.StringIO()
+        with (
+            patch.object(runner, "Runtime", return_value=runtime),
+            patch.object(runner.subprocess, "check_output", return_value=candidate),
+            patch.object(runner, "reconcile"),
+            patch.object(runner, "publish_release_drafts", return_value=[]),
+            patch.object(runner, "screen_store_review", return_value={}),
+            redirect_stdout(output),
+        ):
+            self.assertEqual(runner.main(env), 1)
+            self.assertIn(missing, output.getvalue())
+            held = runtime.store.load()
+            self.assertEqual(held.get("holds", {}).get("android"), "android-upload:10")
+            self.assertNotIn("resolved_android_uploads", held)
+            runtime.execute = Mock(return_value={})
+            self.assertEqual(runner.main(env), 1)
+            runtime.execute.assert_not_called()
+            self.assertEqual(runner.main(env | {
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "RELEASE_ACKNOWLEDGE": "android-upload:10",
+            }), 0)
+
+        self.assertEqual(runtime.execute.call_count, 1)
+        next_action = runtime.execute.call_args.args[0]
+        self.assertEqual((next_action["kind"], next_action["sha"]), ("build", candidate))
+        self.assertNotIn("deferred_android", runtime.store.load())
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+
     def test_deferred_digest_is_checked_before_upload(self):
         from release_train.runner import Runtime
 

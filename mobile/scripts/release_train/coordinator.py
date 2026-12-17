@@ -522,9 +522,10 @@ def plan_tick(snapshot, state, levels):
                     [b["number"] for b in observed_builds] + state.get("resolved_android_uploads", []),
                     default=0,
                 )
+                invalid_uploads = state.get("invalid_android_uploads", [])
                 retry_upload = max(
                     (b for b in snapshot.get("distribution", {}).get("play_upload_candidates", [])
-                     if b["number"] > highest_uploaded),
+                     if b["number"] > highest_uploaded and b["number"] not in invalid_uploads),
                     key=lambda b: b["number"],
                     default=None,
                 )

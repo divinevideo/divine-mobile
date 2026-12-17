@@ -46,7 +46,15 @@ checks that each supported ABI has both `libflutter.so` and `libapp.so` in
 word size, byte order and shared object type. This check precedes the scheduled
 build's artifact records, even when Play upload is deferred. On a retry, the
 release train verifies the original digest and repeats the library check before
-contacting Play, including for bundles retained before this guard was added.
+refreshing upload authorization, including for bundles retained before this guard
+was added.
+
+If a digest-matching bundle fails the library check, the train marks that build
+ineligible for retry and holds Play uploads. Check the named library in the
+retained bundle, then dispatch the Store release train with `acknowledge` set
+to `android-upload:<build number>` and `dry_run` off to clear the hold. The
+train can then proceed with an eligible build. Keep the original signed artifact
+and its build number for diagnosis.
 
 ## Play upload runbook
 

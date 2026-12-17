@@ -807,6 +807,7 @@ class VisibilityAndBuildFailureStreakTest(unittest.TestCase):
         self.assertEqual(uploads(state | {"holds": {"android": "android-upload:949"}}), [])
         self.assertEqual(uploads(state | {"deferred_android": older}), [950])
         self.assertEqual(uploads(state | {"resolved_android_uploads": [951]}), [])
+        self.assertEqual(uploads(state | {"invalid_android_uploads": [951]}), [950])
         s["android"]["releases"] = [{"track": "production", "builds": [{"number": 952}]}]
         self.assertEqual(uploads(state), [])
         s["android"]["releases"] = []

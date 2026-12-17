@@ -36,6 +36,10 @@ class BeforeStoreMutationError(ProviderError):
     """Preparation failed before any submission or publication write was attempted."""
 
 
+class InvalidAndroidBundleError(BeforeStoreMutationError):
+    """A bundle failed its Flutter library check."""
+
+
 class DeferredReview(ProviderError):
     pass
 
@@ -291,18 +295,18 @@ def verify_flutter_libraries(path):
                         with bundle.open(name) as stream:
                             header = stream.read(64)
                     except KeyError:
-                        raise BeforeStoreMutationError(f"Missing Android library: {name}") from None
+                        raise InvalidAndroidBundleError(f"Missing Android library: {name}") from None
                     except (RuntimeError, EOFError, zlib.error):
-                        raise BeforeStoreMutationError(f"Unreadable Android library: {name}") from None
+                        raise InvalidAndroidBundleError(f"Unreadable Android library: {name}") from None
                     if (
                         len(header) < (52 if elf_class == 1 else 64)
                         or header[:6] != b"\x7fELF" + bytes([elf_class, 1])
                         or int.from_bytes(header[16:18], "little") != 3  # ET_DYN
                         or int.from_bytes(header[18:20], "little") != machine
                     ):
-                        raise BeforeStoreMutationError(f"Invalid Android library for {abi}: {name}")
+                        raise InvalidAndroidBundleError(f"Invalid Android library for {abi}: {name}")
     except zipfile.BadZipFile:
-        raise BeforeStoreMutationError("Unreadable Android app bundle") from None
+        raise InvalidAndroidBundleError("Unreadable Android app bundle") from None
 
 
 def verify_bundle(path, digest):
