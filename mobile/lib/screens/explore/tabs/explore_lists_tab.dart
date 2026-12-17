@@ -4,6 +4,11 @@
 
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart'
+    show
+        FloatingHeaderSnapConfiguration,
+        RenderSliverFloatingPersistentHeader,
+        ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -254,6 +259,17 @@ class _KindStackState extends State<_KindStack>
       // The curve a tab page slides with.
       _page.animateTo(target, curve: Curves.ease);
     }
+
+    // The destination may have been scrolled while a segment had keyboard
+    // focus. Once the header has moved there, reveal it without moving the cards.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final header = _headerKey.currentContext
+          ?.findAncestorRenderObjectOfType<
+            RenderSliverFloatingPersistentHeader
+          >();
+      header?.maybeStartSnapAnimation(ScrollDirection.forward);
+    });
   }
 
   @override
@@ -409,40 +425,87 @@ class _SlidingCards extends StatelessWidget {
 ///
 /// The switch scrolls away with the cards and comes back whole as soon as
 /// the viewer scrolls up, wherever they are.
-class _GalleryScrollView extends StatelessWidget {
+class _GalleryScrollView extends StatefulWidget {
   const _GalleryScrollView({required this.sliverBuilder});
 
   final Widget Function(BuildContext context, int columns) sliverBuilder;
 
+  @override
+  State<_GalleryScrollView> createState() => _GalleryScrollViewState();
+}
+
+class _GalleryScrollViewState extends State<_GalleryScrollView>
+    with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final position = _PagePosition.of(context);
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        SliverFloatingHeader(
-          animationStyle: MediaQuery.disableAnimationsOf(context)
-              ? AnimationStyle.noAnimation
-              : null,
-          child: _GalleryGround(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                _galleryMargin,
-                _galleryMargin,
-                _galleryMargin - _createButtonOverhang,
-                _switchGap,
+        SliverPersistentHeader(
+          floating: true,
+          delegate: _FloatingGalleryHeader(
+            vsync: this,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : CollapsingToggle.transitionDuration,
+            child: _GalleryGround(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  _galleryMargin,
+                  _galleryMargin,
+                  _galleryMargin - _createButtonOverhang,
+                  _switchGap,
+                ),
+                child:
+                    position.header ??
+                    const SizedBox(height: CollapsingToggle.height),
               ),
-              child:
-                  position.header ??
-                  const SizedBox(height: CollapsingToggle.height),
             ),
           ),
         ),
         const _GalleryRecoveryNotice(),
-        sliverBuilder(context, position.columns),
+        widget.sliverBuilder(context, position.columns),
       ],
     );
   }
+}
+
+class _FloatingGalleryHeader extends SliverPersistentHeaderDelegate {
+  const _FloatingGalleryHeader({
+    required this.vsync,
+    required this.duration,
+    required this.child,
+  });
+
+  @override
+  final TickerProvider vsync;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  double get minExtent => _galleryMargin + CollapsingToggle.height + _switchGap;
+
+  @override
+  double get maxExtent => minExtent;
+
+  @override
+  FloatingHeaderSnapConfiguration get snapConfiguration =>
+      FloatingHeaderSnapConfiguration(
+        curve: Curves.easeInOut,
+        duration: duration,
+      );
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => child;
+
+  @override
+  bool shouldRebuild(_FloatingGalleryHeader oldDelegate) =>
+      child != oldDelegate.child || duration != oldDelegate.duration;
 }
 
 class _GalleryRecoveryNotice extends ConsumerWidget {

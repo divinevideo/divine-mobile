@@ -8,6 +8,7 @@ import 'dart:ui' show Tristate;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1287,6 +1288,58 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
+
+      testWidgets(
+        'keeps the focused switch visible when returning to a scrolled gallery',
+        (
+          tester,
+        ) async {
+          await pumpLongLists(tester);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final focused = FocusManager.instance.primaryFocus;
+
+          await tester.sendEventToBinding(
+            PointerScrollEvent(
+              position: tester.getCenter(find.byType(CustomScrollView)),
+              scrollDelta: const Offset(0, 900),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(kindSwitch.hitTestable(), findsNothing);
+          expect(FocusManager.instance.primaryFocus, same(focused));
+          final peopleOffset = tester
+              .state<ScrollableState>(find.byType(Scrollable))
+              .position
+              .pixels;
+          expect(peopleOffset, greaterThan(0));
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(find.text('Video 0').hitTestable(), findsOneWidget);
+          expect(kindSwitch.hitTestable(), findsOneWidget);
+
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+          await tester.pump();
+          final peopleSegment = FocusManager.instance.primaryFocus;
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(find.text('Video 0'), findsNothing);
+          expect(kindSwitch.hitTestable(), findsOneWidget);
+          expect(FocusManager.instance.primaryFocus, same(peopleSegment));
+          expect(
+            tester
+                .state<ScrollableState>(find.byType(Scrollable))
+                .position
+                .pixels,
+            peopleOffset,
+          );
+        },
+      );
 
       testWidgets(
         'down takes the switch away, a little up brings it all back',
