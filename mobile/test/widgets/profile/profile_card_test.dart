@@ -985,6 +985,36 @@ void main() {
         );
       });
 
+      testWidgets('an unblock while the card is open says so on the card', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist(isBlocked: true);
+        stubProfile();
+        when(() => blocklist.unblockUser(any())).thenAnswer((_) async => true);
+        await openCard(tester);
+
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.profileMoreButton),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(_l10n.profileUnblockDisplayName('Valentina')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_l10n.profileUnblockButton));
+        await tester.pumpAndSettle();
+
+        // On the sheet, not on the page it covers.
+        expect(
+          find.ancestor(
+            of: find.text(_l10n.profileUnblockedUser('Valentina')),
+            matching: find.byType(BottomSheet),
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('an unblock finished after the card closed still says so', (
         tester,
       ) async {
