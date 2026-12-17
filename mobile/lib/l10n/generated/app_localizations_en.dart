@@ -17620,9 +17620,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'New video list';
-
-  @override
   String get peopleListsPublicNotice =>
       'This list is public. Anyone can see its name, description, and people.';
 

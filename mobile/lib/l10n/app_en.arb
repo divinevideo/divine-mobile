@@ -4544,7 +4544,7 @@
   "listCreateNewList": "Create New List",
   "listTypeSheetTitle": "New list",
   "@listTypeSheetTitle": {
-    "description": "Title of the sheet that asks which kind of list to create from the profile Lists tab."
+    "description": "Title of the sheet that asks which kind of list to create, from the profile Lists tab or the Explore Lists tab."
   },
   "listTypeVideoList": "Video list",
   "@listTypeVideoList": {
@@ -15246,7 +15246,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "New video list",
   "peopleListsPublicNotice": "This list is public. Anyone can see its name, description, and people.",
   "peopleListsPeopleLabel": "People",
   "peopleListsPeopleNone": "No people added",

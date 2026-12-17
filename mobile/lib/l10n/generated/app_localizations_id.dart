@@ -17406,9 +17406,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Daftar video baru';
-
-  @override
   String get peopleListsPublicNotice =>
       'Daftar ini bersifat publik. Siapa pun bisa melihat nama, deskripsi, dan orang di dalamnya.';
 

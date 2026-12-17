@@ -6629,7 +6629,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Nueva lista de videos",
   "peopleListsPublicNotice": "Esta lista es pública. Cualquiera puede ver su nombre, descripción y las personas que incluye.",
   "peopleListsPeopleLabel": "Personas",
   "peopleListsPeopleNone": "No agregaste personas",

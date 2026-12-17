@@ -17535,9 +17535,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'نئی ویڈیو فہرست';
-
-  @override
   String get peopleListsPublicNotice =>
       'یہ فہرست عوامی ہے۔ کوئی بھی اس کا نام، تفصیل اور اس میں شامل لوگوں کو دیکھ سکتا ہے۔';
 

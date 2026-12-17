@@ -17870,9 +17870,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Listă nouă de videoclipuri';
-
-  @override
   String get peopleListsPublicNotice =>
       'Această listă este publică. Oricine poate vedea numele, descrierea și persoanele din ea.';
 

@@ -1,16 +1,16 @@
 // ABOUTME: State for the Explore Lists discovery gallery: two independent
-// ABOUTME: columns (video lists and people lists), each with its own status.
+// ABOUTME: sources (video lists and people lists), each with its own status.
 
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
-/// Load status of one discovery column.
+/// Load status of one discovery source.
 enum ListsDiscoveryColumnStatus { initial, loading, success, failure }
 
 /// State of the discovery gallery.
 ///
-/// The columns are independent by design: video lists arrive as a stream
+/// The sources are independent by design: video lists arrive as a stream
 /// that fills in step by step while people lists come from a one-shot query,
 /// and either can fail or stay empty without affecting the other.
 class ListsDiscoveryState extends Equatable {
@@ -45,13 +45,6 @@ class ListsDiscoveryState extends Equatable {
 
   /// Saved video-list recovery must succeed before video discovery can run.
   final bool videoInitializationFailed;
-
-  /// Whether both columns finished without anything to show.
-  bool get isEmpty =>
-      videoStatus == ListsDiscoveryColumnStatus.success &&
-      peopleStatus == ListsDiscoveryColumnStatus.success &&
-      videoLists.isEmpty &&
-      peopleLists.isEmpty;
 
   ListsDiscoveryState copyWith({
     ListsDiscoveryColumnStatus? videoStatus,
