@@ -43,12 +43,14 @@ void main() {
   group(CreateListAction, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
     late MockGoRouter goRouter;
+    var pushes = 0;
 
     setUp(() {
       goRouter = MockGoRouter();
+      pushes = 0;
       when(
         () => goRouter.push<void>(any(), extra: any(named: 'extra')),
-      ).thenAnswer((_) async {});
+      ).thenAnswer((_) async => pushes++);
     });
 
     Widget buildSubject({
@@ -158,9 +160,10 @@ void main() {
           final created = <(ListsGalleryKind, bool)>[];
           await tester.pumpWidget(
             buildSubject(
+              // Neither form is open yet: no sheet, and no page pushed.
               onCreate: (kind) => created.add((
                 kind,
-                find.byType(ListInfoForm).evaluate().isEmpty,
+                find.byType(ListInfoForm).evaluate().isEmpty && pushes == 0,
               )),
             ),
           );
