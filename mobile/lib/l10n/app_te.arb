@@ -9370,7 +9370,8 @@
   "@accountStatusRetry": {
     "description": "Button that refetches the account status."
   },
-  "updateGentleBanner": "కొత్త అప్‌డేట్ వచ్చింది. చూడండి →",
+  "updateGentleTitle": "కొత్త వెర్షన్",
+  "updateGentleBody": "{version} వచ్చింది",
   "updateModerateTitle": "మీరు చివరిసారి చూసిన తర్వాత ఒక అప్‌డేట్ వచ్చింది",
   "updateUrgentTitle": "మీకు ముఖ్యమైన పరిష్కారాలు అందడం లేదు",
   "updateNotNow": "ఇప్పుడు వద్దు",
@@ -9500,7 +9501,6 @@
     }
   },
   "peopleListsViewAllMembers": "అన్నీ చూడండి",
-  "listNewVideoList": "కొత్త వీడియో జాబితా",
   "peopleListsPublicNotice": "ఈ జాబితా పబ్లిక్. దీని పేరు, వివరణ మరియు ఇందులోని వ్యక్తులను ఎవరైనా చూడవచ్చు.",
   "peopleListsPeopleLabel": "వ్యక్తులు",
   "peopleListsPeopleNone": "ఇంకా ఎవరినీ జోడించలేదు",

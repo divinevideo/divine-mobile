@@ -17451,7 +17451,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'May bagong update. Tingnan ito →';
+  String get updateGentleTitle => 'Bagong update';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Narito na ang $version';
+  }
 
   @override
   String get updateModerateTitle => 'May update mula noong huli mong tingnan';
@@ -17676,9 +17681,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Bagong listahan ng video';
 
   @override
   String get peopleListsPublicNotice =>

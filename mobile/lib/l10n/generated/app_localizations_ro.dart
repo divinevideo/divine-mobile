@@ -17633,7 +17633,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'A apărut o actualizare nouă. Descoper-o →';
+  String get updateGentleTitle => 'Actualizare nouă';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'A apărut $version';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17863,9 +17868,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Listă nouă de videoclipuri';
 
   @override
   String get peopleListsPublicNotice =>

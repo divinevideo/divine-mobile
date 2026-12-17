@@ -6459,7 +6459,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / år",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "Slutför borttagningen av din tidigare reaktion innan du lägger till en ny.",
-  "updateGentleBanner": "En ny uppdatering har kommit. Kolla in den →",
+  "updateGentleTitle": "En ny uppdatering",
+  "updateGentleBody": "Version {version} är här",
   "updateModerateTitle": "Det finns en uppdatering sedan du kollade senast",
   "updateUrgentTitle": "Du saknar viktiga korrigeringar",
   "updateNotNow": "Inte nu",
@@ -6628,7 +6629,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Ny videolista",
   "peopleListsPublicNotice": "Den här listan är offentlig. Alla kan se dess namn, beskrivning och personerna i den.",
   "peopleListsPeopleLabel": "Personer",
   "peopleListsPeopleNone": "Inga personer tillagda",

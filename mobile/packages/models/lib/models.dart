@@ -35,6 +35,7 @@ export 'src/hashtag_search_result.dart';
 export 'src/home_feed_response.dart';
 export 'src/live_engagement_counts.dart';
 export 'src/monetization_link.dart';
+export 'src/moved_bundled_sounds.dart';
 export 'src/native_proof_data.dart';
 export 'src/nip17_send_result.dart';
 export 'src/nip71_video_kinds.dart';

@@ -5496,7 +5496,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / taon",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "Tapusin munang alisin ang dati mong reaksyon bago magdagdag ng bago.",
-  "updateGentleBanner": "May bagong update. Tingnan ito →",
+  "updateGentleTitle": "Bagong update",
+  "updateGentleBody": "Narito na ang {version}",
   "updateModerateTitle": "May update mula noong huli mong tingnan",
   "updateUrgentTitle": "May mahahalagang pag-aayos na wala ka pa",
   "updateNotNow": "Hindi ngayon",
@@ -5665,7 +5666,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Bagong listahan ng video",
   "peopleListsPublicNotice": "Pampubliko ang listahang ito. Makikita ng kahit sino ang pangalan, paglalarawan, at mga tao rito.",
   "peopleListsPeopleLabel": "Mga tao",
   "peopleListsPeopleNone": "Wala pang idinagdag na tao",

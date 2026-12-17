@@ -17220,7 +17220,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'Vừa có bản cập nhật mới. Xem ngay →';
+  String get updateGentleTitle => 'Bản cập nhật mới';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Vừa có phiên bản $version';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17446,9 +17451,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Danh sách video mới';
 
   @override
   String get peopleListsPublicNotice =>

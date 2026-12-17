@@ -6459,7 +6459,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / Jahr",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "Entferne zuerst deine vorherige Reaktion, bevor du eine neue hinzufügst.",
-  "updateGentleBanner": "Ein frisches Update ist da. Schau es dir an →",
+  "updateGentleTitle": "Frisches Update",
+  "updateGentleBody": "Version {version} ist da",
   "updateModerateTitle": "Seit deinem letzten Besuch gibt es ein Update",
   "updateUrgentTitle": "Dir fehlen wichtige Fehlerbehebungen",
   "updateNotNow": "Nicht jetzt",
@@ -6628,7 +6629,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Neue Videoliste",
   "peopleListsPublicNotice": "Diese Liste ist öffentlich. Alle können ihren Namen, ihre Beschreibung und die Personen darin sehen.",
   "peopleListsPeopleLabel": "Personen",
   "peopleListsPeopleNone": "Keine Personen hinzugefügt",

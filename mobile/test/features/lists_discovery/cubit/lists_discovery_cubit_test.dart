@@ -361,7 +361,6 @@ void main() {
               expect(_ids(cubit.state.videoLists), ['old']);
             } else {
               expect(cubit.state.videoLists, isEmpty);
-              expect(cubit.state.isEmpty, isTrue);
             }
           },
         );

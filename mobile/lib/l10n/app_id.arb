@@ -6459,7 +6459,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / tahun",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "Selesaikan penghapusan reaksi sebelumnya sebelum menambahkan reaksi lain.",
-  "updateGentleBanner": "Pembaruan baru saja hadir. Lihat sekarang →",
+  "updateGentleTitle": "Pembaruan baru",
+  "updateGentleBody": "Versi {version} baru saja hadir",
   "updateModerateTitle": "Ada pembaruan sejak terakhir kali kamu memeriksa",
   "updateUrgentTitle": "Kamu melewatkan perbaikan penting",
   "updateNotNow": "Nanti saja",
@@ -6628,7 +6629,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Daftar video baru",
   "peopleListsPublicNotice": "Daftar ini bersifat publik. Siapa pun bisa melihat nama, deskripsi, dan orang di dalamnya.",
   "peopleListsPeopleLabel": "Orang",
   "peopleListsPeopleNone": "Belum ada orang yang ditambahkan",

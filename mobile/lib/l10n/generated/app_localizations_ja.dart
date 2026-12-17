@@ -16511,7 +16511,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => '新しいアップデートが公開されました。チェックする →';
+  String get updateGentleTitle => '新しいアップデート';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'バージョン $version が公開されました';
+  }
 
   @override
   String get updateModerateTitle => '前回の確認後にアップデートが公開されました';
@@ -16720,9 +16725,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => '新しい動画リスト';
 
   @override
   String get peopleListsPublicNotice =>

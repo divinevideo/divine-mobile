@@ -6459,7 +6459,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / سنويًا",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "أكمل إزالة تفاعلك السابق قبل إضافة تفاعل آخر.",
-  "updateGentleBanner": "تحديث جديد متاح للاطّلاع ←",
+  "updateGentleTitle": "تحديث جديد",
+  "updateGentleBody": "الإصدار {version} متاح الآن",
   "updateModerateTitle": "صدر تحديث منذ آخر مرة تحققت فيها",
   "updateUrgentTitle": "تفوتك إصلاحات مهمة",
   "updateNotNow": "ليس الآن",
@@ -6628,7 +6629,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "قائمة فيديوهات جديدة",
   "peopleListsPublicNotice": "هذه القائمة عامة. يمكن لأي شخص رؤية اسمها ووصفها والأشخاص فيها.",
   "peopleListsPeopleLabel": "الأشخاص",
   "peopleListsPeopleNone": "لم تتم إضافة أي أشخاص",

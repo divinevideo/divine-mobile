@@ -13,10 +13,9 @@ import 'package:db_client/db_client.dart';
 /// opens the real [AppDatabase] and forces `beforeOpen` (which runs
 /// `runStartupCleanup` → `DELETE FROM event …`) via a trivial query. That
 /// cleanup is the exact operation that trips on the field corruption. On a
-/// healthy database the added cost is one extra `beforeOpen` pass (the same
-/// idempotent missing-table checks + expiry cleanup the real open runs) plus
-/// this probe's isolate open — bounded work, deliberately not the whole-DB
-/// `PRAGMA quick_check` scan a pre-scan gate would add.
+/// healthy database this does the same schema checks and expiry cleanup as a
+/// normal open. Call [openDatabaseWithStartupProbe] to keep the connection
+/// that passed those checks.
 ///
 /// On a v36 upgrade, the old event/metrics caches are retired before cleanup.
 /// Their payload pages are not read by this gate; only the active database is
@@ -38,19 +37,30 @@ Future<bool> encryptedDatabaseOpensCleanly({
   required String rawKeyHex,
   String? databasePath,
 }) async {
-  final db = AppDatabase(
-    openEncryptedConnection(rawKeyHex: rawKeyHex, databasePath: databasePath),
+  final db = await openDatabaseWithStartupProbe(
+    AppDatabase(
+      openEncryptedConnection(rawKeyHex: rawKeyHex, databasePath: databasePath),
+    ),
   );
+  if (db == null) return false;
+  await _closeQuietly(db);
+  return true;
+}
+
+/// Forces the full Drift open, including migration and startup cleanup.
+///
+/// Returns the open [database] for the caller to use and eventually close.
+/// On failure, closes it, then returns null for SQLITE_CORRUPT or
+/// SQLITE_NOTADB (the key cannot decrypt the file) and rethrows any other
+/// error.
+Future<AppDatabase?> openDatabaseWithStartupProbe(AppDatabase database) async {
   try {
-    // Forces the lazy open → migration.beforeOpen → runStartupCleanup, which is
-    // where field corruption throws. A healthy open returns the literal row.
-    await db.customSelect('SELECT 1;').get();
-    return true;
+    await database.customSelect('SELECT 1;').get();
+    return database;
   } on Object catch (error) {
-    if (indicatesDatabaseCorruption(error)) return false;
+    await _closeQuietly(database);
+    if (indicatesDatabaseCorruption(error)) return null;
     rethrow;
-  } finally {
-    await _closeQuietly(db);
   }
 }
 

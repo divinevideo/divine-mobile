@@ -15,12 +15,11 @@ import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/create_list_action.dart';
 import 'package:openvine/widgets/curated_list_initialization_failure.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
-import 'package:openvine/widgets/list_info_sheet/list_info_sheet.dart';
 import 'package:openvine/widgets/profile/profile_list_entries.dart';
 
 /// The profile viewer's own video and people lists in one gallery.
@@ -37,8 +36,6 @@ class ProfileListsGrid extends StatelessWidget {
   }
 }
 
-enum _NewListType { video, people }
-
 class _CreateListHeader extends ConsumerWidget {
   const _CreateListHeader();
 
@@ -47,71 +44,25 @@ class _CreateListHeader extends ConsumerWidget {
     // Watched so the read-only notice follows the service after a reload.
     ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
-    final videoReadOnly = service?.recoveryNeedsRepair ?? false;
-    final peopleAvailable = context.select(
-      (PeopleListsBloc bloc) => bloc.state.activeOwnerPubkey != null,
-    );
-    final types = [
-      if (!videoReadOnly) _NewListType.video,
-      if (peopleAvailable) _NewListType.people,
-    ];
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (videoReadOnly) const CuratedListRecoveryReadOnlyNotice(),
-          DivineButton(
-            label: context.l10n.listCreateNewList,
-            leadingIcon: DivineIconName.plus,
-            type: DivineButtonType.secondary,
-            expanded: true,
-            onPressed: types.isEmpty
-                ? null
-                : () => runDetached(
-                    _createList(context, types),
-                    'open list creation',
-                    logName: 'ProfileListsGrid',
-                    category: LogCategory.ui,
-                  ),
+          if (service?.recoveryNeedsRepair ?? false)
+            const CuratedListRecoveryReadOnlyNotice(),
+          CreateListAction(
+            builder: (context, onCreate) => DivineButton(
+              label: context.l10n.listCreateNewList,
+              leadingIcon: DivineIconName.plus,
+              type: DivineButtonType.secondary,
+              expanded: true,
+              onPressed: onCreate,
+            ),
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _createList(
-    BuildContext context,
-    List<_NewListType> types,
-  ) async {
-    final type = types.length == 1 ? types.single : await _pickType(context);
-    if (type == null || !context.mounted) return;
-    switch (type) {
-      case _NewListType.video:
-        await showListInfoSheet(context);
-      case _NewListType.people:
-        await const CreatePeopleListRouteData().push<void>(context);
-    }
-  }
-
-  Future<_NewListType?> _pickType(BuildContext context) async {
-    final l10n = context.l10n;
-    final picked = await context.showVideoPausingSelectionMenu(
-      title: Text(l10n.listTypeSheetTitle),
-      options: [
-        VineBottomSheetSelectionOptionData(
-          label: l10n.listTypeVideoList,
-          value: _NewListType.video.name,
-          leadingIcon: DivineIconName.play,
-        ),
-        VineBottomSheetSelectionOptionData(
-          label: l10n.listTypePeopleList,
-          value: _NewListType.people.name,
-          leadingIcon: DivineIconName.users,
-        ),
-      ],
-    );
-    return _NewListType.values.asNameMap()[picked];
   }
 }
 

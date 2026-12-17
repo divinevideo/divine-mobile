@@ -6576,7 +6576,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / година",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "Завършете премахването на предишната си реакция, преди да добавите друга.",
-  "updateGentleBanner": "Излезе нова актуализация. Виж я →",
+  "updateGentleTitle": "Нова версия",
+  "updateGentleBody": "Излезе {version}",
   "updateModerateTitle": "Има актуализация от последната ти проверка",
   "updateUrgentTitle": "Пропускаш важни поправки",
   "updateNotNow": "Не сега",
@@ -6745,7 +6746,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Нов списък с видеа",
   "peopleListsPublicNotice": "Този списък е публичен. Всеки може да види името, описанието и хората в него.",
   "peopleListsPeopleLabel": "Хора",
   "peopleListsPeopleNone": "Няма добавени хора",

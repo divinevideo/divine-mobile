@@ -17681,7 +17681,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get accountStatusRetry => 'మళ్లీ ప్రయత్నించండి';
 
   @override
-  String get updateGentleBanner => 'కొత్త అప్‌డేట్ వచ్చింది. చూడండి →';
+  String get updateGentleTitle => 'కొత్త వెర్షన్';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version వచ్చింది';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17906,9 +17911,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'కొత్త వీడియో జాబితా';
 
   @override
   String get peopleListsPublicNotice =>

@@ -6459,7 +6459,8 @@
   "supporterTierAnnualLabel": "{title} — {price} / an",
   "supporterTierLabel": "{title} — {price}",
   "dmReactionAddBlockedByRemoval": "Finalizează eliminarea reacției anterioare înainte de a adăuga alta.",
-  "updateGentleBanner": "A apărut o actualizare nouă. Descoper-o →",
+  "updateGentleTitle": "Actualizare nouă",
+  "updateGentleBody": "A apărut {version}",
   "updateModerateTitle": "Există o actualizare de la ultima verificare",
   "updateUrgentTitle": "Îți lipsesc remedieri importante",
   "updateNotNow": "Nu acum",
@@ -6628,7 +6629,6 @@
     }
   },
   "listStatsSeparator": " ∙ ",
-  "listNewVideoList": "Listă nouă de videoclipuri",
   "peopleListsPublicNotice": "Această listă este publică. Oricine poate vedea numele, descrierea și persoanele din ea.",
   "peopleListsPeopleLabel": "Persoane",
   "peopleListsPeopleNone": "Nicio persoană adăugată",

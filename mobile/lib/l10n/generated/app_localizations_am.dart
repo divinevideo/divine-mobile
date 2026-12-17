@@ -16911,7 +16911,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'አዲስ ዝማኔ ወጥቷል። ይመልከቱት →';
+  String get updateGentleTitle => 'አዲስ ዝማኔ';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'ስሪት $version ወጥቷል';
+  }
 
   @override
   String get updateModerateTitle => 'ካለፈው ጊዜ ጀምሮ አዲስ ዝማኔ አለ';
@@ -17125,9 +17130,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'አዲስ የቪዲዮ ዝርዝር';
 
   @override
   String get peopleListsPublicNotice =>

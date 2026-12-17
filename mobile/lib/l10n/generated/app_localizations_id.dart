@@ -17175,8 +17175,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'Pembaruan baru saja hadir. Lihat sekarang →';
+  String get updateGentleTitle => 'Pembaruan baru';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Versi $version baru saja hadir';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17400,9 +17404,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Daftar video baru';
 
   @override
   String get peopleListsPublicNotice =>

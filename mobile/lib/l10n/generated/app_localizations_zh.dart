@@ -16306,7 +16306,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => '新版本刚刚上线。去看看 →';
+  String get updateGentleTitle => '全新更新';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version 版本刚刚上线';
+  }
 
   @override
   String get updateModerateTitle => '自上次检查后已有新版本';
@@ -16516,9 +16521,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => '新建视频列表';
 
   @override
   String get peopleListsPublicNotice => '此列表是公开的。任何人都可以看到它的名称、描述和其中的用户。';

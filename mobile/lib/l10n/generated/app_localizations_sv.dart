@@ -17326,8 +17326,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'En ny uppdatering har kommit. Kolla in den →';
+  String get updateGentleTitle => 'En ny uppdatering';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Version $version är här';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17551,9 +17555,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Ny videolista';
 
   @override
   String get peopleListsPublicNotice =>

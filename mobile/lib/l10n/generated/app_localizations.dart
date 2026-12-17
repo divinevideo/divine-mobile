@@ -9923,7 +9923,7 @@ abstract class AppLocalizations {
   /// **'Create New List'**
   String get listCreateNewList;
 
-  /// Title of the sheet that asks which kind of list to create from the profile Lists tab.
+  /// Title of the sheet that asks which kind of list to create, from the profile Lists tab or the Explore Lists tab.
   ///
   /// In en, this message translates to:
   /// **'New list'**
@@ -28993,11 +28993,17 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get accountStatusRetry;
 
-  /// No description provided for @updateGentleBanner.
+  /// Title of the floating card shown when a new app version is available. Keep it short: it shares one line with a sticker and the Update button.
   ///
   /// In en, this message translates to:
-  /// **'A fresh update just dropped. Check it out →'**
-  String get updateGentleBanner;
+  /// **'A fresh update'**
+  String get updateGentleTitle;
+
+  /// Line under updateGentleTitle naming the version that is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} just dropped'**
+  String updateGentleBody(String version);
 
   /// No description provided for @updateModerateTitle.
   ///
@@ -29352,12 +29358,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **' ∙ '**
   String get listStatsSeparator;
-
-  /// No description provided for @listNewVideoList.
-  ///
-  /// In en, this message translates to:
-  /// **'New video list'**
-  String get listNewVideoList;
 
   /// No description provided for @peopleListsPublicNotice.
   ///

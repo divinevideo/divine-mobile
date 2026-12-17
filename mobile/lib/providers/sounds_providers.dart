@@ -285,10 +285,11 @@ class SoundsOfKind extends _$SoundsOfKind with _LoadsMoreSounds {
 
 /// Narrows a page of For you to the sounds it shows: not Divine's own
 /// sounds, which the picker lists beside it from [divineSounds], tied to the
-/// ones the app ships, and would otherwise show twice.
+/// ones the app ships, and would otherwise show twice; nor the library's
+/// copies of the sounds it lists from the manifest without shipping them.
 List<AudioEvent> _withoutDivineSounds(List<AudioEvent> sounds) => [
   for (final sound in sounds)
-    if (!sound.isDivine) sound,
+    if (!sound.isDivine && !sound.isPublishedCopyOfShippedSound) sound,
 ];
 
 /// Walks the pages of a list that follows a cursor, each holding only sounds

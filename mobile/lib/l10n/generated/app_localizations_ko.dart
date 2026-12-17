@@ -16529,7 +16529,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => '새 업데이트가 나왔어요. 확인해 보세요 →';
+  String get updateGentleTitle => '새 업데이트';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version 버전이 나왔어요';
+  }
 
   @override
   String get updateModerateTitle => '마지막 확인 이후 업데이트가 나왔어요';
@@ -16737,9 +16742,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => '새 동영상 목록';
 
   @override
   String get peopleListsPublicNotice =>
