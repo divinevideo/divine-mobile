@@ -212,12 +212,17 @@ def production_build(platform, data):
         if not live:
             raise ReleaseNotesError("No numbered production App Store release found")
         version = max(live, key=lambda v: parse_version(v["version"]))
-        matches = [
-            b
-            for b in data.get("builds", [])
-            if b.get("id") == version.get("build_id")
-            and b.get("version") == version["version"]
-        ]
+        # App Store Connect allows attaching a newer provenanced build (e.g.
+        # 1.0.39+979) to an existing store listing version (e.g. 1.0.38) when
+        # resolving a rejection. Match the attached build by its unique App
+        # Store Connect build ID rather than requiring its marketing version to
+        # equal the listing string; verified source provenance is still checked.
+        build_id = version.get("build_id")
+        matches = (
+            [b for b in data.get("builds", []) if b.get("id") == build_id]
+            if build_id
+            else []
+        )
         build = matches[0] if len(matches) == 1 else {}
     elif platform == "android":
         live = data.get("production", [])
@@ -333,9 +338,10 @@ def _production_data(platform, env, ledger):
     build = apple.call("GET", "/appStoreVersions/" + item["id"] + "/build").get("data")
     if not build:
         raise ReleaseNotesError("Live App Store version has no build")
-    identity = _identity(
-        ledger, platform, int(build["attributes"]["version"]), attrs["versionString"]
-    )
+    # Resolve the attached build by its unique build number in the ledger
+    # rather than comparing against the App Store listing versionString, which
+    # can differ when a newer build is attached to resolve a rejection.
+    identity = _identity(ledger, platform, int(build["attributes"]["version"]))
     return {
         "versions": [{
             "id": item["id"],

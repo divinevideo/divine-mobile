@@ -283,6 +283,59 @@ def resolve_android_upload(state, number):
         resolved.append(number)
     if state.get("deferred_android", {}).get("number") == number:
         state.pop("deferred_android")
+    if state.get("holds", {}).get("android") == f"android-upload:{number}":
+        state["holds"].pop("android")
+
+
+def reconcile_android_uploads(state, snapshot, ledger):
+    """Reconcile private Android upload records against live Play track state."""
+    android_snap = snapshot.get("android", {})
+    uploaded = {b["number"] for b in android_snap.get("internal", [])}
+    # Once Google Play cleanly publishes a newer production build with no
+    # active rejection, older failed/deferred upload records are superseded
+    # and should not keep the Android Play queue deadlocked.
+    play_healthy = (
+        bool(android_snap.get("lifecycle_complete"))
+        and not android_snap.get("play_rejected")
+        and not android_snap.get("error")
+    )
+    highest_published = (
+        max((b["number"] for b in android_snap.get("production", [])), default=0)
+        if play_healthy
+        else 0
+    )
+    for path in sorted(ledger.paths()):
+        if not path.startswith("uploads/android/"):
+            continue
+        record = ledger.read_json(path)
+        superseded = highest_published > 0 and record["number"] <= highest_published
+        if record["number"] in uploaded or superseded:
+            resolve_android_upload(state, record["number"])
+        elif (
+            record["number"] not in state.get("resolved_android_uploads", [])
+            and record.get("status") == "deferred"
+        ):
+            if (
+                state.get("deferred_android")
+                and state["deferred_android"]["number"] != record["number"]
+            ):
+                raise ProviderError(
+                    "Multiple deferred Android artifacts require operator reconciliation"
+                )
+            state["deferred_android"] = {
+                name: value for name, value in record.items() if name != "release_notes"
+            }
+        elif record.get("status") == "failed" and "android-upload:" + str(
+            record["number"]
+        ) not in state.get("acknowledged", []):
+            existing_hold = state.get("holds", {}).get("android")
+            if existing_hold is None or (
+                isinstance(existing_hold, str)
+                and existing_hold.startswith("android-upload:")
+            ):
+                state.setdefault("holds", {})["android"] = "android-upload:" + str(
+                    record["number"]
+                )
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -2162,41 +2215,7 @@ def main(env=os.environ):
                     now=datetime.now(UTC),
                 )
         # Discover manual as well as scheduled publishing deferrals, across restarts.
-        uploaded = {
-            b["number"] for b in snapshot.get("android", {}).get("internal", [])
-        }
-        for path in sorted(runtime.ledger.paths()):
-            if path.startswith("uploads/android/"):
-                record = runtime.ledger.read_json(path)
-                if (
-                    record["number"] not in uploaded
-                    and record["number"]
-                    not in state.get("resolved_android_uploads", [])
-                    and record.get("status") == "deferred"
-                ):
-                    if (
-                        state.get("deferred_android")
-                        and state["deferred_android"]["number"] != record["number"]
-                    ):
-                        raise ProviderError(
-                            "Multiple deferred Android artifacts require operator reconciliation"
-                        )
-                    state["deferred_android"] = {
-                        name: value for name, value in record.items() if name != "release_notes"
-                    }
-                elif record["number"] in uploaded:
-                    resolve_android_upload(state, record["number"])
-                elif record.get("status") == "failed" and "android-upload:" + str(
-                    record["number"]
-                ) not in state.get("acknowledged", []):
-                    existing_hold = state.get("holds", {}).get("android")
-                    if existing_hold is None or (
-                        isinstance(existing_hold, str)
-                        and existing_hold.startswith("android-upload:")
-                    ):
-                        state.setdefault("holds", {})["android"] = "android-upload:" + str(
-                            record["number"]
-                        )
+        reconcile_android_uploads(state, snapshot, runtime.ledger)
     plan = plan_tick(snapshot, state, levels)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")

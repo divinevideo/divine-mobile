@@ -580,6 +580,37 @@ class AppleProductionReaderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No numbered production App Store release"):
             self.notes.production_baseline("ios", self.read())
 
+    def test_live_app_store_version_with_newer_provenanced_build_resolves_baseline(self):
+        # Apple allows attaching a newer provenanced build (e.g. 1.0.39+103) to
+        # an existing App Store listing version (e.g. 1.0.38) when resolving a
+        # rejection. Both _production_data and production_build must match by
+        # the unique build identity without rejecting the listing version diff.
+        self.ledger.files["releases/ios/1.0.39+103.json"] = {
+            "platform": "ios",
+            "release_version": "1.0.39+103",
+            "build_source_commit": "c" * 40,
+            "record_hmac": "synthetic-hmac",
+        }
+        self.versions = [
+            {
+                "id": "current",
+                "attributes": {
+                    "versionString": "1.0.38",
+                    "appVersionState": "READY_FOR_SALE",
+                },
+            }
+        ]
+        self.builds = {"current": {"id": "live-build-103", "attributes": {"version": "103"}}}
+        data = self.read()
+        self.assertEqual(
+            self.notes.production_baseline("ios", data),
+            {"version": "1.0.39", "sha": "c" * 40},
+        )
+        self.assertEqual(
+            self.notes.production_build("ios", data)["number"],
+            103,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1513,3 +1513,60 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         self.assertEqual(len(gh.created), 1)
         self.assertIn("1.0.38", gh.created[0]["title"])
         self.assertIn("ios-version:v-rej-1:1.0.38", state["rejection_issues"])
+
+    def test_resolve_android_upload_clears_matching_upload_hold(self):
+        state = {
+            "holds": {"android": "android-upload:950"},
+            "deferred_android": {"number": 950},
+            "resolved_android_uploads": [],
+        }
+        runner.resolve_android_upload(state, 950)
+        self.assertIn(950, state["resolved_android_uploads"])
+        self.assertNotIn("deferred_android", state)
+        self.assertNotIn("android", state["holds"])
+
+        other = {"holds": {"android": "play-production:android:993"}}
+        runner.resolve_android_upload(other, 950)
+        self.assertEqual(other["holds"]["android"], "play-production:android:993")
+
+    def test_superseded_android_upload_hold_clears_when_newer_play_production_publishes(self):
+        from release_train_fakes import MemoryLedgerStore
+
+        ledger = MemoryLedgerStore(
+            {
+                "uploads/android/950.json": {
+                    "number": 950,
+                    "version": "1.0.38",
+                    "sha": "a" * 40,
+                    "status": "failed",
+                }
+            }
+        )
+        base_snap = {
+            "android": {
+                "lifecycle_complete": True,
+                "play_rejected": [],
+                "internal": [],
+                "production": [{"number": 993, "version": "1.0.40", "sha": "b" * 40}],
+            }
+        }
+        # While Play still has a rejection, the hold must stay in place.
+        rejected_state = {"holds": {"android": "android-upload:950"}}
+        rejected_snap = copy.deepcopy(base_snap)
+        rejected_snap["android"]["play_rejected"] = [{"track": "production", "number": 941}]
+        runner.reconcile_android_uploads(rejected_state, rejected_snap, ledger)
+        self.assertEqual(rejected_state["holds"]["android"], "android-upload:950")
+        self.assertNotIn(950, rejected_state.get("resolved_android_uploads", []))
+
+        # While lifecycle is incomplete, the hold must stay in place.
+        incomplete_state = {"holds": {"android": "android-upload:950"}}
+        incomplete_snap = copy.deepcopy(base_snap)
+        incomplete_snap["android"]["lifecycle_complete"] = False
+        runner.reconcile_android_uploads(incomplete_state, incomplete_snap, ledger)
+        self.assertEqual(incomplete_state["holds"]["android"], "android-upload:950")
+
+        # Once Play is healthy and a newer build (993 > 950) is published, 950 auto-resolves.
+        healthy_state = {"holds": {"android": "android-upload:950"}}
+        runner.reconcile_android_uploads(healthy_state, base_snap, ledger)
+        self.assertNotIn("android", healthy_state.get("holds", {}))
+        self.assertIn(950, healthy_state.get("resolved_android_uploads", []))

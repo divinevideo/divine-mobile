@@ -467,6 +467,33 @@ class GitHubAdapterTest(unittest.TestCase):
             self.assertTrue(payload['prerelease'])
             self.assertEqual(payload['make_latest'], 'false')
 
+    def test_publish_preserve_existing_retries_transient_none_draft_readback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            notes = root / 'notes.md'
+            notes.write_text('Release notes')
+            apk = root / 'app-arm64-v8a-release.apk'
+            apk.write_bytes(b'apk-bytes')
+            gh = FakeGitHub()
+            real_get = gh.get_release
+            reads_after_create = {'count': 0}
+
+            def flaky_get(tag):
+                if gh.record is not None and reads_after_create['count'] < 2:
+                    reads_after_create['count'] += 1
+                    return None
+                return real_get(tag)
+
+            gh.get_release = flaky_get
+            sleeps = []
+            tag = release.publish(
+                gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION', notes, [apk],
+                preserve_existing=True, sleep=sleeps.append,
+            )
+            self.assertEqual(tag, '1.2.3')
+            self.assertEqual(sleeps, [1.0, 2.0])
+            self.assertFalse(gh.record['draft'])
+
 
 
 if __name__ == '__main__':

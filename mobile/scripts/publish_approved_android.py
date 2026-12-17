@@ -246,12 +246,21 @@ def main():
         raise ProviderError("Unknown Android distribution command")
 
 
+def _sanitize_error_detail(error):
+    detail = re.sub(r"https?://\S+", "<redacted-url>", str(error)).strip()
+    return re.sub(r"\b(?:gh[pousr]_|github_pat_|nsec1)\S+", "<redacted-token>", detail)
+
+
 def safe_error_summary(error):
     """Strip any URLs or query strings so signed links or tokens never leak to logs."""
     if isinstance(error, ProviderError):
-        detail = re.sub(r"https?://\S+", "<redacted-url>", str(error)).strip()
+        detail = _sanitize_error_detail(error)
         if detail:
             return f"Approved Android distribution stopped: {detail}"
+    if isinstance(error, ValueError):
+        detail = _sanitize_error_detail(error)
+        if detail:
+            return f"Approved Android distribution stopped (ValueError): {detail}"
     if isinstance(error, LedgerError):
         return "Approved Android distribution stopped: private provenance ledger read/write failed"
     return (

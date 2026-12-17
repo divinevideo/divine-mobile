@@ -1182,6 +1182,16 @@ class ArtifactDownloadHostAndPlayDecouplingTest(unittest.TestCase):
         self.assertNotIn("secret123", summary)
         self.assertNotIn("storage.googleapis.com", summary)
 
+        val_err = ValueError(
+            "Existing release identity differs for https://api.github.com/x with ghp_secretToken123"
+        )
+        val_summary = publisher.safe_error_summary(val_err)
+        self.assertIn("(ValueError)", val_summary)
+        self.assertIn("Existing release identity differs for <redacted-url>", val_summary)
+        self.assertIn("<redacted-token>", val_summary)
+        self.assertNotIn("ghp_secretToken123", val_summary)
+        self.assertNotIn("api.github.com", val_summary)
+
     def test_play_rejection_or_upload_hold_schedules_direct_android_build_without_play_upload(self):
         from test_release_train_coordinator import NOW, snapshot
 

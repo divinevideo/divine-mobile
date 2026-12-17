@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 
 
 def run(*args):
@@ -124,7 +125,20 @@ def unfinished_notes(body):
     return '<!-- DRAFT -->' in body or '# Release notes working draft' in body
 
 
-def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_existing=False):
+def _wait_for_release(gh, tag, *, attempts=5, initial_delay=1.0, sleep=time.sleep):
+    """Retry draft readback briefly to survive GitHub eventual consistency after create."""
+    delay = initial_delay
+    for attempt in range(attempts):
+        record = gh.get_release(tag)
+        if record is not None:
+            return record
+        if attempt + 1 < attempts:
+            sleep(delay)
+            delay *= 2
+    return None
+
+
+def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_existing=False, sleep=time.sleep):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError('Expected a three-part marketing version')
     if not re.fullmatch(r'[0-9a-f]{40}', sha):
@@ -193,7 +207,7 @@ def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_ex
     if current is None:
         gh.create(tag, sha, body, beta)
     if preserve_existing:
-        fresh = gh.get_release(tag)
+        fresh = _wait_for_release(gh, tag, sleep=sleep) if current is None else gh.get_release(tag)
         if validate_existing(fresh):
             existing = {a['name'] for a in fresh['assets']}
             missing = [p for p in artifacts if p.name not in existing]
