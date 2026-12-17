@@ -9675,6 +9675,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cameraCouldNotStart => 'تعذّر تشغيل الكاميرا';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'يسجّل Divine بكاميرا Mac أو iPhone فقط.\nيمكن فتح غطاء MacBook أو تقريب iPhone ثم المحاولة مرة أخرى.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'الكاميرا غير متاحة على هذه المنصة بعد.\nلا يزال بالإمكان تصفّح الفيديوهات ومشاهدتها.';
 

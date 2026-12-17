@@ -1,0 +1,147 @@
+// ABOUTME: Static guards for the cameras a Mac may record with.
+// ABOUTME: Pins that only its own camera and an iPhone are ever opened.
+
+import 'package:divine_camera/divine_camera.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/native_source.dart';
+
+void main() {
+  group('Mac cameras contract', () {
+    late final String cameras;
+    late final String controllerSource;
+    late final String pluginSource;
+
+    setUpAll(() {
+      cameras = readDarwinNativeSource('MacCameras.swift');
+      controllerSource = readDarwinNativeSource('CameraController.swift');
+      pluginSource = readDarwinNativeSource('DivineCameraPlugin.swift');
+    });
+
+    test('lists the built-in camera first and then iPhones, nothing else', () {
+      expect(
+        declarationAt(cameras, 'static func allowed()'),
+        contains(
+          'return cameras.filter(isBuiltIn) '
+          r'+ cameras.filter(\.isContinuityCamera)',
+        ),
+      );
+    });
+
+    test('does not take the type a camera reports as proof it is built in', () {
+      // Before macOS 14, and without an Info.plist key after it, an iPhone
+      // reports the built-in type as well.
+      final isBuiltIn = declarationAt(
+        cameras,
+        'private static func isBuiltIn(',
+      );
+
+      expect(isBuiltIn, contains('!camera.isContinuityCamera'));
+      expect(isBuiltIn, contains('kIOAudioDeviceTransportTypeBuiltIn'));
+      expect(isBuiltIn, isNot(contains('deviceType')));
+    });
+
+    test('asks macOS who provides every camera', () {
+      // A virtual camera declares its own transport type and identifier, so
+      // nothing it says about itself can rule it out.
+      expect(
+        declarationAt(cameras, 'static func allowed()'),
+        contains(r'isProvidedBySystem(uniqueID: $0.uniqueID)'),
+      );
+      final isProvidedBySystem = declarationAt(
+        cameras,
+        'private static func isProvidedBySystem(',
+      );
+      expect(isProvidedBySystem, contains('kCMIOPlugInPropertyBundleID'));
+      expect(isProvidedBySystem, contains('hasPrefix(systemProviderPrefix)'));
+      expect(cameras, contains('systemProviderPrefix = "com.apple."'));
+    });
+
+    test('leaves out a camera that cannot film, as with the lid closed', () {
+      expect(
+        declarationAt(cameras, 'static func allowed()'),
+        contains(r'!$0.isSuspended'),
+      );
+    });
+
+    test('refuses a camera whose provider cannot be read', () {
+      final isProvidedBySystem = declarationAt(
+        cameras,
+        'private static func isProvidedBySystem(',
+      );
+      expect(isProvidedBySystem, contains('!providers.isEmpty'));
+      expect(isProvidedBySystem, contains('?? false'));
+    });
+
+    test('opens no camera outside that list', () {
+      // Everything the controller compiles on a Mac, not one function: a
+      // second way to a camera would bypass the list.
+      final macSource = macOnly(controllerSource);
+
+      expect(macSource, contains('MacCameras.allowed()'));
+      expect(macSource, isNot(contains('DiscoverySession(')));
+      expect(macSource, isNot(contains('.default(for: .video)')));
+      expect(macSource, isNot(contains('for: .video, position:')));
+      expect(
+        macOnly(pluginSource),
+        isNot(contains('AVCaptureDevice.default(')),
+      );
+    });
+
+    test('reads the shape of the picture once the session runs', () {
+      // Before that the format is the one the camera had last, and a 16:9
+      // picture was drawn 4:3 the first time a camera opened.
+      const read = 'updateCameraProperties(device: ';
+      final setup = macOnly(
+        declarationAt(controllerSource, 'private func setupCamera('),
+      );
+      expect(
+        setup.lastIndexOf(read),
+        greaterThan(setup.indexOf('session.startRunning()')),
+      );
+
+      final change = macOnly(
+        declarationAt(controllerSource, 'func switchCamera('),
+      );
+      expect(
+        change.lastIndexOf(read),
+        greaterThan(change.lastIndexOf('session.commitConfiguration()')),
+      );
+    });
+
+    test('keeps the lens in use when the other camera has left', () {
+      final change = declarationAt(controllerSource, 'func switchCamera(');
+      final found = change.indexOf('self.getDeviceForLensType(lens)');
+
+      expect(found, greaterThan(-1));
+      expect(
+        change.indexOf('self.currentLensType = lens'),
+        greaterThan(found),
+      );
+    });
+
+    test('reports a Mac without one under the code Dart looks for', () {
+      final initialize = macOnly(
+        declarationAt(pluginSource, 'private func initializeCamera('),
+      );
+      final refused = initialize.indexOf('MacCameras.allowed().isEmpty');
+
+      expect(refused, greaterThan(-1));
+      expect(
+        initialize.indexOf('"${DivineCameraErrorCode.noAllowedCamera}"'),
+        greaterThan(refused),
+      );
+      expect(
+        initialize.indexOf('cameraController?.initialize('),
+        greaterThan(refused),
+      );
+    });
+
+    test('changes nothing on an iPhone', () {
+      for (final source in [controllerSource, pluginSource]) {
+        expect(iosOnly(source), isNot(contains('MacCameras')));
+      }
+      expect(cameras, contains('#if os(macOS)\nimport AVFoundation'));
+    });
+  });
+}

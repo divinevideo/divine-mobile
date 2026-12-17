@@ -2047,6 +2047,7 @@
   "cameraPermissionWebUnsupportedDescription": "Hindi pa available ang camera capture at recording sa web version.",
   "cameraPermissionBackToFeed": "Bumalik sa feed",
   "cameraCouldNotStart": "Hindi ma-start ang camera",
+  "cameraNotAllowedOnMac": "Sa camera lang ng Mac mo o sa iPhone mo nagre-record ang Divine.\nBuksan ang MacBook mo o ilapit ang iPhone mo, tapos subukan ulit.",
   "cameraUnsupportedPlatform": "Hindi pa available ang camera sa platform na ito.\nPwede ka pa ring mag-browse at manood ng mga video.",
   "cameraPermissionErrorTitle": "Error sa pahintulot",
   "cameraPermissionErrorDescription": "May nangyaring problema habang sinusuri ang mga permission.",

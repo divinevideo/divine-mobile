@@ -2733,6 +2733,7 @@
   "cameraPermissionWebUnsupportedDescription": "Robienie zdjęć i nagrywanie kamerą nie są jeszcze dostępne w wersji webowej.",
   "cameraPermissionBackToFeed": "Wróć do feedu",
   "cameraCouldNotStart": "Nie udało się uruchomić aparatu",
+  "cameraNotAllowedOnMac": "Divine nagrywa tylko kamerą Twojego Maca lub iPhone’em.\nOtwórz MacBooka lub przysuń iPhone’a bliżej i spróbuj ponownie.",
   "cameraUnsupportedPlatform": "Aparat nie jest jeszcze dostępny na tej platformie.\nNadal możesz przeglądać i oglądać filmy.",
   "cameraPermissionErrorTitle": "Błąd uprawnień",
   "cameraPermissionErrorDescription": "Wystąpił błąd podczas sprawdzania uprawnień.",

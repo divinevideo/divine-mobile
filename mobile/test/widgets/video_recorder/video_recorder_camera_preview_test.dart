@@ -120,6 +120,22 @@ void main() {
       expect(find.textContaining('initialization failed'), findsNothing);
     });
 
+    testWidgets('says which cameras a Mac records with when it has none', (
+      tester,
+    ) async {
+      when(() => recorderBloc.state).thenReturn(
+        const VideoRecorderBlocState(
+          initializationError: CameraInitializationError.noAllowedCamera,
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.cameraNotAllowedOnMac), findsOneWidget);
+      expect(find.text(l10n.cameraCouldNotStart), findsNothing);
+    });
+
     testWidgets('renders different copy for an unsupported platform', (
       tester,
     ) async {

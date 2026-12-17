@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5741,6 +5743,112 @@ void main() {
             ),
           ).called(1);
         },
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'first opens a Mac on its own camera, not on a nearby iPhone',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (_) {
+          verify(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(
+                named: 'initialLens',
+                that: equals(DivineCameraLens.front),
+              ),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).called(1);
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'opens a Mac on the iPhone when it was used last',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          when(
+            () => prefs.getString('camera_last_used_lens'),
+          ).thenReturn('back');
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (_) {
+          verify(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(
+                named: 'initialLens',
+                that: equals(DivineCameraLens.back),
+              ),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).called(1);
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'first opens a phone on its back camera',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (_) {
+          verify(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(
+                named: 'initialLens',
+                that: equals(DivineCameraLens.back),
+              ),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).called(1);
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'says why the camera did not open when initialize throws',
+        setUp: () {
+          when(
+            () => cameraService.initialize(
+              videoQuality: any(named: 'videoQuality'),
+              initialLens: any(named: 'initialLens'),
+              enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+              preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+              videoStabilizationMode: any(named: 'videoStabilizationMode'),
+              mirrorFrontCameraOutput: any(named: 'mirrorFrontCameraOutput'),
+            ),
+          ).thenThrow(
+            PlatformException(code: DivineCameraErrorCode.noAllowedCamera),
+          );
+          when(
+            () => cameraService.initializationError,
+          ).thenReturn(CameraInitializationError.noAllowedCamera);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
+        verify: (bloc) => expect(
+          bloc.state.initializationError,
+          CameraInitializationError.noAllowedCamera,
+        ),
+        errors: () => [isA<PlatformException>()],
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(

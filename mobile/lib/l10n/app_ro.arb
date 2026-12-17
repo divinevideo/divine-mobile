@@ -2733,6 +2733,7 @@
   "cameraPermissionWebUnsupportedDescription": "Captura și înregistrarea cu camera nu sunt încă disponibile în versiunea web.",
   "cameraPermissionBackToFeed": "Înapoi la feed",
   "cameraCouldNotStart": "Nu s-a putut porni camera",
+  "cameraNotAllowedOnMac": "Divine filmează doar cu camera Mac-ului tău sau cu iPhone-ul tău.\nDeschide capacul MacBook-ului sau apropie iPhone-ul, apoi încearcă din nou.",
   "cameraUnsupportedPlatform": "Camera nu este încă disponibilă pe această platformă.\nPoți totuși să explorezi și să vizionezi videoclipuri.",
   "cameraPermissionErrorTitle": "Eroare de permisiuni",
   "cameraPermissionErrorDescription": "A apărut o eroare la verificarea permisiunilor.",

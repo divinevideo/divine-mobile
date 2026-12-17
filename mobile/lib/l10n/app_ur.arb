@@ -4772,6 +4772,7 @@
   "cameraPermissionWebUnsupportedDescription": "کیمرہ کیپچر اور ریکارڈنگ ابھی ویب ورژن میں دستیاب نہیں ہیں۔",
   "cameraPermissionBackToFeed": "فیڈ پر واپس",
   "cameraCouldNotStart": "کیمرہ شروع نہیں ہو سکا",
+  "cameraNotAllowedOnMac": "Divine صرف آپ کے Mac کے کیمرے یا آپ کے iPhone سے ریکارڈ کرتا ہے۔\nاپنے MacBook کا ڈھکن کھولیں یا اپنا iPhone قریب لائیں، پھر دوبارہ کوشش کریں۔",
   "cameraUnsupportedPlatform": "اس پلیٹ فارم پر کیمرہ ابھی دستیاب نہیں ہے۔\nآپ پھر بھی ویڈیوز دیکھ سکتے ہیں۔",
   "cameraPermissionErrorTitle": "اجازت کی خرابی",
   "cameraPermissionErrorDescription": "اجازتیں چیک کرتے وقت کچھ غلط ہو گیا۔",

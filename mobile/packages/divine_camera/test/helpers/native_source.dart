@@ -43,3 +43,36 @@ String declarationAt(String source, String signature) {
   }
   throw StateError('Unbalanced braces after "$signature".');
 }
+
+/// The part of a shared Swift [source] that compiles on macOS.
+String macOnly(String source) => _compiledFor(source, 'macOS');
+
+/// The part of a shared Swift [source] that compiles on iOS.
+String iosOnly(String source) => _compiledFor(source, 'iOS');
+
+/// Keeps the lines of [source] whose `#if os(...)` branches hold for [os].
+/// Any other condition, such as `#if DEBUG`, keeps its first branch.
+String _compiledFor(String source, String os) {
+  final platform = RegExp(r'^#(?:if|elseif) os\((\w+)\)$');
+  // Per open `#if`: whether the branch being read compiles for [os], and
+  // whether one before it already did.
+  final open = <({bool compiles, bool taken})>[];
+  final kept = StringBuffer();
+  for (final line in source.split('\n')) {
+    final directive = line.trim();
+    if (directive == '#endif') {
+      open.removeLast();
+    } else if (directive.startsWith('#if') || directive.startsWith('#else')) {
+      final outer = directive.startsWith('#if')
+          ? (compiles: false, taken: false)
+          : open.removeLast();
+      final taken = outer.compiles || outer.taken;
+      final match = platform.firstMatch(directive);
+      final holds = match == null || match.group(1) == os;
+      open.add((compiles: holds && !taken, taken: taken));
+    } else if (open.every((branch) => branch.compiles)) {
+      kept.writeln(line);
+    }
+  }
+  return kept.toString();
+}

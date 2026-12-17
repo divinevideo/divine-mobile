@@ -2723,6 +2723,7 @@
   "cameraPermissionWebUnsupportedDescription": "カメラでの撮影と録画は、Web版ではまだ利用できません。",
   "cameraPermissionBackToFeed": "フィードに戻る",
   "cameraCouldNotStart": "カメラを起動できませんでした",
+  "cameraNotAllowedOnMac": "Divineで撮影できるのは、Macの内蔵カメラかiPhoneだけです。\nMacBookを開くか、iPhoneを近づけてから、もう一度お試しください。",
   "cameraUnsupportedPlatform": "このプラットフォームではカメラをまだ利用できません。\n動画の閲覧と視聴はできます。",
   "cameraPermissionErrorTitle": "権限エラー",
   "cameraPermissionErrorDescription": "権限の確認中に問題が発生しました。",

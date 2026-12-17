@@ -4772,6 +4772,7 @@
   "cameraPermissionWebUnsupportedDescription": "Chưa thể quay và ghi hình trong phiên bản web.",
   "cameraPermissionBackToFeed": "Quay lại bảng tin",
   "cameraCouldNotStart": "Không khởi động được máy ảnh",
+  "cameraNotAllowedOnMac": "Divine chỉ quay bằng camera của máy Mac hoặc iPhone của bạn.\nHãy mở nắp MacBook hoặc đưa iPhone lại gần rồi thử lại.",
   "cameraUnsupportedPlatform": "Máy ảnh chưa khả dụng trên nền tảng này.\nBạn vẫn có thể duyệt và xem video.",
   "cameraPermissionErrorTitle": "Lỗi quyền truy cập",
   "cameraPermissionErrorDescription": "Có gì đó không ổn khi kiểm tra quyền.",

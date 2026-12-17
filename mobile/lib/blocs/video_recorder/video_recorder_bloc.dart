@@ -776,6 +776,9 @@ class VideoRecorderBloc
     final savedLensString = prefs.getString(_kLastUsedCameraLensKey);
     final initialLens = savedLensString != null
         ? DivineCameraLens.fromNativeString(savedLensString)
+        : DivineCameraLens.allCamerasFaceUser
+        // A Mac opens on its own camera: "back" would wake a nearby iPhone.
+        ? DivineCameraLens.front
         : DivineCameraLens.back;
 
     Log.info(
@@ -834,7 +837,11 @@ class VideoRecorderBloc
         category: LogCategory.video,
       );
       emit(
-        state.copyWith(initializationError: CameraInitializationError.failed),
+        state.copyWith(
+          initializationError:
+              _cameraService.initializationError ??
+              CameraInitializationError.failed,
+        ),
       );
       return;
     }
@@ -962,7 +969,9 @@ class VideoRecorderBloc
         state.copyWith(
           isCameraInitialized: false,
           canRecord: false,
-          initializationError: CameraInitializationError.failed,
+          initializationError:
+              _cameraService.initializationError ??
+              CameraInitializationError.failed,
         ),
       );
       return;

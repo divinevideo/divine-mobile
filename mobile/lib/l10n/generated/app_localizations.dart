@@ -16083,6 +16083,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t start the camera'**
   String get cameraCouldNotStart;
 
+  /// Shown in the camera preview placeholder on a Mac when neither its built-in camera nor an iPhone (Continuity Camera) is available. Divine records with no other camera there, so webcams and virtual cameras are refused.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine only records with your Mac\'s camera or your iPhone.\nOpen your MacBook\'s lid or bring your iPhone close, then try again.'**
+  String get cameraNotAllowedOnMac;
+
   /// Shown in the camera preview placeholder on platforms with no camera support at all (currently Linux), where retrying cannot help.
   ///
   /// In en, this message translates to:

@@ -57,7 +57,7 @@ The usage descriptions are `NSCameraUsageDescription` and `NSMicrophoneUsageDesc
 
 ## Camera startup
 
-`VideoRecorderInitializeRequested` restores the last-used mode, lens (default: back) and stabilization (default: `standard`, since `auto` resolves on iOS to a look-ahead mode that delays every stop by about 1.6 s). They are stored in `SharedPreferences` under `camera_last_used_recorder_mode`, `camera_last_used_lens` and `camera_last_used_stabilization`.
+`VideoRecorderInitializeRequested` restores the last-used mode, lens (default: back, or front on a Mac) and stabilization (default: `standard`, since `auto` resolves on iOS to a look-ahead mode that delays every stop by about 1.6 s). They are stored in `SharedPreferences` under `camera_last_used_recorder_mode`, `camera_last_used_lens` and `camera_last_used_stabilization`.
 
 `CameraService.initialize` then receives everything that is fixed for the life of the capture session:
 
@@ -67,6 +67,8 @@ The usage descriptions are `NSCameraUsageDescription` and `NSMicrophoneUsageDesc
 - the stabilization mode, applied with the first bind so Android does not rebind the camera twice
 
 A change to the music mode or mirror setting therefore applies the next time the recorder opens.
+
+A Mac records only with its built-in camera ("front") or an iPhone through Continuity Camera ("back"). [`MacCameras.swift`](../packages/divine_camera/darwin/divine_camera/Sources/divine_camera/MacCameras.swift) is the one place that picks them. It refuses USB webcams, capture cards and virtual cameras, because they can feed any picture to the app as if it were filmed there. With neither camera available, the recorder fails with `CameraInitializationError.noAllowedCamera`.
 
 Startup is measured by the `camera_startup` performance trace, tagged with lens, quality and outcome. A failed start sets `initializationError` to a `CameraInitializationError` code rather than a message; `VideoRecorderCameraPreview` localizes it and shows it in `VideoRecorderCameraPlaceholder`. Once the camera runs, the bloc enables remote record control so the volume buttons and Bluetooth clickers start and stop recording.
 

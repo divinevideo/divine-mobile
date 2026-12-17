@@ -697,38 +697,18 @@ class CameraController: NSObject {
     }
     
     #if os(macOS)
-    /// The cameras a Mac can record with, built-in camera first.
+    /// Checks which of the cameras in `MacCameras` are available.
     ///
     /// Mac cameras report no position, so "front" and "back" are assigned by
-    /// order: "front" is the built-in camera (or the first external one on a
-    /// Mac without it) and "back" the next camera, such as a USB webcam or
-    /// an iPhone through Continuity Camera. Desk View is left out: it is a
-    /// cropped second view of the built-in camera.
-    private static func macCameras() -> [AVCaptureDevice] {
-        let deviceTypes: [AVCaptureDevice.DeviceType]
-        if #available(macOS 14.0, *) {
-            deviceTypes = [.builtInWideAngleCamera, .external, .continuityCamera]
-        } else {
-            deviceTypes = [.builtInWideAngleCamera, .externalUnknown]
-        }
-        let devices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: deviceTypes,
-            mediaType: .video,
-            position: .unspecified
-        ).devices
-        return devices.filter { $0.deviceType == .builtInWideAngleCamera }
-            + devices.filter { $0.deviceType != .builtInWideAngleCamera }
-    }
-
-    /// Checks which cameras are available on the Mac.
+    /// order: "front" is the built-in camera (or an iPhone on a Mac without
+    /// it) and "back" the next one, an iPhone.
     private func checkCameraAvailability() {
-        let cameras = Self.macCameras()
+        let cameras = MacCameras.allowed()
         hasFrontCamera = !cameras.isEmpty
         hasBackCamera = cameras.count > 1
         DivineCameraLog.shared.debug(
             "[DivineCameraController] Camera availability: "
-                + "front=\(hasFrontCamera), back=\(hasBackCamera), "
-                + "types=\(cameras.map(\.deviceType.rawValue))"
+                + "front=\(hasFrontCamera), back=\(hasBackCamera)"
         )
     }
     #else
@@ -1394,9 +1374,10 @@ class CameraController: NSObject {
     
     #if os(macOS)
     /// Gets the AVCaptureDevice for the specified lens type. Only "front"
-    /// and "back" exist on a Mac; see `macCameras()` for which is which.
+    /// and "back" exist on a Mac; see `checkCameraAvailability()` for which is
+    /// which.
     private func getDeviceForLensType(_ lensType: String) -> AVCaptureDevice? {
-        let cameras = Self.macCameras()
+        let cameras = MacCameras.allowed()
         switch lensType {
         case "front":
             return cameras.first
@@ -1618,6 +1599,13 @@ class CameraController: NSObject {
         // Start session first so frames start flowing
         session.startRunning()
         self.captureSession = session
+
+        #if os(macOS)
+        // A Mac camera takes the session's format only once the session runs.
+        // Read before that, its shape is whatever the camera had last, and
+        // the preview was squeezed to it.
+        updateCameraProperties(device: videoDevice)
+        #endif
         
         // Debug: Check session and connection status
         DivineCameraLog.shared.debug("DivineCamera: Session running: \(session.isRunning)")
@@ -2281,14 +2269,15 @@ class CameraController: NSObject {
                 return
             }
             
-            // Update lens type and position
-            self.currentLensType = lens
-            self.currentLens = self.getPositionForLensType(lens)
-            
+            // Checked first, so a camera that left keeps the lens in use.
             guard let newDevice = self.getDeviceForLensType(lens) else {
                 completion(nil, "Lens \(lens) is not available on this device")
                 return
             }
+
+            // Update lens type and position
+            self.currentLensType = lens
+            self.currentLens = self.getPositionForLensType(lens)
             
             session.beginConfiguration()
 
@@ -2366,6 +2355,11 @@ class CameraController: NSObject {
             }
             
             session.commitConfiguration()
+
+            #if os(macOS)
+            // The new camera has the session's format only from here on.
+            self.updateCameraProperties(device: newDevice)
+            #endif
 
             #if os(iOS)
             // The new device/format may support a different set of

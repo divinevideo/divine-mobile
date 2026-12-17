@@ -409,6 +409,16 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             self?.methodChannel?.invokeMethod("onScreenFlashChanged", arguments: isActive)
         }
 
+        #if os(macOS)
+        guard !MacCameras.allowed().isEmpty else {
+            result(Self.cameraError(
+                "NO_ALLOWED_CAMERA",
+                "No built-in camera and no iPhone to record with"
+            ))
+            return
+        }
+        #endif
+
         cameraController?.initialize(lens: lens, videoQuality: videoQuality, enableScreenFlash: enableScreenFlash, mirrorFrontCameraOutput: mirrorFrontCameraOutput, enableAutoLensSwitch: enableAutoLensSwitch, preferUnprocessedAudio: preferUnprocessedAudio, videoStabilizationMode: videoStabilizationMode) { [weak self] state, error in
             DispatchQueue.main.async {
                 if let error = error {

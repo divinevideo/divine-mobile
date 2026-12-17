@@ -2733,6 +2733,7 @@
   "cameraPermissionWebUnsupportedDescription": "La capture et l'enregistrement vidéo avec la caméra ne sont pas encore disponibles dans la version web.",
   "cameraPermissionBackToFeed": "Retour au fil",
   "cameraCouldNotStart": "Impossible de démarrer la caméra",
+  "cameraNotAllowedOnMac": "Divine filme uniquement avec la caméra de ton Mac ou ton iPhone.\nOuvre ton MacBook ou approche ton iPhone, puis réessaie.",
   "cameraUnsupportedPlatform": "La caméra n'est pas encore disponible sur cette plateforme.\nTu peux quand même parcourir et regarder des vidéos.",
   "cameraPermissionErrorTitle": "Erreur d'autorisation",
   "cameraPermissionErrorDescription": "Une erreur s'est produite lors de la vérification des autorisations.",

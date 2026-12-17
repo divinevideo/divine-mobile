@@ -4772,6 +4772,7 @@
   "cameraPermissionWebUnsupportedDescription": "Penangkapan dan rakaman kamera belum tersedia dalam versi web.",
   "cameraPermissionBackToFeed": "Kembali ke suapan",
   "cameraCouldNotStart": "Tidak dapat memulakan kamera",
+  "cameraNotAllowedOnMac": "Divine hanya merakam dengan kamera Mac atau iPhone anda.\nBuka MacBook anda atau dekatkan iPhone anda, kemudian cuba lagi.",
   "cameraUnsupportedPlatform": "Kamera belum tersedia pada platform ini.\nAnda masih boleh melayari dan menonton video.",
   "cameraPermissionErrorTitle": "Ralat Kebenaran",
   "cameraPermissionErrorDescription": "Sesuatu telah berlaku semasa menyemak kebenaran.",

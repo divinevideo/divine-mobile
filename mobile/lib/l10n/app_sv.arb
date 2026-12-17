@@ -2733,6 +2733,7 @@
   "cameraPermissionWebUnsupportedDescription": "Kamerainspelning och videoinspelning är ännu inte tillgängliga i webbversionen.",
   "cameraPermissionBackToFeed": "Tillbaka till flödet",
   "cameraCouldNotStart": "Det gick inte att starta kameran",
+  "cameraNotAllowedOnMac": "Divine spelar bara in med kameran i din Mac eller med din iPhone.\nÖppna locket på din MacBook eller lägg din iPhone nära och försök igen.",
   "cameraUnsupportedPlatform": "Kameran är inte tillgänglig på den här plattformen än.\nDu kan fortfarande bläddra och titta på videor.",
   "cameraPermissionErrorTitle": "Behörighetsfel",
   "cameraPermissionErrorDescription": "Något gick fel när behörigheterna kontrollerades.",
