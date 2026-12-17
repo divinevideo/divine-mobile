@@ -109,7 +109,7 @@ class _VideoLoadingPlaceholderState extends State<VideoLoadingPlaceholder> {
               // Where the player will draw the video, so the poster does not
               // jump on its first frame.
               alignment: boxFit == .contain
-                  ? feedLetterboxAlignment
+                  ? FeedLetterboxAlignment.of(context)
                   : Alignment.center,
               fadeInDuration: Duration.zero,
               fadeOutDuration: Duration.zero,

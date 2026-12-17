@@ -7302,5 +7302,10 @@
   "walletDeleteAccountForfeitTitle": "Perder permanentemente os fundos da carteira?",
   "walletDeleteAccountForfeitWarning": "Excluir esta conta apaga permanentemente suas chaves de assinatura. Qualquer saldo ecash restante ou pagamento pendente será perdido para sempre e não poderá ser recuperado pela Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seu {count} sat restante será perdido para sempre e não poderá ser recuperado pela Divine.} many{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus {count} sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.} other{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus {count} sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Excluir e perder fundos"
+  "walletDeleteAccountConfirmForfeitAction": "Excluir e perder fundos",
+  "desktopRailActivity": "Atividade",
+  "desktopRailLibrary": "Biblioteca",
+  "desktopRailCreate": "Criar",
+  "desktopToggleAutoAdvance": "Avanço automático",
+  "desktopToggleReactions": "Reações"
 }

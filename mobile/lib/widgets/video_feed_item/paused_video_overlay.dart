@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
@@ -259,8 +261,11 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const FeedPlaybackTogglesPill(),
-                const SizedBox(height: 16),
+                // On the desktop stage the toggles are in the bar over it.
+                if (context.read<DesktopStageCubit?>() == null) ...[
+                  const FeedPlaybackTogglesPill(),
+                  const SizedBox(height: 16),
+                ],
                 IgnorePointer(
                   child: CenterPlaybackControl(
                     state: CenterPlaybackControlState.play,

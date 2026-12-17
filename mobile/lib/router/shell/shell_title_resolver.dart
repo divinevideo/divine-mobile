@@ -10,12 +10,14 @@ import 'package:openvine/utils/npub_hex.dart';
 ///
 /// [exploreTabName] and [profileDisplayName] are resolved by the caller,
 /// because both come from providers and only one route type needs each.
-/// Returns an empty string for routes that render their own header.
+/// [isDesktopLayout] titles the notifications after the rail item that opens
+/// them. Returns an empty string for routes that render their own header.
 String resolveShellTitle({
   required AppLocalizations l10n,
   required RouteContext? context,
   String? exploreTabName,
   String? profileDisplayName,
+  bool isDesktopLayout = false,
 }) {
   switch (context?.type) {
     case RouteType.home:
@@ -30,7 +32,7 @@ String resolveShellTitle({
     case RouteType.categoryGallery:
       return l10n.navExplore;
     case RouteType.notifications:
-      return l10n.navNotifications;
+      return isDesktopLayout ? l10n.desktopRailActivity : l10n.navNotifications;
     case RouteType.inbox:
       return l10n.navInbox;
     case RouteType.profile:
@@ -82,19 +84,19 @@ bool shellShowsBackButton({
 /// Whether the shell suppresses its own app bar for [context].
 ///
 /// Home, the inbox, the explore grid and the viewer's own profile grid each
-/// render a header of their own, so a second one would stack on top.
+/// render a header of their own, so a second one would stack on top. With
+/// [isDesktopLayout] the inbox has no Messages / Notifications toggle for a
+/// header, so it takes the shell's.
 bool shellSuppressesAppBar({
   required RouteContext? context,
   required int currentIndex,
   required String? currentUserHex,
+  bool isDesktopLayout = false,
 }) {
   if (currentIndex == 0) return true;
 
-  if (context != null &&
-      (context.type == RouteType.inbox ||
-          context.type == RouteType.conversation)) {
-    return true;
-  }
+  if (context?.type == RouteType.inbox) return !isDesktopLayout;
+  if (context?.type == RouteType.conversation) return true;
 
   // Off an explore route the branch index is the only signal available.
   final isExploreGrid = context?.type == RouteType.explore

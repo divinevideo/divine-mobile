@@ -8544,5 +8544,10 @@
   "walletDeleteAccountForfeitTitle": "永久放弃钱包资金？",
   "walletDeleteAccountForfeitWarning": "删除此账号将永久删除其签名密钥。任何剩余的 ecash 余额或待处理支付都将永久丢失，Divine 无法找回。",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{删除此账号将永久删除其签名密钥。你剩余的 {count} sats 将永久丢失，Divine 无法找回。}}",
-  "walletDeleteAccountConfirmForfeitAction": "确认删除并放弃资金"
+  "walletDeleteAccountConfirmForfeitAction": "确认删除并放弃资金",
+  "desktopRailActivity": "动态",
+  "desktopRailLibrary": "作品库",
+  "desktopRailCreate": "创建",
+  "desktopToggleAutoAdvance": "自动连播",
+  "desktopToggleReactions": "反应"
 }

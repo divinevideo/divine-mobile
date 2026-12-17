@@ -8544,5 +8544,10 @@
   "walletDeleteAccountForfeitTitle": "والیٹ کی رقم مستقل طور پر کھو دیں؟",
   "walletDeleteAccountForfeitWarning": "اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ کوئی بھی باقی ecash بیلنس یا زیر التواء ادائیگی ہمیشہ کے لیے ضائع ہو جائے گی اور Divine اسے واپس نہیں لا سکے گا۔",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ آپ کا باقی {count} sat ہمیشہ کے لیے ضائع ہو جائے گا اور Divine اسے واپس نہیں لا سکے گا۔} other{اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ آپ کے باقی {count} sats ہمیشہ کے لیے ضائع ہو جائیں گے اور Divine انہیں واپس نہیں لا سکے گا۔}}",
-  "walletDeleteAccountConfirmForfeitAction": "حذف کریں اور رقم کھو دیں"
+  "walletDeleteAccountConfirmForfeitAction": "حذف کریں اور رقم کھو دیں",
+  "desktopRailActivity": "سرگرمی",
+  "desktopRailLibrary": "لائبریری",
+  "desktopRailCreate": "بنائیں",
+  "desktopToggleAutoAdvance": "خودکار آگے بڑھنا",
+  "desktopToggleReactions": "ردعمل"
 }

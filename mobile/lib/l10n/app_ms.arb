@@ -8544,5 +8544,10 @@
   "walletDeleteAccountForfeitTitle": "Hilang dana dompet secara kekal?",
   "walletDeleteAccountForfeitWarning": "Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Sebarang baki ecash yang tinggal atau pembayaran belum selesai akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Baki {count} sats anda akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Padam dan korbankan dana"
+  "walletDeleteAccountConfirmForfeitAction": "Padam dan korbankan dana",
+  "desktopRailActivity": "Aktiviti",
+  "desktopRailLibrary": "Pustaka",
+  "desktopRailCreate": "Cipta",
+  "desktopToggleAutoAdvance": "Maju automatik",
+  "desktopToggleReactions": "Reaksi"
 }

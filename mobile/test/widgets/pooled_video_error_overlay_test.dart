@@ -71,9 +71,10 @@ void main() {
       bool isVerifying = false,
       bool isAuthRetryExhausted = false,
       bool isSquare = false,
+      Alignment? letterboxAlignment,
       VideoPlaybackStatusCubit? playbackStatusCubit,
     }) {
-      final overlay = PooledVideoErrorOverlay(
+      final errorOverlay = PooledVideoErrorOverlay(
         video: video ?? divineVideo,
         onRetry: () => retryPressed = true,
         onSkip: onSkip,
@@ -83,6 +84,12 @@ void main() {
         isAuthRetryExhausted: isAuthRetryExhausted,
         isSquare: isSquare,
       );
+      final Widget overlay = letterboxAlignment == null
+          ? errorOverlay
+          : FeedLetterboxAlignment(
+              alignment: letterboxAlignment,
+              child: errorOverlay,
+            );
       return ProviderScope(
         overrides: [
           videoModerationStatusProvider.overrideWith(
@@ -707,6 +714,25 @@ void main() {
         );
         expect(image.fit, equals(BoxFit.contain));
         expect(image.alignment, equals(feedLetterboxAlignment));
+      });
+
+      testWidgets('centers a square poster in a feed that centers its videos', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            errorType: VideoErrorType.notFound,
+            isSquare: true,
+            letterboxAlignment: Alignment.center,
+          ),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.contain));
+        expect(image.alignment, equals(Alignment.center));
       });
 
       testWidgets('keeps a covering poster centered', (tester) async {

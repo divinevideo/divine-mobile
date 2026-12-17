@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
 import 'package:openvine/blocs/video_content_actions/video_content_actions_bloc.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
@@ -22,6 +23,7 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/proofmode_helpers.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/video_feed_item/actions/owner_video_actions_setup.dart';
+import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/actions/video_content_action_feedback.dart';
 import 'package:openvine/widgets/video_feed_item/actions/video_content_actions_scope.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_actions_section.dart';
@@ -38,7 +40,9 @@ import 'package:openvine/widgets/video_feed_item/metadata/video_lists_cubit.dart
 import 'package:openvine/widgets/video_feed_item/metadata/video_remixes_cubit.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_reposters_cubit.dart';
 import 'package:openvine/widgets/video_reply_parent_link.dart';
+import 'package:reposts_repository/reposts_repository.dart';
 import 'package:time_formatter/time_formatter.dart';
+import 'package:video_responses_repository/video_responses_repository.dart';
 
 /// Expanded metadata bottom sheet for a video.
 ///
@@ -78,67 +82,34 @@ class MetadataExpandedSheet extends StatelessWidget {
   /// are decided once here, so the actions offered and their cubit cannot
   /// disagree if auth changes while the sheet is open.
   static Future<void> show(BuildContext context, VideoEvent video) {
+    // On the desktop stage the metadata stays in the panel beside the video
+    // ([VideoMetadataPanel]): show its tab instead of covering the video.
+    final stage = context.read<DesktopStageCubit?>();
+    if (stage != null) {
+      stage.showTab(DesktopStageTab.about);
+      return Future<void>.value();
+    }
+
     final interactionsBloc = context.read<VideoInteractionsBloc>();
     final loopCounts = context.read<VideoLoopsCubit?>();
-    final container = ProviderScope.containerOf(context, listen: false);
-    final repostsRepository = container.read(repostsRepositoryProvider);
-    final videoResponsesRepository = container.read(
-      videoResponsesRepositoryProvider,
+    final dependencies = _MetadataDependencies.read(
+      ProviderScope.containerOf(context, listen: false),
+      video,
     );
-    final remixesFilter = container.read(stickerResponsesFilterProvider);
-    final curatedListRepository = container.read(curatedListRepositoryProvider);
-    final viewerPubkey = signedInViewerPubkey(container);
-    final isOwnVideo = isVideoByViewer(video, viewerPubkey);
-    final isRemixOfViewers = isRemixOfViewersVideo(video, viewerPubkey);
 
     return context.showVideoPausingVineBottomSheet<void>(
       showHeader: false,
       initialChildSize: 0.7,
-      buildScrollBody: (scrollController) => MultiBlocProvider(
-        providers: [
-          BlocProvider<VideoInteractionsBloc>.value(value: interactionsBloc),
-          if (loopCounts != null)
-            BlocProvider<VideoLoopsCubit>.value(value: loopCounts),
-          BlocProvider<VideoRepostersCubit>(
-            create: (_) => VideoRepostersCubit(
-              repostsRepository: repostsRepository,
-              videoId: video.id,
-              addressableId: video.addressableId,
-            ),
-          ),
-          BlocProvider<VideoRemixesCubit>(
-            create: (_) => VideoRemixesCubit(
-              videoResponsesRepository: videoResponsesRepository,
-              addressableId: video.addressableId,
-              filter: remixesFilter,
-            ),
-          ),
-          BlocProvider<VideoListsCubit>(
-            create: (_) => VideoListsCubit(
-              repository: curatedListRepository,
-              video: CuratedListVideo(
-                eventId: video.id,
-                address: video.addressableId,
-              ),
-              thumbnailCount: MetadataListsSection.maxVisibleLists,
-            ),
-          ),
-          if (isOwnVideo)
-            BlocProvider<OwnerVideoActionsCubit>(
-              create: (_) => createOwnerVideoActionsCubit(container),
-            ),
-        ],
-        child: VideoContentActionsScope(
+      buildScrollBody: (scrollController) => _MetadataBlocScope(
+        video: video,
+        dependencies: dependencies,
+        interactionsBloc: interactionsBloc,
+        loopCounts: loopCounts,
+        child: _MetadataContent(
           video: video,
-          child: VideoContentActionsFeedbackListener(
-            keepBookmarkResultsOpen: true,
-            child: _MetadataContent(
-              video: video,
-              scrollController: scrollController,
-              isOwnVideo: isOwnVideo,
-              isRemixOfViewersVideo: isRemixOfViewers,
-            ),
-          ),
+          scrollController: scrollController,
+          isOwnVideo: dependencies.isOwnVideo,
+          isRemixOfViewersVideo: dependencies.isRemixOfViewers,
         ),
       ),
     );
@@ -147,6 +118,148 @@ class MetadataExpandedSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _MetadataContent(video: video);
+  }
+}
+
+/// A video's metadata laid out in a panel beside the video, as on the desktop
+/// stage, instead of the sheet: the same sections, without the action row,
+/// since the actions stand beside the video there.
+///
+/// [interactionsBloc] and [loopCounts] are the ones the video's feed item
+/// keeps, so the panel's counts and the feed's never disagree.
+class VideoMetadataPanel extends StatefulWidget {
+  const VideoMetadataPanel({
+    required this.video,
+    required this.interactionsBloc,
+    this.loopCounts,
+    super.key,
+  });
+
+  final VideoEvent video;
+  final VideoInteractionsBloc interactionsBloc;
+  final VideoLoopsCubit? loopCounts;
+
+  @override
+  State<VideoMetadataPanel> createState() => _VideoMetadataPanelState();
+}
+
+class _VideoMetadataPanelState extends State<VideoMetadataPanel> {
+  late final _MetadataDependencies _dependencies;
+
+  @override
+  void initState() {
+    super.initState();
+    _dependencies = _MetadataDependencies.read(
+      ProviderScope.containerOf(context, listen: false),
+      widget.video,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _MetadataBlocScope(
+      video: widget.video,
+      dependencies: _dependencies,
+      interactionsBloc: widget.interactionsBloc,
+      loopCounts: widget.loopCounts,
+      child: _MetadataContent(
+        video: widget.video,
+        isOwnVideo: _dependencies.isOwnVideo,
+        isRemixOfViewersVideo: _dependencies.isRemixOfViewers,
+        showActions: false,
+      ),
+    );
+  }
+}
+
+/// What the metadata sheet and panel read from the provider container as
+/// they open. Read once, so the cubits they create share one snapshot, and
+/// ownership cannot change under them if auth changes meanwhile.
+class _MetadataDependencies {
+  _MetadataDependencies.read(this.container, VideoEvent video)
+    : repostsRepository = container.read(repostsRepositoryProvider),
+      videoResponsesRepository = container.read(
+        videoResponsesRepositoryProvider,
+      ),
+      remixesFilter = container.read(stickerResponsesFilterProvider),
+      curatedListRepository = container.read(curatedListRepositoryProvider) {
+    final viewerPubkey = signedInViewerPubkey(container);
+    isOwnVideo = isVideoByViewer(video, viewerPubkey);
+    isRemixOfViewers = isRemixOfViewersVideo(video, viewerPubkey);
+  }
+
+  final ProviderContainer container;
+  final RepostsRepository repostsRepository;
+  final VideoResponsesRepository videoResponsesRepository;
+  final List<VideoEvent> Function(List<VideoEvent> remixes) remixesFilter;
+  final CuratedListRepository curatedListRepository;
+  late final bool isOwnVideo;
+  late final bool isRemixOfViewers;
+}
+
+/// Provides the blocs every metadata section reads: the feed item's own
+/// interactions and loop counts, and cubits for reposters, remixes and lists
+/// that live as long as the sheet or panel does.
+class _MetadataBlocScope extends StatelessWidget {
+  const _MetadataBlocScope({
+    required this.video,
+    required this.dependencies,
+    required this.interactionsBloc,
+    required this.loopCounts,
+    required this.child,
+  });
+
+  final VideoEvent video;
+  final _MetadataDependencies dependencies;
+  final VideoInteractionsBloc interactionsBloc;
+  final VideoLoopsCubit? loopCounts;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final loopCounts = this.loopCounts;
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<VideoInteractionsBloc>.value(value: interactionsBloc),
+        if (loopCounts != null)
+          BlocProvider<VideoLoopsCubit>.value(value: loopCounts),
+        BlocProvider<VideoRepostersCubit>(
+          create: (_) => VideoRepostersCubit(
+            repostsRepository: dependencies.repostsRepository,
+            videoId: video.id,
+            addressableId: video.addressableId,
+          ),
+        ),
+        BlocProvider<VideoRemixesCubit>(
+          create: (_) => VideoRemixesCubit(
+            videoResponsesRepository: dependencies.videoResponsesRepository,
+            addressableId: video.addressableId,
+            filter: dependencies.remixesFilter,
+          ),
+        ),
+        BlocProvider<VideoListsCubit>(
+          create: (_) => VideoListsCubit(
+            repository: dependencies.curatedListRepository,
+            video: CuratedListVideo(
+              eventId: video.id,
+              address: video.addressableId,
+            ),
+            thumbnailCount: MetadataListsSection.maxVisibleLists,
+          ),
+        ),
+        if (dependencies.isOwnVideo)
+          BlocProvider<OwnerVideoActionsCubit>(
+            create: (_) => createOwnerVideoActionsCubit(dependencies.container),
+          ),
+      ],
+      child: VideoContentActionsScope(
+        video: video,
+        child: VideoContentActionsFeedbackListener(
+          keepBookmarkResultsOpen: true,
+          child: child,
+        ),
+      ),
+    );
   }
 }
 
@@ -161,12 +274,17 @@ class _MetadataContent extends StatelessWidget {
     this.scrollController,
     this.isOwnVideo = false,
     this.isRemixOfViewersVideo = false,
+    this.showActions = true,
   });
 
   final VideoEvent video;
   final ScrollController? scrollController;
   final bool isOwnVideo;
   final bool isRemixOfViewersVideo;
+
+  /// Whether the action row shows. Off in the panel beside the video, whose
+  /// actions stand beside the video.
+  final bool showActions;
 
   @override
   Widget build(BuildContext context) {
@@ -182,11 +300,12 @@ class _MetadataContent extends StatelessWidget {
           variant: VideoReplyParentLinkVariant.metadata,
         ),
         MetadataStatsRow(video: video),
-        MetadataActionsSection(
-          video: video,
-          isOwnVideo: isOwnVideo,
-          isRemixOfViewersVideo: isRemixOfViewersVideo,
-        ),
+        if (showActions)
+          MetadataActionsSection(
+            video: video,
+            isOwnVideo: isOwnVideo,
+            isRemixOfViewersVideo: isRemixOfViewersVideo,
+          ),
         MetadataCreatorSection(pubkey: video.pubkey),
         MetadataCollaboratorsSection(video: video),
         MetadataInspiredBySection(video: video),
@@ -233,6 +352,9 @@ class _OverviewSection extends ConsumerWidget {
       listenable: statsVisibility,
       builder: (context, _) {
         final l10n = context.l10n;
+        // In the sheet a link closes it before it navigates; in the panel
+        // beside the video there is no sheet to close.
+        final inSheet = isInPopupRoute(context);
         final title = video.captionTitle;
         final description = video.chipCaptionDescription;
 
@@ -278,7 +400,7 @@ class _OverviewSection extends ConsumerWidget {
                     decorationColor: context.vineColors.link,
                   ),
               mentionProfilePubkeys: video.mentionedPubkeys,
-              dismissModalBeforeNavigation: true,
+              dismissModalBeforeNavigation: inSheet,
             ),
           if (hasBadges) MetadataBadgesRow(video: video),
           if (hasDescription)
@@ -288,7 +410,7 @@ class _OverviewSection extends ConsumerWidget {
                 color: context.vineColors.onSurfaceVariant,
               ),
               mentionProfilePubkeys: video.mentionedPubkeys,
-              dismissModalBeforeNavigation: true,
+              dismissModalBeforeNavigation: inSheet,
             ),
         ];
 

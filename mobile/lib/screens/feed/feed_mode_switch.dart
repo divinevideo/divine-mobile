@@ -65,23 +65,45 @@ class FeedModeSwitch extends StatelessWidget {
                   ? _FeedModeContent(
                       label: _labelForMode(FeedMode.forYou, context.l10n),
                     )
-                  : BlocBuilder<VideoFeedBloc, VideoFeedBlocState>(
-                      buildWhen: (prev, curr) =>
-                          prev.source != curr.source ||
-                          prev.subscribedLists != curr.subscribedLists ||
-                          prev.followedHashtags != curr.followedHashtags ||
-                          prev.followedPeopleLists != curr.followedPeopleLists,
-                      builder: (context, state) => _FeedModeContent(
-                        onTap: () => _showFeedModeBottomSheet(context, state),
-                        label: _labelForSource(state, context.l10n),
-                        trailing: FeedSettingsMenu(
-                          onInteraction: onInteraction,
-                        ),
-                      ),
+                  : FeedModePicker(
+                      onInteraction: onInteraction,
+                      trailing: FeedSettingsMenu(onInteraction: onInteraction),
                     ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The current feed source as a label with a caret, which opens the list of
+/// sources to switch to, with an optional [trailing] control at the row's
+/// end.
+///
+/// The picker of [FeedModeSwitch] over the feed, and of the bar over the
+/// desktop stage, which lays its own controls out beside it.
+class FeedModePicker extends StatelessWidget {
+  const FeedModePicker({this.onInteraction, this.trailing, super.key});
+
+  /// Reports activation of the picker.
+  final VoidCallback? onInteraction;
+
+  /// Laid out at the end of the picker's row.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<VideoFeedBloc, VideoFeedBlocState>(
+      buildWhen: (prev, curr) =>
+          prev.source != curr.source ||
+          prev.subscribedLists != curr.subscribedLists ||
+          prev.followedHashtags != curr.followedHashtags ||
+          prev.followedPeopleLists != curr.followedPeopleLists,
+      builder: (context, state) => _FeedModeContent(
+        onTap: () => _showFeedModeBottomSheet(context, state),
+        label: _labelForSource(state, context.l10n),
+        trailing: trailing,
       ),
     );
   }

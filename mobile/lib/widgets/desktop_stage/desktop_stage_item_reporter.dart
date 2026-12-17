@@ -1,0 +1,104 @@
+// ABOUTME: Reports a feed item to the desktop stage while it is the current
+// ABOUTME: one, with the blocs it keeps, so the panel beside it can follow
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
+import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
+import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
+
+/// Tells the [DesktopStageCubit] above it, when there is one, that [video]
+/// is the feed's current video, handing over the [VideoInteractionsBloc] and
+/// [VideoLoopsCubit] this feed item provides.
+///
+/// Sits below those providers in every feed item. A feed that is not on a
+/// desktop stage has no cubit above it, and this does nothing.
+class DesktopStageItemReporter extends StatefulWidget {
+  const DesktopStageItemReporter({
+    required this.video,
+    required this.isActive,
+    required this.child,
+    super.key,
+  });
+
+  final VideoEvent video;
+
+  /// Whether this item is the current page of the feed.
+  final bool isActive;
+
+  final Widget child;
+
+  @override
+  State<DesktopStageItemReporter> createState() =>
+      _DesktopStageItemReporterState();
+}
+
+class _DesktopStageItemReporterState extends State<DesktopStageItemReporter> {
+  DesktopStageCubit? _stage;
+
+  /// What this item last put on the stage, or null while it is not on it.
+  DesktopStageItem? _reported;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final stage = context.read<DesktopStageCubit?>();
+    if (!identical(stage, _stage)) {
+      _withdraw();
+      _stage = stage;
+    }
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(DesktopStageItemReporter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.video.id != widget.video.id) _withdraw();
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _withdraw();
+    super.dispose();
+  }
+
+  /// Reports this item when it became current, and withdraws it when it
+  /// stopped being current.
+  void _sync() {
+    final stage = _stage;
+    if (stage == null) return;
+    if (!widget.isActive) {
+      _withdraw();
+      return;
+    }
+    if (_reported != null) return;
+    final item = DesktopStageItem(
+      video: widget.video,
+      interactions: context.read<VideoInteractionsBloc>(),
+      loopCounts: context.read<VideoLoopsCubit?>(),
+    );
+    _reported = item;
+    // After the frame: the panel listens to the cubit and would be marked
+    // dirty while this item builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(_reported, item)) stage.itemActivated(item);
+    });
+  }
+
+  void _withdraw() {
+    final stage = _stage;
+    final item = _reported;
+    _reported = null;
+    if (stage == null || item == null) return;
+    // After the frame too, so the item that takes this one's place has
+    // reported itself and the panel never shows an empty stage in between.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => stage.itemDeactivated(item),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

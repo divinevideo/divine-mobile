@@ -537,4 +537,127 @@ Next caption
       });
     });
   });
+
+  group(FeedPlaybackToggleBar, () {
+    late FeedAutoAdvanceCubit autoAdvanceCubit;
+    late VideoVolumeCubit volumeCubit;
+    late FeedReactionsCubit reactionsCubit;
+    late SharedPreferences prefs;
+
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      autoAdvanceCubit = FeedAutoAdvanceCubit();
+      volumeCubit = _MockVideoVolumeCubit();
+      when(() => volumeCubit.state).thenReturn(const VideoVolumeState());
+      reactionsCubit = FeedReactionsCubit(sharedPreferences: prefs);
+    });
+
+    tearDown(() async {
+      await autoAdvanceCubit.close();
+      await reactionsCubit.close();
+    });
+
+    Widget buildBar({VoidCallback? onInteraction}) => ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<FeedAutoAdvanceCubit>.value(value: autoAdvanceCubit),
+            BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
+            BlocProvider<FeedReactionsCubit>.value(value: reactionsCubit),
+          ],
+          child: Scaffold(
+            body: Center(
+              child: FeedPlaybackToggleBar(onInteraction: onInteraction),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Color? iconColor(WidgetTester tester, DivineIconName icon) => tester
+        .widget<DivineIcon>(
+          find.byWidgetPredicate((w) => w is DivineIcon && w.icon == icon),
+        )
+        .color;
+
+    testWidgets("labels every toggle, side by side in the design's order", (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildBar());
+
+      final labels = [
+        l10n.desktopToggleAutoAdvance,
+        l10n.menuBarMute,
+        l10n.videoEditorCaptionsLabel,
+        l10n.desktopToggleReactions,
+      ];
+      final lefts = [
+        for (final label in labels) tester.getTopLeft(find.text(label)).dx,
+      ];
+      expect(lefts, orderedEquals([...lefts]..sort()));
+      expect(lefts.toSet(), hasLength(labels.length));
+      final tops = {
+        for (final label in labels) tester.getTopLeft(find.text(label)).dy,
+      };
+      expect(tops, hasLength(1));
+    });
+
+    testWidgets('draws an off toggle muted and an on toggle in green', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildBar());
+
+      // Reactions start off; captions start on.
+      expect(
+        iconColor(tester, DivineIconName.chatCircle),
+        equals(VineTheme.onSurfaceVariant),
+      );
+      expect(
+        iconColor(tester, DivineIconName.closedCaptioningFill),
+        equals(VineTheme.vineGreen),
+      );
+      expect(
+        tester
+            .widget<Text>(find.text(l10n.desktopToggleReactions))
+            .style
+            ?.color,
+        equals(VineTheme.onSurfaceVariant),
+      );
+      expect(
+        tester
+            .widget<Text>(find.text(l10n.videoEditorCaptionsLabel))
+            .style
+            ?.color,
+        equals(VineTheme.whiteText),
+      );
+    });
+
+    testWidgets('clicking a label toggles it and reports the interaction', (
+      tester,
+    ) async {
+      var interactions = 0;
+      await tester.pumpWidget(buildBar(onInteraction: () => interactions++));
+      expect(reactionsCubit.state, isFalse);
+
+      await tester.tap(find.text(l10n.desktopToggleReactions));
+      await tester.pump();
+
+      expect(reactionsCubit.state, isTrue);
+      expect(interactions, equals(1));
+      expect(
+        iconColor(tester, DivineIconName.chatCircleFill),
+        equals(VineTheme.vineGreen),
+      );
+      expect(
+        find.bySemanticsLabel(l10n.videoSettingsReactionsDisable),
+        findsOneWidget,
+      );
+    });
+  });
 }

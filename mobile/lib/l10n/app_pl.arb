@@ -7302,5 +7302,10 @@
   "walletDeleteAccountForfeitTitle": "Trwale utracić środki z portfela?",
   "walletDeleteAccountForfeitWarning": "Usunięcie tego konta trwale usuwa jego klucze podpisu. Każde pozostałe saldo ecash lub oczekująca płatność przepadnie na zawsze i Divine nie będzie mogło ich odzyskać.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostały {count} sat przepadnie na zawsze i Divine nie będzie mogło go odzyskać.} few{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe {count} sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.} many{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe {count} sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.} other{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe {count} sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Usuń i utrać środki"
+  "walletDeleteAccountConfirmForfeitAction": "Usuń i utrać środki",
+  "desktopRailActivity": "Aktywność",
+  "desktopRailLibrary": "Biblioteka",
+  "desktopRailCreate": "Utwórz",
+  "desktopToggleAutoAdvance": "Automatyczne przechodzenie",
+  "desktopToggleReactions": "Reakcje"
 }

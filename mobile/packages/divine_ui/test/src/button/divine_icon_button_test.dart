@@ -416,6 +416,51 @@ void main() {
       );
 
       testWidgets(
+        'compact size is 40px with or without a border, tap target included',
+        (tester) async {
+          // Compact is for mouse and trackpad screens: no touch padding, and
+          // a border comes out of the padding instead of growing the button.
+          final sizes = <DivineIconButtonType, Size>{};
+          for (final type in [
+            DivineIconButtonType.secondary,
+            DivineIconButtonType.primary,
+            DivineIconButtonType.ghost,
+          ]) {
+            await tester.pumpWidget(
+              buildTestWidget(
+                size: DivineIconButtonSize.compact,
+                type: type,
+                onPressed: () {},
+              ),
+            );
+            sizes[type] = tester.getSize(find.byType(DivineIconButton));
+            expect(tester.getSize(find.byType(InkWell)), const Size(40, 40));
+          }
+
+          expect(
+            sizes.values,
+            everyElement(const Size(40, 40)),
+            reason: 'got $sizes',
+          );
+        },
+      );
+
+      testWidgets('compact size keeps the 24px icon and a 16px radius', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            size: DivineIconButtonSize.compact,
+            onPressed: () {},
+          ),
+        );
+
+        expect(tester.getSize(find.byType(DivineIcon)), const Size(24, 24));
+        final inkWell = tester.widget<InkWell>(find.byType(InkWell));
+        expect(inkWell.borderRadius, BorderRadius.circular(16));
+      });
+
+      testWidgets(
         'base size: InkWell tap target matches the 48px pill exactly',
         (tester) async {
           await tester.pumpWidget(buildTestWidget(onPressed: () {}));

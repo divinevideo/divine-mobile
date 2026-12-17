@@ -18026,5 +18026,25 @@
   "walletDeleteAccountConfirmForfeitAction": "Delete and lose funds",
   "@walletDeleteAccountConfirmForfeitAction": {
     "description": "Final destructive button confirming the user accepts permanently losing remaining wallet funds"
+  },
+  "desktopRailActivity": "Activity",
+  "@desktopRailActivity": {
+    "description": "Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot."
+  },
+  "desktopRailLibrary": "Library",
+  "@desktopRailLibrary": {
+    "description": "Short label under the clapperboard icon in the desktop side rail. Opens your library of recorded clips and drafts. One word where the language allows; it sits under a 24px icon in a 72px-wide slot."
+  },
+  "desktopRailCreate": "Create",
+  "@desktopRailCreate": {
+    "description": "Short label under the camera button in the desktop side rail. The button opens the camera to record a new video. A verb; one word where the language allows."
+  },
+  "desktopToggleAutoAdvance": "Auto advance",
+  "@desktopToggleAutoAdvance": {
+    "description": "Short label under the auto-advance toggle in the bar over the video on desktop. When on, the feed moves to the next video by itself after the current one loops. Keep it as short as the language allows; it sits under a 24px icon."
+  },
+  "desktopToggleReactions": "Reactions",
+  "@desktopToggleReactions": {
+    "description": "Short label under the reactions toggle in the bar over the video on desktop. When on, each video shows its top comment over the video after its first loop. Use the same word as the 'Reactions on' / 'Reactions off' confirmations. One word where the language allows."
   }
 }

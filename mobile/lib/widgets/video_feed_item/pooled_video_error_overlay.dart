@@ -253,7 +253,7 @@ class _PooledVideoErrorOverlayState
                   imageUrl: widget.video.thumbnailUrl!,
                   fit: posterFit,
                   alignment: posterFit == BoxFit.contain
-                      ? feedLetterboxAlignment
+                      ? FeedLetterboxAlignment.of(context)
                       : Alignment.center,
                   fadeInDuration: Duration.zero,
                   fadeOutDuration: Duration.zero,

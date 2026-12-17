@@ -6855,5 +6855,10 @@
   "walletDeleteAccountForfeitTitle": "지갑 자금을 영구적으로 포기할까요?",
   "walletDeleteAccountForfeitWarning": "이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 ecash 잔액이나 대기 중인 결제는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 {count} sats는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.}}",
-  "walletDeleteAccountConfirmForfeitAction": "자금 포기 후 삭제"
+  "walletDeleteAccountConfirmForfeitAction": "자금 포기 후 삭제",
+  "desktopRailActivity": "활동",
+  "desktopRailLibrary": "라이브러리",
+  "desktopRailCreate": "만들기",
+  "desktopToggleAutoAdvance": "자동 넘기기",
+  "desktopToggleReactions": "반응"
 }

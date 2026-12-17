@@ -6339,5 +6339,10 @@
   "walletDeleteAccountForfeitTitle": "Permanenteng mawala ang pondo sa wallet?",
   "walletDeleteAccountForfeitWarning": "Permanenteng binubura ng pagbura sa account na ito ang signing keys nito. Ang anumang natitirang ecash balanse o nakabinbing bayad ay mawawala nang tuluyan at hindi maibabalik ng Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Permanenteng binubura ng pagbura sa account na ito ang signing keys nito. Ang natitira mong {count} sat ay mawawala nang tuluyan at hindi maibabalik ng Divine.} other{Permanenteng binubura ng pagbura sa account na ito ang signing keys nito. Ang natitira mong {count} sats ay mawawala nang tuluyan at hindi maibabalik ng Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Burahin at mawala ang pondo"
+  "walletDeleteAccountConfirmForfeitAction": "Burahin at mawala ang pondo",
+  "desktopRailActivity": "Activity",
+  "desktopRailLibrary": "Library",
+  "desktopRailCreate": "Gumawa",
+  "desktopToggleAutoAdvance": "Auto advance",
+  "desktopToggleReactions": "Reactions"
 }

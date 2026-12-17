@@ -154,20 +154,17 @@ void openVideoSticker(
 /// The rect a video of [aspectRatio] fills in [box], the way the feed fits
 /// it: covering the box, centered, unless it is square or
 /// [shouldPortraitExpand] is off, when it is contained in it at
-/// [feedLetterboxAlignment].
+/// [letterboxAlignment].
 Rect videoFrameRect(
   double aspectRatio,
   Size box, {
   required bool shouldPortraitExpand,
+  Alignment letterboxAlignment = feedLetterboxAlignment,
 }) {
   // Allows the same float rounding of a square video the player allows.
   final covers = shouldPortraitExpand && (aspectRatio - 1).abs() >= 1e-6;
   if (!covers) {
-    return letterboxVideoRect(
-      aspectRatio,
-      box,
-      alignment: feedLetterboxAlignment,
-    );
+    return letterboxVideoRect(aspectRatio, box, alignment: letterboxAlignment);
   }
   final height = math.max(box.width / aspectRatio, box.height);
   return Rect.fromCenter(
@@ -351,12 +348,14 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   @override
   Widget build(BuildContext context) {
     if (_shown.isEmpty || _aspectRatio <= 0) return const SizedBox.shrink();
+    final letterboxAlignment = FeedLetterboxAlignment.of(context);
     final areas = LayoutBuilder(
       builder: (context, constraints) {
         final frame = videoFrameRect(
           _aspectRatio,
           constraints.biggest,
           shouldPortraitExpand: widget.shouldPortraitExpand,
+          letterboxAlignment: letterboxAlignment,
         );
         // A sticker reaching past a contained video's edge is cut there in
         // the frames, so its copy and its button are cut there too.

@@ -21,6 +21,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/user_avatar.dart';
+import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_reposters_cubit.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -607,23 +608,19 @@ class _MoreRepostersChip extends StatelessWidget {
     // — the same handoff every other destination in this sheet uses. The push
     // runs against the host context, which is outside the modal's widget
     // tree.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
     final location = VideoRepostersRouteData(
       eventId: video.id,
       a: video.addressableId,
     ).location;
-    Navigator.of(context).pop();
-    // Defer to the next frame so the modal route's pop has settled in the
-    // route stack before we push the destination route.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
-      runDetached(
+    navigateFromSheetOrPage(
+      context,
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause<void>(location),
         'open reposters list',
         logName: 'MetadataUserChips',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }
 
@@ -699,14 +696,8 @@ class _TappableUserChip extends ConsumerWidget {
     // Dismiss the sheet first, then navigate from the root navigator context.
     // GoRouter extensions can throw when called from inside a modal bottom
     // sheet (the router is not in the modal's widget tree).
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
     final route = OtherProfileRouteData(npub: npub);
-    // Defer to the next frame so the modal route's pop has settled in the
-    // route stack before we push the destination route from the root
-    // navigator's context.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
+    navigateFromSheetOrPage(context, (hostContext) {
       if (route.namesSignedInAccount(hostContext)) {
         route.ownProfileTab.go(hostContext);
         return;

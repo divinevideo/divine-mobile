@@ -191,6 +191,13 @@ enum FeatureFlag {
     "Put a New / Popular switch and a create button on top of Explore's "
         'Series tab, as on the Lists tab (#11402).',
     audience: FeatureFlagAudience.internal,
+  ),
+  desktopLayout(
+    'Desktop Layout',
+    'On a computer or in a wide browser window, show Divine with a side '
+        'rail, the loop on a stage and a panel beside it for its details and '
+        'comments. Off until every screen has its desktop layout.',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(

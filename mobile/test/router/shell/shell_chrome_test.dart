@@ -16,6 +16,7 @@ import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/router/shell/shell_chrome.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/vine_bottom_nav.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -68,6 +69,7 @@ void main() {
       VoidCallback? onBackPressed,
       int currentIndex = 1,
       Widget branch = const Text('branch content'),
+      bool desktopLayout = false,
     }) async {
       await tester.pumpWidget(
         MultiBlocProvider(
@@ -82,16 +84,19 @@ void main() {
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: AdaptiveLayoutScope(
-                child: ShellChrome(
-                  currentIndex: currentIndex,
-                  title: title,
-                  routeContext: routeContext,
-                  suppressAppBar: suppressAppBar,
-                  showBackButton: showBackButton,
-                  resizeToAvoidBottomInset: true,
-                  onBackPressed: onBackPressed ?? () {},
-                  child: branch,
+              home: DesktopLayoutScope(
+                isActive: desktopLayout,
+                child: AdaptiveLayoutScope(
+                  child: ShellChrome(
+                    currentIndex: currentIndex,
+                    title: title,
+                    routeContext: routeContext,
+                    suppressAppBar: suppressAppBar,
+                    showBackButton: showBackButton,
+                    resizeToAvoidBottomInset: true,
+                    onBackPressed: onBackPressed ?? () {},
+                    child: branch,
+                  ),
                 ),
               ),
             ),
@@ -207,6 +212,24 @@ void main() {
         );
         expect(home.dy, lessThan(explore.dy));
         expect(home.dx, equals(explore.dx));
+      });
+
+      testWidgets('draws no navigation of its own in the desktop layout, '
+          'whose rail stands beside every screen', (tester) async {
+        const window = Size(1352, 900);
+        const branchKey = ValueKey('branch');
+        setWindow(tester, window);
+        await pumpChrome(
+          tester,
+          suppressAppBar: true,
+          desktopLayout: true,
+          branch: const SizedBox.expand(key: branchKey),
+        );
+
+        expect(find.byType(VineBottomNav), findsNothing);
+        // The branch takes the window from edge to edge.
+        expect(tester.getTopLeft(find.byKey(branchKey)), equals(Offset.zero));
+        expect(tester.getSize(find.byKey(branchKey)).width, window.width);
       });
 
       testWidgets('keeps the bottom bar in portrait', (tester) async {

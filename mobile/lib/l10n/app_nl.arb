@@ -7302,5 +7302,10 @@
   "walletDeleteAccountForfeitTitle": "Wallet-tegoed definitief verliezen?",
   "walletDeleteAccountForfeitWarning": "Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Elk resterend ecash-saldo of elke openstaande betaling gaat voor altijd verloren en kan niet door Divine worden hersteld.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Je resterende {count} sat gaat voor altijd verloren en kan niet door Divine worden hersteld.} other{Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Je resterende {count} sats gaan voor altijd verloren en kunnen niet door Divine worden hersteld.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Verwijderen en tegoed verliezen"
+  "walletDeleteAccountConfirmForfeitAction": "Verwijderen en tegoed verliezen",
+  "desktopRailActivity": "Activiteit",
+  "desktopRailLibrary": "Bibliotheek",
+  "desktopRailCreate": "Maken",
+  "desktopToggleAutoAdvance": "Automatisch doorgaan",
+  "desktopToggleReactions": "Reacties"
 }

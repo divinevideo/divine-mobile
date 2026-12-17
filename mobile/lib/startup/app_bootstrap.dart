@@ -72,6 +72,7 @@ import 'package:openvine/startup/image_cache_budget.dart';
 import 'package:openvine/startup/startup_coordinator_factory.dart';
 import 'package:openvine/startup/startup_phases.dart';
 import 'package:openvine/startup/window_size_constants.dart';
+import 'package:openvine/ui/desktop/desktop_window.dart';
 import 'package:openvine/utils/app_uptime.dart';
 import 'package:openvine/utils/cache_manager_flutter_error.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -362,6 +363,9 @@ Future<void> startOpenVineApp({
         // If window_manager fails, continue without it - app will still work
         Log.error('Window manager initialization failed: $e', name: 'main');
         startupPerformance.completePhase('window_manager');
+      } finally {
+        // The desktop layout may now resize the window.
+        markInitialWindowSetupDone();
       }
     });
   }
