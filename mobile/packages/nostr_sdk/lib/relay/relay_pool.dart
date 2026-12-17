@@ -373,11 +373,9 @@ class RelayPool {
   /// One-shot queries no relay took at all, so nothing can ever answer them.
   ///
   /// No relay ran `saveQuery`, so there is no terminal frame still owed and no
-  /// post-AUTH replay. A failed send does leave the raw `REQ` in the relay's
-  /// `pendingMessages` for the next `onConnected` to replay — `_isReqNaming`
-  /// only skips REQs naming a *saved* subscription — but a query that was
-  /// never saved has no [Subscription] to admit the results, so anything it
-  /// draws back drops at the subscription lookup. Waiting is therefore
+  /// post-AUTH replay. A failed send is not queued for the next socket either:
+  /// a query that was never saved has no [Subscription] to admit the results,
+  /// and nothing would ever `CLOSE` it. Waiting is therefore
   /// pointless: the caller's answer cannot change between here and its
   /// deadline. [requireAllRelaysSettled] used to wait anyway because
   /// completing looked identical to "every relay says there is nothing";
@@ -1707,8 +1705,10 @@ class RelayPool {
       } else {
         // Skip reconnect during query fan-out to avoid blocking
         // other relays while one dead relay tries exponential backoff.
+        // Never queue the REQ: an unsaved query cannot take results, and a
+        // REQ replayed after it settled would never be closed.
         final result = await relay
-            .send(message, skipReconnect: true)
+            .send(message, skipReconnect: true, queueIfFailed: false)
             .timeout(perRelaySendTimeout, onTimeout: () => false);
         if (result) {
           relay.saveQuery(subscription);

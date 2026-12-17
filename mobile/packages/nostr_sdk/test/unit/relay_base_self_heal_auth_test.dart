@@ -588,6 +588,29 @@ void main() {
       expect(relay.pendingAuthedMessages, isEmpty);
     });
 
+    test('a one-shot query that settled while the socket was down sends no '
+        'REQ on the reconnected socket', () async {
+      await challenge(factory.lastChannel!, 'challenge-1');
+      await dropSocket();
+
+      final result = await nostr.queryEventsDetailed([
+        {
+          'kinds': [EventKind.giftWrap],
+        },
+      ], timeout: const Duration(milliseconds: 200));
+      expect(result.events, isEmpty);
+      expect(
+        relay.pendingMessages.where((frame) => frame.first == 'REQ'),
+        isEmpty,
+        reason:
+            'nothing saved the query, so a queued REQ would outlive its '
+            'caller and no EOSE could ever CLOSE it',
+      );
+
+      final second = await reopenSocket();
+      expect(_reqSubIds(second), isEmpty);
+    });
+
     test('writes held behind the previous socket\'s unfinished handshake go '
         'out once each, in order, on a reconnected socket that is never '
         'challenged', () async {
