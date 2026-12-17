@@ -115,10 +115,13 @@ class PublishBundleTest(unittest.TestCase):
         for abi in ("armeabi-v7a", "arm64-v8a"):
             (apk_root / f"app-{abi}-release.apk").write_bytes(b"standalone apk")
         write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
-        with self.assertRaisesRegex(ProviderError, "libflutter.so"):
-            self.publish()
-        self.assertFalse(self.ledger.creates)
-        self.assertFalse(self.play.calls)
+        for skip_play_upload in ("false", "true"):
+            with self.subTest(skip_play_upload=skip_play_upload):
+                self.env["SKIP_PLAY_UPLOAD"] = skip_play_upload
+                with self.assertRaisesRegex(ProviderError, "base/lib/x86_64/libflutter.so"):
+                    self.publish()
+                self.assertFalse(self.ledger.creates)
+                self.assertFalse(self.play.calls)
 
     def test_corrupt_bundle_stops_before_retention(self):
         self.aab.write_bytes(b"invalid archive")
