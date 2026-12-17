@@ -10,7 +10,10 @@ import dalvik.system.BaseDexClassLoader
 import java.io.IOException
 import java.util.zip.ZipFile
 
-/** Choose a native screen before FlutterFragmentActivity can attach or restore a FlutterFragment. */
+/**
+ * Swaps MainActivity for [IncompleteInstallActivity] when libflutter.so is missing,
+ * before FlutterFragmentActivity can attach or restore a FlutterFragment.
+ */
 class DivineComponentFactory : AppComponentFactory() {
     override fun instantiateApplicationCompat(cl: ClassLoader, className: String): Application =
         super.instantiateApplicationCompat(cl, className).also { application = it }

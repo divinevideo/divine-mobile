@@ -9,7 +9,10 @@ import android.os.Bundle
 import android.widget.Button
 import androidx.core.view.WindowCompat
 
-/** The engine is missing, so even the recovery instructions must work without Dart. */
+/**
+ * Stands in for MainActivity when the Flutter engine is missing, so it must work without Dart.
+ * [DivineComponentFactory] creates it under MainActivity's manifest entry; it has none of its own.
+ */
 class IncompleteInstallActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.NormalTheme)
