@@ -30,8 +30,7 @@ class ConversationMessageSent extends ConversationEvent {
   /// `emoji` tag of a sticker.
   final List<List<String>> additionalTags;
 
-  /// When a one-to-one message is dated, in Unix seconds; now when null. A
-  /// group message is always dated now.
+  /// When the message is dated, in Unix seconds; now when null.
   final int? createdAt;
 
   @override
