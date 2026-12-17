@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
@@ -747,6 +748,94 @@ void main() {
         expect(result.timedOut, isFalse);
       });
     });
+  });
+
+  group('RelayPool one-shot query sent while the socket is connecting', () {
+    const relayUrl = 'wss://relay.divine.video';
+    const testPrivateKey =
+        '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
+
+    test(
+      'writes no REQ when the handshake finishes after the send gave up',
+      () {
+        fakeAsync((async) {
+          final factory = FakeWebSocketChannelFactory();
+          final relay = RelayBase(
+            relayUrl,
+            RelayStatus(relayUrl),
+            channelFactory: factory,
+          );
+          final nostr = Nostr(
+            LocalNostrSigner(testPrivateKey),
+            [],
+            (url) => RelayBase(url, RelayStatus(url)),
+          );
+          unawaited(nostr.relayPool.add(relay));
+          async.flushMicrotasks();
+          expect(
+            relay.relayStatus.connected,
+            equals(ClientConnected.connected),
+          );
+          final firstSocket = factory.lastChannel!;
+
+          final handshake = Completer<void>();
+          factory.readyFutureFactory = () => handshake.future;
+          unawaited(relay.forceReconnect());
+          async.flushMicrotasks();
+          expect(relay.isSocketConnecting, isTrue);
+
+          String? subId;
+          unawaited(
+            nostr.relayPool
+                .query([
+                  {
+                    'kinds': [EventKind.giftWrap],
+                  },
+                ], (_) {})
+                .then((result) {
+                  subId = result.id;
+                  expect(
+                    result.sentTo,
+                    isEmpty,
+                    reason:
+                        'the socket was still connecting when the send '
+                        'gave up, so the relay never took the REQ',
+                  );
+                }),
+          );
+          async.elapse(RelayPool.perRelaySendTimeout);
+          expect(subId, isNotNull);
+
+          // The handshake lands after the send gave up but well inside the
+          // connection timeout, which an undeadlined send would still wait out.
+          async.elapse(const Duration(seconds: 1));
+          handshake.complete();
+          async.flushMicrotasks();
+          expect(
+            relay.relayStatus.connected,
+            equals(ClientConnected.connected),
+          );
+
+          final reconnected = [
+            for (final channel in factory.createdChannels)
+              if (!identical(channel, firstSocket)) channel,
+          ];
+          expect(reconnected, isNotEmpty);
+          for (final socket in reconnected) {
+            expect(
+              _reqSubIds(socket),
+              isEmpty,
+              reason:
+                  'nothing saved the query, so a late REQ would stay open '
+                  'on the relay with no EOSE able to close it',
+            );
+          }
+
+          nostr.close();
+          async.flushMicrotasks();
+        });
+      },
+    );
   });
 }
 

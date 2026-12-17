@@ -1705,10 +1705,16 @@ class RelayPool {
       } else {
         // Skip reconnect during query fan-out to avoid blocking
         // other relays while one dead relay tries exponential backoff.
-        // Never queue the REQ: an unsaved query cannot take results, and a
-        // REQ replayed after it settled would never be closed.
+        // Never queue the REQ, and give the send the same deadline as the
+        // timeout: an unsaved query cannot take results, and a REQ written
+        // after this returns false would never be closed.
         final result = await relay
-            .send(message, skipReconnect: true, queueIfFailed: false)
+            .send(
+              message,
+              skipReconnect: true,
+              queueIfFailed: false,
+              deadline: clock.now().add(perRelaySendTimeout),
+            )
             .timeout(perRelaySendTimeout, onTimeout: () => false);
         if (result) {
           relay.saveQuery(subscription);
