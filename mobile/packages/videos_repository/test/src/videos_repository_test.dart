@@ -1270,7 +1270,7 @@ void main() {
         );
 
         test(
-          'stale refresh timing out after a newer refresh or cache clear does '
+          'stale refresh ending after a newer refresh or cache clear does '
           'not repopulate Latest',
           () async {
             when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
@@ -1294,6 +1294,8 @@ void main() {
             );
 
             var relayCall = 0;
+            final staleReadStarted = Completer<void>();
+            final logoutReadStarted = Completer<void>();
             final slowRelayFirst = Completer<List<Event>>();
             final slowRelayLogout = Completer<List<Event>>();
             when(() => mockNostrClient.queryEvents(any())).thenAnswer((_) {
@@ -1309,6 +1311,7 @@ void main() {
                 ]);
               }
               if (relayCall == 2) {
+                staleReadStarted.complete();
                 return slowRelayFirst.future;
               }
               if (relayCall == 3) {
@@ -1321,6 +1324,7 @@ void main() {
                   ),
                 ]);
               }
+              logoutReadStarted.complete();
               return slowRelayLogout.future;
             });
 
@@ -1328,7 +1332,6 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              recentRelayRefreshTimeout: const Duration(milliseconds: 50),
             );
 
             // Seed cache with `relay-old` + `api-initial`.
@@ -1341,13 +1344,12 @@ void main() {
               equals(['relay-old', 'api-initial']),
             );
 
-            // Start a slow refresh that will time out, then complete a newer
-            // refresh while the first is still awaiting relays.
+            // Complete a newer refresh while the first is awaiting relays.
             final staleRefreshFuture = repositoryWithApi.getNewVideos(
               skipCache: true,
               limit: 5,
             );
-            await Future<void>.delayed(const Duration(milliseconds: 5));
+            await staleReadStarted.future;
 
             apiVideoId = 'api-fresh';
             final newerRefresh = await repositoryWithApi.getNewVideos(
@@ -1359,7 +1361,7 @@ void main() {
               equals(['relay-fresh', 'api-fresh']),
             );
 
-            // Wait for the stale refresh to finish timing out.
+            slowRelayFirst.complete([]);
             final staleResult = await staleRefreshFuture;
             expect(
               staleResult.videos.map((v) => v.id),
@@ -1376,16 +1378,15 @@ void main() {
               equals(['relay-fresh', 'api-fresh']),
             );
 
-            // Now start another slow refresh, clear the cache (simulating
-            // logout), and verify the timed-out refresh neither retains
-            // pre-logout cached items nor repopulates the cache.
+            // Clear the cache while a refresh is awaiting relays.
             final preLogoutRefreshFuture = repositoryWithApi.getNewVideos(
               skipCache: true,
               limit: 5,
             );
-            await Future<void>.delayed(const Duration(milliseconds: 5));
+            await logoutReadStarted.future;
             repositoryWithApi.clearInMemoryFeedCache();
 
+            slowRelayLogout.complete([]);
             final preLogoutResult = await preLogoutRefreshFuture;
             expect(
               preLogoutResult.videos.map((v) => v.id),
