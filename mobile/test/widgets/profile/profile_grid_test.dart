@@ -2288,6 +2288,28 @@ void main() {
       },
     );
 
+    testWidgets(
+      'reselecting the current kind keeps the profile scroll offset',
+      (
+        tester,
+      ) async {
+        final scrollController = await pumpLists(tester);
+        await openLists(tester);
+        scrollController.jumpTo(scrollController.position.maxScrollExtent - 22);
+        await tester.pumpAndSettle();
+        expect(shownLists(tester).pixels, 0);
+        expect(
+          find.byType(CollapsingToggle<ListsGalleryKind>).hitTestable(),
+          findsOneWidget,
+        );
+        final before = scrollController.offset;
+
+        await showPeopleLists(tester);
+
+        expect(scrollController.offset, before);
+      },
+    );
+
     testWidgets('scrolling the profile header rebuilds no card', (
       tester,
     ) async {

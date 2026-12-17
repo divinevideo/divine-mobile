@@ -28,18 +28,23 @@ class ProfileListsGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(currentAuthStateProvider);
     final viewer = ref.watch(authServiceProvider).currentPublicKeyHex;
-    final kind = ref.watch(
-      profileListsKindProvider.select((kinds) => kinds[viewer]),
+    final selected = ref.watch(
+      profileListsKindProvider.select(
+        (kinds) => kinds[viewer] ?? ListsGalleryKind.people,
+      ),
     );
     final kinds = ref.read(profileListsKindProvider.notifier);
-    void select(ListsGalleryKind kind) =>
-        kinds.state = {...kinds.state, viewer: kind};
+    void select(ListsGalleryKind kind) {
+      final currentKinds = kinds.state;
+      if (kind == (currentKinds[viewer] ?? ListsGalleryKind.people)) return;
+      kinds.state = {...currentKinds, viewer: kind};
+    }
 
     final colors = context.vineColors;
     return ListsGallery(
-      selected: kind ?? ListsGalleryKind.people,
+      selected: selected,
       onSelected: select,
-      // Shows the new list once its form is done.
+      // Switch before opening the form so its kind is selected on return.
       onCreate: select,
       people: const _PeopleListsGallery(),
       videos: const _VideoListsGallery(),
