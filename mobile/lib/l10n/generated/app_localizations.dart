@@ -25219,18 +25219,6 @@ abstract class AppLocalizations {
   /// **'We can\'t show your response deadline right now. Contact support if you need help.'**
   String get minorAccountReviewResponseClockUnavailableBody;
 
-  /// Heading above the support action that introduces the restricted-minor reconsideration policy. Approved wording from #8239 — do not reword without a product decision.
-  ///
-  /// In en, this message translates to:
-  /// **'Think we got this wrong?'**
-  String get minorAccountReviewAppealTitle;
-
-  /// Tells a restricted 13-to-15-year-old how to ask support to reconsider the decision without promising a reversal. The approved #8239 wording with only the routing clause changed to name the Contact Support action (#9176); the promise language is unchanged.
-  ///
-  /// In en, this message translates to:
-  /// **'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.'**
-  String get minorAccountReviewAppealTeenBody;
-
   /// Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. The approved #8239 wording with the actor changed to the parent or guardian, and the routing clause changed to email because this path opens the parent-support email screen (#9176); the promise language is unchanged.
   ///
   /// In en, this message translates to:
@@ -29035,17 +29023,17 @@ abstract class AppLocalizations {
   /// **'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.'**
   String get accountStatusKeysUnaffectedBody;
 
-  /// Heading for the appeal section.
+  /// Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision.
   ///
   /// In en, this message translates to:
-  /// **'If you think this is wrong'**
-  String get accountStatusAppealHeading;
+  /// **'Think we got this wrong?'**
+  String get accountAppealHeading;
 
-  /// States the appeals policy plainly and points to support as the channel, without promising a formal appeals process.
+  /// Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without promising a reversal, and implies no formal appeals process or independent reviewer. "Contact support" names the Contact Support action below it. The approved #8239 wording; keep the promise language when translating.
   ///
   /// In en, this message translates to:
-  /// **'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.'**
-  String get accountStatusAppealBody;
+  /// **'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.'**
+  String get accountAppealBody;
 
   /// Button opening the account portability page.
   ///

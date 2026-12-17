@@ -854,8 +854,6 @@ const _knownUntranslatedDebt = <String>{
   'accountStatusSignedOutBody',
   'accountStatusKeysUnaffectedHeading',
   'accountStatusKeysUnaffectedBody',
-  'accountStatusAppealHeading',
-  'accountStatusAppealBody',
   'accountStatusMoveAccount',
   'accountStatusRetry',
   // Age-review closure copy (support-trust-safety#260). Kid-facing policy copy,
@@ -906,11 +904,12 @@ const _knownUntranslatedDebt = <String>{
   'devOptionsAgeReviewClosureTitle',
   'devOptionsAgeReviewClosureSubtitle',
   'devOptionsAgeReviewClosureEnabledToast',
-  // Restricted-minor appeal policy (#8239). This is load-bearing age and
+  // Reconsideration policy (#8239), shared by the account status and
+  // restricted-minor review screens (#8248). This is load-bearing age and
   // moderation copy, so non-English locales fall back to English until
-  // speaker review.
-  'minorAccountReviewAppealTitle',
-  'minorAccountReviewAppealTeenBody',
+  // speaker review. Telugu keeps the heading from its first pass (#8473).
+  'accountAppealHeading',
+  'accountAppealBody',
   'minorAccountReviewAppealUnder13Body',
   // Fallback note prepended to the support email when native messaging is
   // unavailable (#9172). Awaiting a translation pass.

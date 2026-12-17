@@ -811,21 +811,24 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(MinorAccountReviewScreen)),
         );
+        // #8248: outside the under-13 path the card reads the same heading and
+        // body as the account status screen. The under-13 body stays its own:
+        // it speaks to a parent and routes to the parent-support email screen.
         final expectedBody = ageBand == SuspectedAgeBand.under13
             ? l10n.minorAccountReviewAppealUnder13Body
-            : l10n.minorAccountReviewAppealTeenBody;
+            : l10n.accountAppealBody;
         final otherBody = ageBand == SuspectedAgeBand.under13
-            ? l10n.minorAccountReviewAppealTeenBody
+            ? l10n.accountAppealBody
             : l10n.minorAccountReviewAppealUnder13Body;
 
         await tester.scrollUntilVisible(
-          find.text(l10n.minorAccountReviewAppealTitle),
+          find.text(l10n.accountAppealHeading),
           200,
           scrollable: find.byType(Scrollable),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.minorAccountReviewAppealTitle), findsOneWidget);
+        expect(find.text(l10n.accountAppealHeading), findsOneWidget);
         expect(find.text(expectedBody), findsOneWidget);
         expect(find.text(otherBody), findsNothing);
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
@@ -882,7 +885,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.supportContactSupport), findsOneWidget);
-      expect(find.text(l10n.minorAccountReviewAppealTitle), findsOneWidget);
+      expect(find.text(l10n.accountAppealHeading), findsOneWidget);
     });
 
     testWidgets(
