@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 class AppConfig {
   /// Public discovery policy supplied by release configuration as a JSON array.
   /// A missing or malformed input is reported by the repository provider.
@@ -59,14 +61,20 @@ class AppConfig {
   /// Instagram Stories is offered only in builds that set one.
   static const String metaAppId = String.fromEnvironment('META_APP_ID');
 
-  /// The folder the animated stickers are downloaded from, set per build with
-  /// `ANIMATED_STICKERS_URL`. It has to be an `https` address without a slash
-  /// at the end: the media cache turns any other scheme away.
+  /// The folder the animated stickers are downloaded from. It has to be an
+  /// `https` address without a slash at the end: the media cache turns any
+  /// other scheme away.
   ///
-  /// The sticker picker offers its Animated mode only in builds that set one.
-  static const String animatedStickersUrl = String.fromEnvironment(
-    'ANIMATED_STICKERS_URL',
-  );
+  /// The files in it never change and are cached for a year, so a new version
+  /// of them goes into a new folder. Empty on web, where the full-size file of
+  /// a placed sticker cannot be kept on the device; the sticker picker offers
+  /// its Animated mode only where this is set.
+  static const String animatedStickersUrl = kIsWeb
+      ? ''
+      : String.fromEnvironment(
+          'ANIMATED_STICKERS_URL',
+          defaultValue: 'https://static.divine.video/stickers/v1',
+        );
 
   // App configuration
   static const String appName = 'Divine';

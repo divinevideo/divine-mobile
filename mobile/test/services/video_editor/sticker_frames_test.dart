@@ -14,6 +14,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/rec_timer_paint.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -455,6 +456,7 @@ void main() {
 
       test('export as the still the canvas shows in a build that cannot '
           'download them', () async {
+        debugAnimatedStickersUrl = '';
         final captured = await _captured(animated(), const ui.Size(2, 1));
 
         expect((await export(captured)).single, same(captured));

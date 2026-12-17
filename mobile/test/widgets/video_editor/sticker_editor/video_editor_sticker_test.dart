@@ -14,6 +14,7 @@ import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 
 import '../../../helpers/animated_sticker_fixture.dart';
@@ -305,6 +306,8 @@ void main() {
 
       testWidgets('shows only the still image in a build that does not know '
           'where to download the moving one', (tester) async {
+        debugAnimatedStickersUrl = '';
+
         await tester.pumpWidget(
           buildTestWidget(
             sticker: animatedTestSticker,
