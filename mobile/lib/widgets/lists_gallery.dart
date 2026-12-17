@@ -211,6 +211,7 @@ class _ListsGalleryState extends State<ListsGallery>
                       columns: columns,
                       ground: widget.ground,
                       physics: widget.physics,
+                      isSelected: kind == selected,
                       header: kind == selected
                           ? _GalleryHeader(
                               key: _headerKey,
@@ -320,6 +321,7 @@ class _GalleryScope extends InheritedWidget {
     required this.ground,
     required this.physics,
     required this.scroll,
+    required this.isSelected,
     required this.header,
     required super.child,
   });
@@ -343,6 +345,9 @@ class _GalleryScope extends InheritedWidget {
   /// Scrolls this gallery.
   final ScrollController scroll;
 
+  /// Whether this gallery's kind is the one chosen.
+  final bool isSelected;
+
   /// The shared [_GalleryHeader], when this gallery is selected.
   final Widget? header;
 
@@ -365,6 +370,7 @@ class _GalleryScope extends InheritedWidget {
       ground != oldWidget.ground ||
       physics != oldWidget.physics ||
       scroll != oldWidget.scroll ||
+      isSelected != oldWidget.isSelected ||
       header != oldWidget.header;
 }
 
@@ -390,7 +396,7 @@ class _SlidingCards extends StatelessWidget {
       ),
       // Keep the moving header outside this focus boundary so switching
       // galleries doesn't unfocus the segment that triggered the switch.
-      child: ExcludeFocus(excluding: position.header == null, child: child),
+      child: ExcludeFocus(excluding: !position.isSelected, child: child),
     );
   }
 }
