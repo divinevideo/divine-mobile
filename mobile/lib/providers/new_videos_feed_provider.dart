@@ -205,6 +205,7 @@ class NewVideosFeed extends _$NewVideosFeed {
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
 
+    var activeVideos = currentState.videos;
     try {
       final videosRepository = _videosRepository;
       while (true) {
@@ -237,15 +238,25 @@ class NewVideosFeed extends _$NewVideosFeed {
                   _nextCursor != null &&
                   (requestedUntil == null || _nextCursor! < requestedUntil);
         final hasMore = page.hasMore ?? false;
+        final incomingById = {
+          for (final video in page.videos) video.id.toLowerCase(): video,
+        };
+        final updatedExisting = <VideoEvent>[
+          for (final video in activeVideos)
+            if (!page.removedKeys.contains(video.id.toLowerCase()) &&
+                !page.removedKeys.contains(video.feedDedupKey))
+              incomingById[video.id.toLowerCase()] ?? video,
+        ];
         final dedupedNew = dedupeByFeedKey(
           page.videos,
-          alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
+          alreadySeen: updatedExisting.map((v) => v.feedDedupKey),
         );
         final allVideos = _limitPerCreator([
-          ...currentState.videos,
+          ...updatedExisting,
           ..._filterVideos(dedupedNew),
         ]);
-        final filteredNew = allVideos.skip(currentState.videos.length).toList();
+        final filteredNew = allVideos.skip(updatedExisting.length).toList();
+        activeVideos = allVideos;
 
         // A page with nothing new to show (capped, filtered or already
         // shown) must not strand the viewer at the end of the window.
@@ -272,7 +283,11 @@ class NewVideosFeed extends _$NewVideosFeed {
 
       if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
       state = AsyncData(
-        currentState.copyWith(isLoadingMore: false, error: e.toString()),
+        currentState.copyWith(
+          videos: activeVideos,
+          isLoadingMore: false,
+          error: e.toString(),
+        ),
       );
     }
   }

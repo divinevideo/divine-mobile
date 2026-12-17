@@ -5,6 +5,7 @@ import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -25,6 +26,8 @@ import '../helpers/test_provider_overrides.dart';
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
@@ -1198,6 +1201,96 @@ void main() {
           final after = container.read(provider).requireValue;
           expect(after.error, isNull);
           expect(after.videos.map((v) => v.createdAt), equals([300, 290]));
+        },
+      );
+
+      test(
+        'removes refused rows from active Latest feed when API continuation '
+        'hides a previously cached relay video',
+        () async {
+          final nostrClient = _MockNostrClient();
+          final apiClient = _MockFunnelcakeApiClient();
+          final relayVideo = videoEvent(300);
+          const pageSize = AppConstants.paginationBatchSize;
+          VideoStats stats(int n, {bool hidden = false}) => VideoStats.fromJson(
+            {
+              'id': videoEvent(n).id,
+              'pubkey': videoEvent(n).pubkey,
+              'd_tag': 'd-$n',
+              'kind': 34236,
+              'published_at': 300,
+              'created_at': n,
+              if (hidden) 'moderation_labels': ['graphic'],
+              'video_url': 'https://example.com/$n.mp4',
+            },
+          );
+          when(() => apiClient.isAvailable).thenReturn(true);
+          when(
+            () => apiClient.getBulkVideoStats(any()),
+          ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+          when(apiClient.getRecentVideosPage).thenAnswer(
+            (_) async => RecentVideosResponse(
+              videos: [for (var n = 301; n < 301 + pageSize; n++) stats(n)],
+              serverItemCount: pageSize,
+              hasMore: true,
+              nextCursor: 'p2',
+            ),
+          );
+          when(() => apiClient.getRecentVideosPage(cursor: 'p2')).thenAnswer(
+            (_) async => RecentVideosResponse(
+              videos: [stats(300, hidden: true)],
+              serverItemCount: 1,
+              hasMore: false,
+              rawVideoKeys: {relayVideo.id, '34236:${relayVideo.pubkey}:d-300'},
+            ),
+          );
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [relayVideo],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+
+          final realRepo = VideosRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: apiClient,
+            contentFilter: (v) => v.moderationLabels.contains('graphic'),
+            inMemoryFeedCache: InMemoryFeedCache(),
+          );
+          final container = createContainer(
+            repositoryOverride: videosRepositoryProvider.overrideWithValue(
+              realRepo,
+            ),
+          );
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(provider.future);
+          await container.read(provider.notifier).refresh();
+          expect(
+            container
+                .read(provider)
+                .requireValue
+                .videos
+                .any((v) => v.id == relayVideo.id),
+            isTrue,
+          );
+
+          await container.read(provider.notifier).loadMore();
+          final after = container.read(provider).requireValue;
+          expect(after.error, isNull);
+          expect(after.videos.any((v) => v.id == relayVideo.id), isFalse);
+          expect(
+            (await realRepo.getNewVideos(
+              limit: pageSize,
+            )).videos.any((v) => v.id == relayVideo.id),
+            isFalse,
+          );
         },
       );
     });

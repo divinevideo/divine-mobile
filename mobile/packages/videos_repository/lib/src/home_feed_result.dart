@@ -30,6 +30,7 @@ class HomeFeedResult extends Equatable {
     this.recommendationPageCount = 0,
     this.followingPageCount = 0,
     this.seenVideosHidden = false,
+    this.removedKeys = const {},
   });
 
   /// All videos (following + list), sorted by createdAt descending.
@@ -74,6 +75,11 @@ class HomeFeedResult extends Equatable {
   /// had been seen, not that the feed has nothing.
   final bool seenVideosHidden;
 
+  /// Lowercase event IDs and canonical feed keys refused by this page (for
+  /// example by moderation or unplayable-row filtering) so callers can remove
+  /// previously cached copies from an active feed.
+  final Set<String> removedKeys;
+
   /// Replaces the visible videos while retaining upstream pagination metadata.
   HomeFeedResult withVideos(List<VideoEvent> videos) => HomeFeedResult(
     videos: videos,
@@ -86,6 +92,7 @@ class HomeFeedResult extends Equatable {
     recommendationPageCount: recommendationPageCount,
     followingPageCount: followingPageCount,
     seenVideosHidden: seenVideosHidden,
+    removedKeys: removedKeys,
   );
 
   @override
@@ -100,5 +107,6 @@ class HomeFeedResult extends Equatable {
     recommendationPageCount,
     followingPageCount,
     seenVideosHidden,
+    removedKeys,
   ];
 }
