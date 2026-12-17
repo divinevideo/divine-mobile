@@ -8386,6 +8386,365 @@ void main() {
         );
 
         test(
+          'hidden edit discovered on root stall blocks older visible revision '
+          'on an already-branched child relay cursor',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+            final pk = 'a' * 64;
+            final otherPk = 'b' * 64;
+            final rev200 = _createVideoEventWithDTag(
+              id: 'rev-200',
+              pubkey: pk,
+              dTag: 'shared-coord',
+              videoUrl: 'https://example.com/200.mp4',
+              createdAt: 200,
+              publishedAt: 200,
+            );
+            final midRow = _createVideoEventWithDTag(
+              id: 'mid-190',
+              pubkey: otherPk,
+              dTag: 'mid-coord',
+              videoUrl: 'https://example.com/mid.mp4',
+              createdAt: 190,
+              publishedAt: 190,
+            );
+            final rev250 = _createVideoEventWithDTag(
+              id: 'rev-250',
+              pubkey: pk,
+              dTag: 'shared-coord',
+              videoUrl: 'https://example.com/250.mp4',
+              createdAt: 250,
+              publishedAt: 200,
+            );
+            final hidden300 = _createVideoEventWithDTag(
+              id: 'rev-300',
+              pubkey: pk,
+              dTag: 'shared-coord',
+              videoUrl: 'https://example.com/300.mp4',
+              createdAt: 300,
+              publishedAt: 200,
+              hasContentWarning: true,
+            );
+
+            var calls = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+                preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
+              ),
+            ).thenAnswer((_) async {
+              calls++;
+              if (calls == 1) {
+                return QueryResult(
+                  events: [rev200],
+                  relays: const [
+                    QueryRelaySummary(
+                      url: 'wss://relay.one',
+                      oldestCreatedAt: 200,
+                      capped: true,
+                      boundaryComplete: true,
+                    ),
+                  ],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                );
+              }
+              if (calls == 2) {
+                // Reader A advances to child cursor w2.
+                return QueryResult(
+                  events: [midRow],
+                  relays: const [
+                    QueryRelaySummary(
+                      url: 'wss://relay.one',
+                      oldestCreatedAt: 190,
+                      capped: true,
+                      boundaryComplete: true,
+                    ),
+                  ],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                );
+              }
+              if (calls == 3) {
+                // Reader B retries root w1 and stalls on hidden edit at 300.
+                return QueryResult(
+                  events: [hidden300],
+                  relays: const [
+                    QueryRelaySummary(
+                      url: 'wss://relay.one',
+                      oldestCreatedAt: 300,
+                      capped: false,
+                    ),
+                  ],
+                  endedBy: QueryEnd.deadline,
+                );
+              }
+              // Reader A continues from child cursor w2 and sees older rev250.
+              return _completedRelayRead([rev250]);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+            );
+
+            final rootPage = await repo.getNewVideos(limit: 1);
+            final childPage = await repo.getNewVideos(
+              limit: 1,
+              cursor: rootPage.paginationCursor,
+            );
+            await expectLater(
+              repo.getNewVideos(limit: 1, cursor: rootPage.paginationCursor),
+              throwsA(isA<RelayPaginationStalledException>()),
+            );
+
+            final readerANext = await repo.getNewVideos(
+              limit: 1,
+              cursor: childPage.paginationCursor,
+            );
+            expect(readerANext.videos, isEmpty);
+            expect(
+              readerANext.removedKeys,
+              contains('34236:$pk:shared-coord'),
+            );
+          },
+        );
+
+        test(
+          'second reader sharing a relay cursor still receives a visible '
+          'replacement while a reopened cached feed does not duplicate it',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+            final pk = 'a' * 64;
+            final rev200 = _createVideoEventWithDTag(
+              id: 'rev-200',
+              pubkey: pk,
+              dTag: 'coord-vis',
+              videoUrl: 'https://example.com/200.mp4',
+              createdAt: 200,
+              publishedAt: 200,
+            );
+            final rev300 = _createVideoEventWithDTag(
+              id: 'rev-300',
+              pubkey: pk,
+              dTag: 'coord-vis',
+              videoUrl: 'https://example.com/300.mp4',
+              createdAt: 300,
+              publishedAt: 200,
+            );
+
+            var calls = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+                preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
+              ),
+            ).thenAnswer((_) async {
+              calls++;
+              if (calls == 1) {
+                return QueryResult(
+                  events: [rev200],
+                  relays: const [
+                    QueryRelaySummary(
+                      url: 'wss://relay.one',
+                      oldestCreatedAt: 200,
+                      capped: true,
+                      boundaryComplete: true,
+                    ),
+                  ],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                );
+              }
+              return _completedRelayRead([rev300]);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+            );
+
+            final sharedPage1 = await repo.getNewVideos(limit: 1);
+            // Reader A advances from sharedPage1 and receives rev300.
+            final readerA = await repo.getNewVideos(
+              limit: 1,
+              cursor: sharedPage1.paginationCursor,
+            );
+            expect(readerA.videos.map((v) => v.id), ['rev-300']);
+            expect(readerA.removedKeys, contains('rev-200'));
+
+            // Reader B still holding sharedPage1's cursor must ALSO receive
+            // rev300 alongside the removal of rev200.
+            final readerB = await repo.getNewVideos(
+              limit: 1,
+              cursor: sharedPage1.paginationCursor,
+            );
+            expect(readerB.videos.map((v) => v.id), ['rev-300']);
+            expect(readerB.removedKeys, contains('rev-200'));
+
+            // Reopened cached feed already holds rev300 and does NOT duplicate
+            // it when paging again.
+            final reopened = await repo.getNewVideos(limit: 1);
+            expect(reopened.videos.map((v) => v.id), ['rev-300']);
+            final reopenedPage2 = await repo.getNewVideos(
+              limit: 1,
+              cursor: reopened.paginationCursor,
+            );
+            expect(reopenedPage2.videos, isEmpty);
+          },
+        );
+
+        test(
+          'newer API edit on page 2 displaces older relay copy on page 1 in '
+          'removedKeys and cached Latest',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final pk = 'a' * 64;
+            final otherApi = _createVideoStats(
+              id: 'other-100',
+              pubkey: 'b' * 64,
+              dTag: 'other-d',
+              videoUrl: 'https://example.com/other.mp4',
+              createdAt: 100,
+            );
+            final oldRelay = _createVideoEventWithDTag(
+              id: 'relay-200',
+              pubkey: pk,
+              dTag: 'edited-d',
+              videoUrl: 'https://example.com/200.mp4',
+              createdAt: 200,
+              publishedAt: 200,
+            );
+            final newerApiEdit = _createVideoStats(
+              id: 'api-300',
+              pubkey: pk,
+              dTag: 'edited-d',
+              videoUrl: 'https://example.com/300.mp4',
+              createdAt: 300,
+              publishedAt: 200,
+            );
+
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) async => _completedRelayRead([oldRelay]));
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (cursor == null) {
+                return _recentPage([otherApi], hasMore: true, nextCursor: 'p2');
+              }
+              return _recentPage([newerApiEdit], hasMore: false);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+            );
+
+            final page1 = await repo.getNewVideos(limit: 1, skipCache: true);
+            expect(page1.videos.map((v) => v.id), ['relay-200', 'other-100']);
+
+            final page2 = await repo.getNewVideos(
+              limit: 1,
+              cursor: page1.paginationCursor,
+            );
+            expect(page2.videos.map((v) => v.id), ['api-300']);
+            expect(page2.removedKeys, contains('relay-200'));
+
+            final replay = await repo.getNewVideos(limit: 2);
+            expect(replay.videos.map((v) => v.id), ['api-300', 'other-100']);
+          },
+        );
+
+        test(
+          'foreign API cursor from another VideosRepository instance cannot '
+          'prune the current repository cached head',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final kept = _createVideoStats(
+              id: 'shared-id',
+              pubkey: 'a' * 64,
+              dTag: 'shared-d',
+              videoUrl: 'https://example.com/shared.mp4',
+              createdAt: 200,
+            );
+            final refused = _createVideoStats(
+              id: 'shared-id',
+              pubkey: 'a' * 64,
+              dTag: 'shared-d',
+              videoUrl: 'https://example.com/shared.mp4',
+              createdAt: 200,
+              moderationLabels: const ['graphic'],
+            );
+
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (cursor == 'older') {
+                return _recentPage([refused], hasMore: false);
+              }
+              return _recentPage(
+                [kept],
+                hasMore: true,
+                nextCursor: cursor == null ? 'older' : 'current',
+              );
+            });
+
+            final repo1 = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (v) => v.moderationLabels.contains('graphic'),
+            );
+            final foreignFirst = await repo1.getNewVideos(limit: 1);
+
+            final repo2 = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (v) => v.moderationLabels.contains('graphic'),
+            );
+            await repo2.getNewVideos(limit: 1);
+
+            // Passing repo1's cursor into repo2 must NOT prune repo2's cache.
+            await repo2.getNewVideos(
+              limit: 1,
+              cursor: foreignFirst.paginationCursor,
+            );
+            final repo2Replay = await repo2.getNewVideos(limit: 1);
+            expect(repo2Replay.videos.map((v) => v.id), ['shared-id']);
+          },
+        );
+
+        test(
           'logout during an in-flight relay read does not repopulate '
           'known expirations for the next session',
           () async {

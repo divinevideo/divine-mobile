@@ -50,6 +50,7 @@ typedef _RelayRevisionRecord = ({int createdAt, String id, bool visible});
 typedef _RecentApiCursorState = ({
   int generation,
   Map<String, _RelayRevisionRecord> revisions,
+  Set<String> issuedCursors,
 });
 
 class _RecentRelayFallbackWindow {
@@ -60,6 +61,7 @@ class _RecentRelayFallbackWindow {
     required this.generation,
     this.rootWindowId,
     this.displacedIds = const <String>{},
+    this.deliveredIds = const <String>{},
   });
 
   final Set<String> excludedApiKeys;
@@ -68,6 +70,7 @@ class _RecentRelayFallbackWindow {
   final int? generation;
   final String? rootWindowId;
   final Set<String> displacedIds;
+  final Set<String> deliveredIds;
 }
 
 class _FollowingFetchResult {
@@ -412,6 +415,8 @@ class VideosRepository {
   // Per-window relay fallback pagination state (API exclusions, winning
   // revisions, and boundary overlap counts), keyed by opaque cursor window ID
   // so interleaved readers cannot clobber each other's continuations.
+  static int _nextRepositoryInstanceId = 0;
+  final int _repositoryInstanceId = ++_nextRepositoryInstanceId;
   int _nextRecentRelayWindowId = 0;
   int _nextRecentApiWindowId = 0;
   final _recentRelayFallbackWindows = <String, _RecentRelayFallbackWindow>{};
@@ -1676,22 +1681,64 @@ class VideosRepository {
         final isSameClearGeneration = clearGeneration == _latestClearGeneration;
         final canMutateSessionState =
             isSameClearGeneration && isCurrentGeneration;
+        final deliveredApiRevisions = <String, _RelayRevisionRecord>{
+          for (final video in resultVideos)
+            video.feedDedupKey: (
+              createdAt: _sourceRevisionTime(video) ?? video.createdAt,
+              id: video.id.toLowerCase(),
+              visible: true,
+            ),
+        };
+        final displacedApiIds = <String>{};
+        if (!isFirstPage) {
+          for (final entry in deliveredApiRevisions.entries) {
+            final prior = priorApiRevisions[entry.key];
+            if (prior != null &&
+                prior.id != entry.value.id &&
+                _isNewerRevisionRecord(entry.value, prior)) {
+              displacedApiIds.add(prior.id);
+            }
+          }
+          if (canMutateSessionState) {
+            final cached = _inMemoryFeedCache?.get('latest');
+            if (cached != null) {
+              for (final video in cached.videos) {
+                final incoming = deliveredApiRevisions[video.feedDedupKey];
+                final cachedId = video.id.toLowerCase();
+                if (incoming != null &&
+                    incoming.id != cachedId &&
+                    _isNewerRevisionRecord(incoming, (
+                      createdAt: _sourceRevisionTime(video) ?? video.createdAt,
+                      id: cachedId,
+                      visible: true,
+                    ))) {
+                  displacedApiIds.add(cachedId);
+                }
+              }
+            }
+          }
+        }
+        final finalRemovedApiKeys = {
+          ...finalRefusedApiKeys,
+          ...displacedApiIds,
+        };
         var nextApiCursor = page.nextCursor;
         if (isSameClearGeneration &&
             page.nextCursor != null &&
             originGeneration != null) {
           final apiWindowId = isFirstPage
-              ? 'a${++_nextRecentApiWindowId}'
+              ? 'r${_repositoryInstanceId}a${++_nextRecentApiWindowId}'
               : parsedApiCursor?.windowId;
           if (apiWindowId != null) {
             final mergedApiRevisions = _mergeRevisionMaps(
-              priorApiRevisions,
-              seenRelayRevisions,
+              _mergeRevisionMaps(priorApiRevisions, seenRelayRevisions),
+              deliveredApiRevisions,
             );
             _storeRecentApiWindow(
               apiWindowId,
               generation: originGeneration,
               revisions: mergedApiRevisions,
+              issuedCursor: page.nextCursor!,
             );
             nextApiCursor =
                 '$_recentApiCursorPrefix$apiWindowId:${page.nextCursor!}';
@@ -1707,7 +1754,7 @@ class VideosRepository {
           retireConfirmedApiIds: canMutateSessionState,
           confirmedObservationTimes: effectiveConfirmedTimes,
           seenApiIds: finalVisibleApiIds,
-          refusedApiKeys: finalRefusedApiKeys,
+          refusedApiKeys: finalRemovedApiKeys,
           retainedObservationIds: {
             for (final video in candidateVideos)
               if (!finalVisibleApiIds.contains(video.id.toLowerCase()))
@@ -1732,21 +1779,26 @@ class VideosRepository {
     // 2. Nostr fallback
     final fallbackExclusions =
         relayCursor?.window?.excludedApiKeys ?? collectedApiKeys;
+    final initialWindow = _reconciledRelayWindow(
+      relayCursor?.windowId,
+      fallback: relayCursor?.window,
+    );
     final page = await _fetchVisibleRecentVideosFromRelays(
       limit: limit,
       until: relayUntil,
       excludedApiKeys: fallbackExclusions,
-      priorRevisions: relayCursor?.window?.seenRevisions ?? const {},
-      initialBoundaryCount: relayCursor?.window?.boundaryCount ?? 0,
+      priorRevisions: initialWindow?.seenRevisions ?? const {},
+      priorDeliveredIds: initialWindow?.deliveredIds ?? const {},
+      initialBoundaryCount: initialWindow?.boundaryCount ?? 0,
       clearGeneration: clearGeneration,
     );
     final apiAvailableBeforeHydration =
         _funnelcakeApiClient != null && _funnelcakeApiClient.isAvailable;
     final hydrated = await _hydrateVideosWithBulkStats(page.videos);
-    final latestWindowBeforeReturn = relayCursor?.windowId == null
-        ? relayCursor?.window
-        : _recentRelayFallbackWindows[relayCursor!.windowId!] ??
-              relayCursor.window;
+    final latestWindowBeforeReturn = _reconciledRelayWindow(
+      relayCursor?.windowId,
+      fallback: relayCursor?.window,
+    );
     final priorWindowRevisions =
         latestWindowBeforeReturn?.seenRevisions ??
         const <String, _RelayRevisionRecord>{};
@@ -1833,6 +1885,7 @@ class VideosRepository {
       _updateCachedLatestFromContinuation(
         videos: resultVideos,
         removedKeys: relayRemovedKeys,
+        updateRelayCursorDeliveredIds: true,
       );
     }
     final existingWindowId = relayCursor?.windowId;
@@ -1866,6 +1919,10 @@ class VideosRepository {
           rootWindowId:
               latestWindowBeforeReturn?.rootWindowId ?? existingWindowId,
           displacedIds: allDisplacedIds,
+          deliveredIds: {
+            ...?latestWindowBeforeReturn?.deliveredIds,
+            ...resultIds,
+          },
         ),
       );
       final cursorPart = page.nextBefore == null
@@ -2340,7 +2397,7 @@ class VideosRepository {
   }
 
   String _storeRecentRelayFallbackWindow(_RecentRelayFallbackWindow window) {
-    final id = 'w${++_nextRecentRelayWindowId}';
+    final id = 'r${_repositoryInstanceId}w${++_nextRecentRelayWindowId}';
     if (_recentRelayFallbackWindows.length >= _maxRecentRelayFallbackWindows) {
       final pinnedWindowId = _relayWindowIdFromCursor(
         _inMemoryFeedCache?.get('latest')?.paginationCursor,
@@ -2381,6 +2438,7 @@ class VideosRepository {
   void _updateCachedLatestFromContinuation({
     required List<VideoEvent> videos,
     required Set<String> removedKeys,
+    bool updateRelayCursorDeliveredIds = false,
   }) {
     final cached = _inMemoryFeedCache?.get('latest');
     if (cached == null || cached.videos.isEmpty) return;
@@ -2390,18 +2448,77 @@ class VideosRepository {
     final visibleByCoord = {
       for (final video in videos) video.feedDedupKey: video,
     };
+    final replacedIds = <String>{};
     final updated = <VideoEvent>[
       for (final video in cached.videos)
         if (removedKeys.contains(video.feedDedupKey))
           ...const <VideoEvent>[]
         else if (removedKeys.contains(video.id.toLowerCase())) ...[
           if (visibleByCoord[video.feedDedupKey] case final replacement?
-              when replacement.id.toLowerCase() != video.id.toLowerCase())
-            replacement,
+              when replacement.id.toLowerCase() != video.id.toLowerCase()) ...[
+            () {
+              replacedIds.add(replacement.id.toLowerCase());
+              return replacement;
+            }(),
+          ],
         ] else
           visibleById[video.id.toLowerCase()] ?? video,
     ];
-    _inMemoryFeedCache?.set('latest', cached.withVideos(updated));
+    var nextCached = cached.withVideos(updated);
+    if (updateRelayCursorDeliveredIds &&
+        replacedIds.isNotEmpty &&
+        cached.paginationCursor != null &&
+        cached.paginationCursor!.startsWith(_recentRelayCursorPrefix)) {
+      final parsed = _parseRecentRelayCursor(cached.paginationCursor!);
+      final existing = parsed.window;
+      if (existing != null) {
+        final cachedWindowId = _storeRecentRelayFallbackWindow(
+          _RecentRelayFallbackWindow(
+            excludedApiKeys: existing.excludedApiKeys,
+            seenRevisions: existing.seenRevisions,
+            boundaryCount: existing.boundaryCount,
+            generation: existing.generation,
+            rootWindowId: existing.rootWindowId ?? parsed.windowId,
+            displacedIds: existing.displacedIds,
+            deliveredIds: {...existing.deliveredIds, ...replacedIds},
+          ),
+        );
+        final cursorPart = parsed.until == null ? 'head' : '${parsed.until}';
+        nextCached = HomeFeedResult(
+          videos: updated,
+          hasMore: cached.hasMore,
+          paginationCursor:
+              '$_recentRelayCursorPrefix$cursorPart:$cachedWindowId',
+          removedKeys: cached.removedKeys,
+        );
+      }
+    }
+    _inMemoryFeedCache?.set('latest', nextCached);
+  }
+
+  _RecentRelayFallbackWindow? _reconciledRelayWindow(
+    String? windowId, {
+    _RecentRelayFallbackWindow? fallback,
+  }) {
+    final current = windowId == null
+        ? fallback
+        : _recentRelayFallbackWindows[windowId] ?? fallback;
+    if (current == null) return null;
+    final rootId = current.rootWindowId;
+    final root = rootId == null ? null : _recentRelayFallbackWindows[rootId];
+    if (root == null) return current;
+    return _RecentRelayFallbackWindow(
+      excludedApiKeys: current.excludedApiKeys,
+      seenRevisions: _mergeBackpropagatedRevisions(
+        current.seenRevisions,
+        root.seenRevisions,
+      ),
+      boundaryCount: current.boundaryCount,
+      generation: current.generation,
+      rootWindowId: current.rootWindowId,
+      displacedIds: {...current.displacedIds, ...root.displacedIds},
+      deliveredIds: current.deliveredIds,
+    );
   }
 
   ({String serverCursor, String? windowId, _RecentApiCursorState? state})
@@ -2413,10 +2530,17 @@ class VideosRepository {
       return (serverCursor: cursor, windowId: null, state: null);
     }
     final windowId = cursor.substring(_recentApiCursorPrefix.length, sep);
+    final serverCursor = cursor.substring(sep + 1);
+    final candidateState = _recentApiWindows[windowId];
+    final state =
+        candidateState != null &&
+            candidateState.issuedCursors.contains(serverCursor)
+        ? candidateState
+        : null;
     return (
-      serverCursor: cursor.substring(sep + 1),
-      windowId: windowId,
-      state: _recentApiWindows[windowId],
+      serverCursor: serverCursor,
+      windowId: state == null ? null : windowId,
+      state: state,
     );
   }
 
@@ -2477,6 +2601,7 @@ class VideosRepository {
       generation: existing.generation,
       rootWindowId: existing.rootWindowId,
       displacedIds: {...existing.displacedIds, ...displacedIds},
+      deliveredIds: existing.deliveredIds,
     );
     final rootId = existing.rootWindowId;
     if (rootId != null) {
@@ -2491,6 +2616,7 @@ class VideosRepository {
           boundaryCount: root.boundaryCount,
           generation: root.generation,
           displacedIds: {...root.displacedIds, ...displacedIds},
+          deliveredIds: root.deliveredIds,
         );
       }
     }
@@ -2500,6 +2626,7 @@ class VideosRepository {
     String windowId, {
     required int generation,
     required Map<String, _RelayRevisionRecord> revisions,
+    required String issuedCursor,
   }) {
     final existing = _recentApiWindows.remove(windowId);
     if (_recentApiWindows.length >= _maxRecentRelayFallbackWindows) {
@@ -2517,6 +2644,7 @@ class VideosRepository {
         existing?.revisions ?? const <String, _RelayRevisionRecord>{},
         revisions,
       ),
+      issuedCursors: {...?existing?.issuedCursors, issuedCursor},
     );
   }
 
@@ -2730,6 +2858,7 @@ class VideosRepository {
     Set<String> excludedApiKeys = const <String>{},
     Map<String, _RelayRevisionRecord> priorRevisions =
         const <String, _RelayRevisionRecord>{},
+    Set<String> priorDeliveredIds = const <String>{},
     int initialBoundaryCount = 0,
   }) async {
     var cursor = until;
@@ -2887,7 +3016,10 @@ class VideosRepository {
               priorRev != null &&
               (event.createdAt < priorRev.createdAt ||
                   (event.createdAt == priorRev.createdAt &&
-                      lowerId.compareTo(priorRev.id) >= 0));
+                      (lowerId.compareTo(priorRev.id) > 0 ||
+                          (lowerId == priorRev.id &&
+                              (!priorRev.visible ||
+                                  priorDeliveredIds.contains(lowerId))))));
           if (supersededByPrior) {
             visibleByKey.remove(key);
             observedAtById.remove(lowerId);
