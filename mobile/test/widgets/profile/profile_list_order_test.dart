@@ -45,6 +45,20 @@ void main() {
 
       expect(lists.map((list) => list.id), ['newest', 'middle', 'oldest']);
     });
+
+    test('keeps source order for equal timestamps', () {
+      final at = DateTime(2026, 5);
+      // Up to 32 items List.sort insertion-sorts, which keeps equal items in
+      // order anyway.
+      final ids = [for (var i = 0; i < 40; i++) 'p$i'];
+
+      expect(
+        newestPeopleLists([for (final id in ids) _people(id, at)]).map(
+          (list) => list.id,
+        ),
+        ids,
+      );
+    });
   });
 
   group('newestVideoLists', () {
