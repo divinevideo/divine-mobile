@@ -9610,6 +9610,85 @@ void main() {
           verifyNever(() => funnelcakeApiClient.getVideosByIds(any()));
         },
       );
+
+      test('leaves the coordinate of a cached list add out of the bulk '
+          'lookup', () async {
+        final firstId = '5' * 64;
+        final secondId = '6' * 64;
+        NotificationRow cachedRow(String type, String targetEventId) =>
+            NotificationRow(
+              id: 'cached_$targetEventId',
+              type: type,
+              fromPubkey: 'actor_pub',
+              timestamp: 1700000000,
+              targetEventId: targetEventId,
+              hasCommentTarget: false,
+              isRead: false,
+              cachedAt: DateTime(2026),
+            );
+        when(
+          () => notificationsDao.getAllNotifications(
+            limit: any(named: 'limit'),
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        ).thenAnswer(
+          (_) async => [
+            cachedRow('like', firstId),
+            cachedRow('listAdd', '34236:$userPubkey:listed-vine'),
+            cachedRow('listAdd', secondId),
+          ],
+        );
+        when(() => funnelcakeApiClient.getVideosByIds(any())).thenAnswer(
+          (_) async => [
+            makeVideoStats(id: firstId, title: 'First'),
+            makeVideoStats(id: secondId, title: 'Second'),
+          ],
+        );
+
+        final hydrated = NotificationRepository(
+          funnelcakeApiClient: funnelcakeApiClient,
+          profileRepository: profileRepository,
+          notificationsDao: notificationsDao,
+          userPubkey: userPubkey,
+        );
+        addTearDown(hydrated.close);
+
+        final page = await hydrated.watchSnapshot().firstWhere(
+          (p) => p.items.whereType<VideoNotification>().any(
+            (n) => n.videoTitle != null,
+          ),
+        );
+
+        final byId = {for (final item in page.items) item.id: item};
+        expect(
+          byId['cached_34236:$userPubkey:listed-vine'],
+          isA<VideoNotification>()
+              .having(
+                (n) => n.videoEventId,
+                'videoEventId',
+                equals('34236:$userPubkey:listed-vine'),
+              )
+              .having((n) => n.videoTitle, 'videoTitle', isNull),
+        );
+        expect(
+          byId['cached_$secondId'],
+          isA<VideoNotification>().having(
+            (n) => n.videoTitle,
+            'videoTitle',
+            equals('Second'),
+          ),
+        );
+        final requested = verify(
+          () => funnelcakeApiClient.getVideosByIds(captureAny()),
+        ).captured;
+        expect(
+          requested,
+          equals([
+            [firstId, secondId],
+          ]),
+        );
+        verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+      });
     });
 
     group('video metadata cache', () {

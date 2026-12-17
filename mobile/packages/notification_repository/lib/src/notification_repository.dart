@@ -1250,7 +1250,7 @@ class NotificationRepository {
       final eventIds = placeholders
           .whereType<VideoNotification>()
           .map((item) => item.videoEventId)
-          .where((id) => id.isNotEmpty)
+          .where((id) => id.isNotEmpty && _isEventId(id))
           .toSet()
           .toList();
 
