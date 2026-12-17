@@ -15,6 +15,9 @@ import IOKit.audio
 /// its lens, so a Mac records with these two and no other.
 enum MacCameras {
     /// Bundle identifier prefix used by Apple's camera providers.
+    ///
+    /// This refuses virtual cameras, not webcams: Apple's own host runs a USB
+    /// webcam, so `isBuiltIn` is what keeps those out.
     private static let systemProviderPrefix = "com.apple."
 
     /// The cameras to record with, the built-in one first. Empty on a Mac
@@ -38,12 +41,17 @@ enum MacCameras {
         return cameras.filter(isBuiltIn) + cameras.filter(\.isContinuityCamera)
     }
 
+    /// Whether `camera` is the one built into this Mac.
+    ///
+    /// The transport type is what refuses a USB webcam or any other hardware
+    /// that Apple provides a driver for. It counts only after
+    /// `isProvidedBySystem`, because a virtual camera chooses its own.
     private static func isBuiltIn(_ camera: AVCaptureDevice) -> Bool {
         !camera.isContinuityCamera
             && camera.transportType == Int32(kIOAudioDeviceTransportTypeBuiltIn)
     }
 
-    /// Whether every camera known as [uniqueID] comes from macOS itself.
+    /// Whether every camera known as `uniqueID` comes from macOS itself.
     ///
     /// A camera extension declares its own transport type and identifier, so
     /// a virtual camera can call itself built-in, or copy the identifier of
