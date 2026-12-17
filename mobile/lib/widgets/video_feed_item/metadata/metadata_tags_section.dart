@@ -12,6 +12,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_categories_section.dart'
     show CategoryChip;
 
@@ -153,16 +154,14 @@ class _HashtagChip extends StatelessWidget {
     // navigator. GoRouter extensions throw when called from inside a modal
     // bottom sheet (the router is not in the modal's widget tree).
     // Mirrors the pattern used by user-chip taps in metadata_user_chips.dart.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
-      runDetached(
+    navigateFromSheetOrPage(
+      context,
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause(HashtagRouteData(tag: tag).location),
         'open hashtag feed',
         logName: 'MetadataTagsSection',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }

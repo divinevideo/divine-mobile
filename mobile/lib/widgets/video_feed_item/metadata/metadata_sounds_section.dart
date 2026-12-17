@@ -15,6 +15,7 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/audio_attribution_credit.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/sound_request_button.dart';
@@ -315,11 +316,9 @@ class _OriginalSoundSection extends ConsumerWidget {
 
     // Dismiss the sheet first, then navigate from the root navigator
     // context.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
-      runDetached(
+    navigateFromSheetOrPage(
+      context,
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause(
           SoundDetailRouteData(id: syntheticAudio.id).location,
           extra: <String, dynamic>{
@@ -330,8 +329,8 @@ class _OriginalSoundSection extends ConsumerWidget {
         'open original sound detail',
         logName: 'MetadataSoundsSection',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }
 
@@ -560,15 +559,13 @@ class _SoundListItem extends ConsumerWidget {
     );
 
     // Dismiss the sheet first, then navigate from the root navigator context.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
+    navigateFromSheetOrPage(
+      context,
       // Pass the resolved sound via `extra` (like [_OriginalSoundSection]):
       // a reused original sound's synthetic `video_<id>` id can't be
       // re-fetched by the detail loader, so without this it dead-ends at
       // "Sound not found".
-      runDetached(
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause(
           SoundDetailRouteData(id: audio.id).location,
           extra: <String, dynamic>{'sound': audio, 'sourceVideo': sourceVideo},
@@ -576,8 +573,8 @@ class _SoundListItem extends ConsumerWidget {
         'open sound detail',
         logName: 'MetadataSoundsSection',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }
 

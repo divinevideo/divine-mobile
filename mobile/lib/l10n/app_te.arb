@@ -10148,5 +10148,10 @@
   "walletDeleteAccountForfeitTitle": "వాలెట్ నిధులను శాశ్వతంగా కోల్పోవాలా?",
   "walletDeleteAccountForfeitWarning": "ఈ ఖాతాను తొలగిస్తే దాని సైనింగ్ కీలు శాశ్వతంగా తొలగించబడతాయి. మిగిలిన ఏదైనా ecash బ్యాలెన్స్ లేదా పెండింగ్ చెల్లింపు ఎప్పటికీ పోతుంది మరియు Divine ద్వారా తిరిగి పొందలేము.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{ఈ ఖాతాను తొలగిస్తే దాని సైనింగ్ కీలు శాశ్వతంగా తొలగించబడతాయి. మీ మిగిలిన {count} sat ఎప్పటికీ పోతుంది మరియు Divine ద్వారా తిరిగి పొందలేము.} other{ఈ ఖాతాను తొలగిస్తే దాని సైనింగ్ కీలు శాశ్వతంగా తొలగించబడతాయి. మీ మిగిలిన {count} sats ఎప్పటికీ పోతాయి మరియు Divine ద్వారా తిరిగి పొందలేము.}}",
-  "walletDeleteAccountConfirmForfeitAction": "తొలగించి నిధులను కోల్పోండి"
+  "walletDeleteAccountConfirmForfeitAction": "తొలగించి నిధులను కోల్పోండి",
+  "desktopRailActivity": "కార్యాచరణ",
+  "desktopRailLibrary": "లైబ్రరీ",
+  "desktopRailCreate": "సృష్టించు",
+  "desktopToggleAutoAdvance": "ఆటో అడ్వాన్స్",
+  "desktopToggleReactions": "ప్రతిస్పందనలు"
 }

@@ -7305,5 +7305,10 @@
   "walletDeleteAccountForfeitTitle": "Wallet-Guthaben dauerhaft verlieren?",
   "walletDeleteAccountForfeitWarning": "Durch das Löschen dieses Kontos werden dessen Signierschlüssel dauerhaft gelöscht. Jedes verbleibende Ecash-Guthaben oder jede ausstehende Zahlung geht unwiderruflich verloren und kann von Divine nicht wiederhergestellt werden.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Durch das Löschen dieses Kontos werden dessen Signierschlüssel dauerhaft gelöscht. Dein verbleibender {count} Sat geht unwiderruflich verloren und kann von Divine nicht wiederhergestellt werden.} other{Durch das Löschen dieses Kontos werden dessen Signierschlüssel dauerhaft gelöscht. Deine verbleibenden {count} Sats gehen unwiderruflich verloren und können von Divine nicht wiederhergestellt werden.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Löschen und Guthaben verlieren"
+  "walletDeleteAccountConfirmForfeitAction": "Löschen und Guthaben verlieren",
+  "desktopRailActivity": "Aktivität",
+  "desktopRailLibrary": "Bibliothek",
+  "desktopRailCreate": "Erstellen",
+  "desktopToggleAutoAdvance": "Automatisches Weiterblättern",
+  "desktopToggleReactions": "Reaktionen"
 }

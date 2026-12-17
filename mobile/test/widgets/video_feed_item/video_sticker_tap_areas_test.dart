@@ -28,6 +28,7 @@ import 'package:openvine/services/notification_service.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_pill_palette.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/link_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
@@ -160,6 +161,18 @@ void main() {
       expect(
         videoFrameRect(16 / 9, box, shouldPortraitExpand: false),
         equals(const Rect.fromLTWH(0, 164.0625, 360, 202.5)),
+      );
+    });
+
+    test('contains a video where its feed letterboxes it', () {
+      expect(
+        videoFrameRect(
+          1,
+          box,
+          shouldPortraitExpand: true,
+          letterboxAlignment: Alignment.center,
+        ),
+        equals(const Rect.fromLTWH(0, 140, 360, 360)),
       );
     });
   });
@@ -408,8 +421,18 @@ void main() {
       bool canSetReminders = true,
       bool isActive = true,
       bool isAddYoursSeries = false,
+      Alignment? letterboxAlignment,
       bool opensChallenges = true,
     }) async {
+      final areas = VideoStickerTapAreas(
+        video: _video(regions, audioEventId: audioEventId),
+        controller: controller,
+        onOpen: (_, region, _) => opened.add(region),
+        canSetReminders: canSetReminders,
+        isActive: isActive,
+        isAddYoursSeries: isAddYoursSeries,
+        opensChallenges: opensChallenges,
+      );
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -448,15 +471,12 @@ void main() {
                   ),
                 ),
                 Positioned.fill(
-                  child: VideoStickerTapAreas(
-                    video: _video(regions, audioEventId: audioEventId),
-                    controller: controller,
-                    onOpen: (_, region, _) => opened.add(region),
-                    canSetReminders: canSetReminders,
-                    isActive: isActive,
-                    isAddYoursSeries: isAddYoursSeries,
-                    opensChallenges: opensChallenges,
-                  ),
+                  child: letterboxAlignment == null
+                      ? areas
+                      : FeedLetterboxAlignment(
+                          alignment: letterboxAlignment,
+                          child: areas,
+                        ),
                 ),
               ],
             ),
@@ -594,6 +614,29 @@ void main() {
         expect(playerTaps, equals(1));
 
         await tapAt(tester, const Offset(180, 105 + 10));
+        expect(opened, equals([onEdge]));
+      });
+
+      testWidgets('follows a feed that centers its videos', (tester) async {
+        // Centered, the square video starts at 140, not at 105.
+        when(
+          () => controller.state,
+        ).thenReturn(_playing(Duration.zero, videoHeight: 1080));
+        const onEdge = VideoStickerRegion(
+          kind: VideoStickerKind.hashtag,
+          target: 'summer',
+          centerX: 0.5,
+          centerY: 0,
+          width: 0.4,
+          height: 0.1,
+        );
+        await pump(tester, [onEdge], letterboxAlignment: Alignment.center);
+
+        await tapAt(tester, const Offset(180, 105 + 10));
+        expect(opened, isEmpty);
+        expect(playerTaps, equals(1));
+
+        await tapAt(tester, const Offset(180, 140 + 10));
         expect(opened, equals([onEdge]));
       });
 

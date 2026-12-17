@@ -457,15 +457,16 @@ class _CommentsBlocScope extends StatelessWidget {
 class CommentsPanel extends StatefulWidget {
   const CommentsPanel({
     required this.request,
-    required this.onClose,
+    this.onClose,
     super.key,
   });
 
   /// The comments to show.
   final CommentsPanelRequest request;
 
-  /// Closes the panel.
-  final VoidCallback onClose;
+  /// Closes the panel. Null where the panel stays beside the video, as on
+  /// the desktop stage: it then offers no close button.
+  final VoidCallback? onClose;
 
   @override
   State<CommentsPanel> createState() => _CommentsPanelState();
@@ -529,13 +530,14 @@ class _CommentsPanelState extends State<CommentsPanel> {
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            DivineIconButton(
-              icon: .x,
-              size: .small,
-              type: .ghost,
-              semanticLabel: context.l10n.commonClose,
-              onPressed: widget.onClose,
-            ),
+            if (widget.onClose case final onClose?)
+              DivineIconButton(
+                icon: .x,
+                size: .small,
+                type: .ghost,
+                semanticLabel: context.l10n.commonClose,
+                onPressed: onClose,
+              ),
             const HiddenCommentsToggle(),
           ],
         ),

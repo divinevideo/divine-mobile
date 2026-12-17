@@ -46,10 +46,17 @@ enum DivineIconButtonType {
 
 /// The size of a [DivineIconButton].
 ///
-/// Both sizes have the same 48px total outer dimensions for consistent
-/// touch targets. The [small] variant wraps the visible button in 4px
-/// padding, making it appear 40px while keeping the 48px tap area.
+/// [small] and [base] have the same 48px total outer dimensions for
+/// consistent touch targets. The [small] variant wraps the visible button in
+/// 4px padding, making it appear 40px while keeping the 48px tap area.
+/// [compact] is that 40px button with no padding around it, for screens
+/// worked with a mouse or trackpad.
 enum DivineIconButtonSize {
+  /// Compact button: 40px in all, with no touch padding. 16px border radius,
+  /// 24px icon. For mouse and trackpad screens (desktop, web); it is below
+  /// the 48px touch target, so use [small] or [base] on touch screens.
+  compact,
+
   /// Small button: 4px outer padding, 8px inner padding, 16px border
   /// radius, 24px icon. Visual size 40px, tap target 48px.
   small,
@@ -310,14 +317,16 @@ class _DivineIconButtonContent extends StatelessWidget {
 
   bool get _isEnabled => onPressed != null || onLongPress != null;
 
-  /// Inner padding around the icon.
+  /// Inner padding around the icon. The compact size takes its border out
+  /// of the padding, so it is 40px with or without one.
   double get _padding => switch (size) {
+    DivineIconButtonSize.compact => _hasBorder ? 8 - _borderWidth : 8,
     DivineIconButtonSize.small => 8,
     DivineIconButtonSize.base => 12,
   };
 
   double get _borderRadius => switch (size) {
-    DivineIconButtonSize.small => 16,
+    DivineIconButtonSize.compact || DivineIconButtonSize.small => 16,
     DivineIconButtonSize.base => 20,
   };
 
@@ -497,9 +506,10 @@ class _DivineIconButtonContent extends StatelessWidget {
         // Compensates the outer size a border adds, so bordered and
         // borderless buttons occupy the same box. The small variant needs
         // none: its explicit 48px tap-target box above already fixes the
-        // outer size, so adding it there would push the button to 52.
+        // outer size, so adding it there would push the button to 52. The
+        // compact variant is 40 with or without a border (see [_padding]).
         padding: .all(
-          _hasBorder || size == DivineIconButtonSize.small ? 0 : _borderWidth,
+          _hasBorder || size != DivineIconButtonSize.base ? 0 : _borderWidth,
         ),
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 150),

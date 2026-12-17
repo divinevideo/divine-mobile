@@ -7305,5 +7305,10 @@
   "walletDeleteAccountForfeitTitle": "هل تريد فقدان أموال المحفظة نهائياً؟",
   "walletDeleteAccountForfeitWarning": "يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع الخاصة به نهائياً. سيُفقد أي رصيد ecash متبقٍ أو دفعة معلقة إلى الأبد ولن تتمكن Divine من استعادتها.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, zero{يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ {count} sats إلى الأبد ولن تتمكن Divine من استعادته.} one{يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ {count} sat إلى الأبد ولن تتمكن Divine من استعادته.} two{يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ {count} sats إلى الأبد ولن تتمكن Divine من استعادته.} few{يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ {count} sats إلى الأبد ولن تتمكن Divine من استعادته.} many{يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ {count} sats إلى الأبد ولن تتمكن Divine من استعادته.} other{يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ {count} sats إلى الأبد ولن تتمكن Divine من استعادته.}}",
-  "walletDeleteAccountConfirmForfeitAction": "احذف وتنازل عن الأموال"
+  "walletDeleteAccountConfirmForfeitAction": "احذف وتنازل عن الأموال",
+  "desktopRailActivity": "النشاط",
+  "desktopRailLibrary": "المكتبة",
+  "desktopRailCreate": "إنشاء",
+  "desktopToggleAutoAdvance": "التشغيل التلقائي",
+  "desktopToggleReactions": "التفاعلات"
 }

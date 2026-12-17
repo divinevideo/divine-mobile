@@ -7305,5 +7305,10 @@
   "walletDeleteAccountForfeitTitle": "Förlora plånboksmedel permanent?",
   "walletDeleteAccountForfeitWarning": "Att radera det här kontot tar permanent bort dess signeringsnycklar. Eventuellt återstående ecash-saldo eller pågående betalning går förlorad för alltid och kan inte återställas av Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Att radera det här kontot tar permanent bort dess signeringsnycklar. Din återstående {count} sat går förlorad för alltid och kan inte återställas av Divine.} other{Att radera det här kontot tar permanent bort dess signeringsnycklar. Dina återstående {count} sats går förlorade för alltid och kan inte återställas av Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Radera och förlora medel"
+  "walletDeleteAccountConfirmForfeitAction": "Radera och förlora medel",
+  "desktopRailActivity": "Aktivitet",
+  "desktopRailLibrary": "Bibliotek",
+  "desktopRailCreate": "Skapa",
+  "desktopToggleAutoAdvance": "Automatisk fortsättning",
+  "desktopToggleReactions": "Reaktioner"
 }

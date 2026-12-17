@@ -8547,5 +8547,10 @@
   "walletDeleteAccountForfeitTitle": "Chấp nhận mất vĩnh viễn tiền trong ví?",
   "walletDeleteAccountForfeitWarning": "Xóa tài khoản này sẽ xóa vĩnh viễn khóa ký của tài khoản. Mọi số dư ecash còn lại hoặc giao dịch đang chờ sẽ mất mãi mãi và Divine không thể khôi phục.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Xóa tài khoản này sẽ xóa vĩnh viễn khóa ký của tài khoản. {count} sats còn lại của bạn sẽ mất mãi mãi và Divine không thể khôi phục.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Xóa và mất tiền"
+  "walletDeleteAccountConfirmForfeitAction": "Xóa và mất tiền",
+  "desktopRailActivity": "Hoạt động",
+  "desktopRailLibrary": "Thư viện",
+  "desktopRailCreate": "Tạo",
+  "desktopToggleAutoAdvance": "Tự động chuyển video",
+  "desktopToggleReactions": "Phản hồi"
 }

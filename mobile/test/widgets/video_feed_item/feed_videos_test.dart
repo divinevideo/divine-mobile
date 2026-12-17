@@ -68,6 +68,7 @@ import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
@@ -390,6 +391,7 @@ Future<ProviderContainer> _pumpFeedVideos(
 
   /// Left out of the feed when `null`, so its own default applies.
   bool? showTopScrim,
+  FeedStageStyle? stageStyle,
   ProviderContainer? providerContainer,
 }) async {
   final mockPlaybackCubit =
@@ -419,6 +421,7 @@ Future<ProviderContainer> _pumpFeedVideos(
         releaseNeighboursWhenInactive: releaseNeighboursWhenInactive,
         hasMore: hasMore,
         isLoadingMore: isLoadingMore,
+        stageStyle: stageStyle,
         onActiveVideoChanged: onActiveVideoChanged,
       );
     }
@@ -434,6 +437,7 @@ Future<ProviderContainer> _pumpFeedVideos(
       hasMore: hasMore,
       isLoadingMore: isLoadingMore,
       showTopScrim: showTopScrim,
+      stageStyle: stageStyle,
       onActiveVideoChanged: onActiveVideoChanged,
     );
   }
@@ -642,6 +646,34 @@ void main() {
               .widget<BlurredVideoBackdrop>(find.byType(BlurredVideoBackdrop))
               .videoAlignment,
           equals(feedLetterboxAlignment),
+        );
+      },
+    );
+
+    testWidgets(
+      'centers the player and the poster on the desktop stage',
+      (tester) async {
+        final video = _makeVideo(dimensions: '480x480');
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          stageStyle: const FeedStageStyle(),
+        );
+        await tester.pump();
+
+        // The stage draws its frame around a centered video, so the player
+        // and the poster must be centered too.
+        expect(
+          tester
+              .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+              .letterboxAlignment,
+          equals(Alignment.center),
+        );
+        expect(
+          FeedLetterboxAlignment.of(
+            tester.element(find.byType(VideoLoadingPlaceholder)),
+          ),
+          equals(Alignment.center),
         );
       },
     );

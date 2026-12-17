@@ -131,6 +131,22 @@ void main() {
       );
     });
 
+    test('desktopLayout is internal and off by default', () {
+      // The desktop layout covers a few screens only, so nobody gets it
+      // until every screen has one.
+      expect(FeatureFlag.desktopLayout.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.desktopLayout),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.desktopLayout,
+        ),
+        'FF_DESKTOP_LAYOUT',
+      );
+    });
+
     test('dmPushNotify is internal and off by default', () {
       // The relay endpoint that sends the alert is not live yet, so asking
       // for one would only spend a request the relay cannot serve.

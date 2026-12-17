@@ -19,6 +19,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -3947,6 +3948,144 @@ void main() {
         expect(find.text(l10n.shareSheetSave), findsOneWidget);
         expect(find.text(l10n.shareMenuEditVideo), findsNothing);
         expect(find.text(l10n.shareMenuDeleteVideo), findsNothing);
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'shows the About tab of the desktop stage instead of the sheet',
+      (tester) async {
+        final stage = DesktopStageCubit()..showTab(DesktopStageTab.comments);
+        addTearDown(stage.close);
+        final video = _makeVideo(title: 'On stage');
+
+        await tester.pumpWidget(
+          buildSubject(
+            providerOverrides: sheetOverrides(viewerPubkey: _thirdPartyViewer),
+            child: BlocProvider<DesktopStageCubit>.value(
+              value: stage,
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () =>
+                      unawaited(MetadataExpandedSheet.show(context, video)),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        expect(stage.state.tab, equals(DesktopStageTab.about));
+        expect(find.byType(MetadataStatsRow), findsNothing);
+        expect(find.text('On stage'), findsNothing);
+      },
+    );
+  });
+
+  group(VideoMetadataPanel, () {
+    late _MockRepostsRepository repostsRepository;
+    late _MockVideoResponsesRepository videoResponsesRepository;
+    late _MockCuratedListRepository curatedListRepository;
+    late _MockVideoEventService videoEventService;
+
+    setUpAll(() {
+      registerFallbackValue(_makeVideo());
+      registerFallbackValue(const CuratedListVideo(eventId: ''));
+    });
+
+    setUp(() {
+      curatedListRepository = _MockCuratedListRepository();
+      when(
+        () => curatedListRepository.fetchPublicListsHolding(any()),
+      ).thenAnswer(
+        (_) async => const ListsHoldingVideo(lists: [], isComplete: true),
+      );
+      videoResponsesRepository = _MockVideoResponsesRepository();
+      when(
+        () => videoResponsesRepository.fetchRemixesOf(
+          any(),
+          filter: any(named: 'filter'),
+        ),
+      ).thenAnswer((_) async => const []);
+      videoEventService = _MockVideoEventService();
+      when(
+        () => videoEventService.removedVideoIds,
+      ).thenAnswer((_) => const Stream.empty());
+      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
+      repostsRepository = _MockRepostsRepository();
+      when(
+        () => repostsRepository.fetchEventReposters(
+          eventId: any(named: 'eventId'),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenAnswer((_) async => const RepostersPage(pubkeys: []));
+    });
+
+    Future<void> pumpPanel(WidgetTester tester, VideoEvent video) async {
+      await tester.pumpWidget(
+        buildSubject(
+          providerOverrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(
+                authState: AuthState.authenticated,
+                currentPublicKeyHex: _thirdPartyViewer,
+              ),
+            ),
+            bookmarksRepositoryProvider.overrideWith(
+              (ref) => _MockBookmarksRepository(),
+            ),
+            repostsRepositoryProvider.overrideWithValue(repostsRepository),
+            videoResponsesRepositoryProvider.overrideWithValue(
+              videoResponsesRepository,
+            ),
+            curatedListRepositoryProvider.overrideWithValue(
+              curatedListRepository,
+            ),
+            videoEventServiceProvider.overrideWithValue(videoEventService),
+            fetchUserProfileProvider(_creatorPubkey).overrideWith(
+              (ref) async => _makeProfile(_creatorPubkey, 'Creator'),
+            ),
+          ],
+          child: VideoMetadataPanel(
+            video: video,
+            interactionsBloc: mockInteractionsBloc,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgetsWithSurfaceSize(
+      "lays the sheet's sections out without its action row",
+      (tester) async {
+        await pumpPanel(
+          tester,
+          _makeVideo(title: 'Beside the video', hashtags: ['hello']),
+        );
+
+        final l10n = _l10n(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Beside the video'), findsOneWidget);
+        expect(find.byType(MetadataStatsRow), findsOneWidget);
+        expect(find.text('hello'), findsOneWidget);
+        expect(find.byType(MetadataActionsSection), findsNothing);
+        expect(find.text(l10n.shareSheetSave), findsNothing);
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      "reads its counts from the feed item's interactions",
+      (tester) async {
+        await pumpPanel(tester, _makeVideo(title: 'Counted'));
+
+        expect(
+          find.descendant(
+            of: find.byType(MetadataStatsRow),
+            matching: find.text('250'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   });

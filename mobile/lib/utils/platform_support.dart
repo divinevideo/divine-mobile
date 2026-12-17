@@ -30,3 +30,13 @@ bool get isFirebaseSupported =>
 /// callers must skip native-only startup work on web and Linux.
 bool get hasNativeVideoPlayer =>
     !kIsWeb && defaultTargetPlatform != TargetPlatform.linux;
+
+/// Whether this build can record video with a camera: Android, iOS and macOS.
+///
+/// The web has no recorder, and Windows and Linux have none until their
+/// camera plugins land (#11400).
+bool get supportsVideoRecording =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);

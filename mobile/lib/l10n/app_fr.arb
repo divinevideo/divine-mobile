@@ -7305,5 +7305,10 @@
   "walletDeleteAccountForfeitTitle": "Perdre définitivement les fonds du portefeuille ?",
   "walletDeleteAccountForfeitWarning": "La suppression de ce compte efface définitivement ses clés de signature. Tout solde ecash restant ou paiement en cours sera perdu à jamais et ne pourra pas être récupéré par Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{La suppression de ce compte efface définitivement ses clés de signature. Votre {count} sat restant sera perdu à jamais et ne pourra pas être récupéré par Divine.} many{La suppression de ce compte efface définitivement ses clés de signature. Vos {count} sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.} other{La suppression de ce compte efface définitivement ses clés de signature. Vos {count} sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Supprimer et perdre les fonds"
+  "walletDeleteAccountConfirmForfeitAction": "Supprimer et perdre les fonds",
+  "desktopRailActivity": "Activité",
+  "desktopRailLibrary": "Bibliothèque",
+  "desktopRailCreate": "Créer",
+  "desktopToggleAutoAdvance": "Passage automatique",
+  "desktopToggleReactions": "Réactions"
 }

@@ -77,6 +77,66 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
   }
 }
 
+/// The same four toggles laid out for the desktop stage: side by side in the
+/// bar over the video, each with a short label under its icon instead of
+/// behind the More button.
+///
+/// Over the stage, so its colors are fixed, like the rest of the chrome over
+/// media: an on toggle has a green icon and a white label.
+class FeedPlaybackToggleBar extends StatelessWidget {
+  const FeedPlaybackToggleBar({
+    this.onInteraction,
+    this.onAutoAdvanceToggled,
+    super.key,
+  });
+
+  /// See [FeedPlaybackTogglesPill.onInteraction].
+  final VoidCallback? onInteraction;
+
+  /// See [FeedPlaybackTogglesPill.onAutoAdvanceToggled].
+  final VoidCallback? onAutoAdvanceToggled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        _PlaybackModeToggle(
+          foregroundColor: VineTheme.onSurfaceVariant,
+          onAutoAdvanceToggled: onAutoAdvanceToggled,
+          onInteraction: onInteraction,
+          label: l10n.desktopToggleAutoAdvance,
+        ),
+        _AudioToggle(
+          foregroundColor: VineTheme.onSurfaceVariant,
+          onInteraction: onInteraction,
+          label: l10n.menuBarMute,
+        ),
+        _CaptionsToggle(
+          foregroundColor: VineTheme.onSurfaceVariant,
+          onInteraction: onInteraction,
+          label: l10n.videoEditorCaptionsLabel,
+        ),
+        _ReactionsToggle(
+          foregroundColor: VineTheme.onSurfaceVariant,
+          onInteraction: onInteraction,
+          label: l10n.desktopToggleReactions,
+        ),
+      ],
+    );
+  }
+}
+
+/// The color of a toggle's icon: [foregroundColor] in the pill, and green
+/// for an on toggle under a [label], as in the bar over the desktop stage.
+Color _toggleIconColor({
+  required Color foregroundColor,
+  required bool isOn,
+  required String? label,
+}) => label != null && isOn ? VineTheme.vineGreen : foregroundColor;
+
 /// Auto-advance ("compilations") toggle. Confirms its new state in a
 /// snackbar. Hidden when the OS-level
 /// reduced-motion preference is set — auto-advance is unavailable in
@@ -89,7 +149,12 @@ class _PlaybackModeToggle extends StatelessWidget {
     required this.foregroundColor,
     required this.onInteraction,
     this.onAutoAdvanceToggled,
+    this.label,
   });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
 
   final Color foregroundColor;
   final VoidCallback? onInteraction;
@@ -109,6 +174,7 @@ class _PlaybackModeToggle extends StatelessWidget {
       builder: (context, enabled) {
         return _PopoverToggle(
           isOn: enabled,
+          label: label,
           semanticLabel: enabled
               ? context.l10n.videoActionDisableAutoAdvance
               : context.l10n.videoActionEnableAutoAdvance,
@@ -135,7 +201,11 @@ class _PlaybackModeToggle extends StatelessWidget {
             icon: enabled
                 ? DivineIconName.playbackModeOn
                 : DivineIconName.playbackModeOff,
-            color: foregroundColor,
+            color: _toggleIconColor(
+              foregroundColor: foregroundColor,
+              isOn: enabled,
+              label: label,
+            ),
           ),
         );
       },
@@ -148,7 +218,12 @@ class _AudioToggle extends StatelessWidget {
   const _AudioToggle({
     required this.foregroundColor,
     required this.onInteraction,
+    this.label,
   });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
 
   final VoidCallback? onInteraction;
 
@@ -159,6 +234,7 @@ class _AudioToggle extends StatelessWidget {
     final isMuted = context.select((VideoVolumeCubit c) => c.state.volume == 0);
     return _PopoverToggle(
       isOn: isMuted,
+      label: label,
       semanticLabel: isMuted
           ? context.l10n.videoPlayerUnmute
           : context.l10n.videoPlayerMute,
@@ -180,7 +256,11 @@ class _AudioToggle extends StatelessWidget {
         icon: isMuted
             ? DivineIconName.speakerSimpleSlash
             : DivineIconName.speakerSimpleHigh,
-        color: foregroundColor,
+        color: _toggleIconColor(
+          foregroundColor: foregroundColor,
+          isOn: isMuted,
+          label: label,
+        ),
       ),
     );
   }
@@ -192,7 +272,12 @@ class _CaptionsToggle extends ConsumerWidget {
   const _CaptionsToggle({
     required this.foregroundColor,
     required this.onInteraction,
+    this.label,
   });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
 
   final VoidCallback? onInteraction;
 
@@ -203,6 +288,7 @@ class _CaptionsToggle extends ConsumerWidget {
     final enabled = ref.watch(subtitleVisibilityProvider);
     return _PopoverToggle(
       isOn: enabled,
+      label: label,
       semanticLabel: enabled
           ? context.l10n.videoSettingsCaptionsDisable
           : context.l10n.videoSettingsCaptionsEnable,
@@ -225,7 +311,11 @@ class _CaptionsToggle extends ConsumerWidget {
         icon: enabled
             ? DivineIconName.closedCaptioningFill
             : DivineIconName.closedCaptioning,
-        color: foregroundColor,
+        color: _toggleIconColor(
+          foregroundColor: foregroundColor,
+          isOn: enabled,
+          label: label,
+        ),
       ),
     );
   }
@@ -239,7 +329,12 @@ class _ReactionsToggle extends StatelessWidget {
   const _ReactionsToggle({
     required this.foregroundColor,
     required this.onInteraction,
+    this.label,
   });
+
+  /// Shown under the icon in the bar over the desktop stage; null in the
+  /// pill.
+  final String? label;
 
   final VoidCallback? onInteraction;
 
@@ -255,6 +350,7 @@ class _ReactionsToggle extends StatelessWidget {
       builder: (context, enabled) {
         return _PopoverToggle(
           isOn: enabled,
+          label: label,
           semanticLabel: enabled
               ? context.l10n.videoSettingsReactionsDisable
               : context.l10n.videoSettingsReactionsEnable,
@@ -277,7 +373,11 @@ class _ReactionsToggle extends StatelessWidget {
             icon: enabled
                 ? DivineIconName.chatCircleFill
                 : DivineIconName.chatCircle,
-            color: foregroundColor,
+            color: _toggleIconColor(
+              foregroundColor: foregroundColor,
+              isOn: enabled,
+              label: label,
+            ),
           ),
         );
       },
@@ -294,6 +394,7 @@ class _PopoverToggle extends StatelessWidget {
     required this.onTap,
     required this.child,
     required this.semanticLabel,
+    this.label,
   });
 
   final bool isOn;
@@ -301,8 +402,50 @@ class _PopoverToggle extends StatelessWidget {
   final Widget child;
   final String semanticLabel;
 
+  /// When set, the toggle is drawn for the bar over the desktop stage: the
+  /// icon over this label, both brighter while the toggle is on.
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
+    final label = this.label;
+    if (label != null) {
+      return Semantics(
+        button: true,
+        toggled: isOn,
+        label: semanticLabel,
+        container: true,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 2,
+                children: [
+                  SizedBox.square(dimension: 24, child: child),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: VineTheme.labelSmallFont(
+                      color: isOn
+                          ? VineTheme.whiteText
+                          : VineTheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final bg = isOn ? VineTheme.scrim50 : VineTheme.scrim15;
     return Semantics(
       button: true,

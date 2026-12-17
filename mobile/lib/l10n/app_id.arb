@@ -7305,5 +7305,10 @@
   "walletDeleteAccountForfeitTitle": "Kehilangan dana dompet secara permanen?",
   "walletDeleteAccountForfeitWarning": "Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa saldo ecash atau pembayaran tertunda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa {count} sats Anda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Hapus dan lepaskan dana"
+  "walletDeleteAccountConfirmForfeitAction": "Hapus dan lepaskan dana",
+  "desktopRailActivity": "Aktivitas",
+  "desktopRailLibrary": "Pustaka",
+  "desktopRailCreate": "Buat",
+  "desktopToggleAutoAdvance": "Lanjut otomatis",
+  "desktopToggleReactions": "Reaksi"
 }
