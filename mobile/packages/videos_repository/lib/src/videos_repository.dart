@@ -59,6 +59,7 @@ typedef _RecentApiCursorState = ({
   List<VideoEvent> headVideos,
   Set<String> deliveredIds,
   Map<String, String> knownKeyById,
+  Map<String, String> knownDTagById,
 });
 
 class _RecentRelayFallbackWindow {
@@ -1640,6 +1641,8 @@ class VideosRepository {
           :relayObservedAtByKey,
           :videosWithoutRetained,
           :seenRelayRevisions,
+          :relayKeyById,
+          :relayDTagById,
         ) = skipCache && isFirstPage
             ? await _mergeRecentApiVideosWithRelayRefresh(
                 page.videos,
@@ -1648,6 +1651,7 @@ class VideosRepository {
                     page.serverHasMore == null && page.nextCursor == null,
                 previouslyCachedVideos: previouslyCachedVideos,
                 excludedVideoKeys: page.seenApiKeys,
+                pageSeenApiRevisions: page.seenApiRevisions,
                 newestRawApiPublication: page.newestRawApiPublication,
                 canRetainCachedHead: () =>
                     originGeneration == _latestCacheGeneration,
@@ -1659,6 +1663,8 @@ class VideosRepository {
                 relayObservedAtByKey: const <String, DateTime>{},
                 videosWithoutRetained: null,
                 seenRelayRevisions: const <String, _RelayRevisionRecord>{},
+                relayKeyById: const <String, String>{},
+                relayDTagById: const <String, String>{},
               );
         // Hydrate views/loops — list endpoint omits them for some rows.
         final hydrated = await _hydrateVideosWithBulkStats(videos);
@@ -1713,11 +1719,23 @@ class VideosRepository {
         final liveDecisionsById =
             liveApiState?.decisionsById ?? const <String, _ApiIdDecision>{};
         final allKnownKeyById = <String, String>{
+          for (final entry in priorApiRevisions.entries)
+            if (entry.value.id.isNotEmpty && entry.key.contains(':'))
+              entry.value.id: entry.key,
           ...?priorApiCursorState?.knownKeyById,
           ...?liveApiState?.knownKeyById,
           ...page.seenKeyById,
+          ...relayKeyById,
+        };
+        final allKnownDTagById = <String, String>{
+          ...?priorApiCursorState?.knownDTagById,
+          ...?liveApiState?.knownDTagById,
+          ...page.seenDTagById,
+          ...relayDTagById,
         };
         final staleRefusedApiIds = <String>{};
+        final promotedStaleRefusedRevisions = <String, _RelayRevisionRecord>{};
+        final promotedStaleRefusedCoords = <String>{};
         final reconciledCandidates = <VideoEvent>[];
         for (final video in candidateVideos) {
           final lowerId = video.id.toLowerCase();
@@ -1725,6 +1743,18 @@ class VideosRepository {
           if (newerDecision != null && newerDecision.seq > apiRequestSeq) {
             if (newerDecision.video == null) {
               staleRefusedApiIds.add(lowerId);
+              final coord = allKnownKeyById[lowerId] ?? video.feedDedupKey;
+              if (coord.contains(':')) {
+                final hiddenRev = (
+                  createdAt:
+                      _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
+                  id: lowerId,
+                  visible: false,
+                );
+                promotedStaleRefusedRevisions[coord] = hiddenRev;
+                promotedStaleRefusedRevisions[lowerId] = hiddenRev;
+                promotedStaleRefusedCoords.add(coord);
+              }
             } else {
               final newerVideo = newerDecision.video!;
               reconciledCandidates.add(
@@ -1732,14 +1762,30 @@ class VideosRepository {
                     ? _applyModerationMetadataFrom(video, newerVideo)
                     : _applyKnownCoordinateFrom(
                         newerVideo,
-                        allKnownKeyById[lowerId],
+                        allKnownDTagById[lowerId],
                       ),
               );
             }
           } else {
             reconciledCandidates.add(
-              _applyKnownCoordinateFrom(video, allKnownKeyById[lowerId]),
+              _applyKnownCoordinateFrom(video, allKnownDTagById[lowerId]),
             );
+          }
+        }
+        for (final entry in page.seenApiRevisions.entries) {
+          if (!entry.value.visible && !entry.key.contains(':')) {
+            final lowerId = entry.key;
+            final newerDecision = liveDecisionsById[lowerId];
+            if (newerDecision != null &&
+                newerDecision.seq > apiRequestSeq &&
+                newerDecision.video != null) {
+              continue;
+            }
+            final coord = allKnownKeyById[lowerId];
+            if (coord != null && coord.contains(':')) {
+              promotedStaleRefusedRevisions[coord] = entry.value;
+              promotedStaleRefusedCoords.add(coord);
+            }
           }
         }
         final reconciledIds = <String>{
@@ -1761,7 +1807,7 @@ class VideosRepository {
               !reconciledIds.contains(entry.key)) {
             final recoveredVideo = _applyKnownCoordinateFrom(
               decision.video!,
-              allKnownKeyById[entry.key],
+              allKnownDTagById[entry.key],
             );
             final pageWinner =
                 page.seenApiRevisions[recoveredVideo.feedDedupKey];
@@ -1824,7 +1870,10 @@ class VideosRepository {
         final visibleCandidateIds = {
           for (final video in visibleCandidates) video.id.toLowerCase(),
         };
-        final rawRefusedApiKeys = Set<String>.of(page.refusedApiKeys);
+        final rawRefusedApiKeys = <String>{
+          ...page.refusedApiKeys,
+          ...promotedStaleRefusedCoords,
+        };
         final hydrationRefusedRevisions = <String, _RelayRevisionRecord>{};
         for (final video in reconciledCandidates) {
           final lowerId = video.id.toLowerCase();
@@ -1868,6 +1917,7 @@ class VideosRepository {
         for (final entry in [
           ...page.seenApiRevisions.entries,
           ...hydrationRefusedRevisions.entries,
+          ...promotedStaleRefusedRevisions.entries,
         ]) {
           if (!entry.value.visible && entry.key != entry.value.id) {
             final prior = effectiveApiRevisions[entry.key];
@@ -1957,6 +2007,7 @@ class VideosRepository {
               if (entry.value.id.isNotEmpty) entry.value.id: entry.value,
             },
           ...hydrationRefusedRevisions,
+          ...promotedStaleRefusedRevisions,
         };
         final finalReconciliationWinners = _mergeRevisionMaps(
           _mergeRevisionMaps(
@@ -1976,10 +2027,7 @@ class VideosRepository {
                 finalResultIds.contains(winner.id) ||
                 effectivePageHiddenRevisions[entry.value]?.id == winner.id;
             final previouslyDelivered =
-                !allKnownDisplacedApiIds.contains(entry.key) &&
-                ((priorApiCursorState?.deliveredIds.contains(entry.key) ??
-                        false) ||
-                    (liveApiState?.deliveredIds.contains(entry.key) ?? false));
+                priorApiCursorState?.deliveredIds.contains(entry.key) ?? false;
             if (!isFirstPage && (winnerFromThisPage || previouslyDelivered)) {
               displacedApiIds.add(entry.key);
             }
@@ -2113,6 +2161,7 @@ class VideosRepository {
               headVideos: isFirstPage ? resultVideos : null,
               deliveredIds: finalResultIds,
               knownKeyById: allKnownKeyById,
+              knownDTagById: allKnownDTagById,
             );
             if (page.nextCursor != null) {
               nextApiCursor =
@@ -2457,6 +2506,7 @@ class VideosRepository {
       Map<String, _RelayRevisionRecord> seenApiRevisions,
       Map<String, _RelayRevisionRecord> displacedApiAliases,
       Map<String, String> seenKeyById,
+      Map<String, String> seenDTagById,
       int? newestRawApiPublication,
     })
   >
@@ -2473,11 +2523,13 @@ class VideosRepository {
     final visible = <VideoEvent>[];
     final seenApiKeys = collectedApiKeys ?? <String>{};
     final refusedApiIds = <String>{};
-    final seenKeyById = <String, String>{
+    final knownKeyById = <String, String>{
       for (final entry in priorRevisions.entries)
         if (entry.value.id.isNotEmpty && entry.key.contains(':'))
           entry.value.id: entry.key,
     };
+    final seenKeyById = <String, String>{};
+    final seenDTagById = <String, String>{};
     final residualRefusedApiKeys = <String>{};
     final seenApiRevisions = <String, _RelayRevisionRecord>{};
     int? newestRawApiPublication;
@@ -2547,6 +2599,9 @@ class VideosRepository {
           final lowerId = video.id.toLowerCase();
           if (lowerId.isNotEmpty) {
             pageSeenKeys.add(lowerId);
+            if (video.hasAddressableDTag) {
+              seenDTagById[lowerId] = video.addressableDTag!;
+            }
           }
           pageSeenKeys.add(video.feedDedupKey);
           pageRawRows.add((
@@ -2592,6 +2647,7 @@ class VideosRepository {
         if (row.id.isNotEmpty) {
           representedRawKeys.add(row.id);
           if (row.key.contains(':')) {
+            knownKeyById[row.id] = row.key;
             seenKeyById[row.id] = row.key;
             batchLearnedKeyById[row.id] = row.key;
           }
@@ -2603,6 +2659,7 @@ class VideosRepository {
       for (final video in transformed) {
         final lowerId = video.id.toLowerCase();
         if (video.feedDedupKey.contains(':')) {
+          knownKeyById[lowerId] = video.feedDedupKey;
           seenKeyById[lowerId] = video.feedDedupKey;
           batchLearnedKeyById[lowerId] = video.feedDedupKey;
         }
@@ -2633,7 +2690,7 @@ class VideosRepository {
       for (final entry in [
         for (final row in rejectedRows)
           (
-            key: seenKeyById[row.id] ?? row.key,
+            key: knownKeyById[row.id] ?? row.key,
             rev: (
               createdAt: row.createdAt ?? _unknownSourceOrderTime,
               id: row.id,
@@ -2643,7 +2700,7 @@ class VideosRepository {
         for (final video in transformed)
           if (!refusedApiIds.contains(video.id.toLowerCase()))
             (
-              key: seenKeyById[video.id.toLowerCase()] ?? video.feedDedupKey,
+              key: knownKeyById[video.id.toLowerCase()] ?? video.feedDedupKey,
               rev: (
                 createdAt:
                     _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
@@ -2682,7 +2739,7 @@ class VideosRepository {
           final lowerId = video.id.toLowerCase();
           if (refusedApiIds.contains(lowerId)) return true;
           final rev =
-              effectiveRevisions[seenKeyById[lowerId] ?? video.feedDedupKey];
+              effectiveRevisions[knownKeyById[lowerId] ?? video.feedDedupKey];
           return rev != null && (!rev.visible || rev.id != lowerId);
         });
       }
@@ -2692,7 +2749,7 @@ class VideosRepository {
       );
       for (final video in videos) {
         final lowerId = video.id.toLowerCase();
-        final key = seenKeyById[lowerId] ?? video.feedDedupKey;
+        final key = knownKeyById[lowerId] ?? video.feedDedupKey;
         if (refusedApiIds.contains(lowerId)) continue;
         final seenRev = effectiveRevisions[key];
         if (seenRev != null && (!seenRev.visible || seenRev.id != lowerId)) {
@@ -2772,7 +2829,7 @@ class VideosRepository {
       seenApiRevisions,
     );
     final displacedApiAliases = <String, _RelayRevisionRecord>{
-      for (final entry in seenKeyById.entries)
+      for (final entry in knownKeyById.entries)
         if (finalEffectiveRevisions[entry.value] case final winner?
             when winner.id != entry.key)
           entry.key: winner,
@@ -2789,6 +2846,7 @@ class VideosRepository {
       seenApiRevisions: seenApiRevisions,
       displacedApiAliases: displacedApiAliases,
       seenKeyById: seenKeyById,
+      seenDTagById: seenDTagById,
       newestRawApiPublication: newestRawApiPublication,
     );
   }
@@ -2800,6 +2858,8 @@ class VideosRepository {
       Map<String, DateTime> relayObservedAtByKey,
       List<VideoEvent>? videosWithoutRetained,
       Map<String, _RelayRevisionRecord> seenRelayRevisions,
+      Map<String, String> relayKeyById,
+      Map<String, String> relayDTagById,
     })
   >
   _mergeRecentApiVideosWithRelayRefresh(
@@ -2808,6 +2868,7 @@ class VideosRepository {
     required bool trimToLimit,
     required List<VideoEvent> previouslyCachedVideos,
     required Set<String> excludedVideoKeys,
+    required Map<String, _RelayRevisionRecord> pageSeenApiRevisions,
     required int? newestRawApiPublication,
     required bool Function() canRetainCachedHead,
     required int clearGeneration,
@@ -2820,13 +2881,27 @@ class VideosRepository {
       clearGeneration: clearGeneration,
     );
     final relayVideos = relayPage.videos;
-    // Resolve competing relay revisions against API rows before applying the
-    // publication cutoff so a newer relay edit (visible or hidden) cannot
-    // leave an older API revision in place, while keeping exact-ID API copies
-    // so server moderation metadata is preserved.
-    final effectiveApiVideos = _filterSupersededByRelayRevisions(
-      apiVideos,
+    // Enrich tagless API rows with exact coordinates learned from relay events
+    // before resolving competing API and relay revisions (including hidden API
+    // winners on the same coordinate).
+    final enrichedApiVideos = [
+      for (final video in apiVideos)
+        _applyKnownCoordinateFrom(
+          video,
+          relayPage.seenDTagById[video.id.toLowerCase()],
+        ),
+    ];
+    final refreshRevisions = _mergeRevisionMaps(
+      pageSeenApiRevisions,
       seenRelayRevisions,
+    );
+    // Resolve competing relay and API revisions before applying the publication
+    // cutoff so a newer edit (visible or hidden) cannot leave an older API
+    // revision in place, while keeping exact-ID API copies so server moderation
+    // metadata is preserved.
+    final effectiveApiVideos = _filterSupersededByRelayRevisions(
+      enrichedApiVideos,
+      refreshRevisions,
     );
 
     final apiPublications = apiVideos
@@ -2897,6 +2972,8 @@ class VideosRepository {
         relayObservedAtByKey: const <String, DateTime>{},
         videosWithoutRetained: null,
         seenRelayRevisions: seenRelayRevisions,
+        relayKeyById: relayPage.seenKeyById,
+        relayDTagById: relayPage.seenDTagById,
       );
     }
 
@@ -2929,6 +3006,8 @@ class VideosRepository {
               trimToLimit: trimToLimit,
             ),
       seenRelayRevisions: seenRelayRevisions,
+      relayKeyById: relayPage.seenKeyById,
+      relayDTagById: relayPage.seenDTagById,
     );
   }
 
@@ -2944,17 +3023,23 @@ class VideosRepository {
     return bPub.compareTo(aPub);
   }
 
-  /// Mirrors [VideoEvent.fromNostrEvent]'s d-tag resolution (last `'d'` tag
-  /// wins, including clearing to `''` on a valueless `['d']` tag) so raw relay
-  /// events and parsed [VideoEvent]s always share one canonical coordinate key.
-  String _eventFeedDedupKey(Event event) {
+  String? _eventAddressableDTag(Event event) {
+    if (event.kind != _videoKind) return null;
     var dTag = '';
     for (final tag in event.tags) {
       if (tag.isNotEmpty && tag[0] == 'd') {
         dTag = tag.length >= 2 ? tag[1] : '';
       }
     }
-    if (event.kind == _videoKind && dTag.isNotEmpty) {
+    return dTag.isEmpty ? null : dTag;
+  }
+
+  /// Mirrors [VideoEvent.fromNostrEvent]'s d-tag resolution (last `'d'` tag
+  /// wins, including clearing to `''` on a valueless `['d']` tag) so raw relay
+  /// events and parsed [VideoEvent]s always share one canonical coordinate key.
+  String _eventFeedDedupKey(Event event) {
+    final dTag = _eventAddressableDTag(event);
+    if (dTag != null) {
       return AId(
         kind: event.kind,
         pubkey: event.pubkey,
@@ -3278,13 +3363,10 @@ class VideosRepository {
 
   VideoEvent _applyKnownCoordinateFrom(
     VideoEvent video,
-    String? canonicalCoord,
+    String? originalDTag,
   ) {
-    if (video.hasAddressableDTag || canonicalCoord == null) return video;
-    final firstColon = canonicalCoord.indexOf(':');
-    final secondColon = canonicalCoord.indexOf(':', firstColon + 1);
-    final dTag = canonicalCoord.substring(secondColon + 1);
-    return video.copyWith(addressableDTag: dTag);
+    if (video.hasAddressableDTag || originalDTag == null) return video;
+    return video.copyWith(addressableDTag: originalDTag);
   }
 
   _RecentApiCursorState _storeRecentApiWindow(
@@ -3300,6 +3382,7 @@ class VideosRepository {
     List<VideoEvent>? headVideos,
     Set<String> deliveredIds = const <String>{},
     Map<String, String> knownKeyById = const <String, String>{},
+    Map<String, String> knownDTagById = const <String, String>{},
   }) {
     final existing = _recentApiWindows.remove(windowId);
     if (_recentApiWindows.length >= _maxRecentRelayFallbackWindows) {
@@ -3323,6 +3406,10 @@ class VideosRepository {
       ...?existing?.knownKeyById,
       ...knownKeyById,
     };
+    final mergedKnownDTagById = <String, String>{
+      ...?existing?.knownDTagById,
+      ...knownDTagById,
+    };
     final mergedDecisions = <String, _ApiIdDecision>{
       ...?existing?.decisionsById,
     };
@@ -3335,11 +3422,11 @@ class VideosRepository {
     for (final entry in mergedDecisions.entries.toList()) {
       final video = entry.value.video;
       if (video != null && !video.hasAddressableDTag) {
-        final knownCoord = mergedKnownKeyById[entry.key];
-        if (knownCoord != null) {
+        final originalDTag = mergedKnownDTagById[entry.key];
+        if (originalDTag != null) {
           mergedDecisions[entry.key] = (
             seq: entry.value.seq,
-            video: _applyKnownCoordinateFrom(video, knownCoord),
+            video: _applyKnownCoordinateFrom(video, originalDTag),
           );
         }
       }
@@ -3380,6 +3467,7 @@ class VideosRepository {
         ...deliveredIds,
       },
       knownKeyById: mergedKnownKeyById,
+      knownDTagById: mergedKnownDTagById,
     );
     _recentApiWindows[windowId] = state;
     return state;
@@ -3613,6 +3701,8 @@ class VideosRepository {
       bool complete,
       Map<String, DateTime> observedAtById,
       Map<String, _RelayRevisionRecord> seenRevisions,
+      Map<String, String> seenKeyById,
+      Map<String, String> seenDTagById,
       int batchCount,
     })
   >
@@ -3632,6 +3722,8 @@ class VideosRepository {
     var alreadySeenAtBoundary = initialBoundaryCount;
     final latestEventsByKey = <String, Event>{};
     final observedIdsByKey = <String, Set<String>>{};
+    final seenKeyById = <String, String>{};
+    final seenDTagById = <String, String>{};
     final displayedKeys = <String>{};
     final revisionVisibleByKey = <String, bool>{};
     final visibleByKey = <String, VideoEvent>{};
@@ -3770,6 +3862,11 @@ class VideosRepository {
           }
           final lowerId = event.id.toLowerCase();
           final key = _eventFeedDedupKey(event);
+          final dTag = _eventAddressableDTag(event);
+          if (dTag != null) {
+            seenDTagById[lowerId] = dTag;
+            seenKeyById[lowerId] = key;
+          }
           (observedIdsByKey[key] ??= <String>{}).add(lowerId);
           final existing = latestEventsByKey[key];
           if (existing == null ||
@@ -3938,6 +4035,8 @@ class VideosRepository {
       complete: complete,
       observedAtById: observedAtById,
       seenRevisions: recordedRevisions,
+      seenKeyById: seenKeyById,
+      seenDTagById: seenDTagById,
       batchCount: batchCount,
     );
   }

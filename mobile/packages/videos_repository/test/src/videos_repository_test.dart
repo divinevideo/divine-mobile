@@ -12779,6 +12779,17 @@ void main() {
               expect(p2.removedKeys, contains('rd-b'));
               expect(p2.removedKeys, isNot(contains(coord)));
 
+              // A second reader advancing from the same page-1 cursor still
+              // holds tagless B and must also receive the B removal without
+              // dropping C's coordinate.
+              final p2SecondReader = await repo.getNewVideos(
+                limit: 1,
+                cursor: p1.paginationCursor,
+              );
+              expect(p2SecondReader.videos, isEmpty);
+              expect(p2SecondReader.removedKeys, contains('rd-b'));
+              expect(p2SecondReader.removedKeys, isNot(contains(coord)));
+
               final replayed = await repo.getNewVideos(limit: 3);
               expect(
                 replayed.videos.map((v) => v.id),
@@ -12799,18 +12810,20 @@ void main() {
             ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
 
             final pk = 'a' * 64;
-            final coord = '34236:$pk:rw-coord';
+            const originalDTag = 'Mix:One';
+            final expectedAddressableId = '34236:$pk:$originalDTag';
+            final coord = '34236:$pk:mix:one';
             final revA = _createVideoStats(
               id: 'rw-a',
               pubkey: pk,
-              dTag: 'rw-coord',
+              dTag: originalDTag,
               videoUrl: 'https://example.com/rwa.mp4',
               createdAt: 100,
             );
             final revBTaggedHidden = _createVideoStats(
               id: 'rw-b',
               pubkey: pk,
-              dTag: 'rw-coord',
+              dTag: originalDTag,
               videoUrl: 'https://example.com/rwb.mp4',
               createdAt: 200,
               moderationLabels: const ['banned-label'],
@@ -12826,7 +12839,7 @@ void main() {
             final revCHidden = _createVideoStats(
               id: 'rw-c',
               pubkey: pk,
-              dTag: 'rw-coord',
+              dTag: originalDTag,
               videoUrl: 'https://example.com/rwc.mp4',
               createdAt: 300,
               moderationLabels: const ['banned-label'],
@@ -12911,6 +12924,10 @@ void main() {
                 p2Final = await olderFuture;
                 expect(p2Final.videos.map((v) => v.id), ['rw-b', 'rw-other']);
                 expect(p2Final.videos.first.feedDedupKey, coord);
+                expect(
+                  p2Final.videos.first.addressableId,
+                  expectedAddressableId,
+                );
                 expect(p2Final.videos.first.warnLabels, ['nsfw']);
                 expect(p2Final.removedKeys, isNot(contains('rw-b')));
                 expect(p2Final.removedKeys, isNot(contains(coord)));
@@ -12935,6 +12952,10 @@ void main() {
                 p2Final = await newerFuture;
                 expect(p2Final.videos.map((v) => v.id), ['rw-b', 'rw-other']);
                 expect(p2Final.videos.first.feedDedupKey, coord);
+                expect(
+                  p2Final.videos.first.addressableId,
+                  expectedAddressableId,
+                );
                 expect(p2Final.videos.first.warnLabels, ['nsfw']);
               }
 
@@ -12945,6 +12966,10 @@ void main() {
                 reason: 'newerFinishesFirst=$newerFinishesFirst replay keeps B',
               );
               expect(replayed.videos.single.feedDedupKey, coord);
+              expect(
+                replayed.videos.single.addressableId,
+                expectedAddressableId,
+              );
               expect(replayed.videos.single.warnLabels, ['nsfw']);
 
               final p3 = await repo.getNewVideos(
@@ -12957,6 +12982,289 @@ void main() {
                 containsAll(<String>[coord, 'rw-c', 'rw-b']),
                 reason:
                     'newerFinishesFirst=$newerFinishesFirst hidden C drops B',
+              );
+            }
+          },
+        );
+
+        test(
+          'overlapping tagged playable B and newer tagless refusal of B '
+          'suppress A in both completion orders while allowing newer C',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final pk = 'a' * 64;
+            const originalDTag = 'Tr:Coord';
+            final coord = '34236:$pk:tr:coord';
+            final revA = _createVideoStats(
+              id: 'tr-a',
+              pubkey: pk,
+              dTag: originalDTag,
+              videoUrl: 'https://example.com/tra.mp4',
+              createdAt: 100,
+            );
+            final p1Keep = _createVideoStats(
+              id: 'tr-p1-keep',
+              pubkey: 'c' * 64,
+              dTag: 'tr-p1-keep',
+              videoUrl: 'https://example.com/trp1.mp4',
+              createdAt: 90,
+            );
+            final revBTaggedPlayable = _createVideoStats(
+              id: 'tr-b',
+              pubkey: pk,
+              dTag: originalDTag,
+              videoUrl: 'https://example.com/trb.mp4',
+              createdAt: 200,
+            );
+            final revBTaglessHidden = _createVideoStats(
+              id: 'tr-b',
+              pubkey: pk,
+              dTag: '',
+              videoUrl: 'https://example.com/trb.mp4',
+              createdAt: 200,
+              moderationLabels: const ['banned-label'],
+            );
+            final revCPlayable = _createVideoStats(
+              id: 'tr-c',
+              pubkey: pk,
+              dTag: originalDTag,
+              videoUrl: 'https://example.com/trc.mp4',
+              createdAt: 300,
+            );
+            final filler = _createVideoStats(
+              id: 'tr-other',
+              pubkey: 'b' * 64,
+              dTag: 'tr-other',
+              videoUrl: 'https://example.com/trother.mp4',
+              createdAt: 50,
+            );
+
+            for (final newerFinishesFirst in [true, false]) {
+              final firstCompleter = Completer<RecentVideosResponse>();
+              final secondCompleter = Completer<RecentVideosResponse>();
+              var p2Calls = 0;
+
+              when(
+                () => mockFunnelcakeClient.getRecentVideosPage(
+                  limit: any(named: 'limit'),
+                  before: any(named: 'before'),
+                  cursor: any(named: 'cursor'),
+                ),
+              ).thenAnswer((invocation) async {
+                final cursor = invocation.namedArguments[#cursor] as String?;
+                if (cursor == null) {
+                  return _recentPage(
+                    [revA, p1Keep],
+                    hasMore: true,
+                    nextCursor: 'p2',
+                  );
+                }
+                if (cursor == 'p2') {
+                  p2Calls++;
+                  return p2Calls == 1
+                      ? firstCompleter.future
+                      : secondCompleter.future;
+                }
+                return _recentPage([revCPlayable], hasMore: false);
+              });
+
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: mockFunnelcakeClient,
+                inMemoryFeedCache: InMemoryFeedCache(),
+                contentFilter: (v) =>
+                    v.moderationLabels.contains('banned-label'),
+              );
+              final p1 = await repo.getNewVideos(limit: 2);
+              expect(p1.videos.map((v) => v.id), ['tr-a', 'tr-p1-keep']);
+
+              // Older request (seq 1): returns tagged playable B.
+              final olderFuture = repo.getNewVideos(
+                limit: 1,
+                cursor: p1.paginationCursor,
+              );
+              // Newer request (seq 2): returns tagless hidden refusal of B.
+              final newerFuture = repo.getNewVideos(
+                limit: 1,
+                cursor: p1.paginationCursor,
+              );
+
+              late HomeFeedResult p2Final;
+              if (newerFinishesFirst) {
+                secondCompleter.complete(
+                  _recentPage(
+                    [revBTaglessHidden, filler],
+                    hasMore: true,
+                    nextCursor: 'p3',
+                  ),
+                );
+                final newerRes = await newerFuture;
+                expect(newerRes.videos.map((v) => v.id), ['tr-other']);
+
+                firstCompleter.complete(
+                  _recentPage(
+                    [revBTaggedPlayable, filler],
+                    hasMore: true,
+                    nextCursor: 'p3',
+                  ),
+                );
+                p2Final = await olderFuture;
+                expect(
+                  p2Final.videos.map((v) => v.id),
+                  ['tr-other'],
+                  reason: 'newer tagless refusal must suppress playable B',
+                );
+                expect(
+                  p2Final.removedKeys,
+                  containsAll(<String>[coord, 'tr-b']),
+                  reason: 'promoted refusal must remove A on learned coord',
+                );
+              } else {
+                firstCompleter.complete(
+                  _recentPage(
+                    [revBTaggedPlayable, filler],
+                    hasMore: true,
+                    nextCursor: 'p3',
+                  ),
+                );
+                final olderRes = await olderFuture;
+                expect(olderRes.videos.map((v) => v.id), ['tr-b', 'tr-other']);
+
+                secondCompleter.complete(
+                  _recentPage(
+                    [revBTaglessHidden, filler],
+                    hasMore: true,
+                    nextCursor: 'p3',
+                  ),
+                );
+                p2Final = await newerFuture;
+                expect(p2Final.videos.map((v) => v.id), ['tr-other']);
+                expect(
+                  p2Final.removedKeys,
+                  containsAll(<String>[coord, 'tr-b']),
+                );
+              }
+
+              final replayed = await repo.getNewVideos(limit: 2);
+              expect(
+                replayed.videos.map((v) => v.id),
+                ['tr-p1-keep'],
+                reason:
+                    'newerFinishesFirst=$newerFinishesFirst replay drops A/B',
+              );
+
+              final p3 = await repo.getNewVideos(
+                limit: 1,
+                cursor: p2Final.paginationCursor,
+              );
+              expect(
+                p3.videos.map((v) => v.id),
+                ['tr-c'],
+                reason: 'newerFinishesFirst=$newerFinishesFirst allows newer C',
+              );
+              expect(p3.videos.single.addressableId, '34236:$pk:$originalDTag');
+            }
+          },
+        );
+
+        test(
+          'manual refresh applies coordinate learned from relay to drop '
+          'superseded tagless API loser',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final pk = 'a' * 64;
+            const originalDTag = 'Mr:Coord';
+            final revBTagless = _createVideoStats(
+              id: 'mr-b',
+              pubkey: pk,
+              dTag: '',
+              videoUrl: 'https://example.com/mrb.mp4',
+              createdAt: 200,
+            );
+            final other = _createVideoStats(
+              id: 'mr-other',
+              pubkey: 'b' * 64,
+              dTag: 'mr-other',
+              videoUrl: 'https://example.com/mrother.mp4',
+              createdAt: 100,
+            );
+            final relayEventBTagged = Event(
+              pk,
+              EventKind.videoVertical,
+              const [
+                ['d', originalDTag],
+                ['url', 'https://example.com/mrb.mp4'],
+                ['published_at', '200'],
+              ],
+              '',
+              createdAt: 200,
+            )..id = 'mr-b';
+
+            for (final cIsHidden in [false, true]) {
+              final revC = _createVideoStats(
+                id: 'mr-c',
+                pubkey: pk,
+                dTag: originalDTag,
+                videoUrl: 'https://example.com/mrc.mp4',
+                createdAt: 300,
+                moderationLabels: cIsHidden ? const ['banned-label'] : const [],
+              );
+              when(
+                () => mockFunnelcakeClient.getRecentVideosPage(
+                  limit: any(named: 'limit'),
+                  before: any(named: 'before'),
+                  cursor: any(named: 'cursor'),
+                ),
+              ).thenAnswer(
+                (_) async =>
+                    _recentPage([revC, revBTagless, other], hasMore: false),
+              );
+              when(
+                () => mockNostrClient.readEvents(
+                  any(),
+                  useCache: any(named: 'useCache'),
+                  preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
+                ),
+              ).thenAnswer(
+                (_) async => _completedRelayRead([relayEventBTagged]),
+              );
+
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: mockFunnelcakeClient,
+                inMemoryFeedCache: InMemoryFeedCache(),
+                contentFilter: (v) =>
+                    v.moderationLabels.contains('banned-label'),
+              );
+              final refreshed = await repo.getNewVideos(
+                limit: 3,
+                skipCache: true,
+              );
+              expect(
+                refreshed.videos.map((v) => v.id),
+                cIsHidden ? ['mr-other'] : ['mr-c', 'mr-other'],
+                reason: 'cIsHidden=$cIsHidden manual refresh must drop mr-b',
+              );
+              if (!cIsHidden) {
+                expect(
+                  refreshed.videos.first.addressableId,
+                  '34236:$pk:$originalDTag',
+                );
+              }
+
+              final replayed = await repo.getNewVideos(limit: 3);
+              expect(
+                replayed.videos.map((v) => v.id),
+                cIsHidden ? ['mr-other'] : ['mr-c', 'mr-other'],
+                reason: 'cIsHidden=$cIsHidden replay must also drop mr-b',
               );
             }
           },
