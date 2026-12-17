@@ -12674,7 +12674,7 @@ final class NostrSandboxFilePanelTests: XCTestCase {
 
   func testDelegateClaimsTheOpenPanelSoWebKitStopsUsingItsOwn() {
     let delegate = NostrSandboxFilePanelDelegate(
-      forwardingTo: RecordingUIDelegate()
+      forwardingTo: nil
     ) { _, _, _ in }
 
     XCTAssertTrue(delegate.responds(to: Self.openPanelSelector))
@@ -12691,17 +12691,18 @@ final class NostrSandboxFilePanelTests: XCTestCase {
   }
 
   func testDelegateDoesNotClaimCallbacksTheWrappedDelegateLacks() {
-    let delegate = NostrSandboxFilePanelDelegate(
-      forwardingTo: RecordingUIDelegate()
-    ) { _, _, _ in }
+    let original = RecordingUIDelegate()
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: original) { _, _, _ in }
 
-    XCTAssertFalse(
-      delegate.responds(
-        to: #selector(
-          WKUIDelegate.webView(_:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:)
+    withExtendedLifetime(original) {
+      XCTAssertFalse(
+        delegate.responds(
+          to: #selector(
+            WKUIDelegate.webView(_:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:)
+          )
         )
       )
-    )
+    }
   }
 
   func testOpenPanelAsksForFilesWithThePanelFlags() {
