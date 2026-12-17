@@ -56,18 +56,18 @@ class NewVideosFeed extends _$NewVideosFeed {
   int? _nextCursor;
   String? _paginationCursor;
   int _paginationGeneration = 0;
-  VideosRepository? _newCreatorsRepository;
+  VideosRepository? _feedRepository;
   String? _sourceApiBaseUrl;
   final _enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
 
   VideosRepository get _videosRepository =>
-      _newCreatorsRepository ?? ref.read(videosRepositoryProvider);
+      _feedRepository ?? ref.read(videosRepositoryProvider);
 
   @override
   Future<VideoFeedState> build(PublicationFeed feed) async {
     _nextCursor = null;
     _paginationCursor = null;
-    _newCreatorsRepository = null;
+    _feedRepository = null;
     _sourceApiBaseUrl = feed == PublicationFeed.newCreators
         ? ref.watch(
             currentEnvironmentProvider.select((config) => config.apiBaseUrl),
@@ -103,11 +103,10 @@ class NewVideosFeed extends _$NewVideosFeed {
       );
     }
 
-    // New Diviners cursors belong to the repository that issued them.
-    // Replacing its API client starts a fresh window.
-    if (feed == PublicationFeed.newCreators) {
-      _newCreatorsRepository = ref.watch(videosRepositoryProvider);
-    }
+    // Pagination cursors belong to the repository that issued them (including
+    // relay fallback window tokens). Replacing the repository starts a fresh
+    // window for both Latest and New Diviners.
+    _feedRepository = ref.watch(videosRepositoryProvider);
     return _loadFirstPage();
   }
 

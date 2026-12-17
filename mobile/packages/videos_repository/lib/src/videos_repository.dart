@@ -42,7 +42,7 @@ const int _defaultLimit = 25;
 const int _maxRecommendationPageLimit = 100;
 const _recentRelayCursorPrefix = 'relay:';
 const int _maxRecentRelayFallbackWindows = 16;
-const int _maxRecentRelayBoundaryOverlap = 50;
+const int _maxRecentRelayBoundaryOverlap = 500;
 const int _maxRecentRelayObservations = 500;
 
 typedef _RelayRevisionRecord = ({int createdAt, String id, bool visible});
@@ -1530,7 +1530,9 @@ class VideosRepository {
     if (!skipCache && !revalidate && until == null && cursor == null) {
       final cached = _inMemoryFeedCache?.get('latest');
       if (cached != null && cached.videos.isNotEmpty) {
-        final visible = _filterCurrentLatestVideos(cached.videos);
+        final visible = _filterCurrentLatestVideos(
+          _applyKnownExpirations(cached.videos),
+        );
         if (visible.isNotEmpty) return cached.withVideos(visible);
       }
     }
@@ -1619,8 +1621,14 @@ class VideosRepository {
           serverHasMore: page.serverHasMore,
           paginationCursor: page.nextCursor,
           cacheResult: isFirstPage && isCurrentGeneration,
+          retireConfirmedApiIds: clearGeneration == _latestClearGeneration,
           confirmedObservationTimes: effectiveConfirmedTimes,
           seenApiIds: page.seenApiIds,
+          retainedObservationIds: {
+            for (final video in candidateVideos)
+              if (!page.seenApiIds.contains(video.id.toLowerCase()))
+                video.id.toLowerCase(),
+          },
         );
       } on FunnelcakeException {
         // An opaque Funnelcake cursor cannot be translated into a relay time
@@ -1655,12 +1663,35 @@ class VideosRepository {
       includeContentPreferences:
           apiAvailableBeforeHydration || page.batchCount > 1,
     );
+    final canStoreSuccessor = clearGeneration == _latestClearGeneration;
     if (isRelayCursor && page.hasRetryAnchor && resultVideos.isEmpty) {
+      // Preserve any newly observed winning revisions (e.g. a hidden edit seen
+      // during a timed-out retry) in the existing window before throwing,
+      // without advancing the cursor or reviving a cleared window.
+      final existingWindowId = relayCursor?.windowId;
+      if (canStoreSuccessor &&
+          existingWindowId != null &&
+          page.seenRevisions.isNotEmpty) {
+        final existingWindow = _recentRelayFallbackWindows[existingWindowId];
+        if (existingWindow != null) {
+          _recentRelayFallbackWindows[existingWindowId] =
+              _RecentRelayFallbackWindow(
+                excludedApiKeys: existingWindow.excludedApiKeys,
+                seenRevisions: {
+                  ...existingWindow.seenRevisions,
+                  ...page.seenRevisions,
+                },
+                boundaryCount: max(
+                  existingWindow.boundaryCount,
+                  page.nextBoundaryCount,
+                ),
+              );
+        }
+      }
       throw const FunnelcakeException('Relay pagination stalled');
     }
     final isCurrentFallbackGeneration =
         isFirstPage && fetchGeneration == _latestCacheGeneration;
-    final canStoreSuccessor = clearGeneration == _latestClearGeneration;
     final hasNextPage =
         canStoreSuccessor && (page.nextBefore != null || page.hasRetryAnchor);
     String? nextPaginationCursor;
@@ -1689,6 +1720,9 @@ class VideosRepository {
       // The outage fallback can return disk-cached events. Only a live
       // refresh can renew the retention window.
       cacheResult: isCurrentFallbackGeneration,
+      retainedObservationIds: {
+        for (final video in hydrated) video.id.toLowerCase(),
+      },
     );
   }
 
@@ -1741,34 +1775,39 @@ class VideosRepository {
     bool? serverHasMore,
     String? paginationCursor,
     bool cacheResult = false,
+    bool retireConfirmedApiIds = false,
     Map<String, DateTime> confirmedObservationTimes =
         const <String, DateTime>{},
     Set<String> seenApiIds = const <String>{},
+    Set<String> retainedObservationIds = const <String>{},
   }) {
     final result = HomeFeedResult(
       videos: videos,
       hasMore: serverHasMore ?? videos.length >= limit,
       paginationCursor: paginationCursor,
     );
-    if (cacheResult) {
-      // Remove API-confirmed IDs and record fresh network relay observations
-      // only for unconfirmed rows, while keeping expired timestamps and every
-      // currently cached relay-only row's metadata intact.
+    if (retireConfirmedApiIds || cacheResult) {
       seenApiIds.forEach(_recentRelayObservations.remove);
+    }
+    if (cacheResult) {
+      // Record fresh network relay observations only for unconfirmed rows,
+      // while keeping expired timestamps and every currently cached or
+      // disk-replayed row's expiry metadata intact.
       for (final entry in confirmedObservationTimes.entries) {
         if (seenApiIds.contains(entry.key)) continue;
         _recentRelayObservations
           ..remove(entry.key)
           ..[entry.key] = entry.value;
       }
-      final cachedRelayIds = {
+      final protectedIds = {
+        ...retainedObservationIds,
         for (final video in videos)
           if (!seenApiIds.contains(video.id.toLowerCase()))
             video.id.toLowerCase(),
       };
       final evictable = [
         for (final id in _recentRelayObservations.keys)
-          if (!cachedRelayIds.contains(id)) id,
+          if (!protectedIds.contains(id)) id,
       ];
       final excess =
           _recentRelayObservations.length - _maxRecentRelayObservations;
@@ -2077,21 +2116,21 @@ class VideosRepository {
     return event.id.toLowerCase();
   }
 
-  ({int? until, _RecentRelayFallbackWindow? window}) _parseRecentRelayCursor(
-    String cursor,
-  ) {
+  ({int? until, String? windowId, _RecentRelayFallbackWindow? window})
+  _parseRecentRelayCursor(String cursor) {
     final payload = cursor.substring(_recentRelayCursorPrefix.length);
     final parts = payload.split(':');
     if (parts.length == 1) {
-      return (until: int.parse(parts[0]), window: null);
+      return (until: int.parse(parts[0]), windowId: null, window: null);
     }
     if (parts.length == 2 && parts[1].isNotEmpty) {
       final until = parts[0] == 'head' ? null : int.parse(parts[0]);
-      final window = _recentRelayFallbackWindows[parts[1]];
+      final windowId = parts[1];
+      final window = _recentRelayFallbackWindows[windowId];
       if (window == null) {
         throw const FormatException('Unknown relay pagination window');
       }
-      return (until: until, window: window);
+      return (until: until, windowId: windowId, window: window);
     }
     throw FormatException('Invalid relay pagination cursor', cursor);
   }
@@ -2505,9 +2544,9 @@ class VideosRepository {
           break;
         }
 
-        final boundary = batchEvents
-            .map((event) => event.createdAt)
-            .reduce(min);
+        final boundary = batchEvents.isEmpty
+            ? cappedFloor!
+            : batchEvents.map((event) => event.createdAt).reduce(min);
         if (cursor != null && boundary > cursor && newRawEventCount == 0) {
           break;
         }
@@ -2526,13 +2565,20 @@ class VideosRepository {
         final overlapCount = cursor == boundary
             ? alreadySeenAtBoundary + newRawEventCount
             : distinctAtBoundary;
-        final shouldStepPastBoundary =
-            boundaryConfirmed ||
-            (cursor != null && boundary >= cursor && newRawEventCount == 0);
-        final nextCursor = shouldStepPastBoundary
-            ? min(boundary, cursor ?? boundary) - 1
-            : boundary;
-        final nextOverlap = shouldStepPastBoundary ? 0 : overlapCount;
+        if (!boundaryConfirmed &&
+            cursor != null &&
+            boundary >= cursor &&
+            newRawEventCount == 0) {
+          // A saturated unconfirmed boundary returned zero new events even
+          // after widening: report a retryable stall instead of silently
+          // skipping unread events in `boundary`.
+          nextBefore = cursor;
+          hasRetryAnchor = true;
+          nextBoundaryCount = alreadySeenAtBoundary;
+          break;
+        }
+        final nextCursor = boundaryConfirmed ? boundary - 1 : boundary;
+        final nextOverlap = boundaryConfirmed ? 0 : overlapCount;
         cursor = nextCursor;
         alreadySeenAtBoundary = nextOverlap;
         nextBefore = nextCursor;

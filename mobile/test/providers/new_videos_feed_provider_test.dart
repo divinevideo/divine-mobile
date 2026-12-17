@@ -1092,6 +1092,114 @@ void main() {
           expect(second.hasMoreContent, isFalse);
         },
       );
+
+      test(
+        'stalled continuation retains a hidden edit when retried',
+        () async {
+          final nostrClient = _MockNostrClient();
+          final hidden = videoEvent(300);
+          final older = Event.fromJson({
+            ...hidden.toJson(),
+            'id': videoEvent(200).id,
+            'created_at': 200,
+          });
+          final results = [
+            QueryResult(
+              events: [videoEvent(310)],
+              endedBy: QueryEnd.deadline,
+            ),
+            QueryResult(
+              events: [hidden],
+              endedBy: QueryEnd.deadline,
+            ),
+            QueryResult(
+              events: [older, videoEvent(100)],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
+          ];
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer((_) async => results.removeAt(0));
+
+          final realRepo = VideosRepository(
+            nostrClient: nostrClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            contentFilter: (v) => v.id == hidden.id,
+          );
+          final container = createContainer(
+            repositoryOverride: videosRepositoryProvider.overrideWithValue(
+              realRepo,
+            ),
+          );
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(provider.future);
+
+          await container.read(provider.notifier).loadMore();
+          final stalled = container.read(provider).requireValue;
+          expect(stalled.error, contains('Relay pagination stalled'));
+          expect(stalled.hasMoreContent, isTrue);
+
+          await container.read(provider.notifier).loadMore();
+          final after = container.read(provider).requireValue;
+          expect(after.error, isNull);
+          expect(after.videos.map((v) => v.createdAt), equals([310, 100]));
+        },
+      );
+
+      test(
+        'starts a fresh Latest window when videosRepositoryProvider is '
+        'replaced instead of passing a stale relay cursor',
+        () async {
+          final nostrClient = _MockNostrClient();
+          var ready = false;
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer(
+            (_) async => ready
+                ? QueryResult(
+                    events: [videoEvent(300), videoEvent(290)],
+                    endedBy: QueryEnd.complete,
+                    answeredNetworkRelayCount: 1,
+                  )
+                : QueryResult(
+                    events: [videoEvent(300)],
+                    endedBy: QueryEnd.deadline,
+                  ),
+          );
+
+          final container = createContainer(
+            repositoryOverride: videosRepositoryProvider.overrideWith(
+              (_) => VideosRepository(
+                nostrClient: nostrClient,
+                inMemoryFeedCache: InMemoryFeedCache(),
+              ),
+            ),
+          );
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          final first = await container.read(provider.future);
+          expect(first.hasMoreContent, isTrue);
+
+          final before = container.read(videosRepositoryProvider);
+          ready = true;
+          container.invalidate(videosRepositoryProvider);
+          expect(
+            identical(before, container.read(videosRepositoryProvider)),
+            isFalse,
+          );
+
+          await container.read(provider.notifier).loadMore();
+          final after = container.read(provider).requireValue;
+          expect(after.error, isNull);
+          expect(after.videos.map((v) => v.createdAt), equals([300, 290]));
+        },
+      );
     });
   });
 }
