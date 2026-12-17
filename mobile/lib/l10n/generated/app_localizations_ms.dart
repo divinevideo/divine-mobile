@@ -18110,16 +18110,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Tambah kolaborator';
-
-  @override
   String get listMakePublicLabel => 'Jadikan awam';
-
-  @override
-  String get listCollaboratorSearchHint => 'Cari Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Tiada';
 
   @override
   String get listMakePublicSubtitle =>
@@ -18131,7 +18122,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Menjadikan senarai ini peribadi turut mengalih keluar kolaboratornya. Hanya anda yang boleh menambah video.';
+      'Menjadikan senarai ini peribadi turut mengalih keluar kolaboratornya.';
 
   @override
   String get listVideoPendingSync =>

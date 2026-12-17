@@ -17998,16 +17998,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Tambah kolaborator';
-
-  @override
   String get listMakePublicLabel => 'Jadikan publik';
-
-  @override
-  String get listCollaboratorSearchHint => 'Cari di Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Tidak ada';
 
   @override
   String get listMakePublicSubtitle => 'Biar orang lain bisa lihat daftar ini';
@@ -18018,7 +18009,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Menjadikan daftar ini privat juga menghapus kolaboratornya. Hanya kamu yang dapat menambahkan video.';
+      'Menjadikan daftar ini privat juga menghapus kolaboratornya.';
 
   @override
   String get listVideoPendingSync =>

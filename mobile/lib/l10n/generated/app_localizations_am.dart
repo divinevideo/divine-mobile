@@ -17716,16 +17716,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'ተባባሪ ጨምር';
-
-  @override
   String get listMakePublicLabel => 'ይፋዊ ያድርጉ';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine ፈልግ...';
-
-  @override
-  String get listCollaboratorsNone => 'ምንም';
 
   @override
   String get listMakePublicSubtitle => 'ሌሎች ይህን ዝርዝር እንዲያዩ ይፍቀዱ';
@@ -17735,7 +17726,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል። ቪዲዮዎችን ማከል የሚችሉት እርስዎ ብቻ ይሆናሉ።';
+      'ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል።';
 
   @override
   String get listVideoPendingSync =>

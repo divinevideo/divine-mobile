@@ -18481,16 +18481,7 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Adaugă un colaborator';
-
-  @override
   String get listMakePublicLabel => 'Fă lista publică';
-
-  @override
-  String get listCollaboratorSearchHint => 'Caută în Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Niciunul';
 
   @override
   String get listMakePublicSubtitle => 'Lasă-i pe alții să vadă această listă';
@@ -18501,7 +18492,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Dacă faci această listă privată, colaboratorii ei vor fi eliminați. Doar tu vei putea adăuga videoclipuri.';
+      'Dacă faci această listă privată, colaboratorii ei vor fi eliminați.';
 
   @override
   String get listVideoPendingSync =>

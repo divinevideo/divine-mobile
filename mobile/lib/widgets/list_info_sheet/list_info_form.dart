@@ -1,5 +1,5 @@
-// ABOUTME: The body of the list info sheet: name and description inputs, the
-// ABOUTME: collaborators row and the visibility switch.
+// ABOUTME: The body of the list info sheet: name and description inputs and
+// ABOUTME: the visibility switch.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,7 +9,6 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
-import 'package:openvine/widgets/list_info_sheet/list_info_collaborators_row.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_failure_message.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_recovery_pending_message.dart';
@@ -97,7 +96,6 @@ class _ListInfoFormState extends State<ListInfoForm> {
                         ],
                       ),
                     ),
-                    const ListInfoCollaboratorsRow(),
                     const _RowDivider(),
                     const _VisibilityTile(),
                     const _RowDivider(),

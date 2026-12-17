@@ -17087,16 +17087,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => '添加协作者';
-
-  @override
   String get listMakePublicLabel => '设为公开';
-
-  @override
-  String get listCollaboratorSearchHint => '搜索 Divine...';
-
-  @override
-  String get listCollaboratorsNone => '无';
 
   @override
   String get listMakePublicSubtitle => '让其他人看到此列表';
@@ -17105,7 +17096,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get listVideoNotAdded => '你的列表已创建，但未添加此视频。';
 
   @override
-  String get listPrivateCollaboratorsWarning => '将此列表设为私密也会移除其协作者。只有你可以添加视频。';
+  String get listPrivateCollaboratorsWarning => '将此列表设为私密也会移除其协作者。';
 
   @override
   String get listVideoPendingSync => '你的列表和视频已保存在此设备上。视频正在等待同步。';

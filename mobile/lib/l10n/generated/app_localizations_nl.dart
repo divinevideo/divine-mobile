@@ -18226,16 +18226,7 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Medewerker toevoegen';
-
-  @override
   String get listMakePublicLabel => 'Openbaar maken';
-
-  @override
-  String get listCollaboratorSearchHint => 'Zoek in Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Geen';
 
   @override
   String get listMakePublicSubtitle => 'Laat anderen deze lijst zien';
@@ -18246,7 +18237,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Als je deze lijst privé maakt, worden ook de bijdragers verwijderd. Alleen jij kunt dan video’s toevoegen.';
+      'Als je deze lijst privé maakt, worden ook de bijdragers verwijderd.';
 
   @override
   String get listVideoPendingSync =>

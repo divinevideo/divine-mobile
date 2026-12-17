@@ -18216,16 +18216,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Add a collaborator';
-
-  @override
   String get listMakePublicLabel => 'Make public';
-
-  @override
-  String get listCollaboratorSearchHint => 'Search Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'None';
 
   @override
   String get listMakePublicSubtitle => 'Let others see this list';
@@ -18236,7 +18227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Making this list private also removes its collaborators. Only you will be able to add videos.';
+      'Making this list private also removes its collaborators.';
 
   @override
   String get listVideoPendingSync =>

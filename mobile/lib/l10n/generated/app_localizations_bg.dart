@@ -18284,16 +18284,7 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Добави сътрудник';
-
-  @override
   String get listMakePublicLabel => 'Направи публичен';
-
-  @override
-  String get listCollaboratorSearchHint => 'Търсене Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Няма';
 
   @override
   String get listMakePublicSubtitle =>
@@ -18305,7 +18296,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Ако направиш този списък частен, сътрудниците му също ще бъдат премахнати. Само ти ще можеш да добавяш видеа.';
+      'Ако направиш този списък частен, сътрудниците му също ще бъдат премахнати.';
 
   @override
   String get listVideoPendingSync =>

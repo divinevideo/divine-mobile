@@ -18217,16 +18217,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'إضافة متعاون';
-
-  @override
   String get listMakePublicLabel => 'جعل القائمة عامة';
-
-  @override
-  String get listCollaboratorSearchHint => 'ابحث في Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'لا أحد';
 
   @override
   String get listMakePublicSubtitle => 'السماح للآخرين برؤية هذه القائمة';
@@ -18237,7 +18228,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'جعل هذه القائمة خاصة يزيل المتعاونين معها أيضًا. ستكون أنت الوحيد القادر على إضافة الفيديوهات.';
+      'جعل هذه القائمة خاصة يزيل المتعاونين معها أيضًا.';
 
   @override
   String get listVideoPendingSync =>

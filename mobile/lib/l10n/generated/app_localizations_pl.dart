@@ -18501,16 +18501,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Dodaj współpracownika';
-
-  @override
   String get listMakePublicLabel => 'Ustaw jako publiczną';
-
-  @override
-  String get listCollaboratorSearchHint => 'Szukaj w Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Brak';
 
   @override
   String get listMakePublicSubtitle => 'Pozwól innym zobaczyć tę listę';
@@ -18521,7 +18512,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Ustawienie tej listy jako prywatnej usunie też jej współtwórców. Tylko Ty będziesz mieć możliwość dodawania filmów.';
+      'Ustawienie tej listy jako prywatnej usunie też jej współtwórców.';
 
   @override
   String get listVideoPendingSync =>

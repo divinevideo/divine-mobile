@@ -18284,16 +18284,7 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Magdagdag ng collaborator';
-
-  @override
   String get listMakePublicLabel => 'Gawing public';
-
-  @override
-  String get listCollaboratorSearchHint => 'Maghanap sa Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Wala';
 
   @override
   String get listMakePublicSubtitle => 'Hayaang makita ng iba ang list na ito';
@@ -18304,7 +18295,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Kapag ginawang pribado ang listahang ito, aalisin din ang mga collaborator nito. Ikaw lang ang makakapagdagdag ng mga video.';
+      'Kapag ginawang pribado ang listahang ito, aalisin din ang mga collaborator nito.';
 
   @override
   String get listVideoPendingSync =>
