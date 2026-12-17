@@ -1262,6 +1262,163 @@ void main() {
         );
 
         test(
+          'an empty relay refresh does not retain a cached edit whose '
+          'coordinate the API page hid, even when the edit is newer than '
+          'every API row',
+          () async {
+            // The cached relay edit has no published_at tag, so its source
+            // publication time (3000) sits above the API page's newest raw
+            // publication (2500). The publication cutoff cannot drop it; only
+            // the API page's coordinate exclusion can.
+            final older = _createVideoStats(
+              id: 'api-older',
+              pubkey: 'older-author',
+              dTag: 'api-older',
+              videoUrl: 'https://example.com/older.mp4',
+              createdAt: 2000,
+            );
+            final hiddenOriginal = _createVideoStats(
+              id: 'moderated-original',
+              pubkey: 'moderated-author',
+              dTag: 'moderated-dtag',
+              videoUrl: 'https://example.com/moderated.mp4',
+              createdAt: 2500,
+              moderationLabels: const ['nudity'],
+            );
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiVideos = [older];
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer((_) async => _recentPage(apiVideos));
+            var relayCall = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) async {
+              relayCall++;
+              return _completedRelayRead([
+                if (relayCall == 1)
+                  _createVideoEventWithDTag(
+                    id: 'moderated-edit',
+                    pubkey: 'moderated-author',
+                    dTag: 'moderated-dtag',
+                    videoUrl: 'https://example.com/moderated.mp4',
+                    createdAt: 3000,
+                  ),
+              ]);
+            });
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (video) =>
+                  video.moderationLabels.contains('nudity'),
+            );
+
+            final first = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+            );
+            expect(first.videos.map((video) => video.id), [
+              'moderated-edit',
+              'api-older',
+            ]);
+
+            // Retention is active: an empty relay read keeps the edit while
+            // the API page has not mentioned its coordinate.
+            final retained = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+            );
+            expect(retained.videos.map((video) => video.id), [
+              'moderated-edit',
+              'api-older',
+            ]);
+
+            apiVideos = [hiddenOriginal, older];
+            final afterHide = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+            );
+            expect(afterHide.videos.map((video) => video.id), ['api-older']);
+          },
+        );
+
+        test(
+          'a video deleted after it was cached stays out of cache replay '
+          'and of an empty relay refresh',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                _createVideoStats(
+                  id: 'api-older',
+                  pubkey: 'older-author',
+                  dTag: 'api-older',
+                  videoUrl: 'https://example.com/older.mp4',
+                  createdAt: 2000,
+                ),
+              ]),
+            );
+            var relayCall = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) async {
+              relayCall++;
+              return _completedRelayRead([
+                if (relayCall == 1)
+                  _createVideoEvent(
+                    id: 'relay-deleted',
+                    pubkey: 'relay-author',
+                    videoUrl: 'https://example.com/deleted.mp4',
+                    createdAt: 2500,
+                  ),
+              ]);
+            });
+            final deletedIds = <String>{};
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              deletedFilter: (video) => deletedIds.contains(video.id),
+            );
+
+            await repositoryWithApi.getNewVideos(skipCache: true);
+            // Retention is active before the deletion is known.
+            final retained = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+            );
+            expect(retained.videos.map((video) => video.id), [
+              'relay-deleted',
+              'api-older',
+            ]);
+
+            // A NIP-09 deletion becomes known after the video was cached.
+            deletedIds.add('relay-deleted');
+
+            final replay = await repositoryWithApi.getNewVideos();
+            expect(replay.videos.map((video) => video.id), ['api-older']);
+
+            final refreshed = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+            );
+            expect(refreshed.videos.map((video) => video.id), ['api-older']);
+          },
+        );
+
+        test(
           'refresh bounds unconfirmed retention lifetime without renewing it '
           'on fallback',
           () async {
