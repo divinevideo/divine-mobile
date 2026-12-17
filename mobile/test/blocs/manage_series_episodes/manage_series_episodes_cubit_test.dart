@@ -1,0 +1,203 @@
+// ABOUTME: Tests for ManageSeriesEpisodesCubit: moving, removing, taking in
+// ABOUTME: outside changes, and saving the arrangement.
+
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/manage_series_episodes/manage_series_episodes_cubit.dart';
+import 'package:openvine/services/curated_list_service.dart';
+
+import '../../helpers/test_pubkeys.dart';
+
+class _MockCuratedListService extends Mock implements CuratedListService {}
+
+final String _owner = testPubkeyFromSeed(1);
+final String _seriesId = '$_owner:road-trip';
+
+String _episode(String dTag) => '34236:$_owner:$dTag';
+
+List<String> _episodes(List<String> dTags) => dTags.map(_episode).toList();
+
+void main() {
+  group(ManageSeriesEpisodesCubit, () {
+    late _MockCuratedListService service;
+    late List<String> items;
+
+    void answerSave(Future<bool> Function() answer) => when(
+      () => service.arrangeSeries(
+        any(),
+        before: any(named: 'before'),
+        after: any(named: 'after'),
+        removedAliases: any(named: 'removedAliases'),
+      ),
+    ).thenAnswer((_) => answer());
+
+    ManageSeriesEpisodesCubit buildCubit() {
+      final cubit = ManageSeriesEpisodesCubit(
+        service: service,
+        seriesId: _seriesId,
+      );
+      addTearDown(() async {
+        if (!cubit.isClosed) await cubit.close();
+      });
+      return cubit;
+    }
+
+    setUp(() {
+      service = _MockCuratedListService();
+      items = _episodes(['one', 'two', 'three']);
+      when(() => service.getListById(_seriesId)).thenAnswer(
+        (_) => CuratedList(
+          id: 'road-trip',
+          name: 'Road trip',
+          pubkey: _owner,
+          videoEventIds: items,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        ),
+      );
+    });
+
+    test('opens on the series, each episode once and nothing to save', () {
+      items = [
+        ..._episodes(['one', 'two', 'one']),
+        'b' * 64,
+      ];
+
+      final cubit = buildCubit();
+
+      expect(cubit.state.episodes, _episodes(['one', 'two']));
+      expect(cubit.state.hasChanges, isFalse);
+    });
+
+    group('move', () {
+      test('takes an episode down or up to its new place', () {
+        final cubit = buildCubit()..move(0, 2);
+        expect(cubit.state.episodes, _episodes(['two', 'three', 'one']));
+        expect(cubit.state.hasChanges, isTrue);
+
+        cubit.move(2, 0);
+        expect(cubit.state.episodes, _episodes(['one', 'two', 'three']));
+        expect(cubit.state.hasChanges, isFalse);
+      });
+    });
+
+    group('refresh', () {
+      test('keeps the arrangement, puts new episodes last and drops the ones '
+          'taken out elsewhere', () {
+        final cubit = buildCubit()..move(2, 0);
+        items = _episodes(['one', 'three', 'four']);
+
+        cubit.refresh();
+
+        expect(cubit.state.episodes, _episodes(['three', 'one', 'four']));
+        expect(cubit.state.saved, items);
+        expect(cubit.state.hasChanges, isTrue);
+      });
+
+      test('does not bring back an episode taken out here', () {
+        final cubit = buildCubit()..remove(_episode('two'));
+        items = _episodes(['one', 'two', 'three', 'four']);
+
+        cubit.refresh();
+
+        expect(cubit.state.episodes, _episodes(['one', 'three', 'four']));
+      });
+    });
+
+    group('save', () {
+      test('sends the order, the removals and their older names', () async {
+        final eventId = 'c' * 64;
+        items = [
+          ..._episodes(['one', 'two', 'three']),
+          eventId,
+        ];
+        answerSave(() async => true);
+        final cubit = buildCubit()
+          ..move(2, 0)
+          ..remove(_episode('two'));
+
+        await cubit.save([
+          VideoEvent(
+            id: eventId,
+            pubkey: _owner,
+            eventKind: 34236,
+            addressableDTag: 'two',
+            content: '',
+            createdAt: 1704067200,
+            timestamp: DateTime.utc(2024),
+          ),
+        ]);
+
+        expect(cubit.state.status, ManageSeriesEpisodesStatus.success);
+        final aliases =
+            verify(
+                  () => service.arrangeSeries(
+                    _seriesId,
+                    before: _episodes(['one', 'two', 'three']),
+                    after: _episodes(['three', 'one']),
+                    removedAliases: captureAny(named: 'removedAliases'),
+                  ),
+                ).captured.single
+                as Set<String>;
+        expect(aliases, contains(eventId));
+      });
+
+      test('does nothing without changes', () async {
+        final cubit = buildCubit();
+
+        await cubit.save(const []);
+
+        expect(cubit.state.status, ManageSeriesEpisodesStatus.editing);
+        verifyNever(
+          () => service.arrangeSeries(
+            any(),
+            before: any(named: 'before'),
+            after: any(named: 'after'),
+            removedAliases: any(named: 'removedAliases'),
+          ),
+        );
+      });
+
+      for (final (name, answer) in <(String, Future<bool> Function())>[
+        ('refused', () async => false),
+        ('failing', () async => throw Exception('signer')),
+      ]) {
+        test('keeps the arrangement after a $name save', () async {
+          answerSave(answer);
+          final cubit = buildCubit()..move(0, 1);
+
+          await cubit.save(const []);
+
+          expect(cubit.state.status, ManageSeriesEpisodesStatus.failure);
+          expect(cubit.state.episodes, _episodes(['two', 'one', 'three']));
+          expect(cubit.state.hasChanges, isTrue);
+        });
+      }
+
+      test(
+        'takes no edits while it runs, and may outlive the screen',
+        () async {
+          final answer = Completer<bool>();
+          answerSave(() => answer.future);
+          final cubit = buildCubit()..move(0, 1);
+
+          final saving = cubit.save(const []);
+          cubit
+            ..move(0, 2)
+            ..remove(_episode('two'));
+          expect(cubit.state.episodes, _episodes(['two', 'one', 'three']));
+
+          await cubit.close();
+          answer.complete(true);
+          await expectLater(saving, completes);
+        },
+      );
+    });
+  });
+}

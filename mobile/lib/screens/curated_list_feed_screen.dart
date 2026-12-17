@@ -337,7 +337,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           type: DivineButtonType.secondary,
           leadingIcon: DivineIconName.listChecks,
           expanded: true,
-          onPressed: canManagePosts ? _enterManageMode : null,
+          onPressed: canManagePosts
+              ? () => _manage(isSeries: series != null)
+              : null,
         ),
       if (canFollow)
         FollowListButton(
@@ -503,6 +505,47 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       logName: 'CuratedListFeedScreen',
       category: LogCategory.ui,
     );
+  }
+
+  /// Opens what manages this list: a series' episode list, or the grid that
+  /// picks posts to remove.
+  void _manage({required bool isSeries}) {
+    if (!isSeries ||
+        !ref.read(isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes))) {
+      _enterManageMode();
+      return;
+    }
+    runDetached(
+      _manageEpisodes(),
+      'manage the episodes of a series',
+      logName: 'CuratedListFeedScreen',
+      category: LogCategory.ui,
+    );
+  }
+
+  Future<void> _manageEpisodes() async {
+    final list = _localList();
+    final author = list?.pubkey;
+    if (list == null || author == null) return;
+    final saved = await ManageSeriesEpisodesRouteData(
+      pubkey: author,
+      listId: list.id,
+    ).push<bool>(context);
+    if (!mounted) return;
+    if (!listEquals(list.videoEventIds, _localList()?.videoEventIds)) {
+      _refreshListVideos();
+    }
+    if (saved != true) return;
+    final message = context.l10n.seriesManageEpisodesSuccess;
+    announceDetached(
+      context,
+      message,
+      description: 'announce arranged episodes',
+      logName: 'CuratedListFeedScreen',
+    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message));
   }
 
   void _enterManageMode() {

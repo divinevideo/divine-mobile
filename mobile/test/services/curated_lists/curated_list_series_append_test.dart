@@ -1,5 +1,5 @@
-// ABOUTME: Verifies appending a published episode to an owned series: relay
-// ABOUTME: acceptance, a kept local append, refusals, and the lookup cache.
+// ABOUTME: Verifies adding episodes to an owned series and arranging them:
+// ABOUTME: relay acceptance, kept local changes, refusals, the lookup cache.
 
 import 'dart:async';
 import 'dart:convert';
@@ -762,6 +762,145 @@ void main() {
 
         expect(forgotten, isEmpty);
       });
+    });
+
+    group('arrangeSeries', () {
+      final episode3 = '34236:$_owner:episode-3';
+
+      Future<(CuratedListService, CuratedList)> seriesOf(
+        List<String> episodes,
+      ) async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.authorScopedId, episodes);
+        sent.clear();
+        forgotten.clear();
+        return (service, series);
+      }
+
+      test('sends a new order and a removal in one revision', () async {
+        final (service, series) = await seriesOf([
+          _episode1,
+          _episode2,
+          episode3,
+        ]);
+
+        final saved = await service.arrangeSeries(
+          series.authorScopedId,
+          before: [_episode1, _episode2, episode3],
+          after: [episode3, _episode1],
+        );
+
+        expect(saved, isTrue);
+        expect(addressTags(sent.single), equals([episode3, _episode1]));
+        final current = service.getListById(series.authorScopedId)!;
+        expect(current.seriesEpisodes, equals([episode3, _episode1]));
+        expect(current.isSeries, isTrue);
+        expect(current.localEditDraft, isNull);
+      });
+
+      test('keeps an episode another device added meanwhile, last', () async {
+        final (service, series) = await seriesOf([_episode1, _episode2]);
+        final current = service.getListById(series.authorScopedId)!;
+        final elsewhere = Event(
+          _owner,
+          30005,
+          CuratedListConverter.toEventTags(
+            current.copyWith(
+              videoEventIds: [_episode1, _episode2, episode3],
+            ),
+          ),
+          'Curated video list: ${series.name}',
+          createdAt: relayEvents.last.createdAt + 1,
+        );
+        await signer.signEvent(elsewhere);
+        relayEvents.add(elsewhere);
+
+        final saved = await service.arrangeSeries(
+          series.authorScopedId,
+          before: [_episode1, _episode2],
+          after: [_episode2, _episode1],
+        );
+
+        expect(saved, isTrue);
+        expect(
+          addressTags(sent.single),
+          equals([_episode2, _episode1, episode3]),
+        );
+      });
+
+      test('keeps the order to send later when no relay takes it', () async {
+        final (service, series) = await seriesOf([_episode1, _episode2]);
+        answerPublishes(rejectedOutcome);
+
+        final saved = await service.arrangeSeries(
+          series.authorScopedId,
+          before: [_episode1, _episode2],
+          after: [_episode2, _episode1],
+        );
+
+        expect(saved, isTrue);
+        final stored = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(stored.seriesEpisodes, equals([_episode2, _episode1]));
+        expect(stored.localEditDraft, isNotNull);
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+      });
+
+      test('reports a save that throws as not saved', () async {
+        final (service, series) = await seriesOf([_episode1, _episode2]);
+        storage.throwOnWriteHolding = '"$_episode2","$_episode1"';
+
+        final saved = await service.arrangeSeries(
+          series.authorScopedId,
+          before: [_episode1, _episode2],
+          after: [_episode2, _episode1],
+        );
+
+        expect(saved, isFalse);
+      });
+
+      test('sends nothing when the series is already arranged so', () async {
+        final (service, series) = await seriesOf([_episode1, _episode2]);
+
+        final saved = await service.arrangeSeries(
+          series.authorScopedId,
+          before: [_episode2, _episode1],
+          after: [_episode1, _episode2],
+        );
+
+        expect(saved, isTrue);
+        expect(sent, isEmpty);
+      });
+
+      test(
+        'refuses a list another device stopped marking as a series',
+        () async {
+          final (service, series) = await seriesOf([_episode1, _episode2]);
+          final current = service.getListById(series.authorScopedId)!;
+          final ordinary = Event(
+            _owner,
+            30005,
+            CuratedListConverter.toEventTags(
+              current.copyWith(preservedTags: const []),
+            ),
+            'Curated video list: ${series.name}',
+            createdAt: relayEvents.last.createdAt + 1,
+          );
+          await signer.signEvent(ordinary);
+          relayEvents.add(ordinary);
+
+          final saved = await service.arrangeSeries(
+            series.authorScopedId,
+            before: [_episode1, _episode2],
+            after: [_episode2, _episode1],
+          );
+
+          expect(saved, isFalse);
+          expect(sent, isEmpty);
+        },
+      );
     });
 
     group('deleteOwnedList', () {

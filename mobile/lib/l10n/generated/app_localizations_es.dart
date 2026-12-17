@@ -2520,6 +2520,41 @@ class AppLocalizationsEs extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'No hay otros videos para agregar';
 
   @override
+  String get seriesManageEpisodesTitle => 'Gestionar episodios';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'No quedan episodios';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Episodios actualizados';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'No pudimos guardar tus cambios. Probá de nuevo.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Publicado el $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Sacar el episodio $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '¿Sacar el episodio $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Sale de la serie cuando guardes. Esto no elimina el video.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Sacar';
+
+  @override
   String get seriesMoveEpisodesTitle => '¿Mover a esta serie?';
 
   @override

@@ -2508,6 +2508,41 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Geen andere video\'s om toe te voegen';
 
   @override
+  String get seriesManageEpisodesTitle => 'Afleveringen beheren';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Geen afleveringen meer';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Afleveringen bijgewerkt';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Je wijzigingen opslaan is mislukt. Probeer het opnieuw.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Geplaatst op $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Aflevering $episode weghalen';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Aflevering $episode weghalen?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Hij verdwijnt uit de serie zodra je opslaat. De video zelf wordt niet verwijderd.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Weghalen';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Naar deze serie verplaatsen?';
 
   @override

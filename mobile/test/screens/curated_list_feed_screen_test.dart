@@ -1241,6 +1241,69 @@ void main() {
         Finder addEpisodes() =>
             find.widgetWithText(DivineButton, l10n.seriesAddEpisodesAction);
 
+        group('while the episode list is on', () {
+          Future<MockGoRouter> pumpAndManage(
+            WidgetTester tester, {
+            required bool? saved,
+            VoidCallback? onOpened,
+          }) async {
+            final goRouter = MockGoRouter();
+            when(
+              () => goRouter.push<bool>(any(), extra: any(named: 'extra')),
+            ).thenAnswer((_) async {
+              onOpened?.call();
+              return saved;
+            });
+            await pumpManaging(
+              tester,
+              videoEvents: [_videoEvent()],
+              goRouter: goRouter,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.manageSeriesEpisodes,
+                ).overrideWithValue(true),
+              ],
+            );
+            return goRouter;
+          }
+
+          testWidgets('Manage opens it instead of the grid, and reports a '
+              'save', (tester) async {
+            stubOwnedSeries(const [episode]);
+
+            final goRouter = await pumpAndManage(tester, saved: true);
+
+            verify(
+              () => goRouter.push<bool>(
+                RoutePaths.seriesManageEpisodesFor(
+                  pubkey: 'owned-pubkey',
+                  listId: 'owned-list',
+                ),
+                extra: any(named: 'extra'),
+              ),
+            ).called(1);
+            expect(find.text(l10n.listRemoveVideosButton(0)), findsNothing);
+            expect(
+              find.widgetWithText(
+                DivineSnackbarContainer,
+                l10n.seriesManageEpisodesSuccess,
+              ),
+              findsOneWidget,
+            );
+          });
+
+          testWidgets('leaving it without saving reports nothing', (
+            tester,
+          ) async {
+            stubOwnedSeries(const [episode]);
+
+            await pumpAndManage(tester, saved: null);
+
+            expect(manageVideosButton(), findsOneWidget);
+            expect(find.byType(DivineSnackbarContainer), findsNothing);
+          });
+        });
+
         testWidgets('is offered until a video is selected for removal', (
           tester,
         ) async {

@@ -2452,6 +2452,41 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Không còn video nào khác để thêm';
 
   @override
+  String get seriesManageEpisodesTitle => 'Quản lý các tập';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Không còn tập nào';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Đã cập nhật các tập';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Không lưu được thay đổi của bạn. Hãy thử lại.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Đã đăng vào $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Gỡ tập $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Gỡ tập $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Tập này sẽ rời loạt video khi bạn lưu. Video sẽ không bị xóa.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Gỡ';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Chuyển sang loạt video này?';
 
   @override

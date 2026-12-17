@@ -43,6 +43,7 @@ part 'curated_lists/curated_list_playlist.dart';
 part 'curated_lists/curated_list_publication.dart';
 part 'curated_lists/curated_list_recovery_service.dart';
 part 'curated_lists/curated_list_series_append.dart';
+part 'curated_lists/curated_list_series_arrange.dart';
 
 /// A metadata update's bounded rejection reason.
 enum CuratedListUpdateRejection { failed, privateListFull }
@@ -497,6 +498,25 @@ class CuratedListService extends ChangeNotifier {
     return _appendToSeries(seriesId, episodeCoordinates);
   }
 
+  /// Saves the owner's new order of the series [seriesId] in one revision:
+  /// its episodes go from [before] to [after], which can leave some out
+  /// (#11408). [removedAliases] are other names the list may hold a removed
+  /// episode by. The series is read from the relays before it is changed.
+  ///
+  /// Returns true once this device saved it, even while no relay has it yet:
+  /// the next sync sends it.
+  Future<bool> arrangeSeries(
+    String seriesId, {
+    required List<String> before,
+    required List<String> after,
+    Set<String> removedAliases = const {},
+  }) => _arrangeSeries(
+    seriesId,
+    before: before,
+    after: after,
+    removedAliases: removedAliases,
+  );
+
   /// Unreadable accepted evidence must be repaired before changing lists.
   bool get recoveryNeedsRepair {
     if (_cacheStore.hasUnreadableListSnapshot) return true;
@@ -656,53 +676,6 @@ class CuratedListService extends ChangeNotifier {
     },
     cancelled: false,
   );
-
-  Future<bool> _removeVideoFromList(
-    String listId,
-    String videoEventId, {
-    bool queued = true,
-  }) async {
-    try {
-      final listIndex = _listIndex(listId);
-      if (listIndex == -1) {
-        Log.warning(
-          'List not found: $listId',
-          name: 'CuratedListService',
-          category: LogCategory.system,
-        );
-        return false;
-      }
-
-      final list = _lists[listIndex];
-      final updatedVideoIds = list.videoEventIds
-          .where((id) => id != videoEventId)
-          .toList();
-
-      final updatedList = list.copyWith(
-        videoEventIds: updatedVideoIds,
-        updatedAt: clock.now(),
-      );
-
-      if (!await _commitListMutation(updatedList, queueUnsent: queued)) {
-        return false;
-      }
-
-      Log.debug(
-        '➖ Removed video from list "${list.name}": $videoEventId',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-
-      return true;
-    } catch (e) {
-      Log.error(
-        'Failed to remove video from list: $e',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      return false;
-    }
-  }
 
   /// Reads the series [seriesId] again and returns whether it can still take
   /// episodes: another device can have made it private or an ordinary list.

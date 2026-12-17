@@ -122,6 +122,9 @@ final _locations = <String, List<String>>{
   'seriesAddEpisodesFor': [
     RoutePaths.seriesAddEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
   ],
+  'seriesManageEpisodesFor': [
+    RoutePaths.seriesManageEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
     RoutePaths.curatedListByAuthorFor(
@@ -202,6 +205,7 @@ const _notLocations = {
   'collabRoomPart',
   'creatorSeries',
   'seriesAddEpisodes',
+  'seriesManageEpisodes',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.

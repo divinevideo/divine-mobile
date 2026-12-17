@@ -163,6 +163,13 @@ enum FeatureFlag {
     'Post a video as the next episode of one of your series, or start a new '
         'series while posting. Needs Series Player on too (#11402).',
     audience: FeatureFlagAudience.internal,
+  ),
+  manageSeriesEpisodes(
+    'Manage Series Episodes',
+    "Manage opens a list of your series' episodes to drag into order, take "
+        'out or add to, instead of the grid where you pick videos to remove '
+        '(#11408).',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(
