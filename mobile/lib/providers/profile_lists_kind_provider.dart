@@ -2,7 +2,7 @@
 // ABOUTME: tab shows, so opening a list and coming back keeps the choice.
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit.dart';
+import 'package:openvine/models/lists_gallery_kind.dart';
 
 /// The kind of list chosen on the Lists tab, per signed-in viewer.
 ///

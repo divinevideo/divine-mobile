@@ -4,8 +4,8 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/lists_gallery_kind.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/collapsing_toggle.dart';
