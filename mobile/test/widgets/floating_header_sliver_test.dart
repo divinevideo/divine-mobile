@@ -158,6 +158,40 @@ void main() {
         expect(header, findsNothing);
       });
 
+      testWidgets('stays away while the end springs back', (tester) async {
+        await tester.pumpWidget(
+          app(
+            ScrollConfiguration(
+              behavior: const _Bouncing(),
+              child: content(count: 50),
+            ),
+          ),
+        );
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        while (position.pixels < position.maxScrollExtent) {
+          await scroll(tester, 300);
+        }
+        await tester.pumpAndSettle();
+        expect(header, findsNothing);
+
+        final gesture = await tester.startGesture(const Offset(400, 300));
+        await gesture.moveBy(const Offset(0, -30));
+        await gesture.moveBy(const Offset(0, -150));
+        await tester.pump();
+        expect(position.pixels, greaterThan(position.maxScrollExtent));
+        await gesture.up();
+        for (var frame = 0; frame < 5; frame++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(header, findsNothing);
+        }
+        await tester.pumpAndSettle();
+
+        expect(position.pixels, position.maxScrollExtent);
+        expect(header, findsNothing);
+      });
+
       testWidgets('stays put while the content is pulled down', (tester) async {
         await tester.pumpWidget(
           app(
