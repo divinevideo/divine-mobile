@@ -50,8 +50,9 @@ Future<bool> encryptedDatabaseOpensCleanly({
 /// Forces the full Drift open, including migration and startup cleanup.
 ///
 /// Returns the open [database] for the caller to use and eventually close.
-/// On failure, closes it before returning null for on-disk corruption or
-/// propagating any other error.
+/// On failure, closes it, then returns null for SQLITE_CORRUPT or
+/// SQLITE_NOTADB (the key cannot decrypt the file) and rethrows any other
+/// error.
 Future<AppDatabase?> openDatabaseWithStartupProbe(AppDatabase database) async {
   try {
     await database.customSelect('SELECT 1;').get();
