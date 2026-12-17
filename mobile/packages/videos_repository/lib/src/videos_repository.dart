@@ -1922,18 +1922,6 @@ class VideosRepository {
           for (final entry in page.displacedApiAliases.entries)
             if (!finalResultIds.contains(entry.key)) entry.key: entry.value,
         };
-        for (final entry in page.displacedApiAliases.entries) {
-          if (!finalResultIds.contains(entry.key) &&
-              entry.value.visible &&
-              finalResultIds.contains(entry.value.id)) {
-            if (!isFirstPage) {
-              displacedApiIds.add(entry.key);
-            }
-            (newlyDisplacedByWinnerId[entry.value.id] ??= <String>{}).add(
-              entry.key,
-            );
-          }
-        }
         final effectivePageHiddenRevisions = <String, _RelayRevisionRecord>{
           for (final entry in page.seenApiRevisions.entries)
             if (!entry.value.visible &&
@@ -1943,6 +1931,28 @@ class VideosRepository {
             },
           ...hydrationRefusedRevisions,
         };
+        final finalReconciliationWinners = _mergeRevisionMaps(
+          _mergeRevisionMaps(
+            _mergeRevisionMaps(effectiveApiRevisions, seenRelayRevisions),
+            effectivePageHiddenRevisions,
+          ),
+          deliveredApiRevisions,
+        );
+        for (final entry in page.seenKeyById.entries) {
+          final winner = finalReconciliationWinners[entry.value];
+          if (winner != null &&
+              winner.id != entry.key &&
+              !finalResultIds.contains(entry.key)) {
+            updatedDisplacedAliases[entry.key] = winner;
+            (newlyDisplacedByWinnerId[winner.id] ??= <String>{}).add(entry.key);
+            final winnerFromThisPage =
+                finalResultIds.contains(winner.id) ||
+                effectivePageHiddenRevisions[entry.value]?.id == winner.id;
+            if (!isFirstPage && winnerFromThisPage) {
+              displacedApiIds.add(entry.key);
+            }
+          }
+        }
         final baseRevisionsForDisplacement = _mergeRevisionMaps(
           effectiveApiRevisions,
           seenRelayRevisions,
@@ -2412,6 +2422,7 @@ class VideosRepository {
       Set<String> refusedApiKeys,
       Map<String, _RelayRevisionRecord> seenApiRevisions,
       Map<String, _RelayRevisionRecord> displacedApiAliases,
+      Map<String, String> seenKeyById,
       int? newestRawApiPublication,
     })
   >
@@ -2716,6 +2727,7 @@ class VideosRepository {
       refusedApiKeys: refusedApiKeys,
       seenApiRevisions: seenApiRevisions,
       displacedApiAliases: displacedApiAliases,
+      seenKeyById: seenKeyById,
       newestRawApiPublication: newestRawApiPublication,
     );
   }
