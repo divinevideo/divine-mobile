@@ -12654,3 +12654,261 @@ final class InstagramStoryShareChannelTests: XCTestCase {
     XCTAssertTrue(queryable?.contains("instagram-stories") ?? false, "\(queryable ?? [])")
   }
 }
+
+/// Stands in for webview_flutter's own `WKUIDelegate`, which the sandbox file
+/// panel wraps.
+private final class RecordingUIDelegate: NSObject, WKUIDelegate {
+  var closedWebViews = 0
+
+  func webViewDidClose(_ webView: WKWebView) {
+    closedWebViews += 1
+  }
+}
+
+/// Answers WebKit's open panel with Cancel and counts the requests, so a test
+/// can see whether a page's file input reached the panel at all.
+private final class CountingOpenPanelDelegate: NSObject, WKUIDelegate {
+  var openPanels = 0
+  var onOpenPanel: (() -> Void)?
+
+  @available(iOS 18.4, *)
+  func webView(
+    _ webView: WKWebView,
+    runOpenPanelWith parameters: WKOpenPanelParameters,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping ([URL]?) -> Void
+  ) {
+    openPanels += 1
+    onOpenPanel?()
+    completionHandler(nil)
+  }
+}
+
+private final class LoadWaiter: NSObject, WKNavigationDelegate {
+  private let loaded: XCTestExpectation
+
+  init(_ loaded: XCTestExpectation) {
+    self.loaded = loaded
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    loaded.fulfill()
+  }
+}
+
+/// The open-panel hook that keeps a sandboxed app from receiving a picked
+/// photo's GPS and device metadata on iOS and macOS (#9074).
+final class NostrSandboxFilePanelTests: XCTestCase {
+  private static let openPanelSelector = NSSelectorFromString(
+    "webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:"
+  )
+
+  func testDelegateClaimsTheOpenPanelSoWebKitStopsUsingItsOwn() {
+    let delegate = NostrSandboxFilePanelDelegate(
+      forwardingTo: RecordingUIDelegate()
+    ) { _, _, _ in }
+
+    XCTAssertTrue(delegate.responds(to: Self.openPanelSelector))
+  }
+
+  func testDelegateForwardsOtherCallbacksToTheWrappedDelegate() {
+    let original = RecordingUIDelegate()
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: original) { _, _, _ in }
+
+    XCTAssertTrue(delegate.responds(to: #selector(WKUIDelegate.webViewDidClose(_:))))
+    (delegate as WKUIDelegate).webViewDidClose?(WKWebView())
+
+    XCTAssertEqual(original.closedWebViews, 1)
+  }
+
+  func testDelegateDoesNotClaimCallbacksTheWrappedDelegateLacks() {
+    let delegate = NostrSandboxFilePanelDelegate(
+      forwardingTo: RecordingUIDelegate()
+    ) { _, _, _ in }
+
+    XCTAssertFalse(
+      delegate.responds(
+        to: #selector(
+          WKUIDelegate.webView(_:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:)
+        )
+      )
+    )
+  }
+
+  func testOpenPanelAsksForFilesWithThePanelFlags() {
+    var received: (multiple: Bool, directories: Bool)?
+    let picked = [URL(fileURLWithPath: "/tmp/stripped.jpg")]
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: nil) {
+      multiple, directories, completion in
+      received = (multiple, directories)
+      completion(picked)
+    }
+
+    var answered: [URL]?
+    delegate.openPanel(allowsMultipleSelection: true, allowsDirectories: false) {
+      answered = $0
+    }
+
+    XCTAssertEqual(received?.multiple, true)
+    XCTAssertEqual(received?.directories, false)
+    XCTAssertEqual(answered, picked)
+  }
+
+  func testOpenPanelAnswersWebKitExactlyOnce() {
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: nil) { _, _, completion in
+      completion([URL(fileURLWithPath: "/tmp/a.jpg")])
+      completion(nil)
+    }
+
+    var answers = 0
+    delegate.openPanel(allowsMultipleSelection: false, allowsDirectories: false) { _ in
+      answers += 1
+    }
+
+    XCTAssertEqual(answers, 1)
+  }
+
+  func testAttachWrapsTheWebViewDelegateAndDetachRestoresIt() {
+    let webView = WKWebView()
+    let original = RecordingUIDelegate()
+    webView.uiDelegate = original
+    let plugin = NostrSandboxFilePanelPlugin(
+      resolveWebView: { $0 == 3 ? webView : nil },
+      requestFiles: { _, _, _, completion in completion(nil) },
+      openPanelHookAvailable: true
+    )
+
+    XCTAssertEqual(plugin.attach(webViewId: 3), "picker")
+    XCTAssertTrue(webView.uiDelegate is NostrSandboxFilePanelDelegate)
+
+    plugin.detach(webViewId: 3)
+    XCTAssertTrue(webView.uiDelegate === original)
+  }
+
+  func testAttachRefusesFileInputsWithoutTheOpenPanelHook() {
+    let webView = WKWebView()
+    let original = RecordingUIDelegate()
+    webView.uiDelegate = original
+    let plugin = NostrSandboxFilePanelPlugin(
+      resolveWebView: { _ in webView },
+      requestFiles: { _, _, _, completion in completion(nil) },
+      openPanelHookAvailable: false
+    )
+
+    XCTAssertEqual(plugin.attach(webViewId: 3), "refused")
+
+    XCTAssertTrue(webView.uiDelegate === original)
+    let scripts = webView.configuration.userContentController.userScripts
+    XCTAssertEqual(scripts.count, 1)
+    XCTAssertEqual(scripts.first?.source, NostrSandboxFilePanelPlugin.refuseFileInputsScript)
+    XCTAssertEqual(scripts.first?.injectionTime, .atDocumentStart)
+    XCTAssertEqual(scripts.first?.isForMainFrameOnly, false)
+  }
+
+  func testAttachWithoutAWebViewInstallsNothing() {
+    let plugin = NostrSandboxFilePanelPlugin(
+      resolveWebView: { _ in nil },
+      requestFiles: { _, _, _, completion in completion(nil) },
+      openPanelHookAvailable: true
+    )
+
+    XCTAssertNil(plugin.attach(webViewId: 3))
+  }
+
+  func testRefusalScriptKeepsFileInputsFromReachingThePanel() throws {
+    guard #available(iOS 18.4, *) else {
+      throw XCTSkip("Observing the panel needs the iOS 18.4 open-panel callback")
+    }
+
+    let control = try runFileInputProbe(withRefusalScript: false)
+    XCTAssertGreaterThan(
+      control.openPanels, 0,
+      "control: a scripted click on a file input must reach the panel"
+    )
+
+    let refused = try runFileInputProbe(withRefusalScript: true)
+    XCTAssertEqual(refused.openPanels, 0)
+    XCTAssertEqual(refused.result["fileClicks"] as? Int, 0)
+    XCTAssertEqual(refused.result["textClicks"] as? Int, 1)
+    XCTAssertEqual(refused.result["labelPrevented"] as? Bool, true)
+    XCTAssertEqual(
+      refused.result["pickerError"] as? String,
+      "File inputs are unavailable in this app"
+    )
+  }
+
+  /// Loads a page with file inputs, activates them every way a page can, and
+  /// reports what the page saw and how often WebKit asked for the panel.
+  @available(iOS 18.4, *)
+  private func runFileInputProbe(
+    withRefusalScript: Bool
+  ) throws -> (result: [String: Any], openPanels: Int) {
+    let webView = WKWebView()
+    let panel = CountingOpenPanelDelegate()
+    webView.uiDelegate = panel
+    if withRefusalScript {
+      webView.configuration.userContentController.addUserScript(
+        WKUserScript(
+          source: NostrSandboxFilePanelPlugin.refuseFileInputsScript,
+          injectionTime: .atDocumentStart,
+          forMainFrameOnly: false
+        )
+      )
+    }
+
+    let loaded = expectation(description: "probe page loaded")
+    let loadWaiter = LoadWaiter(loaded)
+    webView.navigationDelegate = loadWaiter
+    webView.loadHTMLString(
+      """
+      <input id="f" type="file">
+      <label><span id="labelText">Upload</span><input type="file"></label>
+      <input id="t" type="text">
+      """,
+      baseURL: URL(string: "https://probe.invalid/")
+    )
+    wait(for: [loaded], timeout: 10)
+
+    let panelRequested = expectation(description: "open panel requested")
+    panelRequested.isInverted = withRefusalScript
+    panelRequested.assertForOverFulfill = false
+    panel.onOpenPanel = { panelRequested.fulfill() }
+
+    let evaluated = expectation(description: "probe evaluated")
+    var resultJSON: String?
+    webView.evaluateJavaScript(
+      """
+      (() => {
+        const f = document.getElementById('f');
+        let fileClicks = 0;
+        f.addEventListener('click', () => { fileClicks++; });
+        f.click();
+        const detached = document.createElement('input');
+        detached.type = 'file';
+        detached.click();
+        const t = document.getElementById('t');
+        let textClicks = 0;
+        t.addEventListener('click', () => { textClicks++; });
+        t.click();
+        const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+        document.getElementById('labelText').dispatchEvent(ev);
+        let pickerError = 'none';
+        try { f.showPicker(); } catch (e) { pickerError = String(e.message); }
+        return JSON.stringify({
+          fileClicks, textClicks, labelPrevented: ev.defaultPrevented, pickerError,
+        });
+      })()
+      """
+    ) { value, _ in
+      resultJSON = value as? String
+      evaluated.fulfill()
+    }
+    wait(for: [evaluated, panelRequested], timeout: 3)
+
+    let data = try XCTUnwrap(resultJSON?.data(using: .utf8))
+    let result = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: data) as? [String: Any]
+    )
+    return (result, panel.openPanels)
+  }
+}

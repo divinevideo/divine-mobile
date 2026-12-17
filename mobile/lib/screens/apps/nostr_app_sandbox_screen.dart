@@ -18,6 +18,7 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_bridge.dart';
+import 'package:openvine/screens/apps/sandbox_file_panel.dart';
 import 'package:openvine/screens/apps/sandbox_image_selection.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/apps/nostr_app_permission_prompt_sheet.dart';
@@ -96,6 +97,7 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
   http.Client? _ownedBootstrapHttpClient;
   late final String _bridgeNonce;
   bool _isNativeAttestationActive = false;
+  SandboxFilePanel? _filePanel;
   StreamSubscription<dynamic>? _attestedMessageSubscription;
 
   String? get _currentUserPubkey =>
@@ -142,6 +144,15 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
           ),
         );
       }
+    }
+    final filePanel = _filePanel;
+    if (filePanel != null) {
+      runDetached(
+        filePanel.detach(),
+        'detach sandbox file panel',
+        logName: 'NostrAppSandboxScreen',
+        category: LogCategory.ui,
+      );
     }
     _ownedBootstrapHttpClient?.close();
     super.dispose();
@@ -304,6 +315,13 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
       await platformController.setAllowFileAccess(true);
     }
 
+    // WebKit's own file panel hands the page the original photo, GPS and
+    // device EXIF included (#9074). Route it through the same stripping
+    // picker as Android, or refuse file inputs where iOS has no hook.
+    if (platformController is WebKitWebViewController) {
+      await _attachFilePanel(platformController.webViewIdentifier);
+    }
+
     // Replace the pigeon message channel with the native frame-attesting one
     // (iOS: WKScriptMessageHandler reading frameInfo; Android: WebMessageListener
     // reporting isMainFrame). Must run before the page loads so the native
@@ -314,6 +332,23 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
     }
 
     await _loadSandboxPage(launchUri);
+  }
+
+  Future<void> _attachFilePanel(int webViewId) async {
+    final imagePicker = ImagePicker();
+    final filePanel = SandboxFilePanel(
+      webViewId: webViewId,
+      selectFiles: (request) => sandboxAppleFileSelector(request, imagePicker),
+    );
+    _filePanel = filePanel;
+    final mode = await filePanel.attach();
+    if (mode == SandboxFilePanelMode.refused) {
+      Log.info(
+        'Sandbox file inputs refused: this iOS version has no open-panel hook',
+        name: 'NostrAppSandboxScreen',
+        category: LogCategory.ui,
+      );
+    }
   }
 
   bool _shouldBootstrapNavigation(NavigationRequest request, Uri uri) {
