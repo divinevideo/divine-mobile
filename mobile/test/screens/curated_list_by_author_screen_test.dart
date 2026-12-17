@@ -457,6 +457,7 @@ void main() {
             storedVideos: [a, b],
             openedList: revision([a], day: 3),
             openedVideos: Stream.value([a]),
+            settled: true,
           );
 
           expect(find.byType(ListVideoPlayerMode), findsNothing);
@@ -584,6 +585,22 @@ void main() {
           );
         }
 
+        testWidgets('plays the stored video at a position an older, shorter '
+            'opened revision lacks', (tester) async {
+          await pumpOpened(
+            tester,
+            play: 1,
+            storedVideos: [a, b],
+            openedList: revision([a], day: 1),
+            openedVideos: Stream.value([a]),
+          );
+
+          final player = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(player.videos[player.activeIndex].id, equals(b.id));
+        });
+
         testWidgets('plays the stored video when the opened revision cannot '
             'be loaded', (tester) async {
           await pumpOpened(
@@ -633,6 +650,57 @@ void main() {
         await tester.pump();
 
         expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+      });
+
+      testWidgets('opens the new entry when navigation keeps the position '
+          'but the list at it changed', (tester) async {
+        VideoEvent clip(String id) => VideoEvent(
+          id: id * 64,
+          pubkey: _authorPubkey,
+          createdAt: 1767225600,
+          timestamp: DateTime.utc(2026),
+          content: '',
+          videoUrl: 'https://example.com/$id.mp4',
+        );
+        final [first, second] = [clip('c'), clip('d')];
+        final byId = {first.id: first, second.id: second};
+        final overrides = [
+          videoEventsByIdsProvider.overrideWith(
+            (_, ids) => Stream.value([for (final id in ids) byId[id]!]),
+          ),
+        ];
+        Future<void> navigate(List<VideoEvent> videos) async {
+          await tester.pumpWidget(
+            buildSubject(
+              discoveredList: list.copyWith(
+                videoEventIds: [for (final video in videos) video.id],
+              ),
+              initialListIndex: 0,
+              extraOverrides: overrides,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+        }
+
+        String? playing() {
+          final players = find.byType(ListVideoPlayerMode);
+          if (players.evaluate().isEmpty) return null;
+          final player = tester.widget<ListVideoPlayerMode>(players);
+          return player.videos[player.activeIndex].id;
+        }
+
+        await navigate([first, second]);
+        expect(playing(), equals(first.id));
+        tester
+            .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+            .onExit();
+        await tester.pump();
+        expect(playing(), isNull);
+
+        await navigate([second, first]);
+
+        expect(playing(), equals(second.id));
       });
 
       testWidgets('reaches the list read from relays', (tester) async {

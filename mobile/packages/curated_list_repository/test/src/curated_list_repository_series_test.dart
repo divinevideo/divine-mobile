@@ -12,7 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/filter.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event;
+import 'package:nostr_sdk/nostr_sdk.dart' show Event, NIP44V2;
 import 'package:test/test.dart';
 
 import '../../../cache_sync/test/fake_cache_dao.dart';
@@ -257,6 +257,41 @@ void main() {
       expect(await fetch(repository, episode3), isNull);
       expect(await fetch(repository, episode1), isNull);
       expect(reads(), equals(3));
+    });
+
+    test('returns a private revision without caching it', () async {
+      final dao = FakeCacheDao(now: () => now);
+      await CacheSync.init(dao: dao);
+      final sealedItems = base64Encode([
+        2,
+        ...List<int>.filled(32, 0),
+        ...NIP44V2.pad('private items'),
+        ...List<int>.filled(32, 0),
+      ]);
+      answerRelays([
+        [
+          Event(
+            author,
+            30005,
+            [
+              ['d', 'our-story'],
+              ['title', 'Our Story'],
+              ['series', 'true'],
+            ],
+            sealedItems,
+            createdAt: 1778120000,
+          ),
+        ],
+      ]);
+
+      final revision = await createRepository().fetchSeriesRevision(
+        seriesCoordinate: seriesCoordinate,
+        episodeCoordinate: episode1,
+      );
+
+      expect(revision?.isSeries, isTrue);
+      expect(revision?.isPublic, isFalse);
+      expect(dao.length, isZero);
     });
 
     test('returns null for a list not marked as a series', () async {

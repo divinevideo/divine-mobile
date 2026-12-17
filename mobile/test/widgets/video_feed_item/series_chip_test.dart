@@ -554,6 +554,65 @@ void main() {
         );
       }
 
+      for (final draftOnly in [false, true]) {
+        testWidgets(
+          'keeps a queued edit visible through a sync step marked only by '
+          '${draftOnly ? 'its draft' : 'a pending republish'}',
+          (tester) async {
+            final service = _MockCuratedListService();
+            when(() => service.isCurrentSession).thenReturn(true);
+            when(() => service.isOwnedList(_series.authorScopedId))
+                .thenReturn(true);
+            final baseline = _series.copyWith(nostrEventId: 'a' * 64);
+            final updated = baseline.copyWith(
+              videoEventIds: [_episode('day-2'), _episode('day-3')],
+            );
+            final localLists = _TestCuratedListsState(
+              service,
+              updated.copyWith(
+                pendingRepublish: true,
+                localEditDraft: CuratedListEditDraft(
+                  baseline: baseline,
+                  desired: updated,
+                ),
+              ),
+            );
+            final remote = updated.copyWith(
+              nostrEventId: 'b' * 64,
+              videoEventIds: [...updated.videoEventIds, _episode('day-4')],
+            );
+            answerSeries(null);
+            await pumpChip(
+              tester,
+              SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+              localLists: localLists,
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.text(l10n.videoSeriesChipEpisode('1', '2')),
+              findsOneWidget,
+            );
+
+            localLists.updateList(
+              draftOnly
+                  ? remote.copyWith(
+                      localEditDraft: CuratedListEditDraft(
+                        baseline: remote,
+                        desired: remote,
+                      ),
+                    )
+                  : remote.copyWith(pendingRepublish: true),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(l10n.videoSeriesChipEpisode('1', '3')),
+              findsOneWidget,
+            );
+          },
+        );
+      }
+
       for (final deleted in [false, true]) {
         testWidgets(
           "keeps a removed episode's chip hidden when the series leaves this "

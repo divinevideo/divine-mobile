@@ -418,6 +418,34 @@ void main() {
         expect(list?.videoEventIds, equals([_episode1]));
       });
 
+      test('forgets the cached series when this device already holds it as '
+          'an ordinary list', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+        relayEvents.add(
+          await publishedElsewhere(series, [_episode1], marked: false),
+        );
+        await service.removeEpisodeFromSeries(
+          series.authorScopedId,
+          _episode1,
+        );
+        expect(service.getListById(series.authorScopedId)?.isSeries, isFalse);
+        sent.clear();
+        forgotten.clear();
+
+        expect(
+          await service.removeEpisodeFromSeries(
+            series.authorScopedId,
+            _episode1,
+          ),
+          isTrue,
+        );
+
+        expect(sent, isEmpty);
+        expect(forgotten, equals(['30005:$_owner:${series.id}']));
+      });
+
       test('queues nothing when no relay accepts the removal', () async {
         final service = await buildService();
         final series = await createSeries(service);
