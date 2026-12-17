@@ -709,10 +709,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// can still add or remove any of them.
   ///
   /// The tags the previous pick filled in go first, so switching series does
-  /// not leave the other series' tags behind. The creator's own tags stay.
+  /// not leave the other series' tags behind. The creator's own tags stay,
+  /// including one they typed as a hashtag after the series filled it in.
   Future<void> pickSeries(VideoSeriesSelection? selection) async {
     if (state.seriesSelection == selection) return;
-    final filled = state.seriesTags;
+    final filled = state.seriesTags.difference(
+      captionHashtags(title: state.title, description: state.description),
+    );
     setSeriesSelection(selection);
     if (filled.isNotEmpty) {
       updateMetadata(tags: state.tags.difference(filled));

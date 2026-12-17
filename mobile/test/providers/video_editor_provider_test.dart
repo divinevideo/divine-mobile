@@ -786,6 +786,23 @@ void main() {
         },
       );
 
+      test(
+        'keeps a tag the creator typed after the series filled it in',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+
+          await notifier.pickSeries(kitchen);
+          expect(container.read(videoEditorProvider).tags, contains('cooking'));
+          notifier.updateMetadata(description: 'Dinner #cooking');
+          await notifier.pickSeries(travel);
+
+          expect(container.read(videoEditorProvider).tags, {
+            'cooking',
+            'travel',
+          });
+        },
+      );
+
       test('fills in the tags a new series gives its episodes', () async {
         final notifier = container.read(videoEditorProvider.notifier);
 
