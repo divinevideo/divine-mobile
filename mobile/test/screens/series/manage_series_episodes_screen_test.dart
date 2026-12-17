@@ -337,6 +337,31 @@ void main() {
         await tester.pump(const Duration(milliseconds: 80));
       }
 
+      testWidgets('a second handle tap cannot cancel a settling drop', (
+        tester,
+      ) async {
+        answerSave(() async => true);
+        items.add(_episode('four'));
+        final results = await pumpList(tester);
+        await dropThirdFirst(tester);
+        final fourthHandle = find.descendant(
+          of: find.byKey(ValueKey(_episode('four'))),
+          matching: find.byType(ReorderableDragStartListener),
+        );
+        await tester.tap(fourthHandle);
+        await tester.pumpAndSettle();
+
+        expect(titles(tester), [
+          'Video three',
+          'Video one',
+          'Video two',
+          'Video four',
+        ]);
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+        expect(results, [true]);
+      });
+
       testWidgets('saves a drop that is still settling', (tester) async {
         answerSave(() async => true);
         final results = await pumpList(tester);

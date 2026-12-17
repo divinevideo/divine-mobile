@@ -615,6 +615,9 @@ class _EpisodeRow extends StatelessWidget {
             // down, so a screen reader has no use for the handle.
             ExcludeSemantics(
               child: ReorderableDragStartListener(
+                // Flutter cancels an unfinished drop on the next handle
+                // press, even if the second pointer never starts a drag.
+                enabled: drag == null,
                 index: index,
                 child: const _DragHandle(),
               ),
