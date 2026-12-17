@@ -535,7 +535,8 @@ void main() {
       );
 
       blocTest<CameraPermissionBloc, CameraPermissionState>(
-        'emits [Loading, Error] when gallery request throws',
+        'emits [Loading, Loaded(authorized)] when gallery request throws, '
+        'as where the platform has no such permission',
         setUp: () {
           when(
             () => mockPermissionsService.requestCameraPermission(),
@@ -556,7 +557,7 @@ void main() {
         act: (bloc) => bloc.add(const CameraPermissionRequest()),
         expect: () => [
           const CameraPermissionLoading(),
-          const CameraPermissionError(),
+          const CameraPermissionLoaded(CameraPermissionStatus.authorized),
         ],
       );
     });
