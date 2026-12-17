@@ -36,21 +36,40 @@ void main() {
         'private static func isBuiltIn(',
       );
 
-      expect(isBuiltIn, contains('!camera.isContinuityCamera'));
-      expect(isBuiltIn, contains('kIOAudioDeviceTransportTypeBuiltIn'));
+      // Both conditions, joined by `&&`: either one alone lets a webcam in.
+      expect(
+        isBuiltIn,
+        contains(
+          RegExp(
+            r'!camera\.isContinuityCamera\s*&& camera\.transportType == '
+            r'Int32\(kIOAudioDeviceTransportTypeBuiltIn\)',
+          ),
+        ),
+      );
       expect(isBuiltIn, isNot(contains('deviceType')));
     });
 
     test('asks macOS who provides every camera', () {
       // A virtual camera declares its own transport type and identifier, so
       // nothing it says about itself can rule it out.
+      // Joined by `&&`: with `||`, any camera that is awake skips the check.
       expect(
         declarationAt(cameras, 'static func allowed()'),
-        contains(r'isProvidedBySystem(uniqueID: $0.uniqueID)'),
+        contains(
+          RegExp(
+            r'!\$0\.isSuspended\s*&& isProvidedBySystem\(uniqueID: '
+            r'\$0\.uniqueID\)',
+          ),
+        ),
       );
       final isProvidedBySystem = declarationAt(
         cameras,
         'private static func isProvidedBySystem(',
+      );
+      // The providers of this camera, not of every other one.
+      expect(
+        isProvidedBySystem,
+        contains(r'string(kCMIODevicePropertyDeviceUID, of: $0) == uniqueID'),
       );
       expect(isProvidedBySystem, contains('kCMIOPlugInPropertyBundleID'));
       expect(cameras, contains('systemProviderPrefix = "com.apple."'));
@@ -83,14 +102,26 @@ void main() {
       // Everything that compiles on a Mac, not one function: a second way to
       // a camera would bypass the list.
       expect(macOnly(controllerSource), contains('MacCameras.allowed()'));
-      for (final source in [controllerSource, pluginSource]) {
+      final sources = readAllDarwinNativeSources()..remove('MacCameras.swift');
+      expect(sources, contains('CameraController.swift'));
+      for (final MapEntry(key: name, value: source) in sources.entries) {
         final macSource = macOnly(source);
         final defaults = RegExp(
           r'AVCaptureDevice\.default\(([^)]*)\)',
         ).allMatches(macSource).map((match) => match.group(1));
 
-        expect(macSource, isNot(contains('DiscoverySession(')));
-        expect(defaults, everyElement('for: .audio'));
+        expect(macSource, isNot(contains('DiscoverySession(')), reason: name);
+        expect(
+          macSource,
+          isNot(contains('AVCaptureDevice(uniqueID')),
+          reason: name,
+        );
+        expect(
+          macSource,
+          isNot(contains('AVCaptureDevice.devices(')),
+          reason: name,
+        );
+        expect(defaults, everyElement('for: .audio'), reason: name);
       }
     });
 

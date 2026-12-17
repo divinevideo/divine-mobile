@@ -15,6 +15,22 @@ String readDarwinNativeSource(String fileName) {
   return file.readAsStringSync();
 }
 
+/// Reads every Swift source shared by the iOS and macOS implementations,
+/// keyed by file name.
+Map<String, String> readAllDarwinNativeSources() {
+  const sourcePath = 'darwin/divine_camera/Sources/divine_camera';
+  final directory = [
+    Directory(sourcePath),
+    Directory('packages/divine_camera/$sourcePath'),
+  ].firstWhere((directory) => directory.existsSync());
+
+  return {
+    for (final file in directory.listSync().whereType<File>())
+      if (file.path.endsWith('.swift'))
+        file.uri.pathSegments.last: file.readAsStringSync(),
+  };
+}
+
 String readAndroidNativeSource(String fileName) {
   const packagePath = 'android/src/main/kotlin/co/openvine/divine_camera';
   final file = [
