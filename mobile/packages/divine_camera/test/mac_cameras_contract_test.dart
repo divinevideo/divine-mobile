@@ -109,14 +109,23 @@ void main() {
       );
     });
 
-    test('keeps the lens in use when the other camera has left', () {
-      final change = declarationAt(controllerSource, 'func switchCamera(');
-      final found = change.indexOf('self.getDeviceForLensType(lens)');
+    test('keeps lens and picture state until a new camera input attaches', () {
+      final change = macOnly(
+        declarationAt(controllerSource, 'func switchCamera('),
+      );
+      final attached = change.lastIndexOf('session.addInput(newInput)');
+      final rejected = change.indexOf('Cannot add video input for new camera');
+      final updates = RegExp(
+        r'(resetPictureSettings\(\)|self\.currentLens(?:Type)? = )',
+      ).allMatches(change).map((match) => match.start);
 
-      expect(found, greaterThan(-1));
+      expect(attached, greaterThan(-1));
+      expect(rejected, greaterThan(attached));
+      expect(updates, hasLength(3));
+      expect(updates, everyElement(greaterThan(rejected)));
       expect(
-        change.indexOf('self.currentLensType = lens'),
-        greaterThan(found),
+        change.indexOf('self.applyVideoConnectionSettings()'),
+        greaterThan(updates.last),
       );
     });
 

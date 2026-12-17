@@ -2244,14 +2244,12 @@ class CameraController: NSObject {
         disableAutoFlashTorch()
         isAutoFlashMode = false
 
-        // The other camera meters its own scene, so a flip starts from auto.
-        if getPositionForLensType(lens) != currentLens {
-            resetPictureSettings()
-        }
-
         #if os(iOS)
         // Both cameras already run: a flip swaps their roles instead.
         if isDualCameraEnabled {
+            if getPositionForLensType(lens) != currentLens {
+                resetPictureSettings()
+            }
             sessionQueue.async { [weak self] in
                 self?.swapDualCameras(completion: completion)
             }
@@ -2275,10 +2273,6 @@ class CameraController: NSObject {
                 return
             }
 
-            // Update lens type and position
-            self.currentLensType = lens
-            self.currentLens = self.getPositionForLensType(lens)
-            
             session.beginConfiguration()
 
             #if os(iOS)
@@ -2299,9 +2293,6 @@ class CameraController: NSObject {
                 // First try to add input with current preset
                 if session.canAddInput(newInput) {
                     session.addInput(newInput)
-                    self.videoInput = newInput
-                    self.videoDevice = newDevice
-                    self.updateCameraProperties(device: newDevice)
                 } else {
                     // Current preset may not be supported by new camera (e.g., UHD on front camera)
                     // Try fallback presets
@@ -2320,9 +2311,6 @@ class CameraController: NSObject {
                             session.sessionPreset = preset
                             if session.canAddInput(newInput) {
                                 session.addInput(newInput)
-                                self.videoInput = newInput
-                                self.videoDevice = newDevice
-                                self.updateCameraProperties(device: newDevice)
                                 DivineCameraLog.shared.debug("[DivineCameraController] Camera switch: preset fallback to \(preset.rawValue)")
                                 success = true
                                 break
@@ -2340,7 +2328,21 @@ class CameraController: NSObject {
                         return
                     }
                 }
-                
+
+                // A failed input change keeps the old lens and its settings.
+                // The new camera meters its own scene after a successful flip.
+                let position = self.getPositionForLensType(lens)
+                if position != self.currentLens {
+                    self.resetPictureSettings()
+                }
+                self.currentLensType = lens
+                self.currentLens = position
+                self.videoInput = newInput
+                self.videoDevice = newDevice
+                #if os(iOS)
+                self.updateCameraProperties(device: newDevice)
+                #endif
+
                 // Orient the new connections, and mirror the front camera
                 // when mirrorFrontCameraOutput is enabled.
                 self.applyVideoConnectionSettings()
