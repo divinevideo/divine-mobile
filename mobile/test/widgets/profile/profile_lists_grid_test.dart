@@ -17,6 +17,7 @@ import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/router/routes/route_extras.dart';
@@ -31,6 +32,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../helpers/large_screen_layout.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockCuratedListService extends Mock implements CuratedListService {
   @override
@@ -118,7 +120,9 @@ void main() {
       ThemeData? theme,
       Override? hydrationOverride,
       SeriesShelfCubit? seriesShelf,
+      MockAuthService? authService,
     }) => testProviderScope(
+      mockAuthService: authService,
       additionalOverrides: [
         curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
         hydrationOverride ??
@@ -610,6 +614,46 @@ void main() {
         await tester.tap(createButton);
         await tester.pumpAndSettle();
         expect(find.text(l10n.listTypeVideoList), findsOneWidget);
+      });
+    });
+
+    group('account switch', () {
+      testWidgets('each signed-in account keeps the kind it chose', (
+        tester,
+      ) async {
+        final viewerA = testPubkeyFromSeed(1);
+        final viewerB = testPubkeyFromSeed(2);
+        var viewer = viewerA;
+        final authStates = StreamController<AuthState>.broadcast();
+        addTearDown(authStates.close);
+        final authService = createMockAuthService(
+          authState: AuthState.authenticated,
+          currentPublicKeyHex: viewerA,
+        );
+        when(() => authService.currentPublicKeyHex).thenAnswer((_) => viewer);
+        when(
+          () => authService.authStateStream,
+        ).thenAnswer((_) => authStates.stream);
+
+        // The tab stays on screen while the account changes underneath it.
+        Future<void> switchTo(String next) async {
+          viewer = next;
+          authStates.add(AuthState.authenticating);
+          await tester.pump();
+          authStates.add(AuthState.authenticated);
+          await tester.pumpAndSettle();
+        }
+
+        await tester.pumpWidget(buildSubject(authService: authService));
+        await tester.pumpAndSettle();
+        await showVideos(tester);
+        expect(shownKind(tester), ListsGalleryKind.videos);
+
+        await switchTo(viewerB);
+        expect(shownKind(tester), ListsGalleryKind.people);
+
+        await switchTo(viewerA);
+        expect(shownKind(tester), ListsGalleryKind.videos);
       });
     });
 
