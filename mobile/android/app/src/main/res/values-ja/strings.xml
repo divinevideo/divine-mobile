@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="incomplete_install">Divine の一部が見つかりません。ダウンロード元からアプリを更新してください。データを保持するため、アンインストールしないでください。</string>
+</resources>

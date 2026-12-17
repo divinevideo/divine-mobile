@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="incomplete_install">Divine 缺少部分文件。请从原下载渠道更新应用。为保留你的数据，请勿卸载应用。</string>
+</resources>

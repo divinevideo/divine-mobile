@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="incomplete_install">Brakuje części aplikacji Divine. Zaktualizuj ją z tego samego źródła. Aby zachować dane, nie odinstalowuj aplikacji.</string>
+</resources>
