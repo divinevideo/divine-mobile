@@ -2537,6 +2537,41 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'జోడించడానికి వేరే వీడియోలు లేవు';
 
   @override
+  String get seriesManageEpisodesTitle => 'ఎపిసోడ్‌లను నిర్వహించండి';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'ఎపిసోడ్‌లు ఏవీ మిగల్లేదు';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'ఎపిసోడ్‌లు నవీకరించబడ్డాయి';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'మీ మార్పులను సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'పోస్ట్ చేయబడింది $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'ఎపిసోడ్ $episodeను తీసివేయండి';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'ఎపిసోడ్ $episodeను తీసివేయాలా?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'మీరు సేవ్ చేసినప్పుడు ఇది సిరీస్ నుండి తీసివేయబడుతుంది. వీడియో తొలగించబడదు.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'తీసివేయండి';
+
+  @override
   String get seriesMoveEpisodesTitle => 'ఈ సిరీస్‌కు తరలించాలా?';
 
   @override

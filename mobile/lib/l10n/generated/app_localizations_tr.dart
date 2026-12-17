@@ -2425,6 +2425,41 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Eklenecek başka video yok';
 
   @override
+  String get seriesManageEpisodesTitle => 'Bölümleri yönet';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Bölüm kalmadı';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Bölümler güncellendi';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Değişikliklerin kaydedilemedi. Tekrar dene.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '$date tarihinde paylaşıldı';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return '$episode. bölümü kaldır';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '$episode. bölüm kaldırılsın mı?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Kaydettiğinde seriden çıkar. Video silinmez.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Kaldır';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Bu seriye taşınsın mı?';
 
   @override

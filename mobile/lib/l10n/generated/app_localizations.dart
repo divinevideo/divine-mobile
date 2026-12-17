@@ -4109,6 +4109,60 @@ abstract class AppLocalizations {
   /// **'No other videos to add'**
   String get seriesAddEpisodesEmpty;
 
+  /// Title of the list where a creator drags the episodes of their series into order, takes some out and adds others.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage episodes'**
+  String get seriesManageEpisodesTitle;
+
+  /// Shown on the Manage episodes list when the creator has taken every episode out.
+  ///
+  /// In en, this message translates to:
+  /// **'No episodes left'**
+  String get seriesManageEpisodesEmpty;
+
+  /// Confirmation shown on the series after saving the new order or removals.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes updated'**
+  String get seriesManageEpisodesSuccess;
+
+  /// Shown on the Manage episodes list when the new order or removals could not be saved. They stay on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your changes. Try again.'**
+  String get seriesManageEpisodesFailure;
+
+  /// Under an episode's title on the Manage episodes list: the day its video came out, such as 'Nov 7'.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted {date}'**
+  String seriesEpisodePosted(String date);
+
+  /// Screen reader label of the X that takes an episode out of the series on the Manage episodes list. The video stays published.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove episode {episode}'**
+  String seriesRemoveEpisodeSemanticLabel(String episode);
+
+  /// Title of the question asked before the X takes an episode out of the series on the Manage episodes list.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove episode {episode}?'**
+  String seriesRemoveEpisodeConfirmTitle(String episode);
+
+  /// Body of the question asked before taking an episode out of the series. Removals on this list only happen when the creator saves.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves the series when you save. This doesn\'t delete the video.'**
+  String get seriesRemoveEpisodeConfirmBody;
+
+  /// Button that takes the episode out of the series. Avoid a word that reads as deleting the video, which stays published.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get seriesRemoveEpisodeConfirmButton;
+
   /// Title of the question asked before adding videos that are already in another of the creator's series.
   ///
   /// In en, this message translates to:

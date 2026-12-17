@@ -2039,6 +2039,57 @@
   "@seriesAddEpisodesEmpty": {
     "description": "Shown on the Add episodes screen when every video of the creator is already in the series, or there is none."
   },
+  "seriesManageEpisodesTitle": "Manage episodes",
+  "@seriesManageEpisodesTitle": {
+    "description": "Title of the list where a creator drags the episodes of their series into order, takes some out and adds others."
+  },
+  "seriesManageEpisodesEmpty": "No episodes left",
+  "@seriesManageEpisodesEmpty": {
+    "description": "Shown on the Manage episodes list when the creator has taken every episode out."
+  },
+  "seriesManageEpisodesSuccess": "Episodes updated",
+  "@seriesManageEpisodesSuccess": {
+    "description": "Confirmation shown on the series after saving the new order or removals."
+  },
+  "seriesManageEpisodesFailure": "Couldn't save your changes. Try again.",
+  "@seriesManageEpisodesFailure": {
+    "description": "Shown on the Manage episodes list when the new order or removals could not be saved. They stay on screen."
+  },
+  "seriesEpisodePosted": "Posted {date}",
+  "@seriesEpisodePosted": {
+    "description": "Under an episode's title on the Manage episodes list: the day its video came out, such as 'Nov 7'.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesRemoveEpisodeSemanticLabel": "Remove episode {episode}",
+  "@seriesRemoveEpisodeSemanticLabel": {
+    "description": "Screen reader label of the X that takes an episode out of the series on the Manage episodes list. The video stays published.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesRemoveEpisodeConfirmTitle": "Remove episode {episode}?",
+  "@seriesRemoveEpisodeConfirmTitle": {
+    "description": "Title of the question asked before the X takes an episode out of the series on the Manage episodes list.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesRemoveEpisodeConfirmBody": "It leaves the series when you save. This doesn't delete the video.",
+  "@seriesRemoveEpisodeConfirmBody": {
+    "description": "Body of the question asked before taking an episode out of the series. Removals on this list only happen when the creator saves."
+  },
+  "seriesRemoveEpisodeConfirmButton": "Remove",
+  "@seriesRemoveEpisodeConfirmButton": {
+    "description": "Button that takes the episode out of the series. Avoid a word that reads as deleting the video, which stays published."
+  },
   "seriesMoveEpisodesTitle": "Move to this series?",
   "@seriesMoveEpisodesTitle": {
     "description": "Title of the question asked before adding videos that are already in another of the creator's series."

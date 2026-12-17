@@ -2512,6 +2512,41 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'لا توجد مقاطع فيديو أخرى لإضافتها';
 
   @override
+  String get seriesManageEpisodesTitle => 'إدارة الحلقات';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'لم تتبقَّ أي حلقات';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'تم تحديث الحلقات';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'تعذّر حفظ التغييرات. أعد المحاولة.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'نُشر في $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'إزالة الحلقة $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'هل تريد إزالة الحلقة $episode؟';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'ستخرج من السلسلة عند حفظ التغييرات. لن يُحذف الفيديو نفسه.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'إزالة';
+
+  @override
   String get seriesMoveEpisodesTitle => 'هل تريد النقل إلى هذه السلسلة؟';
 
   @override

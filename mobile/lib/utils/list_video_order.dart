@@ -124,6 +124,24 @@ class ListVideoOrder {
     return AId(kind: kind, pubkey: video.pubkey.toLowerCase(), dTag: dTag);
   }
 
+  /// Indexes the stored-list loader's episode results for the editor.
+  /// A kind-34235 video may stand in for an old kind-34236 reference only
+  /// when the loader did not return the exact episode.
+  static Map<String, VideoEvent> videosByEpisode(Iterable<VideoEvent> videos) {
+    final matched = <String, VideoEvent>{};
+    for (final video in videos) {
+      final address = addressOf(video)?.toAString();
+      if (address == null) continue;
+      final legacy = legacyVideoCoordinateFor(address);
+      if (legacy != null) {
+        matched.putIfAbsent(legacy, () => video);
+      } else {
+        matched[address] = video;
+      }
+    }
+    return matched;
+  }
+
   /// The place of [video] among the episodes of [series], counting from 1,
   /// or null when it is not one of them.
   ///

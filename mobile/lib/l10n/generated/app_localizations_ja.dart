@@ -2310,6 +2310,39 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '追加できる動画はほかにありません';
 
   @override
+  String get seriesManageEpisodesTitle => 'エピソードを管理';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'エピソードがありません';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'エピソードを更新しました';
+
+  @override
+  String get seriesManageEpisodesFailure => '変更を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '$dateに投稿';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return '第$episode話を外す';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '第$episode話を外しますか？';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody => '保存するとシリーズから外れます。動画は削除されません。';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => '外す';
+
+  @override
   String get seriesMoveEpisodesTitle => 'このシリーズに移動しますか？';
 
   @override

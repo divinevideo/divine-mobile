@@ -122,6 +122,8 @@ class BuildConfiguration {
         // A preference cannot override the build's verified-deployment gate.
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
+      case FeatureFlag.manageSeriesEpisodes:
+        return const bool.fromEnvironment('FF_MANAGE_SERIES_EPISODES');
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).
@@ -195,6 +197,8 @@ class BuildConfiguration {
         return 'FF_MINOR_CONSENT_IN_APP_RECORDING';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
+      case FeatureFlag.manageSeriesEpisodes:
+        return 'FF_MANAGE_SERIES_EPISODES';
     }
   }
 }

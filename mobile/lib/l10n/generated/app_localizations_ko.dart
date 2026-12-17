@@ -2321,6 +2321,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
 
   @override
+  String get seriesManageEpisodesTitle => '에피소드 관리';
+
+  @override
+  String get seriesManageEpisodesEmpty => '남은 에피소드가 없어요';
+
+  @override
+  String get seriesManageEpisodesSuccess => '에피소드를 업데이트했어요';
+
+  @override
+  String get seriesManageEpisodesFailure => '변경사항을 저장하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '$date에 게시됨';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return '$episode화 빼기';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '$episode화를 뺄까요?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody => '저장하면 시리즈에서 빠져요. 영상은 삭제되지 않아요.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => '빼기';
+
+  @override
   String get seriesMoveEpisodesTitle => '이 시리즈로 옮길까요?';
 
   @override

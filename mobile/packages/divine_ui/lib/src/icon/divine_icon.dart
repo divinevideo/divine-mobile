@@ -114,6 +114,9 @@ enum DivineIconName {
   diamond('diamond'),
   diamondFill('diamond_fill'),
   divineMark('divine_mark'),
+
+  /// Six dots in two columns: the handle that drags a row into place.
+  dotsSixVertical('dots_six_vertical'),
   dotsThree('DotsThree'),
   dotsThreeCircle('dots_three_circle'),
   dotsThreeCircleDuo('dots_three_circle_duo'),

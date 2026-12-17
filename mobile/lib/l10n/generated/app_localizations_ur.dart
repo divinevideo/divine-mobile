@@ -2492,6 +2492,41 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'شامل کرنے کے لیے کوئی اور ویڈیو نہیں';
 
   @override
+  String get seriesManageEpisodesTitle => 'اقساط کا نظم کریں';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'کوئی قسط باقی نہیں';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'اقساط اپڈیٹ ہو گئیں';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'آپ کی تبدیلیاں محفوظ نہیں ہو سکیں۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '$date کو پوسٹ کیا گیا';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'قسط $episode ہٹائیں';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'قسط $episode ہٹائیں؟';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'جب آپ محفوظ کریں گے تو یہ سیریز سے نکل جائے گی۔ ویڈیو حذف نہیں ہوگی۔';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'ہٹائیں';
+
+  @override
   String get seriesMoveEpisodesTitle => 'اس سیریز میں منتقل کریں؟';
 
   @override
