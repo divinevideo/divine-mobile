@@ -697,38 +697,18 @@ class CameraController: NSObject {
     }
     
     #if os(macOS)
-    /// The cameras a Mac can record with, built-in camera first.
+    /// Checks which of the cameras in `MacCameras` are available.
     ///
     /// Mac cameras report no position, so "front" and "back" are assigned by
-    /// order: "front" is the built-in camera (or the first external one on a
-    /// Mac without it) and "back" the next camera, such as a USB webcam or
-    /// an iPhone through Continuity Camera. Desk View is left out: it is a
-    /// cropped second view of the built-in camera.
-    private static func macCameras() -> [AVCaptureDevice] {
-        let deviceTypes: [AVCaptureDevice.DeviceType]
-        if #available(macOS 14.0, *) {
-            deviceTypes = [.builtInWideAngleCamera, .external, .continuityCamera]
-        } else {
-            deviceTypes = [.builtInWideAngleCamera, .externalUnknown]
-        }
-        let devices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: deviceTypes,
-            mediaType: .video,
-            position: .unspecified
-        ).devices
-        return devices.filter { $0.deviceType == .builtInWideAngleCamera }
-            + devices.filter { $0.deviceType != .builtInWideAngleCamera }
-    }
-
-    /// Checks which cameras are available on the Mac.
+    /// order: "front" is the built-in camera (or an iPhone on a Mac without
+    /// it) and "back" the next one, an iPhone.
     private func checkCameraAvailability() {
-        let cameras = Self.macCameras()
+        let cameras = MacCameras.allowed()
         hasFrontCamera = !cameras.isEmpty
         hasBackCamera = cameras.count > 1
         DivineCameraLog.shared.debug(
             "[DivineCameraController] Camera availability: "
-                + "front=\(hasFrontCamera), back=\(hasBackCamera), "
-                + "types=\(cameras.map(\.deviceType.rawValue))"
+                + "front=\(hasFrontCamera), back=\(hasBackCamera)"
         )
     }
     #else
@@ -1394,9 +1374,10 @@ class CameraController: NSObject {
     
     #if os(macOS)
     /// Gets the AVCaptureDevice for the specified lens type. Only "front"
-    /// and "back" exist on a Mac; see `macCameras()` for which is which.
+    /// and "back" exist on a Mac; see `checkCameraAvailability()` for which is
+    /// which.
     private func getDeviceForLensType(_ lensType: String) -> AVCaptureDevice? {
-        let cameras = Self.macCameras()
+        let cameras = MacCameras.allowed()
         switch lensType {
         case "front":
             return cameras.first
@@ -1618,6 +1599,13 @@ class CameraController: NSObject {
         // Start session first so frames start flowing
         session.startRunning()
         self.captureSession = session
+
+        #if os(macOS)
+        // A Mac camera takes the session's format only once the session runs.
+        // Read before that, its shape is whatever the camera had last, and
+        // the preview was squeezed to it.
+        updateCameraProperties(device: videoDevice)
+        #endif
         
         // Debug: Check session and connection status
         DivineCameraLog.shared.debug("DivineCamera: Session running: \(session.isRunning)")
@@ -2257,6 +2245,8 @@ class CameraController: NSObject {
         isAutoFlashMode = false
 
         // The other camera meters its own scene, so a flip starts from auto.
+        // Here on main, like every other write of these settings: on the
+        // session queue it would race with `setPictureSettings`.
         if getPositionForLensType(lens) != currentLens {
             resetPictureSettings()
         }
@@ -2281,15 +2271,12 @@ class CameraController: NSObject {
                 return
             }
             
-            // Update lens type and position
-            self.currentLensType = lens
-            self.currentLens = self.getPositionForLensType(lens)
-            
+            // Checked first, so a camera that left keeps the lens in use.
             guard let newDevice = self.getDeviceForLensType(lens) else {
                 completion(nil, "Lens \(lens) is not available on this device")
                 return
             }
-            
+
             session.beginConfiguration()
 
             #if os(iOS)
@@ -2310,9 +2297,6 @@ class CameraController: NSObject {
                 // First try to add input with current preset
                 if session.canAddInput(newInput) {
                     session.addInput(newInput)
-                    self.videoInput = newInput
-                    self.videoDevice = newDevice
-                    self.updateCameraProperties(device: newDevice)
                 } else {
                     // Current preset may not be supported by new camera (e.g., UHD on front camera)
                     // Try fallback presets
@@ -2331,9 +2315,6 @@ class CameraController: NSObject {
                             session.sessionPreset = preset
                             if session.canAddInput(newInput) {
                                 session.addInput(newInput)
-                                self.videoInput = newInput
-                                self.videoDevice = newDevice
-                                self.updateCameraProperties(device: newDevice)
                                 DivineCameraLog.shared.debug("[DivineCameraController] Camera switch: preset fallback to \(preset.rawValue)")
                                 success = true
                                 break
@@ -2351,7 +2332,16 @@ class CameraController: NSObject {
                         return
                     }
                 }
-                
+
+                // Only now, so a failed input change keeps the old lens.
+                self.currentLensType = lens
+                self.currentLens = self.getPositionForLensType(lens)
+                self.videoInput = newInput
+                self.videoDevice = newDevice
+                #if os(iOS)
+                self.updateCameraProperties(device: newDevice)
+                #endif
+
                 // Orient the new connections, and mirror the front camera
                 // when mirrorFrontCameraOutput is enabled.
                 self.applyVideoConnectionSettings()
@@ -2366,6 +2356,11 @@ class CameraController: NSObject {
             }
             
             session.commitConfiguration()
+
+            #if os(macOS)
+            // The new camera has the session's format only from here on.
+            self.updateCameraProperties(device: newDevice)
+            #endif
 
             #if os(iOS)
             // The new device/format may support a different set of

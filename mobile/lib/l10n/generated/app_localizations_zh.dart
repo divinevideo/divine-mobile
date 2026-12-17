@@ -9091,6 +9091,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraCouldNotStart => '无法启动相机';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine 只能用 Mac 自带的摄像头或你的 iPhone 拍摄。\n如果你用的是 MacBook，请打开上盖。如果不是，请把 iPhone 拿近一点，然后重试。';
+
+  @override
   String get cameraUnsupportedPlatform => '此平台暂不支持相机。\n你仍然可以浏览和观看视频。';
 
   @override

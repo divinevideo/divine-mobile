@@ -9913,6 +9913,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get cameraCouldNotStart => 'కెమెరాను ప్రారంభించడం సాధ్యపడలేదు';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine మీ Mac కెమెరాతో లేదా మీ iPhoneతో మాత్రమే రికార్డ్ చేస్తుంది.\nమీ దగ్గర MacBook ఉంటే, దాని మూత తెరవండి. లేకపోతే, మీ iPhoneను దగ్గరకు తీసుకువచ్చి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'ఈ ప్లాట్‌ఫారమ్‌లో కెమెరా ఇంకా అందుబాటులో లేదు.\nమీరు ఇప్పటికీ వీడియోలను బ్రౌజ్ చేయవచ్చు మరియు చూడవచ్చు.';
 

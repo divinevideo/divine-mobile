@@ -2965,6 +2965,7 @@
   "cameraPermissionWebUnsupportedDescription": "Снимането и записът с камера още не са налични в уеб версията.",
   "cameraPermissionBackToFeed": "Назад към фийда",
   "cameraCouldNotStart": "Не успяхме да стартираме камерата",
+  "cameraNotAllowedOnMac": "Divine записва само с камерата на твоя Mac или с твоя iPhone.\nАко имаш MacBook, отвори капака му. Ако нямаш, приближи своя iPhone и опитай отново.",
   "cameraUnsupportedPlatform": "Камерата все още не е налична на тази платформа.\nВсе пак можеш да разглеждаш и гледаш видеа.",
   "cameraPermissionErrorTitle": "Грешка с разрешенията",
   "cameraPermissionErrorDescription": "Нещо се обърка, докато проверявахме разрешенията.",

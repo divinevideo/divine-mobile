@@ -109,8 +109,9 @@ enum DivineCameraLens {
 
   /// Whether every camera on the current platform looks at the user.
   ///
-  /// A Mac's cameras (built-in, USB webcam, Continuity Camera) all do, so the
-  /// second one, which the plugin reports as [back], is no rear camera.
+  /// The cameras a Mac records with, its own and an iPhone through Continuity
+  /// Camera, both do, so the second one, which the plugin reports as [back],
+  /// is no rear camera.
   static bool get allCamerasFaceUser =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 

@@ -9604,6 +9604,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cameraCouldNotStart => 'Không khởi động được máy ảnh';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine chỉ quay bằng camera của máy Mac hoặc iPhone của bạn.\nNếu bạn dùng MacBook, hãy mở nắp máy. Nếu không, hãy đưa iPhone lại gần rồi thử lại.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'Máy ảnh chưa khả dụng trên nền tảng này.\nBạn vẫn có thể duyệt và xem video.';
 

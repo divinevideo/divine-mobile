@@ -15,6 +15,22 @@ String readDarwinNativeSource(String fileName) {
   return file.readAsStringSync();
 }
 
+/// Reads every Swift source shared by the iOS and macOS implementations,
+/// keyed by file name.
+Map<String, String> readAllDarwinNativeSources() {
+  const sourcePath = 'darwin/divine_camera/Sources/divine_camera';
+  final directory = [
+    Directory(sourcePath),
+    Directory('packages/divine_camera/$sourcePath'),
+  ].firstWhere((directory) => directory.existsSync());
+
+  return {
+    for (final file in directory.listSync().whereType<File>())
+      if (file.path.endsWith('.swift'))
+        file.uri.pathSegments.last: file.readAsStringSync(),
+  };
+}
+
 String readAndroidNativeSource(String fileName) {
   const packagePath = 'android/src/main/kotlin/co/openvine/divine_camera';
   final file = [
@@ -42,4 +58,48 @@ String declarationAt(String source, String signature) {
     }
   }
   throw StateError('Unbalanced braces after "$signature".');
+}
+
+/// The part of a shared Swift [source] that compiles on macOS.
+String macOnly(String source) => _compiledFor(source, 'macOS');
+
+/// The part of a shared Swift [source] that compiles on iOS.
+String iosOnly(String source) => _compiledFor(source, 'iOS');
+
+/// Keeps the lines of [source] whose `#if os(...)` branches hold for [os].
+/// Any other condition, such as `#if targetEnvironment(simulator)` or
+/// `#elseif DEBUG`, may or may not hold, so the branches after it are kept too.
+String _compiledFor(String source, String os) {
+  final platform = RegExp(r'^#(?:if|elseif) os\((\w+)\)$');
+  // Per open `#if`: whether the branch being read can compile for [os],
+  // whether a platform condition up to it holds, which rules out the branches
+  // after it, and whether the chain began with a platform.
+  final open = <({bool compiles, bool taken, bool isPlatform})>[];
+  final kept = StringBuffer();
+  for (final line in source.split('\n')) {
+    final directive = line.trim();
+    if (directive == '#endif') {
+      open.removeLast();
+    } else if (directive.startsWith('#if')) {
+      final match = platform.firstMatch(directive);
+      open.add((
+        compiles: match == null || match.group(1) == os,
+        taken: match != null && match.group(1) == os,
+        isPlatform: match != null,
+      ));
+    } else if (directive.startsWith('#else')) {
+      final before = open.removeLast();
+      final match = platform.firstMatch(directive);
+      final holds = match != null && match.group(1) == os;
+      open.add((
+        compiles:
+            !before.isPlatform || (!before.taken && (match == null || holds)),
+        taken: before.taken || holds,
+        isPlatform: before.isPlatform,
+      ));
+    } else if (open.every((branch) => branch.compiles)) {
+      kept.writeln(line);
+    }
+  }
+  return kept.toString();
 }

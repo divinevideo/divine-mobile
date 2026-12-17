@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:divine_camera/divine_camera.dart';
 import 'package:divine_camera/divine_camera_platform_interface.dart';
 import 'package:flutter/foundation.dart' show ValueChanged;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/services/video_recorder/camera/camera_mobile_service.dart';
@@ -11,6 +12,9 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 
 class _FakeCameraPlatform extends DivineCameraPlatform {
   bool shouldFail = true;
+
+  /// What [initializeCamera] throws while [shouldFail] is set.
+  Object failure = StateError('camera unavailable');
 
   /// When false, the opened camera reports a single usable lens.
   bool hasBothCameras = false;
@@ -63,7 +67,8 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
   }) async {
     lastStabilizationMode = videoStabilizationMode;
     lastMirrorFrontCameraOutput = mirrorFrontCameraOutput;
-    if (shouldFail) throw StateError('camera unavailable');
+    // ignore: only_throw_errors, a test sets the error a platform raises
+    if (shouldFail) throw failure;
     return CameraState(
       isInitialized: true,
       textureId: 1,
@@ -170,6 +175,30 @@ void main() {
         CameraInitializationError.failed,
       );
       expect(rebuildRequests, [isTrue]);
+    });
+
+    test('tells a Mac without an allowed camera from a failed one', () async {
+      platform.failure = PlatformException(
+        code: DivineCameraErrorCode.noAllowedCamera,
+      );
+      await expectLater(
+        service.initialize(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(
+        service.initializationError,
+        CameraInitializationError.noAllowedCamera,
+      );
+
+      platform.failure = PlatformException(code: 'INIT_ERROR');
+      await expectLater(
+        service.initialize(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(
+        service.initializationError,
+        CameraInitializationError.failed,
+      );
     });
 
     test('clears a previous failure when initialization is retried', () async {

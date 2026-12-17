@@ -9721,6 +9721,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get cameraCouldNotStart => 'Hindi ma-start ang camera';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Sa camera lang ng Mac mo o sa iPhone mo nagre-record ang Divine.\nKung may MacBook ka, buksan ito. Kung wala, ilapit ang iPhone mo at subukan ulit.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'Hindi pa available ang camera sa platform na ito.\nPwede ka pa ring mag-browse at manood ng mga video.';
 

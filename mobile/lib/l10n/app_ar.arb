@@ -2714,6 +2714,7 @@
   "cameraPermissionWebUnsupportedDescription": "التقاط الكاميرا وتسجيلها غير متاحين في إصدار الويب بعد.",
   "cameraPermissionBackToFeed": "العودة إلى الخلاصة",
   "cameraCouldNotStart": "تعذّر تشغيل الكاميرا",
+  "cameraNotAllowedOnMac": "يسجّل Divine بكاميرا Mac أو iPhone فقط.\nمع MacBook، يمكن فتح الغطاء. وإلا، يمكن تقريب iPhone ثم المحاولة مرة أخرى.",
   "cameraUnsupportedPlatform": "الكاميرا غير متاحة على هذه المنصة بعد.\nلا يزال بالإمكان تصفّح الفيديوهات ومشاهدتها.",
   "cameraPermissionErrorTitle": "خطأ في الأذونات",
   "cameraPermissionErrorDescription": "حدث خطأ أثناء التحقق من الأذونات.",

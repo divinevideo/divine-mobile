@@ -20,6 +20,7 @@ import 'package:flutter/widgets.dart';
 
 // Export models for external use
 export 'src/models/camera_audio_input.dart';
+export 'src/models/camera_error_code.dart';
 export 'src/models/camera_lens.dart';
 export 'src/models/camera_lens_metadata.dart';
 export 'src/models/camera_manual_exposure.dart';

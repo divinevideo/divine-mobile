@@ -109,13 +109,28 @@ class CameraPermissionBloc
         );
       }
 
-      // Gallery is optional and private captures never request access to it.
-      if (_requestGalleryPermission) {
-        await _permissionsService.requestGalleryPermission();
-      }
+      // Private captures never request access to the gallery.
+      if (_requestGalleryPermission) await _requestOptionalGallery();
       return const CameraPermissionLoaded(CameraPermissionStatus.authorized);
     } catch (_) {
       return const CameraPermissionError();
+    }
+  }
+
+  /// Asks for the gallery, which recording does not need: a platform without
+  /// that permission, such as macOS, throws here and must not turn a granted
+  /// camera into an error.
+  Future<void> _requestOptionalGallery() async {
+    try {
+      await _permissionsService.requestGalleryPermission();
+    } catch (e, stackTrace) {
+      Log.warning(
+        '🔐 Gallery permission request failed: $e',
+        name: 'CameraPermissionBloc',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 

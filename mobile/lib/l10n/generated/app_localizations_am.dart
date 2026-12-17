@@ -9432,6 +9432,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get cameraCouldNotStart => 'ካሜራውን ማስጀመር አልተቻለም';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine የሚቀርጸው በMac ካሜራዎ ወይም በiPhoneዎ ብቻ ነው።\nMacBook ካለዎት ክዳኑን ይክፈቱ። ከሌለዎት iPhoneዎን ያቅርቡና እንደገና ይሞክሩ።';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'ካሜራው በዚህ መድረክ ላይ ገና አይገኝም።\nአሁንም ቪዲዮዎችን ማሰስና መመልከት ይችላሉ።';
 

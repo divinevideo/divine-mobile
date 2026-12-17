@@ -5494,6 +5494,7 @@
   "@cameraCouldNotStart": {
     "description": "Shown in the camera preview placeholder when the camera fails to initialize."
   },
+  "cameraNotAllowedOnMac": "Divine మీ Mac కెమెరాతో లేదా మీ iPhoneతో మాత్రమే రికార్డ్ చేస్తుంది.\nమీ దగ్గర MacBook ఉంటే, దాని మూత తెరవండి. లేకపోతే, మీ iPhoneను దగ్గరకు తీసుకువచ్చి, మళ్లీ ప్రయత్నించండి.",
   "cameraUnsupportedPlatform": "ఈ ప్లాట్‌ఫారమ్‌లో కెమెరా ఇంకా అందుబాటులో లేదు.\nమీరు ఇప్పటికీ వీడియోలను బ్రౌజ్ చేయవచ్చు మరియు చూడవచ్చు.",
   "@cameraUnsupportedPlatform": {
     "description": "Shown in the camera preview placeholder on platforms with no camera support at all (currently Linux), where retrying cannot help."
