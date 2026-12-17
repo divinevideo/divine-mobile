@@ -785,14 +785,39 @@ class FunnelcakeApiClient {
           jsonDecode(response.body),
         );
 
+        final parsed = items
+            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+            .toList();
+        final playable = <VideoStats>[];
+        final rawVideoKeys = <String>{};
+        int? newestRawPublication;
+        for (final stats in parsed) {
+          final video = stats.toVideoEvent();
+          if (video.id.isNotEmpty) {
+            rawVideoKeys.add(video.id.toLowerCase());
+          }
+          final dedupKey = video.feedDedupKey;
+          if (dedupKey.isNotEmpty) {
+            rawVideoKeys.add(dedupKey);
+          }
+          final publication = stats.publishedAt ?? stats.eventCreatedAt;
+          if (publication != null &&
+              (newestRawPublication == null ||
+                  publication > newestRawPublication)) {
+            newestRawPublication = publication;
+          }
+          if (stats.id.isNotEmpty && stats.videoUrl.isNotEmpty) {
+            playable.add(stats);
+          }
+        }
+
         return RecentVideosResponse(
-          videos: items
-              .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
-              .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
-              .toList(),
+          videos: playable,
           serverItemCount: items.length,
           hasMore: hasMore,
           nextCursor: nextCursor,
+          rawVideoKeys: rawVideoKeys,
+          newestRawPublication: newestRawPublication,
         );
       } else {
         throw FunnelcakeApiException(

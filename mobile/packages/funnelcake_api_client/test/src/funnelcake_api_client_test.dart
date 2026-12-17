@@ -482,6 +482,83 @@ void main() {
 
           expect(page.videos, hasLength(1));
           expect(page.serverItemCount, equals(2));
+          expect(
+            page.rawVideoKeys,
+            containsAll(<String>[
+              'good123',
+              '34236:$testPubkey:good',
+              'bad456',
+              '34236:$testPubkey:bad',
+            ]),
+          );
+          expect(page.newestRawPublication, equals(1700000000));
+        },
+      );
+
+      test(
+        'preserves exclusion keys and newest publication from newer rows '
+        'dropped for missing video_url',
+        () async {
+          const responseWithNewerDroppedRow =
+              '''
+{
+  "data": [
+    {
+      "id": "HIDDEN_NO_URL",
+      "pubkey": "$testPubkey",
+      "created_at": 1700000500,
+      "published_at": 1700000500,
+      "kind": 34236,
+      "d_tag": "Hidden-DTag",
+      "title": "Hidden",
+      "thumbnail": "",
+      "video_url": "",
+      "reactions": 0,
+      "comments": 0,
+      "reposts": 0,
+      "engagement_score": 0
+    },
+    {
+      "id": "playable123",
+      "pubkey": "$testPubkey",
+      "created_at": 1700000100,
+      "published_at": 1700000100,
+      "kind": 34236,
+      "d_tag": "playable",
+      "title": "Playable",
+      "thumbnail": "https://example.com/thumb.jpg",
+      "video_url": "https://example.com/playable.mp4",
+      "reactions": 0,
+      "comments": 0,
+      "reposts": 0,
+      "engagement_score": 0
+    }
+  ],
+  "pagination": {
+    "has_more": false
+  }
+}
+''';
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer(
+            (_) async => http.Response(responseWithNewerDroppedRow, 200),
+          );
+
+          final page = await client.getRecentVideosPage(limit: 2);
+
+          expect(page.videos.map((v) => v.id), equals(['playable123']));
+          expect(page.serverItemCount, equals(2));
+          expect(
+            page.rawVideoKeys,
+            containsAll(<String>[
+              'hidden_no_url',
+              '34236:$testPubkey:hidden-dtag',
+              'playable123',
+              '34236:$testPubkey:playable',
+            ]),
+          );
+          expect(page.newestRawPublication, equals(1700000500));
         },
       );
 

@@ -375,8 +375,7 @@ class VideosRepository {
   final Duration _recentRelayRefreshTimeout;
   final DateTime Function() _now;
   // Last relay observation for videos in Latest that the API has yet to return.
-  final _recentRelayObservations =
-      <String, ({DateTime observedAt, bool retained})>{};
+  final _recentRelayObservations = <String, DateTime>{};
   // Monotonic generation incremented on every first-page Latest fetch and on
   // cache clear so an in-flight stale refresh cannot retain pre-clear items or
   // overwrite a newer refresh/logout.
@@ -1496,14 +1495,17 @@ class VideosRepository {
       final cached = _inMemoryFeedCache?.get('latest');
       if (cached != null && cached.videos.isNotEmpty) {
         final now = _now();
-        final visible = cached.videos.where((video) {
-          final observation = _recentRelayObservations[video.feedDedupKey];
-          return observation == null ||
-              !observation.retained ||
-              now.difference(observation.observedAt) <=
-                  _maxUnconfirmedRecentRetention;
-        }).toList();
-        if (visible.length == cached.videos.length) return cached;
+        final eligible = <VideoEvent>[];
+        for (final video in cached.videos) {
+          final observedAt = _recentRelayObservations[video.feedDedupKey];
+          if (observedAt != null &&
+              now.difference(observedAt) > _maxUnconfirmedRecentRetention) {
+            continue;
+          }
+          if (!video.hasVideo || _isExpiredAt(video, now)) continue;
+          eligible.add(video);
+        }
+        final visible = applyContentPreferences(eligible);
         if (visible.isNotEmpty) return cached.withVideos(visible);
       }
     }
@@ -1534,7 +1536,11 @@ class VideosRepository {
           until: until,
           cursor: cursor,
         );
-        final (:videos, :confirmedVideoKeys) = skipCache && isFirstPage
+        final (
+          :videos,
+          :confirmedVideoKeys,
+          :videosWithoutRetained,
+        ) = skipCache && isFirstPage
             ? await _mergeRecentApiVideosWithRelayRefresh(
                 page.videos,
                 limit: limit,
@@ -1549,15 +1555,30 @@ class VideosRepository {
             : (
                 videos: page.videos,
                 confirmedVideoKeys: const <String>{},
+                videosWithoutRetained: null,
               );
         // Hydrate views/loops — list endpoint omits them for some rows.
         final hydrated = await _hydrateVideosWithBulkStats(videos);
+        final isCurrentGeneration =
+            !isFirstPage || fetchGeneration == _latestCacheGeneration;
+        final List<VideoEvent> resultVideos;
+        if (!isCurrentGeneration && videosWithoutRetained != null) {
+          final hydratedByKey = {
+            for (final video in hydrated) video.feedDedupKey: video,
+          };
+          resultVideos = [
+            for (final video in videosWithoutRetained)
+              hydratedByKey[video.feedDedupKey] ?? video,
+          ];
+        } else {
+          resultVideos = hydrated;
+        }
         return _recentVideosResult(
-          hydrated,
+          resultVideos,
           limit: limit,
           serverHasMore: page.serverHasMore,
           paginationCursor: page.nextCursor,
-          cacheResult: isFirstPage && fetchGeneration == _latestCacheGeneration,
+          cacheResult: isFirstPage && isCurrentGeneration,
           confirmedVideoKeys: confirmedVideoKeys,
           seenApiKeys: page.seenApiKeys,
         );
@@ -1654,8 +1675,7 @@ class VideosRepository {
     );
     if (cacheResult) {
       final now = _now();
-      final nextObservations =
-          <String, ({DateTime observedAt, bool retained})>{};
+      final nextObservations = <String, DateTime>{};
       for (final video in videos) {
         final key = video.feedDedupKey;
         if (seenApiKeys.contains(key) ||
@@ -1663,14 +1683,11 @@ class VideosRepository {
           continue;
         }
         if (confirmedVideoKeys.contains(key)) {
-          nextObservations[key] = (observedAt: now, retained: false);
+          nextObservations[key] = now;
         } else {
           final existing = _recentRelayObservations[key];
           if (existing != null) {
-            nextObservations[key] = (
-              observedAt: existing.observedAt,
-              retained: true,
-            );
+            nextObservations[key] = existing;
           }
         }
       }
@@ -1725,10 +1742,16 @@ class VideosRepository {
       nextPageCursor = page.nextCursor;
 
       // Record every raw API row's event ID, canonical feed key, and newest
-      // publication timestamp before local filtering so fallback retention
-      // cannot resurrect a video that the current API page just hid via
-      // updated moderation/content labels or keep rows older than a filtered
-      // page head.
+      // publication timestamp before parsing/local filtering drops unplayable
+      // or hidden rows, so neither fallback retention nor live relay merges
+      // can resurrect a video the current API page just excluded.
+      seenApiKeys.addAll(page.rawVideoKeys);
+      if (page.newestRawPublication != null) {
+        newestRawApiPublication = max(
+          newestRawApiPublication ?? page.newestRawPublication!,
+          page.newestRawPublication!,
+        );
+      }
       final videos = _transformVideoStats(
         page.videos,
         onParsed: (video) {
@@ -1786,7 +1809,13 @@ class VideosRepository {
     );
   }
 
-  Future<({List<VideoEvent> videos, Set<String> confirmedVideoKeys})>
+  Future<
+    ({
+      List<VideoEvent> videos,
+      Set<String> confirmedVideoKeys,
+      List<VideoEvent>? videosWithoutRetained,
+    })
+  >
   _mergeRecentApiVideosWithRelayRefresh(
     List<VideoEvent> apiVideos, {
     required int limit,
@@ -1833,20 +1862,49 @@ class VideosRepository {
           )
         : const <VideoEvent>[];
     if (relayVideos.isEmpty && retained.isEmpty) {
-      return (videos: apiVideos, confirmedVideoKeys: const <String>{});
+      return (
+        videos: apiVideos,
+        confirmedVideoKeys: const <String>{},
+        videosWithoutRetained: null,
+      );
     }
 
-    final candidates = [...relayRefresh, ...retained, ...apiVideos]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final merged = <VideoEvent>[];
-    _appendUniqueVideos(merged, candidates, seenVideoKeys: <String>{});
     // An opaque cursor resumes after the last API row, so keep that tail.
     return (
-      videos: trimToLimit ? merged.take(limit).toList() : merged,
+      videos: _mergeAndSortRecentCandidates(
+        [...relayRefresh, ...retained, ...apiVideos],
+        limit: limit,
+        trimToLimit: trimToLimit,
+      ),
       confirmedVideoKeys: {
         for (final video in relayRefresh) video.feedDedupKey,
       },
+      videosWithoutRetained: retained.isEmpty
+          ? null
+          : _mergeAndSortRecentCandidates(
+              [...relayRefresh, ...apiVideos],
+              limit: limit,
+              trimToLimit: trimToLimit,
+            ),
     );
+  }
+
+  List<VideoEvent> _mergeAndSortRecentCandidates(
+    List<VideoEvent> candidates, {
+    required int limit,
+    required bool trimToLimit,
+  }) {
+    final sorted = [...candidates]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final merged = <VideoEvent>[];
+    _appendUniqueVideos(merged, sorted, seenVideoKeys: <String>{});
+    return trimToLimit ? merged.take(limit).toList() : merged;
+  }
+
+  bool _isExpiredAt(VideoEvent video, DateTime now) {
+    final expiration = video.expirationTimestamp;
+    return expiration != null &&
+        now.millisecondsSinceEpoch ~/ 1000 >= expiration;
   }
 
   /// Keeps recent relay discoveries during an incomplete or empty refresh.
@@ -1868,13 +1926,12 @@ class VideosRepository {
           excludedVideoKeys.contains(video.feedDedupKey)) {
         continue;
       }
-      final observation = _recentRelayObservations[video.feedDedupKey];
-      if (observation == null ||
-          now.difference(observation.observedAt) >
-              _maxUnconfirmedRecentRetention) {
+      final observedAt = _recentRelayObservations[video.feedDedupKey];
+      if (observedAt == null ||
+          now.difference(observedAt) > _maxUnconfirmedRecentRetention) {
         continue;
       }
-      if (video.hasVideo && !video.isExpired) retained.add(video);
+      if (video.hasVideo && !_isExpiredAt(video, now)) retained.add(video);
     }
     return applyContentPreferences(retained);
   }
@@ -1886,13 +1943,13 @@ class VideosRepository {
     Set<String>? seenRelayKeys,
   }) async {
     var cursor = until;
-    final visible = <VideoEvent>[];
-    final seenVideoKeys = <String>{};
+    final latestEventsByKey = <String, Event>{};
+    final visibleByKey = <String, VideoEvent>{};
     int? nextBefore;
     var complete = true;
 
     final refreshTimer = seenRelayKeys == null ? null : (Stopwatch()..start());
-    while (visible.length < limit &&
+    while (visibleByKey.length < limit &&
         (refreshTimer == null ||
             refreshTimer.elapsed < _recentRelayRefreshTimeout)) {
       nextBefore = null;
@@ -1913,25 +1970,45 @@ class VideosRepository {
               read.isComplete &&
               read.answeredNetworkRelayCount > 0 &&
               read.unsentNetworkRelayCount == 0;
-          // Even a hidden revision can rule out an older cached copy.
-          for (final event in events) {
-            seenRelayKeys.add(event.id.toLowerCase());
-            final dTag = event.dTagValue;
-            if (event.kind == _videoKind && dTag.isNotEmpty) {
-              seenRelayKeys.add(
-                AId(
-                  kind: event.kind,
-                  pubkey: event.pubkey,
-                  dTag: dTag,
-                ).toAString().toLowerCase(),
-              );
-            }
-          }
         }
         if (events.isEmpty) break;
 
-        final videos = _transformAndFilter(events, sortByCreatedAt: false);
-        _appendUniqueVideos(visible, videos, seenVideoKeys: seenVideoKeys);
+        // Resolve the newest raw revision per addressable coordinate across
+        // relays and batches before applying visibility filters so an older
+        // visible copy cannot survive a newer hidden edit.
+        final updatedKeys = <String>{};
+        for (final event in events) {
+          final lowerId = event.id.toLowerCase();
+          final dTag = event.dTagValue;
+          final key = event.kind == _videoKind && dTag.isNotEmpty
+              ? AId(
+                  kind: event.kind,
+                  pubkey: event.pubkey,
+                  dTag: dTag,
+                ).toAString().toLowerCase()
+              : lowerId;
+          if (seenRelayKeys != null) {
+            seenRelayKeys
+              ..add(lowerId)
+              ..add(key);
+          }
+          final existing = latestEventsByKey[key];
+          if (existing == null ||
+              event.createdAt > existing.createdAt ||
+              (event.createdAt == existing.createdAt &&
+                  lowerId.compareTo(existing.id.toLowerCase()) < 0)) {
+            latestEventsByKey[key] = event;
+            updatedKeys.add(key);
+          }
+        }
+        for (final key in updatedKeys) {
+          final video = _tryParseAndFilter(latestEventsByKey[key]!);
+          if (video != null) {
+            visibleByKey[key] = video;
+          } else {
+            visibleByKey.remove(key);
+          }
+        }
         if (!complete || events.length < limit) break;
 
         final nextCursor = _cursorBeforeOldestEvent(events);
@@ -1956,7 +2033,8 @@ class VideosRepository {
 
     // Raw batches are ordered by revision time, including edits to old posts.
     // Sort the complete returned page by original publication time.
-    visible.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final visible = visibleByKey.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     // The boundary advances past every raw event consumed, including filtered
     // revisions. Never derive it from VideoEvent.createdAt (publication time),
@@ -3399,7 +3477,7 @@ class VideosRepository {
     if (!_hasAllowedTransportScheme(video)) return null;
 
     // Skip expired videos (NIP-40)
-    if (video.isExpired) return null;
+    if (_isExpiredAt(video, _now())) return null;
 
     final permitted = _applyContentPreferences(
       video,

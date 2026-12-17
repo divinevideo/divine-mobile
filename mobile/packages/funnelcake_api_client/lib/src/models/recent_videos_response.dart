@@ -8,6 +8,8 @@ class RecentVideosResponse {
     required this.serverItemCount,
     this.hasMore,
     this.nextCursor,
+    this.rawVideoKeys = const <String>{},
+    this.newestRawPublication,
   });
 
   /// Videos returned for this page, with malformed rows dropped.
@@ -29,4 +31,12 @@ class RecentVideosResponse {
 
   /// Opaque server cursor for the next publication-ordered page.
   final String? nextCursor;
+
+  /// Canonical event IDs and addressable keys observed in the raw server page,
+  /// including rows dropped from [videos] (for example rows missing a URL).
+  final Set<String> rawVideoKeys;
+
+  /// Newest publication timestamp (Unix seconds) observed across all raw rows
+  /// returned by the server, including rows dropped from [videos].
+  final int? newestRawPublication;
 }
