@@ -265,6 +265,34 @@ class RetryIdentityTest(unittest.TestCase):
         two = one | {"number": 11}
         self.assertNotEqual(operation_key(one), operation_key(two))
 
+    def test_retry_rejects_digest_matching_legacy_bundle_before_play_authorization(self):
+        import hashlib
+
+        missing = "base/lib/armeabi-v7a/libapp.so"
+        data = release_train_fakes.android_bundle_bytes(omit=missing)
+        record = {
+            "number": 10, "version": "1.0.31", "sha": "a" * 40,
+            "digest": hashlib.sha256(data).hexdigest(),
+            "build_id": "123", "artifact_name": "app.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
+        runtime.cm = lambda *args: {"data": {
+            "commit": {"hash": record["sha"]},
+            "artifacts": [{"name": record["artifact_name"], "url": "private"}],
+        }}
+        runtime.download = lambda url, path: path.write_bytes(data)
+        runtime.refresh_store_authorization = Mock()
+        runtime.play = Mock()
+        action = record | {"kind": "retry-android-upload", "platform": "android"}
+        state = {}
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, missing):
+            runtime.execute(action, state, {})
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+        self.assertNotIn("resolved_android_uploads", state)
+
     def test_deferred_digest_is_checked_before_upload(self):
         from release_train.runner import Runtime
 
@@ -425,15 +453,17 @@ class ReleaseNotesConsumerTest(unittest.TestCase):
         from release_train.runner import Runtime
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
+        aab_bytes = release_train_fakes.android_bundle_bytes()
+
         bundle = release_notes_bundle('android')
         record = {'number': 10, 'version': '1.0.31', 'sha': 'a' * 40,
-                  'digest': hashlib.sha256(b'original signed aab').hexdigest(),
+                  'digest': hashlib.sha256(aab_bytes).hexdigest(),
                   'build_id': '123', 'artifact_name': 'app.aab', 'release_notes': bundle}
         runtime = Runtime.__new__(Runtime)
         runtime.env = {}
         runtime.ledger = MemoryLedgerStore({'artifacts/android/10.json': record})
         runtime.cm = lambda *args: {'data': {'commit': {'hash': 'a' * 40}, 'artifacts': [{'name': 'app.aab', 'url': 'private'}]}}
-        runtime.download = lambda url, path: path.write_bytes(b'original signed aab')
+        runtime.download = lambda url, path: path.write_bytes(aab_bytes)
         uploaded = []
         class Play:
             def upload(self, path, number, digest, *, notes):
@@ -607,6 +637,8 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
         from release_train.runner import Runtime
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
+        aab_bytes = release_train_fakes.android_bundle_bytes()
+
         clock = {'now': 0}
         requests = []
 
@@ -618,7 +650,7 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
 
         bundle = release_notes_bundle('android')
         record = {'number': 10, 'version': '1.0.31', 'sha': 'a' * 40,
-                  'digest': hashlib.sha256(b'signed original bytes').hexdigest(),
+                  'digest': hashlib.sha256(aab_bytes).hexdigest(),
                   'build_id': '123', 'artifact_name': 'app.aab', 'release_notes': bundle}
         runtime = Runtime.__new__(Runtime)
         runtime.env = {'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON': 'protected-credentials'}
@@ -627,7 +659,7 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
         runtime.cm = lambda *args: {'data': {'commit': {'hash': 'a' * 40}, 'artifacts': [{'name': 'app.aab', 'url': 'private'}]}}
 
         def download(url, path):
-            path.write_bytes(b'signed original bytes')
+            path.write_bytes(aab_bytes)
             clock['now'] = 3600
 
         def fresh_token(credentials):
@@ -798,12 +830,14 @@ class BeforeStoreMutationFailureTest(unittest.TestCase):
         from release_train.runner import Runtime, operation_key
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
+        aab_bytes = release_train_fakes.android_bundle_bytes()
+
         for kind in ['play-production', 'retry-android-upload']:
             for prior_status in [None, 'deferred']:
                 with self.subTest(kind=kind, prior_status=prior_status):
                     bundle = release_notes_bundle('android')
                     record = {'number': 10, 'version': '1.0.31', 'sha': 'a' * 40,
-                              'digest': hashlib.sha256(b'original signed aab').hexdigest(),
+                              'digest': hashlib.sha256(aab_bytes).hexdigest(),
                               'build_id': '123', 'artifact_name': 'app.aab', 'release_notes': bundle}
                     action = {'kind': kind, 'platform': 'android', 'release_notes': bundle}
                     action.update(record if kind == 'retry-android-upload' else {'build': record})
@@ -820,7 +854,7 @@ class BeforeStoreMutationFailureTest(unittest.TestCase):
                     store_calls = []
                     runtime.play = Play('snapshot-token', request=lambda *args, store_calls=store_calls: store_calls.append(args))
                     runtime.cm = lambda *args: {'data': {'commit': {'hash': 'a' * 40}, 'artifacts': [{'name': 'app.aab', 'url': 'private'}]}}
-                    runtime.download = lambda url, path: path.write_bytes(b'original signed aab')
+                    runtime.download = lambda url, path: path.write_bytes(aab_bytes)
                     oauth_calls = []
 
                     def oauth_request(method, url, headers=None, body=None, *, oauth_calls=oauth_calls):
@@ -1249,7 +1283,7 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         from release_train.runner import Runtime
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
-        aab_bytes = b"original signed aab bytes"
+        aab_bytes = release_train_fakes.android_bundle_bytes()
         digest = hashlib.sha256(aab_bytes).hexdigest()
         bundle = release_notes_bundle("android")
         record = {

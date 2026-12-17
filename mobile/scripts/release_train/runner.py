@@ -57,6 +57,7 @@ from release_train.providers import (
     request_json,
     validate_artifact_url,
     verify_bundle,
+    verify_flutter_libraries,
 )
 from release_train.android_distribution import (
     CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, VERIFIED_UPLOAD_SUFFIX, abandoned,
@@ -2063,6 +2064,8 @@ class Runtime:
                 "Retained signed AAB has no downloadable artifact URL"
             )
         verify_bundle(path, record["digest"])
+        # Older retained artifacts predate the publisher's Flutter check.
+        verify_flutter_libraries(path)
 
     def claim(self, build, channel):
         self.ledger.create_json(

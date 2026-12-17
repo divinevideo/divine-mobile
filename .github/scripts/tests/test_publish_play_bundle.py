@@ -91,7 +91,10 @@ class PublishBundleTest(unittest.TestCase):
             arm32 = "base/lib/armeabi-v7a/libflutter.so"
             arm64 = "base/lib/arm64-v8a/libflutter.so"
             x86_64 = "base/lib/x86_64/libflutter.so"
+            header = bundle.read(arm64)
             cases = (
+                (arm64, header[:5] + b"\x02" + header[6:]),  # big-endian
+                (arm64, header[:16] + b"\x02\x00" + header[18:]),  # ET_EXEC
                 (arm64, b""),
                 (arm64, bundle.read(arm32)),
                 (arm32, bundle.read(arm64)),
@@ -104,6 +107,18 @@ class PublishBundleTest(unittest.TestCase):
                     self.publish()
                 self.assertFalse(self.ledger.creates)
                 self.assertFalse(self.play.calls)
+
+    def test_scheduled_build_rejects_incomplete_bundle_before_recording_downloads(self):
+        self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
+        apk_root = Path("build/app/outputs/apk/release")
+        apk_root.mkdir(parents=True)
+        for abi in ("armeabi-v7a", "arm64-v8a"):
+            (apk_root / f"app-{abi}-release.apk").write_bytes(b"standalone apk")
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "libflutter.so"):
+            self.publish()
+        self.assertFalse(self.ledger.creates)
+        self.assertFalse(self.play.calls)
 
     def test_corrupt_bundle_stops_before_retention(self):
         self.aab.write_bytes(b"invalid archive")

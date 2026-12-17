@@ -14,6 +14,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
+import zlib
 from pathlib import Path
 
 from release_train.coordinator import unresolved_review_is_acknowledged, version_ack_key
@@ -274,6 +276,33 @@ def play_token(credentials, request=request_json):
     if not result.get("access_token"):
         raise ProviderError("Play authentication returned no access token")
     return result["access_token"]
+
+
+def verify_flutter_libraries(path):
+    """Check the phone AAB before retention or a deferred Play upload."""
+    # ELF class and e_machine. A directory can exist solely for a native plugin.
+    targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
+    try:
+        with zipfile.ZipFile(path) as bundle:
+            for abi, (elf_class, machine) in targets.items():
+                for library in ("libflutter.so", "libapp.so"):
+                    name = f"base/lib/{abi}/{library}"
+                    try:
+                        with bundle.open(name) as stream:
+                            header = stream.read(64)
+                    except KeyError:
+                        raise BeforeStoreMutationError(f"Missing Android library: {name}") from None
+                    except (RuntimeError, EOFError, zlib.error):
+                        raise BeforeStoreMutationError(f"Unreadable Android library: {name}") from None
+                    if (
+                        len(header) < (52 if elf_class == 1 else 64)
+                        or header[:6] != b"\x7fELF" + bytes([elf_class, 1])
+                        or int.from_bytes(header[16:18], "little") != 3  # ET_DYN
+                        or int.from_bytes(header[18:20], "little") != machine
+                    ):
+                        raise BeforeStoreMutationError(f"Invalid Android library for {abi}: {name}")
+    except zipfile.BadZipFile:
+        raise BeforeStoreMutationError("Unreadable Android app bundle") from None
 
 
 def verify_bundle(path, digest):

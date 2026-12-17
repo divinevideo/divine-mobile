@@ -1,4 +1,5 @@
 import copy
+import io
 import sys
 import zipfile
 from pathlib import Path
@@ -20,6 +21,12 @@ def write_android_bundle(path, *, omit=None, replace=None):
                 name = f"base/lib/{abi}/{library}"
                 if name != omit:
                     bundle.writestr(name, (replace or {}).get(name, header + bytes(44)))
+
+
+def android_bundle_bytes(**kwargs):
+    stream = io.BytesIO()
+    write_android_bundle(stream, **kwargs)
+    return stream.getvalue()
 
 
 class MemoryLedgerStore:

@@ -43,7 +43,10 @@ request, while the `Guards` job skips a change that touches only
 Before retaining or uploading a signed AAB, `mobile/scripts/publish_play_bundle.py`
 checks that each supported ABI has both `libflutter.so` and `libapp.so` in
 `base/lib/<abi>/`. It checks the ELF headers for the expected architecture,
-word size, byte order and shared object type.
+word size, byte order and shared object type. This check precedes the scheduled
+build's artifact records, even when Play upload is deferred. On a retry, the
+release train verifies the original digest and repeats the library check before
+contacting Play, including for bundles retained before this guard was added.
 
 ## Play upload runbook
 
