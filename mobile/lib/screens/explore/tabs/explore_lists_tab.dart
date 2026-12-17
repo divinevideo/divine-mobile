@@ -435,18 +435,21 @@ class _GalleryScrollView extends StatefulWidget {
 }
 
 class _GalleryScrollViewState extends State<_GalleryScrollView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final position = _PagePosition.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverPersistentHeader(
+          // Flutter's snap controller keeps the duration from its first snap.
+          key: ValueKey(reduceMotion),
           floating: true,
           delegate: _FloatingGalleryHeader(
             vsync: this,
-            duration: MediaQuery.disableAnimationsOf(context)
+            duration: reduceMotion
                 ? Duration.zero
                 : CollapsingToggle.transitionDuration,
             child: _GalleryGround(

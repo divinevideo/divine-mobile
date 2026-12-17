@@ -1363,6 +1363,33 @@ void main() {
         },
       );
 
+      testWidgets('stops animating the header when reduced motion is enabled', (
+        tester,
+      ) async {
+        await pumpLongLists(tester);
+        final atTop = tester.getRect(kindSwitch);
+        await scrollBy(tester, 600);
+        await scrollBy(tester, -24);
+        expect(tester.getRect(kindSwitch), atTop);
+        await scrollBy(tester, 200);
+        expect(kindSwitch.hitTestable(), findsNothing);
+
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, 24),
+          touchSlopY: 0,
+        );
+        await tester.pump();
+
+        expect(tester.getRect(kindSwitch), atTop);
+      });
+
       testWidgets('keeps each kind where it was left', (tester) async {
         await pumpLongLists(tester);
         // The rows past the screen are not built until they come into view.
