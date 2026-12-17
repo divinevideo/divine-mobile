@@ -2222,18 +2222,20 @@ void main() {
       tester.element(find.byType(DivineListThumbnail).first),
     ).position;
 
-    void expectFirstListsShown(WidgetTester tester) {
+    void expectFirstListsShown(WidgetTester tester, {String? reason}) {
       final kindSwitch = find
           .byType(CollapsingToggle<ListsGalleryKind>)
           .hitTestable();
-      expect(kindSwitch, findsOneWidget);
+      expect(kindSwitch, findsOneWidget, reason: reason);
       expect(
         tester.getRect(kindSwitch).top,
         greaterThan(tester.getRect(find.byType(TabBar)).bottom),
+        reason: reason,
       );
       expect(
         tester.getRect(find.byType(DivineListThumbnail).first).top,
         greaterThan(tester.getRect(kindSwitch).bottom),
+        reason: reason,
       );
     }
 
@@ -2315,7 +2317,7 @@ void main() {
 
           await openLists(tester);
 
-          expectFirstListsShown(tester);
+          expectFirstListsShown(tester, reason: 'height $height');
         }
       },
     );
