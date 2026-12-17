@@ -35,6 +35,7 @@ import 'package:openvine/observability/screen_frame_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/profile_lists_kind_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/collapsing_toggle.dart';
@@ -1544,6 +1545,36 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
+
+    testWidgets("a kind of list chosen elsewhere leaves another profile's "
+        'header where it is', (tester) async {
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          videos: videos(30),
+          scrollController: scrollController,
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The header scrolled fully away, with the videos still at their top.
+      final headerGone = scrollController.position.maxScrollExtent;
+      await tester.drag(find.byType(NestedScrollView), Offset(0, -headerGone));
+      await tester.pumpAndSettle();
+      expect(scrollController.offset, headerGone);
+      expect(headerGone, greaterThan(0));
+
+      // The own profile's Lists tab, open in another branch, switches kind.
+      ProviderScope.containerOf(
+        tester.element(find.byType(ProfileGridView)),
+      ).read(profileListsKindProvider.notifier).state = {
+        'another-viewer': ListsGalleryKind.videos,
+      };
+      await tester.pumpAndSettle();
+
+      expect(scrollController.offset, headerGone);
+    });
 
     testWidgets("stops once a short tab's last row reaches the bottom", (
       tester,

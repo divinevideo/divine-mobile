@@ -388,6 +388,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// is short, or when its switch and first cards would be behind the pinned
   /// tab bar.
   void _showStartOfLists() {
+    // Every mounted profile hears the chosen kind, but only one showing its
+    // Lists tab may move its header for it.
+    if (_tabKinds[tabController.index] != ProfileTabKind.lists) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollMeasurements = _measureScrollInputs();
