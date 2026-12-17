@@ -441,6 +441,23 @@ void main() {
         expect(player.calls.last, 'play');
         await cubit.close();
       });
+
+      test('resumes on the first tap when something else paused the '
+          'player', () async {
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        await cubit.start();
+        cubit.exposureChanged(exposed: true);
+        expect(player.calls.last, 'play');
+
+        player.report(_playing(0).copyWith(status: PlaybackStatus.paused));
+        await pumpEventQueue();
+        player.calls.clear();
+        cubit.togglePlayback();
+
+        expect(player.calls, ['play']);
+        expect(cubit.state.pausedByViewer, isFalse);
+        await cubit.close();
+      });
     });
 
     group('episodesChanged', () {

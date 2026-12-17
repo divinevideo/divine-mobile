@@ -108,9 +108,19 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   }
 
   /// Pauses or resumes, as the viewer asked.
+  ///
+  /// The player decides which: one that is not running resumes, also when
+  /// something other than the viewer paused it.
   void togglePlayback() {
     if (!state.isReady) return;
-    emitIfOpen(state.copyWith(pausedByViewer: !state.pausedByViewer));
+    final running = player.state.isPlaying || player.state.isBuffering;
+    emitIfOpen(
+      state.copyWith(
+        pausedByViewer: running,
+        // Asked again: the player may have stopped without being asked to.
+        playing: () => null,
+      ),
+    );
     _syncPlayback();
   }
 
