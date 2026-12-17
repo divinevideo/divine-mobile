@@ -70,6 +70,7 @@ import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/startup/database_bootstrap_failure_app.dart';
 import 'package:openvine/startup/image_cache_budget.dart';
 import 'package:openvine/startup/startup_coordinator_factory.dart';
+import 'package:openvine/startup/startup_phases.dart';
 import 'package:openvine/startup/window_size_constants.dart';
 import 'package:openvine/utils/app_uptime.dart';
 import 'package:openvine/utils/cache_manager_flutter_error.dart';
@@ -187,6 +188,9 @@ Future<void> startOpenVineApp({
   // Ensure bindings are initialized first (required for everything)
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   await WindowsSecureStorage.initialize();
+  if (!kIsWeb) {
+    unawaited(sweepRetiredGreenlightFiles());
+  }
   // Fail the launch on a malformed C2PA signing endpoint rather than letting it
   // surface mid-capture as an opaque "Signature: internal error", which reads
   // as a server outage and sends users to debug their own connection.

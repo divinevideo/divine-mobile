@@ -2,6 +2,7 @@
 // ABOUTME: Public so both callers can reach them across libraries (#3337)
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
@@ -34,6 +35,7 @@ import 'package:openvine/utils/open_vine_image_cache.dart';
 import 'package:openvine/utils/pending_verification_restore_policy.dart';
 import 'package:openvine/utils/startup_timing.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -254,6 +256,23 @@ Future<void> sweepC2paDebris() async {
     getTemporaryDirectory(),
   ]);
   directories.forEach(C2paDebrisJanitor.deleteStaleDebris);
+}
+
+/// Removes private recordings and upload snapshots abandoned by older builds.
+Future<void> sweepRetiredGreenlightFiles() async {
+  try {
+    final temporary = await getTemporaryDirectory();
+    final legacy = Directory(p.join(temporary.path, 'divine-parent-consent'));
+    if (legacy.existsSync()) {
+      await legacy.delete(recursive: true);
+    }
+  } catch (_) {
+    Log.warning(
+      'Could not remove retired Greenlight temporary files',
+      name: 'AppBootstrap',
+      category: LogCategory.storage,
+    );
+  }
 }
 
 Future<void> initializeSeedDataPreload(
