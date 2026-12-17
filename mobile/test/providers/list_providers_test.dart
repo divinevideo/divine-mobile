@@ -827,7 +827,6 @@ void main() {
         () => videosRepository.watchVideosForList(
           any(),
           includeFeedShape: any(named: 'includeFeedShape'),
-          relayOnly: false,
           prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
         ),
       );
