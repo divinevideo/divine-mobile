@@ -31,7 +31,7 @@ class ProfileListsGrid extends ConsumerWidget {
     final viewer = ref.watch(authServiceProvider).currentPublicKeyHex;
     final selected = ref.watch(
       profileListsKindProvider.select(
-        (kinds) => kinds[viewer] ?? ListsGalleryKind.people,
+        (kinds) => kinds[viewer] ?? profileListsDefaultKind,
       ),
     );
     final kinds = ref.read(profileListsKindProvider.notifier);
@@ -39,7 +39,7 @@ class ProfileListsGrid extends ConsumerWidget {
       final currentKinds = kinds.state;
       // A new map notifies even for the same kind, and the profile moves its
       // header on every notification.
-      if (kind == (currentKinds[viewer] ?? ListsGalleryKind.people)) return;
+      if (kind == (currentKinds[viewer] ?? profileListsDefaultKind)) return;
       kinds.state = {...currentKinds, viewer: kind};
     }
 
