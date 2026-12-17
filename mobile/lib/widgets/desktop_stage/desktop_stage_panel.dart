@@ -1,5 +1,6 @@
 // ABOUTME: The panel beside the desktop stage: the current video's details
-// ABOUTME: under About and its comments under Comments
+// ABOUTME: under About, its comments under Comments and who made it under
+// ABOUTME: Creator
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +13,7 @@ import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/string_utils.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_creator.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_expanded_sheet.dart';
 
 /// The panel beside the desktop stage.
@@ -99,6 +101,12 @@ class _PanelTabs extends StatelessWidget {
             isSelected: selected == DesktopStageTab.comments,
             onTap: () => onSelected(DesktopStageTab.comments),
             trailing: item == null ? null : _CommentCountPill(item: item),
+          ),
+          _PanelTab(
+            identifier: 'desktop_stage_tab_creator',
+            label: l10n.metadataCreatorLabel,
+            isSelected: selected == DesktopStageTab.creator,
+            onTap: () => onSelected(DesktopStageTab.creator),
           ),
         ],
       ),
@@ -245,11 +253,12 @@ class _CommentCountPill extends StatelessWidget {
   }
 }
 
-/// The current video's About and Comments, one showing at a time.
+/// The current video's About, Comments and Creator, one showing at a time.
 ///
-/// Comments load when their tab is first opened, not for every video the
-/// viewer passes, and then stay while the video does: switching to About and
-/// back keeps the scroll position and what was being typed.
+/// Comments and the creator load when their tab is first opened, not for
+/// every video the viewer passes, and then stay while the video does:
+/// switching to About and back keeps the scroll position and what was being
+/// typed.
 class _PanelBody extends StatefulWidget {
   const _PanelBody({
     required this.item,
@@ -268,17 +277,20 @@ class _PanelBody extends StatefulWidget {
 
 class _PanelBodyState extends State<_PanelBody> {
   bool _commentsOpened = false;
+  bool _creatorOpened = false;
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
     final showsComments = widget.tab == DesktopStageTab.comments;
+    final showsCreator = widget.tab == DesktopStageTab.creator;
     if (showsComments) _commentsOpened = true;
+    if (showsCreator) _creatorOpened = true;
     return Stack(
       fit: StackFit.expand,
       children: [
         _PanelPage(
-          isShown: !showsComments,
+          isShown: widget.tab == DesktopStageTab.about,
           child: VideoMetadataPanel(
             video: item.video,
             interactionsBloc: item.interactions,
@@ -292,6 +304,11 @@ class _PanelBodyState extends State<_PanelBody> {
               item: item,
               commentsPanel: widget.commentsPanel,
             ),
+          ),
+        if (_creatorOpened)
+          _PanelPage(
+            isShown: showsCreator,
+            child: DesktopStageCreator(video: item.video),
           ),
       ],
     );

@@ -7307,5 +7307,20 @@
   "desktopRailLibrary": "Kütüphane",
   "desktopRailCreate": "Oluştur",
   "desktopToggleAutoAdvance": "Otomatik ilerleme",
-  "desktopToggleReactions": "Tepkiler"
+  "desktopToggleReactions": "Tepkiler",
+  "desktopAboutMadeWith": "Birlikte yapanlar",
+  "desktopProvenanceVerified": "Doğrulandı",
+  "desktopProvenanceRecordedInDivine": "Divine kamerasıyla çekildi ve cihazda imzalandı. Buradaki hiçbir şey yapay olarak üretilmedi.",
+  "desktopProvenanceHowWeVerify": "Nasıl doğruluyoruz",
+  "desktopMenuComment": "Yorum yap",
+  "desktopCopyLink": "Bağlantıyı kopyala",
+  "desktopShareTitle": "Loop'u paylaş",
+  "desktopShareSendTo": "Şuna gönder",
+  "desktopShareSaveToLibrary": "Kitaplığa kaydet",
+  "desktopShareEscToClose": "Kapatmak için Esc",
+  "desktopCreatorLatestLoops": "En yeni loop'lar",
+  "desktopCreatorOpenProfile": "Profili aç",
+  "desktopCreatorFollowedByOne": "{name} takip ediyor",
+  "desktopCreatorFollowedByTwo": "{first} ve {second} takip ediyor",
+  "desktopCreatorFollowedByMore": "{first}, {second} ve {count} kişi daha takip ediyor"
 }

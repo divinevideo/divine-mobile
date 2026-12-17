@@ -23,14 +23,15 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/proofmode_helpers.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/video_feed_item/actions/owner_video_actions_setup.dart';
-import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/actions/video_content_action_feedback.dart';
 import 'package:openvine/widgets/video_feed_item/actions/video_content_actions_scope.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_actions_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_badges_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_links_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_lists_section.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_provenance_card.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_remixes_section.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_sounds_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_stats_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_tags_section.dart';
@@ -122,8 +123,12 @@ class MetadataExpandedSheet extends StatelessWidget {
 }
 
 /// A video's metadata laid out in a panel beside the video, as on the desktop
-/// stage, instead of the sheet: the same sections, without the action row,
-/// since the actions stand beside the video there.
+/// stage, instead of the sheet.
+///
+/// The video's title, date and text lead, then its counts, tags, people and
+/// sound, and the provenance card stands at the foot of the panel. It has no
+/// action row and no creator section: the actions stand beside the video, and
+/// the creator has a tab of their own.
 ///
 /// [interactionsBloc] and [loopCounts] are the ones the video's feed item
 /// keeps, so the panel's counts and the feed's never disagree.
@@ -162,11 +167,8 @@ class _VideoMetadataPanelState extends State<VideoMetadataPanel> {
       dependencies: _dependencies,
       interactionsBloc: widget.interactionsBloc,
       loopCounts: widget.loopCounts,
-      child: _MetadataContent(
-        video: widget.video,
-        isOwnVideo: _dependencies.isOwnVideo,
-        isRemixOfViewersVideo: _dependencies.isRemixOfViewers,
-        showActions: false,
+      child: MetadataPanelScope(
+        child: _PanelContent(video: widget.video),
       ),
     );
   }
@@ -274,17 +276,12 @@ class _MetadataContent extends StatelessWidget {
     this.scrollController,
     this.isOwnVideo = false,
     this.isRemixOfViewersVideo = false,
-    this.showActions = true,
   });
 
   final VideoEvent video;
   final ScrollController? scrollController;
   final bool isOwnVideo;
   final bool isRemixOfViewersVideo;
-
-  /// Whether the action row shows. Off in the panel beside the video, whose
-  /// actions stand beside the video.
-  final bool showActions;
 
   @override
   Widget build(BuildContext context) {
@@ -300,12 +297,11 @@ class _MetadataContent extends StatelessWidget {
           variant: VideoReplyParentLinkVariant.metadata,
         ),
         MetadataStatsRow(video: video),
-        if (showActions)
-          MetadataActionsSection(
-            video: video,
-            isOwnVideo: isOwnVideo,
-            isRemixOfViewersVideo: isRemixOfViewersVideo,
-          ),
+        MetadataActionsSection(
+          video: video,
+          isOwnVideo: isOwnVideo,
+          isRemixOfViewersVideo: isRemixOfViewersVideo,
+        ),
         MetadataCreatorSection(pubkey: video.pubkey),
         MetadataCollaboratorsSection(video: video),
         MetadataInspiredBySection(video: video),
@@ -318,6 +314,156 @@ class _MetadataContent extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The sections of [VideoMetadataPanel], as the desktop design orders them.
+///
+/// Sections the design's sample video has no data for, such as who inspired
+/// it or which lists hold it, follow the sound, each only when the video has
+/// something to show there.
+class _PanelContent extends StatelessWidget {
+  const _PanelContent({required this.video});
+
+  final VideoEvent video;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasTags =
+        video.categories.isNotEmpty || video.displayableHashtags.isNotEmpty;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.only(top: 10),
+          sliver: SliverList.list(
+            children: [
+              _PanelOverview(video: video),
+              VideoReplyParentLink(
+                video: video,
+                variant: VideoReplyParentLinkVariant.metadata,
+              ),
+              MetadataStatsRow(video: video),
+              if (hasTags)
+                Padding(
+                  // The chips pad themselves by 4 px above and below, for a
+                  // tap target as tall as any other.
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: MetadataPanelScope.sideMargin,
+                    vertical: MetadataPanelScope.halfGap - 4,
+                  ),
+                  child: MetadataTagsSection(video: video),
+                ),
+              MetadataCollaboratorsSection(video: video),
+              MetadataSoundsSection(video: video),
+              MetadataInspiredBySection(video: video),
+              MetadataRemixesSection(video: video),
+              MetadataRepostedBySection(video: video),
+              MetadataListsSection(video: video),
+              MetadataLinksSection(video: video),
+            ],
+          ),
+        ),
+        // Takes what the sections leave, so the card stands at the foot of
+        // the panel, and follows them where they fill it.
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MetadataPanelScope.sideMargin,
+                MetadataPanelScope.halfGap,
+                MetadataPanelScope.sideMargin,
+                24,
+              ),
+              child: MetadataProvenanceCard(video: video),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The video's title, when it was posted and its text, at the top of the
+/// panel.
+///
+/// As in the sheet, the date shows only when the viewer asked for publish
+/// dates ([StatsVisibilityPreferences.showPublishedDate]). The Human-Made
+/// badge is left out: the provenance card says it.
+class _PanelOverview extends ConsumerWidget {
+  const _PanelOverview({required this.video});
+
+  final VideoEvent video;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statsVisibility = ref.watch(statsVisibilityPreferencesProvider);
+    return ListenableBuilder(
+      listenable: statsVisibility,
+      builder: (context, _) {
+        final colors = context.vineColors;
+        final title = video.captionTitle;
+        final description = video.chipCaptionDescription;
+        final postedDate = _postedDateOf(
+          context,
+          video,
+          isShown: statsVisibility.showPublishedDate,
+        );
+        final titleStyle = VineTheme.headlineSmallFont(color: colors.onSurface);
+        final titleLinkStyle = titleStyle.copyWith(
+          color: colors.link,
+          decoration: TextDecoration.underline,
+          decorationColor: colors.link,
+        );
+        final children = [
+          if (title != null && title.isNotEmpty)
+            LinkifiedText(
+              text: title,
+              style: titleStyle,
+              linkStyle: titleLinkStyle,
+              mentionStyle: titleLinkStyle,
+              mentionProfilePubkeys: video.mentionedPubkeys,
+            ),
+          if (postedDate != null)
+            Text(
+              context.l10n.metadataPostedDateSemantics(postedDate),
+              style: VineTheme.bodySmallFont(color: colors.onSurfaceMuted),
+            ),
+          if (video.isClassicVine || video.shouldShowNotDivineBadge)
+            MetadataBadgesRow(video: video),
+          if (description.isNotEmpty)
+            LinkifiedText(
+              text: description,
+              style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
+              mentionProfilePubkeys: video.mentionedPubkeys,
+            ),
+        ];
+        if (children.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: MetadataPanelScope.sectionPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: children,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The date [video] was posted, as its metadata writes it, or null when it is
+/// unknown or the viewer did not ask for publish dates ([isShown]).
+String? _postedDateOf(
+  BuildContext context,
+  VideoEvent video, {
+  required bool isShown,
+}) {
+  if (!isShown || video.hasUnknownOriginalDate) return null;
+  return TimeFormatter.formatLongDate(
+    int.tryParse(video.publishedAt ?? '') ?? video.createdAt,
+    locale: Localizations.localeOf(context).toString(),
+  );
 }
 
 /// First content section: posted date, title, badges, description, tags.
@@ -352,19 +498,14 @@ class _OverviewSection extends ConsumerWidget {
       listenable: statsVisibility,
       builder: (context, _) {
         final l10n = context.l10n;
-        // In the sheet a link closes it before it navigates; in the panel
-        // beside the video there is no sheet to close.
-        final inSheet = isInPopupRoute(context);
         final title = video.captionTitle;
         final description = video.chipCaptionDescription;
 
-        final formattedDate =
-            !statsVisibility.showPublishedDate || video.hasUnknownOriginalDate
-            ? null
-            : TimeFormatter.formatLongDate(
-                int.tryParse(video.publishedAt ?? '') ?? video.createdAt,
-                locale: Localizations.localeOf(context).toString(),
-              );
+        final formattedDate = _postedDateOf(
+          context,
+          video,
+          isShown: statsVisibility.showPublishedDate,
+        );
         final semanticDate = formattedDate == null
             ? null
             : l10n.metadataPostedDateSemantics(formattedDate);
@@ -400,7 +541,7 @@ class _OverviewSection extends ConsumerWidget {
                     decorationColor: context.vineColors.link,
                   ),
               mentionProfilePubkeys: video.mentionedPubkeys,
-              dismissModalBeforeNavigation: inSheet,
+              dismissModalBeforeNavigation: true,
             ),
           if (hasBadges) MetadataBadgesRow(video: video),
           if (hasDescription)
@@ -410,7 +551,7 @@ class _OverviewSection extends ConsumerWidget {
                 color: context.vineColors.onSurfaceVariant,
               ),
               mentionProfilePubkeys: video.mentionedPubkeys,
-              dismissModalBeforeNavigation: inSheet,
+              dismissModalBeforeNavigation: true,
             ),
         ];
 

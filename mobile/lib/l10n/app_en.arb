@@ -18046,5 +18046,89 @@
   "desktopToggleReactions": "Reactions",
   "@desktopToggleReactions": {
     "description": "Short label under the reactions toggle in the bar over the video on desktop. When on, each video shows its top comment over the video after its first loop. Use the same word as the 'Reactions on' / 'Reactions off' confirmations. One word where the language allows."
+  },
+  "desktopAboutMadeWith": "Made with",
+  "@desktopAboutMadeWith": {
+    "description": "Heading over the people who made a video together, in the panel beside the video on desktop."
+  },
+  "desktopProvenanceVerified": "Verified",
+  "@desktopProvenanceVerified": {
+    "description": "Pill beside \"Human-Made\" on the desktop provenance card: the video's proof was verified."
+  },
+  "desktopProvenanceRecordedInDivine": "Recorded in the Divine camera and signed on the device. Nothing here was generated.",
+  "@desktopProvenanceRecordedInDivine": {
+    "description": "Explains the proof of a video recorded on a phone with Divine's own camera, on the desktop provenance card."
+  },
+  "desktopProvenanceHowWeVerify": "How we verify",
+  "@desktopProvenanceHowWeVerify": {
+    "description": "Link on the desktop provenance card that opens an explanation of the checks listed above it."
+  },
+  "desktopMenuComment": "Comment",
+  "@desktopMenuComment": {
+    "description": "Item of the video's right-click menu and tooltip on desktop: opens the comments."
+  },
+  "desktopCopyLink": "Copy link",
+  "@desktopCopyLink": {
+    "description": "Copies the link to a video. In the video's right-click menu and the share dialog on desktop."
+  },
+  "desktopShareTitle": "Share loop",
+  "@desktopShareTitle": {
+    "description": "Title of the desktop dialog that shares a video. Divine calls a six-second video a loop."
+  },
+  "desktopShareSendTo": "Send to",
+  "@desktopShareSendTo": {
+    "description": "Heading over the people a video can be sent to, in the desktop share dialog."
+  },
+  "desktopShareSaveToLibrary": "Save to Library",
+  "@desktopShareSaveToLibrary": {
+    "description": "Tile of the desktop share dialog that saves the video as a clip in the viewer's library."
+  },
+  "desktopShareEscToClose": "Esc to close",
+  "@desktopShareEscToClose": {
+    "description": "Hint at the foot of the desktop share dialog, before a drawing of the Esc key. \"Esc\" is the key's name."
+  },
+  "desktopCreatorLatestLoops": "Latest loops",
+  "@desktopCreatorLatestLoops": {
+    "description": "Heading over the creator's latest videos, in the Creator tab beside the video on desktop."
+  },
+  "desktopCreatorOpenProfile": "Open profile",
+  "@desktopCreatorOpenProfile": {
+    "description": "Link in the Creator tab beside the video on desktop: opens the creator's full profile."
+  },
+  "desktopCreatorFollowedByOne": "Followed by {name}",
+  "@desktopCreatorFollowedByOne": {
+    "description": "Names the one person the viewer follows who follows this creator.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopCreatorFollowedByTwo": "Followed by {first} and {second}",
+  "@desktopCreatorFollowedByTwo": {
+    "description": "Names the two people the viewer follows who follow this creator.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopCreatorFollowedByMore": "Followed by {first}, {second} and {count} more",
+  "@desktopCreatorFollowedByMore": {
+    "description": "Names two of the people the viewer follows who follow this creator, and how many others do.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
   }
 }

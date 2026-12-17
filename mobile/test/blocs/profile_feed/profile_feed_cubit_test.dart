@@ -3300,6 +3300,38 @@ void main() {
     });
   });
 
+  group('ProfileFeedState.newestVideos', () {
+    VideoEvent posted(int createdAt) => VideoEvent(
+      id: '$createdAt',
+      pubkey: testPubkeyFromSeed(1),
+      createdAt: createdAt,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
+    );
+
+    test('puts a pinned old video back in its place by date', () {
+      final state = ProfileFeedState(
+        videos: [posted(100), posted(400), posted(300), posted(200)],
+        pinnedCoordinates: const ['34236:author:oldest'],
+      );
+
+      expect(
+        state.newestVideos(3).map((video) => video.createdAt),
+        equals([400, 300, 200]),
+      );
+      expect(state.videos.first.createdAt, equals(100));
+    });
+
+    test("keeps the feed's order when nothing is pinned", () {
+      final state = ProfileFeedState(videos: [posted(300), posted(400)]);
+
+      expect(
+        state.newestVideos(6).map((video) => video.createdAt),
+        equals([300, 400]),
+      );
+    });
+  });
+
   group('ProfileFeedState.isLoadingVideos', () {
     test('is true until the first load starts and while it runs', () {
       expect(const ProfileFeedState().isLoadingVideos, isTrue);

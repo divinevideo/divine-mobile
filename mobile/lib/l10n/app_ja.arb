@@ -7307,5 +7307,20 @@
   "desktopRailLibrary": "ライブラリ",
   "desktopRailCreate": "作成",
   "desktopToggleAutoAdvance": "自動送り",
-  "desktopToggleReactions": "リアクション"
+  "desktopToggleReactions": "リアクション",
+  "desktopAboutMadeWith": "一緒に作った人",
+  "desktopProvenanceVerified": "確認済み",
+  "desktopProvenanceRecordedInDivine": "Divineのカメラで撮影し、端末上で署名されています。生成されたものは何もありません。",
+  "desktopProvenanceHowWeVerify": "確認方法",
+  "desktopMenuComment": "コメント",
+  "desktopCopyLink": "リンクをコピー",
+  "desktopShareTitle": "ループをシェア",
+  "desktopShareSendTo": "送信先",
+  "desktopShareSaveToLibrary": "ライブラリに保存",
+  "desktopShareEscToClose": "Escで閉じる",
+  "desktopCreatorLatestLoops": "最新のループ",
+  "desktopCreatorOpenProfile": "プロフィールを開く",
+  "desktopCreatorFollowedByOne": "{name}さんがフォロー中",
+  "desktopCreatorFollowedByTwo": "{first}さんと{second}さんがフォロー中",
+  "desktopCreatorFollowedByMore": "{first}さん、{second}さん、他{count}人がフォロー中"
 }

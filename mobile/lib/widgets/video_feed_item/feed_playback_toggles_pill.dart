@@ -13,8 +13,11 @@ import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
+import 'package:openvine/ui/desktop/desktop_tooltip.dart';
+import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_shortcuts.dart';
 import 'package:openvine/widgets/media_chrome_backdrop.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -235,6 +238,7 @@ class _AudioToggle extends StatelessWidget {
     return _PopoverToggle(
       isOn: isMuted,
       label: label,
+      shortcut: FeedShortcutKeys.toggleMute,
       semanticLabel: isMuted
           ? context.l10n.videoPlayerUnmute
           : context.l10n.videoPlayerMute,
@@ -351,23 +355,13 @@ class _ReactionsToggle extends StatelessWidget {
         return _PopoverToggle(
           isOn: enabled,
           label: label,
+          shortcut: DesktopStageShortcuts.toggleReactions,
           semanticLabel: enabled
               ? context.l10n.videoSettingsReactionsDisable
               : context.l10n.videoSettingsReactionsEnable,
           onTap: () {
             onInteraction?.call();
-            runDetached(
-              cubit.toggle(),
-              'persist feed reactions preference',
-              logName: 'FeedPlaybackTogglesPill',
-              category: LogCategory.ui,
-            );
-            _showToggleFeedback(
-              context,
-              enabled
-                  ? context.l10n.videoSettingsReactionsOff
-                  : context.l10n.videoSettingsReactionsOn,
-            );
+            toggleFeedReactions(context, cubit);
           },
           child: DivineIcon(
             icon: enabled
@@ -385,6 +379,24 @@ class _ReactionsToggle extends StatelessWidget {
   }
 }
 
+/// Turns Reactions mode on or off through [cubit] and confirms the new state
+/// in a snackbar.
+void toggleFeedReactions(BuildContext context, FeedReactionsCubit cubit) {
+  final wasOn = cubit.state;
+  runDetached(
+    cubit.toggle(),
+    'persist feed reactions preference',
+    logName: 'FeedPlaybackTogglesPill',
+    category: LogCategory.ui,
+  );
+  _showToggleFeedback(
+    context,
+    wasOn
+        ? context.l10n.videoSettingsReactionsOff
+        : context.l10n.videoSettingsReactionsOn,
+  );
+}
+
 /// 48 px touch target wrapping a 12 px-padded scrim button (40 px
 /// visible at 20 px radius). Background flips between scrim-15 (off)
 /// and scrim-50 (on).
@@ -395,6 +407,7 @@ class _PopoverToggle extends StatelessWidget {
     required this.child,
     required this.semanticLabel,
     this.label,
+    this.shortcut,
   });
 
   final bool isOn;
@@ -406,11 +419,15 @@ class _PopoverToggle extends StatelessWidget {
   /// icon over this label, both brighter while the toggle is on.
   final String? label;
 
+  /// The key that does the same on the desktop stage, which the toggle's
+  /// tooltip there shows.
+  final SingleActivator? shortcut;
+
   @override
   Widget build(BuildContext context) {
     final label = this.label;
     if (label != null) {
-      return Semantics(
+      final toggle = Semantics(
         button: true,
         toggled: isOn,
         label: semanticLabel,
@@ -445,6 +462,15 @@ class _PopoverToggle extends StatelessWidget {
           ),
         ),
       );
+      final shortcut = this.shortcut;
+      return shortcut == null
+          ? toggle
+          : DesktopTooltip(
+              label: label,
+              shortcut: shortcut,
+              side: DesktopTooltipSide.below,
+              child: toggle,
+            );
     }
     final bg = isOn ? VineTheme.scrim50 : VineTheme.scrim15;
     return Semantics(

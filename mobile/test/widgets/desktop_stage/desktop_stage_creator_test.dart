@@ -1,0 +1,303 @@
+// ABOUTME: Tests the Creator tab beside the desktop stage: who the creator is,
+// ABOUTME: following and messaging them, who follows them, and their loops
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/my_following/my_following_bloc.dart';
+import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
+import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/preferences_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/services/stats_visibility_preferences.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_creator.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
+
+class _MockMyFollowingBloc extends MockBloc<MyFollowingEvent, MyFollowingState>
+    implements MyFollowingBloc {}
+
+class _MockOthersFollowersBloc
+    extends MockBloc<OthersFollowersEvent, OthersFollowersState>
+    implements OthersFollowersBloc {}
+
+class _MockProfileFeedCubit extends MockCubit<ProfileFeedState>
+    implements ProfileFeedCubit {}
+
+class _MockStatsVisibility extends Mock implements StatsVisibilityPreferences {}
+
+void main() {
+  final l10n = lookupAppLocalizations(const Locale('en'));
+  final viewer = testPubkeyFromSeed(1);
+  final creator = testPubkeyFromSeed(2);
+  final names = {
+    creator: 'valentinaaa',
+    testPubkeyFromSeed(3): 'sofi_k',
+    testPubkeyFromSeed(4): 'dan.spurgin',
+    testPubkeyFromSeed(5): 'Ana',
+  };
+  final friends = [for (var i = 3; i <= 5; i++) testPubkeyFromSeed(i)];
+
+  VideoEvent video(int index) => VideoEvent(
+    id: '$index' * 64,
+    pubkey: creator,
+    createdAt: 1757385263 - index,
+    content: '',
+    title: 'Loop $index',
+    timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
+    originalLoops: 1200,
+  );
+
+  group(DesktopStageCreatorView, () {
+    late _MockMyFollowingBloc following;
+    late _MockOthersFollowersBloc followers;
+    late _MockProfileFeedCubit feed;
+    late _MockStatsVisibility stats;
+
+    setUpAll(() {
+      registerFallbackValue(const MyFollowingListLoadRequested());
+      registerFallbackValue(const OthersFollowersIncrementRequested(''));
+    });
+
+    setUp(() {
+      following = _MockMyFollowingBloc();
+      followers = _MockOthersFollowersBloc();
+      feed = _MockProfileFeedCubit();
+      stats = _MockStatsVisibility();
+      when(() => following.state).thenReturn(const MyFollowingState());
+      when(() => followers.state).thenReturn(const OthersFollowersState());
+      when(() => feed.state).thenReturn(const ProfileFeedState());
+      when(() => stats.showVideoLoops).thenReturn(false);
+      when(() => stats.showTotalLoops).thenReturn(true);
+    });
+
+    Future<void> pumpTab(
+      WidgetTester tester, {
+      String? pubkey,
+      bool canTarget = true,
+      bool isDmRestricted = false,
+      Nip05VerificationStatus verification = Nip05VerificationStatus.verified,
+    }) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            userProfileReactiveProvider.overrideWith(
+              (ref, pubkey) => Stream.value(
+                UserProfile(
+                  pubkey: pubkey,
+                  displayName: names[pubkey],
+                  about: pubkey == creator ? 'New loop every Sunday.' : null,
+                  nip05: pubkey == creator ? 'valentina@example.com' : null,
+                  rawData: const {},
+                  createdAt: DateTime(2026),
+                  eventId: 'e' * 64,
+                ),
+              ),
+            ),
+            userProfileStatsReactiveProvider.overrideWith(
+              (ref, pubkey) => Stream.value(
+                ProfileStats(
+                  pubkey: pubkey,
+                  videoCount: 312,
+                  followers: 23200,
+                  following: 410,
+                  lastUpdated: DateTime(2026),
+                ),
+              ),
+            ),
+            nip05ClaimVerificationProvider.overrideWith(
+              (ref, claim) async => verification,
+            ),
+            canTargetUserProvider.overrideWith((ref, pubkey) => canTarget),
+            isDmRestrictedProvider.overrideWithValue(isDmRestricted),
+            statsVisibilityPreferencesProvider.overrideWithValue(stats),
+          ],
+          nostrSession: NostrSessionReadiness.identityKnown(pubkey: viewer),
+          home: Scaffold(
+            body: MultiBlocProvider(
+              providers: [
+                BlocProvider<MyFollowingBloc>.value(value: following),
+                BlocProvider<OthersFollowersBloc>.value(value: followers),
+                BlocProvider<ProfileFeedCubit>.value(value: feed),
+              ],
+              child: DesktopStageCreatorView(
+                pubkey: pubkey ?? creator,
+                viewerPubkey: viewer,
+                videoId: '1' * 64,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    group('renders', () {
+      testWidgets('who the creator is, with their counts', (tester) async {
+        await pumpTab(tester);
+
+        expect(find.text('valentinaaa'), findsOneWidget);
+        expect(find.text('valentina@example.com'), findsOneWidget);
+        expect(find.text('New loop every Sunday.'), findsOneWidget);
+        expect(find.text('312'), findsOneWidget);
+        expect(find.text('23.2K'), findsOneWidget);
+        expect(find.text('410'), findsOneWidget);
+      });
+
+      testWidgets('no identifier that belongs to someone else', (
+        tester,
+      ) async {
+        await pumpTab(tester, verification: Nip05VerificationStatus.failed);
+
+        expect(find.text('valentinaaa'), findsOneWidget);
+        expect(find.text('valentina@example.com'), findsNothing);
+      });
+
+      testWidgets('who follows them among the people the viewer follows', (
+        tester,
+      ) async {
+        when(
+          () => following.state,
+        ).thenReturn(MyFollowingState(followingPubkeys: friends));
+        when(() => followers.state).thenReturn(
+          OthersFollowersState(followersPubkeys: [viewer, ...friends]),
+        );
+
+        await pumpTab(tester);
+
+        expect(
+          find.text(
+            l10n.desktopCreatorFollowedByMore('sofi_k', 'dan.spurgin', '1'),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('two names without a count when there are only two', (
+        tester,
+      ) async {
+        when(
+          () => following.state,
+        ).thenReturn(MyFollowingState(followingPubkeys: friends));
+        when(() => followers.state).thenReturn(
+          OthersFollowersState(followersPubkeys: friends.take(2).toList()),
+        );
+
+        await pumpTab(tester);
+
+        expect(
+          find.text(l10n.desktopCreatorFollowedByTwo('sofi_k', 'dan.spurgin')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('their six newest loops, without loop counts unless the '
+          'viewer asked for them', (tester) async {
+        when(() => feed.state).thenReturn(
+          ProfileFeedState(videos: [for (var i = 1; i <= 8; i++) video(i)]),
+        );
+
+        await pumpTab(tester);
+
+        expect(find.text(l10n.desktopCreatorLatestLoops), findsOneWidget);
+        expect(find.bySemanticsLabel('Loop 6'), findsOneWidget);
+        expect(find.bySemanticsLabel('Loop 7'), findsNothing);
+        expect(find.text('1.2K'), findsNothing);
+      });
+
+      testWidgets('loop counts on the posters when the viewer shows them', (
+        tester,
+      ) async {
+        when(() => stats.showVideoLoops).thenReturn(true);
+        when(
+          () => feed.state,
+        ).thenReturn(ProfileFeedState(videos: [video(1), video(2)]));
+
+        await pumpTab(tester);
+
+        expect(find.text('1.2K'), findsNWidgets(2));
+      });
+
+      testWidgets('no actions on the viewer themselves', (tester) async {
+        await pumpTab(tester, pubkey: viewer);
+
+        expect(find.byType(DivineButton), findsNothing);
+        expect(find.byType(DivineIconButton), findsNothing);
+        expect(find.text(l10n.desktopCreatorOpenProfile), findsOneWidget);
+      });
+
+      testWidgets('neither Follow nor Message for someone who does not accept '
+          'them', (tester) async {
+        await pumpTab(tester, canTarget: false);
+
+        expect(find.text(l10n.profileFollowLabel), findsNothing);
+        expect(find.text(l10n.profileMessageLabel), findsNothing);
+      });
+
+      testWidgets('no Message where the viewer may not write to them', (
+        tester,
+      ) async {
+        await pumpTab(tester, isDmRestricted: true);
+
+        expect(find.text(l10n.profileFollowLabel), findsOneWidget);
+        expect(find.text(l10n.profileMessageLabel), findsNothing);
+      });
+    });
+
+    group('interactions', () {
+      testWidgets('Follow follows and counts the viewer at once', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+
+        await tester.tap(find.text(l10n.profileFollowLabel));
+        await tester.pump();
+
+        expect(
+          verify(() => following.add(captureAny())).captured.single,
+          isA<MyFollowingFollowRequested>()
+              .having((event) => event.pubkey, 'pubkey', creator)
+              .having((event) => event.targetVideoId, 'video', '1' * 64),
+        );
+        expect(
+          verify(() => followers.add(captureAny())).captured.single,
+          isA<OthersFollowersIncrementRequested>().having(
+            (event) => event.followerPubkey,
+            'followerPubkey',
+            viewer,
+          ),
+        );
+      });
+
+      testWidgets('asks before it unfollows', (tester) async {
+        when(
+          () => following.state,
+        ).thenReturn(MyFollowingState(followingPubkeys: [creator]));
+        await pumpTab(tester);
+
+        // The count's label and the button say the same word.
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.profileFollowingLabel),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('valentinaaa?'), findsOneWidget);
+        verifyNever(() => following.add(any()));
+      });
+    });
+  });
+}

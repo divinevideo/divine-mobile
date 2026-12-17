@@ -15,6 +15,7 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_categories_section.dart'
     show CategoryChip;
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 
 /// Tags section showing category chips and hashtag chips.
 ///
@@ -98,7 +99,7 @@ class _HashtagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: metadataChipPaddingOf(context),
       decoration: BoxDecoration(
         color: context.vineColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),

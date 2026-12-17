@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the desktop stage: the feed beside its panel, the
-// ABOUTME: previous and next buttons, and the panel's About and Comments tabs
+// ABOUTME: previous and next buttons, and the panel's tabs
 
 import 'dart:async';
 
@@ -87,21 +87,23 @@ void main() {
         );
       });
 
-      testWidgets('the About and Comments tabs, About first and selected', (
+      testWidgets('the About, Comments and Creator tabs, About selected', (
         tester,
       ) async {
         await pumpStage(tester);
 
-        expect(find.text(l10n.videoActionAboutLabel), findsOneWidget);
-        expect(find.text(l10n.metadataCommentsLabel), findsOneWidget);
+        double leftOf(String label) => tester.getTopLeft(find.text(label)).dx;
         expect(
-          tester.getTopLeft(find.text(l10n.videoActionAboutLabel)).dx,
-          lessThan(
-            tester.getTopLeft(find.text(l10n.metadataCommentsLabel)).dx,
-          ),
+          leftOf(l10n.videoActionAboutLabel),
+          lessThan(leftOf(l10n.metadataCommentsLabel)),
+        );
+        expect(
+          leftOf(l10n.metadataCommentsLabel),
+          lessThan(leftOf(l10n.metadataCreatorLabel)),
         );
         expect(isSelected(tester, 'desktop_stage_tab_about'), isTrue);
         expect(isSelected(tester, 'desktop_stage_tab_comments'), isFalse);
+        expect(isSelected(tester, 'desktop_stage_tab_creator'), isFalse);
       });
 
       testWidgets('no previous and next buttons while the feed has no '
@@ -223,6 +225,11 @@ void main() {
         await tester.pump();
         expect(isSelected(tester, 'desktop_stage_tab_comments'), isTrue);
         expect(isSelected(tester, 'desktop_stage_tab_about'), isFalse);
+
+        await tester.tap(find.text(l10n.metadataCreatorLabel));
+        await tester.pump();
+        expect(isSelected(tester, 'desktop_stage_tab_creator'), isTrue);
+        expect(isSelected(tester, 'desktop_stage_tab_comments'), isFalse);
 
         await tester.tap(find.text(l10n.videoActionAboutLabel));
         await tester.pump();

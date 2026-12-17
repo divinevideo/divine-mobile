@@ -7307,5 +7307,20 @@
   "desktopRailLibrary": "المكتبة",
   "desktopRailCreate": "إنشاء",
   "desktopToggleAutoAdvance": "التشغيل التلقائي",
-  "desktopToggleReactions": "التفاعلات"
+  "desktopToggleReactions": "التفاعلات",
+  "desktopAboutMadeWith": "صُنع مع",
+  "desktopProvenanceVerified": "تم التحقق",
+  "desktopProvenanceRecordedInDivine": "صُوّر بكاميرا Divine ووُقّع على الجهاز نفسه. لا شيء هنا مولَّد.",
+  "desktopProvenanceHowWeVerify": "كيف نتحقق",
+  "desktopMenuComment": "تعليق",
+  "desktopCopyLink": "نسخ الرابط",
+  "desktopShareTitle": "مشاركة اللوب",
+  "desktopShareSendTo": "الإرسال إلى",
+  "desktopShareSaveToLibrary": "الحفظ في المكتبة",
+  "desktopShareEscToClose": "Esc للإغلاق",
+  "desktopCreatorLatestLoops": "أحدث اللوبات",
+  "desktopCreatorOpenProfile": "فتح الملف الشخصي",
+  "desktopCreatorFollowedByOne": "يتابعه {name}",
+  "desktopCreatorFollowedByTwo": "يتابعه {first} و{second}",
+  "desktopCreatorFollowedByMore": "يتابعه {first} و{second} و+{count}"
 }

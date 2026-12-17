@@ -153,6 +153,14 @@ class ProfileFeedState extends Equatable {
     return coordinate != null && pinnedCoordinates.contains(coordinate);
   }
 
+  /// The author's [count] newest videos among those loaded: [videos] without
+  /// its pinned-first order, which can open with an old video.
+  List<VideoEvent> newestVideos(int count) => pinnedCoordinates.isEmpty
+      ? videos.take(count).toList()
+      : ([...videos]..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
+            .take(count)
+            .toList();
+
   static const Object _unset = Object();
 
   ProfileFeedState copyWith({

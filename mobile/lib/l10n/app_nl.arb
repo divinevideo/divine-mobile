@@ -7307,5 +7307,20 @@
   "desktopRailLibrary": "Bibliotheek",
   "desktopRailCreate": "Maken",
   "desktopToggleAutoAdvance": "Automatisch doorgaan",
-  "desktopToggleReactions": "Reacties"
+  "desktopToggleReactions": "Reacties",
+  "desktopAboutMadeWith": "Gemaakt met",
+  "desktopProvenanceVerified": "Geverifieerd",
+  "desktopProvenanceRecordedInDivine": "Opgenomen met de Divine-camera en ondertekend op het apparaat. Hier is niets gegenereerd.",
+  "desktopProvenanceHowWeVerify": "Hoe we verifiëren",
+  "desktopMenuComment": "Reageren",
+  "desktopCopyLink": "Link kopiëren",
+  "desktopShareTitle": "Loop delen",
+  "desktopShareSendTo": "Sturen naar",
+  "desktopShareSaveToLibrary": "Opslaan in bibliotheek",
+  "desktopShareEscToClose": "Esc om te sluiten",
+  "desktopCreatorLatestLoops": "Nieuwste loops",
+  "desktopCreatorOpenProfile": "Profiel openen",
+  "desktopCreatorFollowedByOne": "Gevolgd door {name}",
+  "desktopCreatorFollowedByTwo": "Gevolgd door {first} en {second}",
+  "desktopCreatorFollowedByMore": "Gevolgd door {first}, {second} en nog {count}"
 }

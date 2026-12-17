@@ -7307,5 +7307,20 @@
   "desktopRailLibrary": "Biblioteca",
   "desktopRailCreate": "Criar",
   "desktopToggleAutoAdvance": "Avanço automático",
-  "desktopToggleReactions": "Reações"
+  "desktopToggleReactions": "Reações",
+  "desktopAboutMadeWith": "Feito com",
+  "desktopProvenanceVerified": "Verificado",
+  "desktopProvenanceRecordedInDivine": "Gravado com a câmera do Divine e assinado no aparelho. Nada aqui foi gerado.",
+  "desktopProvenanceHowWeVerify": "Como verificamos",
+  "desktopMenuComment": "Comentar",
+  "desktopCopyLink": "Copiar link",
+  "desktopShareTitle": "Compartilhar loop",
+  "desktopShareSendTo": "Enviar para",
+  "desktopShareSaveToLibrary": "Salvar na Biblioteca",
+  "desktopShareEscToClose": "Esc para fechar",
+  "desktopCreatorLatestLoops": "Loops mais recentes",
+  "desktopCreatorOpenProfile": "Abrir perfil",
+  "desktopCreatorFollowedByOne": "Seguido por {name}",
+  "desktopCreatorFollowedByTwo": "Seguido por {first} e {second}",
+  "desktopCreatorFollowedByMore": "Seguido por {first}, {second} e mais {count}"
 }

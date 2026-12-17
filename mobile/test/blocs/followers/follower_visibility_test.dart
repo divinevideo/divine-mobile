@@ -104,4 +104,44 @@ void main() {
       );
     });
   });
+
+  group('followersYouFollow', () {
+    final viewer = testPubkeyFromSeed(1);
+    final ana = testPubkeyFromSeed(2);
+    final theo = testPubkeyFromSeed(3);
+    final stranger = testPubkeyFromSeed(4);
+
+    test("keeps the people in both lists, in the viewer's order", () {
+      expect(
+        followersYouFollow(
+          followers: [stranger, ana, theo],
+          followingPubkeys: [theo, ana],
+          currentUserPubkey: viewer,
+        ),
+        equals([theo, ana]),
+      );
+    });
+
+    test('never names the viewer', () {
+      expect(
+        followersYouFollow(
+          followers: [viewer, ana],
+          followingPubkeys: [viewer, ana],
+          currentUserPubkey: viewer,
+        ),
+        equals([ana]),
+      );
+    });
+
+    test('is empty when nobody they follow follows the creator', () {
+      expect(
+        followersYouFollow(
+          followers: [stranger],
+          followingPubkeys: [ana],
+          currentUserPubkey: null,
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

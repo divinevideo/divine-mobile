@@ -60,6 +60,7 @@ import 'package:openvine/widgets/video_feed_item/double_tap_like_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_progress_bar.dart';
 import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
 import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
@@ -881,6 +882,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                       style: stageStyle,
                       aspectRatio: aspectRatio,
                       showScrim: true,
+                      progressBar: controller == null
+                          ? null
+                          : FeedStageProgressBar(controller: controller),
                       child: child,
                     )
                   else

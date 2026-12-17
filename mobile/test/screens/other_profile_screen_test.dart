@@ -1204,7 +1204,7 @@ void main() {
           .toList();
       expect(logs, hasLength(1));
       final log = logs.single;
-      expect(log.name, equals('OtherProfileView'));
+      expect(log.name, equals('ProfileMoreActions'));
       expect(log.level, equals(LogLevel.error));
       expect(log.message, contains('push-failed'));
     });

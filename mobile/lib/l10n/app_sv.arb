@@ -7307,5 +7307,20 @@
   "desktopRailLibrary": "Bibliotek",
   "desktopRailCreate": "Skapa",
   "desktopToggleAutoAdvance": "Automatisk fortsättning",
-  "desktopToggleReactions": "Reaktioner"
+  "desktopToggleReactions": "Reaktioner",
+  "desktopAboutMadeWith": "Gjord med",
+  "desktopProvenanceVerified": "Verifierad",
+  "desktopProvenanceRecordedInDivine": "Inspelad med Divines kamera och signerad på enheten. Inget här är genererat.",
+  "desktopProvenanceHowWeVerify": "Så verifierar vi",
+  "desktopMenuComment": "Kommentera",
+  "desktopCopyLink": "Kopiera länk",
+  "desktopShareTitle": "Dela loopen",
+  "desktopShareSendTo": "Skicka till",
+  "desktopShareSaveToLibrary": "Spara i biblioteket",
+  "desktopShareEscToClose": "Esc för att stänga",
+  "desktopCreatorLatestLoops": "Senaste looparna",
+  "desktopCreatorOpenProfile": "Öppna profilen",
+  "desktopCreatorFollowedByOne": "Följs av {name}",
+  "desktopCreatorFollowedByTwo": "Följs av {first} och {second}",
+  "desktopCreatorFollowedByMore": "Följs av {first}, {second} och {count} till"
 }

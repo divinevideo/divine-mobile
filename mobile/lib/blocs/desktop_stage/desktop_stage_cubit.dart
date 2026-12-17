@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
+import 'package:openvine/blocs/video_save/video_save_cubit.dart';
 
 /// The tabs of the panel beside the desktop stage.
 enum DesktopStageTab {
@@ -15,6 +16,9 @@ enum DesktopStageTab {
 
   /// The video's comments.
   comments,
+
+  /// Who made the video: their bio, counts and latest loops.
+  creator,
 }
 
 /// The video on the stage, with the blocs its feed item already keeps for
@@ -28,6 +32,7 @@ class DesktopStageItem {
     required this.video,
     required this.interactions,
     this.loopCounts,
+    this.saves,
   });
 
   final VideoEvent video;
@@ -37,6 +42,10 @@ class DesktopStageItem {
 
   /// The loops of [video], owned by its feed item; null where it counts none.
   final VideoLoopsCubit? loopCounts;
+
+  /// Whether [video] is in the viewer's saved videos, and the way to change
+  /// it. Closed when its feed item leaves the stage.
+  final VideoSaveCubit? saves;
 }
 
 class DesktopStageState extends Equatable {

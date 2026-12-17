@@ -8,8 +8,12 @@ import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
+import 'package:openvine/ui/desktop/desktop_menu.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Feed mode picker overlay that displays the current feed mode
 /// and allows users to switch between modes via a bottom sheet.
@@ -82,8 +86,10 @@ class FeedModeSwitch extends StatelessWidget {
 /// end.
 ///
 /// The picker of [FeedModeSwitch] over the feed, and of the bar over the
-/// desktop stage, which lays its own controls out beside it.
-class FeedModePicker extends StatelessWidget {
+/// desktop stage, which lays its own controls out beside it. In the desktop
+/// layout the sources open in a menu under the label instead of a sheet, and
+/// the video keeps playing.
+class FeedModePicker extends StatefulWidget {
   const FeedModePicker({this.onInteraction, this.trailing, super.key});
 
   /// Reports activation of the picker.
@@ -93,7 +99,15 @@ class FeedModePicker extends StatelessWidget {
   final Widget? trailing;
 
   @override
+  State<FeedModePicker> createState() => _FeedModePickerState();
+}
+
+class _FeedModePickerState extends State<FeedModePicker> {
+  final _menu = MenuController();
+
+  @override
   Widget build(BuildContext context) {
+    final opensMenu = DesktopLayoutScope.isActiveOf(context);
     return BlocBuilder<VideoFeedBloc, VideoFeedBlocState>(
       buildWhen: (prev, curr) =>
           prev.source != curr.source ||
@@ -101,18 +115,66 @@ class FeedModePicker extends StatelessWidget {
           prev.followedHashtags != curr.followedHashtags ||
           prev.followedPeopleLists != curr.followedPeopleLists,
       builder: (context, state) => _FeedModeContent(
-        onTap: () => _showFeedModeBottomSheet(context, state),
+        onTap: () {
+          if (!opensMenu) {
+            runDetached(
+              _showFeedModeBottomSheet(context, state),
+              'pick a feed',
+              logName: 'FeedModePicker',
+              category: LogCategory.ui,
+            );
+          } else if (_menu.isOpen) {
+            _menu.close();
+          } else {
+            widget.onInteraction?.call();
+            _menu.open();
+          }
+        },
         label: _labelForSource(state, context.l10n),
-        trailing: trailing,
+        trailing: widget.trailing,
+        wrapLabel: opensMenu
+            ? (label) => DesktopMenuAnchor(
+                controller: _menu,
+                entriesBuilder: (_) => _menuEntries(context, state),
+                child: label,
+              )
+            : null,
       ),
     );
+  }
+
+  List<DesktopMenuEntry> _menuEntries(
+    BuildContext context,
+    VideoFeedBlocState state,
+  ) {
+    final l10n = context.l10n;
+    return [
+      for (final source in _selectableSources(state))
+        DesktopMenuItem(
+          label: _labelFor(source, state, l10n),
+          isSelected: source.persistenceValue == state.source.persistenceValue,
+          onSelected: () => context.read<VideoFeedBloc>().add(
+            VideoFeedSourceChanged(source),
+          ),
+        ),
+      const DesktopMenuDivider(),
+      DesktopMenuItem(
+        label: l10n.manageHashtags,
+        onSelected: () => runDetached(
+          const FollowedHashtagsRouteData().push<void>(context),
+          'open followed hashtags',
+          logName: 'FeedModePicker',
+          category: LogCategory.ui,
+        ),
+      ),
+    ];
   }
 
   Future<void> _showFeedModeBottomSheet(
     BuildContext context,
     VideoFeedBlocState state,
   ) async {
-    onInteraction?.call();
+    widget.onInteraction?.call();
     final l10n = context.l10n;
     final sources = _selectableSources(state);
     final selected = await context.showVideoPausingSelectionMenu(
@@ -216,14 +278,54 @@ String _labelForMode(FeedMode mode, AppLocalizations l10n) => switch (mode) {
 /// [trailing], when provided, is rendered as the right-aligned sibling of
 /// the label, sharing the same vertical center via the parent [Row].
 class _FeedModeContent extends StatelessWidget {
-  const _FeedModeContent({required this.label, this.onTap, this.trailing});
+  const _FeedModeContent({
+    required this.label,
+    this.onTap,
+    this.trailing,
+    this.wrapLabel,
+  });
 
   final VoidCallback? onTap;
   final String label;
   final Widget? trailing;
 
+  /// Wraps the label and its caret alone, to anchor a menu to them.
+  final Widget Function(Widget label)? wrapLabel;
+
   @override
   Widget build(BuildContext context) {
+    final picker = Semantics(
+      label: context.l10n.feedModeSemanticLabel(label),
+      button: true,
+      child: GestureDetector(
+        behavior: .opaque,
+        onTap: onTap,
+        // Interactive instances need a 48dp target. Preview instances
+        // have no onTap and retain their intrinsic height.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: onTap == null ? 0 : kMinInteractiveDimension,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: VineTheme.headlineSmallFont(
+                    color: VineTheme.whiteText,
+                  ).copyWith(shadows: VineTheme.buttonShadows),
+                ),
+              ),
+              const _FeedModeCaret(),
+            ],
+          ),
+        ),
+      ),
+    );
     return Row(
       spacing: _trailingGap,
       children: [
@@ -233,38 +335,7 @@ class _FeedModeContent extends StatelessWidget {
         Expanded(
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Semantics(
-              label: context.l10n.feedModeSemanticLabel(label),
-              button: true,
-              child: GestureDetector(
-                behavior: .opaque,
-                onTap: onTap,
-                // Interactive instances need a 48dp target. Preview instances
-                // have no onTap and retain their intrinsic height.
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: onTap == null ? 0 : kMinInteractiveDimension,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 12,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: VineTheme.headlineSmallFont(
-                            color: VineTheme.whiteText,
-                          ).copyWith(shadows: VineTheme.buttonShadows),
-                        ),
-                      ),
-                      const _FeedModeCaret(),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            child: wrapLabel?.call(picker) ?? picker,
           ),
         ),
         ?trailing,

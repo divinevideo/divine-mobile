@@ -11,6 +11,7 @@ import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/utils/string_utils.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 
 /// Horizontal stats row displaying engagement counts for a video.
 ///
@@ -23,7 +24,9 @@ import 'package:openvine/utils/string_utils.dart';
 /// video loops ([StatsVisibilityPreferences.showVideoLoops], off by default).
 ///
 /// Layout follows Figma node `I11251:226991;9113:176278`: stat columns
-/// separated by vertical dividers, three by default and four with Loops.
+/// separated by vertical dividers, three by default and four with Loops. In
+/// the panel beside the video ([MetadataPanelScope]) they are equal columns
+/// without dividers instead, and Loops leads.
 class MetadataStatsRow extends ConsumerWidget {
   const MetadataStatsRow({required this.video, super.key});
 
@@ -65,6 +68,16 @@ class _MetadataStatsRowContent extends StatelessWidget {
 
         final showVineBreakdown =
             video.isOriginalVine && video.hasOriginalVineMetrics;
+
+        if (MetadataPanelScope.isOf(context)) {
+          return _PanelStats(
+            video: video,
+            state: state,
+            loopCount: loopCount,
+            showVideoLoops: showVideoLoops,
+            showVineBreakdown: showVineBreakdown,
+          );
+        }
 
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -144,6 +157,105 @@ class _MetadataStatsRowContent extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The counts in the panel beside the video: equal columns, each number over
+/// its label, with the per-source breakdown of a classic Vine below.
+class _PanelStats extends StatelessWidget {
+  const _PanelStats({
+    required this.video,
+    required this.state,
+    required this.loopCount,
+    required this.showVideoLoops,
+    required this.showVineBreakdown,
+  });
+
+  final VideoEvent video;
+  final VideoInteractionsState state;
+  final int? loopCount;
+  final bool showVideoLoops;
+  final bool showVineBreakdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isLoading = state.isLoading;
+    final stats = [
+      if (showVideoLoops)
+        _PanelStat(
+          count: loopCount,
+          label: l10n.metadataLoopsLabel(loopCount ?? 0),
+        ),
+      _PanelStat(
+        count: isLoading ? null : state.likeCount,
+        label: l10n.metadataLikesLabel,
+      ),
+      _PanelStat(
+        count: isLoading ? null : state.commentCount,
+        label: l10n.metadataCommentsLabel,
+      ),
+      _PanelStat(
+        count: isLoading ? null : state.repostCount,
+        label: l10n.metadataRepostsLabel,
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: MetadataPanelScope.sectionPadding,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [for (final stat in stats) Expanded(child: stat)],
+          ),
+        ),
+        if (showVineBreakdown)
+          _VineDivineBreakdown(
+            video: video,
+            state: state,
+            showVideoLoops: showVideoLoops,
+          ),
+      ],
+    );
+  }
+}
+
+/// One count of [_PanelStats]; a dash while it is unknown.
+class _PanelStat extends StatelessWidget {
+  const _PanelStat({required this.count, required this.label});
+
+  final int? count;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = this.count;
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          Text(
+            count == null ? '—' : StringUtils.formatCompactNumber(count),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: VineTheme.titleLargeFont(
+              color: context.vineColors.onSurface,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: VineTheme.labelSmallFont(
+              color: context.vineColors.onSurfaceMuted,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
