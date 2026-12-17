@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -21,6 +23,8 @@ import 'package:videos_repository/videos_repository.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
@@ -947,6 +951,147 @@ void main() {
           ),
         ).called(1);
       });
+    });
+
+    group('relay fallback retries through real VideosRepository', () {
+      Event videoEvent(int createdAt, {bool blocked = false}) => Event.fromJson(
+        {
+          'id': createdAt.toRadixString(16).padLeft(64, '0'),
+          'pubkey': blocked
+              ? 'b' * 64
+              : createdAt.toRadixString(16).padLeft(64, '0'),
+          'created_at': createdAt,
+          'kind': EventKind.videoVertical,
+          'tags': [
+            ['d', 'd-$createdAt'],
+            ['url', 'https://example.com/$createdAt.mp4'],
+          ],
+          'content': '',
+          'sig': '0' * 128,
+        },
+      );
+
+      test(
+        'surfaces a retryable error on stalled relay continuation without '
+        'looping and recovers the next page once relays answer',
+        () async {
+          final nostrClient = _MockNostrClient();
+          var relayCalls = 0;
+          var recovered = false;
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer((_) async {
+            relayCalls++;
+            if (!recovered) {
+              return QueryResult(
+                events: [videoEvent(300)],
+                endedBy: QueryEnd.deadline,
+              );
+            }
+            return QueryResult(
+              events: [videoEvent(300), videoEvent(290)],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            );
+          });
+
+          final realRepo = VideosRepository(
+            nostrClient: nostrClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+          );
+          final container = createContainer(
+            repositoryOverride: videosRepositoryProvider.overrideWithValue(
+              realRepo,
+            ),
+          );
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          final first = await container.read(provider.future);
+          expect(first.videos.map((v) => v.createdAt), equals([300]));
+          expect(first.hasMoreContent, isTrue);
+          expect(relayCalls, equals(1));
+
+          // Repeated identical deadline stops after 1 call instead of looping
+          // and keeps `hasMoreContent: true` so the viewer can retry in place.
+          await container.read(provider.notifier).loadMore();
+          final stalled = container.read(provider).requireValue;
+          expect(relayCalls, equals(2));
+          expect(stalled.error, isNotNull);
+          expect(stalled.hasMoreContent, isTrue);
+          expect(stalled.videos.map((v) => v.createdAt), equals([300]));
+
+          // Once relays recover, retrying loadMore picks up from the anchor.
+          recovered = true;
+          await container.read(provider.notifier).loadMore();
+          final afterRecovery = container.read(provider).requireValue;
+          expect(afterRecovery.error, isNull);
+          expect(
+            afterRecovery.videos.map((v) => v.createdAt),
+            equals([300, 290]),
+          );
+        },
+      );
+
+      test(
+        'preserves hasMoreContent when top-up hits an empty deadline and '
+        'continues on loadMore',
+        () async {
+          final nostrClient = _MockNostrClient();
+          var calls = 0;
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer((_) async {
+            calls++;
+            if (calls == 1) {
+              return QueryResult(
+                events: [
+                  for (var i = 0; i < AppConstants.paginationBatchSize - 1; i++)
+                    videoEvent(500 - i),
+                  videoEvent(400, blocked: true),
+                ],
+                endedBy: QueryEnd.complete,
+                answeredNetworkRelayCount: 1,
+              );
+            }
+            if (calls == 2) {
+              return const QueryResult(
+                events: [],
+                endedBy: QueryEnd.deadline,
+              );
+            }
+            return QueryResult(
+              events: [videoEvent(350)],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            );
+          });
+
+          final realRepo = VideosRepository(
+            nostrClient: nostrClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            blockFilter: (pubkey) => pubkey == 'b' * 64,
+          );
+          final container = createContainer(
+            repositoryOverride: videosRepositoryProvider.overrideWithValue(
+              realRepo,
+            ),
+          );
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          final first = await container.read(provider.future);
+          expect(first.hasMoreContent, isTrue);
+          expect(first.videos.length, AppConstants.paginationBatchSize - 1);
+
+          await container.read(provider.notifier).loadMore();
+          final second = container.read(provider).requireValue;
+          expect(second.videos.last.createdAt, equals(350));
+          expect(second.hasMoreContent, isFalse);
+        },
+      );
     });
   });
 }
