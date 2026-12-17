@@ -29,4 +29,10 @@ class IncompleteInstallActivity : Activity() {
             }
         }
     }
+
+    // MainActivity's configChanges stop dark mode and language changes from recreating this screen.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        recreate()
+    }
 }
