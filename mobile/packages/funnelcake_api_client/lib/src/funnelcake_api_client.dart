@@ -790,6 +790,8 @@ class FunnelcakeApiClient {
             .toList();
         final playable = <VideoStats>[];
         final rawVideoKeys = <String>{};
+        final rejectedRawVideos =
+            <({String id, String feedDedupKey, int? createdAt})>[];
         int? newestRawPublication;
         for (final stats in parsed) {
           final video = stats.toVideoEvent();
@@ -808,6 +810,12 @@ class FunnelcakeApiClient {
           }
           if (stats.id.isNotEmpty && stats.videoUrl.isNotEmpty) {
             playable.add(stats);
+          } else if (video.id.isNotEmpty || dedupKey.isNotEmpty) {
+            rejectedRawVideos.add((
+              id: video.id.toLowerCase(),
+              feedDedupKey: dedupKey,
+              createdAt: stats.eventCreatedAt ?? stats.publishedAt,
+            ));
           }
         }
 
@@ -817,6 +825,7 @@ class FunnelcakeApiClient {
           hasMore: hasMore,
           nextCursor: nextCursor,
           rawVideoKeys: rawVideoKeys,
+          rejectedRawVideos: rejectedRawVideos,
           newestRawPublication: newestRawPublication,
         );
       } else {

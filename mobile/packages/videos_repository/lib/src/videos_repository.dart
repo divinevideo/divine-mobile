@@ -420,6 +420,10 @@ class VideosRepository {
   // from live relay reads so subsequent API projections lacking `expiration`
   // cannot resurrect an expired event.
   final _knownVideoExpirations = <String, int>{};
+  // Known API moderation labels (keyed by lowercased event ID) learned from
+  // visible API responses so an inclusive timestamp fallback on relays cannot
+  // strip API warnings from active feeds during an API outage.
+  final _knownApiModerationById = <String, VideoEvent>{};
   // Per-window relay fallback pagination state (API exclusions, winning
   // revisions, and boundary overlap counts), keyed by opaque cursor window ID
   // so interleaved readers cannot clobber each other's continuations.
@@ -538,6 +542,7 @@ class VideosRepository {
       if (key == 'latest') {
         _recentRelayObservations.clear();
         _knownVideoExpirations.clear();
+        _knownApiModerationById.clear();
         _recentRelayFallbackWindows.clear();
         _recentApiWindows.clear();
         _latestCacheGeneration++;
@@ -548,6 +553,7 @@ class VideosRepository {
       _inMemoryFeedCache?.clear();
       _recentRelayObservations.clear();
       _knownVideoExpirations.clear();
+      _knownApiModerationById.clear();
       _recentRelayFallbackWindows.clear();
       _recentApiWindows.clear();
       _latestCacheGeneration++;
@@ -1716,12 +1722,31 @@ class VideosRepository {
             reconciledCandidates.add(video);
           }
         }
+        final reconciledIds = <String>{
+          for (final video in reconciledCandidates) video.id.toLowerCase(),
+        };
+        final recoveredApiIds = <String>{};
+        for (final entry in liveDecisionsById.entries) {
+          final decision = entry.value;
+          if (decision.seq > apiRequestSeq &&
+              decision.video != null &&
+              page.refusedApiKeys.contains(entry.key) &&
+              !reconciledIds.contains(entry.key)) {
+            reconciledCandidates.add(decision.video!);
+            reconciledIds.add(entry.key);
+            recoveredApiIds.add(entry.key);
+          }
+        }
+        final allSeenVisibleApiIds = {
+          ...page.visibleApiIds,
+          ...recoveredApiIds,
+        };
         // Compute visibility refusals strictly BEFORE revision supersession so
         // a late page carrying an older revision never adds the coordinate to
         // `removedKeys` and deletes the cached winning edit.
         final visibleCandidates = _filterCurrentLatestVideos(
           _applyKnownExpirations(reconciledCandidates),
-          seenApiIds: page.visibleApiIds,
+          seenApiIds: allSeenVisibleApiIds,
           confirmedObservationTimes: effectiveConfirmedTimes,
         );
         final visibleCandidateIds = {
@@ -1730,20 +1755,22 @@ class VideosRepository {
         final rawRefusedApiKeys = {
           ...page.refusedApiKeys,
           for (final video in reconciledCandidates)
-            if (page.visibleApiIds.contains(video.id.toLowerCase()) &&
+            if (allSeenVisibleApiIds.contains(video.id.toLowerCase()) &&
                 !visibleCandidateIds.contains(video.id.toLowerCase())) ...[
               video.id.toLowerCase(),
               video.feedDedupKey,
             ],
         };
         // Strip refusals from an older-started overlapping request when a
-        // newer-started read in this window already recorded a visible copy of
-        // that same event ID so a slow refusal cannot evict a newer warned row.
+        // newer-started read in this window already recorded a currently
+        // visible copy of that same event ID so a slow refusal cannot evict a
+        // newer warned row.
         final finalRefusedApiKeys = Set<String>.of(rawRefusedApiKeys);
         for (final entry in liveDecisionsById.entries) {
           final decision = entry.value;
           if (decision.seq > apiRequestSeq &&
               decision.video != null &&
+              visibleCandidateIds.contains(entry.key) &&
               rawRefusedApiKeys.contains(entry.key)) {
             finalRefusedApiKeys
               ..remove(entry.key)
@@ -1758,10 +1785,19 @@ class VideosRepository {
         final finalResultIds = {
           for (final video in resultVideos) video.id.toLowerCase(),
         };
-        final finalVisibleApiIds = page.visibleApiIds.intersection(
+        final finalVisibleApiIds = allSeenVisibleApiIds.intersection(
           finalResultIds,
         );
         final isSameClearGeneration = clearGeneration == _latestClearGeneration;
+        if (isSameClearGeneration) {
+          for (final video in resultVideos) {
+            if (video.moderationLabels.isNotEmpty ||
+                video.contentWarningLabels.isNotEmpty ||
+                video.warnLabels.isNotEmpty) {
+              _knownApiModerationById[video.id.toLowerCase()] = video;
+            }
+          }
+        }
         final canMutateSessionState =
             isSameClearGeneration && isCurrentGeneration;
         final deliveredApiRevisions = <String, _RelayRevisionRecord>{
@@ -1806,32 +1842,34 @@ class VideosRepository {
             }
           }
         }
-        if (!isFirstPage && canMutateSessionState) {
-          final cached = _inMemoryFeedCache?.get('latest');
-          if (cached != null) {
-            for (final video in cached.videos) {
-              final incoming = deliveredApiRevisions[video.feedDedupKey];
-              final cachedId = video.id.toLowerCase();
-              if (incoming != null &&
-                  incoming.id != cachedId &&
-                  _isNewerRevisionRecord(incoming, (
-                    createdAt:
-                        _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
-                    id: cachedId,
-                    visible: true,
-                  ))) {
-                final transitiveDisplaced = {
-                  cachedId,
-                  ...?effectiveDisplacedByWinnerId[cachedId],
-                };
-                displacedApiIds.addAll(transitiveDisplaced);
-                (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).addAll(
-                  transitiveDisplaced,
-                );
-                for (final displacedId in transitiveDisplaced) {
-                  updatedDisplacedAliases[displacedId] = incoming;
-                }
-              }
+        final cachedVideosForDisplacement = <VideoEvent>[
+          if (isFirstPage && isSameClearGeneration) ...previouslyCachedVideos,
+          if (canMutateSessionState)
+            ...?_inMemoryFeedCache?.get('latest')?.videos,
+        ];
+        for (final video in cachedVideosForDisplacement) {
+          final incoming = deliveredApiRevisions[video.feedDedupKey];
+          final cachedId = video.id.toLowerCase();
+          if (incoming != null &&
+              incoming.id != cachedId &&
+              _isNewerRevisionRecord(incoming, (
+                createdAt:
+                    _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
+                id: cachedId,
+                visible: true,
+              ))) {
+            final transitiveDisplaced = {
+              cachedId,
+              ...?effectiveDisplacedByWinnerId[cachedId],
+            };
+            if (!isFirstPage) {
+              displacedApiIds.addAll(transitiveDisplaced);
+            }
+            (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).addAll(
+              transitiveDisplaced,
+            );
+            for (final displacedId in transitiveDisplaced) {
+              updatedDisplacedAliases[displacedId] = incoming;
             }
           }
         }
@@ -1941,9 +1979,20 @@ class VideosRepository {
       priorWindowRevisions,
       page.seenRevisions,
     );
+    final knownApiModeration = clearGeneration == _latestClearGeneration
+        ? _knownApiModerationById
+        : const <String, VideoEvent>{};
+    final relayCandidates = [
+      for (final video in _applyKnownExpirations(hydrated))
+        if (knownApiModeration[video.id.toLowerCase()]
+            case final apiModeration?)
+          _applyModerationMetadataFrom(video, apiModeration)
+        else
+          video,
+    ];
     final resultVideos = _filterSupersededByRelayRevisions(
       _filterCurrentLatestVideos(
-        _applyKnownExpirations(hydrated),
+        relayCandidates,
         includeContentPreferences:
             apiAvailableBeforeHydration || page.batchCount > 1,
       ),
@@ -2203,6 +2252,7 @@ class VideosRepository {
     final visible = <VideoEvent>[];
     final seenApiKeys = collectedApiKeys ?? <String>{};
     final refusedApiKeys = <String>{};
+    final seenApiRevisions = <String, _RelayRevisionRecord>{};
     int? newestRawApiPublication;
     bool? serverHasMore;
     String? nextPageCursor;
@@ -2260,14 +2310,21 @@ class VideosRepository {
           page.newestRawPublication!,
         );
       }
+      final pageRawRows = <({String id, String key, int? createdAt})>[];
       final transformed = _transformVideoStats(
         page.videos,
         sortByCreatedAt: false,
         onParsed: (stats, video) {
-          if (video.id.isNotEmpty) {
-            pageSeenKeys.add(video.id.toLowerCase());
+          final lowerId = video.id.toLowerCase();
+          if (lowerId.isNotEmpty) {
+            pageSeenKeys.add(lowerId);
           }
           pageSeenKeys.add(video.feedDedupKey);
+          pageRawRows.add((
+            id: lowerId,
+            key: video.feedDedupKey,
+            createdAt: _sourceRevisionTime(video),
+          ));
           final sourcePublication = stats.publishedAt ?? stats.eventCreatedAt;
           if (sourcePublication != null) {
             newestRawApiPublication = max(
@@ -2278,16 +2335,83 @@ class VideosRepository {
         },
       );
       seenApiKeys.addAll(pageSeenKeys);
+      final transformedIds = {
+        for (final video in transformed) video.id.toLowerCase(),
+      };
       final transformedKeys = <String>{
         for (final video in transformed) ...[
           video.id.toLowerCase(),
           video.feedDedupKey,
         ],
       };
-      // Only rows rejected by parsing/visibility/moderation count as refusals;
-      // older playable revisions dropped solely by supersession must not mark
-      // their coordinate refused and evict a newer visible relay edit.
-      final pageRefusedKeys = pageSeenKeys.difference(transformedKeys);
+      final batchRevisions = <String, _RelayRevisionRecord>{};
+      final pageRefusedKeys = <String>{};
+      final rawRows = [
+        ...pageRawRows,
+        for (final rejected in page.rejectedRawVideos)
+          (
+            id: rejected.id,
+            key: rejected.feedDedupKey,
+            createdAt: rejected.createdAt,
+          ),
+      ];
+      final representedRawKeys = <String>{
+        for (final row in rawRows) ...[
+          if (row.id.isNotEmpty) row.id,
+          if (row.key.isNotEmpty) row.key,
+        ],
+      };
+      for (final entry in [
+        for (final row in rawRows)
+          if (row.id.isEmpty || !transformedIds.contains(row.id))
+            (
+              key: row.key,
+              rev: (
+                createdAt: row.createdAt ?? _unknownSourceOrderTime,
+                id: row.id,
+                visible: false,
+              ),
+            ),
+        for (final video in transformed)
+          (
+            key: video.feedDedupKey,
+            rev: (
+              createdAt: _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
+              id: video.id.toLowerCase(),
+              visible: true,
+            ),
+          ),
+      ]) {
+        if (!entry.rev.visible && entry.rev.id.isNotEmpty) {
+          pageRefusedKeys.add(entry.rev.id);
+        }
+        if (entry.key.isEmpty) continue;
+        final current = batchRevisions[entry.key];
+        if (current == null ||
+            (current.id != entry.rev.id &&
+                _isNewerRevisionRecord(entry.rev, current))) {
+          batchRevisions[entry.key] = entry.rev;
+        }
+      }
+      pageRefusedKeys.addAll(
+        pageSeenKeys.difference(representedRawKeys).difference(transformedKeys),
+      );
+      for (final entry in batchRevisions.entries) {
+        final existing = seenApiRevisions[entry.key];
+        final incoming = entry.value;
+        if (existing == null ||
+            (existing.id == incoming.id && !incoming.visible) ||
+            (existing.id != incoming.id &&
+                _isNewerRevisionRecord(incoming, existing))) {
+          seenApiRevisions[entry.key] = incoming;
+        }
+        if (!seenApiRevisions[entry.key]!.visible) {
+          pageRefusedKeys.add(entry.key);
+          if (seenApiRevisions[entry.key]!.id.isNotEmpty) {
+            pageRefusedKeys.add(seenApiRevisions[entry.key]!.id);
+          }
+        }
+      }
       refusedApiKeys.addAll(pageRefusedKeys);
       if (pageRefusedKeys.isNotEmpty && visible.isNotEmpty) {
         visible.removeWhere(
@@ -2313,6 +2437,11 @@ class VideosRepository {
         );
         if (existingIdx == -1) {
           visible.add(video);
+        } else if (visible[existingIdx].id.toLowerCase() == lowerId) {
+          visible[existingIdx] = _applyModerationMetadataFrom(
+            visible[existingIdx],
+            video,
+          );
         } else if (_isNewerVideoRevision(video, visible[existingIdx])) {
           visible[existingIdx] = video;
         }
@@ -2886,6 +3015,34 @@ class VideosRepository {
       return rev.createdAt > videoRevTime;
     }
     return rev.id.compareTo(lowerId) <= 0;
+  }
+
+  VideoEvent _applyModerationMetadataFrom(
+    VideoEvent target,
+    VideoEvent source,
+  ) {
+    final mergedModeration = {
+      ...target.moderationLabels,
+      ...source.moderationLabels,
+    }.toList();
+    final mergedContentWarnings = {
+      ...target.contentWarningLabels,
+      ...source.contentWarningLabels,
+    }.toList();
+    final mergedWarnLabels = {
+      ...target.warnLabels,
+      ...source.warnLabels,
+    }.toList();
+    if (mergedModeration.length == target.moderationLabels.length &&
+        mergedContentWarnings.length == target.contentWarningLabels.length &&
+        mergedWarnLabels.length == target.warnLabels.length) {
+      return target;
+    }
+    return target.copyWith(
+      moderationLabels: mergedModeration,
+      contentWarningLabels: mergedContentWarnings,
+      warnLabels: mergedWarnLabels,
+    );
   }
 
   bool _isNewerVideoRevision(VideoEvent candidate, VideoEvent existing) {

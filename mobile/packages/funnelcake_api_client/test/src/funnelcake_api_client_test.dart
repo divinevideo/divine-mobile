@@ -558,6 +558,13 @@ void main() {
               '34236:$testPubkey:playable',
             ]),
           );
+          expect(page.rejectedRawVideos, [
+            (
+              id: 'hidden_no_url',
+              feedDedupKey: '34236:$testPubkey:hidden-dtag',
+              createdAt: 1700000500,
+            ),
+          ]);
           expect(page.newestRawPublication, equals(1700000500));
         },
       );

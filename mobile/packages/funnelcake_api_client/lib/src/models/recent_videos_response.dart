@@ -9,6 +9,8 @@ class RecentVideosResponse {
     this.hasMore,
     this.nextCursor,
     this.rawVideoKeys = const <String>{},
+    this.rejectedRawVideos =
+        const <({String id, String feedDedupKey, int? createdAt})>[],
     this.newestRawPublication,
   });
 
@@ -35,6 +37,13 @@ class RecentVideosResponse {
   /// Canonical event IDs and addressable keys observed in the raw server page,
   /// including rows dropped from [videos] (for example rows missing a URL).
   final Set<String> rawVideoKeys;
+
+  /// Per-row identity and revision timestamp for raw server rows dropped
+  /// before returning [videos] (for example rows missing a playable URL), so
+  /// callers can preserve coordinate-level moderation and supersession even
+  /// when an older playable revision appears in the same batch.
+  final List<({String id, String feedDedupKey, int? createdAt})>
+  rejectedRawVideos;
 
   /// Newest publication timestamp (Unix seconds) observed across all raw rows
   /// returned by the server, including rows dropped from [videos].

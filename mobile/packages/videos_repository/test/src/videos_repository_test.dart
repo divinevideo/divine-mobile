@@ -9811,7 +9811,10 @@ void main() {
               _recentPage([reverseTargetRefused], hasMore: false),
             );
             final slowRefusalRes = await slowRefusalReq;
-            expect(slowRefusalRes.videos, isEmpty);
+            // Slower reader receives the winning newer warned decision instead
+            // of keeping its earlier plain copy on screen.
+            expect(slowRefusalRes.videos.map((v) => v.id), ['mod-rev-1']);
+            expect(slowRefusalRes.videos.single.warnLabels, ['nsfw']);
             expect(slowRefusalRes.removedKeys, isEmpty);
             final cachedAfterReverse = await repo.getNewVideos(limit: 1);
             expect(cachedAfterReverse.videos.single.id, 'mod-rev-1');
@@ -9944,6 +9947,64 @@ void main() {
               cursor: fp1.paginationCursor,
             );
             expect(fp2.videos, isEmpty);
+
+            // Two-pull variant: pull 1 caches the relay revision, then pull 2
+            // returns the newer API edit with an EMPTY relay response; page 2
+            // must still reject the tagless copy of the cached relay loser.
+            var relayEmpty = false;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+                preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
+              ),
+            ).thenAnswer(
+              (_) async =>
+                  _completedRelayRead(relayEmpty ? const [] : [oldRelay]),
+            );
+            var pullStage = 0;
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (pullStage == 0) {
+                return _recentPage([page1Other], hasMore: false);
+              }
+              if (cursor == null) {
+                return _recentPage(
+                  [newerApiEdit],
+                  hasMore: true,
+                  nextCursor: 'ep2',
+                );
+              }
+              return _recentPage([taglessOldCopy], hasMore: false);
+            });
+            repo.clearInMemoryFeedCache();
+            final emptyPull1 = await repo.getNewVideos(
+              limit: 2,
+              skipCache: true,
+            );
+            expect(
+              emptyPull1.videos.map((v) => v.id),
+              contains('relay-alias-old'),
+            );
+
+            pullStage = 1;
+            relayEmpty = true;
+            final emptyPull2 = await repo.getNewVideos(
+              limit: 1,
+              skipCache: true,
+            );
+            expect(emptyPull2.videos.map((v) => v.id), ['api-alias-new']);
+            final emptyPull2Page2 = await repo.getNewVideos(
+              limit: 1,
+              cursor: emptyPull2.paginationCursor,
+            );
+            expect(emptyPull2Page2.videos, isEmpty);
           },
         );
 
@@ -10047,6 +10108,111 @@ void main() {
               'topup-a-2-visible',
               'topup-b-1',
             ]);
+
+            // Same-batch playable older revision + hidden newer edit (both via
+            // contentFilter AND via rejectedRawVideos missing videoUrl) must
+            // drop the older revision on BOTH returned page and cache replay,
+            // while a second batch adding a warning to the same ID/timestamp
+            // must upgrade the plain copy to warned on returned page and cache.
+            final sameBatchOld = _createVideoStats(
+              id: 'same-batch-old',
+              pubkey: 'd' * 64,
+              dTag: 'same-batch-coord',
+              videoUrl: 'https://example.com/old.mp4',
+              createdAt: 400,
+            );
+            final sameBatchHiddenNew = _createVideoStats(
+              id: 'same-batch-hidden-new',
+              pubkey: 'd' * 64,
+              dTag: 'same-batch-coord',
+              videoUrl: 'https://example.com/hidden-new.mp4',
+              createdAt: 500,
+              moderationLabels: const ['banned-label'],
+            );
+            final sameBatchOld2 = _createVideoStats(
+              id: 'same-batch-old-2',
+              pubkey: 'e' * 64,
+              dTag: 'same-batch-url-coord',
+              videoUrl: 'https://example.com/old2.mp4',
+              createdAt: 400,
+            );
+            final sameIdPlain = _createVideoStats(
+              id: 'same-id-warn',
+              pubkey: 'f' * 64,
+              dTag: 'same-id-coord',
+              videoUrl: 'https://example.com/warn.mp4',
+              createdAt: 450,
+            );
+            final sameIdWarned = _createVideoStats(
+              id: 'same-id-warn',
+              pubkey: 'f' * 64,
+              dTag: 'same-id-coord',
+              videoUrl: 'https://example.com/warn.mp4',
+              createdAt: 450,
+              moderationLabels: const ['nsfw'],
+            );
+            final filler = _createVideoStats(
+              id: 'same-batch-filler',
+              pubkey: '1' * 64,
+              dTag: 'same-batch-filler',
+              videoUrl: 'https://example.com/filler.mp4',
+              createdAt: 300,
+            );
+            final warnRepo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
+                  ? const ['nsfw']
+                  : const [],
+            );
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (cursor == null) {
+                return RecentVideosResponse(
+                  videos: [
+                    sameBatchOld,
+                    sameBatchHiddenNew,
+                    sameBatchOld2,
+                    sameIdPlain,
+                  ],
+                  serverItemCount: 5,
+                  hasMore: true,
+                  nextCursor: 'sb2',
+                  rawVideoKeys: {
+                    'same-batch-url-new',
+                    '34236:${'e' * 64}:same-batch-url-coord',
+                  },
+                  rejectedRawVideos: [
+                    (
+                      id: 'same-batch-url-new',
+                      feedDedupKey: '34236:${'e' * 64}:same-batch-url-coord',
+                      createdAt: 500,
+                    ),
+                  ],
+                );
+              }
+              return _recentPage([sameIdWarned, filler], hasMore: false);
+            });
+            final sameBatchRes = await warnRepo.getNewVideos(limit: 2);
+            expect(sameBatchRes.videos.map((v) => v.id), [
+              'same-id-warn',
+              'same-batch-filler',
+            ]);
+            expect(sameBatchRes.videos.first.warnLabels, ['nsfw']);
+            final sameBatchCached = await warnRepo.getNewVideos(limit: 2);
+            expect(sameBatchCached.videos.map((v) => v.id), [
+              'same-id-warn',
+              'same-batch-filler',
+            ]);
+            expect(sameBatchCached.videos.first.warnLabels, ['nsfw']);
           },
         );
 
@@ -10115,9 +10281,14 @@ void main() {
             expect(homePage.videos.single.warnLabels, ['nsfw']);
 
             // API goes down and an older Explore caller issues an unbound
-            // `until`-only continuation (no cursor token).
+            // `until`-only continuation (no cursor token). Both the returned
+            // continuation row AND Home's cached replay must preserve the
+            // server warning.
             apiOnline = false;
-            await repo.getNewVideos(limit: 1, until: 500);
+            final outageCont = await repo.getNewVideos(limit: 1, until: 500);
+            expect(outageCont.videos.single.id, 'warned-home-1');
+            expect(outageCont.videos.single.warnLabels, ['nsfw']);
+            expect(outageCont.videos.single.moderationLabels, ['nsfw']);
 
             // Home's cached warning must survive replay untouched.
             final replayed = await repo.getNewVideos(limit: 1);

@@ -1544,6 +1544,121 @@ void main() {
           expect(finalVideos.first.warnLabels, ['nsfw']);
         },
       );
+
+      test(
+        'preserves API warning on active feed when cursorless until fallback '
+        'returns the boundary event from relays without API labels',
+        () async {
+          var apiOnline = true;
+          final mockFunnelcakeClient = _MockFunnelcakeApiClient();
+          when(() => mockFunnelcakeClient.isAvailable).thenAnswer(
+            (_) => apiOnline,
+          );
+          when(
+            () => mockFunnelcakeClient.getBulkVideoStats(any()),
+          ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+          final warnedApiRow = VideoStats(
+            id: 'explore-warned-boundary',
+            pubkey: 'a' * 64,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(
+              400 * 1000,
+              isUtc: true,
+            ),
+            eventCreatedAt: 400,
+            publishedAt: 400,
+            kind: EventKind.videoVertical,
+            dTag: 'explore-warned-boundary',
+            title: 'Warned',
+            thumbnail: '',
+            videoUrl: 'https://example.com/warned.mp4',
+            reactions: 0,
+            comments: 0,
+            reposts: 0,
+            engagementScore: 0,
+            moderationLabels: const ['nsfw'],
+          );
+          final unlabeledRelayCopy = Event(
+            'a' * 64,
+            EventKind.videoVertical,
+            const [
+              ['d', 'explore-warned-boundary'],
+              ['url', 'https://example.com/warned.mp4'],
+              ['published_at', '400'],
+            ],
+            '',
+            createdAt: 400,
+          )..id = 'explore-warned-boundary';
+
+          when(
+            () => mockFunnelcakeClient.getRecentVideosPage(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenAnswer(
+            (_) async => RecentVideosResponse(
+              videos: [warnedApiRow],
+              serverItemCount: 50,
+              hasMore: true,
+              rawVideoKeys: {
+                'explore-warned-boundary',
+                '34236:${'a' * 64}:explore-warned-boundary',
+              },
+            ),
+          );
+
+          final nostrClient = _MockNostrClient();
+          when(() => nostrClient.queryEvents(any())).thenAnswer(
+            (_) async => const <Event>[],
+          );
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+              preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [unlabeledRelayCopy],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+
+          final realRepo = VideosRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            warningLabelsResolver: (v) =>
+                v.moderationLabels.contains('nsfw') ? const ['nsfw'] : const [],
+          );
+
+          final container = ProviderContainer(
+            overrides: [
+              ...getStandardTestOverrides(mockNostrService: nostrClient),
+              appReadyProvider.overrideWithValue(true),
+              videosRepositoryProvider.overrideWithValue(realRepo),
+              videoEventServiceProvider.overrideWithValue(videoEventService),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                blocklistRepository,
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          final initial = await container.read(provider.future);
+          expect(initial.videos.single.id, 'explore-warned-boundary');
+          expect(initial.videos.single.warnLabels, ['nsfw']);
+
+          // API goes offline; Explore paginates via inclusive `until` fallback.
+          apiOnline = false;
+          await container.read(provider.notifier).loadMore();
+          final afterOutage = container.read(provider).requireValue.videos;
+          expect(afterOutage.single.id, 'explore-warned-boundary');
+          expect(afterOutage.single.warnLabels, ['nsfw']);
+        },
+      );
     });
   });
 }
