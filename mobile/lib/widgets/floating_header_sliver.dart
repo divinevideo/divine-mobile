@@ -78,7 +78,13 @@ class FloatingHeaderSliverState extends State<FloatingHeaderSliver>
   }
 
   void _onMoved() {
-    final pixels = _position!.pixels;
+    final position = _position!;
+    final end = position.hasContentDimensions
+        ? position.maxScrollExtent
+        : double.infinity;
+    // Springing back from past the end is not scrolling up.
+    _header?.pastEnd = math.max(0, position.pixels - end);
+    final pixels = math.min(position.pixels, end);
     if (pixels == _lastPixels) return;
     _header?.isReturning = pixels < _lastPixels;
     _lastPixels = pixels;
@@ -139,6 +145,11 @@ class _RenderFloatingHeader extends RenderSliverSingleBoxAdapter {
   /// Whether the last move was back up towards the header.
   bool isReturning = false;
 
+  /// How far the content is pulled up past its end. Applies to the layout that
+  /// the same scroll causes.
+  double pastEnd = 0;
+  double _lastPastEnd = 0;
+
   /// How much of the header is above the top edge that the viewer sees.
   double get hidden => _hidden;
   double _hidden = 0;
@@ -179,22 +190,30 @@ class _RenderFloatingHeader extends RenderSliverSingleBoxAdapter {
 
     final covered = _covered;
     final scrolled = constraints.scrollOffset + covered;
-    final moved = scrolled - (_scrolled ?? 0);
+    var moved = scrolled - (_scrolled ?? 0);
+    if (moved < 0) {
+      moved = math.min(0, moved + math.max(0, _lastPastEnd - pastEnd));
+    }
+    _lastPastEnd = pastEnd;
     if (_scrolled != null && moved != 0) isReturning = moved < 0;
     _scrolled = scrolled;
     _hidden = math.min(clampDouble(_hidden + moved, 0, height), scrolled);
 
     final top = covered - _hidden;
     final cutOff = math.min<double>(0, top);
+    final paintOrigin = math.min<double>(
+      math.max(0, top),
+      constraints.remainingPaintExtent,
+    );
     final paintExtent = clampDouble(
       height + cutOff,
       0,
-      constraints.remainingPaintExtent,
+      constraints.remainingPaintExtent - paintOrigin,
     );
     geometry = SliverGeometry(
       scrollExtent: height,
       // Stays at the top edge when the content is pulled down past it.
-      paintOrigin: math.max(0, top) + math.min(0, constraints.overlap),
+      paintOrigin: paintOrigin + math.min(0, constraints.overlap),
       paintExtent: paintExtent,
       layoutExtent: clampDouble(
         height - constraints.scrollOffset,

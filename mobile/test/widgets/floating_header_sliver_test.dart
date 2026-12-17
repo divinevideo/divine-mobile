@@ -133,7 +133,54 @@ void main() {
       });
     });
 
+    group('at the edges', () {
+      testWidgets('stays put while the content is pulled down', (tester) async {
+        await tester.pumpWidget(
+          app(
+            ScrollConfiguration(
+              behavior: const _Bouncing(),
+              child: content(),
+            ),
+          ),
+        );
+        final gesture = await tester.startGesture(const Offset(400, 300));
+        await gesture.moveBy(const Offset(0, 30));
+        await gesture.moveBy(const Offset(0, 120));
+        await tester.pump();
+
+        expect(tester.getTopLeft(find.text('0')).dy, greaterThan(headerHeight));
+        expect(top(tester), 0);
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+    });
+
     group('in a nested scroll view', () {
+      testWidgets('fits a screen too short for it and the pinned bar', (
+        tester,
+      ) async {
+        tester.view.physicalSize =
+            const Size(400, 130) * tester.view.devicePixelRatio;
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(
+          app(
+            NestedScrollView(
+              headerSliverBuilder: (_, _) => const [
+                SliverPersistentHeader(pinned: true, delegate: _PinnedBar()),
+              ],
+              body: content(),
+            ),
+          ),
+        );
+        for (final by in [300.0, 300.0, -60.0]) {
+          await tester.dragFrom(const Offset(200, 120), Offset(0, -by));
+          await tester.pumpAndSettle();
+        }
+
+        expect(tester.takeException(), isNull);
+        expect(top(tester), pinnedHeight);
+      });
+
       testWidgets('comes back below the pinned bar, not behind it', (
         tester,
       ) async {
@@ -171,6 +218,14 @@ void main() {
       });
     });
   });
+}
+
+class _Bouncing extends ScrollBehavior {
+  const _Bouncing();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics();
 }
 
 class _PinnedBar extends SliverPersistentHeaderDelegate {

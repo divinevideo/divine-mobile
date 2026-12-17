@@ -177,6 +177,9 @@ class _ListsGalleryState extends State<ListsGallery>
   @override
   Widget build(BuildContext context) {
     final selected = widget.selected;
+    // Only the width matters. The height changes on every frame in which the
+    // profile header scrolls, and must not rebuild the cards.
+    final byColumns = <int, Widget>{};
     return ColoredBox(
       color: widget.ground,
       // Keeps the cards that slide away off whatever is beside the tab.
@@ -189,7 +192,7 @@ class _ListsGalleryState extends State<ListsGallery>
               compact: 2,
               width: constraints.maxWidth - 2 * _galleryMargin,
             );
-            return Stack(
+            return byColumns[columns] ??= Stack(
               fit: StackFit.expand,
               children: [
                 // The chosen one goes on top, so the cards scrolled up in the

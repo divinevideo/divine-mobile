@@ -347,6 +347,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     if (!tabController.indexIsChanging) {
       _scrollMeasurements = null;
       _scheduleScrollMeasurement();
+      if (_tabKinds[tabController.index] == ProfileTabKind.lists) {
+        _showStartOfLists();
+      }
     }
   }
 
@@ -381,10 +384,10 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     });
   }
 
-  /// Gives the kind of list just chosen the same treatment as a tab: brings the
-  /// header down when that list is short, or when its first cards would be
-  /// behind the pinned tab bar.
-  void _onListsKindChanged() {
+  /// Brings the header down for the kind of list that comes on screen, when it
+  /// is short, or when its switch and first cards would be behind the pinned
+  /// tab bar.
+  void _showStartOfLists() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollMeasurements = _measureScrollInputs();
@@ -799,7 +802,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(profileListsKindProvider, (_, _) => _onListsKindChanged());
+    ref.listen(profileListsKindProvider, (_, _) => _showStartOfLists());
     _safeAreaTop = MediaQuery.paddingOf(context).top;
     _safeAreaBottom = MediaQuery.viewPaddingOf(context).bottom;
     _adaptiveLayout = context.adaptiveLayout;

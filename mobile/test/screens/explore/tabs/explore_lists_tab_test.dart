@@ -3,6 +3,7 @@
 // ABOUTME: states, and card navigation.
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
@@ -1362,6 +1363,34 @@ void main() {
           expect(kindSwitch.hitTestable(), findsNothing);
         },
       );
+
+      testWidgets('stays away when the end of the lists springs back', (
+        tester,
+      ) async {
+        await pumpLongLists(tester);
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        var furthest = 0.0;
+        position.addListener(
+          () => furthest = math.max(
+            furthest,
+            position.pixels - position.maxScrollExtent,
+          ),
+        );
+        for (var i = 0; i < 12 && furthest <= 0; i++) {
+          await tester.fling(
+            find.byType(CustomScrollView),
+            const Offset(0, -500),
+            4000,
+          );
+          await tester.pumpAndSettle();
+        }
+
+        expect(furthest, greaterThan(0));
+        expect(position.pixels, position.maxScrollExtent);
+        expect(kindSwitch.hitTestable(), findsNothing);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
       testWidgets('stops animating the header when reduced motion is enabled', (
         tester,

@@ -2123,54 +2123,166 @@ void main() {
       expect(tester.getRect(kindSwitch), shown);
     });
 
-    testWidgets('a switch shows the first lists of the other kind', (
-      tester,
-    ) async {
-      final service = _MockCuratedListService();
-      final lists = [
-        for (var i = 0; i < 30; i++)
-          _ownedRefreshList(userIdHex).copyWith(id: 'list-$i', name: 'List $i'),
-      ];
-      when(() => service.lists).thenReturn(lists);
-      when(() => service.myLists).thenReturn(lists);
-      ownPeopleLists = [
-        for (var i = 0; i < 30; i++)
-          UserList(
-            id: 'people-$i',
-            name: 'People $i',
-            pubkeys: const [],
-            createdAt: DateTime(2026),
-            updatedAt: DateTime(2026),
+    group('with many lists of both kinds', () {
+      late ScrollController scrollController;
+
+      Future<void> pumpLists(WidgetTester tester) async {
+        final service = _MockCuratedListService();
+        final lists = [
+          for (var i = 0; i < 30; i++)
+            _ownedRefreshList(
+              userIdHex,
+            ).copyWith(id: 'list-$i', name: 'List $i'),
+        ];
+        when(() => service.lists).thenReturn(lists);
+        when(() => service.myLists).thenReturn(lists);
+        ownPeopleLists = [
+          for (var i = 0; i < 30; i++)
+            UserList(
+              id: 'people-$i',
+              name: 'People $i',
+              pubkeys: const [],
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+            ),
+        ];
+        addTearDown(() => ownPeopleLists = const []);
+        scrollController = ScrollController();
+        addTearDown(scrollController.dispose);
+        await tester.pumpWidget(
+          buildSubject(
+            isOwnProfile: true,
+            videos: videos(30),
+            scrollController: scrollController,
+            curatedListService: service,
+            additionalOverrides: [
+              myListsWithThumbnailsProvider.overrideWith((_) async => const []),
+            ],
           ),
-      ];
-      addTearDown(() => ownPeopleLists = const []);
-      final scrollController = ScrollController();
-      addTearDown(scrollController.dispose);
-      await tester.pumpWidget(
-        buildSubject(
-          isOwnProfile: true,
-          scrollController: scrollController,
-          curatedListService: service,
-          additionalOverrides: [
-            myListsWithThumbnailsProvider.overrideWith((_) async => const []),
-          ],
-        ),
-      );
-      await tester.tap(find.bySemanticsIdentifier(SemanticIds.profileListsTab));
-      await tester.pumpAndSettle();
-      await scrollAllTheWayUp(tester);
-      await tester.drag(find.byType(NestedScrollView), const Offset(0, 100));
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
+      }
 
-      await showVideoLists(tester);
+      Future<void> openLists(WidgetTester tester) async {
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.profileListsTab),
+        );
+        await tester.pumpAndSettle();
+      }
 
-      final switchBottom = tester
-          .getRect(find.byType(CollapsingToggle<ListsGalleryKind>))
-          .bottom;
-      expect(
-        tester.getRect(find.byType(DivineListThumbnail).first).top,
-        greaterThan(switchBottom),
-      );
+      Future<void> showPeopleLists(WidgetTester tester) async {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(CollapsingToggle<ListsGalleryKind>),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIcon && widget.icon == DivineIconName.users,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      ScrollPosition shownLists(WidgetTester tester) => Scrollable.of(
+        tester.element(find.byType(DivineListThumbnail).first),
+      ).position;
+
+      void expectFirstListsShown(WidgetTester tester) {
+        final kindSwitch = find
+            .byType(CollapsingToggle<ListsGalleryKind>)
+            .hitTestable();
+        expect(kindSwitch, findsOneWidget);
+        expect(
+          tester.getRect(kindSwitch).top,
+          greaterThan(tester.getRect(find.byType(TabBar)).bottom),
+        );
+        expect(
+          tester.getRect(find.byType(DivineListThumbnail).first).top,
+          greaterThan(tester.getRect(kindSwitch).bottom),
+        );
+      }
+
+      testWidgets('a switch shows the first lists of the other kind', (
+        tester,
+      ) async {
+        await pumpLists(tester);
+        await openLists(tester);
+        await scrollAllTheWayUp(tester);
+        await tester.drag(find.byType(NestedScrollView), const Offset(0, 100));
+        await tester.pumpAndSettle();
+
+        await showVideoLists(tester);
+
+        expectFirstListsShown(tester);
+      });
+
+      testWidgets('a switch back keeps the other kind where it was left', (
+        tester,
+      ) async {
+        Future<void> scrollThenReturnSwitch() async {
+          await scrollAllTheWayUp(tester);
+          await tester.drag(
+            find.byType(NestedScrollView),
+            const Offset(0, -400),
+          );
+          await tester.pumpAndSettle();
+          await tester.drag(
+            find.byType(NestedScrollView),
+            const Offset(0, 100),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await pumpLists(tester);
+        await openLists(tester);
+        await scrollThenReturnSwitch();
+        final people = shownLists(tester).pixels;
+        expect(people, greaterThan(0));
+        await showVideoLists(tester);
+        await scrollThenReturnSwitch();
+
+        await showPeopleLists(tester);
+
+        expect(find.text('People 0').hitTestable(), findsNothing);
+        expect(shownLists(tester).pixels, people);
+      });
+
+      testWidgets('opening the tab from a scrolled one shows the first lists', (
+        tester,
+      ) async {
+        await pumpLists(tester);
+        await scrollAllTheWayUp(tester);
+        await tester.drag(find.byType(NestedScrollView), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        final videosTab = tester
+            .state<NestedScrollViewState>(find.byType(NestedScrollView))
+            .innerController;
+        expect(videosTab.offset, greaterThan(0));
+        expect(scrollController.offset, greaterThan(0));
+
+        await openLists(tester);
+
+        expectFirstListsShown(tester);
+      });
+
+      testWidgets('scrolling the profile header rebuilds no card', (
+        tester,
+      ) async {
+        tester.view.physicalSize =
+            const Size(393, 852) * tester.view.devicePixelRatio;
+        addTearDown(tester.view.resetPhysicalSize);
+        await pumpLists(tester);
+        await openLists(tester);
+        final card = find.byType(DivineListThumbnail).first;
+        final before = tester.widget(card);
+
+        await tester.drag(find.byType(NestedScrollView), const Offset(0, -80));
+        await tester.pump();
+
+        expect(scrollController.offset, greaterThan(0));
+        expect(shownLists(tester).pixels, 0);
+        expect(tester.widget(card), same(before));
+      });
     });
 
     for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
