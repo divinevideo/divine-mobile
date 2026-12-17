@@ -12,8 +12,6 @@ import java.util.zip.ZipFile
 
 /** Choose a native screen before FlutterFragmentActivity can attach or restore a FlutterFragment. */
 class DivineComponentFactory : AppComponentFactory() {
-    private var application: Application? = null
-
     override fun instantiateApplicationCompat(cl: ClassLoader, className: String): Application =
         super.instantiateApplicationCompat(cl, className).also { application = it }
 
@@ -29,6 +27,11 @@ class DivineComponentFactory : AppComponentFactory() {
             }
         }
         return super.instantiateActivityCompat(cl, className, intent)
+    }
+
+    private companion object {
+        // Android builds a new factory when the app's info changes but keeps the Application.
+        @Volatile var application: Application? = null
     }
 }
 
