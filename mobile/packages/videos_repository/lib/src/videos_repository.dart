@@ -1782,11 +1782,12 @@ class VideosRepository {
     required bool Function() canRetainCachedHead,
   }) async {
     var relayVideos = const <VideoEvent>[];
+    final seenRelayKeys = <String>{};
     var relayComplete = false;
     try {
       final relayPage = await _fetchVisibleRecentVideosFromRelays(
         limit: limit,
-        manualRefresh: true,
+        seenRelayKeys: seenRelayKeys,
       ).timeout(_recentRelayRefreshTimeout);
       relayVideos = relayPage.videos;
       relayComplete = relayPage.complete;
@@ -1822,10 +1823,7 @@ class VideosRepository {
             previouslyCachedVideos,
             excludedVideoKeys: {
               ...excludedVideoKeys,
-              for (final video in relayVideos) ...{
-                video.id.toLowerCase(),
-                video.feedDedupKey,
-              },
+              ...seenRelayKeys,
             },
             newestRawApiPublication: newestRawApiPublication,
           )
@@ -1880,7 +1878,7 @@ class VideosRepository {
   _fetchVisibleRecentVideosFromRelays({
     required int limit,
     int? until,
-    bool manualRefresh = false,
+    Set<String>? seenRelayKeys,
   }) async {
     var cursor = until;
     final visible = <VideoEvent>[];
@@ -1892,9 +1890,23 @@ class VideosRepository {
       nextBefore = null;
       final filter = Filter(kinds: [_videoKind], limit: limit, until: cursor);
       final List<Event> events;
-      if (manualRefresh) {
+      if (seenRelayKeys != null) {
         final read = await _nostrClient.readEvents([filter], useCache: false);
         events = read.events;
+        // A current revision can rule out the cached one even if it is hidden.
+        for (final event in events) {
+          seenRelayKeys.add(event.id.toLowerCase());
+          final dTag = event.dTagValue;
+          if (event.kind == _videoKind && dTag.isNotEmpty) {
+            seenRelayKeys.add(
+              AId(
+                kind: event.kind,
+                pubkey: event.pubkey,
+                dTag: dTag,
+              ).toAString().toLowerCase(),
+            );
+          }
+        }
         complete =
             read.isComplete &&
             read.answeredNetworkRelayCount > 0 &&

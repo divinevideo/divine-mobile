@@ -1464,6 +1464,7 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
             );
 
             final first = await repo.getNewVideos(limit: 5, skipCache: true);
@@ -1502,6 +1503,20 @@ void main() {
               'relay-new',
               'api-video',
             ]);
+
+            relayAnswer = _completedRelayRead([
+              _createVideoEventWithDTag(
+                id: 'relay-hidden-revision',
+                pubkey: 'relay-author',
+                dTag: 'relay-new',
+                videoUrl: 'https://example.com/new.mp4',
+                createdAt: 2700,
+                publishedAt: 2600,
+                hasContentWarning: true,
+              ),
+            ]);
+            final fourth = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(fourth.videos.map((video) => video.id), ['api-video']);
           },
         );
 
