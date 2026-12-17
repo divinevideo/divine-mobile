@@ -12,7 +12,10 @@ import 'dart:ui' show BlendMode, Color, Offset, Size;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart' show FileInfo;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_cache/media_cache.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
@@ -29,6 +32,7 @@ import 'package:openvine/services/video_editor/render_cancellation_registry.dart
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
@@ -54,6 +58,8 @@ import 'package:pro_video_editor/pro_video_editor.dart'
         VideoQualityConfig,
         VideoRenderData,
         VideoSegment;
+
+import '../../helpers/animated_sticker_fixture.dart';
 
 void main() {
   DivineVideoClip clip(
@@ -1832,6 +1838,71 @@ void main() {
         ),
       );
     });
+
+    test(
+      'canceling an export stops waiting for a shared sticker download',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final cache = MockStickerCache();
+        final documents = keepAnimatedStickersFrom(cache);
+        addTearDown(stopServingAnimatedStickers);
+        final downloaded = File('${documents.path}/download.webp')
+          ..writeAsBytesSync(animatedTestStickerBytes);
+        final started = Completer<void>();
+        final lookup = Completer<FileInfo?>();
+        when(() => cache.getFileFromCache(any())).thenAnswer((_) {
+          if (!started.isCompleted) started.complete();
+          return lookup.future;
+        });
+        when(() => cache.removeCachedFile(any())).thenAnswer((_) async {});
+        when(
+          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+        ).thenAnswer((_) => CancellableCacheOperation.completed(downloaded));
+
+        final canvas = keepAnimatedSticker(animatedTestSticker);
+        final render = VideoEditorRenderService.renderVideoToClip(
+          taskId: 'export-with-stalled-sticker',
+          clips: [clip('a', const Duration(seconds: 1))],
+          editorStateHistory: const {},
+          parameters: pie.CompleteParameters.fromMap({}).copyWith(
+            capturedLayers: [
+              pie.ExportedLayer(
+                layer: pie.WidgetLayer(
+                  widget: const SizedBox(),
+                  meta: animatedTestSticker.toJson(),
+                ),
+                bytes: stillTestStickerBytes,
+                logicalSize: const Size(2, 1),
+              ),
+            ],
+          ),
+        );
+        Object? renderError;
+        unawaited(
+          render.then<void>((_) {}, onError: (Object e) => renderError = e),
+        );
+        await started.future;
+        await VideoEditorRenderService.cancelTask(
+          'export-with-stalled-sticker',
+        );
+        await pumpEventQueue();
+        final errorBeforeDownloadSettled = renderError;
+
+        lookup.complete(null);
+        final kept = await canvas;
+        expect(kept.readAsBytesSync(), animatedTestStickerBytes);
+        verify(() => cache.cacheFileCancellable(any(), key: any(named: 'key')))
+            .called(1);
+        expect(
+          errorBeforeDownloadSettled,
+          isA<VideoRenderFailedException>().having(
+            (e) => e.reason,
+            'reason',
+            VideoRenderFailureReason.canceled,
+          ),
+        );
+      },
+    );
 
     test('renderVideoToClip maps a cancelled stop-motion assembly to canceled, '
         'not stop_motion_assembly', () async {

@@ -1,8 +1,28 @@
 // ABOUTME: Tracks cancellation requests for video render task generations
 // ABOUTME: Preserves user cancels issued before native render registration
 
+import 'dart:async';
+
 import 'package:pro_video_editor/pro_video_editor.dart'
     show RenderCanceledException;
+
+/// The lifetime of one render generation.
+class RenderCancellationToken {
+  RenderCancellationToken._();
+
+  final _interrupted = Completer<void>();
+
+  /// Awaits [operation] until this generation is canceled or replaced. The
+  /// operation itself may still be needed by another caller.
+  Future<void> waitFor(Future<void> operation) async {
+    await Future.any([operation, _interrupted.future]);
+    if (_interrupted.isCompleted) throw const RenderCanceledException();
+  }
+
+  void _interrupt() {
+    if (!_interrupted.isCompleted) _interrupted.complete();
+  }
+}
 
 /// Registry of cancellation requests for app-owned video render tasks.
 ///
@@ -14,19 +34,22 @@ import 'package:pro_video_editor/pro_video_editor.dart'
 class RenderCancellationRegistry {
   RenderCancellationRegistry._();
 
-  static final Map<String, Object> _activeTokens = <String, Object>{};
-  static final Map<String, Object> _cancelledTokens = <String, Object>{};
+  static final _activeTokens = <String, RenderCancellationToken>{};
+  static final _cancelledTokens = <String, RenderCancellationToken>{};
 
   /// Starts a new render generation for [id].
-  static Object start(String id) {
-    final token = Object();
+  static RenderCancellationToken start(String id) {
+    _activeTokens[id]?._interrupt();
+    final token = RenderCancellationToken._();
     _activeTokens[id] = token;
     _cancelledTokens.remove(id);
     return token;
   }
 
   /// Starts a render generation only when [id] is not already active.
-  static ({Object token, bool started}) startIfIdle(String id) {
+  static ({RenderCancellationToken token, bool started}) startIfIdle(
+    String id,
+  ) {
     final activeToken = _activeTokens[id];
     if (activeToken != null) return (token: activeToken, started: false);
     return (token: start(id), started: true);
@@ -37,6 +60,7 @@ class RenderCancellationRegistry {
     final token = _activeTokens[id];
     if (token == null) return;
     _cancelledTokens[id] = token;
+    token._interrupt();
   }
 
   /// Whether cancellation is pending for [id]'s current generation.
@@ -74,7 +98,7 @@ class RenderCancellationRegistry {
   }
 
   /// Ends [id]'s render generation if [token] still owns it.
-  static void finish(String id, Object token) {
+  static void finish(String id, RenderCancellationToken token) {
     if (!identical(_activeTokens[id], token)) return;
     _activeTokens.remove(id);
     _cancelledTokens.remove(id);

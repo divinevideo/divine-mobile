@@ -1925,6 +1925,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       aspectRatio: clips.isEmpty ? null : clips.first.targetAspectRatio.name,
     );
     final editRevision = _editRevision;
+    final stillStickers = state.stillStickers;
+    final editorStateHistory = state.editorStateHistory;
+    final renderDraftId = draftId;
+    // Take the cover at the same moment as the other export inputs.
+    final coverTimestamp = state.customThumbnailPath == null
+        ? state.thumbnailTimestamp
+        : null;
 
     try {
       final renderParameters = _buildRenderParameters();
@@ -1935,33 +1942,31 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         ),
       );
 
-      final result = await VideoEditorRenderService.renderVideoToClip(
-        // A take whose recorded key failed to bake is keyed now, never
-        // exported raw. Awaited only then: without one, the render must still
-        // be dispatched synchronously.
-        clips: clips.any((clip) => clip.hasPendingCaptureChromaKey)
-            ? await trace.time(
-                .chromaBake,
-                () => bakePendingCapturedChromaKeys(
-                  clips,
-                  clipManager.bakeCapturedChromaKey,
-                ),
-              )
-            : clips,
-        // Awaited only where the user chose a still sticker, as above.
-        parameters: state.stillStickers.isEmpty
-            ? renderParameters
-            : await withStillStickerParameters(
-                renderParameters,
-                state.stillStickers,
+      // Only wait for preparation when there is a pending key or a still
+      // fallback to paint. Other renders are dispatched synchronously.
+      final renderClips = clips.any((clip) => clip.hasPendingCaptureChromaKey)
+          ? await trace.time(
+              .chromaBake,
+              () => bakePendingCapturedChromaKeys(
+                clips,
+                clipManager.bakeCapturedChromaKey,
               ),
-        editorStateHistory: state.editorStateHistory,
-        taskId: draftId,
-        // A picked cover whose image was dropped, as a switch between square
-        // and 9:16 does, is taken again at the same moment.
-        coverTimestamp: state.customThumbnailPath == null
-            ? state.thumbnailTimestamp
-            : null,
+            )
+          : clips;
+      final parameters = stillStickers.isEmpty
+          ? renderParameters
+          : await withStillStickerParameters(renderParameters, stillStickers);
+      // Back during preparation can cancel before there is a native task.
+      if (generation != _renderGeneration || !ref.mounted) {
+        trace.tagOutcome(.incomplete);
+        return;
+      }
+      final result = await VideoEditorRenderService.renderVideoToClip(
+        clips: renderClips,
+        parameters: parameters,
+        editorStateHistory: editorStateHistory,
+        taskId: renderDraftId,
+        coverTimestamp: coverTimestamp,
         recorder: trace,
       );
 

@@ -62,7 +62,11 @@ import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticke
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show CompleteParameters, WidgetLayer, WidgetLayerExportConfigs;
+    show
+        CompleteParameters,
+        ExportedLayer,
+        WidgetLayer,
+        WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1499,6 +1503,55 @@ void main() {
         notifier.updateEditorEditingParameters(CompleteParameters.fromMap({}));
         expect(container.read(videoEditorProvider).stillStickers, isEmpty);
       });
+
+      test(
+        'canceling a still fallback before encoding keeps it from starting',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+          container
+              .read(clipManagerProvider.notifier)
+              .addClip(
+                limitClipDuration: false,
+                video: EditorVideo.file('/docs/clip.mp4'),
+                targetAspectRatio: .vertical,
+                originalAspectRatio: 9 / 16,
+                duration: const Duration(seconds: 2),
+              );
+          notifier.updateEditorEditingParameters(
+            CompleteParameters.fromMap({}).copyWith(
+              capturedLayers: [
+                ExportedLayer(
+                  layer: WidgetLayer(
+                    widget: const SizedBox(),
+                    meta: animatedTestSticker.toJson(),
+                  ),
+                  bytes: stillTestStickerBytes,
+                  logicalSize: const Size(2, 1),
+                ),
+              ],
+            ),
+          );
+          var renders = 0;
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renders++;
+                throw const StickersUnavailableException([animatedTestSticker]);
+              };
+
+          await notifier.startRenderVideo();
+          final retry = notifier.renderWithStillStickers();
+          await notifier.cancelRenderVideo();
+          await retry;
+
+          expect(renders, 1);
+          expect(container.read(videoEditorProvider).isProcessing, isFalse);
+        },
+      );
 
       test('flags renderFailed and clears isProcessing when render throws, '
           'then a retry re-renders (#6058)', () async {
