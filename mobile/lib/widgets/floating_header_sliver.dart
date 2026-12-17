@@ -30,12 +30,17 @@ class FloatingHeaderSliver extends StatefulWidget {
   /// The header, as tall as it wants to be.
   final Widget child;
 
+  /// Brings back the whole [FloatingHeaderSliver] that [context] is inside,
+  /// without moving the content. Does nothing outside one.
+  static void reveal(BuildContext context) =>
+      context.findAncestorStateOfType<_FloatingHeaderSliverState>()?.reveal();
+
   @override
-  State<FloatingHeaderSliver> createState() => FloatingHeaderSliverState();
+  State<FloatingHeaderSliver> createState() => _FloatingHeaderSliverState();
 }
 
 /// Slides a [FloatingHeaderSliver] in and out.
-class FloatingHeaderSliverState extends State<FloatingHeaderSliver>
+class _FloatingHeaderSliverState extends State<FloatingHeaderSliver>
     with SingleTickerProviderStateMixin {
   final GlobalKey _sliverKey = GlobalKey();
   late final AnimationController _slide;

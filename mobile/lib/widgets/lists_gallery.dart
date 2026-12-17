@@ -168,10 +168,9 @@ class _ListsGalleryState extends State<ListsGallery>
     // The destination may have been scrolled while a segment had keyboard
     // focus. Once the header has moved there, reveal it without moving the cards.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _headerKey.currentContext
-          ?.findAncestorStateOfType<FloatingHeaderSliverState>()
-          ?.reveal();
+      final header = _headerKey.currentContext;
+      if (!mounted || header == null) return;
+      FloatingHeaderSliver.reveal(header);
     });
   }
 
