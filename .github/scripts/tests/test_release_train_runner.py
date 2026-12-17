@@ -277,7 +277,6 @@ class RetryIdentityTest(unittest.TestCase):
             "release_notes": release_train_fakes.release_notes_bundle("android"),
         }
         runtime = runner.Runtime.__new__(runner.Runtime)
-        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
         runtime.cm = lambda *args: {"data": {
             "commit": {"hash": record["sha"]},
             "artifacts": [{"name": record["artifact_name"], "url": "private"}],
@@ -286,12 +285,17 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.refresh_store_authorization = Mock()
         runtime.play = Mock()
         action = record | {"kind": "retry-android-upload", "platform": "android"}
-        state = {}
-        with self.assertRaisesRegex(runner.BeforeStoreMutationError, missing):
-            runtime.execute(action, state, {})
+        for play_upload_skipped in (False, True):
+            with self.subTest(play_upload_skipped=play_upload_skipped):
+                runtime.ledger = release_train_fakes.MemoryLedgerStore({
+                    "artifacts/android/10.json": record | {"play_upload_skipped": play_upload_skipped},
+                })
+                state = {}
+                with self.assertRaisesRegex(runner.BeforeStoreMutationError, missing):
+                    runtime.execute(action, state, {})
+                self.assertNotIn("resolved_android_uploads", state)
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
-        self.assertNotIn("resolved_android_uploads", state)
 
     def test_deferred_digest_is_checked_before_upload(self):
         from release_train.runner import Runtime

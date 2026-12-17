@@ -2032,6 +2032,8 @@ class Runtime:
                             "Google Play was not contacted"
                         ) from None
                     raise
+                # Older retained artifacts predate the publisher's Flutter check.
+                verify_flutter_libraries(path)
                 from release_train.release_notes import notes_for
 
                 notes = notes_for(bundle, "google_play")
@@ -2064,8 +2066,6 @@ class Runtime:
                 "Retained signed AAB has no downloadable artifact URL"
             )
         verify_bundle(path, record["digest"])
-        # Older retained artifacts predate the publisher's Flutter check.
-        verify_flutter_libraries(path)
 
     def claim(self, build, channel):
         self.ledger.create_json(
