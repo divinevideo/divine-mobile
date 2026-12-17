@@ -2635,7 +2635,7 @@ void main() {
       }) => OutgoingVideoDm(
         id: id,
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: const [recipientPubkey],
         localPath: '/documents/$id.mp4',
         requestedAt: DateTime.utc(2026, 11, 13, 10),
         phase: phase,
@@ -2794,7 +2794,7 @@ void main() {
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationVideoSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             file: File('/documents/picked.mp4'),
             createdAt: 1700000042,
           ),
@@ -2804,7 +2804,7 @@ void main() {
           final captured = verify(
             () => mockVideoOutbox.sendVideo(
               conversationId: conversationId,
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: [recipientPubkey],
               file: captureAny(named: 'file'),
               createdAt: 1700000042,
             ),
@@ -2834,7 +2834,7 @@ void main() {
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationClipsSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             clips: clips,
             createdAt: 1700000042,
           ),
@@ -2844,7 +2844,7 @@ void main() {
           verify(
             () => mockVideoOutbox.sendClips(
               conversationId: conversationId,
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: [recipientPubkey],
               clips: clips,
               createdAt: 1700000042,
             ),
@@ -2908,7 +2908,7 @@ void main() {
       final entry = OutgoingVideoDm(
         id: 'video-1',
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: const [recipientPubkey],
         localPath: '/documents/video-1.mp4',
         requestedAt: DateTime.utc(2026, 11, 13),
       );
@@ -3200,12 +3200,12 @@ void main() {
         final file = File('/documents/picked.mp4');
         expect(
           ConversationVideoSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             file: file,
           ),
           equals(
             ConversationVideoSendRequested(
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: const [recipientPubkey],
               file: file,
             ),
           ),

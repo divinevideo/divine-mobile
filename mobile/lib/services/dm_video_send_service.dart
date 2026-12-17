@@ -263,6 +263,45 @@ class DmVideoSendService {
     );
   }
 
+  /// Sends [uploaded] to every other member of a group, [recipientPubkeys],
+  /// as one kind 15 file message through
+  /// [DmRepository.sendGroupFileMessage].
+  ///
+  /// Works as [publishVideo] does, and also reports each member that has the
+  /// message to [onDelivered]. A retry passes them back as [deliveredPubkeys],
+  /// with the retained [rumor], and only the others are sent to again.
+  ///
+  /// Throws [DmVideoSendCancelled] if [cancellation] ended the attempt before
+  /// publication started; nothing is published then. Errors from
+  /// [DmRepository.sendGroupFileMessage] pass through unchanged.
+  @useResult
+  Future<NIP17SendResult> publishGroupVideo({
+    required List<String> recipientPubkeys,
+    required DmVideoUpload uploaded,
+    List<List<String>> extraTags = const [],
+    int? createdAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
+    Set<String> deliveredPubkeys = const {},
+    void Function(String pubkey)? onDelivered,
+    void Function(DmVideoSendPhase phase)? onPhase,
+    DmVideoSendCancellation? cancellation,
+  }) async {
+    cancellation?.beginPublication();
+    onPhase?.call(DmVideoSendPhase.sending);
+    return _dmRepository.sendGroupFileMessage(
+      recipientPubkeys: recipientPubkeys,
+      fileUrl: uploaded.fileUrl,
+      fileMetadata: uploaded.fileMetadata,
+      extraTags: extraTags,
+      createdAt: createdAt,
+      rumor: rumor,
+      onRumorCreated: onRumorCreated,
+      deliveredPubkeys: deliveredPubkeys,
+      onDelivered: onDelivered,
+    );
+  }
+
   /// Best-effort deletion of the ciphertext temp file.
   ///
   /// A failure to delete must not mask the send result, so filesystem errors

@@ -237,7 +237,7 @@ void main() {
         addTearDown(outbox.dispose);
         outbox.sendVideo(
           conversationId: testConversationId,
-          recipientPubkey: otherPubkey,
+          recipientPubkeys: [otherPubkey],
           file: File('/tmp/clip.mp4'),
         );
         onPhase!(DmVideoSendPhase.uploading);

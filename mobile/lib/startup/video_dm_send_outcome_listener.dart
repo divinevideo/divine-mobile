@@ -104,7 +104,30 @@ class _VideoDmSendOutcomeListenerState
     BuildContext context,
     VideoDmSendOutcome outcome,
   ) async {
-    final pubkey = outcome.recipientPubkey;
+    final pubkeys = outcome.recipientPubkeys;
+    if (pubkeys.length == 1) return _peerName(context, pubkeys.single);
+    // A group is named as the inbox names it: its title, or its members.
+    final conversation = await ref
+        .read(dmRepositoryProvider)
+        .getConversation(outcome.conversationId);
+    if (!mounted || !context.mounted) return '';
+    final names = <String>[];
+    for (final pubkey in pubkeys) {
+      final name = await _peerName(context, pubkey);
+      if (!mounted || !context.mounted) return '';
+      if (name.isNotEmpty) names.add(name);
+    }
+    if (names.isEmpty) return conversation?.subject ?? '';
+    return dmConversationDisplayTitle(
+      context,
+      isGroup: true,
+      peerName: names.first,
+      otherMemberNames: names.skip(1).toList(),
+      subject: conversation?.subject,
+    );
+  }
+
+  Future<String> _peerName(BuildContext context, String pubkey) async {
     final vanished = await ref.read(
       profileVanishedSnapshotProvider(pubkey).future,
     );
@@ -160,7 +183,9 @@ class _VideoDmSendOutcomeListenerState
         name: 'VideoDmSendOutcomeListener',
         category: LogCategory.ui,
       );
-      chatName = UserProfile.defaultDisplayNameFor(outcome.recipientPubkey);
+      chatName = UserProfile.defaultDisplayNameFor(
+        outcome.recipientPubkeys.first,
+      );
     }
     if (!mounted || !context.mounted || generation != _generation) {
       return;

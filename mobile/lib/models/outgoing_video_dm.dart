@@ -86,7 +86,7 @@ class OutgoingVideoDm extends Equatable {
   const OutgoingVideoDm({
     required this.id,
     required this.conversationId,
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required this.localPath,
     required this.requestedAt,
     this.createdAt,
@@ -110,8 +110,9 @@ class OutgoingVideoDm extends Equatable {
   /// The conversation the video is sent in.
   final String conversationId;
 
-  /// Hex public key of the recipient.
-  final String recipientPubkey;
+  /// Hex public keys it is sent to: the peer of a one-to-one chat, or every
+  /// other member of a group.
+  final List<String> recipientPubkeys;
 
   /// The picked or library file being sent.
   final String localPath;
@@ -197,7 +198,7 @@ class OutgoingVideoDm extends Equatable {
   }) => OutgoingVideoDm(
     id: id,
     conversationId: conversationId,
-    recipientPubkey: recipientPubkey,
+    recipientPubkeys: recipientPubkeys,
     localPath: localPath,
     clip: clip,
     batchId: batchId,
@@ -221,7 +222,7 @@ class OutgoingVideoDm extends Equatable {
   List<Object?> get props => [
     id,
     conversationId,
-    recipientPubkey,
+    recipientPubkeys,
     localPath,
     clip,
     batchId,
@@ -245,7 +246,7 @@ class VideoDmSendOutcome extends Equatable {
   /// Creates a [VideoDmSendOutcome].
   const VideoDmSendOutcome({
     required this.conversationId,
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required this.status,
     required this.sentCount,
     required this.total,
@@ -258,8 +259,9 @@ class VideoDmSendOutcome extends Equatable {
   /// Whether the send was for an editable video project.
   final bool isDraft;
 
-  /// The peer used to resolve the chat's display name in the UI layer.
-  final String recipientPubkey;
+  /// Whom it was sent to, used to name the chat in the UI layer: the peer of
+  /// a one-to-one chat, or every other member of a group.
+  final List<String> recipientPubkeys;
 
   /// The terminal status: [VideoDmOutcomeStatus.sent] when everything went
   /// out.
@@ -277,7 +279,7 @@ class VideoDmSendOutcome extends Equatable {
   @override
   List<Object?> get props => [
     conversationId,
-    recipientPubkey,
+    recipientPubkeys,
     status,
     sentCount,
     total,

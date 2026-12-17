@@ -265,7 +265,7 @@ void main() {
     int? createdAt,
   }) => outbox.sendVideo(
     conversationId: conversationId,
-    recipientPubkey: _recipientPubkey,
+    recipientPubkeys: [_recipientPubkey],
     file: File(path),
     createdAt: createdAt,
   );
@@ -273,7 +273,7 @@ void main() {
   void sendClips(List<DivineVideoClip> clips, {int? createdAt}) =>
       outbox.sendClips(
         conversationId: 'c1',
-        recipientPubkey: _recipientPubkey,
+        recipientPubkeys: [_recipientPubkey],
         clips: clips,
         createdAt: createdAt,
       );
@@ -306,6 +306,9 @@ void main() {
       registerFallbackValue((int _) {});
       registerFallbackValue(DmVideoSendCancellation()..finish());
       registerFallbackValue(_uploadOf('/tmp/fallback.mp4'));
+      registerFallbackValue(<String>[]);
+      registerFallbackValue(<String>{});
+      registerFallbackValue((String _) {});
     });
 
     setUp(() {
@@ -329,7 +332,7 @@ void main() {
 
         outbox.sendDraft(
           conversationId: 'c1',
-          recipientPubkey: _recipientPubkey,
+          recipientPubkeys: [_recipientPubkey],
           file: file,
         );
         await pumpEventQueue();
@@ -363,7 +366,7 @@ void main() {
 
       outbox.sendDraft(
         conversationId: 'c1',
-        recipientPubkey: _recipientPubkey,
+        recipientPubkeys: [_recipientPubkey],
         file: file,
         title: '  Beach cut  ',
         blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
@@ -397,7 +400,7 @@ void main() {
 
         outbox.sendDraft(
           conversationId: 'c1',
-          recipientPubkey: _recipientPubkey,
+          recipientPubkeys: [_recipientPubkey],
           file: file,
           title: 'Beach cut',
         );
@@ -432,7 +435,7 @@ void main() {
 
       outbox.sendDraft(
         conversationId: 'c1',
-        recipientPubkey: _recipientPubkey,
+        recipientPubkeys: [_recipientPubkey],
         file: file,
         title: ' ',
       );
@@ -667,7 +670,7 @@ void main() {
         expect(events, isNotEmpty);
         final entry = events.first.single;
         expect(entry.localPath, equals('/v/picked.mp4'));
-        expect(entry.recipientPubkey, equals(_recipientPubkey));
+        expect(entry.recipientPubkeys, equals([_recipientPubkey]));
         expect(entry.conversationId, equals('c1'));
         expect(entry.requestedAt, equals(DateTime.utc(2026, 11, 13)));
         expect(
@@ -777,7 +780,7 @@ void main() {
           equals([
             const VideoDmSendOutcome(
               conversationId: 'c1',
-              recipientPubkey: _recipientPubkey,
+              recipientPubkeys: [_recipientPubkey],
               status: VideoDmOutcomeStatus.sent,
               sentCount: 1,
               total: 1,
@@ -865,7 +868,7 @@ void main() {
           equals([
             const VideoDmSendOutcome(
               conversationId: 'c1',
-              recipientPubkey: _recipientPubkey,
+              recipientPubkeys: [_recipientPubkey],
               status: VideoDmOutcomeStatus.tooLarge,
               sentCount: 0,
               total: 1,
@@ -895,7 +898,7 @@ void main() {
           equals([
             const VideoDmSendOutcome(
               conversationId: 'c1',
-              recipientPubkey: _recipientPubkey,
+              recipientPubkeys: [_recipientPubkey],
               status: VideoDmOutcomeStatus.failed,
               sentCount: 0,
               total: 1,
@@ -934,7 +937,7 @@ void main() {
               if (isDraft) {
                 outbox.sendDraft(
                   conversationId: 'c1',
-                  recipientPubkey: _recipientPubkey,
+                  recipientPubkeys: [_recipientPubkey],
                   file: file,
                 );
               } else {
@@ -1174,7 +1177,7 @@ void main() {
             equals([
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.sent,
                 sentCount: 2,
                 total: 2,
@@ -1382,7 +1385,7 @@ void main() {
             equals([
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.clipNotVerified,
                 sentCount: 0,
                 total: 3,
@@ -1434,7 +1437,7 @@ void main() {
           equals([
             const VideoDmSendOutcome(
               conversationId: 'c1',
-              recipientPubkey: _recipientPubkey,
+              recipientPubkeys: [_recipientPubkey],
               status: VideoDmOutcomeStatus.failed,
               sentCount: 0,
               total: 2,
@@ -1614,7 +1617,7 @@ void main() {
             equals([
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.failed,
                 sentCount: 0,
                 total: 2,
@@ -1651,7 +1654,7 @@ void main() {
           equals([
             const VideoDmSendOutcome(
               conversationId: 'c1',
-              recipientPubkey: _recipientPubkey,
+              recipientPubkeys: [_recipientPubkey],
               status: VideoDmOutcomeStatus.failed,
               sentCount: 1,
               total: 3,
@@ -1690,7 +1693,7 @@ void main() {
           equals([
             const VideoDmSendOutcome(
               conversationId: 'c1',
-              recipientPubkey: _recipientPubkey,
+              recipientPubkeys: [_recipientPubkey],
               status: VideoDmOutcomeStatus.tooLarge,
               sentCount: 1,
               total: 3,
@@ -1787,7 +1790,7 @@ void main() {
               equals(
                 const VideoDmSendOutcome(
                   conversationId: 'c1',
-                  recipientPubkey: _recipientPubkey,
+                  recipientPubkeys: [_recipientPubkey],
                   status: VideoDmOutcomeStatus.sent,
                   sentCount: 1,
                   total: 1,
@@ -1859,7 +1862,7 @@ void main() {
               equals(
                 const VideoDmSendOutcome(
                   conversationId: 'c1',
-                  recipientPubkey: _recipientPubkey,
+                  recipientPubkeys: [_recipientPubkey],
                   status: VideoDmOutcomeStatus.sent,
                   sentCount: 2,
                   total: 2,
@@ -2138,14 +2141,14 @@ void main() {
             equals([
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.failed,
                 sentCount: 0,
                 total: 1,
               ),
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.sent,
                 sentCount: 1,
                 total: 1,
@@ -2215,14 +2218,14 @@ void main() {
             equals([
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.failed,
                 sentCount: 1,
                 total: 2,
               ),
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.sent,
                 sentCount: 1,
                 total: 1,
@@ -2260,7 +2263,7 @@ void main() {
             equals(
               const VideoDmSendOutcome(
                 conversationId: 'c1',
-                recipientPubkey: _recipientPubkey,
+                recipientPubkeys: [_recipientPubkey],
                 status: VideoDmOutcomeStatus.clipNotVerified,
                 sentCount: 0,
                 total: 1,
@@ -2628,6 +2631,82 @@ void main() {
           },
         );
 
+        group('to a group', () {
+          const secondMember =
+              '2222222222222222222222222222222222222222222222222222222222222222';
+
+          test('a retry sends the same rumor only to the members still '
+              'missing it', () async {
+            stubSends(const []);
+            final initial = Event(
+              'a' * 64,
+              15,
+              [
+                ['p', _recipientPubkey],
+                ['p', secondMember],
+              ],
+              'uploaded-file',
+              createdAt: 1700000000,
+            );
+            final calls = <({Set<String> delivered, Event? rumor})>[];
+            when(
+              () => service.publishGroupVideo(
+                recipientPubkeys: any(named: 'recipientPubkeys'),
+                uploaded: any(named: 'uploaded'),
+                extraTags: any(named: 'extraTags'),
+                createdAt: any(named: 'createdAt'),
+                rumor: any(named: 'rumor'),
+                onRumorCreated: any(named: 'onRumorCreated'),
+                deliveredPubkeys: any(named: 'deliveredPubkeys'),
+                onDelivered: any(named: 'onDelivered'),
+                onPhase: any(named: 'onPhase'),
+                cancellation: any(named: 'cancellation'),
+              ),
+            ).thenAnswer((invocation) async {
+              final rumor = invocation.namedArguments[#rumor] as Event?;
+              calls.add((
+                delivered: Set.of(
+                  invocation.namedArguments[#deliveredPubkeys] as Set<String>,
+                ),
+                rumor: rumor,
+              ));
+              (invocation.namedArguments[#onRumorCreated]
+                      as void Function(Event)?)
+                  ?.call(rumor ?? initial);
+              if (calls.length == 1) {
+                (invocation.namedArguments[#onDelivered]
+                        as void Function(String)?)
+                    ?.call(_recipientPubkey);
+                return const NIP17SendResult.failure(
+                  'Group file message reached 1 of 2 members',
+                );
+              }
+              return _success('rumor-group');
+            });
+            outbox = createOutbox();
+            final events = recordConversation('c1');
+            outbox.sendVideo(
+              conversationId: 'c1',
+              recipientPubkeys: const [_recipientPubkey, secondMember],
+              file: File('/v/a.mp4'),
+            );
+            await pumpEventQueue();
+            expect(events.last.single.phase, OutgoingVideoDmPhase.failed);
+
+            outbox.retry(events.last.single.id);
+            await pumpEventQueue();
+
+            verifyNever(() => anyPublishVideoOn(service));
+            expect(calls, hasLength(2));
+            expect(calls.first.delivered, isEmpty);
+            expect(calls.first.rumor, isNull);
+            expect(calls.last.delivered, equals({_recipientPubkey}));
+            expect(calls.last.rumor, same(initial));
+            expect(uploads, hasLength(1));
+            expect(events.last.single.phase, OutgoingVideoDmPhase.sent);
+          });
+        });
+
         group('keeps the first rumor created_at', () {
           late List<int?> givenCreatedAt;
           late int nextStamp;
@@ -2992,7 +3071,7 @@ void main() {
 
         outbox.sendDraft(
           conversationId: 'c1',
-          recipientPubkey: _recipientPubkey,
+          recipientPubkeys: [_recipientPubkey],
           file: file,
           coverPath: cover.path,
         );
@@ -3273,7 +3352,7 @@ void main() {
     }) => OutgoingVideoDm(
       id: 'e1',
       conversationId: 'c1',
-      recipientPubkey: _recipientPubkey,
+      recipientPubkeys: const [_recipientPubkey],
       localPath: '/v/a.mp4',
       requestedAt: DateTime.utc(2026, 11, 13),
       phase: phase,
@@ -3341,7 +3420,7 @@ void main() {
       expect(
         const VideoDmSendOutcome(
           conversationId: 'c1',
-          recipientPubkey: _recipientPubkey,
+          recipientPubkeys: [_recipientPubkey],
           status: VideoDmOutcomeStatus.failed,
           sentCount: 1,
           total: 3,
@@ -3351,7 +3430,7 @@ void main() {
       expect(
         const VideoDmSendOutcome(
           conversationId: 'c1',
-          recipientPubkey: _recipientPubkey,
+          recipientPubkeys: [_recipientPubkey],
           status: VideoDmOutcomeStatus.failed,
           sentCount: 0,
           total: 3,
@@ -3361,7 +3440,7 @@ void main() {
       expect(
         const VideoDmSendOutcome(
           conversationId: 'c1',
-          recipientPubkey: _recipientPubkey,
+          recipientPubkeys: [_recipientPubkey],
           status: VideoDmOutcomeStatus.sent,
           sentCount: 3,
           total: 3,

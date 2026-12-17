@@ -209,6 +209,9 @@ class _MockAuthService extends MockAuthService {
 const _conversationId =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
+const _groupDraftPeer =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
 void main() {
   const currentPubkey =
       'aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd';
@@ -1144,7 +1147,8 @@ void main() {
     });
 
     // A note to yourself carries drafts between your own devices, so an own
-    // draft opens there and nowhere else.
+    // draft opens there and nowhere else. Another member's draft opens in a
+    // group as in a one-to-one chat.
     group('an own shared draft', () {
       final ownDraft = DmMessage(
         id: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
@@ -1196,6 +1200,51 @@ void main() {
 
         expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text(l10n.dmOpenDraft), findsNothing);
+      });
+
+      testWidgets('does not open in a group', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: const [otherPubkey, _groupDraftPeer],
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [ownDraft],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+        expect(find.text(l10n.dmOpenDraft), findsNothing);
+      });
+
+      testWidgets("a member's draft opens in a group", (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: const [otherPubkey, _groupDraftPeer],
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: ownDraft.id,
+                  conversationId: ownDraft.conversationId,
+                  senderPubkey: _groupDraftPeer,
+                  content: ownDraft.content,
+                  createdAt: ownDraft.createdAt,
+                  giftWrapId: ownDraft.giftWrapId,
+                  messageKind: ownDraft.messageKind,
+                  fileMetadata: ownDraft.fileMetadata,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+        expect(find.text(l10n.dmOpenDraft), findsOneWidget);
       });
     });
 
@@ -8036,7 +8085,7 @@ void main() {
       }) => OutgoingVideoDm(
         id: id,
         conversationId: 'conversation-1',
-        recipientPubkey: otherPubkey,
+        recipientPubkeys: const [otherPubkey],
         localPath: '${tempDir.path}/clip.mp4',
         requestedAt: now,
         phase: phase,
@@ -8125,31 +8174,42 @@ void main() {
         expect(emoji.dx, lessThan(send.dx));
       });
 
-      testWidgets('a group offers emoji only', (tester) async {
+      testWidgets('a group sends a picked video to every other member', (
+        tester,
+      ) async {
+        const secondMember =
+            'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
         stubNobodyHiddenFromDms();
+        final picked = pickedVideo();
         await tester.pumpWidget(
           buildSubject(
             sharedPreferences: preferences,
             state: const ConversationState(status: ConversationStatus.loaded),
-            counterparties: const [
-              otherPubkey,
-              'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
-            ],
+            counterparties: const [otherPubkey, secondMember],
+            videoPicker: _FakeImagePicker(picked),
           ),
         );
         await tester.pump();
 
         await openActions(tester);
-
-        expect(find.bySemanticsLabel(l10n.dmComposerShowEmoji), findsOneWidget);
-        expect(
-          find.bySemanticsLabel(l10n.dmAttachVideoFromGallery),
-          findsNothing,
-        );
         expect(
           find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
-          findsNothing,
+          findsOneWidget,
         );
+        await attachGalleryVideo(tester);
+        await tapSend(tester);
+
+        verify(
+          () => mockBloc.add(
+            any(
+              that: isA<ConversationVideoSendRequested>().having(
+                (event) => event.recipientPubkeys,
+                'recipientPubkeys',
+                [otherPubkey, secondMember],
+              ),
+            ),
+          ),
+        ).called(1);
       });
 
       testWidgets('a picked draft waits in the field, and its X takes it '
@@ -8219,9 +8279,9 @@ void main() {
             any(
               that: isA<ConversationVideoSendRequested>()
                   .having(
-                    (event) => event.recipientPubkey,
-                    'recipientPubkey',
-                    otherPubkey,
+                    (event) => event.recipientPubkeys,
+                    'recipientPubkeys',
+                    [otherPubkey],
                   )
                   .having((event) => event.file.path, 'file', picked.path),
             ),
@@ -8303,9 +8363,9 @@ void main() {
               any(
                 that: isA<ConversationClipsSendRequested>()
                     .having(
-                      (event) => event.recipientPubkey,
-                      'recipientPubkey',
-                      otherPubkey,
+                      (event) => event.recipientPubkeys,
+                      'recipientPubkeys',
+                      [otherPubkey],
                     )
                     .having((event) => event.clips, 'clips', equals(clips)),
               ),
@@ -8531,9 +8591,9 @@ void main() {
               any(
                 that: isA<ConversationClipsSendRequested>()
                     .having(
-                      (event) => event.recipientPubkey,
-                      'recipientPubkey',
-                      otherPubkey,
+                      (event) => event.recipientPubkeys,
+                      'recipientPubkeys',
+                      [otherPubkey],
                     )
                     .having((event) => event.clips, 'clips', equals(takes)),
               ),

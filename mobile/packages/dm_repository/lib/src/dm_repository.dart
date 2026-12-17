@@ -13454,23 +13454,12 @@ class DmRepository {
     // on the text paths is only an early-out to avoid enqueuing a doomed 1:1/
     // group intent, which the single-shot file send does not create.
 
-    final additionalTags = <List<String>>[
-      ['file-type', fileMetadata.fileType],
-      ['encryption-algorithm', fileMetadata.encryptionAlgorithm],
-      ['decryption-key', fileMetadata.decryptionKey],
-      ['decryption-nonce', fileMetadata.decryptionNonce],
-      ['x', fileHash],
-      if (fileMetadata.originalFileHash != null)
-        ['ox', fileMetadata.originalFileHash!],
-      if (fileMetadata.fileSize != null)
-        ['size', fileMetadata.fileSize.toString()],
-      if (fileMetadata.dimensions != null) ['dim', fileMetadata.dimensions!],
-      if (fileMetadata.blurhash != null) ['blurhash', fileMetadata.blurhash!],
-      if (fileMetadata.thumbnailUrl != null)
-        ['thumb', fileMetadata.thumbnailUrl!],
-      if (replyToId != null) ['e', replyToId],
-      ...extraTags,
-    ];
+    final additionalTags = _fileMessageTags(
+      fileMetadata,
+      fileHash: fileHash,
+      replyToId: replyToId,
+      extraTags: extraTags,
+    );
     if (rumor != null) {
       // Only the original ticket and signals marker may differ from today's
       // state. The caller's retained upload must still describe this account,
@@ -13711,6 +13700,342 @@ class DmRepository {
     }
 
     return result;
+  }
+
+  /// The NIP-17 tags a kind 15 file message carries after its `p` tags.
+  static List<List<String>> _fileMessageTags(
+    DmFileMetadata fileMetadata, {
+    required String fileHash,
+    String? replyToId,
+    List<List<String>> extraTags = const [],
+  }) => <List<String>>[
+    ['file-type', fileMetadata.fileType],
+    ['encryption-algorithm', fileMetadata.encryptionAlgorithm],
+    ['decryption-key', fileMetadata.decryptionKey],
+    ['decryption-nonce', fileMetadata.decryptionNonce],
+    ['x', fileHash],
+    if (fileMetadata.originalFileHash != null)
+      ['ox', fileMetadata.originalFileHash!],
+    if (fileMetadata.fileSize != null)
+      ['size', fileMetadata.fileSize.toString()],
+    if (fileMetadata.dimensions != null) ['dim', fileMetadata.dimensions!],
+    if (fileMetadata.blurhash != null) ['blurhash', fileMetadata.blurhash!],
+    if (fileMetadata.thumbnailUrl != null)
+      ['thumb', fileMetadata.thumbnailUrl!],
+    if (replyToId != null) ['e', replyToId],
+    ...extraTags,
+  ];
+
+  /// Sends an encrypted file message to every member of a group conversation.
+  ///
+  /// The group counterpart of [sendFileMessage]: one kind 15 rumor, `p`-tagged
+  /// for every member as [sendGroupMessage] builds it, wrapped once per member
+  /// and confirmed by a relay `OK` at that member's inbox. Like
+  /// [sendFileMessage] it has no queue row: the caller keeps the upload and
+  /// the rumor and retries with them.
+  ///
+  /// The sender's own copy is published, and the message stored, only once
+  /// every member has it, so the sender never sees a sent file some members
+  /// never got. [onDelivered] reports each member a relay accepted the wrap
+  /// for. A retry passes those back as [deliveredPubkeys] and sends the same
+  /// rumor to the others only.
+  ///
+  /// A member whose inbox cannot be read is not sent to, and the send fails
+  /// until it can be. Members the user blocked or muted are sent to, as a
+  /// group text message is.
+  ///
+  /// [createdAt], [rumor] and [onRumorCreated] work as in [sendFileMessage].
+  /// A retained rumor must match this account, the members and the file.
+  ///
+  /// Returns a success carrying the rumor's id once every member has the
+  /// message and it is stored. Its `recipientPubkey` is the first member, in
+  /// the order the rumor tags them. Returns a blocked result when a protected
+  /// minor's group holds a member they may not message, and a failure
+  /// otherwise.
+  ///
+  /// Throws [StateError] if the repository has not been initialized.
+  /// Throws [ArgumentError] if fewer than two members are given, a member is
+  /// invalid or this account, [fileUrl] is empty, [fileMetadata] carries no
+  /// file hash, or a retained [rumor] does not match this send.
+  @useResult
+  Future<NIP17SendResult> sendGroupFileMessage({
+    required List<String> recipientPubkeys,
+    required String fileUrl,
+    required DmFileMetadata fileMetadata,
+    List<List<String>> extraTags = const [],
+    int? createdAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
+    Set<String> deliveredPubkeys = const {},
+    void Function(String pubkey)? onDelivered,
+  }) async {
+    _assertInitialized();
+    recipientPubkeys.forEach(validatePubkey);
+    final members = {...recipientPubkeys}.toList()..sort();
+    if (members.length < 2) {
+      throw ArgumentError.value(
+        recipientPubkeys,
+        'recipientPubkeys',
+        'a group needs at least two other members',
+      );
+    }
+    if (members.any(_isSelf)) {
+      throw ArgumentError.value(
+        recipientPubkeys,
+        'recipientPubkeys',
+        'must not include this account',
+      );
+    }
+    if (fileUrl.trim().isEmpty) {
+      throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
+    }
+    final fileHash = fileMetadata.encryptedFileHash;
+    if (fileHash == null) {
+      // Never quotes the metadata: it carries the decryption key.
+      throw ArgumentError("fileMetadata must carry the encrypted file's hash");
+    }
+
+    final owner = _userPubkey;
+    final generation = _resetGeneration;
+    final service = _messageService!;
+    bool ended() => _ingestSessionEnded(owner, generation);
+    const accountChanged = NIP17SendResult.failure(
+      'The account changed before the group file message was sent',
+    );
+
+    // The group all-or-nothing gate of [sendGroupMessage] (#176): a protected
+    // minor may only send to a group whose every member is approved.
+    for (final pubkey in members) {
+      final permitted = await service.canSendTo(pubkey);
+      if (ended()) return accountChanged;
+      if (!permitted) {
+        return const NIP17SendResult.blocked(
+          'blocked: group contains a non-approved recipient',
+        );
+      }
+    }
+
+    final participants = [owner, ...members]..sort();
+    final conversationId = computeConversationId(participants);
+    final fileTags = _fileMessageTags(
+      fileMetadata,
+      fileHash: fileHash,
+      extraTags: extraTags,
+    );
+    final Event groupRumor;
+    if (rumor != null) {
+      // Only the typing marker may differ from today's state.
+      List<List<String>> withoutMarker(List<List<String>> tags) => [
+        for (final tag in tags)
+          if (tag.isEmpty || tag.first != dmSignalsTagName) tag,
+      ];
+      final canonical = Event(
+        owner,
+        EventKind.fileMessage,
+        rumor.tags,
+        fileUrl,
+        createdAt: rumor.createdAt,
+      );
+      final expectedTags = [
+        for (final pubkey in members) ['p', pubkey],
+        ...fileTags,
+      ];
+      if (rumor.pubkey != owner ||
+          rumor.kind != EventKind.fileMessage ||
+          rumor.content != fileUrl ||
+          canonical.id != rumor.id ||
+          (createdAt != null && createdAt != rumor.createdAt) ||
+          jsonEncode(withoutMarker(rumor.tags)) != jsonEncode(expectedTags)) {
+        throw ArgumentError(
+          'The retained rumor does not match this group file send',
+        );
+      }
+      groupRumor = rumor;
+    } else {
+      groupRumor = service.buildGroupRumor(
+        recipientPubkeys: members,
+        content: fileUrl,
+        eventKind: EventKind.fileMessage,
+        additionalTags: [...fileTags, ..._typingMarkerTags(owner, members)],
+        createdAt: createdAt ?? DmClock.now().nowSeconds,
+      );
+      if (_refuseIfOversized(groupRumor) case final oversized?) {
+        return oversized;
+      }
+      onRumorCreated?.call(groupRumor);
+      if (ended()) return accountChanged;
+    }
+
+    // Writing in a group the user left brings it back, as a text does
+    // (#10150).
+    await _removedConversationsDao?.markRejoined(
+      conversationId: conversationId,
+      ownerPubkey: owner,
+      at: groupRumor.createdAt,
+      isLocalSend: true,
+    );
+    if (ended()) return accountChanged;
+
+    final delivered = {
+      for (final pubkey in deliveredPubkeys)
+        if (members.contains(pubkey)) pubkey,
+    };
+    final pending = [
+      for (final pubkey in members)
+        if (!delivered.contains(pubkey)) pubkey,
+    ];
+    // Every inbox at once, so discovery does not stack one timeout per
+    // member, with the own copy's relays in the same stage.
+    final inboxes = <String, DmInboxLookup>{};
+    final (_, selfWrapRelays) = await (
+      Future.wait([
+        for (final pubkey in pending)
+          resolveDmInboxRelaysDetailed(
+            pubkey,
+          ).then((inbox) => inboxes[pubkey] = inbox),
+      ]),
+      _selfWrapTargetRelays(),
+    ).wait;
+    if (ended()) return accountChanged;
+
+    // The copy the signer built beside a member's wrap, published once for
+    // the whole group below (#10016).
+    Event? prebuiltOwnCopy;
+    final wrapIds = <String>[];
+    for (final pubkey in pending) {
+      if (ended()) return accountChanged;
+      if (await _isLeftConversation(conversationId)) {
+        return const NIP17SendResult.failure('group send cancelled by Leave');
+      }
+      // Without a readable inbox a pool `OK` is not delivery, and with no
+      // queue row nothing would send it again (#9883).
+      if (inboxes[pubkey]?.state == DmInboxResolution.unreadable) continue;
+      NIP17SendResult result;
+      try {
+        result = await _sendRumorWithTimeout(
+          generation: generation,
+          rumor: groupRumor,
+          recipientPubkey: pubkey,
+          targetRelays: inboxes[pubkey]?.relays,
+          selfWrapTargetRelays: selfWrapRelays,
+          awaitRecipientOk: true,
+          onSelfWrapDue: (wrap) => prebuiltOwnCopy ??= wrap,
+        );
+      } on Object catch (e, stackTrace) {
+        // The message service returns its failures as results, so a throw is
+        // a defect. It costs that member only.
+        Log.error(
+          'Group file send to ${pubkeyForLogs(pubkey)} threw outside its '
+          'result; recorded as a failure for that member',
+          category: LogCategory.system,
+          error: e,
+          stackTrace: stackTrace,
+        );
+        _errorReporter?.call(
+          e,
+          stackTrace,
+          site: DmRepositoryReportableSites.groupMemberAttemptUnexpectedThrow,
+        );
+        continue;
+      }
+      if (!result.success) continue;
+      delivered.add(pubkey);
+      onDelivered?.call(pubkey);
+      if (result.messageEventId case final wrapId?) wrapIds.add(wrapId);
+    }
+
+    // A member who has the message gets its alert even when others do not.
+    for (final wrapId in wrapIds) {
+      await _markNotifyDelivered(owner, wrapId);
+      _settleNotifyDetached(owner, wrapId);
+    }
+    if (ended()) return accountChanged;
+    if (delivered.length < members.length) {
+      return NIP17SendResult.failure(
+        'Group file message reached ${delivered.length} of '
+        '${members.length} members',
+      );
+    }
+
+    final ownCopy = await service.publishSelfWrap(
+      rumorEvent: groupRumor,
+      targetRelays: selfWrapRelays,
+      prebuiltSelfWrap: prebuiltOwnCopy,
+      sessionRefusal: () => ended() ? accountChanged : null,
+    );
+    final success = NIP17SendResult.success(
+      rumorEventId: groupRumor.id,
+      messageEventId:
+          ownCopy.messageEventId ??
+          (wrapIds.isEmpty ? groupRumor.id : wrapIds.first),
+      recipientPubkey: members.first,
+      selfWrapPublished: ownCopy.success,
+    );
+    // A session that ended after the publish keeps the delivery when the own
+    // copy brings the message back, as [sendFileMessage] does.
+    NIP17SendResult endedAfterPublish() =>
+        _userPubkey == owner && ownCopy.success ? success : accountChanged;
+    if (ended()) return endedAfterPublish();
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    void requireCurrentSession() {
+      if (ended()) throw const _FileSendSessionEnded();
+    }
+
+    try {
+      await _conversationsDao.runInTransaction(() async {
+        requireCurrentSession();
+        await _directMessagesDao.insertMessage(
+          id: groupRumor.id,
+          conversationId: conversationId,
+          senderPubkey: owner,
+          content: fileUrl,
+          // The rumor's own time, so a file sent with a text keeps its place
+          // before it, as the members see it.
+          createdAt: groupRumor.createdAt,
+          giftWrapId: success.messageEventId!,
+          messageKind: EventKind.fileMessage,
+          fileType: fileMetadata.fileType,
+          encryptionAlgorithm: fileMetadata.encryptionAlgorithm,
+          decryptionKey: fileMetadata.decryptionKey,
+          decryptionNonce: fileMetadata.decryptionNonce,
+          fileHash: fileHash,
+          originalFileHash: fileMetadata.originalFileHash,
+          fileSize: fileMetadata.fileSize,
+          dimensions: fileMetadata.dimensions,
+          blurhash: fileMetadata.blurhash,
+          thumbnailUrl: fileMetadata.thumbnailUrl,
+          // With the `p` tags: a destroyed room's membership is rebuilt from
+          // them (#8407).
+          tagsJson: jsonEncode(groupRumor.tags),
+          ownerPubkey: owner,
+        );
+
+        requireCurrentSession();
+        final existing = await _conversationsDao.getConversation(
+          conversationId,
+          ownerPubkey: owner,
+        );
+        requireCurrentSession();
+        await _upsertSentConversationAndMarkRead(
+          id: conversationId,
+          participantPubkeys: jsonEncode(participants),
+          isGroup: true,
+          createdAt: existing?.createdAt ?? now,
+          lastMessageId: groupRumor.id,
+          lastMessageContent: _filePreviewToken(fileMetadata.fileType),
+          lastMessageTimestamp: groupRumor.createdAt,
+          lastMessageSenderPubkey: owner,
+          ownerPubkey: owner,
+          dmProtocol: existing?.dmProtocol,
+        );
+        requireCurrentSession();
+      });
+    } on _FileSendSessionEnded {
+      return endedAfterPublish();
+    }
+    if (ended()) return endedAfterPublish();
+    return success;
   }
 
   // -------------------------------------------------------------------------

@@ -1,8 +1,9 @@
 // ABOUTME: Exports a saved draft and queues it in the DM outbox for one
-// ABOUTME: recipient, checking the account and the recipient on the way.
+// ABOUTME: recipient or a group, checking the account and recipients on the way.
 
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
@@ -20,13 +21,13 @@ enum DraftDmSendOutcome {
   /// The exported draft is larger than a direct message can carry.
   tooLarge,
 
-  /// The send policy does not let this account message the recipient.
+  /// The send policy does not let this account message a recipient.
   blocked,
 
-  /// The sender has blocked the recipient.
+  /// The sender has blocked the recipient, or every member of a group.
   recipientBlockedByUs,
 
-  /// The recipient is a retired account nobody reads.
+  /// A recipient is a retired account nobody reads.
   retiredRecipient,
 
   /// The account changed, or the caller stopped owning the send, before the
@@ -35,17 +36,17 @@ enum DraftDmSendOutcome {
 }
 
 /// Prepares one of the sender's drafts as an editable project and queues it
-/// for one recipient.
+/// for one recipient, or for every other member of a group.
 ///
 /// Shared by the library's share sheet and the message composer, so both
 /// check the same things in the same order.
 class DraftDmSender {
-  /// Creates a sender from [senderPubkey] to [recipientPubkey], queueing in
-  /// [conversationId] when the thread is known, or in the one-to-one thread
-  /// derived from the two otherwise.
+  /// Creates a sender from [senderPubkey] to [recipientPubkeys], queueing in
+  /// [conversationId] when the thread is known, or in the thread derived from
+  /// them otherwise.
   DraftDmSender({
     required this.senderPubkey,
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required Future<DivineVideoDraft?> Function(String) loadDraft,
     required Future<void> Function(DivineVideoDraft) signDraft,
     required Future<File> Function(DivineVideoDraft) exportDraft,
@@ -68,8 +69,9 @@ class DraftDmSender {
   /// The account the draft belongs to and is sent from.
   final String senderPubkey;
 
-  /// The one person the draft is sent to.
-  final String recipientPubkey;
+  /// Whom the draft is sent to: the peer of a one-to-one chat, or every other
+  /// member of a group.
+  final List<String> recipientPubkeys;
 
   final String? _conversationId;
   final Future<DivineVideoDraft?> Function(String) _loadDraft;
@@ -91,7 +93,7 @@ class DraftDmSender {
   /// The conversation the draft is queued in.
   String get conversationId =>
       _conversationId ??
-      DmRepository.computeConversationId([senderPubkey, recipientPubkey]);
+      DmRepository.computeConversationId([senderPubkey, ...recipientPubkeys]);
 
   /// Exports the draft [draftId] and queues it, or says why it did not.
   /// [createdAt] dates its message, in Unix seconds; null dates it when it is
@@ -120,7 +122,7 @@ class DraftDmSender {
       if (lateRefusal != null) return lateRefusal;
       _outbox.sendDraft(
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: recipientPubkeys,
         file: bundle,
         title: draft.title,
         blurhash: blurhash,
@@ -149,15 +151,24 @@ class DraftDmSender {
     }
   }
 
-  /// Null when the recipient may be sent to, or why not.
+  /// Null when the recipients may be sent to, or why not.
+  ///
+  /// A group goes out only when the policy allows every member, as a group
+  /// text does. It is refused as blocked only when the sender blocked every
+  /// member: a group with some of them blocked stays writable.
   Future<DraftDmSendOutcome?> _checkRecipient() async {
-    final decision = await _sendPolicy(recipientPubkey);
+    final decisions = [
+      for (final pubkey in recipientPubkeys) await _sendPolicy(pubkey),
+    ];
     if (!_ownsSession()) return DraftDmSendOutcome.accountChanged;
-    if (_isBlocked(recipientPubkey)) {
+    if (recipientPubkeys.every(_isBlocked)) {
       return DraftDmSendOutcome.recipientBlockedByUs;
     }
-    return switch (decision) {
-      DmSendPolicyDecision.allowed => null,
+    final refused = decisions.firstWhereOrNull(
+      (decision) => decision != DmSendPolicyDecision.allowed,
+    );
+    return switch (refused) {
+      null || DmSendPolicyDecision.allowed => null,
       DmSendPolicyDecision.terminallyBlockedRetain =>
         DraftDmSendOutcome.retiredRecipient,
       DmSendPolicyDecision.terminallyBlockedDiscard ||

@@ -32,7 +32,7 @@ OutgoingVideoDm _entry({
 }) => OutgoingVideoDm(
   id: 'entry',
   conversationId: 'conversation',
-  recipientPubkey: 'b' * 64,
+  recipientPubkeys: ['b' * 64],
   localPath: '/video.mp4',
   requestedAt: DateTime.utc(2026, 11, 13),
   phase: phase,

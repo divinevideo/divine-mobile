@@ -93,6 +93,13 @@ Two more paths build a rumor and are not retries of a stored one:
   ticket tag even if ticket or consent state changed. If the first attempt
   could not build a rumor, for example because the recipient's inbox could
   not be read, the retry builds the first rumor.
+- `sendGroupFileMessage` (video DMs in a group) builds one rumor for every
+  member and keeps it the same way, through `rumor:` and `onRumorCreated`.
+  `VideoDmOutbox` also keeps the members `onDelivered` reported, and a retry
+  passes them back as `deliveredPubkeys`, so only the members still missing
+  the message are sent to. The own copy is published, and the message stored,
+  only once every member has it; until then the outbox card stays failed and
+  can be retried.
 
 The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
 decided once when the rumor is built. A retry or replay keeps the stored

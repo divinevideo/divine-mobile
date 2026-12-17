@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,8 @@ import 'package:unified_logger/unified_logger.dart' show LogCaptureService;
 
 class _MockProfileReader extends Mock implements ProfileReader {}
 
+class _MockDmRepository extends Mock implements DmRepository {}
+
 class _FakeOutbox extends Fake implements VideoDmOutbox {
   final controller = StreamController<VideoDmSendOutcome>.broadcast();
 
@@ -41,7 +44,7 @@ VideoDmSendOutcome _outcome(
   bool isDraft = false,
 }) => VideoDmSendOutcome(
   conversationId: conversationId,
-  recipientPubkey: '1' * 64,
+  recipientPubkeys: ['1' * 64],
   status: status,
   sentCount: sent,
   total: total,
@@ -303,6 +306,96 @@ void main() {
         expect(find.textContaining(recipient), findsNothing);
       },
     );
+
+    group('names a group', () {
+      final first = '1' * 64;
+      final second = '3' * 64;
+      late _MockDmRepository dmRepository;
+
+      UserProfile profileOf(String pubkey, String name) => UserProfile(
+        pubkey: pubkey,
+        displayName: name,
+        rawData: {'display_name': name},
+        eventId: '2' * 64,
+        createdAt: DateTime(2026),
+      );
+
+      Future<void> pumpGroup(WidgetTester tester, {String? subject}) async {
+        final profiles = _MockProfileReader();
+        when(
+          () => profiles.getCachedProfile(pubkey: first),
+        ).thenAnswer((_) async => profileOf(first, 'Camera friend'));
+        when(
+          () => profiles.getCachedProfile(pubkey: second),
+        ).thenAnswer((_) async => profileOf(second, 'Skater'));
+        dmRepository = _MockDmRepository();
+        when(() => dmRepository.getConversation('group')).thenAnswer(
+          (_) async => DmConversation(
+            id: 'group',
+            participantPubkeys: [first, second],
+            isGroup: true,
+            createdAt: 1700000000,
+            subject: subject,
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              videoDmOutboxProvider.overrideWithValue(outbox),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              profileReadRepositoryProvider.overrideWithValue(profiles),
+              for (final pubkey in [first, second]) ...[
+                profileVanishedSnapshotProvider(
+                  pubkey,
+                ).overrideWith((ref) async => false),
+                moderationPresentationProvider(
+                  pubkey,
+                ).overrideWithValue(ModerationPresentation.ordinary),
+              ],
+            ],
+            child: VideoDmSendOutcomeListener(
+              child: MaterialApp(
+                navigatorKey: NavigatorKeys.root,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const Scaffold(body: SizedBox()),
+              ),
+            ),
+          ),
+        );
+        outbox.controller.add(
+          VideoDmSendOutcome(
+            conversationId: 'group',
+            recipientPubkeys: [first, second],
+            status: VideoDmOutcomeStatus.sent,
+            sentCount: 1,
+            total: 1,
+          ),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('by its subject', (tester) async {
+        await pumpGroup(tester, subject: 'Ski trip');
+
+        expect(find.text(inChat('Ski trip', l10n.dmVideoSent)), findsOneWidget);
+      });
+
+      testWidgets('by its members when it has no subject', (tester) async {
+        await pumpGroup(tester);
+
+        expect(
+          find.text(
+            inChat(
+              'Camera friend${l10n.inboxGroupMemberNamesSeparator}Skater',
+              l10n.dmVideoSent,
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
 
     testWidgets('names the chat by its generated name when the lookup fails', (
       tester,
