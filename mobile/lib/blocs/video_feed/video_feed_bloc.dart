@@ -17,6 +17,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/home_feed_resume_manager.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/services/classics_warmup.dart';
@@ -1316,15 +1317,16 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     if (source.type == VideoFeedSourceType.classic) {
       _detachClassicSessionIfDisallowed(emit);
     }
-    final canContinueEmptyForYou =
-        source.type == VideoFeedSourceType.forYou &&
+    final canContinueEmptyCursorFeed =
+        (source.type == VideoFeedSourceType.forYou ||
+            source.type == VideoFeedSourceType.newVideos) &&
         state.paginationCursor != null;
     // Skip if not in success state, already loading more, or no more content
     if (_activePaginationGeneration != null ||
         state.status != VideoFeedStatus.success ||
         state.isLoadingMore ||
         !state.hasMore ||
-        (state.videos.isEmpty && !canContinueEmptyForYou)) {
+        (state.videos.isEmpty && !canContinueEmptyCursorFeed)) {
       return;
     }
 
@@ -1373,8 +1375,14 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
       List<VideoEvent> playablePage(HomeFeedResult page) =>
           _withoutRemovedVideos(
-            page.videos,
-          ).where((video) => video.videoUrl != null).toList();
+                page.videos,
+              )
+              .where(
+                (video) =>
+                    video.videoUrl != null &&
+                    video.isSupportedOnCurrentPlatform,
+              )
+              .toList();
 
       List<VideoEvent> applyPageUpdates(
         List<VideoEvent> existing,
@@ -1594,7 +1602,17 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         name: 'VideoFeedBloc',
         category: LogCategory.video,
       );
-      emit(state.copyWith(isLoadingMore: false));
+      if (e is RelayPaginationStalledException && e.removedKeys.isNotEmpty) {
+        final surviving = [
+          for (final video in state.videos)
+            if (!e.removedKeys.contains(video.id.toLowerCase()) &&
+                !e.removedKeys.contains(video.feedDedupKey))
+              video,
+        ];
+        emit(state.copyWith(videos: surviving, isLoadingMore: false));
+      } else {
+        emit(state.copyWith(isLoadingMore: false));
+      }
     } finally {
       if (_activePaginationGeneration == paginationGeneration) {
         _activePaginationGeneration = null;

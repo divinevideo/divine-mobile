@@ -1412,6 +1412,56 @@ void main() {
           }
         },
       );
+
+      test(
+        'prunes removedKeys from screen when RelayPaginationStalledException '
+        'is thrown and preserves the retry cursor',
+        () async {
+          final firstVideos = _videos(2, idPrefix: 'stall');
+          final recoveredVideo = _videos(1, idPrefix: 'after').single;
+          var loadMoreCalls = 0;
+
+          when(
+            () => videosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            if (cursor == null) {
+              return HomeFeedResult(
+                videos: firstVideos,
+                hasMore: true,
+                paginationCursor: 'relay:200:w1',
+              );
+            }
+            loadMoreCalls++;
+            if (loadMoreCalls == 1) {
+              throw RelayPaginationStalledException(
+                removedKeys: {firstVideos.first.id},
+              );
+            }
+            return HomeFeedResult(videos: [recoveredVideo], hasMore: false);
+          });
+
+          final container = createContainer();
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(provider.future);
+
+          await container.read(provider.notifier).loadMore();
+          final afterStall = container.read(provider).requireValue;
+          expect(afterStall.error, isNotNull);
+          expect(afterStall.videos.map((v) => v.id), ['stall-1']);
+          expect(afterStall.hasMoreContent, isTrue);
+
+          await container.read(provider.notifier).loadMore();
+          final afterRetry = container.read(provider).requireValue;
+          expect(afterRetry.error, isNull);
+          expect(afterRetry.videos.map((v) => v.id), ['stall-1', 'after-0']);
+        },
+      );
     });
   });
 }

@@ -913,7 +913,7 @@ void main() {
       expect(result.videos.map((v) => v.id), ['seen-1']);
       expect(page, equals(1));
       expect(result.hasMore, isTrue);
-      expect(result.paginationCursor, 'cursor-1');
+      expect(result.paginationCursor, endsWith(':cursor-1'));
     });
 
     test(
@@ -960,12 +960,15 @@ void main() {
         expect(result.videos.map((v) => v.id), ['unseen-1', 'seen-1']);
         expect(page, equals(1));
         expect(result.hasMore, isTrue);
-        expect(result.paginationCursor, 'cursor-1');
+        expect(result.paginationCursor, endsWith(':cursor-1'));
 
-        final next = await repo.getNewVideos(limit: 2, cursor: 'cursor-1');
+        final next = await repo.getNewVideos(
+          limit: 2,
+          cursor: result.paginationCursor,
+        );
         expect(next.videos.map((v) => v.id), ['seen-2a', 'seen-2b']);
         expect(next.hasMore, isTrue);
-        expect(next.paginationCursor, 'cursor-2');
+        expect(next.paginationCursor, endsWith(':cursor-2'));
         expect(page, equals(2));
       },
     );

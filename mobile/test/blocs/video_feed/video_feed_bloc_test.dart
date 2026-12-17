@@ -13,6 +13,7 @@ import 'package:cache_sync/cache_sync.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -4779,6 +4780,156 @@ void main() {
             ['video-1', 'fresh-0', 'fresh-1'],
           );
           expect(bloc.state.videos.first.warnLabels, ['nudity']);
+          expect(bloc.state.hasMore, isFalse);
+        },
+      );
+
+      feedBlocTest(
+        'rejects exact-ID WebM replacements on iOS during newVideos loadMore',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final mp4 = createTestVideos(1).single;
+          final webmReplacement = mp4.copyWith(
+            videoUrl: 'https://example.com/video-0.webm',
+          );
+          final nextVideo = createTestVideos(
+            1,
+            startTimestamp: 1000,
+            idPrefix: 'next',
+          ).single;
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:ios-2',
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: [webmReplacement, nextVideo],
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.newVideos(),
+          videos: createTestVideos(1),
+          paginationCursor: 'p:ios-2',
+        ),
+        act: (bloc) => bloc.add(const VideoFeedLoadMoreRequested()),
+        verify: (bloc) {
+          expect(bloc.state.videos.any((v) => v.isWebM), isFalse);
+          expect(bloc.state.videos.map((v) => v.id), ['next-0']);
+        },
+      );
+
+      feedBlocTest(
+        'retries an empty newVideos feed with a saved cursor after a skipped '
+        'page removes the last video and the follow-up fetch fails',
+        setUp: () {
+          final onlyVideo = createTestVideos(1).single;
+          final recovered = createTestVideos(
+            1,
+            startTimestamp: 900,
+            idPrefix: 'recovered',
+          ).single;
+          var pageThreeCalls = 0;
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:skip-1',
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: const [],
+              hasMore: true,
+              paginationCursor: 'p:retry-2',
+              removedKeys: {onlyVideo.id},
+            ),
+          );
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:retry-2',
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer((_) async {
+            pageThreeCalls++;
+            if (pageThreeCalls == 1) {
+              throw const FunnelcakeApiException(
+                message: 'timeout',
+                statusCode: 503,
+              );
+            }
+            return HomeFeedResult(videos: [recovered], hasMore: false);
+          });
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.newVideos(),
+          videos: createTestVideos(1),
+          paginationCursor: 'p:skip-1',
+        ),
+        act: (bloc) async {
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await Future<void>.delayed(Duration.zero);
+          bloc.add(const VideoFeedLoadMoreRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((v) => v.id), ['recovered-0']);
+          expect(bloc.state.hasMore, isFalse);
+        },
+      );
+
+      feedBlocTest(
+        'prunes removedKeys on RelayPaginationStalledException and preserves '
+        'retry cursor in newVideos',
+        setUp: () {
+          final onlyVideo = createTestVideos(1).single;
+          final recovered = createTestVideos(
+            1,
+            startTimestamp: 900,
+            idPrefix: 'after-stall',
+          ).single;
+          var calls = 0;
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: 'relay:200:w1',
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer((_) async {
+            calls++;
+            if (calls == 1) {
+              throw RelayPaginationStalledException(
+                removedKeys: {onlyVideo.id},
+              );
+            }
+            return HomeFeedResult(videos: [recovered], hasMore: false);
+          });
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.newVideos(),
+          videos: createTestVideos(1),
+          paginationCursor: 'relay:200:w1',
+        ),
+        act: (bloc) async {
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await Future<void>.delayed(Duration.zero);
+          bloc.add(const VideoFeedLoadMoreRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((v) => v.id), ['after-stall-0']);
           expect(bloc.state.hasMore, isFalse);
         },
       );

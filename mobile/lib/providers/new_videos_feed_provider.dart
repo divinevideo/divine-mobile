@@ -296,6 +296,14 @@ class NewVideosFeed extends _$NewVideosFeed {
       );
 
       if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
+      if (e is RelayPaginationStalledException && e.removedKeys.isNotEmpty) {
+        activeVideos = [
+          for (final video in activeVideos)
+            if (!e.removedKeys.contains(video.id.toLowerCase()) &&
+                !e.removedKeys.contains(video.feedDedupKey))
+              video,
+        ];
+      }
       state = AsyncData(
         currentState.copyWith(
           videos: activeVideos,

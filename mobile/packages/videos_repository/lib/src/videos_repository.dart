@@ -41,6 +41,7 @@ const int _defaultLimit = 25;
 /// Largest recommendations page Funnelcake serves; it clamps larger requests.
 const int _maxRecommendationPageLimit = 100;
 const _recentRelayCursorPrefix = 'relay:';
+const _recentApiCursorPrefix = 'api:';
 const int _maxRecentRelayFallbackWindows = 16;
 const int _maxRecentRelayBoundaryOverlap = 500;
 const int _maxRecentRelayObservations = 500;
@@ -58,13 +59,15 @@ class _RecentRelayFallbackWindow {
     required this.boundaryCount,
     required this.generation,
     this.rootWindowId,
+    this.displacedIds = const <String>{},
   });
 
   final Set<String> excludedApiKeys;
   final Map<String, _RelayRevisionRecord> seenRevisions;
   final int boundaryCount;
-  final int generation;
+  final int? generation;
   final String? rootWindowId;
+  final Set<String> displacedIds;
 }
 
 class _FollowingFetchResult {
@@ -410,8 +413,9 @@ class VideosRepository {
   // revisions, and boundary overlap counts), keyed by opaque cursor window ID
   // so interleaved readers cannot clobber each other's continuations.
   int _nextRecentRelayWindowId = 0;
+  int _nextRecentApiWindowId = 0;
   final _recentRelayFallbackWindows = <String, _RecentRelayFallbackWindow>{};
-  final _recentApiCursorStates = <String, _RecentApiCursorState>{};
+  final _recentApiWindows = <String, _RecentApiCursorState>{};
   // Monotonic generation incremented on every first-page Latest fetch and on
   // cache clear so an in-flight stale refresh cannot retain pre-clear items or
   // overwrite a newer refresh/logout.
@@ -521,7 +525,7 @@ class VideosRepository {
         _recentRelayObservations.clear();
         _knownVideoExpirations.clear();
         _recentRelayFallbackWindows.clear();
-        _recentApiCursorStates.clear();
+        _recentApiWindows.clear();
         _latestCacheGeneration++;
         _latestClearGeneration++;
       }
@@ -531,7 +535,7 @@ class VideosRepository {
       _recentRelayObservations.clear();
       _knownVideoExpirations.clear();
       _recentRelayFallbackWindows.clear();
-      _recentApiCursorStates.clear();
+      _recentApiWindows.clear();
       _latestCacheGeneration++;
       _latestClearGeneration++;
     }
@@ -1569,14 +1573,20 @@ class VideosRepository {
     final isRelayCursor = cursor?.startsWith(_recentRelayCursorPrefix) ?? false;
     final relayCursor = isRelayCursor ? _parseRecentRelayCursor(cursor!) : null;
     final relayUntil = isRelayCursor ? relayCursor!.until : until;
-    final priorApiCursorState = !isRelayCursor && cursor != null
-        ? _recentApiCursorStates[cursor]
+    final parsedApiCursor = !isRelayCursor && cursor != null
+        ? _parseRecentApiCursor(cursor)
         : null;
+    final priorApiCursorState = parsedApiCursor?.state;
+    // Every first page starts a fresh generation. Continuations remain bound to
+    // their originating window's generation; unknown or evicted cursor tokens
+    // stay unbound (`null`) so they cannot mutate the current session cache.
     final originGeneration = isFirstPage
         ? ++_latestCacheGeneration
         : isRelayCursor
-        ? (relayCursor?.window?.generation ?? _latestCacheGeneration)
-        : (priorApiCursorState?.generation ?? _latestCacheGeneration);
+        ? relayCursor?.window?.generation
+        : cursor != null
+        ? priorApiCursorState?.generation
+        : _latestCacheGeneration;
 
     // 1. Try Funnelcake API first
     final collectedApiKeys = <String>{};
@@ -1590,7 +1600,7 @@ class VideosRepository {
         final page = await _fetchVisibleRecentVideosFromStatsApi(
           limit: limit,
           until: until,
-          cursor: cursor,
+          cursor: parsedApiCursor?.serverCursor,
           collectedApiKeys: collectedApiKeys,
           priorRevisions: priorApiRevisions,
         );
@@ -1622,7 +1632,9 @@ class VideosRepository {
               );
         // Hydrate views/loops — list endpoint omits them for some rows.
         final hydrated = await _hydrateVideosWithBulkStats(videos);
-        final isCurrentGeneration = originGeneration == _latestCacheGeneration;
+        final isCurrentGeneration =
+            originGeneration != null &&
+            originGeneration == _latestCacheGeneration;
         final List<VideoEvent> candidateVideos;
         final Map<String, DateTime> effectiveConfirmedTimes;
         if (!isCurrentGeneration && videosWithoutRetained != null) {
@@ -1664,22 +1676,32 @@ class VideosRepository {
         final isSameClearGeneration = clearGeneration == _latestClearGeneration;
         final canMutateSessionState =
             isSameClearGeneration && isCurrentGeneration;
-        if (canMutateSessionState && page.nextCursor != null) {
-          final mergedApiRevisions = _mergeRevisionMaps(
-            priorApiRevisions,
-            seenRelayRevisions,
-          );
-          _storeRecentApiCursorState(
-            page.nextCursor!,
-            generation: originGeneration,
-            revisions: mergedApiRevisions,
-          );
+        var nextApiCursor = page.nextCursor;
+        if (isSameClearGeneration &&
+            page.nextCursor != null &&
+            originGeneration != null) {
+          final apiWindowId = isFirstPage
+              ? 'a${++_nextRecentApiWindowId}'
+              : parsedApiCursor?.windowId;
+          if (apiWindowId != null) {
+            final mergedApiRevisions = _mergeRevisionMaps(
+              priorApiRevisions,
+              seenRelayRevisions,
+            );
+            _storeRecentApiWindow(
+              apiWindowId,
+              generation: originGeneration,
+              revisions: mergedApiRevisions,
+            );
+            nextApiCursor =
+                '$_recentApiCursorPrefix$apiWindowId:${page.nextCursor!}';
+          }
         }
         return _recentVideosResult(
           resultVideos,
           limit: limit,
           serverHasMore: page.serverHasMore,
-          paginationCursor: page.nextCursor,
+          paginationCursor: nextApiCursor,
           cacheResult: isFirstPage && isCurrentGeneration,
           isContinuation: !isFirstPage,
           retireConfirmedApiIds: canMutateSessionState,
@@ -1725,9 +1747,14 @@ class VideosRepository {
         ? relayCursor?.window
         : _recentRelayFallbackWindows[relayCursor!.windowId!] ??
               relayCursor.window;
-    final mergedWindowRevisions = _mergeRevisionMaps(
-      latestWindowBeforeReturn?.seenRevisions ??
-          const <String, _RelayRevisionRecord>{},
+    final priorWindowRevisions =
+        latestWindowBeforeReturn?.seenRevisions ??
+        const <String, _RelayRevisionRecord>{};
+    final (
+      revisions: initialMergedRevisions,
+      displacedIds: newlyDisplacedIds,
+    ) = _mergeRevisionMapsWithDisplaced(
+      priorWindowRevisions,
       page.seenRevisions,
     );
     final resultVideos = _filterSupersededByRelayRevisions(
@@ -1736,44 +1763,56 @@ class VideosRepository {
         includeContentPreferences:
             apiAvailableBeforeHydration || page.batchCount > 1,
       ),
-      mergedWindowRevisions,
+      initialMergedRevisions,
     );
-    final canStoreSuccessor = clearGeneration == _latestClearGeneration;
-    final isStalledRetry =
-        isRelayCursor && page.hasRetryAnchor && resultVideos.isEmpty;
-    final existingWindowId = relayCursor?.windowId;
-    if (canStoreSuccessor &&
-        existingWindowId != null &&
-        page.seenRevisions.isNotEmpty) {
-      // Merge newly observed winning revisions monotonically back into the
-      // shared window (and its root window) on both stalls and successful
-      // pages, including terminal pages, so cache replay and concurrent
-      // readers see newer hidden or visible edits immediately.
-      _mergeRelayFallbackWindowRevisions(
-        existingWindowId,
-        page.seenRevisions,
-        minBoundaryCount: isStalledRetry ? page.nextBoundaryCount : null,
-      );
-    }
-    if (isStalledRetry) {
-      throw const FunnelcakeException('Relay pagination stalled');
-    }
-    final isCurrentFallbackGeneration =
-        originGeneration == _latestCacheGeneration;
-    final canMutateFallbackSession =
-        canStoreSuccessor && isCurrentFallbackGeneration;
     final resultIds = {
       for (final video in resultVideos) video.id.toLowerCase(),
     };
+    final postHydrationDropped = [
+      for (final video in hydrated)
+        if (!resultIds.contains(video.id.toLowerCase())) video,
+    ];
+    final effectivePageRevisions = Map<String, _RelayRevisionRecord>.of(
+      page.seenRevisions,
+    );
+    final mergedWindowRevisions = Map<String, _RelayRevisionRecord>.of(
+      initialMergedRevisions,
+    );
+    for (final video in postHydrationDropped) {
+      final lowerId = video.id.toLowerCase();
+      final current = mergedWindowRevisions[video.feedDedupKey];
+      if (current != null && current.id == lowerId && current.visible) {
+        final hidden = (
+          createdAt: current.createdAt,
+          id: lowerId,
+          visible: false,
+        );
+        effectivePageRevisions[video.feedDedupKey] = hidden;
+        effectivePageRevisions[lowerId] = hidden;
+        mergedWindowRevisions[video.feedDedupKey] = hidden;
+        mergedWindowRevisions[lowerId] = hidden;
+      }
+    }
+    final canStoreSuccessor = clearGeneration == _latestClearGeneration;
+    final isStalledRetry =
+        isRelayCursor && page.hasRetryAnchor && resultVideos.isEmpty;
+    final isCurrentFallbackGeneration =
+        originGeneration != null && originGeneration == _latestCacheGeneration;
+    final canMutateFallbackSession =
+        canStoreSuccessor && isCurrentFallbackGeneration;
+    final allDisplacedIds = {
+      ...?latestWindowBeforeReturn?.displacedIds,
+      ...newlyDisplacedIds,
+    };
     final relayRemovedKeys = <String>{
+      ...allDisplacedIds,
       for (final entry in mergedWindowRevisions.entries)
         if (!entry.value.visible) ...[
           entry.key,
           entry.value.id,
         ] else if (entry.key != entry.value.id && !entry.key.contains(':'))
           entry.key,
-      for (final video in hydrated)
-        if (!resultIds.contains(video.id.toLowerCase())) video.id.toLowerCase(),
+      for (final video in postHydrationDropped) video.id.toLowerCase(),
     };
     if (canMutateFallbackSession && mergedWindowRevisions.isNotEmpty) {
       final cached = _inMemoryFeedCache?.get('latest');
@@ -1787,6 +1826,33 @@ class VideosRepository {
         }
       }
     }
+    // Apply cached head replacements/removals BEFORE marking newer revisions
+    // seen on shared/root windows or throwing on a stalled retry, so cache
+    // replay keeps visible winning edits and drops hidden ones immediately.
+    if (!isFirstPage && canMutateFallbackSession) {
+      _updateCachedLatestFromContinuation(
+        videos: resultVideos,
+        removedKeys: relayRemovedKeys,
+      );
+    }
+    final existingWindowId = relayCursor?.windowId;
+    if (canStoreSuccessor &&
+        existingWindowId != null &&
+        (effectivePageRevisions.isNotEmpty || newlyDisplacedIds.isNotEmpty)) {
+      // Merge newly observed winning revisions monotonically back into the
+      // shared window (and its root window) on both stalls and successful
+      // pages, including terminal pages, so cache replay and concurrent
+      // readers see newer hidden or visible edits immediately.
+      _mergeRelayFallbackWindowRevisions(
+        existingWindowId,
+        effectivePageRevisions,
+        displacedIds: newlyDisplacedIds,
+        minBoundaryCount: isStalledRetry ? page.nextBoundaryCount : null,
+      );
+    }
+    if (isStalledRetry) {
+      throw RelayPaginationStalledException(removedKeys: relayRemovedKeys);
+    }
     final hasNextPage =
         canStoreSuccessor && (page.nextBefore != null || page.hasRetryAnchor);
     String? nextPaginationCursor;
@@ -1799,6 +1865,7 @@ class VideosRepository {
           generation: originGeneration,
           rootWindowId:
               latestWindowBeforeReturn?.rootWindowId ?? existingWindowId,
+          displacedIds: allDisplacedIds,
         ),
       );
       final cursorPart = page.nextBefore == null
@@ -1814,7 +1881,6 @@ class VideosRepository {
       // The outage fallback can return disk-cached events. Only a live
       // refresh can renew the retention window.
       cacheResult: isFirstPage && isCurrentFallbackGeneration,
-      isContinuation: !isFirstPage,
       retireConfirmedApiIds: canMutateFallbackSession,
       refusedApiKeys: relayRemovedKeys,
       retainedObservationIds: {
@@ -1890,19 +1956,10 @@ class VideosRepository {
       seenApiIds.forEach(_recentRelayObservations.remove);
     }
     if (isContinuation && retireConfirmedApiIds) {
-      final cached = _inMemoryFeedCache?.get('latest');
-      if (cached != null && cached.videos.isNotEmpty) {
-        final visibleById = {
-          for (final video in videos) video.id.toLowerCase(): video,
-        };
-        final updated = <VideoEvent>[
-          for (final video in cached.videos)
-            if (!refusedApiKeys.contains(video.id.toLowerCase()) &&
-                !refusedApiKeys.contains(video.feedDedupKey))
-              visibleById[video.id.toLowerCase()] ?? video,
-        ];
-        _inMemoryFeedCache?.set('latest', cached.withVideos(updated));
-      }
+      _updateCachedLatestFromContinuation(
+        videos: videos,
+        removedKeys: refusedApiKeys,
+      );
     }
     if (cacheResult) {
       // Record fresh network relay observations only for unconfirmed rows,
@@ -2321,6 +2378,73 @@ class VideosRepository {
     return merged;
   }
 
+  void _updateCachedLatestFromContinuation({
+    required List<VideoEvent> videos,
+    required Set<String> removedKeys,
+  }) {
+    final cached = _inMemoryFeedCache?.get('latest');
+    if (cached == null || cached.videos.isEmpty) return;
+    final visibleById = {
+      for (final video in videos) video.id.toLowerCase(): video,
+    };
+    final visibleByCoord = {
+      for (final video in videos) video.feedDedupKey: video,
+    };
+    final updated = <VideoEvent>[
+      for (final video in cached.videos)
+        if (removedKeys.contains(video.feedDedupKey))
+          ...const <VideoEvent>[]
+        else if (removedKeys.contains(video.id.toLowerCase())) ...[
+          if (visibleByCoord[video.feedDedupKey] case final replacement?
+              when replacement.id.toLowerCase() != video.id.toLowerCase())
+            replacement,
+        ] else
+          visibleById[video.id.toLowerCase()] ?? video,
+    ];
+    _inMemoryFeedCache?.set('latest', cached.withVideos(updated));
+  }
+
+  ({String serverCursor, String? windowId, _RecentApiCursorState? state})
+  _parseRecentApiCursor(String cursor) {
+    final sep = cursor.startsWith(_recentApiCursorPrefix)
+        ? cursor.indexOf(':', _recentApiCursorPrefix.length)
+        : -1;
+    if (sep <= _recentApiCursorPrefix.length) {
+      return (serverCursor: cursor, windowId: null, state: null);
+    }
+    final windowId = cursor.substring(_recentApiCursorPrefix.length, sep);
+    return (
+      serverCursor: cursor.substring(sep + 1),
+      windowId: windowId,
+      state: _recentApiWindows[windowId],
+    );
+  }
+
+  String? _apiWindowIdFromCursor(String? cursor) =>
+      cursor == null ? null : _parseRecentApiCursor(cursor).windowId;
+
+  ({
+    Map<String, _RelayRevisionRecord> revisions,
+    Set<String> displacedIds,
+  })
+  _mergeRevisionMapsWithDisplaced(
+    Map<String, _RelayRevisionRecord> base,
+    Map<String, _RelayRevisionRecord> incoming,
+  ) {
+    final merged = Map<String, _RelayRevisionRecord>.of(base);
+    final displacedIds = <String>{};
+    for (final entry in incoming.entries) {
+      final current = merged[entry.key];
+      if (current == null || _isNewerRevisionRecord(entry.value, current)) {
+        if (current != null && current.id != entry.value.id) {
+          displacedIds.add(current.id);
+        }
+        merged[entry.key] = entry.value;
+      }
+    }
+    return (revisions: merged, displacedIds: displacedIds);
+  }
+
   Map<String, _RelayRevisionRecord> _mergeBackpropagatedRevisions(
     Map<String, _RelayRevisionRecord> base,
     Map<String, _RelayRevisionRecord> incoming,
@@ -2336,6 +2460,7 @@ class VideosRepository {
   void _mergeRelayFallbackWindowRevisions(
     String windowId,
     Map<String, _RelayRevisionRecord> revisions, {
+    Set<String> displacedIds = const <String>{},
     int? minBoundaryCount,
   }) {
     final existing = _recentRelayFallbackWindows[windowId];
@@ -2351,6 +2476,7 @@ class VideosRepository {
           : max(existing.boundaryCount, minBoundaryCount),
       generation: existing.generation,
       rootWindowId: existing.rootWindowId,
+      displacedIds: {...existing.displacedIds, ...displacedIds},
     );
     final rootId = existing.rootWindowId;
     if (rootId != null) {
@@ -2364,30 +2490,31 @@ class VideosRepository {
           ),
           boundaryCount: root.boundaryCount,
           generation: root.generation,
+          displacedIds: {...root.displacedIds, ...displacedIds},
         );
       }
     }
   }
 
-  void _storeRecentApiCursorState(
-    String cursor, {
+  void _storeRecentApiWindow(
+    String windowId, {
     required int generation,
     required Map<String, _RelayRevisionRecord> revisions,
   }) {
-    final existing = _recentApiCursorStates.remove(cursor);
-    if (_recentApiCursorStates.length >= _maxRecentRelayFallbackWindows) {
-      final pinnedCursor = _inMemoryFeedCache?.get('latest')?.paginationCursor;
-      final evictKey = _recentApiCursorStates.keys.firstWhere(
-        (key) => key != pinnedCursor,
+    final existing = _recentApiWindows.remove(windowId);
+    if (_recentApiWindows.length >= _maxRecentRelayFallbackWindows) {
+      final pinnedWindowId = _apiWindowIdFromCursor(
+        _inMemoryFeedCache?.get('latest')?.paginationCursor,
       );
-      _recentApiCursorStates.remove(evictKey);
+      final evictKey = _recentApiWindows.keys.firstWhere(
+        (key) => key != pinnedWindowId,
+      );
+      _recentApiWindows.remove(evictKey);
     }
-    _recentApiCursorStates[cursor] = (
+    _recentApiWindows[windowId] = (
       generation: generation,
       revisions: _mergeRevisionMaps(
-        existing?.generation == generation
-            ? existing!.revisions
-            : const <String, _RelayRevisionRecord>{},
+        existing?.revisions ?? const <String, _RelayRevisionRecord>{},
         revisions,
       ),
     );
