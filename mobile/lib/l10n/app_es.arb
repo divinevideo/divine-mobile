@@ -6621,6 +6621,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Sumá personas a una lista y sus videos más nuevos llegan a un solo feed que cualquiera puede ver.",
   "peopleListsPublicNotice": "Esta lista es pública. Cualquiera puede ver su nombre, descripción y las personas que incluye.",
   "peopleListsPeopleLabel": "Personas",
   "peopleListsPeopleNone": "No agregaste personas",

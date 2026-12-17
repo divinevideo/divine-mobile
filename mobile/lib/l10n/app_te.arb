@@ -9493,6 +9493,7 @@
     }
   },
   "peopleListsViewAllMembers": "అన్నీ చూడండి",
+  "peopleListsExplainer": "వ్యక్తులను జాబితాకు జోడిస్తే, వారి సరికొత్త వీడియోలు ఎవరైనా చూడగలిగే ఒకే ఫీడ్‌లోకి వస్తాయి.",
   "peopleListsPublicNotice": "ఈ జాబితా పబ్లిక్. దీని పేరు, వివరణ మరియు ఇందులోని వ్యక్తులను ఎవరైనా చూడవచ్చు.",
   "peopleListsPeopleLabel": "వ్యక్తులు",
   "peopleListsPeopleNone": "ఇంకా ఎవరినీ జోడించలేదు",

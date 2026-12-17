@@ -313,6 +313,26 @@ void main() {
       );
 
       testWidgetsWithSurfaceSize(
+        'says what a list does above the lists to pick from',
+        (tester) async {
+          when(() => bloc.state).thenReturn(
+            _stateWith(
+              lists: [_buildList(id: 'list-1', name: 'Close Friends')],
+            ),
+          );
+
+          await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
+
+          final explainer = find.text(l10n.peopleListsExplainer);
+          expect(explainer, findsOneWidget);
+          expect(
+            tester.getBottomLeft(explainer).dy,
+            lessThan(tester.getTopLeft(find.byType(PeopleListRow)).dy),
+          );
+        },
+      );
+
+      testWidgetsWithSurfaceSize(
         'rows carry the collage, the member count, and a check on each '
         'list that already holds the person',
         (tester) async {
@@ -699,6 +719,7 @@ void main() {
           await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
 
           expect(find.text(l10n.peopleListsEmptyTitle), findsOneWidget);
+          expect(find.text(l10n.peopleListsExplainer), findsOneWidget);
           // The Create list button lives in the VineBottomSheet bottomInput
           // slot, not inside the sheet body widget — so it is not present
           // when rendering AddToPeopleListsSheet directly.

@@ -29425,6 +29425,12 @@ abstract class AppLocalizations {
   /// **' ∙ '**
   String get listStatsSeparator;
 
+  /// Says what a people list does, in the sheet that adds someone to your lists and above the form for a new one. 'Newest' and 'anyone can watch' are facts to keep: the list's feed shows the members' most recent videos, and every people list is public.
+  ///
+  /// In en, this message translates to:
+  /// **'Put people on a list and their newest videos land in one feed anyone can watch.'**
+  String get peopleListsExplainer;
+
   /// No description provided for @peopleListsPublicNotice.
   ///
   /// In en, this message translates to:

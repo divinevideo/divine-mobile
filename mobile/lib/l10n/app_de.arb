@@ -6621,6 +6621,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Setz Leute auf eine Liste und ihre neuesten Videos landen in einem Feed, den alle anschauen können.",
   "peopleListsPublicNotice": "Diese Liste ist öffentlich. Alle können ihren Namen, ihre Beschreibung und die Personen darin sehen.",
   "peopleListsPeopleLabel": "Personen",
   "peopleListsPeopleNone": "Keine Personen hinzugefügt",

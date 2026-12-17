@@ -17488,6 +17488,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Kişileri bir listeye ekle, en yeni videoları herkesin izleyebileceği tek bir akışta toplansın.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Bu liste herkese açık. Adını, açıklamasını ve içindeki kişileri herkes görebilir.';
 

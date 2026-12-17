@@ -270,21 +270,43 @@ class _PeopleListRows extends StatelessWidget {
     if (editableLists.isEmpty) return const _EmptyListRows();
     return Material(
       type: MaterialType.transparency,
-      child: ListView.builder(
+      child: CustomScrollView(
         key: ValueKey((state.activeOwnerPubkey, pubkey)),
         controller: scrollController,
-        findChildIndexCallback: (key) {
-          final index = editableLists.indexWhere(
-            (list) => ValueKey(list.id) == key,
-          );
-          return index < 0 ? null : index;
-        },
-        padding: EdgeInsets.zero,
-        itemCount: editableLists.length,
-        itemBuilder: (context, index) {
-          final list = editableLists[index];
-          return PeopleListRow(key: ValueKey(list.id), list: list);
-        },
+        slivers: [
+          const SliverToBoxAdapter(child: _PeopleListExplainer()),
+          SliverList.builder(
+            findChildIndexCallback: (key) {
+              final index = editableLists.indexWhere(
+                (list) => ValueKey(list.id) == key,
+              );
+              return index < 0 ? null : index;
+            },
+            itemCount: editableLists.length,
+            itemBuilder: (context, index) {
+              final list = editableLists[index];
+              return PeopleListRow(key: ValueKey(list.id), list: list);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says what adding someone to a list does, above the lists to pick from.
+class _PeopleListExplainer extends StatelessWidget {
+  const _PeopleListExplainer();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Text(
+        context.l10n.peopleListsExplainer,
+        style: VineTheme.bodyMediumFont(
+          color: context.vineColors.secondaryText,
+        ),
       ),
     );
   }
@@ -396,7 +418,7 @@ class _CreateNewListButton extends StatelessWidget {
   }
 }
 
-/// Shown when there are no editable lists yet — empty hint text only.
+/// Shown when there are no editable lists yet: what a list does, text only.
 /// The create button is always visible in the pinned bottom slot.
 class _EmptyListRows extends StatelessWidget {
   const _EmptyListRows();
@@ -417,7 +439,7 @@ class _EmptyListRows extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            context.l10n.peopleListsEmptySubtitle,
+            context.l10n.peopleListsExplainer,
             textAlign: TextAlign.center,
             style: VineTheme.bodyMediumFont(
               color: context.vineColors.secondaryText,

@@ -17732,6 +17732,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Maglagay ng mga tao sa listahan at mapupunta ang mga pinakabago nilang video sa iisang feed na mapapanood ng kahit sino.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Pampubliko ang listahang ito. Makikita ng kahit sino ang pangalan, paglalarawan, at mga tao rito.';
 

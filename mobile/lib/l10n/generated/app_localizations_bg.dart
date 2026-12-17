@@ -17731,6 +17731,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Добави хора в списък и най-новите им видеа се събират в един фийд, който всеки може да гледа.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Този списък е публичен. Всеки може да види името, описанието и хората в него.';
 

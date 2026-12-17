@@ -17962,6 +17962,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'వ్యక్తులను జాబితాకు జోడిస్తే, వారి సరికొత్త వీడియోలు ఎవరైనా చూడగలిగే ఒకే ఫీడ్‌లోకి వస్తాయి.';
+
+  @override
   String get peopleListsPublicNotice =>
       'ఈ జాబితా పబ్లిక్. దీని పేరు, వివరణ మరియు ఇందులోని వ్యక్తులను ఎవరైనా చూడవచ్చు.';
 

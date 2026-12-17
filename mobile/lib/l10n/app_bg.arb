@@ -6738,6 +6738,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Добави хора в списък и най-новите им видеа се събират в един фийд, който всеки може да гледа.",
   "peopleListsPublicNotice": "Този списък е публичен. Всеки може да види името, описанието и хората в него.",
   "peopleListsPeopleLabel": "Хора",
   "peopleListsPeopleNone": "Няма добавени хора",

@@ -17920,6 +17920,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Adaugă persoane într-o listă și cele mai noi videoclipuri ale lor ajung într-un singur feed pe care îl poate vedea oricine.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Această listă este publică. Oricine poate vedea numele, descrierea și persoanele din ea.';
 

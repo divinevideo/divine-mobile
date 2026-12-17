@@ -17454,6 +17454,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Masukkan orang ke daftar, dan video terbaru mereka terkumpul di satu feed yang bisa ditonton siapa saja.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Daftar ini bersifat publik. Siapa pun bisa melihat nama, deskripsi, dan orang di dalamnya.';
 

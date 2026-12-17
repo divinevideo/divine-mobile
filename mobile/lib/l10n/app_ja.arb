@@ -6621,6 +6621,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "リストに人を追加すると、その人たちの新着動画が、誰でも見られるひとつのフィードにまとまります。",
   "peopleListsPublicNotice": "このリストは公開されます。名前、説明、リスト内のユーザーは誰でも見ることができます。",
   "peopleListsPeopleLabel": "ユーザー",
   "peopleListsPeopleNone": "ユーザーはまだ追加されていません",

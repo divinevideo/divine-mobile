@@ -6674,6 +6674,7 @@
     }
   },
   "peopleListsViewAllMembers": "ሁሉንም ይመልከቱ",
+  "peopleListsExplainer": "ሰዎችን ወደ ዝርዝር ሲያክሉ አዳዲስ ቪዲዮዎቻቸው ማንም ሰው ሊያየው በሚችል አንድ ቦታ ይሰባሰባሉ።",
   "peopleListsPublicNotice": "ይህ ዝርዝር ይፋዊ ነው። ማንም ሰው ስሙን፣ መግለጫውን እና በውስጡ ያሉትን ሰዎች ማየት ይችላል።",
   "peopleListsPeopleLabel": "ሰዎች",
   "peopleListsPeopleNone": "ምንም ሰዎች አልተጨመሩም",
