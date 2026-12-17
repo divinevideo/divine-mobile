@@ -12,16 +12,38 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/manage_series_episodes/manage_series_episodes_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/screens/series/manage_series_episodes_screen.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/large_screen_layout.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
 class _MockCuratedListService extends Mock implements CuratedListService {}
+
+class _MockVideoEventService extends Mock implements VideoEventService {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _CuratedLists extends CuratedListsState {
+  _CuratedLists(this._service);
+
+  final CuratedListService _service;
+
+  @override
+  CuratedListService get service => _service;
+
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
 
 class _Settled extends VideoEventsByIdsSettled {
   @override
@@ -42,7 +64,8 @@ VideoEvent _video(String dTag, {String? title}) => VideoEvent(
   content: '',
   videoUrl: 'https://example.com/$dTag.mp4',
   createdAt: 1704067200,
-  timestamp: DateTime.utc(2024, 1, 10, 12),
+  // Noon where the test runs, so the day shown is the same everywhere.
+  timestamp: DateTime(2024, 1, 10, 12).toUtc(),
 );
 
 void main() {
@@ -51,9 +74,11 @@ void main() {
   late _MockCuratedListService service;
   late List<String> items;
   late Map<String, VideoEvent> videos;
+  late bool isPublic;
 
   setUp(() {
     service = _MockCuratedListService();
+    isPublic = true;
     items = ['one', 'two', 'three'].map(_episode).toList();
     videos = {
       for (final dTag in ['one', 'two', 'three', 'four'])
@@ -67,6 +92,7 @@ void main() {
         videoEventIds: items,
         createdAt: DateTime.utc(2026),
         updatedAt: DateTime.utc(2026),
+        isPublic: isPublic,
         preservedTags: const [
           ['series', 'true'],
         ],
@@ -121,7 +147,7 @@ void main() {
     await tester.pumpWidget(
       testProviderScope(
         additionalOverrides: [
-          videoEventsByIdsProvider.overrideWith(
+          storedListVideoEventsByIdsProvider.overrideWith(
             (ref, ids) => Stream.value([for (final id in ids) ?videos[id]]),
           ),
           videoEventsByIdsSettledProvider.overrideWith2((_) => _Settled()),
@@ -289,6 +315,85 @@ void main() {
           ),
         ).called(1);
         expect(results, [true]);
+      });
+
+      /// Holds the third episode over the first place.
+      Future<TestGesture> holdThirdFirst(WidgetTester tester) async {
+        final gesture = await tester.startGesture(tester.getCenter(handle(3)));
+        await tester.pump();
+        for (var i = 0; i < 8; i++) {
+          await gesture.moveBy(const Offset(0, -20));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(milliseconds: 400));
+        return gesture;
+      }
+
+      /// Drops the third episode in the first place, whose row is still
+      /// settling when this returns.
+      Future<void> dropThirdFirst(WidgetTester tester) async {
+        final gesture = await holdThirdFirst(tester);
+        await gesture.up();
+        await tester.pump(const Duration(milliseconds: 80));
+      }
+
+      testWidgets('saves a drop that is still settling', (tester) async {
+        answerSave(() async => true);
+        final results = await pumpList(tester);
+        await dropThirdFirst(tester);
+
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+
+        verify(
+          () => service.arrangeSeries(
+            _seriesId,
+            before: ['one', 'two', 'three'].map(_episode).toList(),
+            after: ['three', 'one', 'two'].map(_episode).toList(),
+            removedAliases: any(named: 'removedAliases'),
+          ),
+        ).called(1);
+        expect(results, [true]);
+      });
+
+      for (final (name, leave)
+          in <(String, Future<void> Function(WidgetTester))>[
+            ('closing', (tester) => tester.tap(closeButton())),
+            ('going back', (tester) => tester.binding.handlePopRoute()),
+          ]) {
+        testWidgets('asks before $name loses a drop that is still settling', (
+          tester,
+        ) async {
+          final results = await pumpList(tester);
+          await dropThirdFirst(tester);
+
+          await leave(tester);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.profileSetupUnsavedChangesTitle),
+            findsOneWidget,
+          );
+          expect(titles(tester), ['Video three', 'Video one', 'Video two']);
+          expect(results, isEmpty);
+        });
+      }
+
+      testWidgets('that the system cancels puts the numbers back', (
+        tester,
+      ) async {
+        final results = await pumpList(tester);
+        final gesture = await holdThirdFirst(tester);
+        expect(numberOf(tester, 'Video one'), '2');
+
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+
+        expect(titles(tester), ['Video one', 'Video two', 'Video three']);
+        expect(numberOf(tester, 'Video one'), '1');
+        await tester.tap(closeButton());
+        await tester.pumpAndSettle();
+        expect(results, [null]);
       });
 
       testWidgets('back to where it was changes nothing', (tester) async {
@@ -471,6 +576,92 @@ void main() {
         expect(titles(tester), ['Video two', 'Video three']);
         expect(results, isEmpty);
       });
+    });
+  });
+
+  group(ManageSeriesEpisodesScreen, () {
+    late _MockVideoEventService videoEvents;
+    late _MockVideosRepository videosRepository;
+
+    setUpAll(() => registerFallbackValue(_video('fallback')));
+
+    setUp(() {
+      videoEvents = _MockVideoEventService();
+      videosRepository = _MockVideosRepository();
+      when(() => videoEvents.discoveryVideos).thenReturn(const []);
+      when(() => videoEvents.homeFeedVideos).thenReturn(const []);
+      when(() => videoEvents.profileVideos).thenReturn(const []);
+      when(() => videoEvents.shouldHideVideo(any())).thenReturn(false);
+      when(() => service.isOwnedList(_seriesId)).thenReturn(true);
+      when(
+        () => videosRepository.watchVideosForList(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+          relayOnly: any(named: 'relayOnly'),
+          prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+        ),
+      ).thenAnswer(
+        (i) => Stream.value([
+          for (final id in i.positionalArguments.single as List<String>)
+            ?videos[id],
+        ]),
+      );
+    });
+
+    /// Opens the screen as a link does, past the button the flag hides.
+    Future<void> pumpScreen(
+      WidgetTester tester, {
+      required bool enabled,
+    }) async {
+      setTestWindowSize(tester, 402, height: 874);
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.manageSeriesEpisodes,
+            ).overrideWithValue(enabled),
+            curatedListsStateProvider.overrideWith(
+              () => _CuratedLists(service),
+            ),
+            canPostIntoSeriesProvider.overrideWithValue(true),
+            videoEventServiceProvider.overrideWithValue(videoEvents),
+            videosRepositoryProvider.overrideWithValue(videosRepository),
+          ],
+          home: ManageSeriesEpisodesScreen(
+            ownerPubkey: _owner,
+            listId: 'road-trip',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows no editor to its owner while the flag is off', (
+      tester,
+    ) async {
+      await pumpScreen(tester, enabled: false);
+
+      expect(find.byType(ManageSeriesEpisodesView), findsNothing);
+      expect(find.text(l10n.routeInvalidListId), findsOneWidget);
+    });
+
+    testWidgets('reads the episodes of a private series from the relays '
+        'alone', (tester) async {
+      isPublic = false;
+
+      await pumpScreen(tester, enabled: true);
+
+      expect(titles(tester), ['Video one', 'Video two', 'Video three']);
+      expect(find.text(l10n.seriesAddEpisodesAction), findsNothing);
+      verify(
+        () => videosRepository.watchVideosForList(
+          items,
+          includeFeedShape: false,
+          relayOnly: true,
+          prioritizeFirstPage: true,
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(videosRepository);
     });
   });
 }

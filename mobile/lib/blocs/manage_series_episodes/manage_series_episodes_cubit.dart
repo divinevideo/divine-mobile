@@ -4,30 +4,42 @@
 import 'package:bloc/bloc.dart';
 import 'package:collection/collection.dart';
 import 'package:curated_list_repository/curated_list_repository.dart'
-    show CuratedListVideo;
+    show CuratedListVideo, CuratedListVideoAddressResolver;
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show legacyVideoCoordinateFor;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 part 'manage_series_episodes_state.dart';
 
 /// Arranges the series [seriesId] of the signed-in account.
 class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
     with CloseGuardedEmit<ManageSeriesEpisodesState> {
-  /// [seriesId] is the series' author-scoped id, `<pubkey>:<d-tag>`.
+  /// [seriesId] is the series' author-scoped id, `<pubkey>:<d-tag>`. With
+  /// [resolveVideoAddresses], taking an episode out also finds it where the
+  /// series holds it by the event id of an older version (#7135).
   ManageSeriesEpisodesCubit({
     required CuratedListService service,
     required String seriesId,
-  }) : this._(service, seriesId, _episodesOf(service.getListById(seriesId)));
+    CuratedListVideoAddressResolver? resolveVideoAddresses,
+  }) : this._(
+         service,
+         seriesId,
+         resolveVideoAddresses,
+         _episodesOf(service.getListById(seriesId)),
+       );
 
   ManageSeriesEpisodesCubit._(
     this._service,
     this.seriesId,
+    this._resolveVideoAddresses,
     List<String> episodes,
   ) : super(ManageSeriesEpisodesState(saved: episodes, episodes: episodes));
 
   final CuratedListService _service;
+  final CuratedListVideoAddressResolver? _resolveVideoAddresses;
 
   /// The author-scoped id of the series being arranged.
   final String seriesId;
@@ -58,8 +70,15 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
   void refresh() {
     if (state.isSaving) return;
     final current = _episodesOf(_service.getListById(seriesId));
+    const same = ListEquality<String>();
     // The same list keeps the videos already read for it.
-    if (const ListEquality<String>().equals(current, state.saved)) return;
+    if (same.equals(current, state.saved)) return;
+    // A save that failed can be in memory without being stored, so it stays
+    // to be saved again.
+    if (state.status == ManageSeriesEpisodesStatus.failure &&
+        same.equals(current, state.episodes)) {
+      return;
+    }
     final held = current.toSet();
     final known = state.saved.toSet();
     emit(
@@ -85,7 +104,7 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
         seriesId,
         before: state.saved,
         after: state.episodes,
-        removedAliases: _removedAliases(videos),
+        removedAliases: await _removedAliases(videos),
       );
     } on Object catch (error, stackTrace) {
       // Expected: a signer or relay that fails. The arrangement stays.
@@ -100,19 +119,43 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
     );
   }
 
-  Set<String> _removedAliases(Iterable<VideoEvent> videos) {
+  Future<Set<String>> _removedAliases(Iterable<VideoEvent> videos) async {
     final series = _service.getListById(seriesId);
-    if (series == null) return const {};
     final removed = state.saved.toSet().difference(state.episodes.toSet());
-    return {
-      for (final video in videos)
-        if (video.addressableId case final address?
-            when removed.contains(address))
-          ...CuratedListVideo(
-            eventId: video.id,
-            address: address,
-          ).referencesIn(series),
+    if (series == null || removed.isEmpty) return const {};
+    final addressByEventId = {
+      ...await _lookUpOlderVersions(series),
+      for (final video in videos) video.id: ?video.addressableId,
     };
+    return {
+      for (final item in series.videoEventIds)
+        if (addressByEventId[item] case final address?
+            when removed.contains(address) ||
+                removed.contains(legacyVideoCoordinateFor(address)))
+          item,
+    };
+  }
+
+  /// The address of each item the series holds by event id, which can be an
+  /// older version of an episode.
+  ///
+  /// Best effort: without an answer, an episode goes by the names already
+  /// known.
+  Future<Map<String, String>> _lookUpOlderVersions(CuratedList series) async {
+    final resolve = _resolveVideoAddresses;
+    final eventIds = CuratedListVideo.eventIdItemsOf([series]);
+    if (resolve == null || eventIds.isEmpty) return const {};
+    try {
+      return await resolve(eventIds);
+    } on Object catch (error) {
+      Log.warning(
+        'Could not look up the videos of ${eventIds.length} series items: '
+        '$error',
+        name: 'ManageSeriesEpisodesCubit',
+        category: LogCategory.ui,
+      );
+      return const {};
+    }
   }
 
   void _edit(List<String> episodes) => emit(

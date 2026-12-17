@@ -10,10 +10,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/manage_series_episodes/manage_series_episodes_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
+import 'package:openvine/providers/video_address_lookup.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/list_video_order.dart';
@@ -43,10 +46,15 @@ class ManageSeriesEpisodesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A link can open this address without the button the flag hides.
+    final enabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes),
+    );
     final lists = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
     final series = service?.getListById('$ownerPubkey:$listId');
-    if (service == null ||
+    if (!enabled ||
+        service == null ||
         series == null ||
         !series.isSeries ||
         !service.isOwnedList(series.authorScopedId)) {
@@ -59,7 +67,7 @@ class ManageSeriesEpisodesScreen extends ConsumerWidget {
           onBackPressed: context.safePop,
         ),
         body: Center(
-          child: lists.isLoading
+          child: enabled && lists.isLoading
               ? const BrandedLoadingIndicator()
               : Text(
                   context.l10n.routeInvalidListId,
@@ -75,6 +83,10 @@ class ManageSeriesEpisodesScreen extends ConsumerWidget {
       create: (_) => ManageSeriesEpisodesCubit(
         service: service,
         seriesId: series.authorScopedId,
+        resolveVideoAddresses: (eventIds) => lookUpVideoAddresses(
+          ref.read(videosRepositoryProvider),
+          eventIds,
+        ),
       ),
       child: ManageSeriesEpisodesView(
         // A private series seals its episodes, so none can be added to it.
@@ -109,9 +121,43 @@ class _ManageSeriesEpisodesViewState
   /// screen do not go blank.
   List<VideoEvent> _videos = const [];
 
+  /// The row being dragged, until the list has taken its move in.
+  final _drag = ValueNotifier<_Drag?>(null);
+
+  /// What was asked for while a row was held or still settling.
+  VoidCallback? _afterDrop;
+
+  @override
+  void initState() {
+    super.initState();
+    _drag.addListener(_onDragChanged);
+  }
+
+  @override
+  void dispose() {
+    _drag.dispose();
+    super.dispose();
+  }
+
+  void _onDragChanged() {
+    if (_drag.value != null) return;
+    final action = _afterDrop;
+    _afterDrop = null;
+    action?.call();
+  }
+
+  /// Runs [action] once no row is held or still settling, so it counts the
+  /// move under way.
+  void _whenDropped(VoidCallback action) {
+    if (_drag.value == null) {
+      action();
+    } else {
+      _afterDrop = action;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<ManageSeriesEpisodesCubit>();
     final (saved, saving, hasChanges) = context.select(
       (ManageSeriesEpisodesCubit cubit) => (
         cubit.state.saved,
@@ -119,7 +165,7 @@ class _ManageSeriesEpisodesViewState
         cubit.state.hasChanges,
       ),
     );
-    final loaded = ref.watch(videoEventsByIdsProvider(saved));
+    final loaded = ref.watch(storedListVideoEventsByIdsProvider(saved));
     if (loaded.value case final videos?) _videos = videos;
     final settled =
         loaded.hasError || ref.watch(videoEventsByIdsSettledProvider(saved));
@@ -128,29 +174,32 @@ class _ManageSeriesEpisodesViewState
     return BlocListener<ManageSeriesEpisodesCubit, ManageSeriesEpisodesState>(
       listenWhen: (previous, current) => previous.status != current.status,
       listener: _onStatusChanged,
-      child: PopScope<bool>(
-        canPop: !saving && !hasChanges,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _close();
-        },
+      child: ValueListenableBuilder<_Drag?>(
+        valueListenable: _drag,
+        builder: (context, drag, child) => PopScope<bool>(
+          canPop: !saving && !hasChanges && drag == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _whenDropped(_close);
+          },
+          child: child!,
+        ),
         child: Scaffold(
           backgroundColor: context.vineColors.nav,
           appBar: DiVineAppBar(
             title: context.l10n.seriesManageEpisodesTitle,
             leadingIcon: SvgIconSource(DivineIconName.x.assetPath),
             leadingActionSemanticLabel: context.l10n.commonClose,
-            onLeadingPressed: _close,
+            onLeadingPressed: () => _whenDropped(_close),
             customActions: [
               _SaveButton(
                 saving: saving,
-                onPressed: () =>
-                    hasChanges ? cubit.save(_videos) : context.safePop(),
+                onPressed: () => _whenDropped(_save),
               ),
             ],
           ),
           body: AbsorbPointer(
             absorbing: saving,
-            child: _EpisodeList(videos: _videos, settled: settled),
+            child: _EpisodeList(videos: _videos, settled: settled, drag: _drag),
           ),
           bottomNavigationBar: onAddEpisodes == null
               ? null
@@ -203,6 +252,20 @@ class _ManageSeriesEpisodesViewState
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(DivineSnackbarContainer.snackBar(message, error: error));
+  }
+
+  void _save() {
+    final cubit = context.read<ManageSeriesEpisodesCubit>();
+    if (!cubit.state.hasChanges) {
+      context.safePop();
+      return;
+    }
+    runDetached(
+      cubit.save(_videos),
+      'save the episodes of a series',
+      logName: _logName,
+      category: LogCategory.ui,
+    );
   }
 
   /// Leaves, asking first when that would lose changes.
@@ -278,12 +341,19 @@ class _SaveButton extends StatelessWidget {
 
 /// The rows, whose numbers follow the dragged one as it moves.
 class _EpisodeList extends StatefulWidget {
-  const _EpisodeList({required this.videos, required this.settled});
+  const _EpisodeList({
+    required this.videos,
+    required this.settled,
+    required this.drag,
+  });
 
   final List<VideoEvent> videos;
 
   /// Whether an episode without a video is known to have none to show.
   final bool settled;
+
+  /// Set from the moment a row is picked up until its move is taken in.
+  final ValueNotifier<_Drag?> drag;
 
   @override
   State<_EpisodeList> createState() => _EpisodeListState();
@@ -294,7 +364,11 @@ typedef _Drag = ({int from, int to});
 
 class _EpisodeListState extends State<_EpisodeList> {
   final _scrollController = ScrollController();
-  final _drag = ValueNotifier<_Drag?>(null);
+  ValueNotifier<_Drag?> get _drag => widget.drag;
+
+  /// The pointer that went down last while no row was held, so the one that
+  /// holds a row.
+  int? _pointer;
 
   /// The pointer and the scroll offset when it went down, and the pointer
   /// now: how far the dragged row has moved over the list.
@@ -313,7 +387,6 @@ class _EpisodeListState extends State<_EpisodeList> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _drag.dispose();
     super.dispose();
   }
 
@@ -374,54 +447,70 @@ class _EpisodeListState extends State<_EpisodeList> {
       );
     }
     _rowExtent = _EpisodeRow.heightOf(context);
-    return Listener(
-      onPointerDown: (event) {
-        if (_drag.value != null) return;
-        _downY = _pointerY = event.position.dy;
-        _downOffset = _scrollController.offset;
-      },
-      onPointerMove: (event) {
-        _pointerY = event.position.dy;
-        _updateDrag();
-      },
-      child: ReorderableListView.builder(
-        scrollController: _scrollController,
-        buildDefaultDragHandles: false,
-        itemExtent: _rowExtent,
-        padding: EdgeInsets.only(
-          bottom: 8 + MediaQuery.paddingOf(context).bottom,
+    return BlocListener<ManageSeriesEpisodesCubit, ManageSeriesEpisodesState>(
+      // The list lets go of a held row when its rows become more or fewer.
+      listenWhen: (previous, current) =>
+          previous.episodes.length != current.episodes.length,
+      listener: (_, _) => _drag.value = null,
+      child: Listener(
+        onPointerDown: (event) {
+          if (_drag.value != null) return;
+          _pointer = event.pointer;
+          _downY = _pointerY = event.position.dy;
+          _downOffset = _scrollController.offset;
+        },
+        onPointerMove: (event) {
+          if (event.pointer != _pointer) return;
+          _pointerY = event.position.dy;
+          _updateDrag();
+        },
+        // The list puts the row back without saying so.
+        onPointerCancel: (event) {
+          if (event.pointer == _pointer) _drag.value = null;
+        },
+        child: ReorderableListView.builder(
+          scrollController: _scrollController,
+          buildDefaultDragHandles: false,
+          itemExtent: _rowExtent,
+          padding: EdgeInsets.only(
+            bottom: 8 + MediaQuery.paddingOf(context).bottom,
+          ),
+          itemCount: episodes.length,
+          onReorderStart: (index) => _drag.value = (from: index, to: index),
+          // The row settles into place before [onReorderItem], which a row
+          // dropped where it was never reaches. [index] counts the row itself,
+          // so the place after it is its own too.
+          onReorderEnd: (index) {
+            final from = _drag.value?.from;
+            if (index == from || index - 1 == from) _drag.value = null;
+          },
+          onReorderItem: (from, to) {
+            cubit.move(from, to);
+            _drag.value = null;
+          },
+          proxyDecorator: (child, _, animation) =>
+              _DraggedRow(animation: animation, child: child),
+          itemBuilder: (context, index) {
+            final episode = episodes[index];
+            final video = ListVideoOrder.indexOfReference(
+              episode,
+              widget.videos,
+            );
+            return _EpisodeRow(
+              key: ValueKey(episode),
+              index: index,
+              drag: _drag,
+              video: video < 0 ? null : widget.videos[video],
+              settled: widget.settled,
+              onRemove: (number) => runDetached(
+                _confirmRemove(cubit, episode, number),
+                'confirm taking an episode out',
+                logName: _logName,
+                category: LogCategory.ui,
+              ),
+            );
+          },
         ),
-        itemCount: episodes.length,
-        onReorderStart: (index) => _drag.value = (from: index, to: index),
-        // The row settles into place before [onReorderItem], which a row
-        // dropped where it was never reaches.
-        onReorderEnd: (index) {
-          final drag = _drag.value;
-          if (drag != null && drag.from == drag.to) _drag.value = null;
-        },
-        onReorderItem: (from, to) {
-          _drag.value = null;
-          cubit.move(from, to);
-        },
-        proxyDecorator: (child, _, animation) =>
-            _DraggedRow(animation: animation, child: child),
-        itemBuilder: (context, index) {
-          final episode = episodes[index];
-          final video = ListVideoOrder.indexOfReference(episode, widget.videos);
-          return _EpisodeRow(
-            key: ValueKey(episode),
-            index: index,
-            drag: _drag,
-            video: video < 0 ? null : widget.videos[video],
-            settled: widget.settled,
-            onRemove: (number) => runDetached(
-              _confirmRemove(cubit, episode, number),
-              'confirm taking an episode out',
-              logName: _logName,
-              category: LogCategory.ui,
-            ),
-          );
-        },
       ),
     );
   }

@@ -34,10 +34,13 @@ void main() {
       ),
     ).thenAnswer((_) => answer());
 
-    ManageSeriesEpisodesCubit buildCubit() {
+    ManageSeriesEpisodesCubit buildCubit({
+      Future<Map<String, String>> Function(List<String>)? resolve,
+    }) {
       final cubit = ManageSeriesEpisodesCubit(
         service: service,
         seriesId: _seriesId,
+        resolveVideoAddresses: resolve,
       );
       addTearDown(() async {
         if (!cubit.isClosed) await cubit.close();
@@ -108,9 +111,106 @@ void main() {
 
         expect(cubit.state.episodes, _episodes(['one', 'three', 'four']));
       });
+
+      test('keeps a failed save to try again, though the series in memory '
+          'already has it', () async {
+        answerSave(() async => false);
+        final cubit = buildCubit()..move(2, 0);
+        await cubit.save(const []);
+        items = _episodes(['three', 'one', 'two']);
+
+        cubit.refresh();
+
+        expect(cubit.state.hasChanges, isTrue);
+        expect(cubit.state.saved, _episodes(['one', 'two', 'three']));
+      });
     });
 
     group('save', () {
+      group('with items held by event id', () {
+        final olderId = 'c' * 64;
+        final currentId = 'd' * 64;
+        final otherId = 'e' * 64;
+        final legacyId = 'f' * 64;
+
+        setUp(() {
+          items = [
+            ..._episodes(['one', 'two', 'three']),
+            olderId,
+            currentId,
+            otherId,
+            legacyId,
+          ];
+          answerSave(() async => true);
+        });
+
+        Future<Set<String>> aliasesAfterRemovingTwo(
+          Future<Map<String, String>> Function(List<String>) resolve,
+        ) async {
+          final cubit = buildCubit(resolve: resolve)..remove(_episode('two'));
+          await cubit.save([
+            VideoEvent(
+              id: currentId,
+              pubkey: _owner,
+              eventKind: 34236,
+              addressableDTag: 'two',
+              content: '',
+              createdAt: 1704067200,
+              timestamp: DateTime.utc(2024),
+            ),
+          ]);
+          expect(cubit.state.status, ManageSeriesEpisodesStatus.success);
+          return verify(
+                () => service.arrangeSeries(
+                  any(),
+                  before: any(named: 'before'),
+                  after: any(named: 'after'),
+                  removedAliases: captureAny(named: 'removedAliases'),
+                ),
+              ).captured.single
+              as Set<String>;
+        }
+
+        test(
+          'takes a removed episode out under its older versions too',
+          () async {
+            final aliases = await aliasesAfterRemovingTwo(
+              (ids) async => {
+                olderId: _episode('two'),
+                otherId: _episode('one'),
+                // The kind some longer videos were published under.
+                legacyId: '34235:$_owner:two',
+              },
+            );
+
+            expect(aliases, {olderId, currentId, legacyId});
+          },
+        );
+
+        test('saves with the names it knows when the lookup fails', () async {
+          final aliases = await aliasesAfterRemovingTwo(
+            (_) async => throw Exception('relay'),
+          );
+
+          expect(aliases, {currentId});
+        });
+
+        test('looks nothing up when nothing was taken out', () async {
+          var lookups = 0;
+          final cubit = buildCubit(
+            resolve: (_) async {
+              lookups++;
+              return const {};
+            },
+          )..move(0, 1);
+
+          await cubit.save(const []);
+
+          expect(cubit.state.status, ManageSeriesEpisodesStatus.success);
+          expect(lookups, 0);
+        });
+      });
+
       test('sends the order, the removals and their older names', () async {
         final eventId = 'c' * 64;
         items = [
