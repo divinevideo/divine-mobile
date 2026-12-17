@@ -76,4 +76,9 @@ class FlutterEngineInstallTest {
         val splits = arrayOf(temp.newFile().path, apk("lib/arm64-v8a/libflutter.so"))
         assertFalse(missingOnDualAbiPhone(apk("classes.dex"), splits))
     }
+
+    @Test
+    fun `an unreadable split cannot supply the engine`() {
+        assertTrue(missingOnDualAbiPhone(apk("classes.dex"), arrayOf(temp.newFile().path)))
+    }
 }
