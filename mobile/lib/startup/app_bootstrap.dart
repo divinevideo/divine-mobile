@@ -4,7 +4,8 @@
 import 'dart:async';
 
 import 'package:app_update_repository/app_update_repository.dart';
-import 'package:db_client/db_client.dart' show hasAndroidDatabaseDirectory;
+import 'package:db_client/db_client.dart'
+    show AppDatabase, hasAndroidDatabaseDirectory;
 import 'package:divine_text_looks/divine_text_looks.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
@@ -652,6 +653,7 @@ Future<void> startOpenVineApp({
     sharedPreferences: sharedPreferences,
   ).getLocale();
 
+  AppDatabase? probedDatabase;
   final databaseBootstrap = resolveDatabaseBootstrapForAppStart(
     firstFrameRasterized: deferDatabaseBootstrap
         ? widgetsBinding.waitUntilFirstFrameRasterized
@@ -662,41 +664,65 @@ Future<void> startOpenVineApp({
       // whose loss makes the encrypted DB unrecoverable. A transient keystore
       // read error must throw rather than silently deleting the key and
       // triggering the §6 key-loss recovery. (#570 C2)
-      resolveCipherKey: () => DatabaseEncryptionBootstrap(
-        secureStorage: dbCipherSecureStorage,
-        // On the key-loss recreate the Drift DB is wiped but SharedPreferences
-        // survives; clear the DM sync state so the next inbox open runs a full
-        // re-drain instead of skipping it as "already complete" (which had
-        // left recovered chats stranded under "Message requests"). See #5304.
-        onDatabaseReset: clearSyncStateAfterDatabaseReset,
-        // Recovery succeeds silently (returns a key, never throws), so record
-        // it as a non-fatal to surface the corruption rate and any
-        // recover-every-launch loop in Crashlytics.
-        recordRecovery: (error, stack) => crashReporting.recordError(
-          error,
-          stack,
-          reason: 'DB startup recovery',
-        ),
-        persistRecoveryOutcome: databaseRecoveryStore.record,
-        // A previous session's runtime corruption report forces the salvage.
-        // The probe below is reactive and already missed this corruption once,
-        // so re-running it would just clear the DB for another broken session.
-        hasPendingCorruptionRecovery: () async =>
-            databaseCorruptionService.hasPendingRecovery,
-        clearPendingCorruptionRecovery:
-            databaseCorruptionService.clearPendingRecovery,
-        hasCompletedAccessibilityUpgrade: () async =>
-            sharedPreferences.getBool(
-              DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
-            ) ??
-            false,
-        markAccessibilityUpgradeCompleted: () async {
-          await sharedPreferences.setBool(
-            DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
-            true,
-          );
-        },
-      ).resolveCipherKey(),
+      resolveCipherKey: () =>
+          DatabaseEncryptionBootstrap(
+            secureStorage: dbCipherSecureStorage,
+            // The iOS device scope can take over the connection that already ran
+            // migrations and cleanup. The probe closes failed opens before recovery.
+            canOpenEncryptedDatabase:
+                defaultTargetPlatform == TargetPlatform.iOS
+                ? (key) async {
+                    probedDatabase = await openProbedAppDatabase(
+                      cipherKey: key,
+                      corruptionService: databaseCorruptionService,
+                    );
+                    return probedDatabase != null;
+                  }
+                : null,
+            // On the key-loss recreate the Drift DB is wiped but SharedPreferences
+            // survives; clear the DM sync state so the next inbox open runs a full
+            // re-drain instead of skipping it as "already complete" (which had
+            // left recovered chats stranded under "Message requests"). See #5304.
+            onDatabaseReset: clearSyncStateAfterDatabaseReset,
+            // Recovery succeeds silently (returns a key, never throws), so record
+            // it as a non-fatal to surface the corruption rate and any
+            // recover-every-launch loop in Crashlytics.
+            recordRecovery: (error, stack) => crashReporting.recordError(
+              error,
+              stack,
+              reason: 'DB startup recovery',
+            ),
+            persistRecoveryOutcome: databaseRecoveryStore.record,
+            // A previous session's runtime corruption report forces the salvage.
+            // The probe below is reactive and already missed this corruption once,
+            // so re-running it would just clear the DB for another broken session.
+            hasPendingCorruptionRecovery: () async =>
+                databaseCorruptionService.hasPendingRecovery,
+            clearPendingCorruptionRecovery:
+                databaseCorruptionService.clearPendingRecovery,
+            hasCompletedAccessibilityUpgrade: () async =>
+                sharedPreferences.getBool(
+                  DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
+                ) ??
+                false,
+            markAccessibilityUpgradeCompleted: () async {
+              await sharedPreferences.setBool(
+                DatabaseRecoveryStore.keyAccessibilityUpgradedKey,
+                true,
+              );
+            },
+          ).resolveCipherKey().onError<Object>((error, stack) async {
+            // Bootstrap can still fail after the probe, e.g. clearing the pending
+            // recovery marker. Release the handle before any retry or reset.
+            final database = probedDatabase;
+            probedDatabase = null;
+            try {
+              await database?.close();
+            } on Object {
+              // Preserve the bootstrap error if closing the handle also failed.
+            }
+            Error.throwWithStackTrace(error, stack);
+          }),
       // SQLite3MultipleCiphers build misconfiguration or secure-storage
       // failures must fail closed after reporting. Continuing with a null key
       // would open an existing encrypted DB as plaintext and spam SQLITE_NOTADB.
@@ -759,15 +785,15 @@ Future<void> startOpenVineApp({
   // database in particular holds the single open SQLite connection that must
   // survive account switches — every container (initial and swapped-in) shares
   // it via DeviceScope so a switch never opens a second connection.
-  final deviceDatabase = createAppDatabase(
-    cipherKey: databaseBootstrapResult?.cipherKey,
-    resolveCipherKey: deferDatabaseBootstrap
-        ? () async => (await databaseBootstrap).cipherKey
-        : null,
-    // Same instance the bootstrap above consulted, so the interceptor the
-    // database installs writes the flag the next launch reads.
-    corruptionService: databaseCorruptionService,
-  );
+  final deviceDatabase =
+      probedDatabase ??
+      createAppDatabase(
+        cipherKey: databaseBootstrapResult?.cipherKey,
+        resolveCipherKey: deferDatabaseBootstrap
+            ? () async => (await databaseBootstrap).cipherKey
+            : null,
+        corruptionService: databaseCorruptionService,
+      );
   final accountSwitchController = AccountSwitchController();
 
   // Resolve how this install was distributed (Play Store / App Store /
