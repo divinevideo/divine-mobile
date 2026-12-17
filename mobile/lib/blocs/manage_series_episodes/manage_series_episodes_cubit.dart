@@ -7,9 +7,9 @@ import 'package:curated_list_repository/curated_list_repository.dart'
     show CuratedListVideo, CuratedListVideoAddressResolver;
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show legacyVideoCoordinateFor;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/utils/list_video_order.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'manage_series_episodes_state.dart';
@@ -128,16 +128,24 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
     Set<String> removed,
     Iterable<VideoEvent> videos,
   ) async {
+    // Remove names of the video actually shown in the row. Two different
+    // kinds can share an author and d-tag without being the same video.
+    final byEpisode = ListVideoOrder.videosByEpisode(videos);
+    final targets = {
+      for (final episode in removed)
+        if (byEpisode[episode] case final video?)
+          ListVideoOrder.addressOf(video)!.toAString()
+        else
+          episode,
+    };
     final addressByEventId = {
       ...await _lookUpOlderVersions(series),
-      for (final video in videos) video.id: ?video.addressableId,
+      for (final video in videos)
+        video.id: ?ListVideoOrder.addressOf(video)?.toAString(),
     };
     return {
       for (final item in series.videoEventIds)
-        if (addressByEventId[item] case final address?
-            when removed.contains(address) ||
-                removed.contains(legacyVideoCoordinateFor(address)))
-          item,
+        if (targets.contains(addressByEventId[item])) item,
     };
   }
 

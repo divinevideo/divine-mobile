@@ -447,6 +447,7 @@ class _EpisodeListState extends State<_EpisodeList> {
       );
     }
     _rowExtent = _EpisodeRow.heightOf(context);
+    final byEpisode = ListVideoOrder.videosByEpisode(widget.videos);
     return BlocListener<ManageSeriesEpisodesCubit, ManageSeriesEpisodesState>(
       // The list lets go of a held row when its rows become more or fewer.
       listenWhen: (previous, current) =>
@@ -492,15 +493,11 @@ class _EpisodeListState extends State<_EpisodeList> {
               _DraggedRow(animation: animation, child: child),
           itemBuilder: (context, index) {
             final episode = episodes[index];
-            final video = ListVideoOrder.indexOfReference(
-              episode,
-              widget.videos,
-            );
             return _EpisodeRow(
               key: ValueKey(episode),
               index: index,
               drag: _drag,
-              video: video < 0 ? null : widget.videos[video],
+              video: byEpisode[episode],
               settled: widget.settled,
               onRemove: (number) => runDetached(
                 _confirmRemove(cubit, episode, number),

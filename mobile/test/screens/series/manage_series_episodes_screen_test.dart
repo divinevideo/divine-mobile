@@ -228,6 +228,15 @@ void main() {
         expect(find.text(l10n.seriesAddEpisodesAction), findsNothing);
       });
 
+      testWidgets('shows a pooled legacy video for an unresolved episode', (
+        tester,
+      ) async {
+        videos[_episode('two')] = _video('two').copyWith(eventKind: 34235);
+        await pumpList(tester);
+        expect(titles(tester), ['Video one', 'Video two', 'Video three']);
+        expect(find.text(l10n.curatedListVideoNotAvailable), findsNothing);
+      });
+
       testWidgets('an episode whose video is gone, and one without a title', (
         tester,
       ) async {

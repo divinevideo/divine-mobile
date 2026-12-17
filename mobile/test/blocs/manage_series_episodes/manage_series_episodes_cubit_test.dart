@@ -165,14 +165,15 @@ void main() {
         });
 
         Future<Set<String>> aliasesAfterRemovingTwo(
-          Future<Map<String, String>> Function(List<String>) resolve,
-        ) async {
+          Future<Map<String, String>> Function(List<String>) resolve, {
+          int loadedKind = 34236,
+        }) async {
           final cubit = buildCubit(resolve: resolve)..remove(_episode('two'));
           await cubit.save([
             VideoEvent(
               id: currentId,
               pubkey: _owner,
-              eventKind: 34236,
+              eventKind: loadedKind,
               addressableDTag: 'two',
               content: '',
               createdAt: 1704067200,
@@ -207,7 +208,23 @@ void main() {
               },
             );
 
-            expect(aliases, {olderId, currentId, legacyId});
+            // A genuine short episode and a longer video can share a d-tag.
+            expect(aliases, {olderId, currentId});
+          },
+        );
+
+        test(
+          'removes older versions of the displayed legacy fallback',
+          () async {
+            final aliases = await aliasesAfterRemovingTwo(
+              (_) async => {
+                olderId: _episode('two'),
+                legacyId: '34235:$_owner:two',
+              },
+              loadedKind: 34235,
+            );
+
+            expect(aliases, {legacyId, currentId});
           },
         );
 
