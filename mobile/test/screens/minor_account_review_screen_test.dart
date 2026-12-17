@@ -465,6 +465,9 @@ void main() {
         find.text(l10n.supportContactSupport, skipOffstage: false),
         findsOneWidget,
       );
+      // The support appeal is the only way on: no next-step button above it
+      // leads anywhere else.
+      expect(_primaryButtonLabels(tester), [l10n.supportContactSupport]);
     });
 
     testWidgets('shows a case waiting on the team as restricted, not closed', (
@@ -504,6 +507,15 @@ void main() {
         ),
         findsOneWidget,
       );
+
+      // The next step is the team's, but support stays reachable.
+      await tester.scrollUntilVisible(
+        find.text(l10n.supportContactSupport),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.pumpAndSettle();
+      expect(_primaryButtonLabels(tester), [l10n.supportContactSupport]);
     });
 
     testWidgets('renders the server-provided response clock states', (
@@ -1747,6 +1759,15 @@ MinorReviewResolutionType _serverResolutionFor(SuspectedAgeBand band) =>
         MinorReviewResolutionType.supportReviewOnly,
       SuspectedAgeBand.unknown => MinorReviewResolutionType.unknown,
     };
+
+/// Labels of the built primary [DivineButton]s, top to bottom. On the review
+/// screen these are the next-step action, when a case has one, and the
+/// support appeal.
+List<String> _primaryButtonLabels(WidgetTester tester) => tester
+    .widgetList<DivineButton>(find.byType(DivineButton, skipOffstage: false))
+    .where((button) => button.type == DivineButtonType.primary)
+    .map((button) => button.label)
+    .toList();
 
 MockGoRouter _pushStubbedGoRouter() {
   final goRouter = MockGoRouter();
