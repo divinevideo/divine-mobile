@@ -778,12 +778,9 @@ void main() {
           expect(scrollController.hasClients, isTrue);
 
           final explainer = find.text(l10n.peopleListsExplainer);
-          await tester.dragUntilVisible(
-            explainer,
-            find.byType(Scrollable),
-            const Offset(0, -40),
-          );
+          await tester.drag(find.byType(Scrollable), const Offset(0, -300));
           await tester.pump();
+          expect(scrollController.offset, greaterThan(0));
           expect(
             tester.getBottomLeft(explainer).dy,
             lessThanOrEqualTo(tester.getBottomLeft(find.byKey(slotKey)).dy),
