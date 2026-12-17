@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="incomplete_install">Липсва част от Divine. Обнови приложението от същото място, откъдето го изтегли. Не го деинсталирай, за да запазиш данните си.</string>
+    <string name="open_download_address">Отвори %1$s</string>
 </resources>

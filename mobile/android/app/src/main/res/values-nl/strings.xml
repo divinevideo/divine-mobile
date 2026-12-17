@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="incomplete_install">Er ontbreekt een deel van Divine. Werk de app bij via de plek waar je die hebt gedownload. Verwijder de app niet, zodat je je gegevens behoudt.</string>
+    <string name="open_download_address">%1$s openen</string>
 </resources>

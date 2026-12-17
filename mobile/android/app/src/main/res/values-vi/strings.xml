@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="incomplete_install">Divine bị thiếu một phần. Hãy cập nhật ứng dụng từ nơi bạn đã tải về. Đừng gỡ cài đặt để tránh mất dữ liệu.</string>
+    <string name="open_download_address">Mở %1$s</string>
 </resources>

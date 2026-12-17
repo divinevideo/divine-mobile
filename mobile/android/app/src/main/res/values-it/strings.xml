@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="incomplete_install">Manca una parte di Divine. Aggiorna l’app da dove l’hai scaricata. Per conservare i tuoi dati, non disinstallarla.</string>
+    <string name="open_download_address">Apri %1$s</string>
 </resources>

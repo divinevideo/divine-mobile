@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="incomplete_install">Divine کا ایک حصہ موجود نہیں ہے۔ ایپ کو وہیں سے اپ ڈیٹ کریں جہاں سے آپ نے اسے ڈاؤن لوڈ کیا تھا۔ اپنا ڈیٹا محفوظ رکھنے کے لیے ایپ ان انسٹال نہ کریں۔</string>
+    <string name="open_download_address">%1$s کھولیں</string>
 </resources>

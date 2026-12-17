@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="incomplete_install">Divine’ın bir parçası eksik. Uygulamayı indirdiğin yerden güncelle. Verilerini korumak için uygulamayı kaldırma.</string>
+    <string name="open_download_address">%1$s adresini aç</string>
 </resources>

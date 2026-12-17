@@ -22,13 +22,16 @@ class IncompleteInstallActivity : Activity() {
         val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
             nightMode != Configuration.UI_MODE_NIGHT_YES
-        findViewById<Button>(R.id.download).setOnClickListener { button ->
-            val uri = Uri.parse("https://" + getString(R.string.download_address))
+        val address = getString(R.string.download_address)
+        val download = findViewById<Button>(R.id.download)
+        // The label is a bare address, so tell TalkBack what the button does.
+        download.contentDescription = getString(R.string.open_download_address, address)
+        download.setOnClickListener {
+            val uri = Uri.parse("https://" + address)
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri))
             } catch (_: ActivityNotFoundException) {
-                // Keep the address visible on devices without a browser.
-                button.isEnabled = false
+                // Without a browser the label is still the address to open on another device.
             }
         }
     }
