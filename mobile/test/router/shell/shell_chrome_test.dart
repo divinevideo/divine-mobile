@@ -138,7 +138,7 @@ void main() {
           await pumpChrome(tester, suppressAppBar: true, currentIndex: index);
 
           expect(
-            find.text(l10n.updateGentleBanner),
+            find.text(l10n.updateGentleTitle),
             findsOneWidget,
           );
         }

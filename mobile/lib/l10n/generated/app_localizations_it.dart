@@ -17530,8 +17530,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'È appena uscito un nuovo aggiornamento. Scoprilo →';
+  String get updateGentleTitle => 'Nuova versione';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'È uscita la $version';
+  }
 
   @override
   String get updateModerateTitle =>

@@ -155,5 +155,76 @@ void main() {
         );
       });
     });
+
+    group('fetchAppStoreVersion', () {
+      final lookupUri = Uri.parse(
+        'https://itunes.apple.com/lookup?id=${AppVersionConstants.appStoreId}',
+      );
+
+      test('returns the version and release date of the listing', () async {
+        when(() => httpClient.get(lookupUri)).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode({
+              'resultCount': 1,
+              'results': [
+                {
+                  'version': '1.0.38',
+                  'currentVersionReleaseDate': '2026-12-15T09:38:14Z',
+                },
+              ],
+            }),
+            200,
+          ),
+        );
+
+        expect(
+          await client.fetchAppStoreVersion(),
+          equals(
+            AppStoreVersion(
+              version: '1.0.38',
+              releasedAt: DateTime.utc(2026, 12, 15, 9, 38, 14),
+            ),
+          ),
+        );
+      });
+
+      final failures = {
+        'a non-200 status': http.Response('Forbidden', 403),
+        'an app the store does not list': http.Response(
+          jsonEncode({'resultCount': 0, 'results': <Object>[]}),
+          200,
+        ),
+        'a listing without a version': http.Response(
+          jsonEncode({
+            'results': [<String, Object>{}],
+          }),
+          200,
+        ),
+        'malformed JSON': http.Response('not json', 200),
+      };
+      for (final MapEntry(key: name, value: response) in failures.entries) {
+        test('throws AppVersionFetchException on $name', () async {
+          when(
+            () => httpClient.get(lookupUri),
+          ).thenAnswer((_) async => response);
+
+          await expectLater(
+            client.fetchAppStoreVersion(),
+            throwsA(isA<AppVersionFetchException>()),
+          );
+        });
+      }
+
+      test('throws AppVersionFetchException on network error', () async {
+        when(
+          () => httpClient.get(lookupUri),
+        ).thenThrow(Exception('no internet'));
+
+        await expectLater(
+          client.fetchAppStoreVersion(),
+          throwsA(isA<AppVersionFetchException>()),
+        );
+      });
+    });
   });
 }

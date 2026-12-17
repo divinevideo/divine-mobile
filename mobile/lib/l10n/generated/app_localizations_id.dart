@@ -17175,8 +17175,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'Pembaruan baru saja hadir. Lihat sekarang →';
+  String get updateGentleTitle => 'Pembaruan baru';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Versi $version baru saja hadir';
+  }
 
   @override
   String get updateModerateTitle =>

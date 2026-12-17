@@ -17480,8 +17480,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'Uma nova atualização acabou de chegar. Confira →';
+  String get updateGentleTitle => 'Nova atualização';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'A versão $version chegou';
+  }
 
   @override
   String get updateModerateTitle =>

@@ -17209,7 +17209,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'Yeni bir güncelleme çıktı. Göz at →';
+  String get updateGentleTitle => 'Yeni bir güncelleme';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version sürümü çıktı';
+  }
 
   @override
   String get updateModerateTitle =>
