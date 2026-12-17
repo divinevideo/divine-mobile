@@ -304,11 +304,17 @@ class MinorReviewCase {
       state == MinorReviewCaseState.underModeratorReview ||
       state == MinorReviewCaseState.submittedForReview;
 
+  /// The case is waiting for Divine's team to follow up, not for the user.
+  ///
+  /// Expired 13-15 and claimed-16+ cases land here instead of closing, so the
+  /// account stays restricted with no deadline while a moderator decides.
+  bool get isAwaitingTeamFollowUp =>
+      state == MinorReviewCaseState.needsFollowUp;
+
   bool get needsUserAction =>
       state == MinorReviewCaseState.restrictedPendingUserResponse ||
       state == MinorReviewCaseState.restrictedPendingParentalConsent ||
-      state == MinorReviewCaseState.restrictedPendingSupportEmail ||
-      state == MinorReviewCaseState.needsFollowUp;
+      state == MinorReviewCaseState.restrictedPendingSupportEmail;
 
   MinorReviewCase copyWith({
     String? id,

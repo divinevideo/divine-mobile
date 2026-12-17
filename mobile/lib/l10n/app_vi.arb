@@ -1823,15 +1823,6 @@
   "authRecoveryDraftsOwner": "Các bản nháp và clip của bạn đang được lưu cho tài khoản này",
   "authRecoveryOtherAccountWarning": "Đăng nhập ở đây sẽ ẩn các bản nháp và clip đó",
   "authWatchClassicsAsGuest": "Xem clip kinh điển với tư cách khách",
-  "authTermsPrefix": "Khi chọn một tùy chọn bên dưới, bạn xác nhận bạn đã đủ 16 tuổi (hoặc đã hoàn tất ",
-  "authTermsAgeAuthorizationCta": "xác minh độ tuổi Divine",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") và đồng ý với ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Điều khoản dịch vụ",
   "authPrivacyPolicy": "Chính sách quyền riêng tư",
   "authTermsAnd": ", và ",
@@ -6679,7 +6670,6 @@
   "profileBadgeFallbackSemanticLabel": "Huy hiệu",
   "minorAccountReviewWelcomePageTitle": "Hướng dẫn gia đình",
   "minorAccountReviewWelcomeTitle": "Chưa đủ 16? Không sao cả.",
-  "minorAccountReviewWelcomeBody": "Nếu bạn bấm vào trang này thay vì chỉ chọn câu trả lời giúp mình vào được, điều đó rất đáng quý. Nó cho thấy sự trung thực, bản lĩnh và sự quan tâm thật sự tới những người xung quanh.\n\nQuy định cho người dưới 16 tuổi khác nhau tùy nơi bạn sống. Ở Divine, bọn mình muốn các gia đình cùng nhau trò chuyện và quyết định thế nào là dùng mạng xã hội lành mạnh.",
   "minorAccountReviewModerationTitle": "Bọn mình cần thêm một bước nữa",
   "minorAccountReviewModerationBody": "Bọn mình được yêu cầu xem xét kỹ hơn tài khoản này vì nó có thể thuộc về người dưới 16 tuổi. Quy trình này giữ riêng tư các bước tiếp theo và chỉ cho bạn con đường phù hợp với độ tuổi của mình.",
   "minorAccountReviewRulesTitle": "Quy định không giống nhau ở mọi nơi",
@@ -6688,9 +6678,6 @@
   "minorAccountReviewApproachBody": "Bọn mình tin thói quen công nghệ lành mạnh đến từ việc dừng lại, suy ngẫm và hướng sự chú ý tới những điều tốt hơn, chứ không phải từ việc do thám trẻ em hay biến cha mẹ thành người giám sát hành lang. Nghiên cứu cũng ủng hộ điều đó.",
   "minorAccountReviewLearnMoreTitle": "Thêm cho gia đình",
   "minorAccountReviewKidsPolicyCta": "Đọc chính sách trẻ em của Divine",
-  "minorAccountReviewChooseAgeBandTitle": "Chọn con đường phù hợp",
-  "minorAccountReviewUnder13Cta": "Dưới 13",
-  "minorAccountReviewTeenCta": "13-15 tuổi",
   "minorAccountReviewFamilyResourcesBody": "Ghé hướng dẫn gia đình Divine để có mẹo thực tế, công cụ trò chuyện và tài nguyên giúp thanh thiếu niên dùng mạng xã hội an toàn hơn.",
   "minorAccountReviewFamilyResourcesCta": "Xem hướng dẫn và mẹo cho gia đình",
   "minorAccountReviewFooter": "Nếu bạn đủ 16 tuổi và bị đưa tới đây do nhầm lẫn, hãy liên hệ hỗ trợ Divine để một người thật xem xét.",
@@ -6739,13 +6726,10 @@
   "minorAccountReviewUnder13HonestyTitle": "Tại sao bọn mình không bảo bạn cứ bấm quay lại",
   "minorAccountReviewUnder13HonestyBody": "Phần lớn internet được thiết kế để thưởng cho những người nói bất cứ gì giúp họ qua được cổng. Bọn mình không thấy điều đó hay. Vâng, bạn có thể quay lại và nói mình lớn tuổi hơn thật, nhưng điều đó không trung thực, và bọn mình sẽ không hướng dẫn bạn nói dối để có được thứ mình muốn.",
   "minorAccountReviewUnder13LegalBody": "Bọn mình đang cố giúp người trẻ dùng Divine theo cách lành mạnh và tích cực cho họ và những người xung quanh. Bọn mình cũng phải tuân theo luật vốn khác nhau tùy nơi. Vì vậy, nếu bạn dưới 13, câu trả lời là hôm nay bạn chưa thể có tài khoản riêng.",
-  "minorAccountReviewTeenBody": "Nếu tài khoản này thuộc về người từ 13 đến 15, hãy dùng tin nhắn kiểm duyệt hoặc đường hỗ trợ để làm theo hướng dẫn về sự đồng ý của phụ huynh.",
   "minorAccountReviewParentConsentTitle": "Nếu tài khoản sẽ thuộc về người từ 13 đến 15",
   "minorAccountReviewParentConsentBody": "Cha mẹ hoặc người giám hộ nên email hỗ trợ Divine kèm một video riêng tư ngắn. Đội ngũ của bọn mình sẽ xem xét và hướng dẫn các bước tiếp theo.\n\nNếu không thể liên hệ cha mẹ hoặc người giám hộ, hoặc việc đó sẽ khiến ai đó gặp nguy hiểm, hãy email hỗ trợ Divine và cho bọn mình biết.",
-  "minorAccountReviewParentConsentPauseNote": "Đây là khoảng tạm dừng trong khi đội hỗ trợ Divine xem xét video. Nếu được duyệt, họ sẽ hướng dẫn bạn thiết lập tài khoản mới.",
   "minorAccountReviewParentConsentHonestyTitle": "Tại sao bọn mình mời cha mẹ hoặc người giám hộ tham gia",
   "minorAccountReviewParentConsentHonestyBody": "Divine phải tuân theo các luật về độ tuổi trên thế giới. Bọn mình cũng biết rằng hầu hết các cổng tuổi kỹ thuật đều không hoàn hảo. Thay vì giả vờ quy định không tồn tại hay cho rằng nói dối tuổi là ngầu, bọn mình muốn thanh thiếu niên và gia đình đưa ra quyết định chu đáo về cách dùng Divine tốt nhất. Đó là lý do, với các bạn 13-15 tuổi, bọn mình mời cha mẹ tham gia vào quá trình tạo tài khoản.",
-  "minorAccountReviewParentConsentLegalBody": "Bọn mình cũng phải tuân theo luật, và những quy định đó khác nhau tùy nơi người đó sống. Vì vậy, thay vì giả vờ quy định không tồn tại, bọn mình đề nghị cha mẹ hoặc người giám hộ tham gia vào quá trình.",
   "minorAccountReviewParentConsentChecklist": "Video cần thể hiện gì",
   "minorAccountReviewParentConsentChecklistKid": "Bạn teen trong video",
   "minorAccountReviewParentConsentChecklistPermission": "Cha mẹ hoặc người giám hộ nói trên camera",
@@ -6759,7 +6743,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Trợ giúp xem xét Divine Greenlight (13-15 tuổi)",
   "minorAccountReviewParentConsentEmailBody": "Chào đội hỗ trợ Divine,\n\nTôi liên hệ Divine về Divine Greenlight cho một bạn teen 13-15 tuổi.\n\nTôi đã đính kèm một video riêng tư ngắn thể hiện:\n- bạn teen\n- cha mẹ hoặc người giám hộ nói trên camera\n- rằng bạn teen được phép dùng Divine\n- rằng cha mẹ hoặc người giám hộ biết về tài khoản này và sẽ giám sát việc sử dụng\n\nQuốc gia cư trú:\n\nBối cảnh hữu ích:\n\nCảm ơn.",
   "minorAccountReviewParentSupportInstructions": "Hướng dẫn hỗ trợ phụ huynh",
-  "minorAccountReviewContinue": "Tiếp tục",
   "minorAccountReviewErrorTitle": "Bọn mình không tải được trạng thái xem xét tài khoản của bạn.",
   "minorAccountReviewErrorBody": "Vui lòng thử lại sau ít phút.",
   "minorAccountReviewTryAgain": "Thử lại",
@@ -6949,17 +6932,9 @@
     }
   },
   "videoMetadataTagsPickerStickerTag": "{tag}, từ một sticker trong video của bạn",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Chưa đủ 16? Không sao. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Đây là các lựa chọn của bạn.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "minorAccountReviewUnder13WhyTitle": "Đây là lý do",
   "generalSettingsHoldToRecord": "Giữ để quay",

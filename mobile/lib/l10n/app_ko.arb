@@ -957,15 +957,6 @@
   "authRecoveryDraftsOwner": "임시저장 및 클립이 이 계정에 저장되어 있어요",
   "authRecoveryOtherAccountWarning": "여기서 로그인하면 해당 임시저장과 클립이 숨겨져요",
   "authWatchClassicsAsGuest": "게스트로 클래식 보기",
-  "authTermsPrefix": "아래 옵션을 선택하면 만 16세 이상임(또는 ",
-  "authTermsAgeAuthorizationCta": "Divine 연령 인증",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": "을 완료했음)을 확인하고 다음에 동의하게 됩니다: ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "이용약관",
   "authPrivacyPolicy": "개인정보 처리방침",
   "authTermsAnd": ", 그리고 ",
@@ -4618,7 +4609,6 @@
   "reportReasonCsamSubtitle": "미성년자에 대한 성적 학대를 묘사한 콘텐츠",
   "minorAccountReviewWelcomePageTitle": "가족 가이드",
   "minorAccountReviewWelcomeTitle": "아직 16세가 아닌가요? 괜찮아요.",
-  "minorAccountReviewWelcomeBody": "그냥 통과되는 답을 고르는 대신 이 페이지까지 눌러서 들어온 건 의미가 있어요. 정직함과 소신, 그리고 주변 사람들을 진짜로 생각하는 마음을 보여주니까요.\n\n16세 미만에 적용되는 규칙은 사는 곳에 따라 달라요. Divine은 가족이 함께 이야기 나누고, 건강한 소셜 미디어 사용이 어떤 모습인지 같이 정하길 바라요.",
   "minorAccountReviewModerationTitle": "한 단계가 더 필요해요",
   "minorAccountReviewModerationBody": "이 계정이 16세 미만인 분의 것일 수 있어 자세히 살펴봐 달라는 요청을 받았어요. 이 절차는 다음 단계를 비공개로 유지하고, 나이에 맞는 길을 안내합니다.",
   "minorAccountReviewRulesTitle": "규칙은 어디서나 같지 않아요",
@@ -4627,9 +4617,6 @@
   "minorAccountReviewApproachBody": "건강한 기술 습관은 잠시 멈추고, 돌아보고, 더 나은 것으로 관심을 돌리는 데서 나온다고 믿어요. 아이를 감시하거나 부모를 감독관으로 만드는 데서 나오지 않습니다. 연구 결과도 이를 뒷받침해요.",
   "minorAccountReviewLearnMoreTitle": "가족을 위한 더 많은 정보",
   "minorAccountReviewKidsPolicyCta": "Divine의 어린이 정책 읽기",
-  "minorAccountReviewChooseAgeBandTitle": "맞는 경로를 선택하세요",
-  "minorAccountReviewUnder13Cta": "13세 미만",
-  "minorAccountReviewTeenCta": "13~15세",
   "minorAccountReviewFamilyResourcesBody": "청소년이 소셜 미디어를 더 안전하게 쓰도록 돕는 실용적인 팁, 대화 도구, 자료는 Divine 가족 가이드에서 확인하세요.",
   "minorAccountReviewFamilyResourcesCta": "가족 가이드와 팁 보기",
   "minorAccountReviewFooter": "16세 이상인데 실수로 여기까지 오셨다면 Divine 지원팀에 연락해 주세요. 담당자가 직접 확인합니다.",
@@ -4671,7 +4658,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "아직 계정을 드릴 수 없어요",
   "minorAccountReviewUnder13PublicBody": "Divine은 13세 미만 어린이를 위해 만들어지지 않았고, 전 세계의 소셜 미디어 규칙도 이를 허용하지 않아요.\n\n인터넷에는 원하는 것을 얻기 위해 거짓말하도록 부추기는 것이 많은데, 우리는 그게 싫습니다. 인생에 잘못된 교훈이고, 여기서 그걸 가르치지는 않을 거예요.",
-  "minorAccountReviewTeenBody": "이 계정이 13~15세인 분의 것이라면, 검수 메시지나 지원 경로를 통해 보호자 동의 안내를 따르세요.",
   "minorAccountReviewParentConsentTitle": "계정이 13~15세인 분의 것이 될 경우",
   "minorAccountReviewParentConsentBody": "부모님이나 보호자가 짧은 비공개 영상을 첨부해 Divine 지원팀에 이메일을 보내주세요. 팀이 검토한 뒤 다음 단계를 도와드릴게요.\n\n부모님이나 보호자에게 연락하기 어렵거나, 연락이 누군가를 위험에 빠뜨릴 수 있다면 Divine 지원팀에 이메일로 알려주세요.",
   "minorAccountReviewParentConsentChecklist": "영상에 담겨야 할 내용",
@@ -4686,7 +4672,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight 검토 문의 (13~15세)",
   "minorAccountReviewParentConsentEmailBody": "Divine 지원팀께,\n\n13~15세 청소년과 관련해 Divine Greenlight 건으로 연락드립니다.\n\n다음 내용이 담긴 짧은 비공개 영상을 첨부했습니다:\n- 청소년 본인\n- 카메라 앞에서 말하는 부모님 또는 보호자\n- 청소년이 Divine 이용 허락을 받았다는 점\n- 부모님 또는 보호자가 계정을 알고 있으며 이용을 지켜보겠다는 점\n\n거주 국가:\n\n참고 사항:\n\n감사합니다.",
   "minorAccountReviewParentSupportInstructions": "보호자 지원 안내",
-  "minorAccountReviewContinue": "계속",
   "minorAccountReviewErrorTitle": "계정 검토 상태를 불러오지 못했어요.",
   "minorAccountReviewErrorBody": "잠시 후 다시 시도해 주세요.",
   "minorAccountReviewTryAgain": "다시 시도",
@@ -4786,7 +4771,6 @@
   "minorAccountReviewUnder13FamilyBody": "부모님이나 보호자가 계정을 만들어 게시할 수 있고, 여러분도 함께 영상에 나와도 전혀 문제없어요. 가족마다 맞는 방식으로 Divine을 즐기셨으면 합니다.",
   "minorAccountReviewUnder13ComeBackTitle": "13세가 되면",
   "minorAccountReviewUnder13ComeBackBody": "사는 곳의 규칙에 따라 다시 돌아와 본인 계정을 신청할 수 있어요. 그때 13~15세라면 부모님이나 보호자의 동의가 필요합니다.",
-  "minorAccountReviewParentConsentPauseNote": "Divine 지원팀이 영상을 검토하는 동안 잠시 멈추는 거예요. 승인되면 새 계정을 설정하는 과정을 안내해 드릴게요.",
   "minorAccountReviewUnder13WhyTitle": "그 이유는",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5530,18 +5514,9 @@
   "minorAccountReviewUnder13LegalBody": "우리는 젊은 사람들이 자신과 주변 사람들에게 건강하고 긍정적인 방식으로 Divine을 쓰도록 돕고 있어요. 또 우리는 지역마다 다른 법을 따라야 해요. 그래서 13세 미만이라면, 오늘은 본인의 계정을 가질 수 없다는 게 답이에요.",
   "minorAccountReviewParentConsentHonestyTitle": "부모님이나 보호자의 참여를 요청하는 이유",
   "minorAccountReviewParentConsentHonestyBody": "Divine은 전 세계의 연령 관련 법을 따라야 해요. 또 대부분의 기술적 연령 관문이 완벽하지 않다는 것도 알아요. 규칙이 없는 척하거나 나이를 속이는 게 멋진 척하기보다는, 십 대와 가족이 Divine을 어떻게 쓰는 게 가장 좋을지 신중하게 결정하기를 바라요. 그래서 13~15세라면 계정 생성 과정에 부모님이 함께하도록 요청해요.",
-  "minorAccountReviewParentConsentLegalBody": "우리는 법도 따라야 하는데, 그 규칙은 사는 곳에 따라 달라요. 그래서 규칙이 없는 척하는 대신, 부모님이나 보호자가 이 과정에 함께하도록 요청해요.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "아직 16세가 아니세요? 괜찮아요. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "선택지를 알려드릴게요.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "자막 편집",
   "subtitleEditorTitle": "자막 편집",

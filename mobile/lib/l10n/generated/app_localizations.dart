@@ -6431,23 +6431,11 @@ abstract class AppLocalizations {
   /// **'Watch Classics as a guest'**
   String get authWatchClassicsAsGuest;
 
-  /// No description provided for @authTermsPrefix.
+  /// Opening of the welcome-screen terms notice, shown above the sign-in options that record age and terms acceptance. It is followed by links to the Terms of Service, Privacy Policy and Safety Standards. Legal consent copy: keep the 16+ affirmation and 'agree to the' wording.
   ///
   /// In en, this message translates to:
-  /// **'By selecting an option below, you confirm you are at least 16 years old (or have completed '**
-  String get authTermsPrefix;
-
-  /// Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine age authorization'**
-  String get authTermsAgeAuthorizationCta;
-
-  /// Text after the Divine age authorization link in the welcome-screen terms notice.
-  ///
-  /// In en, this message translates to:
-  /// **') and agree to the '**
-  String get authTermsAfterAgeAuthorization;
+  /// **'By selecting an option below, you confirm you are at least 16 years old and agree to the '**
+  String get authTermsAgeConfirmation;
 
   /// No description provided for @authTermsOfService.
   ///
@@ -24913,11 +24901,11 @@ abstract class AppLocalizations {
   /// **'Not 16 yet? That\'s OK.'**
   String get minorAccountReviewWelcomeTitle;
 
-  /// No description provided for @minorAccountReviewWelcomeBody.
+  /// Family guide body under 'Not 16 yet? That's OK.'. Explains the 16+ account rule and that a parent or guardian may hold an account and use it with their family.
   ///
   /// In en, this message translates to:
-  /// **'If you clicked through to this page instead of just picking the answer that got you in, that matters. It shows honesty, backbone, and real care for the people around you.\n\nRules for people under 16 vary depending on where you live. At Divine, we want families to talk it through together and decide what healthy social media use looks like.'**
-  String get minorAccountReviewWelcomeBody;
+  /// **'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.'**
+  String get minorAccountReviewFamilyGuideBody;
 
   /// No description provided for @minorAccountReviewModerationTitle.
   ///
@@ -24966,24 +24954,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Read Divine\'s kids policy'**
   String get minorAccountReviewKidsPolicyCta;
-
-  /// No description provided for @minorAccountReviewChooseAgeBandTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose the path that fits'**
-  String get minorAccountReviewChooseAgeBandTitle;
-
-  /// No description provided for @minorAccountReviewUnder13Cta.
-  ///
-  /// In en, this message translates to:
-  /// **'Under 13'**
-  String get minorAccountReviewUnder13Cta;
-
-  /// No description provided for @minorAccountReviewTeenCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Age 13-15'**
-  String get minorAccountReviewTeenCta;
 
   /// No description provided for @minorAccountReviewFamilyResourcesBody.
   ///
@@ -25086,6 +25056,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.'**
   String get minorAccountReviewContentBody;
+
+  /// What happens to videos during an account review that is not on the under-13 path. Unlike the under-13 copy, it must not promise that the account closes at the deadline: those cases go to a moderator instead.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.'**
+  String get minorAccountReviewContentReviewBody;
 
   /// No description provided for @minorAccountReviewResponseClockRunningTitle.
   ///
@@ -25207,6 +25183,24 @@ abstract class AppLocalizations {
   /// **'We have what we need for now. Our team is reviewing this case before restoring normal account access.'**
   String get minorAccountReviewInProgressBody;
 
+  /// Account review card title for a case waiting on a moderator (needs_follow_up): the account is restricted, not closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Our team is reviewing this account'**
+  String get minorAccountReviewFollowUpTitle;
+
+  /// Account review card body for a case waiting on a moderator (needs_follow_up). Must not promise a closure or a deadline. 'Check Again' is the button label minorAccountReviewCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.'**
+  String get minorAccountReviewFollowUpBody;
+
+  /// Next-step card body for a restricted account (13-15 or claimed 16+) whose only path is a support review. The Contact Support button sits below it.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Divine support so our team can review this account.'**
+  String get minorAccountReviewSupportReviewBody;
+
   /// No description provided for @minorAccountReviewUnder13Title.
   ///
   /// In en, this message translates to:
@@ -25273,12 +25267,6 @@ abstract class AppLocalizations {
   /// **'We\'re trying to help young people use Divine in ways that are healthy and positive for them and the people around them. We also have to follow laws that are different in different places. So, if you\'re under 13, the answer is that you can\'t have your own account today.'**
   String get minorAccountReviewUnder13LegalBody;
 
-  /// No description provided for @minorAccountReviewTeenBody.
-  ///
-  /// In en, this message translates to:
-  /// **'If this account belongs to someone 13 to 15, use the moderation message or support path to follow the parental consent instructions.'**
-  String get minorAccountReviewTeenBody;
-
   /// No description provided for @minorAccountReviewParentConsentTitle.
   ///
   /// In en, this message translates to:
@@ -25291,12 +25279,6 @@ abstract class AppLocalizations {
   /// **'A parent or guardian should email Divine support with a short private video. Our team will review it and help with next steps.\n\nIf parent or guardian contact is not possible or would put someone at risk, email Divine support and let us know.'**
   String get minorAccountReviewParentConsentBody;
 
-  /// No description provided for @minorAccountReviewParentConsentPauseNote.
-  ///
-  /// In en, this message translates to:
-  /// **'This is a pause while the Divine support team reviews the video. If it is approved, they will guide you through setting up the new account.'**
-  String get minorAccountReviewParentConsentPauseNote;
-
   /// No description provided for @minorAccountReviewParentConsentHonestyTitle.
   ///
   /// In en, this message translates to:
@@ -25308,12 +25290,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Divine has to follow age-related laws around the world. We also know that most technical age gates are imperfect. Rather than pretending the rules don\'t exist or that it\'s cool to lie about your age, we want teens and families to make thoughtful decisions about how best to use Divine. That\'s why, for 13-15 year olds, we ask parents to be part of the account creation process.'**
   String get minorAccountReviewParentConsentHonestyBody;
-
-  /// No description provided for @minorAccountReviewParentConsentLegalBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We also have to follow the law, and those rules are different depending on where someone lives. So instead of pretending the rules do not exist, we ask for a parent or guardian to be part of the process.'**
-  String get minorAccountReviewParentConsentLegalBody;
 
   /// No description provided for @minorAccountReviewParentConsentChecklist.
   ///
@@ -25512,12 +25488,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Parent Support Instructions'**
   String get minorAccountReviewParentSupportInstructions;
-
-  /// No description provided for @minorAccountReviewContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get minorAccountReviewContinue;
 
   /// No description provided for @minorAccountReviewErrorTitle.
   ///
@@ -26161,23 +26131,23 @@ abstract class AppLocalizations {
   /// **'{tag}, from a sticker in your video'**
   String videoMetadataTagsPickerStickerTag(String tag);
 
-  /// Welcome-screen Divine Greenlight label above the sign-in / create-account buttons.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine Greenlight'**
-  String get authMinAgeNotice;
-
   /// Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link.
   ///
   /// In en, this message translates to:
   /// **'Not 16 yet? That\'s OK. '**
   String get authUnder16Prefix;
 
-  /// Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users.
+  /// Welcome-screen line above the sign-in buttons stating Divine's minimum account age.
   ///
   /// In en, this message translates to:
-  /// **'Here are your choices.'**
-  String get authUnder16ChoicesCta;
+  /// **'Divine accounts are for people 16 and older.'**
+  String get authAgeRequirementNotice;
+
+  /// Tappable link after 'Not 16 yet? That's OK.' on the welcome screen. Opens the family guide, which explains the 16+ rule and how a parent's account can be used with the family.
+  ///
+  /// In en, this message translates to:
+  /// **'Here\'s how families can use Divine.'**
+  String get authUnder16FamilyCta;
 
   /// No description provided for @minorAccountReviewUnder13WhyTitle.
   ///
@@ -28885,23 +28855,17 @@ abstract class AppLocalizations {
   /// **'Your account has been closed'**
   String get accountStatusAgeClosureHeading;
 
-  /// Explains an age-review closure without saying which age the reader was judged to be, since most closures are a lapsed parent-consent window, not a confirmed under-13. Says videos were removed, not that all data was deleted.
+  /// Account Status body for an account closed by age review. Kid-facing; plain and kind.
   ///
   /// In en, this message translates to:
-  /// **'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.'**
-  String get accountStatusAgeClosureBody;
+  /// **'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.'**
+  String get accountStatusAgeClosureAgeRuleBody;
 
-  /// The way back after an age-review closure: the Divine Greenlight program for 13-15 year olds with parental permission.
+  /// The way back after an age-review closure: use a parent's or guardian's account with the family, or return at 16. Followed by a link to the kids policy page.
   ///
   /// In en, this message translates to:
-  /// **'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.'**
-  String get accountStatusAgeClosureRejoinBody;
-
-  /// Button that opens the Divine Greenlight section of the kids policy page. 'Divine Greenlight' is a program name; do not translate it.
-  ///
-  /// In en, this message translates to:
-  /// **'Learn about Divine Greenlight'**
-  String get accountStatusAgeClosureGreenlightCta;
+  /// **'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.'**
+  String get accountStatusAgeClosureFamilyBody;
 
   /// Heading above the support contact on an age-review closure.
   ///
@@ -30852,6 +30816,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your submission wasn\'t accepted. Check your email, retake the video, or use email instead.'**
   String get minorAccountReviewRecordConsentRejected;
+
+  /// Shown when the server refuses a Greenlight start, parent-contact or parent-consent request because Divine Greenlight has ended. 'Greenlight' is a program name; do not translate it.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.'**
+  String get minorAccountReviewGreenlightRetired;
 
   /// Video DM outcome shown outside its conversation. The chat is resolved through the same identity presentation as the inbox.
   ///

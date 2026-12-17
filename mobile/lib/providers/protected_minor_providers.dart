@@ -327,9 +327,10 @@ final keycastSignalApplicableProvider = Provider<bool>((ref) {
 /// Whether the current account has an affirmative protected-minor designation
 /// and must use the restricted DM experience (#176, #8561).
 ///
-/// Divine treats accounts as 16+ for messaging unless Greenlight has marked
-/// them as protected minors. An unavailable or unresolved Keycast check must
-/// therefore not restrict an account with no prior protected verdict. The
+/// Divine treats accounts as 16+ for messaging unless a previously approved
+/// Divine Greenlight account is marked as a protected minor. An unavailable or
+/// unresolved Keycast check must therefore not restrict an account with no
+/// prior protected verdict. The
 /// sticky behavior in [isProtectedMinorProvider] still keeps a previously
 /// confirmed protected minor restricted through startup, refreshes, and
 /// outages until a trusted not-protected verdict clears the designation.

@@ -1748,15 +1748,6 @@
   "authRecoveryDraftsOwner": "ረቂቆችዎ እና ክሊፖችዎ ለዚህ መለያ ተቀምጠዋል",
   "authRecoveryOtherAccountWarning": "እዚህ መግባት እነዚያ ረቂቆች እና ክሊፖች ይደብቃቸዋል",
   "authWatchClassicsAsGuest": "ክላሲኮችን እንደ እንግዳ ይመልከቱ",
-  "authTermsPrefix": "ከታች አማራጭ በመምረጥህ ቢያንስ 16 ዓመት እንደሆንህ (ወይም ",
-  "authTermsAgeAuthorizationCta": "የDivine የዕድሜ ፈቃድ",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": " እንዳጠናቀቅህ) ታረጋግጣለህ፣ እንዲሁም ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "የአገልግሎት ውል",
   "authPrivacyPolicy": "የግላዊነት ፖሊሲ",
   "authTermsAnd": ", እና",
@@ -5152,7 +5143,6 @@
   "reportReasonCsamSubtitle": "ለአካለ መጠን ያልደረሱ ልጆች ላይ የሚፈጸም ወሲባዊ ጥቃትን የሚያሳይ ይዘት",
   "minorAccountReviewWelcomePageTitle": "የቤተሰብ መመሪያ",
   "minorAccountReviewWelcomeTitle": "እስካሁን 16 አልሞላህም? ችግር የለም።",
-  "minorAccountReviewWelcomeBody": "ወደዚህ ገጽ ገብተህ ማንበብን መረጥክ እንጂ በቀላሉ የሚያስገባህን መልስ አልመረጥክም፤ ይህ ትርጉም አለው። ታማኝነትን፣ ጥንካሬንና በዙሪያህ ላሉ ሰዎች እውነተኛ አሳቢነትን ያሳያል።\n\nከ16 ዓመት በታች ላሉ ሰዎች ያሉት ደንቦች በምትኖርበት ቦታ ይለያያሉ። በDivine ቤተሰቦች አብረው እንዲወያዩና ጤናማ የማኅበራዊ ሚዲያ አጠቃቀም ምን እንደሚመስል አብረው እንዲወስኑ እንፈልጋለን።",
   "minorAccountReviewModerationTitle": "አንድ ተጨማሪ ደረጃ ያስፈልገናል",
   "minorAccountReviewModerationBody": "ይህ መለያ ከ16 ዓመት በታች የሆነ ሰው ሊሆን ስለሚችል በጥልቀት እንድንመለከተው ተጠይቀናል። ይህ ሂደት ቀጣይ ደረጃዎችን በግል ይይዛል፣ ለዕድሜህ ወደሚስማማው መንገድም ይመራሃል።",
   "minorAccountReviewRulesTitle": "ደንቦቹ በሁሉም ቦታ አንድ አይደሉም",
@@ -5161,9 +5151,6 @@
   "minorAccountReviewApproachBody": "ጤናማ የቴክኖሎጂ ልማዶች የሚመጡት ቆም ብሎ በማሰብና ትኩረትን ወደ የተሻሉ ነገሮች በመመለስ እንጂ ልጆችን በመሰለልና ወላጆችን ጠባቂ በማድረግ አይደለም ብለን እናምናለን። ጥናቶችም ይህንኑ ይደግፋሉ።",
   "minorAccountReviewLearnMoreTitle": "ለቤተሰቦች ተጨማሪ",
   "minorAccountReviewKidsPolicyCta": "የDivineን የልጆች ፖሊሲ አንብብ",
-  "minorAccountReviewChooseAgeBandTitle": "የሚስማማህን መንገድ ምረጥ",
-  "minorAccountReviewUnder13Cta": "ከ13 በታች",
-  "minorAccountReviewTeenCta": "ከ13 እስከ 15 ዓመት",
   "minorAccountReviewFamilyResourcesBody": "ታዳጊዎች ማኅበራዊ ሚዲያን በበለጠ ደኅንነት እንዲጠቀሙ የሚረዱ ተግባራዊ ምክሮችን፣ የውይይት መሣሪያዎችንና ግብዓቶችን ለማግኘት የDivine የቤተሰብ መመሪያን ጎብኝ።",
   "minorAccountReviewFamilyResourcesCta": "የቤተሰብ መመሪያዎችንና ምክሮችን አግኝ",
   "minorAccountReviewFooter": "16 ወይም ከዚያ በላይ ከሆንህና በስህተት እዚህ ከደረስክ፣ እውነተኛ ሰው እንዲመረምረው የDivine ድጋፍን አግኝ።",
@@ -5205,7 +5192,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "ገና መለያ ልንሰጥህ አንችልም",
   "minorAccountReviewUnder13PublicBody": "Divine ከ13 ዓመት በታች ላሉ ልጆች የተሠራ አይደለም፣ በዓለም ዙሪያ ያሉ የማኅበራዊ ሚዲያ ደንቦችም እጃችንን ያስራሉ።\n\nበኢንተርኔት ላይ ብዙ ነገሮች የፈለግከውን ለማግኘት እንድትዋሽ ይገፋፉሃል፣ እኛ ደግሞ ይህን እንጠላለን። ለሕይወት የተሳሳተ ትምህርት ነው፣ እዚህም አናስተምርህም።",
-  "minorAccountReviewTeenBody": "ይህ መለያ ከ13 እስከ 15 ዓመት የሆነ ሰው ከሆነ፣ የወላጅ ፈቃድ መመሪያዎችን ለመከተል የቁጥጥር መልእክቱን ወይም የድጋፍ መንገዱን ተጠቀም።",
   "minorAccountReviewParentConsentTitle": "መለያው ከ13 እስከ 15 ዓመት ለሆነ ሰው የሚሆን ከሆነ",
   "minorAccountReviewParentConsentBody": "ወላጅ ወይም ሞግዚት ለDivine ድጋፍ አጭር የግል ቪዲዮ በኢሜይል መላክ አለበት። ቡድናችን ይገመግመዋል፣ በቀጣይ ደረጃዎችም ይረዳሃል።\n\nወላጅ ወይም ሞግዚትን ማግኘት የማይቻል ከሆነ ወይም ማንንም አደጋ ላይ የሚጥል ከሆነ፣ ለDivine ድጋፍ ኢሜይል ልከህ አሳውቀን።",
   "minorAccountReviewParentConsentChecklist": "ቪዲዮው ምን ማሳየት አለበት",
@@ -5220,7 +5206,6 @@
   "minorAccountReviewParentConsentEmailSubject": "የDivine Greenlight ግምገማ እርዳታ (ከ13 እስከ 15 ዓመት)",
   "minorAccountReviewParentConsentEmailBody": "ሰላም የDivine ድጋፍ ቡድን፣\n\nከ13 እስከ 15 ዓመት ስለሆነ ታዳጊ በተመለከተ ስለ Divine Greenlight እያገኘኋችሁ ነው።\n\nየሚከተለውን የሚያሳይ አጭር የግል ቪዲዮ አያይዣለሁ፦\n- ታዳጊውን\n- በካሜራ ፊት የሚናገር ወላጅ ወይም አሳዳጊ\n- ታዳጊው Divineን ለመጠቀም ፈቃድ እንዳለው\n- ወላጁ ወይም አሳዳጊው ስለ መለያው እንደሚያውቅና አጠቃቀሙን እንደሚቆጣጠር\n\nየመኖሪያ አገር/አገሮች፦\n\nጠቃሚ ዳራ፦\n\nአመሰግናለሁ።",
   "minorAccountReviewParentSupportInstructions": "የወላጅ ድጋፍ መመሪያዎች",
-  "minorAccountReviewContinue": "ቀጥል",
   "minorAccountReviewErrorTitle": "የመለያህን የግምገማ ሁኔታ መጫን አልቻልንም።",
   "minorAccountReviewErrorBody": "እባክህ ከጥቂት ቆይታ በኋላ እንደገና ሞክር።",
   "minorAccountReviewTryAgain": "እንደገና ሞክር",
@@ -5320,7 +5305,6 @@
   "minorAccountReviewUnder13FamilyBody": "ወላጅ ወይም አሳዳጊ መለያውን ይዞ መለጠፍ ይችላል፣ አንተም ከእነሱ ጋር በቪዲዮዎቹ ውስጥ በእርግጠኝነት መሆን ትችላለህ። ቤተሰቦች Divineን ለእነሱ በሚስማማ መንገድ እንዲደሰቱበት እንፈልጋለን።",
   "minorAccountReviewUnder13ComeBackTitle": "13 ዓመት ስትሞላህ",
   "minorAccountReviewUnder13ComeBackBody": "በምትኖርበት ቦታ ባሉ ደንቦች መሠረት፣ ተመልሰህ የራስህን መለያ ማመልከት ትችል ይሆናል። በዚያን ጊዜ ከ13 እስከ 15 ከሆንክ የወላጅ ወይም የአሳዳጊ ፈቃድ ያስፈልግሃል።",
-  "minorAccountReviewParentConsentPauseNote": "ይህ የDivine ድጋፍ ቡድን ቪዲዮውን እስኪገመግም ድረስ ያለ ማቆሚያ ነው። ከጸደቀ፣ አዲሱን መለያ በማዘጋጀት ሂደት ውስጥ ይመሩሃል።",
   "minorAccountReviewUnder13WhyTitle": "ምክንያቱ ይኸው",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -6064,18 +6048,9 @@
   "minorAccountReviewUnder13LegalBody": "ወጣቶች Divine ን ለእነሱ እና በዙሪያቸው ላሉ ሰዎች ጤናማ እና አዎንታዊ በሆኑ መንገዶች እንዲጠቀሙ ለመርዳት እየሞከርን ነው። እንዲሁም በተለያዩ ቦታዎች የተለያዩ ህጎችን መከተል አለብን። ስለዚህ ዕድሜህ ከ13 በታች ከሆነ፣ መልሱ ዛሬ የራስህ መለያ ሊኖርህ አይችልም የሚል ነው።",
   "minorAccountReviewParentConsentHonestyTitle": "ወላጅ ወይም ሞግዚት እንዲሳተፍ ለምን እንደምንጠይቅ",
   "minorAccountReviewParentConsentHonestyBody": "Divine በዓለም ዙሪያ ከዕድሜ ጋር የተያያዙ ህጎችን መከተል አለበት። እንዲሁም አብዛኞቹ ቴክኒካዊ የዕድሜ በሮች ፍጹም እንዳልሆኑ እናውቃለን። ደንቦቹ የሉም ወይም ስለ ዕድሜህ መዋሸት ጥሩ ነው ከማስመሰል ይልቅ፣ ወጣቶች እና ቤተሰቦች Divine ን እንዴት በተሻለ ሁኔታ መጠቀም እንደሚችሉ በጥንቃቄ ውሳኔ እንዲወስኑ እንፈልጋለን። ለዚህም ነው ከ13-15 ዓመት ለሆኑ፣ ወላጆች የመለያ አፈጣጠር ሂደት አካል እንዲሆኑ የምንጠይቀው።",
-  "minorAccountReviewParentConsentLegalBody": "እንዲሁም ህጉን መከተል አለብን፣ እና እነዚያ ደንቦች አንድ ሰው በሚኖርበት ቦታ ላይ ተመስርተው ይለያያሉ። ስለዚህ ደንቦቹ የሉም ከማስመሰል ይልቅ፣ ወላጅ ወይም ሞግዚት የሂደቱ አካል እንዲሆን እንጠይቃለን።",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "እስካሁን 16 አልሆንክም? ችግር የለም። ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "ምርጫዎችህ እነሆ።",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "የትርጉም ጽሑፎችን አርትዕ",
   "subtitleEditorTitle": "የትርጉም ጽሑፎችን አርትዕ",

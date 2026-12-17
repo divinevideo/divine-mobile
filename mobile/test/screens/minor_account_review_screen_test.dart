@@ -39,7 +39,6 @@ typedef _NextStepCase = ({
   String description,
   SuspectedAgeBand ageBand,
   MinorReviewResolutionType resolution,
-  bool parentSupportLabel,
   String expectedPath,
 });
 
@@ -197,9 +196,11 @@ void main() {
         tester.element(find.byType(MinorAccountReviewScreen)),
       );
       final welcomeBody = tester.widget<Text>(
-        find.text(l10n.minorAccountReviewWelcomeBody),
+        find.text(l10n.minorAccountReviewFamilyGuideBody),
       );
       expect(welcomeBody.style?.color, VineTheme.whiteText);
+      // The family guide explains the 16+ rule; it no longer asks for an age.
+      expect(find.byType(DivineButton, skipOffstage: false), findsNWidgets(2));
       await tester.scrollUntilVisible(
         find.text('More for families'),
         200,
@@ -221,78 +222,6 @@ void main() {
         ),
         findsNothing,
       );
-    });
-
-    group('welcome-entry choices', () {
-      Future<MockGoRouter> pumpWelcomeEntry(WidgetTester tester) async {
-        final goRouter = _pushStubbedGoRouter();
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: MockGoRouterProvider(
-              goRouter: goRouter,
-              child: const MinorAccountReviewScreen(
-                entryPoint: MinorAccountReviewEntryPoint.welcome,
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        return goRouter;
-      }
-
-      testWidgets('the under-13 choice pushes the under-13 step', (
-        tester,
-      ) async {
-        final goRouter = await pumpWelcomeEntry(tester);
-        final label = lookupAppLocalizations(
-          const Locale('en'),
-        ).minorAccountReviewUnder13Cta;
-
-        await scrollUntilTappable(
-          tester,
-          find.text(label),
-          200,
-          scrollable: find.byType(Scrollable),
-        );
-        await tester.tap(find.text(label));
-        await tester.pump();
-
-        verify(
-          () => goRouter.push<void>(
-            '/account-review/under-13',
-            extra: any(named: 'extra'),
-          ),
-        ).called(1);
-        verifyNoMoreInteractions(goRouter);
-      });
-
-      testWidgets('the teen choice pushes the parent consent step', (
-        tester,
-      ) async {
-        final goRouter = await pumpWelcomeEntry(tester);
-        final label = lookupAppLocalizations(
-          const Locale('en'),
-        ).minorAccountReviewTeenCta;
-
-        await scrollUntilTappable(
-          tester,
-          find.text(label),
-          200,
-          scrollable: find.byType(Scrollable),
-        );
-        await tester.tap(find.text(label));
-        await tester.pump();
-
-        verify(
-          () => goRouter.push<void>(
-            '/account-review/parent-consent',
-            extra: any(named: 'extra'),
-          ),
-        ).called(1);
-        verifyNoMoreInteractions(goRouter);
-      });
     });
 
     testWidgets('welcome-entry back button pops to the previous screen', (
@@ -471,7 +400,9 @@ void main() {
       );
     });
 
-    testWidgets('shows next step CTA for 13-15 cases', (tester) async {
+    testWidgets('sends a 13-15 case to support, not to parent consent', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -520,7 +451,71 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Open review page'), findsOneWidget);
-      expect(find.text('Continue', skipOffstage: false), findsOneWidget);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(MinorAccountReviewScreen)),
+      );
+      expect(
+        find.text(
+          l10n.minorAccountReviewSupportReviewBody,
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.supportContactSupport, skipOffstage: false),
+        findsOneWidget,
+      );
+      // The support appeal is the only way on: no next-step button above it
+      // leads anywhere else.
+      expect(_primaryButtonLabels(tester), [l10n.supportContactSupport]);
+    });
+
+    testWidgets('shows a case waiting on the team as restricted, not closed', (
+      tester,
+    ) async {
+      final goRouter = _pushStubbedGoRouter();
+      await _pumpReview(
+        tester,
+        goRouter: goRouter,
+        reviewCase: _reviewCase(
+          ageBand: SuspectedAgeBand.age13To15,
+          resolution: MinorReviewResolutionType.supportReviewOnly,
+          state: MinorReviewCaseState.needsFollowUp,
+        ),
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(MinorAccountReviewScreen)),
+      );
+
+      await tester.scrollUntilVisible(
+        find.text(l10n.minorAccountReviewFollowUpTitle),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.minorAccountReviewFollowUpTitle), findsOneWidget);
+      expect(find.text(l10n.minorAccountReviewFollowUpBody), findsOneWidget);
+      expect(
+        find.text(l10n.minorAccountReviewNextStepTitle, skipOffstage: false),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          l10n.minorAccountReviewContentReviewBody,
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+
+      // The next step is the team's, but support stays reachable.
+      await tester.scrollUntilVisible(
+        find.text(l10n.supportContactSupport),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.pumpAndSettle();
+      expect(_primaryButtonLabels(tester), [l10n.supportContactSupport]);
     });
 
     testWidgets('renders the server-provided response clock states', (
@@ -760,7 +755,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.minorAccountReviewContentTitle), findsOneWidget);
-        expect(find.text(l10n.minorAccountReviewContentBody), findsOneWidget);
+        // Only under-13 cases still close at the deadline; the others wait
+        // for a moderator, so their copy must not promise a closure.
+        expect(
+          find.text(
+            ageBand == SuspectedAgeBand.under13
+                ? l10n.minorAccountReviewContentBody
+                : l10n.minorAccountReviewContentReviewBody,
+          ),
+          findsOneWidget,
+        );
       }
     });
 
@@ -974,29 +978,19 @@ void main() {
           description: 'an under-13 case that only allows support email',
           ageBand: SuspectedAgeBand.under13,
           resolution: MinorReviewResolutionType.supportEmailOnly,
-          parentSupportLabel: true,
           expectedPath: MinorAccountReviewUnder13SupportScreen.path,
         ),
         (
           description: 'an under-13 case, even when a parent video is allowed',
           ageBand: SuspectedAgeBand.under13,
           resolution: MinorReviewResolutionType.parentVideoOrEmail,
-          parentSupportLabel: true,
           expectedPath: MinorAccountReviewUnder13SupportScreen.path,
         ),
         (
           description: 'a 13-15 case that only allows support email',
           ageBand: SuspectedAgeBand.age13To15,
           resolution: MinorReviewResolutionType.supportEmailOnly,
-          parentSupportLabel: true,
           expectedPath: MinorAccountReviewUnder13SupportScreen.path,
-        ),
-        (
-          description: 'a 13-15 case that allows a parent video or email',
-          ageBand: SuspectedAgeBand.age13To15,
-          resolution: MinorReviewResolutionType.parentVideoOrEmail,
-          parentSupportLabel: false,
-          expectedPath: MinorAccountReviewParentConsentScreen.path,
         ),
       ];
 
@@ -1017,9 +1011,7 @@ void main() {
             final l10n = AppLocalizations.of(
               tester.element(find.byType(MinorAccountReviewScreen)),
             );
-            final label = nextStep.parentSupportLabel
-                ? l10n.minorAccountReviewParentSupportInstructions
-                : l10n.minorAccountReviewContinue;
+            final label = l10n.minorAccountReviewParentSupportInstructions;
 
             await scrollUntilTappable(
               tester,
@@ -1049,21 +1041,22 @@ void main() {
           tester,
           goRouter: goRouter,
           reviewCase: _reviewCase(
-            ageBand: SuspectedAgeBand.age13To15,
-            resolution: MinorReviewResolutionType.parentVideoOrEmail,
+            ageBand: SuspectedAgeBand.under13,
+            resolution: MinorReviewResolutionType.supportEmailOnly,
           ),
         );
         final l10n = AppLocalizations.of(
           tester.element(find.byType(MinorAccountReviewScreen)),
         );
+        final label = l10n.minorAccountReviewParentSupportInstructions;
 
         await scrollUntilTappable(
           tester,
-          find.text(l10n.minorAccountReviewContinue),
+          find.text(label),
           200,
           scrollable: find.byType(Scrollable),
         );
-        await tester.tap(find.text(l10n.minorAccountReviewContinue));
+        await tester.tap(find.text(label));
         await tester.pump();
 
         expect(tester.takeException(), isNull);
@@ -1305,17 +1298,18 @@ void main() {
         expect(find.byType(DivineCircularProgressIndicator), findsNothing);
       });
 
-      // Check Again can return a case that now needs action, and its Continue
-      // lands above the appeal. The appeal must keep its in-flight open across
-      // that shift, or a second tap starts a second one.
+      // Check Again can return a case where there was none, which adds the
+      // response-clock card above the appeal. The appeal must keep its
+      // in-flight open as it moves down, or a second tap starts a second one.
       testWidgets(
-        'a teen appeal stays opening when a refresh adds Continue above it',
+        'a teen appeal stays opening when a refresh moves it down',
         (tester) async {
           final opening = Completer<bool>();
           var openCalls = 0;
           await _pumpAppeal(
             tester,
             ageBand: SuspectedAgeBand.age13To15,
+            caseArrivesOnRefresh: true,
             stateAfterRefresh:
                 MinorReviewCaseState.restrictedPendingUserResponse,
             openSupportMessages: () {
@@ -1325,12 +1319,14 @@ void main() {
           );
           await tester.tap(find.text(l10n.supportContactSupport));
           await tester.pump();
-          expect(find.text(l10n.minorAccountReviewContinue), findsNothing);
 
           await tester.tap(find.text(l10n.minorAccountReviewCheckAgain));
           await tester.pump();
           await tester.pump();
-          expect(find.text(l10n.minorAccountReviewContinue), findsOneWidget);
+          expect(
+            find.text(l10n.minorAccountReviewSupportReviewBody),
+            findsOneWidget,
+          );
 
           await tester.tap(find.text(l10n.supportContactSupport));
           await tester.pump();
@@ -1467,7 +1463,6 @@ void main() {
             },
           );
 
-          expect(find.text(l10n.minorAccountReviewContinue), findsNothing);
           await tester.tap(find.text(l10n.supportContactSupport));
           await tester.pumpAndSettle();
 
@@ -1500,7 +1495,6 @@ void main() {
             },
           );
 
-          expect(find.text(l10n.minorAccountReviewContinue), findsNothing);
           await tester.tap(find.text(l10n.supportContactSupport));
           await tester.pumpAndSettle();
 
@@ -1511,18 +1505,14 @@ void main() {
         },
       );
 
-      // A decided case gets the appeal and no next step. Neither the
-      // parent-contact route nor its screen checks the case state, so this
-      // screen is what keeps a closed case out of the parent-contact form.
-      testWidgets('a decided parent-contact case offers the appeal, not '
-          'Continue', (tester) async {
+      // A decided case gets the appeal so the decision can be contested.
+      testWidgets('a decided teen case offers the appeal', (tester) async {
         await _pumpAppeal(
           tester,
           ageBand: SuspectedAgeBand.age13To15,
           state: MinorReviewCaseState.deniedClosed,
         );
 
-        expect(find.text(l10n.minorAccountReviewContinue), findsNothing);
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
       });
 
@@ -1563,9 +1553,9 @@ void main() {
         },
       );
 
-      // Only the under-13 duplicate is hidden. A teen on the parent-contact
-      // step has a Continue, and must still be able to contest the decision.
-      testWidgets('a parent-contact case keeps the appeal beside Continue', (
+      // A teen case that still needs action has no parent-consent step any
+      // more: Divine Greenlight has ended, so support review is the way on.
+      testWidgets('a teen case that needs action offers only support', (
         tester,
       ) async {
         await _pumpAppeal(
@@ -1574,7 +1564,10 @@ void main() {
           state: MinorReviewCaseState.restrictedPendingUserResponse,
         );
 
-        expect(find.text(l10n.minorAccountReviewContinue), findsOneWidget);
+        expect(
+          find.text(l10n.minorAccountReviewSupportReviewBody),
+          findsOneWidget,
+        );
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
       });
 
@@ -1703,6 +1696,8 @@ Future<void> _pumpRestrictedReview(
 /// renders no primary action. [noCase] pumps a restriction with no case, in
 /// which [ageBand], [state] and [allowedResolution] are ignored. Every fetch
 /// after the first returns [stateAfterRefresh] when it is given.
+/// [caseArrivesOnRefresh] makes only the first fetch a restriction with no
+/// case.
 Future<void> _pumpAppeal(
   WidgetTester tester, {
   required SuspectedAgeBand ageBand,
@@ -1710,6 +1705,7 @@ Future<void> _pumpAppeal(
   MinorReviewCaseState? stateAfterRefresh,
   MinorReviewResolutionType? allowedResolution,
   bool noCase = false,
+  bool caseArrivesOnRefresh = false,
   MockGoRouter? goRouter,
   OpenSupportMessages? openSupportMessages,
   ComposeSupportEmail? composeEmail,
@@ -1734,10 +1730,11 @@ Future<void> _pumpAppeal(
       overrides: [
         ..._diagnosticOverrides(),
         currentMinorAccountReviewStatusProvider.overrideWith((ref) async {
-          final caseState = fetches++ == 0 ? state : stateAfterRefresh ?? state;
+          final isFirstFetch = fetches++ == 0;
+          final caseState = isFirstFetch ? state : stateAfterRefresh ?? state;
           return MinorAccountReviewStatus(
             restrictionStatus: AccountRestrictionStatus.restrictedMinorReview,
-            currentCase: noCase
+            currentCase: noCase || (caseArrivesOnRefresh && isFirstFetch)
                 ? null
                 : _reviewCase(
                     ageBand: ageBand,
@@ -1767,6 +1764,15 @@ MinorReviewResolutionType _serverResolutionFor(SuspectedAgeBand band) =>
         MinorReviewResolutionType.supportReviewOnly,
       SuspectedAgeBand.unknown => MinorReviewResolutionType.unknown,
     };
+
+/// Labels of the built primary [DivineButton]s, top to bottom. On the review
+/// screen these are the next-step action, when a case has one, and the
+/// support appeal.
+List<String> _primaryButtonLabels(WidgetTester tester) => tester
+    .widgetList<DivineButton>(find.byType(DivineButton, skipOffstage: false))
+    .where((button) => button.type == DivineButtonType.primary)
+    .map((button) => button.label)
+    .toList();
 
 MockGoRouter _pushStubbedGoRouter() {
   final goRouter = MockGoRouter();

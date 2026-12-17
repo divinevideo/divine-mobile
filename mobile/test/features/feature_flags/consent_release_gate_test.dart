@@ -33,7 +33,9 @@ void main() {
       },
     );
 
-    test('verified-deployment builds allow explicit opt-in', () async {
+    // Divine Greenlight has ended, so even a build verified for consent
+    // delivery must not offer the recording.
+    test('verified-deployment builds keep the retired recording off', () async {
       SharedPreferences.setMockInitialValues({});
       final service = FeatureFlagService(
         await SharedPreferences.getInstance(),
@@ -42,7 +44,14 @@ void main() {
       addTearDown(service.dispose);
       await service.initialize();
       await service.setFlag(FeatureFlag.minorConsentInAppRecording, true);
-      expect(service.isEnabled(FeatureFlag.minorConsentInAppRecording), isTrue);
+      expect(
+        service.isAvailable(FeatureFlag.minorConsentInAppRecording),
+        isFalse,
+      );
+      expect(
+        service.isEnabled(FeatureFlag.minorConsentInAppRecording),
+        isFalse,
+      );
     });
   });
 }

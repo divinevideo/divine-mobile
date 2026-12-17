@@ -3825,13 +3825,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authWatchClassicsAsGuest => 'ክላሲኮችን እንደ እንግዳ ይመልከቱ';
 
   @override
-  String get authTermsPrefix => 'ከታች አማራጭ በመምረጥህ ቢያንስ 16 ዓመት እንደሆንህ (ወይም ';
-
-  @override
-  String get authTermsAgeAuthorizationCta => 'የDivine የዕድሜ ፈቃድ';
-
-  @override
-  String get authTermsAfterAgeAuthorization => ' እንዳጠናቀቅህ) ታረጋግጣለህ፣ እንዲሁም ';
+  String get authTermsAgeConfirmation =>
+      'By selecting an option below, you confirm you are at least 16 years old and agree to the ';
 
   @override
   String get authTermsOfService => 'የአገልግሎት ውል';
@@ -14371,8 +14366,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get minorAccountReviewWelcomeTitle => 'እስካሁን 16 አልሞላህም? ችግር የለም።';
 
   @override
-  String get minorAccountReviewWelcomeBody =>
-      'ወደዚህ ገጽ ገብተህ ማንበብን መረጥክ እንጂ በቀላሉ የሚያስገባህን መልስ አልመረጥክም፤ ይህ ትርጉም አለው። ታማኝነትን፣ ጥንካሬንና በዙሪያህ ላሉ ሰዎች እውነተኛ አሳቢነትን ያሳያል።\n\nከ16 ዓመት በታች ላሉ ሰዎች ያሉት ደንቦች በምትኖርበት ቦታ ይለያያሉ። በDivine ቤተሰቦች አብረው እንዲወያዩና ጤናማ የማኅበራዊ ሚዲያ አጠቃቀም ምን እንደሚመስል አብረው እንዲወስኑ እንፈልጋለን።';
+  String get minorAccountReviewFamilyGuideBody =>
+      'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.';
 
   @override
   String get minorAccountReviewModerationTitle => 'አንድ ተጨማሪ ደረጃ ያስፈልገናል';
@@ -14400,15 +14395,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get minorAccountReviewKidsPolicyCta => 'የDivineን የልጆች ፖሊሲ አንብብ';
-
-  @override
-  String get minorAccountReviewChooseAgeBandTitle => 'የሚስማማህን መንገድ ምረጥ';
-
-  @override
-  String get minorAccountReviewUnder13Cta => 'ከ13 በታች';
-
-  @override
-  String get minorAccountReviewTeenCta => 'ከ13 እስከ 15 ዓመት';
 
   @override
   String get minorAccountReviewFamilyResourcesBody =>
@@ -14470,6 +14456,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get minorAccountReviewContentBody =>
       'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.';
+
+  @override
+  String get minorAccountReviewContentReviewBody =>
+      'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.';
 
   @override
   String get minorAccountReviewResponseClockRunningTitle => 'Time to respond';
@@ -14565,6 +14555,18 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለአሁኑ የሚያስፈልገን አለን። መደበኛውን የመለያ መዳረሻ ከመመለሱ በፊት ቡድናችን ይህን ጉዳይ እየገመገመ ነው።';
 
   @override
+  String get minorAccountReviewFollowUpTitle =>
+      'Our team is reviewing this account';
+
+  @override
+  String get minorAccountReviewFollowUpBody =>
+      'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.';
+
+  @override
+  String get minorAccountReviewSupportReviewBody =>
+      'Contact Divine support so our team can review this account.';
+
+  @override
   String get minorAccountReviewUnder13Title => 'ከ13 ዓመት በታች መለያዎች';
 
   @override
@@ -14606,10 +14608,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'ወጣቶች Divine ን ለእነሱ እና በዙሪያቸው ላሉ ሰዎች ጤናማ እና አዎንታዊ በሆኑ መንገዶች እንዲጠቀሙ ለመርዳት እየሞከርን ነው። እንዲሁም በተለያዩ ቦታዎች የተለያዩ ህጎችን መከተል አለብን። ስለዚህ ዕድሜህ ከ13 በታች ከሆነ፣ መልሱ ዛሬ የራስህ መለያ ሊኖርህ አይችልም የሚል ነው።';
 
   @override
-  String get minorAccountReviewTeenBody =>
-      'ይህ መለያ ከ13 እስከ 15 ዓመት የሆነ ሰው ከሆነ፣ የወላጅ ፈቃድ መመሪያዎችን ለመከተል የቁጥጥር መልእክቱን ወይም የድጋፍ መንገዱን ተጠቀም።';
-
-  @override
   String get minorAccountReviewParentConsentTitle =>
       'መለያው ከ13 እስከ 15 ዓመት ለሆነ ሰው የሚሆን ከሆነ';
 
@@ -14618,20 +14616,12 @@ class AppLocalizationsAm extends AppLocalizations {
       'ወላጅ ወይም ሞግዚት ለDivine ድጋፍ አጭር የግል ቪዲዮ በኢሜይል መላክ አለበት። ቡድናችን ይገመግመዋል፣ በቀጣይ ደረጃዎችም ይረዳሃል።\n\nወላጅ ወይም ሞግዚትን ማግኘት የማይቻል ከሆነ ወይም ማንንም አደጋ ላይ የሚጥል ከሆነ፣ ለDivine ድጋፍ ኢሜይል ልከህ አሳውቀን።';
 
   @override
-  String get minorAccountReviewParentConsentPauseNote =>
-      'ይህ የDivine ድጋፍ ቡድን ቪዲዮውን እስኪገመግም ድረስ ያለ ማቆሚያ ነው። ከጸደቀ፣ አዲሱን መለያ በማዘጋጀት ሂደት ውስጥ ይመሩሃል።';
-
-  @override
   String get minorAccountReviewParentConsentHonestyTitle =>
       'ወላጅ ወይም ሞግዚት እንዲሳተፍ ለምን እንደምንጠይቅ';
 
   @override
   String get minorAccountReviewParentConsentHonestyBody =>
       'Divine በዓለም ዙሪያ ከዕድሜ ጋር የተያያዙ ህጎችን መከተል አለበት። እንዲሁም አብዛኞቹ ቴክኒካዊ የዕድሜ በሮች ፍጹም እንዳልሆኑ እናውቃለን። ደንቦቹ የሉም ወይም ስለ ዕድሜህ መዋሸት ጥሩ ነው ከማስመሰል ይልቅ፣ ወጣቶች እና ቤተሰቦች Divine ን እንዴት በተሻለ ሁኔታ መጠቀም እንደሚችሉ በጥንቃቄ ውሳኔ እንዲወስኑ እንፈልጋለን። ለዚህም ነው ከ13-15 ዓመት ለሆኑ፣ ወላጆች የመለያ አፈጣጠር ሂደት አካል እንዲሆኑ የምንጠይቀው።';
-
-  @override
-  String get minorAccountReviewParentConsentLegalBody =>
-      'እንዲሁም ህጉን መከተል አለብን፣ እና እነዚያ ደንቦች አንድ ሰው በሚኖርበት ቦታ ላይ ተመስርተው ይለያያሉ። ስለዚህ ደንቦቹ የሉም ከማስመሰል ይልቅ፣ ወላጅ ወይም ሞግዚት የሂደቱ አካል እንዲሆን እንጠይቃለን።';
 
   @override
   String get minorAccountReviewParentConsentChecklist => 'ቪዲዮው ምን ማሳየት አለበት';
@@ -14747,9 +14737,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get minorAccountReviewParentSupportInstructions => 'የወላጅ ድጋፍ መመሪያዎች';
-
-  @override
-  String get minorAccountReviewContinue => 'ቀጥል';
 
   @override
   String get minorAccountReviewErrorTitle => 'የመለያህን የግምገማ ሁኔታ መጫን አልቻልንም።';
@@ -15159,13 +15146,14 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get authMinAgeNotice => 'Divine Greenlight';
-
-  @override
   String get authUnder16Prefix => 'እስካሁን 16 አልሆንክም? ችግር የለም። ';
 
   @override
-  String get authUnder16ChoicesCta => 'ምርጫዎችህ እነሆ።';
+  String get authAgeRequirementNotice =>
+      'Divine accounts are for people 16 and older.';
+
+  @override
+  String get authUnder16FamilyCta => 'Here\'s how families can use Divine.';
 
   @override
   String get minorAccountReviewUnder13WhyTitle => 'ምክንያቱ ይኸው';
@@ -16843,16 +16831,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get accountStatusAgeClosureHeading => 'Your account has been closed';
 
   @override
-  String get accountStatusAgeClosureBody =>
-      'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.';
+  String get accountStatusAgeClosureAgeRuleBody =>
+      'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.';
 
   @override
-  String get accountStatusAgeClosureRejoinBody =>
-      'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.';
-
-  @override
-  String get accountStatusAgeClosureGreenlightCta =>
-      'Learn about Divine Greenlight';
+  String get accountStatusAgeClosureFamilyBody =>
+      'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
   String get accountStatusAgeClosureMistakeHeading =>
@@ -18033,6 +18017,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get minorAccountReviewRecordConsentRejected =>
       'የላኩት አልተቀበለም። የኢሜይል አድራሻዎን ያረጋግጡ፣ ቪዲዮውን እንደገና ይቅረጹ ወይም በኢሜይል ይላኩ።';
+
+  @override
+  String get minorAccountReviewGreenlightRetired =>
+      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

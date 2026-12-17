@@ -347,7 +347,7 @@ class _NewUserLayout extends StatelessWidget {
 
         if (!isLoading) ...[
           Text(
-            context.l10n.authMinAgeNotice,
+            context.l10n.authAgeRequirementNotice,
             textAlign: TextAlign.center,
             style: VineTheme.bodyMediumFont(
               color: context.vineColors.primaryText,
@@ -705,10 +705,10 @@ class _AvatarWithSwitchButton extends StatelessWidget {
   }
 }
 
-/// Inline link that lets under-16 users discover the family-guidance flow.
+/// Inline link that opens the family guide for people under 16.
 ///
 /// Renders "Not 16 yet? That's OK." in white, followed by the tappable
-/// "Here are your choices." call-to-action in `accentPositive`.
+/// "Here's how families can use Divine." call-to-action in `accentPositive`.
 class _Under16Choices extends StatefulWidget {
   const _Under16Choices();
 
@@ -736,8 +736,7 @@ class _Under16ChoicesState extends State<_Under16Choices> {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label:
-          context.l10n.authUnder16Prefix + context.l10n.authUnder16ChoicesCta,
+      label: context.l10n.authUnder16Prefix + context.l10n.authUnder16FamilyCta,
       child: RichText(
         textAlign: TextAlign.center,
         textScaler: MediaQuery.textScalerOf(context),
@@ -748,7 +747,7 @@ class _Under16ChoicesState extends State<_Under16Choices> {
           children: [
             TextSpan(text: context.l10n.authUnder16Prefix),
             TextSpan(
-              text: context.l10n.authUnder16ChoicesCta,
+              text: context.l10n.authUnder16FamilyCta,
               style: VineTheme.bodyMediumFont(
                 color: context.vineColors.accentPositive,
               ),

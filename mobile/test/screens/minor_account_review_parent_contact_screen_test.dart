@@ -158,6 +158,39 @@ void main() {
       );
     });
 
+    testWidgets('says Divine Greenlight has ended when the server refuses', (
+      tester,
+    ) async {
+      final repository = _MockMinorAccountReviewRepository();
+      when(
+        () => repository.submitParentContact(
+          caseId: any(named: 'caseId'),
+          email: any(named: 'email'),
+          localReceipt: any(named: 'localReceipt'),
+        ),
+      ).thenThrow(const GreenlightRetiredException());
+      await _pumpWithRouter(
+        tester,
+        goRouter: MockGoRouter(),
+        status: _teenCaseStatus,
+        repository: repository,
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.enterText(find.byType(TextFormField), 'parent@example.com');
+      await tester.tap(find.text(l10n.minorAccountReviewSubmitEmail));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.minorAccountReviewGreenlightRetired),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.minorAccountReviewParentContactError),
+        findsNothing,
+      );
+    });
+
     testWidgets('does not render submit form for under-13 support cases', (
       tester,
     ) async {

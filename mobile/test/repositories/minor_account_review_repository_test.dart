@@ -116,6 +116,89 @@ void main() {
       ).called(1);
     });
 
+    group('Divine Greenlight retired', () {
+      const retiredBody =
+          '{"success": false, "error": "Divine no longer accepts Greenlight '
+          'applications. Accounts are for people 16 and older.", '
+          '"code": "greenlight_retired"}';
+      const retired = ApiException(
+        'Gone',
+        statusCode: 410,
+        responseBody: retiredBody,
+      );
+
+      test('a refused Greenlight start surfaces as retired', () async {
+        when(() => apiService.startGreenlight()).thenThrow(retired);
+
+        await expectLater(
+          repository.submitParentConsent(
+            caseId: null,
+            email: 'parent@example.com',
+            videoPath: '/tmp/consent.mp4',
+          ),
+          throwsA(isA<GreenlightRetiredException>()),
+        );
+      });
+
+      test('a refused parent-consent upload surfaces as retired', () async {
+        when(
+          () => apiService.submitMinorAccountReviewParentConsent(
+            caseId: any(named: 'caseId'),
+            email: any(named: 'email'),
+            videoPath: any(named: 'videoPath'),
+            session: any(named: 'session'),
+          ),
+        ).thenThrow(retired);
+
+        await expectLater(
+          repository.submitParentConsent(
+            caseId: 'mar_123',
+            email: 'parent@example.com',
+            videoPath: '/tmp/consent.mp4',
+          ),
+          throwsA(isA<GreenlightRetiredException>()),
+        );
+      });
+
+      test('a refused parent-contact email surfaces as retired', () async {
+        when(
+          () => apiService.submitMinorAccountReviewParentContact(
+            caseId: any(named: 'caseId'),
+            email: any(named: 'email'),
+          ),
+        ).thenThrow(retired);
+
+        await expectLater(
+          repository.submitParentContact(
+            caseId: 'mar_123',
+            email: 'parent@example.com',
+          ),
+          throwsA(isA<GreenlightRetiredException>()),
+        );
+      });
+
+      test('a 410 without the retired code stays an API failure', () async {
+        when(
+          () => apiService.submitMinorAccountReviewParentContact(
+            caseId: any(named: 'caseId'),
+            email: any(named: 'email'),
+          ),
+        ).thenThrow(
+          const ApiException('Gone', statusCode: 410, responseBody: '{}'),
+        );
+
+        await expectLater(
+          repository.submitParentContact(
+            caseId: 'mar_123',
+            email: 'parent@example.com',
+          ),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'statusCode', 410),
+          ),
+        );
+      });
+    });
+
     group('submitParentConsent', () {
       for (final (description, band, resolution) in [
         ('a 16-plus case', 'age_16_plus_claimed', 'parent_video_or_email'),

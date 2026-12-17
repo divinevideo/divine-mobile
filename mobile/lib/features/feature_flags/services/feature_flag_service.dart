@@ -34,8 +34,9 @@ class FeatureFlagService extends ChangeNotifier {
   /// Whether this build can offer [flag] at all. A flag it cannot offer stays
   /// off, is left off the flag screen and ignores any stored override.
   bool isAvailable(FeatureFlag flag) => switch (flag) {
-    FeatureFlag.minorConsentInAppRecording =>
-      _buildConfig.consentDeliveryVerified,
+    // Divine Greenlight has ended and the server refuses parent consent, so
+    // no build may offer the in-app recording.
+    FeatureFlag.minorConsentInAppRecording => false,
     FeatureFlag.songCatalog => _buildConfig.songCatalogConfigured,
     _ => true,
   };

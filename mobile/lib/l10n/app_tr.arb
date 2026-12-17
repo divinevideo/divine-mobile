@@ -1374,15 +1374,6 @@
   "authRecoveryDraftsOwner": "Taslakların ve kliplerin bu hesaba kaydedildi",
   "authRecoveryOtherAccountWarning": "Buradan giriş yaparsan o taslaklar ve klipler gizlenir",
   "authWatchClassicsAsGuest": "Klasikleri misafir olarak izle",
-  "authTermsPrefix": "Aşağıdaki seçeneklerden birini seçerek en az 16 yaşında olduğunu (ya da ",
-  "authTermsAgeAuthorizationCta": "Divine yaş doğrulamasını",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": " tamamladığını) onaylıyor ve şunları kabul ediyorsun: ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Hizmet Şartları",
   "authPrivacyPolicy": "Gizlilik Politikası",
   "authTermsAnd": " ve ",
@@ -5065,7 +5056,6 @@
   "reportReasonCsamSubtitle": "Reşit olmayanlara yönelik cinsel istismarı gösteren içerik",
   "minorAccountReviewWelcomePageTitle": "Aile rehberi",
   "minorAccountReviewWelcomeTitle": "Henüz 16 değil misin? Sorun değil.",
-  "minorAccountReviewWelcomeBody": "Seni içeri alacak cevabı seçmek yerine bu sayfaya kadar gelmiş olman önemli. Dürüstlüğü, karakteri ve çevrendeki insanlara gerçek bir özeni gösteriyor.\n\n16 yaşın altındakiler için kurallar yaşadığın yere göre değişiyor. Divine olarak ailelerin bunu birlikte konuşmasını ve sağlıklı sosyal medya kullanımının nasıl olduğuna birlikte karar vermesini istiyoruz.",
   "minorAccountReviewModerationTitle": "Bir adım daha gerekiyor",
   "minorAccountReviewModerationBody": "Bu hesabın 16 yaşından küçük birine ait olabileceği için daha yakından bakmamız istendi. Bu akış sonraki adımları özel tutar ve yaşına uygun yolu gösterir.",
   "minorAccountReviewRulesTitle": "Kurallar her yerde aynı değil",
@@ -5074,9 +5064,6 @@
   "minorAccountReviewApproachBody": "Sağlıklı teknoloji alışkanlıklarının; durup düşünmekten ve dikkati daha iyi şeylere yöneltmekten geldiğine inanıyoruz, çocukları gözetlemekten ya da ebeveynleri bekçiye dönüştürmekten değil. Araştırmalar da bunu destekliyor.",
   "minorAccountReviewLearnMoreTitle": "Aileler için daha fazlası",
   "minorAccountReviewKidsPolicyCta": "Divine'ın çocuk politikasını oku",
-  "minorAccountReviewChooseAgeBandTitle": "Sana uyan yolu seç",
-  "minorAccountReviewUnder13Cta": "13 yaş altı",
-  "minorAccountReviewTeenCta": "13-15 yaş",
   "minorAccountReviewFamilyResourcesBody": "Gençlerin sosyal medyayı daha güvenli kullanmasına yardımcı olacak pratik ipuçları, konuşma araçları ve kaynaklar için Divine aile rehberine göz at.",
   "minorAccountReviewFamilyResourcesCta": "Aile rehberlerini ve ipuçlarını al",
   "minorAccountReviewFooter": "16 yaşında veya daha büyüksen ve buraya yanlışlıkla geldiysen, gerçek bir kişinin incelemesi için Divine desteğiyle iletişime geç.",
@@ -5118,7 +5105,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Sana henüz hesap veremiyoruz",
   "minorAccountReviewUnder13PublicBody": "Divine 13 yaşından küçük çocuklar için tasarlanmadı ve dünyadaki sosyal medya kuralları da elimizi bağlıyor.\n\nİnternette birçok şey istediğini elde etmek için yalan söylemeye itiyor; bundan hiç hoşlanmıyoruz. Bu, hayat için yanlış bir ders ve burada sana onu öğretmeyeceğiz.",
-  "minorAccountReviewTeenBody": "Bu hesap 13-15 yaş arası birine aitse, ebeveyn onayı talimatları için moderasyon mesajını ya da destek yolunu kullan.",
   "minorAccountReviewParentConsentTitle": "Hesap 13-15 yaş arası birine ait olacaksa",
   "minorAccountReviewParentConsentBody": "Bir ebeveyn ya da vasi, kısa ve özel bir videoyla Divine desteğine e-posta göndermeli. Ekibimiz inceleyip sonraki adımlarda yardımcı olacak.\n\nEbeveyn ya da vasiyle iletişim kurmak mümkün değilse veya bu birini riske atacaksa, Divine desteğine e-posta gönder ve bize bildir.",
   "minorAccountReviewParentConsentChecklist": "Video neyi göstermeli",
@@ -5133,7 +5119,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight inceleme yardımı (13-15 yaş)",
   "minorAccountReviewParentConsentEmailBody": "Merhaba Divine destek ekibi,\n\n13-15 yaş arası bir genç için Divine Greenlight hakkında yazıyorum.\n\nŞunları gösteren kısa ve özel bir video ekledim:\n- genci\n- kamera karşısında konuşan bir ebeveyn veya vasiyi\n- gencin Divine'ı kullanma izni olduğunu\n- ebeveyn veya vasinin hesaptan haberdar olduğunu ve kullanımını denetleyeceğini\n\nİkamet edilen ülke/ülkeler:\n\nFaydalı bilgiler:\n\nTeşekkürler.",
   "minorAccountReviewParentSupportInstructions": "Ebeveyn destek talimatları",
-  "minorAccountReviewContinue": "Devam",
   "minorAccountReviewErrorTitle": "Hesap inceleme durumunu yükleyemedik.",
   "minorAccountReviewErrorBody": "Lütfen birazdan tekrar dene.",
   "minorAccountReviewTryAgain": "Tekrar dene",
@@ -5233,7 +5218,6 @@
   "minorAccountReviewUnder13FamilyBody": "Bir ebeveyn veya vasi hesabı tutabilir ve paylaşımları yapabilir; sen de kesinlikle onlarla birlikte videolarda olabilirsin. Ailelerin Divine'ı kendilerine uyan şekilde kullanmasını istiyoruz.",
   "minorAccountReviewUnder13ComeBackTitle": "13 yaşına geldiğinde",
   "minorAccountReviewUnder13ComeBackBody": "Yaşadığın yerdeki kurallara bağlı olarak geri gelip kendi hesabın için başvurabilirsin. O durumda 13-15 yaş arasındaysan bir ebeveyn veya vasinin onayı gerekir.",
-  "minorAccountReviewParentConsentPauseNote": "Bu, Divine destek ekibi videoyu incelerken verilen bir mola. Onaylanırsa, yeni hesabı kurma sürecinde sana yol gösterecekler.",
   "minorAccountReviewUnder13WhyTitle": "Nedeni şu",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5977,18 +5961,9 @@
   "minorAccountReviewUnder13LegalBody": "Genç insanların Divine'ı kendileri ve çevrelerindekiler için sağlıklı ve olumlu şekillerde kullanmalarına yardımcı olmaya çalışıyoruz. Ayrıca farklı yerlerde farklı olan yasalara uymak zorundayız. Yani 13 yaşından küçüksen, cevap bugün kendi hesabına sahip olamayacağın.",
   "minorAccountReviewParentConsentHonestyTitle": "Neden bir ebeveynin ya da vasinin dahil olmasını istiyoruz",
   "minorAccountReviewParentConsentHonestyBody": "Divine, dünya çapındaki yaşla ilgili yasalara uymak zorunda. Ayrıca çoğu teknik yaş kapısının kusurlu olduğunu da biliyoruz. Kuralların yokmuş gibi davranmak ya da yaşın hakkında yalan söylemenin havalı olduğunu düşünmek yerine, gençlerin ve ailelerin Divine'ı en iyi nasıl kullanacaklarına dair düşünceli kararlar vermelerini istiyoruz. Bu yüzden 13-15 yaş arası kişiler için ebeveynlerin hesap oluşturma sürecinin bir parçası olmasını istiyoruz.",
-  "minorAccountReviewParentConsentLegalBody": "Ayrıca yasalara da uymak zorundayız ve bu kurallar kişinin yaşadığı yere göre değişir. Bu yüzden kuralların yokmuş gibi davranmak yerine, bir ebeveynin ya da vasinin sürecin bir parçası olmasını istiyoruz.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Henüz 16 değil misin? Sorun değil. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "İşte seçeneklerin.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "Altyazıları düzenle",
   "subtitleEditorTitle": "Altyazıları düzenle",

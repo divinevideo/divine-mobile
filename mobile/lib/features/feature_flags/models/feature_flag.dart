@@ -151,12 +151,11 @@ enum FeatureFlag {
         'until other messaging apps are checked to ignore it.',
     audience: FeatureFlagAudience.internal,
   ),
-  // User-facing: families can start the existing Greenlight consent flow from
-  // Experimental Features, or opt in while already in account review.
+  // Retired with Divine Greenlight: FeatureFlagService.isAvailable keeps it
+  // off in every build, so it never reaches the flag screen.
   minorConsentInAppRecording(
     'In-App Parent Consent Recording',
-    'Let a parent record and submit a consent video in the app for a '
-        'Divine Greenlight account review.',
+    'Retired. Divine Greenlight no longer accepts parent consent.',
   ),
   videoSeries(
     'Video Series',

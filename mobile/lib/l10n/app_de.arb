@@ -1377,15 +1377,6 @@
   "authRecoveryDraftsOwner": "Deine Entwürfe und Clips sind für dieses Konto gespeichert",
   "authRecoveryOtherAccountWarning": "Hier anmelden verbirgt diese Entwürfe und Clips",
   "authWatchClassicsAsGuest": "Klassiker als Gast ansehen",
-  "authTermsPrefix": "Mit einer Auswahl unten bestätigst du, dass du mindestens 16 Jahre alt bist (oder die ",
-  "authTermsAgeAuthorizationCta": "Divine-Altersfreigabe",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": " abgeschlossen hast) und akzeptierst die ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Nutzungsbedingungen",
   "authPrivacyPolicy": "Datenschutzrichtlinie",
   "authTermsAnd": " und ",
@@ -5065,7 +5056,6 @@
   "reportReasonCsamSubtitle": "Inhalte, die sexuellen Missbrauch von Minderjährigen darstellen",
   "minorAccountReviewWelcomePageTitle": "Familien-Guide",
   "minorAccountReviewWelcomeTitle": "Noch nicht 16? Kein Problem.",
-  "minorAccountReviewWelcomeBody": "Dass du dich auf diese Seite durchgeklickt hast, statt einfach die Antwort zu wählen, die dich reinlässt, zählt. Das zeigt Ehrlichkeit, Rückgrat und echte Rücksicht auf die Menschen um dich herum.\n\nDie Regeln für Menschen unter 16 sind je nach Wohnort verschieden. Bei Divine wollen wir, dass Familien gemeinsam darüber sprechen und entscheiden, wie gesunde Social-Media-Nutzung für sie aussieht.",
   "minorAccountReviewModerationTitle": "Wir brauchen noch einen Schritt",
   "minorAccountReviewModerationBody": "Wir wurden gebeten, dieses Konto genauer anzusehen, weil es jemandem unter 16 gehören könnte. Dieser Ablauf hält die nächsten Schritte privat und zeigt dir den richtigen Weg für dein Alter.",
   "minorAccountReviewRulesTitle": "Die Regeln sind nicht überall gleich",
@@ -5074,9 +5064,6 @@
   "minorAccountReviewApproachBody": "Wir glauben, dass gesunde Tech-Gewohnheiten aus Innehalten, Nachdenken und dem Lenken der Aufmerksamkeit auf bessere Dinge entstehen – nicht daraus, Kinder auszuspionieren oder Eltern zu Aufpassern zu machen. Die Forschung sieht das genauso.",
   "minorAccountReviewLearnMoreTitle": "Mehr für Familien",
   "minorAccountReviewKidsPolicyCta": "Divines Kinderrichtlinie lesen",
-  "minorAccountReviewChooseAgeBandTitle": "Wähl den passenden Weg",
-  "minorAccountReviewUnder13Cta": "Unter 13",
-  "minorAccountReviewTeenCta": "13 bis 15 Jahre",
   "minorAccountReviewFamilyResourcesBody": "Im Divine-Familien-Guide findest du praktische Tipps, Gesprächshilfen und Materialien, damit Jugendliche soziale Medien sicherer nutzen.",
   "minorAccountReviewFamilyResourcesCta": "Familien-Guides und Tipps holen",
   "minorAccountReviewFooter": "Wenn du 16 oder älter bist und versehentlich hier gelandet bist, wende dich an den Divine-Support – ein echter Mensch schaut sich das an.",
@@ -5118,7 +5105,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Wir können dir noch kein Konto geben",
   "minorAccountReviewUnder13PublicBody": "Divine ist nicht für Kinder unter 13 gemacht, und die Social-Media-Regeln weltweit binden uns die Hände.\n\nVieles im Internet bringt dich dazu zu lügen, um zu bekommen, was du willst – und das finden wir mies. Das ist die falsche Lektion fürs Leben, und wir bringen sie dir hier nicht bei.",
-  "minorAccountReviewTeenBody": "Wenn dieses Konto jemandem zwischen 13 und 15 gehört, folge über die Moderationsnachricht oder den Support-Weg der Anleitung zur Einwilligung der Eltern.",
   "minorAccountReviewParentConsentTitle": "Wenn das Konto jemandem zwischen 13 und 15 gehören soll",
   "minorAccountReviewParentConsentBody": "Ein Elternteil oder Erziehungsberechtigter sollte dem Divine-Support ein kurzes privates Video per E-Mail schicken. Unser Team prüft es und hilft bei den nächsten Schritten.\n\nWenn der Kontakt zu einem Elternteil oder Erziehungsberechtigten nicht möglich ist oder jemanden gefährden würde, schreib dem Divine-Support und sag uns Bescheid.",
   "minorAccountReviewParentConsentChecklist": "Was das Video zeigen soll",
@@ -5133,7 +5119,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Hilfe zur Divine-Greenlight-Prüfung (13 bis 15 Jahre)",
   "minorAccountReviewParentConsentEmailBody": "Hallo Divine-Support,\n\nich wende mich wegen Divine Greenlight für einen Teenager im Alter von 13 bis 15 an euch.\n\nIch habe ein kurzes privates Video angehängt, das zeigt:\n- den Teenager\n- ein Elternteil oder einen Erziehungsberechtigten, der vor der Kamera spricht\n- dass der Teenager Divine nutzen darf\n- dass das Elternteil oder der Erziehungsberechtigte vom Konto weiß und die Nutzung beaufsichtigt\n\nWohnsitzland/-länder:\n\nHilfreicher Kontext:\n\nDanke.",
   "minorAccountReviewParentSupportInstructions": "Anleitung für Eltern",
-  "minorAccountReviewContinue": "Weiter",
   "minorAccountReviewErrorTitle": "Wir konnten den Prüfstatus deines Kontos nicht laden.",
   "minorAccountReviewErrorBody": "Bitte versuch es gleich noch einmal.",
   "minorAccountReviewTryAgain": "Erneut versuchen",
@@ -5233,7 +5218,6 @@
   "minorAccountReviewUnder13FamilyBody": "Ein Elternteil oder Erziehungsberechtigter kann das Konto führen und posten – und du darfst natürlich in den Videos dabei sein. Wir wollen, dass Familien Divine so genießen, wie es für sie passt.",
   "minorAccountReviewUnder13ComeBackTitle": "Wenn du 13 wirst",
   "minorAccountReviewUnder13ComeBackBody": "Je nach den Regeln bei dir vor Ort kannst du dann vielleicht wiederkommen und dein eigenes Konto beantragen. Wenn du zwischen 13 und 15 bist, brauchst du dafür die Einwilligung eines Elternteils oder Erziehungsberechtigten.",
-  "minorAccountReviewParentConsentPauseNote": "Das ist eine Pause, während das Divine-Support-Team das Video prüft. Wenn es freigegeben wird, führen sie dich durch die Einrichtung des neuen Kontos.",
   "minorAccountReviewUnder13WhyTitle": "Warum das so ist",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5977,18 +5961,9 @@
   "minorAccountReviewUnder13LegalBody": "Wir versuchen, jungen Menschen zu helfen, Divine auf eine Weise zu nutzen, die für sie und ihr Umfeld gesund und positiv ist. Wir müssen uns außerdem an Gesetze halten, die von Ort zu Ort unterschiedlich sind. Wenn du also unter 13 bist, lautet die Antwort, dass du heute noch kein eigenes Konto haben kannst.",
   "minorAccountReviewParentConsentHonestyTitle": "Warum wir darum bitten, dass ein Elternteil oder Erziehungsberechtigter einbezogen wird",
   "minorAccountReviewParentConsentHonestyBody": "Divine muss sich weltweit an altersbezogene Gesetze halten. Wir wissen auch, dass die meisten technischen Alterskontrollen unvollkommen sind. Anstatt so zu tun, als gäbe es die Regeln nicht oder als wäre es cool, beim Alter zu lügen, möchten wir, dass Teenager und Familien überlegte Entscheidungen darüber treffen, wie sie Divine am besten nutzen. Deshalb bitten wir bei 13- bis 15-Jährigen die Eltern, Teil des Kontoerstellungsprozesses zu sein.",
-  "minorAccountReviewParentConsentLegalBody": "Wir müssen uns außerdem an das Gesetz halten, und diese Regeln sind je nach Wohnort unterschiedlich. Anstatt so zu tun, als gäbe es die Regeln nicht, bitten wir also darum, dass ein Elternteil oder Erziehungsberechtigter Teil des Prozesses ist.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Noch keine 16? Das ist okay. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Hier sind deine Möglichkeiten.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "Untertitel bearbeiten",
   "subtitleEditorTitle": "Untertitel bearbeiten",

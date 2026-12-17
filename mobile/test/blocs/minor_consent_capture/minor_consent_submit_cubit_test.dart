@@ -102,6 +102,23 @@ void main() {
         },
       );
 
+      test('an ended Greenlight is terminal and is not resubmitted', () async {
+        final repository = _FakeRepository()
+          ..failWith = const GreenlightRetiredException();
+        final cubit = _buildCubit(repository);
+
+        await _submit(cubit);
+        expect(cubit.state.status, MinorConsentSubmitStatus.retired);
+        expect(repository.submitCount, 1);
+
+        repository.failWith = null;
+        await _submit(cubit);
+
+        expect(repository.submitCount, 1);
+        expect(cubit.state.status, MinorConsentSubmitStatus.retired);
+        await cubit.close();
+      });
+
       test('forwards the clip and email, then reports success', () async {
         final repository = _FakeRepository();
         final cubit = _buildCubit(repository);

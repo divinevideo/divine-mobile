@@ -2152,15 +2152,6 @@
   "authRecoveryDraftsOwner": "ఈ ఖాతా కోసం మీ చిత్తుప్రతులు మరియు క్లిప్‌లు సేవ్ చేయబడ్డాయి",
   "authRecoveryOtherAccountWarning": "ఇక్కడ సైన్ ఇన్ చేయడం వల్ల ఆ చిత్తుప్రతులు మరియు క్లిప్‌లు దాచబడతాయి",
   "authWatchClassicsAsGuest": "అతిథిగా క్లాసిక్స్ చూడండి",
-  "authTermsPrefix": "దిగువన ఉన్న ఎంపికను ఎంచుకోవడం ద్వారా, మీకు కనీసం 16 సంవత్సరాలు (లేదా పూర్తి చేసినట్లు) నిర్ధారిస్తారు ",
-  "authTermsAgeAuthorizationCta": "Divine వయస్సు అధికారం",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": ") మరియు అంగీకరిస్తున్నారు ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "సేవా నిబంధనలు",
   "authPrivacyPolicy": "గోప్యతా విధానం",
   "authTermsAnd": ", మరియు ",
@@ -7541,7 +7532,6 @@
   },
   "minorAccountReviewWelcomePageTitle": "ఫ్యామిలీ గైడ్",
   "minorAccountReviewWelcomeTitle": "ఇంకా 16 కాదా? అది సరే.",
-  "minorAccountReviewWelcomeBody": "మీకు వచ్చిన సమాధానాన్ని ఎంచుకునే బదులు మీరు ఈ పేజీకి క్లిక్ చేసినట్లయితే, అది ముఖ్యమైనది. ఇది మీ చుట్టూ ఉన్న వ్యక్తుల పట్ల నిజాయితీ, వెన్నెముక మరియు నిజమైన శ్రద్ధను చూపుతుంది. Divine వద్ద, కుటుంబాలు కలిసి చర్చించుకుని ఆరోగ్యకరమైన సోషల్ మీడియా వినియోగం ఎలా ఉంటుందో నిర్ణయించుకోవాలని మేము కోరుకుంటున్నాము.",
   "minorAccountReviewModerationTitle": "మాకు మరో అడుగు అవసరం",
   "minorAccountReviewModerationBody": "ఈ ఖాతాను నిశితంగా పరిశీలించాల్సిందిగా మేము కోరాము, ఎందుకంటే ఇది 16 ఏళ్లలోపు వారికి చెందినది కావచ్చు. ఈ విధానం తదుపరి దశలను ప్రైవేట్‌గా ఉంచుతుంది మరియు మీ వయస్సుకి సరైన మార్గాన్ని చూపుతుంది.",
   "minorAccountReviewRulesTitle": "నియమాలు ప్రతిచోటా ఒకేలా ఉండవు",
@@ -7550,9 +7540,6 @@
   "minorAccountReviewApproachBody": "ఆరోగ్యకరమైన సాంకేతిక అలవాట్లు పిల్లలపై గూఢచర్యం చేయడం లేదా తల్లిదండ్రులను హాల్ మానిటర్‌లుగా మార్చడం ద్వారా కాకుండా మెరుగైన విషయాల వైపు దృష్టిని పాజ్ చేయడం, ప్రతిబింబించడం మరియు మళ్లించడం ద్వారా వస్తాయని మేము భావిస్తున్నాము. పరిశోధన కూడా దానిని సమర్థిస్తుంది.",
   "minorAccountReviewLearnMoreTitle": "కుటుంబాల కోసం మరిన్ని",
   "minorAccountReviewKidsPolicyCta": "Divine పిల్లల పాలసీని చదవండి",
-  "minorAccountReviewChooseAgeBandTitle": "సరిపోయే మార్గాన్ని ఎంచుకోండి",
-  "minorAccountReviewUnder13Cta": "13 ఏళ్లలోపు",
-  "minorAccountReviewTeenCta": "వయస్సు 13-15",
   "minorAccountReviewFamilyResourcesBody": "యువత సోషల్ మీడియాను మరింత సురక్షితంగా ఉపయోగించడం కోసం ఆచరణాత్మక చిట్కాలు, సంభాషణ సాధనాలు మరియు వనరుల కోసం Divine ఫ్యామిలీ గైడ్‌ని సందర్శించండి.",
   "minorAccountReviewFamilyResourcesCta": "కుటుంబ గైడ్‌లు మరియు చిట్కాలను పొందండి",
   "minorAccountReviewFooter": "మీకు 16 ఏళ్లు లేదా అంతకంటే ఎక్కువ వయస్సు ఉండి, పొరపాటున ఇక్కడకు పంపబడితే, Divine మద్దతును సంప్రదించండి, తద్వారా నిజమైన వ్యక్తి దీన్ని సమీక్షించవచ్చు.",
@@ -7647,13 +7634,10 @@
   "minorAccountReviewUnder13HonestyTitle": "వెనుకకు క్లిక్ చేయమని మేము మీకు ఎందుకు చెప్పము",
   "minorAccountReviewUnder13HonestyBody": "చాలా ఇంటర్నెట్‌లు గేట్ ద్వారా ప్రజలకు ఏది వచ్చినా వారికి రివార్డ్ చేయడానికి సెట్ చేయబడింది. మేము అది గొప్పగా భావించడం లేదు. అవును, మీరు తిరిగి వెళ్లి, మీరు మీ కంటే పెద్దవారని చెప్పవచ్చు, కానీ అది నిజాయితీగా ఉండదు, మరియు మీరు కోరుకున్నది పొందడానికి మేము మీకు అబద్ధం చెప్పడంలో శిక్షణ ఇవ్వబోము.",
   "minorAccountReviewUnder13LegalBody": "మేము Divineని యువతకు మరియు వారి చుట్టూ ఉన్న వ్యక్తులకు ఆరోగ్యకరమైన మరియు అనుకూలమైన మార్గాలలో ఉపయోగించడంలో సహాయం చేయడానికి ప్రయత్నిస్తున్నాము. మేము కూడా వివిధ ప్రదేశాలలో వేర్వేరుగా ఉన్న చట్టాలను అనుసరించాలి. కాబట్టి, మీరు 13 ఏళ్లలోపు వారైతే, ఈరోజు మీకు మీ స్వంత ఖాతా ఉండదని సమాధానం.",
-  "minorAccountReviewTeenBody": "ఈ ఖాతా 13 నుండి 15 సంవత్సరాల వయస్సు గల వారికి చెందినదైతే, తల్లిదండ్రుల సమ్మతి సూచనలను అనుసరించడానికి మోడరేషన్ సందేశం లేదా మద్దతు మార్గాన్ని ఉపయోగించండి.",
   "minorAccountReviewParentConsentTitle": "ఖాతా 13 నుండి 15 ఏళ్ల వారికి చెందినదైతే",
   "minorAccountReviewParentConsentBody": "తల్లిదండ్రులు లేదా సంరక్షకులు చిన్న ప్రైవేట్ వీడియోతో Divine మద్దతుకు ఇమెయిల్ చేయాలి. మా బృందం దీన్ని సమీక్షించి, తదుపరి దశల్లో సహాయం చేస్తుంది.\n\nతల్లిదండ్రులు లేదా సంరక్షకుల పరిచయం సాధ్యం కాకపోతే లేదా ఎవరైనా ప్రమాదంలో పడినట్లయితే, Divine మద్దతుకు ఇమెయిల్ చేసి మాకు తెలియజేయండి.",
-  "minorAccountReviewParentConsentPauseNote": "Divine మద్దతు బృందం వీడియోను సమీక్షిస్తున్నప్పుడు ఇది పాజ్. ఇది ఆమోదించబడినట్లయితే, వారు కొత్త ఖాతాను సెటప్ చేయడం ద్వారా మీకు మార్గనిర్దేశం చేస్తారు.",
   "minorAccountReviewParentConsentHonestyTitle": "మేము తల్లిదండ్రులను లేదా సంరక్షకులను ఎందుకు పాలుపంచుకోమని అడుగుతాము",
   "minorAccountReviewParentConsentHonestyBody": "Divine ప్రపంచవ్యాప్తంగా వయస్సు-సంబంధిత చట్టాలను అనుసరించాలి. చాలా సాంకేతిక వయస్సు గేట్లు అసంపూర్ణంగా ఉన్నాయని కూడా మాకు తెలుసు. నియమాలు లేవని లేదా మీ వయస్సు గురించి అబద్ధాలు చెప్పడం మంచిదని భావించే బదులు, Divineని ఎలా ఉపయోగించాలనే దాని గురించి టీనేజ్ యువకులు మరియు కుటుంబాలు ఆలోచించి నిర్ణయాలు తీసుకోవాలని మేము కోరుకుంటున్నాము. అందుకే, 13-15 సంవత్సరాల వయస్సు గల వారి కోసం, ఖాతా సృష్టి ప్రక్రియలో భాగం కావాలని మేము తల్లిదండ్రులను కోరుతున్నాము.",
-  "minorAccountReviewParentConsentLegalBody": "మేము కూడా చట్టాన్ని అనుసరించాలి మరియు ఎవరైనా ఎక్కడ నివసిస్తున్నారనే దానిపై ఆధారపడి ఆ నియమాలు భిన్నంగా ఉంటాయి. కాబట్టి నియమాలు ఉనికిలో లేనట్లు నటించడానికి బదులుగా, మేము ప్రక్రియలో భాగం కావాలని తల్లిదండ్రులు లేదా సంరక్షకులను అడుగుతాము.",
   "minorAccountReviewParentConsentChecklist": "వీడియో ఏమి చూపాలి",
   "minorAccountReviewParentConsentChecklistKid": "వీడియోలో యువకుడు",
   "minorAccountReviewParentConsentChecklistPermission": "కెమెరాలో మాట్లాడుతున్న తల్లిదండ్రులు లేదా సంరక్షకులు",
@@ -7667,7 +7651,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Divine గ్రీన్‌లైట్ సమీక్ష సహాయం (వయస్సు 13-15)",
   "minorAccountReviewParentConsentEmailBody": "హాయ్ Divine సపోర్ట్,\n\nనేను Divineని సంప్రదిస్తున్నాను Divine గ్రీన్‌లైట్ 13-15 ఏళ్ల ప్రైవేట్ యువకుడి కోసం.\n⟧N యువకుడు\n- కెమెరాలో మాట్లాడుతున్న తల్లిదండ్రులు లేదా సంరక్షకులు\n- టీనేజ్‌కి Divine\n-ని ఉపయోగించడానికి అనుమతి ఉందని తల్లిదండ్రులు లేదా సంరక్షకులకు ఖాతా గురించి తెలుసు మరియు దాని వినియోగాన్ని పర్యవేక్షిస్తారు\n\nదేశం సందర్భం:\n\nధన్యవాదాలు.",
   "minorAccountReviewParentSupportInstructions": "పేరెంట్ సపోర్ట్ సూచనలు",
-  "minorAccountReviewContinue": "కొనసాగించండి",
   "minorAccountReviewErrorTitle": "మేము మీ ఖాతా సమీక్ష స్థితిని లోడ్ చేయలేకపోయాము.",
   "minorAccountReviewErrorBody": "దయచేసి ఒక క్షణంలో మళ్లీ ప్రయత్నించండి.",
   "minorAccountReviewTryAgain": "మళ్లీ ప్రయత్నించండి",
@@ -7868,17 +7851,9 @@
     }
   },
   "videoMetadataTagsPickerStickerTag": "{tag}, మీ వీడియోలోని స్టిక్కర్ నుండి",
-  "authMinAgeNotice": "Divine గ్రీన్‌లైట్",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "ఇంకా 16 కాదా? అది సరే. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "ఇక్కడ మీ ఎంపికలు ఉన్నాయి.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "minorAccountReviewUnder13WhyTitle": "ఇక్కడ ఎందుకు ఉంది",
   "generalSettingsHoldToRecord": "రికార్డ్ చేయడానికి పట్టుకోండి",

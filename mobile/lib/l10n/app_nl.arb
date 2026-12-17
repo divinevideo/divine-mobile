@@ -1377,15 +1377,6 @@
   "authRecoveryDraftsOwner": "Je concepten en clips zijn opgeslagen voor dit account",
   "authRecoveryOtherAccountWarning": "Hier inloggen verbergt die concepten en clips",
   "authWatchClassicsAsGuest": "Bekijk klassiekers als gast",
-  "authTermsPrefix": "Door hieronder een optie te kiezen bevestig je dat je minstens 16 jaar bent (of de ",
-  "authTermsAgeAuthorizationCta": "Divine-leeftijdsverificatie",
-  "@authTermsAgeAuthorizationCta": {
-    "description": "Inline link in the welcome-screen terms notice that opens the public family-guidance / age-authorization flow."
-  },
-  "authTermsAfterAgeAuthorization": " hebt afgerond) en ga je akkoord met de ",
-  "@authTermsAfterAgeAuthorization": {
-    "description": "Text after the Divine age authorization link in the welcome-screen terms notice."
-  },
   "authTermsOfService": "Servicevoorwaarden",
   "authPrivacyPolicy": "Privacybeleid",
   "authTermsAnd": ", en ",
@@ -5065,7 +5056,6 @@
   "reportReasonCsamSubtitle": "Content die seksueel misbruik van minderjarigen toont",
   "minorAccountReviewWelcomePageTitle": "Gezinsgids",
   "minorAccountReviewWelcomeTitle": "Nog geen 16? Geen probleem.",
-  "minorAccountReviewWelcomeBody": "Dat je naar deze pagina bent doorgeklikt in plaats van gewoon het antwoord te kiezen waarmee je binnenkwam, dat telt. Het laat eerlijkheid, ruggengraat en echte zorg voor de mensen om je heen zien.\n\nDe regels voor mensen onder de 16 verschillen afhankelijk van waar je woont. Bij Divine willen we dat gezinnen er samen over praten en bepalen hoe gezond socialmediagebruik eruitziet.",
   "minorAccountReviewModerationTitle": "We hebben nog één stap nodig",
   "minorAccountReviewModerationBody": "We zijn gevraagd dit account beter te bekijken, omdat het van iemand onder de 16 kan zijn. Deze route houdt de volgende stappen privé en wijst je het pad dat bij jouw leeftijd past.",
   "minorAccountReviewRulesTitle": "De regels zijn niet overal hetzelfde",
@@ -5074,9 +5064,6 @@
   "minorAccountReviewApproachBody": "Wij denken dat gezonde techgewoontes ontstaan door te pauzeren, na te denken en je aandacht naar betere dingen te verleggen – niet door kinderen te bespioneren of ouders tot toezichthouders te maken. Onderzoek wijst dezelfde kant op.",
   "minorAccountReviewLearnMoreTitle": "Meer voor gezinnen",
   "minorAccountReviewKidsPolicyCta": "Lees het kinderbeleid van Divine",
-  "minorAccountReviewChooseAgeBandTitle": "Kies het pad dat past",
-  "minorAccountReviewUnder13Cta": "Onder de 13",
-  "minorAccountReviewTeenCta": "13-15 jaar",
   "minorAccountReviewFamilyResourcesBody": "Bekijk de gezinsgids van Divine voor praktische tips, gesprekshulpmiddelen en materiaal waarmee tieners sociale media veiliger gebruiken.",
   "minorAccountReviewFamilyResourcesCta": "Bekijk gezinsgidsen en tips",
   "minorAccountReviewFooter": "Ben je 16 of ouder en hier per ongeluk beland? Neem contact op met Divine-support, dan kijkt een echt mens ernaar.",
@@ -5118,7 +5105,6 @@
   },
   "minorAccountReviewUnder13PublicTitle": "We kunnen je nog geen account geven",
   "minorAccountReviewUnder13PublicBody": "Divine is niet gemaakt voor kinderen onder de 13, en de regels voor sociale media wereldwijd binden ons de handen.\n\nVeel dingen op internet duwen je richting liegen om te krijgen wat je wilt, en daar hebben we een hekel aan. Dat is de verkeerde les voor het leven, en die gaan we je hier niet leren.",
-  "minorAccountReviewTeenBody": "Als dit account van iemand van 13 tot 15 is, gebruik dan het moderatiebericht of de supportroute om de instructies voor ouderlijke toestemming te volgen.",
   "minorAccountReviewParentConsentTitle": "Als het account van iemand van 13 tot 15 wordt",
   "minorAccountReviewParentConsentBody": "Een ouder of voogd moet Divine-support mailen met een korte privévideo. Ons team bekijkt hem en helpt met de volgende stappen.\n\nAls contact met een ouder of voogd niet mogelijk is of iemand in gevaar zou brengen, mail Divine-support en laat het ons weten.",
   "minorAccountReviewParentConsentChecklist": "Wat de video moet laten zien",
@@ -5133,7 +5119,6 @@
   "minorAccountReviewParentConsentEmailSubject": "Hulp bij Divine Greenlight-beoordeling (13-15 jaar)",
   "minorAccountReviewParentConsentEmailBody": "Hallo Divine-support,\n\nik neem contact op over Divine Greenlight voor een tiener van 13-15 jaar.\n\nIk heb een korte privévideo bijgevoegd die laat zien:\n- de tiener\n- een ouder of voogd die in de camera praat\n- dat de tiener toestemming heeft om Divine te gebruiken\n- dat de ouder of voogd van het account weet en toezicht houdt op het gebruik\n\nLand(en) van verblijf:\n\nHandige context:\n\nBedankt.",
   "minorAccountReviewParentSupportInstructions": "Supportinstructies voor ouders",
-  "minorAccountReviewContinue": "Doorgaan",
   "minorAccountReviewErrorTitle": "We konden de beoordelingsstatus van je account niet laden.",
   "minorAccountReviewErrorBody": "Probeer het zo nog eens.",
   "minorAccountReviewTryAgain": "Probeer opnieuw",
@@ -5233,7 +5218,6 @@
   "minorAccountReviewUnder13FamilyBody": "Een ouder of voogd kan het account beheren en posten, en jij mag natuurlijk gewoon in de video's staan. We willen dat gezinnen van Divine genieten op de manier die bij hen past.",
   "minorAccountReviewUnder13ComeBackTitle": "Als je 13 wordt",
   "minorAccountReviewUnder13ComeBackBody": "Afhankelijk van de regels waar je woont kun je dan misschien terugkomen en een eigen account aanvragen. Ben je dan tussen de 13 en 15, dan heb je toestemming van een ouder of voogd nodig.",
-  "minorAccountReviewParentConsentPauseNote": "Dit is een pauze terwijl het Divine-supportteam de video bekijkt. Als hij wordt goedgekeurd, helpen ze je met het opzetten van het nieuwe account.",
   "minorAccountReviewUnder13WhyTitle": "Dit is waarom",
   "@profileWebsiteSemanticLabel": {
     "placeholders": {
@@ -5977,18 +5961,9 @@
   "minorAccountReviewUnder13LegalBody": "We proberen jongeren te helpen Divine te gebruiken op manieren die gezond en positief zijn voor henzelf en de mensen om hen heen. We moeten ons ook houden aan wetten die per plek verschillen. Dus als je jonger dan 13 bent, is het antwoord dat je vandaag nog geen eigen account kunt hebben.",
   "minorAccountReviewParentConsentHonestyTitle": "Waarom we vragen om een ouder of voogd erbij te betrekken",
   "minorAccountReviewParentConsentHonestyBody": "Divine moet zich houden aan leeftijdsgerelateerde wetten over de hele wereld. We weten ook dat de meeste technische leeftijdscontroles niet waterdicht zijn. In plaats van te doen alsof de regels niet bestaan of alsof het stoer is om over je leeftijd te liegen, willen we dat tieners en families weloverwogen beslissingen nemen over hoe ze Divine het best kunnen gebruiken. Daarom vragen we voor 13- tot 15-jarigen aan ouders om deel te nemen aan het aanmaken van het account.",
-  "minorAccountReviewParentConsentLegalBody": "We moeten ons ook aan de wet houden, en die regels verschillen afhankelijk van waar iemand woont. Dus in plaats van te doen alsof de regels niet bestaan, vragen we een ouder of voogd om deel uit te maken van het proces.",
-  "authMinAgeNotice": "Divine Greenlight",
-  "@authMinAgeNotice": {
-    "description": "Welcome-screen Divine Greenlight label above the sign-in / create-account buttons."
-  },
   "authUnder16Prefix": "Nog geen 16? Dat geeft niet. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
-  },
-  "authUnder16ChoicesCta": "Dit zijn je keuzes.",
-  "@authUnder16ChoicesCta": {
-    "description": "Inline green call-to-action on the welcome screen that opens the family-guidance flow for under-16 users."
   },
   "videoEditEditSubtitles": "Ondertitels bewerken",
   "subtitleEditorTitle": "Ondertitels bewerken",

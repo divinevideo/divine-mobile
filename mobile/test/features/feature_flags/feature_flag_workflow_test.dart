@@ -13,7 +13,6 @@ import 'package:openvine/features/feature_flags/services/build_configuration.dar
 import 'package:openvine/features/feature_flags/widgets/feature_flag_widget.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockSharedPreferences extends Mock implements SharedPreferences {}
@@ -36,57 +35,6 @@ void main() {
         ).thenAnswer((_) async => true);
         when(() => mockPrefs.containsKey('ff_${flag.name}')).thenReturn(false);
       }
-    });
-
-    testWidgets('an enabled recording flag opens the Greenlight age guidance', (
-      tester,
-    ) async {
-      when(() => mockPrefs.getBool('ff_minorConsentInAppRecording'))
-          .thenReturn(true);
-      when(() => mockPrefs.containsKey('ff_minorConsentInAppRecording'))
-          .thenReturn(true);
-      final router = GoRouter(
-        routes: [
-          GoRoute(path: '/', builder: (_, _) => const FeatureFlagScreen()),
-          GoRoute(
-            path: MinorAccountReviewScreen.welcomePath,
-            builder: (_, _) => const MinorAccountReviewScreen(
-              entryPoint: MinorAccountReviewEntryPoint.welcome,
-            ),
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(mockPrefs),
-            buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
-            ),
-          ],
-          child: MaterialApp.router(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            routerConfig: router,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text(FeatureFlag.minorConsentInAppRecording.displayName),
-        400,
-      );
-      await tester.pumpAndSettle();
-      final l10n = AppLocalizations.of(
-        tester.element(find.byType(FeatureFlagScreen)),
-      );
-      await tester.ensureVisible(find.text(l10n.minorAccountReviewTitle));
-      await tester.tap(find.text(l10n.minorAccountReviewTitle));
-      await tester.pumpAndSettle();
-      expect(find.byType(MinorAccountReviewScreen), findsOneWidget);
-      expect(find.text(l10n.minorAccountReviewTeenCta), findsOneWidget);
-      expect(find.text(l10n.minorAccountReviewUnder13Cta), findsOneWidget);
     });
 
     testWidgets('should provide complete feature flag management workflow', (
@@ -385,9 +333,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify visible/user-facing flags were reset without deleting hidden
-      // internal overrides.
+      // internal overrides or the overrides of flags this build cannot offer.
       for (final flag in FeatureFlag.values) {
-        if (flag.isInternal) {
+        if (flag.isInternal || !service.isAvailable(flag)) {
           verifyNever(() => mockPrefs.remove('ff_${flag.name}'));
         } else {
           verify(() => mockPrefs.remove('ff_${flag.name}')).called(1);

@@ -21,6 +21,10 @@ enum MinorConsentSubmitStatus {
 
   /// The upload failed; the submit control stays available as a retry.
   failure,
+
+  /// Divine Greenlight has ended, so the server refused the submission.
+  /// There is nothing to retry.
+  retired,
 }
 
 /// State of the confirm-and-submit step.
@@ -111,7 +115,8 @@ class MinorConsentSubmitCubit extends Cubit<MinorConsentSubmitState>
   }) async {
     if (isClosed ||
         state.status == MinorConsentSubmitStatus.submitting ||
-        state.status == MinorConsentSubmitStatus.success) {
+        state.status == MinorConsentSubmitStatus.success ||
+        state.status == MinorConsentSubmitStatus.retired) {
       return;
     }
     final submissionEmail = state.canEditEmail
@@ -139,6 +144,14 @@ class MinorConsentSubmitCubit extends Cubit<MinorConsentSubmitState>
         MinorConsentSubmitState(
           status: MinorConsentSubmitStatus.success,
           submittedEmail: submissionEmail,
+        ),
+      );
+    } on GreenlightRetiredException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emitIfOpen(
+        MinorConsentSubmitState(
+          status: MinorConsentSubmitStatus.retired,
+          submissionEmail: submissionEmail,
         ),
       );
     } catch (error, stackTrace) {
