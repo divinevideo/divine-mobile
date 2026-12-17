@@ -53,7 +53,6 @@ void main() {
         'private static func isProvidedBySystem(',
       );
       expect(isProvidedBySystem, contains('kCMIOPlugInPropertyBundleID'));
-      expect(isProvidedBySystem, contains('hasPrefix(systemProviderPrefix)'));
       expect(cameras, contains('systemProviderPrefix = "com.apple."'));
     });
 
@@ -64,13 +63,20 @@ void main() {
       );
     });
 
-    test('refuses a camera whose provider cannot be read', () {
+    test('requires every matching device to have an Apple provider', () {
       final isProvidedBySystem = declarationAt(
         cameras,
         'private static func isProvidedBySystem(',
       );
-      expect(isProvidedBySystem, contains('!providers.isEmpty'));
-      expect(isProvidedBySystem, contains('?? false'));
+      expect(
+        isProvidedBySystem,
+        contains(
+          RegExp(
+            r'return !providers\.isEmpty\s*&& providers\.allSatisfy\s*\{'
+            r'\s*\$0\?\.hasPrefix\(systemProviderPrefix\) \?\? false\s*\}',
+          ),
+        ),
+      );
     });
 
     test('opens no camera outside that list', () {
@@ -146,7 +152,7 @@ void main() {
       );
     });
 
-    test('changes nothing on an iPhone', () {
+    test('keeps the Mac camera policy out of the iOS build', () {
       for (final source in [controllerSource, pluginSource]) {
         expect(iosOnly(source), isNot(contains('MacCameras')));
       }
