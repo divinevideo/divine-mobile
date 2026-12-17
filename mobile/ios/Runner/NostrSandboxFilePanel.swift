@@ -14,7 +14,8 @@ import webview_flutter_wkwebview
 /// every file input as cancelled. `webview_flutter_wkwebview` exposes no hook,
 /// so `attach` wraps the plugin's own `WKUIDelegate` in a
 /// `NostrSandboxFilePanelDelegate`. iOS before 18.4 has no open-panel
-/// callback at all, so there the sandbox refuses file inputs instead.
+/// callback in the public API, so the sandbox suppresses ordinary file-input
+/// activation with a document-start script on those versions.
 ///
 /// Shared with the macOS Runner, which compiles this file from here.
 final class NostrSandboxFilePanelPlugin: NSObject {
@@ -29,9 +30,9 @@ final class NostrSandboxFilePanelPlugin: NSObject {
     _ completion: @escaping ([URL]?) -> Void
   ) -> Void
 
-  /// Blocks every way a page can open a file picker, for systems without the
-  /// open-panel callback. It runs at document start in every frame, before
-  /// page scripts can capture the originals.
+  /// Suppresses clicks and picker calls for ordinary file inputs on systems
+  /// without the open-panel callback. WebKit still owns the picker on those
+  /// systems.
   static let refuseFileInputsScript = """
     (function () {
       if (window.__divineFileInputsRefused) { return; }
@@ -168,9 +169,8 @@ final class NostrSandboxFilePanelPlugin: NSObject {
   }
 
   /// Takes over the web view's file inputs. Returns `"picker"` when its open
-  /// panel now asks Dart for files, `"refused"` when file inputs are blocked
-  /// because the OS has no open-panel callback, and `nil` when there is no
-  /// such web view.
+  /// panel now asks Dart for files, `"refused"` when the document-start
+  /// fallback was installed, and `nil` when there is no such web view.
   func attach(webViewId: Int64) -> String? {
     guard let webView = resolveWebView(webViewId) else { return nil }
 

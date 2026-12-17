@@ -11,7 +11,7 @@ enum SandboxFilePanelMode {
   /// (iOS 18.4+ and macOS).
   picker,
 
-  /// File inputs are blocked: the OS has no open-panel hook (iOS before 18.4).
+  /// The document-start fallback was installed on iOS before 18.4.
   refused,
 
   /// Nothing was installed. The sandbox must not load its page.

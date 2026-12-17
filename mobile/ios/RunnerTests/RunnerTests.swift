@@ -12837,8 +12837,8 @@ final class NostrSandboxFilePanelTests: XCTestCase {
     )
   }
 
-  /// Loads a page with file inputs, activates them every way a page can, and
-  /// reports what the page saw and how often WebKit asked for the panel.
+  /// Exercises ordinary file-input activation and reports what the page saw
+  /// and how often WebKit asked for the panel.
   @available(iOS 18.4, *)
   private func runFileInputProbe(
     withRefusalScript: Bool

@@ -324,7 +324,7 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
 
     // WebKit's own file panel hands the page the original photo, GPS and
     // device EXIF included (#9074). Route it through the same stripping
-    // picker as Android, or refuse file inputs where iOS has no hook.
+    // picker as Android, or install the document-start fallback on older iOS.
     if (!mounted) return;
     if (platformController is WebKitWebViewController) {
       final mode = await _attachFilePanel(platformController.webViewIdentifier);
@@ -360,7 +360,7 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
     final mode = await filePanel.attach();
     if (mode == SandboxFilePanelMode.refused) {
       Log.info(
-        'Sandbox file inputs refused: this iOS version has no open-panel hook',
+        'Sandbox file input fallback active: iOS has no open-panel hook',
         name: 'NostrAppSandboxScreen',
         category: LogCategory.ui,
       );
