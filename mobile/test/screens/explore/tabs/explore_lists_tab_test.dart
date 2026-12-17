@@ -22,6 +22,7 @@ import 'package:openvine/features/lists_discovery/cubit/lists_discovery_cubit.da
 import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/explore/tabs/explore_lists_tab.dart';
 import 'package:openvine/services/age_verification_service.dart';
@@ -41,8 +42,10 @@ class _MockListsDiscoveryCubit extends MockCubit<ListsDiscoveryState>
     implements ListsDiscoveryCubit {}
 
 class _MockCuratedListService extends Mock implements CuratedListService {
+  _MockCuratedListService({this.recoveryNeedsRepair = false});
+
   @override
-  bool get recoveryNeedsRepair => false;
+  final bool recoveryNeedsRepair;
 }
 
 class _MockCuratedListRepository extends Mock
@@ -827,10 +830,17 @@ void main() {
     Widget buildSubject({
       ListsGalleryKind kind = ListsGalleryKind.people,
       MockGoRouter? goRouter,
+      CuratedListService? service,
     }) {
       const view = ExploreListsView();
       return ProviderScope(
-        overrides: [...getStandardTestOverrides()],
+        overrides: [
+          ...getStandardTestOverrides(),
+          if (service != null)
+            curatedListsStateProvider.overrideWith(
+              () => _TestCuratedListsState(service),
+            ),
+        ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -969,6 +979,41 @@ void main() {
       expect(find.text(l10n.listTypeVideoList), findsOneWidget);
       expect(find.text(l10n.listTypePeopleList), findsOneWidget);
     });
+
+    testWidgets(
+      'explains the video-list recovery hold and offers support in both galleries',
+      (tester) async {
+        final goRouter = MockGoRouter();
+        when(() => goRouter.push<void>(RoutePaths.supportCenter))
+            .thenAnswer((_) async {});
+        whenListen(
+          cubit,
+          const Stream<ListsDiscoveryState>.empty(),
+          initialState: const ListsDiscoveryState(
+            videoStatus: ListsDiscoveryColumnStatus.success,
+            peopleStatus: ListsDiscoveryColumnStatus.success,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            goRouter: goRouter,
+            service: _MockCuratedListService(recoveryNeedsRepair: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final notice = find.text(l10n.listRecoveryReadOnly);
+        final support = find.text(l10n.supportContactSupport);
+        expect(notice.hitTestable(), findsOneWidget);
+        expect(support.hitTestable(), findsOneWidget);
+
+        await showVideos(tester);
+        await tester.pumpAndSettle();
+        expect(notice.hitTestable(), findsOneWidget);
+        await tester.tap(support);
+        verify(() => goRouter.push<void>(RoutePaths.supportCenter)).called(1);
+      },
+    );
 
     testWidgets('keeps the keyboard out of the kind not shown', (
       tester,

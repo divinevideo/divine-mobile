@@ -22,6 +22,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/collapsing_toggle.dart';
 import 'package:openvine/widgets/create_list_action.dart';
+import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:people_lists_repository/people_lists_repository.dart'
     show PeopleListSearchResult;
@@ -437,8 +438,26 @@ class _GalleryScrollView extends StatelessWidget {
             ),
           ),
         ),
+        const _GalleryRecoveryNotice(),
         sliverBuilder(context, position.columns),
       ],
+    );
+  }
+}
+
+class _GalleryRecoveryNotice extends ConsumerWidget {
+  const _GalleryRecoveryNotice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(curatedListsStateProvider);
+    final service = ref.read(curatedListsStateProvider.notifier).service;
+    if (!(service?.recoveryNeedsRepair ?? false)) {
+      return const SliverToBoxAdapter();
+    }
+
+    return const SliverToBoxAdapter(
+      child: _SlidingCards(child: CuratedListRecoveryReadOnlyNotice()),
     );
   }
 }
