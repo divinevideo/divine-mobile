@@ -127,7 +127,7 @@ class VideoEditorSticker extends StatelessWidget {
         behavior: .translucent,
         onTap: onTap,
         child: Center(
-          child: sticker.animation != null && sticker.assetPath != null
+          child: keptAnimatedStickerName(sticker) != null
               ? _AnimatedImage(
                   sticker: sticker,
                   animation: sticker.animation!,

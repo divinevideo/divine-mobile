@@ -68,6 +68,22 @@ void main() {
         expect(StickerData.fromJson(moving.toJson()), equals(moving));
       });
 
+      test('uses the still image when imported dimensions are invalid', () {
+        final metadata = {
+          ...moving.toJson(),
+          'animation': {'width': 0, 'height': 512},
+        };
+
+        expect(StickerData.fromJson(metadata), equals(moving.still));
+      });
+
+      test('rejects an oversized animation in a catalog entry', () {
+        expect(
+          () => StickerAnimation.fromJson({'width': 513, 'height': 256}),
+          throwsFormatException,
+        );
+      });
+
       test('is kept by copyWith and can be set by it', () {
         expect(moving.copyWith(tags: const []).animation, animation);
         expect(moving.still.copyWith(animation: animation), equals(moving));

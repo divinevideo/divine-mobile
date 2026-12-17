@@ -48,9 +48,7 @@ class StickerData extends Equatable {
     return StickerData(
       networkUrl: json['networkUrl'] as String?,
       assetPath: json['assetPath'] as String?,
-      animation: json['animation'] != null
-          ? StickerAnimation.fromJson(json['animation'] as Map<String, dynamic>)
-          : null,
+      animation: StickerAnimation.tryFromJson(json['animation']),
       description: LocalizedText.fromJson(json['description']),
       tags: (json['tags'] as List<dynamic>).cast<String>(),
       packData: json['packData'] != null
@@ -176,10 +174,20 @@ class StickerAnimation extends Equatable {
   /// - `width` (int): The width of every frame, in pixels.
   /// - `height` (int): The height of every frame, in pixels.
   factory StickerAnimation.fromJson(Map<String, dynamic> json) {
-    return StickerAnimation(
-      width: json['width'] as int,
-      height: json['height'] as int,
-    );
+    return tryFromJson(json) ??
+        (throw const FormatException('Invalid sticker animation dimensions'));
+  }
+
+  /// Reads the optional animation on a sticker from a saved or imported draft.
+  /// Each side must fit the 512-pixel canvas used by the animated catalog.
+  static StickerAnimation? tryFromJson(Object? json) {
+    if (json case {
+      'width': final int width,
+      'height': final int height,
+    } when width > 0 && width <= 512 && height > 0 && height <= 512) {
+      return StickerAnimation(width: width, height: height);
+    }
+    return null;
   }
 
   /// The width of every frame, in pixels.

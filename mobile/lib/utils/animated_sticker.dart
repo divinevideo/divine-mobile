@@ -7,9 +7,10 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:async/async.dart' show RestartableTimer;
+import 'package:divine_ui/divine_ui.dart' show DivineStickerName;
 import 'package:flutter/widgets.dart';
 import 'package:media_cache/media_cache.dart';
-import 'package:models/models.dart' show StickerData;
+import 'package:models/models.dart' show StickerAnimation, StickerData;
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
 import 'package:openvine/utils/async_utils.dart';
@@ -58,13 +59,9 @@ MediaCacheManager get _cache =>
 /// The address of the moving version [sticker] shows, or `null` when it
 /// holds still or this build does not know where to download it from.
 String? animatedStickerUrl(StickerData sticker) {
-  final assetPath = sticker.assetPath;
-  if (sticker.animation == null ||
-      assetPath == null ||
-      !offersAnimatedStickers) {
-    return null;
-  }
-  return '$_folder/${assetPath.split('/').last}';
+  if (!offersAnimatedStickers) return null;
+  final name = _animatedStickerName(sticker);
+  return name == null ? null : '$_folder/$name';
 }
 
 /// The folder of the light versions, inside the one of the full-size files.
@@ -99,13 +96,23 @@ const _maxRetries = 2;
 /// One file per sticker rather than per draft: drafts that show the same one
 /// share it, and it goes with the last of them.
 String? keptAnimatedStickerName(StickerData sticker) {
-  final assetPath = sticker.assetPath;
-  if (sticker.animation == null || assetPath == null) return null;
-  return _keptName(assetPath);
+  final name = _animatedStickerName(sticker);
+  return name == null ? null : _keptName(name);
 }
 
-String _keptName(String assetPath) =>
-    'animated_sticker_${assetPath.split('/').last}';
+String? _animatedStickerName(StickerData sticker) =>
+    sticker.animation == null || sticker.networkUrl != null
+    ? null
+    : _catalogStickerNames[sticker.assetPath];
+
+// Draft histories, including imported ones, can only name files from the
+// bundled sticker catalog.
+final Map<String, String> _catalogStickerNames = {
+  for (final sticker in DivineStickerName.values)
+    sticker.assetPath: '${sticker.fileName}.webp',
+};
+
+String _keptName(String name) => 'animated_sticker_$name';
 
 /// Where the files of the animated stickers anywhere in the serialized editor
 /// [history] are kept, whether or not they have been downloaded yet.
@@ -118,8 +125,10 @@ Set<String> keptAnimatedStickerPathsInHistory(
 ) {
   final paths = <String>{};
   rewriteJsonMaps(history, (map) {
-    if (map case {'assetPath': final String assetPath, 'animation': Map()}) {
-      paths.add(p.join(documentsPath, _keptName(assetPath)));
+    if (_catalogStickerNames[map['assetPath']] case final name?
+        when map['networkUrl'] == null &&
+            StickerAnimation.tryFromJson(map['animation']) != null) {
+      paths.add(p.join(documentsPath, _keptName(name)));
     }
     return null;
   });

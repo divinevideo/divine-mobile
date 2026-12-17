@@ -142,7 +142,7 @@ void main() {
         // wait too. The app keeps the cache suspended until resumed.
         keepAnimatedSticker(
           animatedTestSticker.copyWith(
-            assetPath: 'assets/divine_stickers/fire.webp',
+            assetPath: 'assets/divine_stickers/alert.webp',
           ),
         ).ignore();
         async.flushMicrotasks();
@@ -284,12 +284,30 @@ void main() {
   });
 
   group('keptAnimatedStickerPathsInHistory', () {
+    test('only assigns animation ownership to bundled catalog stickers', () {
+      final unsupported = animatedTestSticker.copyWith(
+        assetPath: 'assets/stickers/custom.webp',
+      );
+      final invalidDimensions = {
+        ...animatedTestSticker.toJson(),
+        'animation': {'width': 0, 'height': 512},
+      };
+
+      expect(
+        keptAnimatedStickerPathsInHistory({
+          'layers': [unsupported.toJson(), invalidDimensions],
+        }, '/docs'),
+        isEmpty,
+      );
+      expect(animatedStickerUrl(unsupported), isNull);
+    });
+
     test('names every animated sticker of the history once, undone and '
         'grouped ones too, and no still one', () {
       final sticker = animatedTestSticker.toJson();
-      final fire = {
+      final alert = {
         ...sticker,
-        'assetPath': 'assets/divine_stickers/fire.webp',
+        'assetPath': 'assets/divine_stickers/alert.webp',
       };
       final history = <String, dynamic>{
         'history': [
@@ -306,7 +324,7 @@ void main() {
                 'meta': {
                   'stickerGroup': {
                     'children': [
-                      {'sticker': fire},
+                      {'sticker': alert},
                     ],
                   },
                 },
@@ -318,7 +336,7 @@ void main() {
 
       expect(keptAnimatedStickerPathsInHistory(history, '/docs'), {
         '/docs/animated_sticker_heart.webp',
-        '/docs/animated_sticker_fire.webp',
+        '/docs/animated_sticker_alert.webp',
       });
     });
   });

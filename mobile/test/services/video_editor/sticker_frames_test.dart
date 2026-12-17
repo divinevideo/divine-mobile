@@ -394,14 +394,14 @@ void main() {
 
       test('are named all at once when several cannot be downloaded', () async {
         serveAnimatedStickers();
-        final fire = animatedTestSticker.copyWith(
-          assetPath: 'assets/divine_stickers/fire.webp',
+        final alert = animatedTestSticker.copyWith(
+          assetPath: 'assets/divine_stickers/alert.webp',
         );
         final layers = [
           await _captured(animated(), const ui.Size(2, 1)),
           await _captured(animated(), const ui.Size(2, 1)),
           await _captured(
-            WidgetLayer(widget: const SizedBox(), meta: fire.toJson()),
+            WidgetLayer(widget: const SizedBox(), meta: alert.toJson()),
             const ui.Size(2, 1),
           ),
         ];
@@ -412,7 +412,7 @@ void main() {
             isA<StickersUnavailableException>().having(
               (error) => error.stickers,
               'stickers',
-              unorderedEquals([animatedTestSticker, fire]),
+              unorderedEquals([animatedTestSticker, alert]),
             ),
           ),
         );
@@ -448,7 +448,7 @@ void main() {
 
         final layers = await withStillStickers(
           [captured],
-          {'assets/divine_stickers/fire.webp'},
+          {'assets/divine_stickers/alert.webp'},
         );
 
         expect(layers.single, same(captured));
