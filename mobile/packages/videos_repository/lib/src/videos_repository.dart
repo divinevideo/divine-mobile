@@ -1780,23 +1780,12 @@ class VideosRepository {
     required int? newestRawApiPublication,
     required bool Function() canRetainCachedHead,
   }) async {
-    var relayVideos = const <VideoEvent>[];
     final seenRelayKeys = <String>{};
-    var relayComplete = false;
-    try {
-      final relayPage = await _fetchVisibleRecentVideosFromRelays(
-        limit: limit,
-        seenRelayKeys: seenRelayKeys,
-      ).timeout(_recentRelayRefreshTimeout);
-      relayVideos = relayPage.videos;
-      relayComplete = relayPage.complete;
-    } on Object catch (e) {
-      Log.warning(
-        'Recent relay refresh enrichment failed: $e',
-        name: 'VideosRepository',
-        category: LogCategory.video,
-      );
-    }
+    final relayPage = await _fetchVisibleRecentVideosFromRelays(
+      limit: limit,
+      seenRelayKeys: seenRelayKeys,
+    );
+    final relayVideos = relayPage.videos;
 
     final oldestApiPublication = apiVideos.isEmpty
         ? null
@@ -1817,7 +1806,7 @@ class VideosRepository {
           !hiddenApiKeys.contains(video.feedDedupKey),
     );
     final retained =
-        (!relayComplete || relayVideos.isEmpty) && canRetainCachedHead()
+        (!relayPage.complete || seenRelayKeys.isEmpty) && canRetainCachedHead()
         ? _retainNewerCachedHeadVideos(
             previouslyCachedVideos,
             excludedVideoKeys: {
@@ -1885,45 +1874,68 @@ class VideosRepository {
     int? nextBefore;
     var complete = true;
 
-    while (visible.length < limit) {
+    final refreshTimer = seenRelayKeys == null ? null : (Stopwatch()..start());
+    while (visible.length < limit &&
+        (refreshTimer == null ||
+            refreshTimer.elapsed < _recentRelayRefreshTimeout)) {
       nextBefore = null;
       final filter = Filter(kinds: [_videoKind], limit: limit, until: cursor);
-      final List<Event> events;
-      if (seenRelayKeys != null) {
-        final read = await _nostrClient.readEvents([filter], useCache: false);
-        events = read.events;
-        // A current revision can rule out the cached one even if it is hidden.
-        for (final event in events) {
-          seenRelayKeys.add(event.id.toLowerCase());
-          final dTag = event.dTagValue;
-          if (event.kind == _videoKind && dTag.isNotEmpty) {
-            seenRelayKeys.add(
-              AId(
-                kind: event.kind,
-                pubkey: event.pubkey,
-                dTag: dTag,
-              ).toAString().toLowerCase(),
-            );
+      try {
+        final List<Event> events;
+        if (seenRelayKeys == null) {
+          events = await _nostrClient.queryEvents([filter]);
+        } else {
+          // Spend one budget across all batches and keep earlier batches if
+          // a top-up cannot finish within the remaining time.
+          final remaining = _recentRelayRefreshTimeout - refreshTimer!.elapsed;
+          final read = await _nostrClient
+              .readEvents([filter], useCache: false)
+              .timeout(remaining);
+          events = read.events;
+          complete =
+              read.isComplete &&
+              read.answeredNetworkRelayCount > 0 &&
+              read.unsentNetworkRelayCount == 0;
+          // A current revision can rule out the cached one even if it is hidden.
+          for (final event in events) {
+            seenRelayKeys.add(event.id.toLowerCase());
+            final dTag = event.dTagValue;
+            if (event.kind == _videoKind && dTag.isNotEmpty) {
+              seenRelayKeys.add(
+                AId(
+                  kind: event.kind,
+                  pubkey: event.pubkey,
+                  dTag: dTag,
+                ).toAString().toLowerCase(),
+              );
+            }
           }
         }
-        complete =
-            read.isComplete &&
-            read.answeredNetworkRelayCount > 0 &&
-            read.unsentNetworkRelayCount == 0;
-      } else {
-        events = await _nostrClient.queryEvents([filter]);
+        if (events.isEmpty) break;
+
+        final videos = _transformAndFilter(events, sortByCreatedAt: false);
+        _appendUniqueVideos(visible, videos, seenVideoKeys: seenVideoKeys);
+        if (!complete || events.length < limit) break;
+
+        final nextCursor = _cursorBeforeOldestEvent(events);
+        if (nextCursor == null || nextCursor == cursor) break;
+        cursor = nextCursor;
+        nextBefore = nextCursor;
+      } on Object catch (e) {
+        if (refreshTimer == null) rethrow;
+        Log.warning(
+          'Recent relay refresh enrichment failed: $e',
+          name: 'VideosRepository',
+          category: LogCategory.video,
+        );
+        complete = false;
+        break;
       }
-      if (events.isEmpty) break;
-
-      final videos = _transformAndFilter(events, sortByCreatedAt: false);
-      _appendUniqueVideos(visible, videos, seenVideoKeys: seenVideoKeys);
-      if (!complete || events.length < limit) break;
-
-      final nextCursor = _cursorBeforeOldestEvent(events);
-      if (nextCursor == null || nextCursor == cursor) break;
-      cursor = nextCursor;
-      nextBefore = nextCursor;
     }
+    complete =
+        complete &&
+        (refreshTimer == null ||
+            refreshTimer.elapsed < _recentRelayRefreshTimeout);
 
     // Raw batches are ordered by revision time, including edits to old posts.
     // Sort the complete returned page by original publication time.

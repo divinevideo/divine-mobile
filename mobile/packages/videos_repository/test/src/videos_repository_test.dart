@@ -1504,17 +1504,20 @@ void main() {
               'api-video',
             ]);
 
-            relayAnswer = _completedRelayRead([
-              _createVideoEventWithDTag(
-                id: 'relay-hidden-revision',
-                pubkey: 'relay-author',
-                dTag: 'relay-new',
-                videoUrl: 'https://example.com/new.mp4',
-                createdAt: 2700,
-                publishedAt: 2600,
-                hasContentWarning: true,
-              ),
-            ]);
+            relayAnswer = QueryResult(
+              events: [
+                _createVideoEventWithDTag(
+                  id: 'relay-hidden-revision',
+                  pubkey: 'relay-author',
+                  dTag: 'relay-new',
+                  videoUrl: 'https://example.com/new.mp4',
+                  createdAt: 2700,
+                  publishedAt: 2600,
+                  hasContentWarning: true,
+                ),
+              ],
+              endedBy: QueryEnd.deadline,
+            );
             final fourth = await repo.getNewVideos(limit: 5, skipCache: true);
             expect(fourth.videos.map((video) => video.id), ['api-video']);
           },
@@ -1567,6 +1570,71 @@ void main() {
             expect(online.videos.map((video) => video.id), ['api-video']);
           },
         );
+
+        test('a relay top-up timeout keeps videos already read', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getRecentVideosPage(limit: 2),
+          ).thenAnswer(
+            (_) async => _recentPage([
+              _createVideoStats(
+                id: 'api-video',
+                pubkey: 'api-author',
+                dTag: 'api-video',
+                videoUrl: 'https://example.com/api.mp4',
+                createdAt: 2000,
+              ),
+            ], hasMore: false),
+          );
+          final newest = _createVideoEvent(
+            id: 'relay-newest',
+            pubkey: 'relay-author',
+            videoUrl: 'https://example.com/relay.mp4',
+            createdAt: 2500,
+          );
+          final blocked = _createVideoEvent(
+            id: 'relay-blocked',
+            pubkey: 'blocked-author',
+            videoUrl: 'https://example.com/blocked.mp4',
+            createdAt: 2400,
+          );
+          final pendingTopUp = Completer<QueryResult>();
+          var relayCalls = 0;
+          when(
+            () => mockNostrClient.readEvents(any(), useCache: false),
+          ).thenAnswer((_) async {
+            relayCalls++;
+            if (relayCalls == 1) return _completedRelayRead([newest]);
+            if (relayCalls == 2) return _completedRelayRead([newest, blocked]);
+            return pendingTopUp.future;
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            recentRelayRefreshTimeout: const Duration(milliseconds: 50),
+            blockFilter: (author) => author == 'blocked-author',
+          );
+
+          final first = await repo.getNewVideos(limit: 2, skipCache: true);
+          expect(first.videos.map((video) => video.id), [
+            'relay-newest',
+            'api-video',
+          ]);
+
+          final second = await repo.getNewVideos(limit: 2, skipCache: true);
+          expect(second.videos.map((video) => video.id), [
+            'relay-newest',
+            'api-video',
+          ]);
+          expect(relayCalls, 3);
+
+          when(
+            () => mockNostrClient.readEvents(any(), useCache: false),
+          ).thenAnswer((_) async => _completedRelayRead([blocked]));
+          final third = await repo.getNewVideos(limit: 2, skipCache: true);
+          expect(third.videos.map((video) => video.id), ['api-video']);
+        });
 
         test('passes limit and before to Funnelcake API', () async {
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
