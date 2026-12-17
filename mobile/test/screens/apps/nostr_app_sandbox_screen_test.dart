@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -162,6 +163,7 @@ void main() {
       (tester) async {
         final platform = _FilePanelWebViewPlatform();
         WebViewPlatform.instance = platform;
+        final attachReply = Completer<String>();
         final attachedWebViewIds = <Object?>[];
         const channel = MethodChannel(SandboxFilePanel.channelName);
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -169,7 +171,7 @@ void main() {
           (call) async {
             if (call.method != 'attach') return null;
             attachedWebViewIds.add((call.arguments as Map)['webViewId']);
-            return 'picker';
+            return attachReply.future;
           },
         );
         addTearDown(() {
@@ -192,6 +194,11 @@ void main() {
         await tester.pump();
 
         expect(attachedWebViewIds, [7]);
+        expect(platform.controller.loadRequestCallCount, 0);
+
+        attachReply.complete('picker');
+        await tester.pump();
+
         expect(platform.controller.loadRequestCallCount, 1);
         expect(find.text('Integration unavailable'), findsNothing);
       },
