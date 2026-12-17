@@ -1206,8 +1206,9 @@ void _showErrorToastAndAnnounce(BuildContext context, String message) {
 /// relay or remote signer — freezing the composer for that window swallowed
 /// every follow-up message the user tried to type.
 ///
-/// A one-to-one thread can also send videos, clips, drafts and stickers: they
-/// wait in the field, held by a [DmComposerCubit], and go out with the text.
+/// The thread can also send videos, clips, drafts and stickers: they wait in
+/// the field, held by a [DmComposerCubit], and go out with the text to the
+/// peer, or to every other member of a group.
 class _SendBar extends ConsumerWidget {
   const _SendBar({required this.participantPubkeys});
 
@@ -1215,12 +1216,9 @@ class _SendBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Video and draft DMs address a single recipient; a group has none, so it
-    // gets the text and emoji only.
-    final recipient = participantPubkeys.length == 1
-        ? participantPubkeys.single
-        : '';
-    if (recipient.isEmpty) {
+    // A thread with nobody to send to gets the text and emoji only; the bloc
+    // refuses its sends (`SendStatus.noRecipient`).
+    if (participantPubkeys.isEmpty) {
       return _SendBarComposer(participantPubkeys: participantPubkeys);
     }
 
@@ -1230,8 +1228,9 @@ class _SendBar extends ConsumerWidget {
     final conversation = context.read<ConversationBloc>();
     return BlocProvider<DmComposerCubit>(
       // A new account gets a new composer, so a draft picked under one
-      // account is never sent from another.
-      key: ValueKey((owner, recipient, conversation)),
+      // account is never sent from another. Keyed on the members' text, not
+      // the list, which a rebuild may hand over as a new instance.
+      key: ValueKey((owner, participantPubkeys.join(','), conversation)),
       create: (_) {
         late final DmComposerCubit composer;
         bool ownsSession() =>
@@ -1249,7 +1248,7 @@ class _SendBar extends ConsumerWidget {
           final blocklist = ref.read(contentBlocklistRepositoryProvider);
           return DraftDmSender(
             senderPubkey: owner!,
-            recipientPubkey: recipient,
+            recipientPubkeys: participantPubkeys,
             conversationId: conversation.conversationId,
             loadDraft: (id) async {
               final draft = await storage.getDraftById(id);
@@ -1272,14 +1271,14 @@ class _SendBar extends ConsumerWidget {
         return composer = DmComposerCubit(
           sendClips: (clips, createdAt) => conversation.add(
             ConversationClipsSendRequested(
-              recipientPubkey: recipient,
+              recipientPubkeys: participantPubkeys,
               clips: clips,
               createdAt: createdAt,
             ),
           ),
           sendVideo: (video, createdAt) => conversation.add(
             ConversationVideoSendRequested(
-              recipientPubkey: recipient,
+              recipientPubkeys: participantPubkeys,
               file: video,
               createdAt: createdAt,
             ),
@@ -1317,26 +1316,25 @@ class _SendBar extends ConsumerWidget {
         },
         child: _SendBarComposer(
           participantPubkeys: participantPubkeys,
-          recipientPubkey: recipient,
+          hasComposer: true,
         ),
       ),
     );
   }
 }
 
-/// The message field, and for a one-to-one thread the buttons that put
-/// videos, clips and drafts in it.
+/// The message field, and when [hasComposer] the buttons that put videos,
+/// clips, drafts and stickers in it.
 class _SendBarComposer extends ConsumerStatefulWidget {
   const _SendBarComposer({
     required this.participantPubkeys,
-    this.recipientPubkey,
+    this.hasComposer = false,
   });
 
   final List<String> participantPubkeys;
 
-  /// The single counterparty, when attachments can be sent; a
-  /// [DmComposerCubit] is then above.
-  final String? recipientPubkey;
+  /// Whether attachments can be sent; a [DmComposerCubit] is then above.
+  final bool hasComposer;
 
   @override
   ConsumerState<_SendBarComposer> createState() => _SendBarComposerState();
@@ -1416,9 +1414,9 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   /// The first clips or draft sent are held for a notice saying what the
   /// recipient can do with them, and stay in the field if it is dismissed.
   Future<void> _send(String text) async {
-    final composer = widget.recipientPubkey == null
-        ? null
-        : context.read<DmComposerCubit>();
+    final composer = widget.hasComposer
+        ? context.read<DmComposerCubit>()
+        : null;
     // The text goes a second after the last attachment sent with it, so every
     // phone shows it below them, as the field did.
     int? textCreatedAt;
@@ -1454,9 +1452,9 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final oneToOne = widget.recipientPubkey != null;
+    final withAttachments = widget.hasComposer;
     final offersClips = ClipProvenanceVerifier.isSupportedPlatform;
-    final (hasAttachments, sending) = oneToOne
+    final (hasAttachments, sending) = withAttachments
         ? context.select(
             (DmComposerCubit composer) => (
               composer.state.attachments.isNotEmpty,
@@ -1485,7 +1483,7 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
         controller: _controller,
         // Cleared once the attachments ahead of the text are queued.
         clearOnSend: false,
-        attachments: oneToOne ? const DmComposerAttachments() : null,
+        attachments: withAttachments ? const DmComposerAttachments() : null,
         canSendWithoutText: hasAttachments,
         sending: sending,
         onSend: (text) => runDetached(
@@ -1495,35 +1493,35 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
           category: LogCategory.ui,
         ),
         actions: [
-          if (oneToOne && offersClips)
+          if (withAttachments && offersClips)
             MessageInputButtonAction(
               icon: DivineIconName.videoCamera,
               semanticLabel: l10n.dmAttachRecordVideo,
               semanticIdentifier: 'dm_composer_record_button',
               onPressed: _onRecord,
             ),
-          if (oneToOne && offersClips)
+          if (withAttachments && offersClips)
             MessageInputButtonAction(
               icon: DivineIconName.play,
               semanticLabel: l10n.dmAttachClipFromLibrary,
               semanticIdentifier: 'dm_composer_clips_button',
               onPressed: _onPickClips,
             ),
-          if (oneToOne)
+          if (withAttachments)
             MessageInputButtonAction(
               icon: DivineIconName.image,
               semanticLabel: l10n.dmAttachVideoFromGallery,
               semanticIdentifier: 'dm_composer_gallery_button',
               onPressed: _onPickVideo,
             ),
-          if (oneToOne)
+          if (withAttachments)
             MessageInputButtonAction(
               icon: DivineIconName.sticker,
               semanticLabel: l10n.dmAttachSticker,
               semanticIdentifier: 'dm_composer_sticker_button',
               onPressed: _onPickSticker,
             ),
-          if (oneToOne && !kIsWeb)
+          if (withAttachments && !kIsWeb)
             MessageInputButtonAction(
               icon: DivineIconName.videoDraft,
               semanticLabel: l10n.dmAttachDraftFromLibrary,
@@ -2831,8 +2829,7 @@ class _MessageList extends StatelessWidget {
                   canOpen:
                       !kIsWeb &&
                       (!isSent || isNoteToSelf) &&
-                      !isGroup &&
-                      isOneToOneWith(message.senderPubkey) &&
+                      (isGroup || isOneToOneWith(message.senderPubkey)) &&
                       !blockedSenders.contains(
                         message.senderPubkey.toLowerCase(),
                       ) &&

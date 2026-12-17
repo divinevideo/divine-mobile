@@ -1615,12 +1615,12 @@ void main() {
         initial.read(videoDmOutboxProvider);
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/one.mp4'),
         );
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/two.mp4'),
         );
         await tester.pump();
@@ -1681,7 +1681,7 @@ void main() {
         });
         outbox.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/one.mp4'),
         );
         await tester.pump();
@@ -1768,12 +1768,12 @@ void main() {
         expect(restored, isNot(same(original)));
         original.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/old.mp4'),
         );
         restored.sendVideo(
           conversationId: 'chat',
-          recipientPubkey: targetHex,
+          recipientPubkeys: [targetHex],
           file: File('/v/new.mp4'),
         );
         await tester.pump();

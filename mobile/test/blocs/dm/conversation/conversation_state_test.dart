@@ -97,7 +97,7 @@ OutgoingVideoDm _videoSend({
   return OutgoingVideoDm(
     id: id,
     conversationId: _groupConversationId,
-    recipientPubkey: _recipientB,
+    recipientPubkeys: const [_recipientB],
     localPath: '/documents/$id.mp4',
     requestedAt: requestedAt,
     stalledAt: stalledAt,

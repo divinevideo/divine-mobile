@@ -50,7 +50,7 @@ void main() {
 
   void send({required File file}) => outbox.sendDraft(
     conversationId: conversationId,
-    recipientPubkey: _recipient,
+    recipientPubkeys: [_recipient],
     file: file,
     title: 'Feedback draft',
     blurhash: coverBlurhash,

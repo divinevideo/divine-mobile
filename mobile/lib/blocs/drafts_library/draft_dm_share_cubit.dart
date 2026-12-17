@@ -38,7 +38,7 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
   }) : super(DraftDmShareState.idle) {
     _sender = DraftDmSender(
       senderPubkey: senderPubkey,
-      recipientPubkey: recipientPubkey,
+      recipientPubkeys: [recipientPubkey],
       loadDraft: loadDraft,
       signDraft: signDraft,
       exportDraft: exportDraft,

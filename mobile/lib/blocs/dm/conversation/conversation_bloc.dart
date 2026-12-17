@@ -327,7 +327,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     Emitter<ConversationState> emit,
   ) => _videoOutbox.sendVideo(
     conversationId: _conversationId,
-    recipientPubkey: event.recipientPubkey,
+    recipientPubkeys: event.recipientPubkeys,
     file: event.file,
     createdAt: event.createdAt,
   );
@@ -337,7 +337,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     Emitter<ConversationState> emit,
   ) => _videoOutbox.sendClips(
     conversationId: _conversationId,
-    recipientPubkey: event.recipientPubkey,
+    recipientPubkeys: event.recipientPubkeys,
     clips: event.clips,
     createdAt: event.createdAt,
   );
@@ -597,6 +597,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           recipientPubkeys: event.recipientPubkeys,
           content: event.content,
           additionalTags: event.additionalTags,
+          createdAt: event.createdAt,
         );
         if (!results.any((r) => r.success)) {
           if (results.isNotEmpty && results.every((r) => r.blocked)) {

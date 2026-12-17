@@ -60,10 +60,13 @@ class VideoDmSendFailure implements Exception {
 
 /// A finished upload and the complete initial rumor, when one was built.
 /// Retaining the rumor preserves its ticket and identity across retries.
+/// [delivered] holds the group members that already have it, whom a retry
+/// does not send to again.
 typedef _KeptUpload = ({
   DmVideoUpload upload,
   int? rumorCreatedAt,
   Event? rumor,
+  Set<String> delivered,
 });
 
 /// One unit of work for the outbox worker.
@@ -268,8 +271,9 @@ class VideoDmOutbox {
   /// One event per finished request. Broadcast, with no replay.
   Stream<VideoDmSendOutcome> get outcomes => _outcomes.stream;
 
-  /// Queues [file] to be sent to [recipientPubkey] in [conversationId] as a
-  /// NIP-17 kind 15 file message.
+  /// Queues [file] to be sent to [recipientPubkeys] in [conversationId] as a
+  /// NIP-17 kind 15 file message: the peer of a one-to-one chat, or every
+  /// other member of a group.
   ///
   /// [createdAt] dates the message, in Unix seconds, so it keeps its place
   /// among what was sent with it; without it the message is dated when it is
@@ -278,12 +282,12 @@ class VideoDmOutbox {
   /// Returns at once; the queued entry is published before it returns.
   void sendVideo({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required File file,
     int? createdAt,
   }) => _sendFile(
     conversationId: conversationId,
-    recipientPubkey: recipientPubkey,
+    recipientPubkeys: recipientPubkeys,
     file: file,
     isDraft: false,
     createdAt: createdAt,
@@ -298,7 +302,7 @@ class VideoDmOutbox {
   /// dates the message as for [sendVideo].
   void sendDraft({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required File file,
     String? title,
     String? blurhash,
@@ -306,7 +310,7 @@ class VideoDmOutbox {
     int? createdAt,
   }) => _sendFile(
     conversationId: conversationId,
-    recipientPubkey: recipientPubkey,
+    recipientPubkeys: recipientPubkeys,
     file: file,
     isDraft: true,
     draftTitle: title,
@@ -317,7 +321,7 @@ class VideoDmOutbox {
 
   void _sendFile({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required File file,
     required bool isDraft,
     String? draftTitle,
@@ -332,7 +336,7 @@ class VideoDmOutbox {
     final entry = OutgoingVideoDm(
       id: _newId(),
       conversationId: conversationId,
-      recipientPubkey: recipientPubkey,
+      recipientPubkeys: recipientPubkeys,
       localPath: file.path,
       requestedAt: _now(),
       createdAt: createdAt,
@@ -351,7 +355,7 @@ class VideoDmOutbox {
     _startWorker();
   }
 
-  /// Queues [clips] to be sent to [recipientPubkey] in [conversationId], each
+  /// Queues [clips] to be sent to [recipientPubkeys] in [conversationId], each
   /// as a kind 15 file message marked with a [DmClipTag], one after another.
   ///
   /// Every clip's C2PA credential is checked before the first upload. A clip
@@ -370,7 +374,7 @@ class VideoDmOutbox {
   /// Does nothing when [clips] is empty or after [dispose].
   void sendClips({
     required String conversationId,
-    required String recipientPubkey,
+    required List<String> recipientPubkeys,
     required List<DivineVideoClip> clips,
     int? createdAt,
   }) {
@@ -382,7 +386,7 @@ class VideoDmOutbox {
         OutgoingVideoDm(
           id: _newId(),
           conversationId: conversationId,
-          recipientPubkey: recipientPubkey,
+          recipientPubkeys: recipientPubkeys,
           localPath: clip.video?.file?.path ?? '',
           clip: clip,
           batchId: batchId,
@@ -931,43 +935,77 @@ class VideoDmOutbox {
             ),
           );
       if (kept == null && !_disposed) {
-        _uploads[id] = (upload: uploaded, rumorCreatedAt: null, rumor: null);
+        _uploads[id] = (
+          upload: uploaded,
+          rumorCreatedAt: null,
+          rumor: null,
+          delivered: const {},
+        );
       }
+      void keepRumor(Event rumor) {
+        final current = _uploads[id];
+        if (current == null) return;
+        _uploads[id] = (
+          upload: current.upload,
+          rumorCreatedAt: rumor.createdAt,
+          rumor: rumor,
+          delivered: current.delivered,
+        );
+        // Known before the row is stored, so the row takes this entry's
+        // place the moment it shows.
+        _update(id, (e) => e.copyWith(rumorEventId: () => rumor.id));
+        _keepSentFrameOf(id);
+      }
+
+      final tags = [
+        ...extraTags,
+        if (entry.isDraft) ?DmDraftTag.build(entry.draftTitle),
+      ];
+      final createdAt = kept?.rumorCreatedAt ?? entry.createdAt;
+      final recipients = entry.recipientPubkeys;
       final result = await currentAttempt.waitFor(
-        service.publishVideo(
-          recipientPubkey: entry.recipientPubkey,
-          uploaded: uploaded,
-          extraTags: [
-            ...extraTags,
-            if (entry.isDraft) ?DmDraftTag.build(entry.draftTitle),
-          ],
-          createdAt: kept?.rumorCreatedAt ?? entry.createdAt,
-          rumor: kept?.rumor,
-          onRumorCreated: (rumor) {
-            final current = _uploads[id];
-            if (current == null) return;
-            _uploads[id] = (
-              upload: current.upload,
-              rumorCreatedAt: rumor.createdAt,
-              rumor: rumor,
-            );
-            // Known before the row is stored, so the row takes this entry's
-            // place the moment it shows.
-            _update(id, (e) => e.copyWith(rumorEventId: () => rumor.id));
-            _keepSentFrameOf(id);
-          },
-          onRumorCreatedAt: (createdAt) {
-            final current = _uploads[id];
-            if (current == null) return;
-            _uploads[id] = (
-              upload: current.upload,
-              rumorCreatedAt: createdAt,
-              rumor: current.rumor,
-            );
-          },
-          cancellation: currentAttempt,
-          onPhase: onPhase,
-        ),
+        recipients.length > 1
+            ? service.publishGroupVideo(
+                recipientPubkeys: recipients,
+                uploaded: uploaded,
+                extraTags: tags,
+                createdAt: createdAt,
+                rumor: kept?.rumor,
+                onRumorCreated: keepRumor,
+                deliveredPubkeys: kept?.delivered ?? const {},
+                onDelivered: (pubkey) {
+                  final current = _uploads[id];
+                  if (current == null) return;
+                  _uploads[id] = (
+                    upload: current.upload,
+                    rumorCreatedAt: current.rumorCreatedAt,
+                    rumor: current.rumor,
+                    delivered: {...current.delivered, pubkey},
+                  );
+                },
+                cancellation: currentAttempt,
+                onPhase: onPhase,
+              )
+            : service.publishVideo(
+                recipientPubkey: recipients.single,
+                uploaded: uploaded,
+                extraTags: tags,
+                createdAt: createdAt,
+                rumor: kept?.rumor,
+                onRumorCreated: keepRumor,
+                onRumorCreatedAt: (createdAt) {
+                  final current = _uploads[id];
+                  if (current == null) return;
+                  _uploads[id] = (
+                    upload: current.upload,
+                    rumorCreatedAt: createdAt,
+                    rumor: current.rumor,
+                    delivered: current.delivered,
+                  );
+                },
+                cancellation: currentAttempt,
+                onPhase: onPhase,
+              ),
       );
       if (result case NIP17SendSuccess(:final rumorEventId)) {
         _uploads.remove(id);
@@ -1142,7 +1180,7 @@ class VideoDmOutbox {
     _outcomes.add(
       VideoDmSendOutcome(
         conversationId: entry.conversationId,
-        recipientPubkey: entry.recipientPubkey,
+        recipientPubkeys: entry.recipientPubkeys,
         status: status,
         sentCount: sentCount,
         total: total,

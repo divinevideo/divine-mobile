@@ -30,8 +30,7 @@ class ConversationMessageSent extends ConversationEvent {
   /// `emoji` tag of a sticker.
   final List<List<String>> additionalTags;
 
-  /// When a one-to-one message is dated, in Unix seconds; now when null. A
-  /// group message is always dated now.
+  /// When the message is dated, in Unix seconds; now when null.
   final int? createdAt;
 
   @override
@@ -123,17 +122,18 @@ class ConversationOutgoingSendCancelled extends ConversationEvent {
   List<Object?> get props => [rumorId];
 }
 
-/// Send [file] to [recipientPubkey] as a video DM in this conversation,
+/// Send [file] to [recipientPubkeys] as a video DM in this conversation,
 /// through the account's video outbox.
 class ConversationVideoSendRequested extends ConversationEvent {
   const ConversationVideoSendRequested({
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required this.file,
     this.createdAt,
   });
 
-  /// Hex public key of the recipient.
-  final String recipientPubkey;
+  /// Hex public keys of the peer of a one-to-one chat, or of every other
+  /// member of a group.
+  final List<String> recipientPubkeys;
 
   /// The picked video file.
   final File file;
@@ -143,20 +143,21 @@ class ConversationVideoSendRequested extends ConversationEvent {
   final int? createdAt;
 
   @override
-  List<Object?> get props => [recipientPubkey, file, createdAt];
+  List<Object?> get props => [recipientPubkeys, file, createdAt];
 }
 
-/// Send library [clips] to [recipientPubkey] in this conversation, through
+/// Send library [clips] to [recipientPubkeys] in this conversation, through
 /// the account's video outbox.
 class ConversationClipsSendRequested extends ConversationEvent {
   const ConversationClipsSendRequested({
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required this.clips,
     this.createdAt,
   });
 
-  /// Hex public key of the recipient.
-  final String recipientPubkey;
+  /// Hex public keys of the peer of a one-to-one chat, or of every other
+  /// member of a group.
+  final List<String> recipientPubkeys;
 
   /// The picked library clips, in send order.
   final List<DivineVideoClip> clips;
@@ -166,7 +167,7 @@ class ConversationClipsSendRequested extends ConversationEvent {
   final int? createdAt;
 
   @override
-  List<Object?> get props => [recipientPubkey, clips, createdAt];
+  List<Object?> get props => [recipientPubkeys, clips, createdAt];
 }
 
 /// Retry the failed outgoing video DM [id].

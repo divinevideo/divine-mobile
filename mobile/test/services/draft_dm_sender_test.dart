@@ -82,7 +82,7 @@ void main() {
     outbox = _MockOutbox();
     draftSender = DraftDmSender(
       senderPubkey: sender,
-      recipientPubkey: recipient,
+      recipientPubkeys: [recipient],
       loadDraft: (id) async => id == _draftId ? draft : null,
       signDraft: (draftToSign) {
         expect(draftToSign, same(draft));
@@ -114,7 +114,7 @@ void main() {
         verify(
           () => outbox.sendDraft(
             conversationId: conversationId,
-            recipientPubkey: recipient,
+            recipientPubkeys: [recipient],
             file: output,
             title: 'Feedback draft',
             blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
@@ -133,7 +133,7 @@ void main() {
         verify(
           () => outbox.sendDraft(
             conversationId: conversationId,
-            recipientPubkey: recipient,
+            recipientPubkeys: [recipient],
             file: output,
             title: 'Feedback draft',
             blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
@@ -151,7 +151,7 @@ void main() {
         verify(
           () => outbox.sendDraft(
             conversationId: conversationId,
-            recipientPubkey: recipient,
+            recipientPubkeys: [recipient],
             file: output,
             title: 'Feedback draft',
           ),
@@ -251,6 +251,76 @@ void main() {
           verifyZeroInteractions(outbox);
         },
       );
+    });
+
+    group('to a group', () {
+      final secondMember = testPubkeyFromSeed(3);
+      late Map<String, DmSendPolicyDecision> policies;
+      late Set<String> blockedMembers;
+
+      DraftDmSender groupSender() => DraftDmSender(
+        senderPubkey: sender,
+        recipientPubkeys: [recipient, secondMember],
+        loadDraft: (id) async => id == _draftId ? draft : null,
+        signDraft: (_) async {},
+        exportDraft: (_) => output.writeAsString('export'),
+        readCoverBlurhash: (_) async => coverBlurhash,
+        ownsSession: () => ownsSession,
+        sendPolicy: (pubkey) async =>
+            policies[pubkey] ?? DmSendPolicyDecision.allowed,
+        isBlocked: blockedMembers.contains,
+        outbox: outbox,
+      );
+
+      setUp(() {
+        policies = {};
+        blockedMembers = {};
+      });
+
+      test('queues the draft for every member in the group thread', () async {
+        final outcome = await groupSender().send(_draftId);
+
+        expect(outcome, DraftDmSendOutcome.queued);
+        verify(
+          () => outbox.sendDraft(
+            conversationId: DmRepository.computeConversationId([
+              sender,
+              recipient,
+              secondMember,
+            ]),
+            recipientPubkeys: [recipient, secondMember],
+            file: output,
+            title: 'Feedback draft',
+            blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+          ),
+        ).called(1);
+      });
+
+      test('refuses the group when one member may not be messaged', () async {
+        policies[secondMember] = DmSendPolicyDecision.temporarilyBlocked;
+
+        final outcome = await groupSender().send(_draftId);
+
+        expect(outcome, DraftDmSendOutcome.blocked);
+        verifyZeroInteractions(outbox);
+      });
+
+      test('still sends when the user blocked only some members', () async {
+        blockedMembers.add(secondMember);
+
+        final outcome = await groupSender().send(_draftId);
+
+        expect(outcome, DraftDmSendOutcome.queued);
+      });
+
+      test('refuses when the user blocked every member', () async {
+        blockedMembers.addAll([recipient, secondMember]);
+
+        final outcome = await groupSender().send(_draftId);
+
+        expect(outcome, DraftDmSendOutcome.recipientBlockedByUs);
+        verifyZeroInteractions(outbox);
+      });
     });
   });
 }
