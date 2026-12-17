@@ -1138,8 +1138,12 @@ void main() {
           when(
             () => mockFunnelcake.getBulkVideoStats(any()),
           ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
-          when(() => mockNostr.queryEvents(any())).thenAnswer(
-            (_) async => [_event(relayId, pubkey: author, createdAt: 1100)],
+          when(() => mockNostr.readEvents(any(), useCache: false)).thenAnswer(
+            (_) async => QueryResult(
+              events: [_event(relayId, pubkey: author, createdAt: 1100)],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
           );
           final repo = VideosRepository(
             nostrClient: mockNostr,
