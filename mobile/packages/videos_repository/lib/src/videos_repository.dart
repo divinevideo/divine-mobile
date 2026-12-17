@@ -1719,7 +1719,12 @@ class VideosRepository {
             if (newerDecision.video == null) {
               staleRefusedApiIds.add(lowerId);
             } else {
-              reconciledCandidates.add(newerDecision.video!);
+              final newerVideo = newerDecision.video!;
+              reconciledCandidates.add(
+                !newerVideo.hasAddressableDTag && video.hasAddressableDTag
+                    ? _applyModerationMetadataFrom(video, newerVideo)
+                    : newerVideo,
+              );
             }
           } else {
             reconciledCandidates.add(video);
@@ -2646,10 +2651,11 @@ class VideosRepository {
         if (existingIdx == -1) {
           visible.add(video);
         } else {
-          visible[existingIdx] = _applyModerationMetadataFrom(
-            visible[existingIdx],
-            video,
-          );
+          final existing = visible[existingIdx];
+          visible[existingIdx] =
+              !existing.hasAddressableDTag && video.hasAddressableDTag
+              ? _applyModerationMetadataFrom(video, existing)
+              : _applyModerationMetadataFrom(existing, video);
         }
       }
 
@@ -2988,6 +2994,16 @@ class VideosRepository {
         apiWindow.headVideos.isNotEmpty &&
         _apiWindowIdFromCursor(cached.paginationCursor) == apiWindowId) {
       final rebuilt = <VideoEvent>[];
+      final seenRebuiltKeys = <String>{};
+      void addRebuilt(VideoEvent video) {
+        final lowerId = video.id.toLowerCase();
+        final key = video.feedDedupKey;
+        if (seenRebuiltKeys.add(lowerId) &&
+            (key == lowerId || seenRebuiltKeys.add(key))) {
+          rebuilt.add(video);
+        }
+      }
+
       for (final headVideo in apiWindow.headVideos) {
         final headId = headVideo.id.toLowerCase();
         final coord = headVideo.feedDedupKey;
@@ -2996,7 +3012,7 @@ class VideosRepository {
         if (rev != null && rev.id != headId) {
           final replacement = apiWindow.decisionsById[rev.id]?.video;
           if (replacement != null) {
-            rebuilt.add(replacement);
+            addRebuilt(replacement);
           }
           continue;
         }
@@ -3006,7 +3022,7 @@ class VideosRepository {
             (coordDecision == null ||
                 coordDecision.video != null ||
                 coordDecision.seq <= decision!.seq)) {
-          rebuilt.add(decision!.video!);
+          addRebuilt(decision!.video!);
         }
       }
       final filtered = _filterCurrentLatestVideos(
