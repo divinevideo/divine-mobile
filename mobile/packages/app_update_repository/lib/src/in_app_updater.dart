@@ -10,7 +10,7 @@ enum InAppUpdateOutcome {
   /// not be asked.
   unavailable,
 
-  /// The store started the update but could not finish it.
+  /// The store's update screen could not open, or the update it ran failed.
   failed,
 }
 
@@ -35,6 +35,10 @@ abstract interface class InAppUpdater {
 
   /// Opens the store's full-screen update, which installs the update and
   /// restarts the app.
+  ///
+  /// Reports every failure as an [InAppUpdateOutcome] rather than throwing:
+  /// the caller opens the store link on [InAppUpdateOutcome.unavailable] and
+  /// [InAppUpdateOutcome.failed].
   Future<InAppUpdateOutcome> startImmediateUpdate();
 }
 

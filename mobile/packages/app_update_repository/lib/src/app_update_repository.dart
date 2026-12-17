@@ -81,7 +81,8 @@ class AppUpdateRepository {
   /// Checks for updates, respecting the 24h cache TTL.
   ///
   /// Returns `null` when the check is skipped and no update is known:
-  /// first install, or inside the 24h TTL window with nothing cached.
+  /// first install, or inside the 24h TTL window with nothing cached or with
+  /// a cached update the store no longer offers.
   ///
   /// Inside the TTL window, and when the network fetch fails, a previously
   /// found update comes back with [UpdateUrgency.none] so Settings keeps

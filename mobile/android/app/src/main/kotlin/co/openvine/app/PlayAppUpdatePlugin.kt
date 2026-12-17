@@ -23,8 +23,9 @@ import io.flutter.plugin.common.MethodChannel
  * The Android side of `PlayInAppUpdateService`.
  *
  * Play answers only for an install it made, so Dart calls this for Play
- * installs alone. On a device without the Play Store every call fails, and
- * Dart falls back to the store link.
+ * installs alone. On a device without the Play Store the check fails and Dart
+ * lets the GitHub release decide; the update reports "unavailable" and Dart
+ * opens the store link.
  */
 class PlayAppUpdatePlugin(
     private val createAppUpdateManager: (Context) -> AppUpdateManager =

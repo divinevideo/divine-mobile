@@ -242,8 +242,8 @@ class AppCompositionRoot extends ConsumerWidget {
           sharedPreferences: ref.read(sharedPreferencesProvider),
           currentVersion: packageInfo.version,
           // Real install source resolved at startup (Play / App Store
-          // / TestFlight / Zapstore / sideload) — drives the correct
-          // download URL for update nudges. Was hardcoded `sideload`.
+          // / TestFlight / Zapstore / sideload) — decides whether Update
+          // runs Play's in-app update or opens a store link.
           installSource: ref.read(installSourceProvider),
           inAppUpdater: const PlayInAppUpdateService(),
           openStoreLink: (uri) =>
