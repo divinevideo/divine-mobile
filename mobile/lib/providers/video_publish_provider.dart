@@ -961,38 +961,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     required Map<String, dynamic> editorStateHistory,
     required CompleteParameters? parameters,
     required String taskId,
-  }) async {
-    final stillStickers = <String>{};
-    while (true) {
-      try {
-        return await VideoEditorRenderService.renderVideoToClip(
-          clips: clips,
-          parameters: await withStillStickerParameters(
-            parameters,
-            stillStickers,
-          ),
-          editorStateHistory: editorStateHistory,
-          taskId: taskId,
-        );
-      } on StickersUnavailableException catch (error) {
-        final targetContext = NavigatorKeys.root.currentContext;
-        if (targetContext == null || !targetContext.mounted) rethrow;
-        switch (await showAnimatedStickersMissingSheet(
-          targetContext,
-          error.stickers,
-        )) {
-          case AnimatedStickersMissingChoice.retry:
-            continue;
-          case AnimatedStickersMissingChoice.useStill:
-            stillStickers.addAll([
-              for (final sticker in error.stickers) ?sticker.assetPath,
-            ]);
-          case null:
-            rethrow;
-        }
-      }
-    }
-  }
+  }) => renderWithStickerFallback(
+    parameters: parameters,
+    render: (parameters) => VideoEditorRenderService.renderVideoToClip(
+      clips: clips,
+      parameters: parameters,
+      editorStateHistory: editorStateHistory,
+      taskId: taskId,
+    ),
+    choose: (missing) async {
+      final context = NavigatorKeys.root.currentContext;
+      if (context == null || !context.mounted) return null;
+      return showAnimatedStickersMissingSheet(context, missing);
+    },
+  );
 
   /// Surfaces a publish failure the user would otherwise not see — the catch
   /// path clears the `.preparing` overlay but has no on-screen consumer of the

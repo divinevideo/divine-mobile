@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_clip_library_save_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
@@ -40,6 +41,8 @@ import 'package:pro_image_editor/pro_image_editor.dart'
         WidgetLayer,
         WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
+
+import '../../helpers/animated_sticker_fixture.dart';
 
 DivineVideoClip _createClip({
   String id = 'a',
@@ -942,6 +945,63 @@ void main() {
         ]);
         expect(result.clip.hasBakedFlashingEffects, isTrue);
       });
+
+      test(
+        'uses the still fallback only for the derived library clip',
+        () async {
+          final parameters = CompleteParameters.fromMap(const {}).copyWith(
+            capturedLayers: [
+              ExportedLayer(
+                layer: WidgetLayer(
+                  widget: const SizedBox(),
+                  meta: animatedTestSticker.toJson(),
+                ),
+                bytes: stillTestStickerBytes,
+                logicalSize: const Size(2, 1),
+              ),
+            ],
+          );
+          var renders = 0;
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                if (renders++ == 0) {
+                  throw const StickersUnavailableException([
+                    animatedTestSticker,
+                  ]);
+                }
+                renderedParameters = parameters;
+                return (_createClip(id: 'clip-rendered'), null);
+              };
+
+          await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+            draft: draft(clips: [_createClip()]),
+            renderParameters: _FixedDraftRenderParametersService(
+              rasterizer: rasterizer,
+              parameters: parameters,
+            ),
+            renderId: 'convert-with-sticker',
+            chooseMissingStickers: (missing) async {
+              expect(missing, [animatedTestSticker]);
+              return AnimatedStickersMissingChoice.useStill;
+            },
+          );
+
+          expect(renders, 2);
+          expect(
+            renderedParameters!.capturedLayers.single,
+            isA<StillStickerExportedLayer>(),
+          );
+          expect(
+            parameters.capturedLayers.single,
+            isNot(isA<StillStickerExportedLayer>()),
+          );
+        },
+      );
 
       for (final marked in [true, false]) {
         test('draft conversion retains detached video mark $marked', () async {

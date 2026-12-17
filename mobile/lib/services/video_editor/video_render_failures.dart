@@ -57,6 +57,15 @@ class StickersUnavailableException extends VideoRenderFailedException {
   final List<StickerData> stickers;
 }
 
+/// What to do when the animation for a sticker is unavailable.
+enum AnimatedStickersMissingChoice {
+  /// Try downloading the animation again.
+  retry,
+
+  /// Render this export with the still image.
+  useStill,
+}
+
 const _diskFullLabel = 'disk_full';
 
 /// Whether the failed render read an HDR clip.

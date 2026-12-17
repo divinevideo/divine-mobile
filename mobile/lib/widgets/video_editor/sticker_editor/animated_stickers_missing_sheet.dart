@@ -5,15 +5,10 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show StickerData;
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
 
-/// What to do about animated stickers that did not download.
-enum AnimatedStickersMissingChoice {
-  /// Generate the video again, downloading them again.
-  retry,
-
-  /// Generate the video with their still version.
-  useStill,
-}
+export 'package:openvine/services/video_editor/video_render_failures.dart'
+    show AnimatedStickersMissingChoice;
 
 /// The names of [stickers] in the creator's language, as one list.
 String stickerNames(BuildContext context, Iterable<StickerData> stickers) {

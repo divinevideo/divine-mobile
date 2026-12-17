@@ -206,6 +206,37 @@ Future<CompleteParameters?> withStillStickerParameters(
   );
 }
 
+/// Retries a render or substitutes still images based on [choose]. Dismissing
+/// the choice preserves the original render failure.
+Future<T> renderWithStickerFallback<T>({
+  required CompleteParameters? parameters,
+  required Future<T> Function(CompleteParameters? parameters) render,
+  required Future<AnimatedStickersMissingChoice?> Function(
+    List<StickerData> missing,
+  )
+  choose,
+}) async {
+  final stillStickers = <String>{};
+  while (true) {
+    try {
+      return await render(
+        await withStillStickerParameters(parameters, stillStickers),
+      );
+    } on StickersUnavailableException catch (error) {
+      switch (await choose(error.stickers)) {
+        case AnimatedStickersMissingChoice.retry:
+          continue;
+        case AnimatedStickersMissingChoice.useStill:
+          stillStickers.addAll([
+            for (final sticker in error.stickers) ?sticker.assetPath,
+          ]);
+        case null:
+          rethrow;
+      }
+    }
+  }
+}
+
 /// The animated sticker [item] still has to bring the frames of, or `null`
 /// for any other layer, and where the canvas shows the sticker's still image
 /// too because this build cannot load the moving one.
