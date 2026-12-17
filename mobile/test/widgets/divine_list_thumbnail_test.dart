@@ -509,8 +509,8 @@ void main() {
           ),
           findsNothing,
           reason:
-              'nothing the failed picture leaves behind may cover the '
-              'colour clouds',
+              'no coloured or decorated box left by the failed picture may '
+              'cover the colour clouds',
         );
       });
 
@@ -989,9 +989,8 @@ void main() {
           buildSubject(
             userList: createUserList(pubkeys: [ghost]),
             profileOverrides: [
-              userProfileReactiveProvider(
-                ghost,
-              ).overrideWith((ref) => Stream<UserProfile?>.value(null)),
+              userProfileReactiveProvider(ghost)
+                  .overrideWith((ref) => Stream<UserProfile?>.value(null)),
             ],
           ),
         );
