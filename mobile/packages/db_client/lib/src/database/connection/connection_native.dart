@@ -190,7 +190,7 @@ QueryExecutor openEncryptedConnection({
 /// It is intentionally **not** used as the startup guard for the large
 /// production database — that would add an unbounded whole-DB scan to every
 /// launch. The app-layer startup recovery instead uses the reactive
-/// `encryptedDatabaseOpensCleanly`, which forces Drift's `beforeOpen` cleanup
+/// `openDatabaseWithStartupProbe`, which forces Drift's `beforeOpen` cleanup
 /// (the operation that trips on the field corruption) rather than pre-scanning.
 Future<bool> encryptedDatabaseOpensWithKey({
   required String rawKeyHex,

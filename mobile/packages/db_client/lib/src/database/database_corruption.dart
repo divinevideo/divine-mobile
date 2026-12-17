@@ -96,7 +96,7 @@ QueryExecutor reportCorruptionFrom(
 /// Reports SQLITE_CORRUPT / SQLITE_NOTADB surfacing on any statement, then
 /// rethrows so callers still see the original failure.
 ///
-/// The startup gate (`encryptedDatabaseOpensCleanly`) is deliberately reactive:
+/// The startup gate (`openDatabaseWithStartupProbe`) is deliberately reactive:
 /// it forces Drift's `beforeOpen` cleanup rather than pre-scanning the whole
 /// database with `PRAGMA quick_check` on every launch. That cleanup only reads
 /// the rows it deletes, so corruption confined to pages a *later* query is the
