@@ -6020,6 +6020,15 @@ class AppLocalizationsFil extends AppLocalizations {
       'Wala pang list. Gumawa ng isa para sa mga loop na gusto mong pagsama-samahin.';
 
   @override
+  String get seriesCoverLabel => 'Cover';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pumili ng cover';
+
+  @override
+  String get seriesEditTitle => 'I-edit ang series';
+
+  @override
   String get listEditTitle => 'I-edit ang list';
 
   @override

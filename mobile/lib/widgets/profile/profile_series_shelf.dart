@@ -329,7 +329,7 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
   @override
   void didUpdateWidget(SeriesShelfEntryCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The first episode arrives after the card, once the episodes are read.
+    // The cover's episode arrives after the card, once the episodes are read.
     // Asking again on every change also renews a warning the service has
     // dropped after its five minutes, or retries one it could not read.
     _prefetchCommunityLabels();
@@ -339,14 +339,14 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
   /// a warned cover is withheld. Costs nothing while the service still holds
   /// a fresh answer.
   void _prefetchCommunityLabels() {
-    final firstEpisode = entry.firstEpisode;
-    if (firstEpisode == null) return;
+    final coverEpisode = entry.coverEpisode;
+    if (coverEpisode == null) return;
     final enabled = ref.read(
       isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
     );
     if (!enabled) return;
     runDetached(
-      ref.read(communityContentLabelServiceProvider).prefetch(firstEpisode),
+      ref.read(communityContentLabelServiceProvider).prefetch(coverEpisode),
       'prefetch community content warnings for series cover',
       logName: 'SeriesShelf',
       category: LogCategory.ui,
@@ -375,7 +375,7 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
     final format = NumberFormat.decimalPattern(l10n.localeName);
     final total = entry.episodeCount;
     final furthest = entry.furthestWatchedEpisode;
-    final firstEpisode = entry.firstEpisode;
+    final coverEpisode = entry.coverEpisode;
     final communityWarningsEnabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
     );
@@ -383,23 +383,23 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
         ? ref.watch(communityContentLabelServiceProvider)
         : null;
     final communityWarned =
-        firstEpisode != null &&
+        coverEpisode != null &&
         communityLabels != null &&
-        communityLabels.warnLabelsFor(firstEpisode).isNotEmpty;
+        communityLabels.warnLabelsFor(coverEpisode).isNotEmpty;
     ref.watch(contentFilterVersionProvider);
     final filterRestricted =
-        firstEpisode != null &&
+        coverEpisode != null &&
         ref
                 .watch(contentFilterServiceProvider)
-                .getPreferenceForLabels(firstEpisode.contentWarningLabels) !=
+                .getPreferenceForLabels(coverEpisode.contentWarningLabels) !=
             ContentFilterPreference.show;
-    // A creator's image may show the first episode. Keep it covered until
+    // A creator's image may show the episode. Keep it covered until
     // that episode is available to the viewer.
     final withholdCover =
-        firstEpisode == null ||
+        coverEpisode == null ||
         communityWarned ||
         filterRestricted ||
-        ref.watch(curatedListThumbnailFilterProvider)(firstEpisode);
+        ref.watch(curatedListThumbnailFilterProvider)(coverEpisode);
     return SeriesShelfCard(
       title: entry.list.name,
       meta: furthest == null
@@ -409,8 +409,9 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
               format.format(total),
             ),
       episodeCountLabel: format.format(total),
-      imageUrl: entry.list.imageUrl,
-      firstEpisode: firstEpisode,
+      // A chosen episode covers the series with its own current thumbnail.
+      imageUrl: entry.list.hasChosenCover ? null : entry.list.imageUrl,
+      coverEpisode: coverEpisode,
       withholdCover: withholdCover,
       progress: entry.progress,
       onTap: () => runDetached(

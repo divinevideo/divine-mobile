@@ -5903,6 +5903,15 @@ class AppLocalizationsId extends AppLocalizations {
       'Belum ada daftar. Bikin satu untuk loop yang mau kamu simpan bareng.';
 
   @override
+  String get seriesCoverLabel => 'Sampul';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pilih sampul';
+
+  @override
+  String get seriesEditTitle => 'Edit seri';
+
+  @override
   String get listEditTitle => 'Edit daftar';
 
   @override

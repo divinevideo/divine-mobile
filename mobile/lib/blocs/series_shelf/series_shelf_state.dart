@@ -21,7 +21,7 @@ class SeriesShelfSeries extends Equatable {
   const SeriesShelfSeries({
     required this.list,
     this.furthestWatchedEpisode,
-    this.firstEpisode,
+    this.coverEpisode,
   });
 
   /// The series.
@@ -32,9 +32,9 @@ class SeriesShelfSeries extends Equatable {
   /// have not been read yet.
   final int? furthestWatchedEpisode;
 
-  /// The first episode, once the episodes are read; it covers a series
-  /// without an image of its own.
-  final VideoEvent? firstEpisode;
+  /// The episode that covers the series, once the episodes are read: the one
+  /// its creator chose, else the first one.
+  final VideoEvent? coverEpisode;
 
   /// How many episodes the series has, in its own order.
   int get episodeCount => list.seriesEpisodes.length;
@@ -51,7 +51,7 @@ class SeriesShelfSeries extends Equatable {
   List<Object?> get props => [
     list,
     furthestWatchedEpisode,
-    firstEpisode,
+    coverEpisode,
   ];
 }
 

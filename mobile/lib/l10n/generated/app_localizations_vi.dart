@@ -5935,6 +5935,15 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa có danh sách nào. Tạo một cái cho những loop bạn muốn để chung.';
 
   @override
+  String get seriesCoverLabel => 'Ảnh bìa';
+
+  @override
+  String get seriesCoverPickerTitle => 'Chọn ảnh bìa';
+
+  @override
+  String get seriesEditTitle => 'Sửa loạt video';
+
+  @override
   String get listEditTitle => 'Sửa danh sách';
 
   @override

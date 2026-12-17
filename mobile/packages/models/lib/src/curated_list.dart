@@ -246,7 +246,8 @@ class CuratedList extends Equatable {
   /// Public keys allowed to collaborate on this list.
   final List<String> allowedCollaborators;
 
-  /// Featured video event ID used as thumbnail.
+  /// The video whose thumbnail stands for the list: its event ID, or the
+  /// address of one of a series' episodes (see [coverEpisode]).
   final String? thumbnailEventId;
 
   /// Resolved thumbnail URLs for the first videos in the list.
@@ -287,16 +288,34 @@ class CuratedList extends Equatable {
   /// Anything else on the list, such as another creator's video or a video
   /// referenced by event id, is not an episode. Empty for a list whose author
   /// is not known yet.
-  List<String> get seriesEpisodes {
+  List<String> get seriesEpisodes => videoEventIds.where(_isEpisode).toList();
+
+  bool _isEpisode(String reference) {
     final owner = pubkey;
-    if (owner == null || owner.isEmpty) return const [];
+    if (owner == null || owner.isEmpty) return false;
     final prefix =
         '${NIP71VideoKinds.addressableShortVideo}:${owner.toLowerCase()}:';
-    return [
-      for (final reference in videoEventIds)
-        if (reference.length > prefix.length && reference.startsWith(prefix))
-          reference,
-    ];
+    return reference.length > prefix.length && reference.startsWith(prefix);
+  }
+
+  /// Whether the creator of a series chose which episode covers it.
+  ///
+  /// [imageUrl] then holds that episode's thumbnail for clients that read no
+  /// more than an image. Here [coverEpisode] says what to show, so the cover
+  /// follows the episode and the viewer's content settings.
+  bool get hasChosenCover {
+    final chosen = thumbnailEventId;
+    return isSeries && chosen != null && _isEpisode(chosen);
+  }
+
+  /// The address of the episode that covers a series: the one its creator
+  /// chose while the series still holds it, else the first one. Null without
+  /// episodes.
+  String? get coverEpisode {
+    final episodes = seriesEpisodes;
+    return hasChosenCover && episodes.contains(thumbnailEventId)
+        ? thumbnailEventId
+        : episodes.firstOrNull;
   }
 
   /// The place of the video at [address] among [seriesEpisodes], counting

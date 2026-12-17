@@ -5995,6 +5995,15 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا توجد قوائم بعد. أنشئ واحدة للمقاطع التي تريد جمعها معًا.';
 
   @override
+  String get seriesCoverLabel => 'الغلاف';
+
+  @override
+  String get seriesCoverPickerTitle => 'اختيار غلاف';
+
+  @override
+  String get seriesEditTitle => 'تعديل السلسلة';
+
+  @override
   String get listEditTitle => 'تعديل القائمة';
 
   @override

@@ -6040,6 +6040,15 @@ class AppLocalizationsBg extends AppLocalizations {
       'Още няма списъци. Направи един за луповете, които искаш да държиш заедно.';
 
   @override
+  String get seriesCoverLabel => 'Корица';
+
+  @override
+  String get seriesCoverPickerTitle => 'Избери корица';
+
+  @override
+  String get seriesEditTitle => 'Редактирай поредицата';
+
+  @override
   String get listEditTitle => 'Редактирай списъка';
 
   @override

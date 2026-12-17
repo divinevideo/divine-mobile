@@ -5838,6 +5838,15 @@ class AppLocalizationsAm extends AppLocalizations {
       'እስካሁን ዝርዝር የለም። አብረው እንዲቆዩ የሚፈልጓቸውን ሉፖች የሚያሰባስብ ዝርዝር ይፍጠሩ።';
 
   @override
+  String get seriesCoverLabel => 'ሽፋን';
+
+  @override
+  String get seriesCoverPickerTitle => 'ሽፋን ይምረጡ';
+
+  @override
+  String get seriesEditTitle => 'ተከታታይ አርትዕ';
+
+  @override
   String get listEditTitle => 'ዝርዝር አርትዕ';
 
   @override

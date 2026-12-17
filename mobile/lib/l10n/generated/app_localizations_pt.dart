@@ -6041,6 +6041,15 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhuma lista ainda. Crie uma para os loops que você quer manter juntos.';
 
   @override
+  String get seriesCoverLabel => 'Capa';
+
+  @override
+  String get seriesCoverPickerTitle => 'Escolher uma capa';
+
+  @override
+  String get seriesEditTitle => 'Editar série';
+
+  @override
   String get listEditTitle => 'Editar lista';
 
   @override

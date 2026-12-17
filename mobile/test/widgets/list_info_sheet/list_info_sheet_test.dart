@@ -534,6 +534,20 @@ void main() {
         expect(saveButton(editing: false), findsOneWidget);
       });
 
+      testWidgets('the edit form of a series as a series', (tester) async {
+        await openSheet(
+          tester,
+          existingList: list().copyWith(
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        );
+
+        expect(find.text(l10n.seriesEditTitle), findsOneWidget);
+        expect(find.text(l10n.listEditTitle), findsNothing);
+      });
+
       testWidgets("the edit form on a private list's own values", (
         tester,
       ) async {

@@ -109,11 +109,11 @@ void main() {
               SeriesShelfSeries(
                 list: story,
                 furthestWatchedEpisode: 3,
-                firstEpisode: storyEpisodes.first,
+                coverEpisode: storyEpisodes.first,
               ),
               SeriesShelfSeries(
                 list: diary,
-                firstEpisode: diaryEpisodes.first,
+                coverEpisode: diaryEpisodes.first,
               ),
             ],
           ),
@@ -267,11 +267,35 @@ void main() {
             equals(['diary']),
           );
           expect(
-            cubit.state.series.single.firstEpisode?.id,
+            cubit.state.series.single.coverEpisode?.id,
             equals('d-1-event'),
           );
         },
       );
+    });
+
+    group('the cover', () {
+      final chosen = story.copyWith(thumbnailEventId: '34236:$_creator:s-3');
+
+      Future<String?> coverOf(CuratedList series, List<VideoEvent> read) async {
+        answerSeries([series]);
+        answerEpisodes(read);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        return cubit.state.series.single.coverEpisode?.id;
+      }
+
+      test('is the episode the creator chose', () async {
+        expect(await coverOf(chosen, storyEpisodes), equals('s-3-event'));
+      });
+
+      test('is the first episode when the chosen one cannot be read', () async {
+        expect(
+          await coverOf(chosen, [storyEpisodes[0], storyEpisodes[1]]),
+          equals('s-1-event'),
+        );
+      });
     });
 
     group('refreshProgress', () {

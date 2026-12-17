@@ -20,7 +20,7 @@ class SeriesShelfCard extends StatelessWidget {
     required this.meta,
     required this.episodeCountLabel,
     this.imageUrl,
-    this.firstEpisode,
+    this.coverEpisode,
     this.withholdCover = false,
     this.progress,
     this.onTap,
@@ -47,12 +47,12 @@ class SeriesShelfCard extends StatelessWidget {
   /// The series' own cover image.
   final String? imageUrl;
 
-  /// The series' first episode, whose thumbnail covers a series without
+  /// The episode whose thumbnail covers a series without
   /// [imageUrl]; with neither, the cover is a plain placeholder.
-  final VideoEvent? firstEpisode;
+  final VideoEvent? coverEpisode;
 
   /// Whether the viewer's policy withholds both [imageUrl] and the fallback
-  /// thumbnail. A caller can also withhold both while [firstEpisode] is
+  /// thumbnail. A caller can also withhold both while [coverEpisode] is
   /// unavailable, since a creator's cover can show what the warning hides.
   final bool withholdCover;
 
@@ -89,7 +89,7 @@ class SeriesShelfCard extends StatelessWidget {
                   children: [
                     _Cover(
                       imageUrl: imageUrl,
-                      firstEpisode: firstEpisode,
+                      coverEpisode: coverEpisode,
                       withholdCover: withholdCover,
                     ),
                     PositionedDirectional(
@@ -130,25 +130,25 @@ class SeriesShelfCard extends StatelessWidget {
 class _Cover extends StatelessWidget {
   const _Cover({
     required this.imageUrl,
-    required this.firstEpisode,
+    required this.coverEpisode,
     required this.withholdCover,
   });
 
   final String? imageUrl;
-  final VideoEvent? firstEpisode;
+  final VideoEvent? coverEpisode;
   final bool withholdCover;
 
   @override
   Widget build(BuildContext context) {
-    final firstEpisode = this.firstEpisode;
+    final coverEpisode = this.coverEpisode;
     final plain = ColoredBox(color: context.vineColors.surfaceContainer);
     final isWarned =
-        withholdCover || (firstEpisode?.warnLabels.isNotEmpty ?? false);
+        withholdCover || (coverEpisode?.warnLabels.isNotEmpty ?? false);
     if (isWarned) return plain;
-    final placeholder = firstEpisode == null
+    final placeholder = coverEpisode == null
         ? plain
         // Its thumbnail, or its blurhash while there is none.
-        : VideoThumbnailWidget(video: firstEpisode);
+        : VideoThumbnailWidget(video: coverEpisode);
     final imageUrl = this.imageUrl;
     if (imageUrl == null || imageUrl.isEmpty) return placeholder;
     return LayoutBuilder(

@@ -5990,6 +5990,15 @@ class AppLocalizationsUr extends AppLocalizations {
       'ابھی کوئی فہرست نہیں۔ جو لوپ ساتھ رکھنے ہیں، ان کے لیے ایک بنائیں۔';
 
   @override
+  String get seriesCoverLabel => 'کور';
+
+  @override
+  String get seriesCoverPickerTitle => 'کور منتخب کریں';
+
+  @override
+  String get seriesEditTitle => 'سیریز میں ترمیم کریں';
+
+  @override
   String get listEditTitle => 'فہرست میں ترمیم کریں';
 
   @override

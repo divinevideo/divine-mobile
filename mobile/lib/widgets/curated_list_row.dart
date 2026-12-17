@@ -95,7 +95,8 @@ class CuratedListRow extends ConsumerWidget {
 }
 
 /// A list's cover: its own image, else its first video's thumbnail, else a
-/// list icon.
+/// list icon. The episode chosen to cover a series comes first among its
+/// thumbnails, where the viewer's content settings have had their say.
 class _ListCover extends StatelessWidget {
   const _ListCover({required this.list});
 
@@ -106,7 +107,8 @@ class _ListCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
-    final url = list.imageUrl ?? list.thumbnailUrls.firstOrNull;
+    final thumbnail = list.thumbnailUrls.firstOrNull;
+    final url = list.hasChosenCover ? thumbnail : list.imageUrl ?? thumbnail;
     final placeholder = ColoredBox(
       color: colors.surfaceContainer,
       child: Center(

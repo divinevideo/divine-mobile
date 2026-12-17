@@ -5923,6 +5923,15 @@ class AppLocalizationsTr extends AppLocalizations {
       'Henüz liste yok. Bir arada tutmak istediğin döngüler için bir tane oluştur.';
 
   @override
+  String get seriesCoverLabel => 'Kapak';
+
+  @override
+  String get seriesCoverPickerTitle => 'Kapak seç';
+
+  @override
+  String get seriesEditTitle => 'Seriyi düzenle';
+
+  @override
   String get listEditTitle => 'Listeyi düzenle';
 
   @override

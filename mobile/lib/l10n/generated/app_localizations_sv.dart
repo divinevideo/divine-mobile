@@ -5979,6 +5979,15 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inga listor än. Skapa en för looparna du vill hålla ihop.';
 
   @override
+  String get seriesCoverLabel => 'Omslag';
+
+  @override
+  String get seriesCoverPickerTitle => 'Välj ett omslag';
+
+  @override
+  String get seriesEditTitle => 'Redigera serien';
+
+  @override
   String get listEditTitle => 'Redigera lista';
 
   @override

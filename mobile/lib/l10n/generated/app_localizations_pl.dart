@@ -6150,6 +6150,15 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie masz jeszcze list. Stwórz jedną dla pętli, które chcesz trzymać razem.';
 
   @override
+  String get seriesCoverLabel => 'Okładka';
+
+  @override
+  String get seriesCoverPickerTitle => 'Wybierz okładkę';
+
+  @override
+  String get seriesEditTitle => 'Edytuj serię';
+
+  @override
   String get listEditTitle => 'Edytuj listę';
 
   @override

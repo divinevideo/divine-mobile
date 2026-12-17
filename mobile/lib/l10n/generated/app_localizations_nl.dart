@@ -6011,6 +6011,15 @@ class AppLocalizationsNl extends AppLocalizations {
       'Nog geen lijsten. Maak er een voor de loops die je bij elkaar wilt houden.';
 
   @override
+  String get seriesCoverLabel => 'Cover';
+
+  @override
+  String get seriesCoverPickerTitle => 'Kies een cover';
+
+  @override
+  String get seriesEditTitle => 'Serie bewerken';
+
+  @override
   String get listEditTitle => 'Lijst bewerken';
 
   @override

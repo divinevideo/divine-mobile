@@ -1,18 +1,16 @@
 // ABOUTME: The collaborators row of the list info sheet.
 // ABOUTME: Names who can add to the list and opens the picker to change them.
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart'
-    show InkWell, Material, MaterialType;
 import 'package:models/models.dart';
 import 'package:openvine/blocs/curated_list_info/curated_list_info_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_picker_row.dart';
 import 'package:openvine/widgets/user_picker_sheet.dart';
 import 'package:openvine/widgets/vanished_account_identity.dart';
 
@@ -68,7 +66,6 @@ class ListInfoCollaboratorsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final colors = context.vineColors;
     final pubkeys = context.select(
       (CuratedListInfoCubit cubit) => cubit.state.savedCollaboratorPubkeys,
     );
@@ -92,67 +89,15 @@ class ListInfoCollaboratorsRow extends ConsumerWidget {
     ].join(l10n.listMemberNamesSeparator);
     final value = pubkeys.isEmpty ? l10n.listCollaboratorsNone : names;
 
-    void open() => runDetached(
-      _pickCollaborators(context, ref),
-      'pick list collaborators',
-      logName: 'ListInfoCollaboratorsRow',
-      category: LogCategory.ui,
-    );
-
-    return Opacity(
-      opacity: isEnabled ? 1 : DivineSwitchTile.disabledOpacity,
-      child: Semantics(
-        button: true,
-        enabled: isEnabled,
-        label: l10n.metadataCollaboratorsLabel,
-        value: value,
-        // excludeSemantics drops the child subtree, the InkWell's tap action
-        // with it, so the action is declared again here.
-        onTap: isEnabled ? open : null,
-        excludeSemantics: true,
-        // An InkWell takes keyboard focus and activation, which a bare tap
-        // detector cannot. The sheet paints its surface with a ColoredBox,
-        // which would hide the ink; its own Material puts the ink back on top.
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: isEnabled ? open : null,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Text(
-                    l10n.metadataCollaboratorsLabel,
-                    style: VineTheme.labelSmallFont(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  Row(
-                    spacing: 16,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          value,
-                          style: VineTheme.titleMediumFont(
-                            color: colors.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      DivineIcon(
-                        icon: DivineIconName.caretRight,
-                        color: colors.accentPositive,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return ListInfoPickerRow(
+      label: l10n.metadataCollaboratorsLabel,
+      value: value,
+      isEnabled: isEnabled,
+      onTap: () => runDetached(
+        _pickCollaborators(context, ref),
+        'pick list collaborators',
+        logName: 'ListInfoCollaboratorsRow',
+        category: LogCategory.ui,
       ),
     );
   }

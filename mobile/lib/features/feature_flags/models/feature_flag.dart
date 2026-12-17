@@ -130,6 +130,12 @@ enum FeatureFlag {
         'series (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesCover(
+    'Series Cover',
+    'Choose which episode covers one of your series, in the sheet that edits '
+        'its name and description (#11408).',
+    audience: FeatureFlagAudience.internal,
+  ),
   dmPushNotify(
     'DM Alerts For Contacts',
     'After a Divine relay stores a message to someone who gave you a push '

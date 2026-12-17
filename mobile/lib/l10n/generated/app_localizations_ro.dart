@@ -6147,6 +6147,15 @@ class AppLocalizationsRo extends AppLocalizations {
       'Încă n-ai liste. Fă una pentru buclele pe care vrei să le ții împreună.';
 
   @override
+  String get seriesCoverLabel => 'Copertă';
+
+  @override
+  String get seriesCoverPickerTitle => 'Alege o copertă';
+
+  @override
+  String get seriesEditTitle => 'Editează seria';
+
+  @override
   String get listEditTitle => 'Editează lista';
 
   @override

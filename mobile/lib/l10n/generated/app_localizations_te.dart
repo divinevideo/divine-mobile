@@ -6167,6 +6167,15 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇంకా జాబితాలు లేవు. మీరు కలిసి ఉంచాలనుకుంటున్న లూప్‌ల కోసం ఒకదాన్ని తయారు చేయండి.';
 
   @override
+  String get seriesCoverLabel => 'కవర్';
+
+  @override
+  String get seriesCoverPickerTitle => 'కవర్‌ను ఎంచుకోండి';
+
+  @override
+  String get seriesEditTitle => 'సిరీస్‌ను సవరించండి';
+
+  @override
   String get listEditTitle => 'జాబితాను సవరించండి';
 
   @override

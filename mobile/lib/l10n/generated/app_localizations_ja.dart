@@ -5636,6 +5636,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileListsEmpty => 'まだリストがないよ。まとめておきたいループでひとつ作ってみて。';
 
   @override
+  String get seriesCoverLabel => 'カバー';
+
+  @override
+  String get seriesCoverPickerTitle => 'カバーを選択';
+
+  @override
+  String get seriesEditTitle => 'シリーズを編集';
+
+  @override
   String get listEditTitle => 'リストを編集';
 
   @override

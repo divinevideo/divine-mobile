@@ -5603,6 +5603,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileListsEmpty => '还没有列表。为想放在一起的循环建一个吧。';
 
   @override
+  String get seriesCoverLabel => '封面';
+
+  @override
+  String get seriesCoverPickerTitle => '选择封面';
+
+  @override
+  String get seriesEditTitle => '编辑系列';
+
+  @override
   String get listEditTitle => '编辑列表';
 
   @override

@@ -5977,6 +5977,15 @@ class AppLocalizationsMs extends AppLocalizations {
       'Belum ada senarai. Buat satu untuk loop yang anda mahu simpan bersama.';
 
   @override
+  String get seriesCoverLabel => 'Kulit';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pilih kulit';
+
+  @override
+  String get seriesEditTitle => 'Edit siri';
+
+  @override
   String get listEditTitle => 'Edit senarai';
 
   @override

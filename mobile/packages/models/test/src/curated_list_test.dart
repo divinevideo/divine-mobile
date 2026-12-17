@@ -510,6 +510,63 @@ void main() {
       });
     });
 
+    group('coverEpisode', () {
+      final author = 'a' * 64;
+      final first = '34236:$author:first';
+      final second = '34236:$author:second';
+
+      CuratedList series({
+        String? chosen,
+        List<String>? episodes,
+        List<List<String>> tags = const [
+          ['series', 'true'],
+        ],
+      }) => createSubject(
+        pubkey: author,
+        videoEventIds: episodes ?? [first, second],
+        thumbnailEventId: chosen,
+      ).copyWith(preservedTags: tags);
+
+      test('is the first episode until the creator chooses one', () {
+        expect(series().hasChosenCover, isFalse);
+        expect(series().coverEpisode, equals(first));
+      });
+
+      test('is the chosen episode, wherever it moves in the series', () {
+        final list = series(chosen: second);
+
+        expect(list.hasChosenCover, isTrue);
+        expect(list.coverEpisode, equals(second));
+        expect(
+          series(chosen: second, episodes: [second, first]).coverEpisode,
+          equals(second),
+        );
+      });
+
+      test('goes back to the first one when the chosen one leaves', () {
+        final list = series(chosen: second, episodes: [first]);
+
+        expect(list.hasChosenCover, isTrue);
+        expect(list.coverEpisode, equals(first));
+      });
+
+      test('ignores a thumbnail that names no episode by the author', () {
+        expect(series(chosen: 'b' * 64).hasChosenCover, isFalse);
+        expect(
+          series(chosen: '34236:${'d' * 64}:other').hasChosenCover,
+          isFalse,
+        );
+        expect(
+          series(chosen: second, tags: const []).hasChosenCover,
+          isFalse,
+        );
+      });
+
+      test('is null without episodes', () {
+        expect(series(episodes: const []).coverEpisode, isNull);
+      });
+    });
+
     group('UTF-16 well-formedness', () {
       // The headless flutter_tester does not throw on a lone surrogate — only
       // the real engine does — so this asserts the model value rather than a

@@ -5659,6 +5659,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileListsEmpty => '아직 목록이 없어요. 함께 모아 두고 싶은 루프로 하나 만들어 보세요.';
 
   @override
+  String get seriesCoverLabel => '커버';
+
+  @override
+  String get seriesCoverPickerTitle => '커버 선택';
+
+  @override
+  String get seriesEditTitle => '시리즈 편집';
+
+  @override
   String get listEditTitle => '목록 편집';
 
   @override

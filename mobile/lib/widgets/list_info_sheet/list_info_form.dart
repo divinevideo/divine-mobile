@@ -1,5 +1,5 @@
-// ABOUTME: The body of the list info sheet: name and description inputs, the
-// ABOUTME: collaborators row and the visibility switch.
+// ABOUTME: The body of the list info sheet: name and description inputs, a
+// ABOUTME: series' cover, the collaborators row and the visibility switch.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,9 +10,11 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_collaborators_row.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_cover_row.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_failure_message.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_recovery_pending_message.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_row_divider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// The form inside the list info sheet.
@@ -97,10 +99,11 @@ class _ListInfoFormState extends State<ListInfoForm> {
                         ],
                       ),
                     ),
+                    const ListInfoCoverRow(),
                     const ListInfoCollaboratorsRow(),
-                    const _RowDivider(),
+                    const ListInfoRowDivider(),
                     const _VisibilityTile(),
-                    const _RowDivider(),
+                    const ListInfoRowDivider(),
                   ],
                 ),
               ),
@@ -308,19 +311,6 @@ class _VisibilityTile extends StatelessWidget {
                 isPublic: value,
               ),
       ),
-    );
-  }
-}
-
-class _RowDivider extends StatelessWidget {
-  const _RowDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 1,
-      color: context.vineColors.outlineDisabled,
     );
   }
 }

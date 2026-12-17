@@ -85,7 +85,11 @@ Future<ListInfoSheetOutcome> showListInfoSheet(
       expanded: false,
       isScrollControlled: true,
       title: Text(
-        existingList == null ? l10n.listCreateNewList : l10n.listEditTitle,
+        switch (existingList) {
+          null => l10n.listCreateNewList,
+          CuratedList(isSeries: true) => l10n.seriesEditTitle,
+          _ => l10n.listEditTitle,
+        },
       ),
       headerPadding: listInfoSheetHeaderPadding,
       headerLeadingAction: DivineIconButton(

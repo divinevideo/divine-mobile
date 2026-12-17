@@ -4556,6 +4556,18 @@
   "listVisibilityPublic": "Public",
   "listVisibilityPrivate": "Private",
   "profileListsEmpty": "No lists yet. Make one for the loops you want to keep together.",
+  "seriesCoverLabel": "Cover",
+  "@seriesCoverLabel": {
+    "description": "Row in the sheet that edits a series: which episode's thumbnail stands for the series on the creator's profile. The value under it reads 'Episode 3'."
+  },
+  "seriesCoverPickerTitle": "Choose a cover",
+  "@seriesCoverPickerTitle": {
+    "description": "Title of the sheet where a creator taps the episode whose thumbnail will be their series' cover."
+  },
+  "seriesEditTitle": "Edit series",
+  "@seriesEditTitle": {
+    "description": "Title of the sheet that edits a series' name, description, cover and who can see it."
+  },
   "listEditTitle": "Edit list",
   "listEditInfoAction": "Edit list info",
   "listManageVideosAction": "Manage videos",

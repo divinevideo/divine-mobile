@@ -9971,6 +9971,24 @@ abstract class AppLocalizations {
   /// **'No lists yet. Make one for the loops you want to keep together.'**
   String get profileListsEmpty;
 
+  /// Row in the sheet that edits a series: which episode's thumbnail stands for the series on the creator's profile. The value under it reads 'Episode 3'.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get seriesCoverLabel;
+
+  /// Title of the sheet where a creator taps the episode whose thumbnail will be their series' cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a cover'**
+  String get seriesCoverPickerTitle;
+
+  /// Title of the sheet that edits a series' name, description, cover and who can see it.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series'**
+  String get seriesEditTitle;
+
   /// No description provided for @listEditTitle.
   ///
   /// In en, this message translates to:

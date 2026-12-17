@@ -106,6 +106,8 @@ class BuildConfiguration {
           'FF_SERIES_PLAYER',
           defaultValue: true,
         );
+      case FeatureFlag.seriesCover:
+        return const bool.fromEnvironment('FF_SERIES_COVER');
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -185,6 +187,8 @@ class BuildConfiguration {
         return 'FF_CONFIRMATION_SIGN_IN';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
+      case FeatureFlag.seriesCover:
+        return 'FF_SERIES_COVER';
       case FeatureFlag.dmPushNotify:
         return 'FF_DM_PUSH_NOTIFY';
       case FeatureFlag.dmPushTicketIssuance:
