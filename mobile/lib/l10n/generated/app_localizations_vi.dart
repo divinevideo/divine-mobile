@@ -14968,136 +14968,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bọn mình đang cố giúp người trẻ dùng Divine theo cách lành mạnh và tích cực cho họ và những người xung quanh. Bọn mình cũng phải tuân theo luật vốn khác nhau tùy nơi. Vì vậy, nếu bạn dưới 13, câu trả lời là hôm nay bạn chưa thể có tài khoản riêng.';
 
   @override
-  String get minorAccountReviewParentConsentTitle =>
-      'Nếu tài khoản sẽ thuộc về người từ 13 đến 15';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'Cha mẹ hoặc người giám hộ nên email hỗ trợ Divine kèm một video riêng tư ngắn. Đội ngũ của bọn mình sẽ xem xét và hướng dẫn các bước tiếp theo.\n\nNếu không thể liên hệ cha mẹ hoặc người giám hộ, hoặc việc đó sẽ khiến ai đó gặp nguy hiểm, hãy email hỗ trợ Divine và cho bọn mình biết.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'Tại sao bọn mình mời cha mẹ hoặc người giám hộ tham gia';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine phải tuân theo các luật về độ tuổi trên thế giới. Bọn mình cũng biết rằng hầu hết các cổng tuổi kỹ thuật đều không hoàn hảo. Thay vì giả vờ quy định không tồn tại hay cho rằng nói dối tuổi là ngầu, bọn mình muốn thanh thiếu niên và gia đình đưa ra quyết định chu đáo về cách dùng Divine tốt nhất. Đó là lý do, với các bạn 13-15 tuổi, bọn mình mời cha mẹ tham gia vào quá trình tạo tài khoản.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'Video cần thể hiện gì';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid =>
-      'Bạn teen trong video';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'Cha mẹ hoặc người giám hộ nói trên camera';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'Tuyên bố rõ ràng rằng bạn teen từ 13 đến 15 và được phép dùng Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'Tuyên bố rõ ràng rằng cha mẹ hoặc người giám hộ biết về tài khoản này và sẽ giám sát việc sử dụng';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'Cách gửi';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Đính kèm video khi bạn email hỗ trợ Divine';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'Giữ video riêng tư và không đăng nó trong ứng dụng';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'Đội ngũ của bọn mình sẽ xem xét và trả lời các bước tiếp theo';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'Email hỗ trợ Divine';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Trợ giúp xem xét Divine Greenlight (13-15 tuổi)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Chào đội hỗ trợ Divine,\n\nTôi liên hệ Divine về Divine Greenlight cho một bạn teen 13-15 tuổi.\n\nTôi đã đính kèm một video riêng tư ngắn thể hiện:\n- bạn teen\n- cha mẹ hoặc người giám hộ nói trên camera\n- rằng bạn teen được phép dùng Divine\n- rằng cha mẹ hoặc người giám hộ biết về tài khoản này và sẽ giám sát việc sử dụng\n\nQuốc gia cư trú:\n\nBối cảnh hữu ích:\n\nCảm ơn.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'Hướng dẫn hỗ trợ phụ huynh';
 
@@ -15112,49 +14982,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'Thử lại';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'Liên hệ phụ huynh';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'Thêm email cha mẹ hoặc người giám hộ';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'Bọn mình sẽ dùng địa chỉ này cho việc xem xét sự đồng ý của phụ huynh cho hồ sơ $caseId.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'Email cha mẹ hoặc người giám hộ';
-
-  @override
-  String get minorAccountReviewSubmitting => 'Đang gửi...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'Gửi email';
-
-  @override
   String get minorAccountReviewBackToReview => 'Quay lại Xem xét tài khoản';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'Đã gửi email';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return 'Bọn mình đã gửi $email để xem xét. Bọn mình sẽ email địa chỉ này để xác nhận. Khi cha mẹ hoặc người giám hộ của bạn phản hồi, hồ sơ của bạn sẽ tiến triển. Dùng Kiểm tra lại từ màn hình xem xét tài khoản để cập nhật.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'Bọn mình đã nhận được liên hệ cha mẹ hoặc người giám hộ cho tài khoản này. Đội ngũ của bọn mình sẽ xem xét trước khi khôi phục quyền truy cập.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'Bọn mình không tìm thấy hồ sơ xem xét đang hoạt động cho tài khoản này.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'Không gửi được email phụ huynh. Vui lòng thử lại.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'Hỗ trợ phụ huynh';
@@ -18418,25 +18246,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'Video của bạn đã được gửi để xem xét.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'Đã gửi video';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'Video của bạn được gửi riêng tư đến các nhóm Hỗ trợ và Tin cậy và An toàn của Divine để xem xét. Video không được đăng công khai hoặc chia sẻ với người dùng khác.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'Nội dung gửi chưa được chấp nhận. Hãy kiểm tra địa chỉ email, quay lại video hoặc dùng email.';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

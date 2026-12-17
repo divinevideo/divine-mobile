@@ -5125,49 +5125,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Vi kan inte ge dig ett konto än",
   "minorAccountReviewUnder13PublicBody": "Divine är inte byggt för barn under 13, och reglerna för sociala medier runt om i världen binder våra händer.\n\nMycket på internet pressar dig att ljuga för att få det du vill ha, och det avskyr vi. Det är fel läxa för livet, och den tänker vi inte lära ut här.",
-  "minorAccountReviewParentConsentTitle": "Om kontot ska tillhöra någon mellan 13 och 15 år",
-  "minorAccountReviewParentConsentBody": "En förälder eller vårdnadshavare ska mejla Divines support med en kort privat video. Vårt team granskar den och hjälper till med nästa steg.\n\nOm det inte går att kontakta en förälder eller vårdnadshavare, eller om det skulle utsätta någon för risk, mejla Divines support och berätta det för oss.",
-  "minorAccountReviewParentConsentChecklist": "Vad videon ska visa",
-  "minorAccountReviewParentConsentChecklistKid": "Tonåringen i videon",
-  "minorAccountReviewParentConsentChecklistPermission": "En förälder eller vårdnadshavare som pratar i kameran",
-  "minorAccountReviewParentConsentChecklistSupervision": "Ett tydligt uttalande om att föräldern eller vårdnadshavaren känner till kontot och kommer att ha uppsikt över användningen",
-  "minorAccountReviewParentConsentPrivacy": "Så skickar du den",
-  "minorAccountReviewParentConsentNeverPost": "Bifoga videon när du mejlar Divines support",
-  "minorAccountReviewParentConsentDoNotSave": "Håll videon privat och posta den inte i appen",
-  "minorAccountReviewParentConsentOneMove": "Vårt team granskar den och svarar med nästa steg",
-  "minorAccountReviewParentConsentEmailCta": "Mejla Divines support",
-  "minorAccountReviewParentConsentEmailSubject": "Hjälp med Divine Greenlight-granskning (13–15 år)",
-  "minorAccountReviewParentConsentEmailBody": "Hej Divine-support,\n\njag hör av mig om Divine Greenlight för en tonåring som är 13–15 år.\n\nJag har bifogat en kort privat video som visar:\n- tonåringen\n- en förälder eller vårdnadshavare som pratar i kameran\n- att tonåringen har tillåtelse att använda Divine\n- att föräldern eller vårdnadshavaren känner till kontot och kommer att ha uppsikt över användningen\n\nBosättningsland:\n\nBra att veta:\n\nTack.",
   "minorAccountReviewParentSupportInstructions": "Supportinstruktioner för föräldrar",
   "minorAccountReviewErrorTitle": "Vi kunde inte läsa in status för din kontogranskning.",
   "minorAccountReviewErrorBody": "Försök igen om en stund.",
   "minorAccountReviewTryAgain": "Försök igen",
-  "minorAccountReviewParentContactTitle": "Föräldrakontakt",
-  "minorAccountReviewParentContactHeading": "Lägg till en förälders eller vårdnadshavares mejl",
-  "minorAccountReviewParentContactBody": "Vi använder den här adressen för granskningen av föräldrasamtycke i ärende {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "Förälderns eller vårdnadshavarens mejl",
-  "minorAccountReviewSubmitting": "Skickar...",
-  "minorAccountReviewSubmitEmail": "Skicka mejlet",
   "minorAccountReviewBackToReview": "Tillbaka till kontogranskningen",
-  "minorAccountReviewSubmissionReceivedTitle": "Mejlet skickat",
-  "minorAccountReviewSubmissionReceivedBody": "Vi skickade {email} för granskning. Vi mejlar den adressen för att bekräfta. När din förälder eller vårdnadshavare svarar går ditt ärende vidare. Använd Kontrollera igen på kontogranskningssidan för uppdateringar.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Vi har tagit emot förälderns eller vårdnadshavarens kontaktuppgift för det här kontot. Vårt team granskar den innan åtkomsten återställs.",
-  "minorAccountReviewMissingCase": "Vi hittade inget aktivt granskningsärende för det här kontot.",
-  "minorAccountReviewParentContactError": "Kunde inte skicka förälderns mejladress. Försök igen.",
   "minorAccountReviewUnder13SupportTitle": "Föräldrasupport",
   "minorAccountReviewUnder13Heading": "En förälder eller vårdnadshavare måste kontakta Divine",
   "minorAccountReviewUnder13SupportBody": "För konton som sannolikt tillhör någon under 13 är nästa steg att en förälder eller vårdnadshavare hör av sig via mejl.",
@@ -5233,7 +5195,6 @@
   "devOptionsProtectedMinorEnabledToast": "Läget skyddad minderårig tvingat på",
   "devOptionsProtectedMinorNonMinorToast": "Läget skyddad minderårig tvingat av",
   "devOptionsProtectedMinorClearedToast": "Överstyrningen för skyddad minderårig rensad",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Ett tydligt uttalande om att tonåringen är 13 till 15 år och har tillåtelse att använda Divine",
   "minorAccountReviewUnder13FamilyTitle": "Vad din familj kan göra i stället",
   "minorAccountReviewUnder13FamilyBody": "En förälder eller vårdnadshavare kan ha kontot och sköta postandet – och du får absolut vara med i videorna. Vi vill att familjer får njuta av Divine på det sätt som passar dem.",
   "minorAccountReviewUnder13ComeBackTitle": "När du fyller 13",
@@ -5979,8 +5940,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Varför vi inte säger åt dig att bara klicka tillbaka",
   "minorAccountReviewUnder13HonestyBody": "Mycket av internet är byggt för att belöna folk som säger vad som helst för att ta sig igenom grinden. Vi tycker inte att det är bra. Visst, du skulle kunna gå tillbaka och säga att du är äldre än du är, men det vore inte ärligt, och vi tänker inte lära dig att ljuga för att få som du vill.",
   "minorAccountReviewUnder13LegalBody": "Vi försöker hjälpa unga att använda Divine på sätt som är hälsosamma och positiva för dem och för människorna omkring dem. Vi måste också följa lagar som skiljer sig åt på olika platser. Så om du är under 13 är svaret att du inte kan ha ett eget konto i dag.",
-  "minorAccountReviewParentConsentHonestyTitle": "Varför vi ber en förälder eller vårdnadshavare att vara delaktig",
-  "minorAccountReviewParentConsentHonestyBody": "Divine måste följa åldersrelaterade lagar runt om i världen. Vi vet också att de flesta tekniska ålderskontroller är bristfälliga. I stället för att låtsas att reglerna inte finns eller att det är coolt att ljuga om sin ålder vill vi att tonåringar och familjer ska fatta genomtänkta beslut om hur Divine bäst används. Därför ber vi föräldrar att vara en del av kontoskapandet för 13–15-åringar.",
   "authUnder16Prefix": "Inte 16 än? Det är okej. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6962,10 +6921,6 @@
   "badgeSubscribeAction": "Följ gemenskapen",
   "badgeAcceptedHoldersTitle": "Personer i den här gemenskapen",
   "badgeSubscriptionLoadError": "Det gick inte att läsa in dina märkprenumerationer. Försök igen.",
-  "minorAccountReviewVideoSubmittedBody": "Din video har skickats för granskning.",
-  "minorAccountReviewVideoSubmittedTitle": "Videon har skickats",
-  "minorAccountReviewRecordConsentPrivacyBody": "Din video skickas privat till Divines team för support samt tillit och säkerhet för granskning. Den publiceras inte och delas inte med andra användare.",
-  "minorAccountReviewRecordConsentRejected": "Din inskickning godkändes inte. Kontrollera din e-postadress, spela in videon igen eller använd e-post.",
   "dmPendingVideoWaiting": "Väntar…",
   "dmPendingVideoPreparing": "Förbereder…",
   "dmPendingVideoUploading": "Laddar upp {percent}",

@@ -5125,49 +5125,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Wir können dir noch kein Konto geben",
   "minorAccountReviewUnder13PublicBody": "Divine ist nicht für Kinder unter 13 gemacht, und die Social-Media-Regeln weltweit binden uns die Hände.\n\nVieles im Internet bringt dich dazu zu lügen, um zu bekommen, was du willst – und das finden wir mies. Das ist die falsche Lektion fürs Leben, und wir bringen sie dir hier nicht bei.",
-  "minorAccountReviewParentConsentTitle": "Wenn das Konto jemandem zwischen 13 und 15 gehören soll",
-  "minorAccountReviewParentConsentBody": "Ein Elternteil oder Erziehungsberechtigter sollte dem Divine-Support ein kurzes privates Video per E-Mail schicken. Unser Team prüft es und hilft bei den nächsten Schritten.\n\nWenn der Kontakt zu einem Elternteil oder Erziehungsberechtigten nicht möglich ist oder jemanden gefährden würde, schreib dem Divine-Support und sag uns Bescheid.",
-  "minorAccountReviewParentConsentChecklist": "Was das Video zeigen soll",
-  "minorAccountReviewParentConsentChecklistKid": "Den Teenager im Video",
-  "minorAccountReviewParentConsentChecklistPermission": "Ein Elternteil oder einen Erziehungsberechtigten, der vor der Kamera spricht",
-  "minorAccountReviewParentConsentChecklistSupervision": "Eine klare Aussage, dass das Elternteil oder der Erziehungsberechtigte vom Konto weiß und die Nutzung beaufsichtigt",
-  "minorAccountReviewParentConsentPrivacy": "So schickst du es",
-  "minorAccountReviewParentConsentNeverPost": "Häng das Video an deine E-Mail an den Divine-Support an",
-  "minorAccountReviewParentConsentDoNotSave": "Halte das Video privat und poste es nicht in der App",
-  "minorAccountReviewParentConsentOneMove": "Unser Team prüft es und meldet sich mit den nächsten Schritten",
-  "minorAccountReviewParentConsentEmailCta": "E-Mail an den Divine-Support",
-  "minorAccountReviewParentConsentEmailSubject": "Hilfe zur Divine-Greenlight-Prüfung (13 bis 15 Jahre)",
-  "minorAccountReviewParentConsentEmailBody": "Hallo Divine-Support,\n\nich wende mich wegen Divine Greenlight für einen Teenager im Alter von 13 bis 15 an euch.\n\nIch habe ein kurzes privates Video angehängt, das zeigt:\n- den Teenager\n- ein Elternteil oder einen Erziehungsberechtigten, der vor der Kamera spricht\n- dass der Teenager Divine nutzen darf\n- dass das Elternteil oder der Erziehungsberechtigte vom Konto weiß und die Nutzung beaufsichtigt\n\nWohnsitzland/-länder:\n\nHilfreicher Kontext:\n\nDanke.",
   "minorAccountReviewParentSupportInstructions": "Anleitung für Eltern",
   "minorAccountReviewErrorTitle": "Wir konnten den Prüfstatus deines Kontos nicht laden.",
   "minorAccountReviewErrorBody": "Bitte versuch es gleich noch einmal.",
   "minorAccountReviewTryAgain": "Erneut versuchen",
-  "minorAccountReviewParentContactTitle": "Elternkontakt",
-  "minorAccountReviewParentContactHeading": "E-Mail eines Elternteils oder Erziehungsberechtigten hinzufügen",
-  "minorAccountReviewParentContactBody": "Wir verwenden diese Adresse für die Prüfung der elterlichen Einwilligung im Fall {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "E-Mail des Elternteils oder Erziehungsberechtigten",
-  "minorAccountReviewSubmitting": "Wird gesendet …",
-  "minorAccountReviewSubmitEmail": "E-Mail senden",
   "minorAccountReviewBackToReview": "Zurück zur Kontoprüfung",
-  "minorAccountReviewSubmissionReceivedTitle": "E-Mail gesendet",
-  "minorAccountReviewSubmissionReceivedBody": "Wir haben {email} zur Prüfung eingereicht. Wir schicken eine Bestätigung an diese Adresse. Sobald dein Elternteil oder Erziehungsberechtigter antwortet, geht dein Fall weiter. Tippe auf der Kontoprüfungsseite auf „Erneut prüfen“, um Updates zu sehen.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Wir haben den Kontakt des Elternteils oder Erziehungsberechtigten für dieses Konto erhalten. Unser Team prüft ihn, bevor der Zugang wiederhergestellt wird.",
-  "minorAccountReviewMissingCase": "Wir konnten keinen aktiven Prüffall für dieses Konto finden.",
-  "minorAccountReviewParentContactError": "Die E-Mail der Eltern konnte nicht gesendet werden. Bitte versuch es erneut.",
   "minorAccountReviewUnder13SupportTitle": "Eltern-Support",
   "minorAccountReviewUnder13Heading": "Ein Elternteil oder Erziehungsberechtigter muss Divine kontaktieren",
   "minorAccountReviewUnder13SupportBody": "Bei Konten, die vermutlich unter 13 sind, ist der nächste Schritt eine E-Mail von einem Elternteil oder Erziehungsberechtigten.",
@@ -5233,7 +5195,6 @@
   "devOptionsProtectedMinorEnabledToast": "Status „geschützt, minderjährig“ erzwungen",
   "devOptionsProtectedMinorNonMinorToast": "Status „geschützt, minderjährig“ abgeschaltet",
   "devOptionsProtectedMinorClearedToast": "Override „geschützt, minderjährig“ zurückgesetzt",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Eine klare Aussage, dass der Teenager 13 bis 15 ist und Divine nutzen darf",
   "minorAccountReviewUnder13FamilyTitle": "Was deine Familie stattdessen tun kann",
   "minorAccountReviewUnder13FamilyBody": "Ein Elternteil oder Erziehungsberechtigter kann das Konto führen und posten – und du darfst natürlich in den Videos dabei sein. Wir wollen, dass Familien Divine so genießen, wie es für sie passt.",
   "minorAccountReviewUnder13ComeBackTitle": "Wenn du 13 wirst",
@@ -5979,8 +5940,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Warum wir dir nicht einfach sagen, du sollst zurückgehen",
   "minorAccountReviewUnder13HonestyBody": "Ein großer Teil des Internets ist so aufgebaut, dass Leute belohnt werden, wenn sie einfach das sagen, was sie durch die Tür bringt. Das finden wir nicht gut. Ja, du könntest zurückgehen und angeben, dass du älter bist, als du bist, aber das wäre nicht ehrlich, und wir werden dir nicht beibringen, zu lügen, um zu bekommen, was du willst.",
   "minorAccountReviewUnder13LegalBody": "Wir versuchen, jungen Menschen zu helfen, Divine auf eine Weise zu nutzen, die für sie und ihr Umfeld gesund und positiv ist. Wir müssen uns außerdem an Gesetze halten, die von Ort zu Ort unterschiedlich sind. Wenn du also unter 13 bist, lautet die Antwort, dass du heute noch kein eigenes Konto haben kannst.",
-  "minorAccountReviewParentConsentHonestyTitle": "Warum wir darum bitten, dass ein Elternteil oder Erziehungsberechtigter einbezogen wird",
-  "minorAccountReviewParentConsentHonestyBody": "Divine muss sich weltweit an altersbezogene Gesetze halten. Wir wissen auch, dass die meisten technischen Alterskontrollen unvollkommen sind. Anstatt so zu tun, als gäbe es die Regeln nicht oder als wäre es cool, beim Alter zu lügen, möchten wir, dass Teenager und Familien überlegte Entscheidungen darüber treffen, wie sie Divine am besten nutzen. Deshalb bitten wir bei 13- bis 15-Jährigen die Eltern, Teil des Kontoerstellungsprozesses zu sein.",
   "authUnder16Prefix": "Noch keine 16? Das ist okay. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6962,10 +6921,6 @@
   "badgeSubscribeAction": "Community folgen",
   "badgeAcceptedHoldersTitle": "Menschen in dieser Community",
   "badgeSubscriptionLoadError": "Deine Abzeichen-Abonnements konnten nicht geladen werden. Versuche es erneut.",
-  "minorAccountReviewVideoSubmittedBody": "Dein Video wurde zur Prüfung eingereicht.",
-  "minorAccountReviewVideoSubmittedTitle": "Video eingereicht",
-  "minorAccountReviewRecordConsentPrivacyBody": "Dein Video wird vertraulich an die Teams für Support sowie Vertrauen und Sicherheit von Divine zur Prüfung gesendet. Es wird nicht veröffentlicht oder mit anderen Nutzern geteilt.",
-  "minorAccountReviewRecordConsentRejected": "Deine Einreichung wurde nicht angenommen. Prüfe deine E-Mail-Adresse, nimm das Video erneut auf oder nutze E-Mail.",
   "dmPendingVideoWaiting": "Warten…",
   "dmPendingVideoPreparing": "Wird vorbereitet…",
   "dmPendingVideoUploading": "Wird hochgeladen: {percent}",

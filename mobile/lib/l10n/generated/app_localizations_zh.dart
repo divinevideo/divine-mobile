@@ -14173,130 +14173,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '我们希望帮助年轻人以健康、积极的方式使用 Divine，对自己和身边的人都有益。我们也必须遵守各地不同的法律。所以，如果你未满 13 岁，答案就是：今天你还不能拥有自己的账号。';
 
   @override
-  String get minorAccountReviewParentConsentTitle => '如果账号将属于 13 到 15 岁的人';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      '家长或监护人应向 Divine 客服发送邮件，附上一段简短的私密视频。我们的团队会审核并协助后续步骤。\n\n如果无法联系到家长或监护人，或这样做会让某人陷入危险，请发邮件告知 Divine 客服。';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle => '为什么我们要求家长或监护人参与';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine 必须遵守世界各地与年龄相关的法律。我们也知道，大多数技术上的年龄门槛并不完美。与其假装规则不存在，或者觉得谎报年龄很酷，我们更希望青少年和家庭认真考虑如何更好地使用 Divine。所以对于 13-15 岁的用户，我们要求家长参与账号创建过程。';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist => '视频需要包含的内容';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => '青少年本人出现在视频中';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      '家长或监护人在镜头前讲话';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      '明确说明该青少年年龄在 13 到 15 岁之间，并获准使用 Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      '明确说明家长或监护人知晓该账号，并将监督其使用';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => '如何发送';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      '在给 Divine 客服的邮件中附上该视频';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave => '请保持视频私密，不要发布到应用里';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove => '我们的团队会审核并回复后续步骤';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => '发邮件给 Divine 客服';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Divine Greenlight 审核协助（13-15 岁）';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Divine 客服团队，你们好：\n\n我就 Divine Greenlight 联系你们，对象是一位 13-15 岁的青少年。\n\n我附上了一段简短的私密视频，视频中包含：\n- 青少年本人\n- 家长或监护人在镜头前讲话\n- 该青少年获准使用 Divine\n- 家长或监护人知晓该账号，并将监督其使用\n\n居住国家/地区：\n\n其他有帮助的背景信息：\n\n谢谢。';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions => '家长协助指引';
 
   @override
@@ -14309,45 +14185,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get minorAccountReviewTryAgain => '再试一次';
 
   @override
-  String get minorAccountReviewParentContactTitle => '家长联系方式';
-
-  @override
-  String get minorAccountReviewParentContactHeading => '添加家长或监护人邮箱';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return '我们会用这个邮箱进行案件 $caseId 的家长同意审核。';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel => '家长或监护人邮箱';
-
-  @override
-  String get minorAccountReviewSubmitting => '提交中...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => '提交邮箱';
-
-  @override
   String get minorAccountReviewBackToReview => '返回账号审核';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => '邮箱已提交';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '我们已提交 $email 进行审核。我们会向该邮箱发送确认邮件。等你的家长或监护人回复后，你的案件就会推进。可以在账号审核页面点“再查一次”查看最新进展。';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      '我们已收到该账号的家长或监护人联系方式。我们的团队会先审核，再恢复访问。';
-
-  @override
-  String get minorAccountReviewMissingCase => '我们找不到该账号的进行中的审核案件。';
-
-  @override
-  String get minorAccountReviewParentContactError => '无法提交家长邮箱，请重试。';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => '家长协助';
@@ -17440,24 +17278,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody => '你的视频已提交审核。';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => '视频已提交';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      '你的视频将私下发送给 Divine 支持及信任与安全团队审核，不会公开发布或与其他用户分享。';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      '提交未被接受。请检查邮箱地址、重新录制视频，或改用电子邮件。';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

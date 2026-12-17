@@ -5125,49 +5125,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "まだアカウントをお渡しできません",
   "minorAccountReviewUnder13PublicBody": "Divine は13歳未満の子ども向けには作られておらず、世界各国のソーシャルメディアのルールもそれを許していません。\n\nインターネットには、望むものを得るために嘘をつくよう仕向けるものがたくさんあります。私たちはそれが嫌いです。人生にとって間違った教えですし、ここであなたに教えるつもりはありません。",
-  "minorAccountReviewParentConsentTitle": "アカウントが13〜15歳の方のものになる場合",
-  "minorAccountReviewParentConsentBody": "保護者の方から Divine サポートに、短いプライベート動画を添えてメールしてください。チームが確認し、次のステップをお手伝いします。\n\n保護者に連絡できない場合や、連絡することで誰かが危険にさらされる場合は、Divine サポートにメールで知らせてください。",
-  "minorAccountReviewParentConsentChecklist": "動画に映すべき内容",
-  "minorAccountReviewParentConsentChecklistKid": "動画に映る本人",
-  "minorAccountReviewParentConsentChecklistPermission": "カメラの前で話す保護者",
-  "minorAccountReviewParentConsentChecklistSupervision": "保護者がアカウントを把握し、利用を見守るという明確な説明",
-  "minorAccountReviewParentConsentPrivacy": "送り方",
-  "minorAccountReviewParentConsentNeverPost": "Divine サポートへのメールに動画を添付してください",
-  "minorAccountReviewParentConsentDoNotSave": "動画は非公開のままにし、アプリには投稿しないでください",
-  "minorAccountReviewParentConsentOneMove": "チームが確認し、次のステップをお返事します",
-  "minorAccountReviewParentConsentEmailCta": "Divine サポートにメール",
-  "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight 審査のお問い合わせ（13〜15歳）",
-  "minorAccountReviewParentConsentEmailBody": "Divine サポートご担当者さま\n\n13〜15歳の子どもについて、Divine Greenlight の件でご連絡します。\n\n以下が映った短い非公開の動画を添付しました:\n- 本人\n- カメラの前で話す保護者\n- 本人が Divine の利用許可を得ていること\n- 保護者がアカウントを把握し、利用を見守ること\n\n居住国:\n\n補足情報:\n\nよろしくお願いします。",
   "minorAccountReviewParentSupportInstructions": "保護者向けサポート手順",
   "minorAccountReviewErrorTitle": "アカウント審査の状況を読み込めませんでした。",
   "minorAccountReviewErrorBody": "少し待ってからもう一度お試しください。",
   "minorAccountReviewTryAgain": "もう一度試す",
-  "minorAccountReviewParentContactTitle": "保護者の連絡先",
-  "minorAccountReviewParentContactHeading": "保護者のメールアドレスを追加",
-  "minorAccountReviewParentContactBody": "このアドレスはケース {caseId} の保護者同意の審査に使用します。",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "保護者のメールアドレス",
-  "minorAccountReviewSubmitting": "送信中...",
-  "minorAccountReviewSubmitEmail": "メールを送信",
   "minorAccountReviewBackToReview": "アカウント審査に戻る",
-  "minorAccountReviewSubmissionReceivedTitle": "メールを送信しました",
-  "minorAccountReviewSubmissionReceivedBody": "{email} を審査に送信しました。確認のためこのアドレスにメールをお送りします。保護者の方から返信があり次第、ケースが進みます。最新の状況はアカウント審査画面の「もう一度確認」からご覧ください。",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "このアカウントの保護者の連絡先を受け取りました。アクセスを再開する前にチームが確認します。",
-  "minorAccountReviewMissingCase": "このアカウントに有効な審査ケースが見つかりませんでした。",
-  "minorAccountReviewParentContactError": "保護者のメールアドレスを送信できませんでした。もう一度お試しください。",
   "minorAccountReviewUnder13SupportTitle": "保護者向けサポート",
   "minorAccountReviewUnder13Heading": "保護者の方が Divine に連絡する必要があります",
   "minorAccountReviewUnder13SupportBody": "13歳未満と思われるアカウントの場合、次のステップは保護者の方からのメール連絡です。",
@@ -5233,7 +5195,6 @@
   "devOptionsProtectedMinorEnabledToast": "保護対象の未成年状態を強制しました",
   "devOptionsProtectedMinorNonMinorToast": "保護対象の未成年状態を解除しました",
   "devOptionsProtectedMinorClearedToast": "保護対象の未成年の上書きを解除しました",
-  "minorAccountReviewParentConsentChecklistAgeBand": "本人が13〜15歳であり、Divine の利用許可を得ているという明確な説明",
   "minorAccountReviewUnder13FamilyTitle": "代わりにご家族ができること",
   "minorAccountReviewUnder13FamilyBody": "保護者の方がアカウントを持って投稿することができ、あなたも一緒に動画に出て大丈夫です。ご家族それぞれに合ったかたちで Divine を楽しんでほしいと思っています。",
   "minorAccountReviewUnder13ComeBackTitle": "13歳になったら",
@@ -5979,8 +5940,6 @@
   "minorAccountReviewUnder13HonestyTitle": "「とりあえず戻って」って言わない理由",
   "minorAccountReviewUnder13HonestyBody": "ネットの多くは、ゲートを通るためなら何とでも言えるように仕向けられてるよね。それって良くないと思うんだ。確かに、戻って本当の年齢よりも上だって言うこともできるけど、それは正直じゃないし、欲しいものを手に入れるために嘘をつくよう仕向けるつもりはないよ。",
   "minorAccountReviewUnder13LegalBody": "私たちは、若い人たちが自分自身や周りの人にとって健康的でポジティブな形で Divine を使えるよう手助けしたいと思ってるよ。それに、場所によって違う法律も守らなきゃいけないんだ。だから、もし13歳未満なら、今は自分のアカウントを持つことはできないよ。",
-  "minorAccountReviewParentConsentHonestyTitle": "保護者に関わってもらうようお願いする理由",
-  "minorAccountReviewParentConsentHonestyBody": "Divine は世界中の年齢に関する法律を守らなきゃいけないよ。それに、技術的な年齢確認のほとんどが完璧じゃないこともわかってる。ルールなんてないふりをしたり、年齢について嘘をつくのがカッコいいみたいにするんじゃなくて、10代の人や家族に Divine の一番いい使い方を一緒に考えてほしいんだ。だから13〜15歳の人には、アカウント作成に保護者が参加するようお願いしてるよ。",
   "authUnder16Prefix": "まだ16歳じゃない? 大丈夫だよ。 ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6962,10 +6921,6 @@
   "badgeSubscribeAction": "コミュニティをフォロー",
   "badgeAcceptedHoldersTitle": "このコミュニティの人たち",
   "badgeSubscriptionLoadError": "バッジの購読を読み込めませんでした。もう一度お試しください。",
-  "minorAccountReviewVideoSubmittedBody": "動画を確認のために送信しました。",
-  "minorAccountReviewVideoSubmittedTitle": "動画を送信しました",
-  "minorAccountReviewRecordConsentPrivacyBody": "動画は確認のため、Divineのサポートおよびトラスト＆セーフティのチームに非公開で送信されます。公開されたり、他のユーザーと共有されたりすることはありません。",
-  "minorAccountReviewRecordConsentRejected": "送信内容が受け付けられませんでした。メールアドレスを確認するか、動画を撮り直すか、メールをご利用ください。",
   "dmPendingVideoWaiting": "待機中…",
   "dmPendingVideoPreparing": "準備中…",
   "dmPendingVideoUploading": "アップロード中 {percent}",

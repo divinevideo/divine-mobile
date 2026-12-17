@@ -6746,52 +6746,11 @@
   "minorAccountReviewUnder13HonestyTitle": "Kenapa kami tidak akan menyuruh anda kembali sahaja",
   "minorAccountReviewUnder13HonestyBody": "Kebanyakan internet disusun untuk memberi ganjaran kepada orang yang mengatakan apa sahaja yang membolehkan mereka masuk. Kami tidak fikir itu bagus. Ya, anda boleh kembali dan mengatakan anda lebih tua daripada umur anda, tetapi itu bukan jujur, dan kami tidak akan melatih anda untuk berbohong untuk mendapatkan apa yang anda mahu.",
   "minorAccountReviewUnder13LegalBody": "Kami cuba membantu golongan muda menggunakan Divine dengan cara yang sihat dan positif untuk mereka dan orang di sekeliling mereka. Kami juga perlu mematuhi undang-undang yang berbeza di tempat yang berbeza. Jadi, jika anda bawah 13 tahun, jawapannya ialah anda tidak boleh mempunyai akaun sendiri hari ini.",
-  "minorAccountReviewParentConsentTitle": "Jika akaun akan menjadi milik seseorang yang berumur 13 hingga 15 tahun",
-  "minorAccountReviewParentConsentBody": "Ibu bapa atau penjaga perlu menghantar e-mel kepada sokongan Divine dengan video peribadi yang ringkas. Pasukan kami akan menyemaknya dan membantu dengan langkah seterusnya.\n\nJika hubungan ibu bapa atau penjaga tidak mungkin atau akan membahayakan seseorang, hantar e-mel kepada sokongan Divine dan beritahu kami.",
-  "minorAccountReviewParentConsentHonestyTitle": "Kenapa kami meminta ibu bapa atau penjaga terlibat",
-  "minorAccountReviewParentConsentHonestyBody": "Divine perlu mematuhi undang-undang berkaitan umur di seluruh dunia. Kami juga tahu bahawa kebanyakan pintu umur teknikal tidak sempurna. Daripada berpura-pura peraturan itu tidak wujud atau bahawa berbohong tentang umur anda itu keren, kami mahu remaja dan keluarga membuat keputusan yang bernas tentang cara terbaik menggunakan Divine. Itulah sebabnya, untuk remaja berumur 13-15 tahun, kami meminta ibu bapa menjadi sebahagian daripada proses penciptaan akaun.",
-  "minorAccountReviewParentConsentChecklist": "Apa yang video itu patut tunjukkan",
-  "minorAccountReviewParentConsentChecklistKid": "Remaja itu dalam video",
-  "minorAccountReviewParentConsentChecklistPermission": "Ibu bapa atau penjaga bercakap di depan kamera",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Pernyataan jelas bahawa remaja itu berumur 13 hingga 15 tahun dan mempunyai kebenaran untuk menggunakan Divine",
-  "minorAccountReviewParentConsentChecklistSupervision": "Pernyataan jelas bahawa ibu bapa atau penjaga mengetahui tentang akaun itu dan akan mengawasi penggunaannya",
-  "minorAccountReviewParentConsentPrivacy": "Cara menghantarnya",
-  "minorAccountReviewParentConsentNeverPost": "Lampirkan video apabila anda menghantar e-mel kepada sokongan Divine",
-  "minorAccountReviewParentConsentDoNotSave": "Pastikan video itu peribadi dan jangan siarkannya dalam apl",
-  "minorAccountReviewParentConsentOneMove": "Pasukan kami akan menyemaknya dan membalas dengan langkah seterusnya",
-  "minorAccountReviewParentConsentEmailCta": "E-mel sokongan Divine",
-  "minorAccountReviewParentConsentEmailSubject": "Bantuan semakan Divine Greenlight (umur 13-15)",
-  "minorAccountReviewParentConsentEmailBody": "Hai sokongan Divine,\n\nSaya menghubungi Divine tentang Divine Greenlight untuk remaja berumur 13-15 tahun.\n\nSaya telah melampirkan video peribadi ringkas yang menunjukkan:\n- remaja itu\n- ibu bapa atau penjaga bercakap di depan kamera\n- bahawa remaja itu mempunyai kebenaran untuk menggunakan Divine\n- bahawa ibu bapa atau penjaga mengetahui tentang akaun itu dan akan mengawasi penggunaannya\n\nNegara tempat tinggal:\n\nKonteks berguna:\n\nTerima kasih.",
   "minorAccountReviewParentSupportInstructions": "Arahan Sokongan Ibu Bapa",
   "minorAccountReviewErrorTitle": "Kami tidak dapat memuatkan status semakan akaun anda.",
   "minorAccountReviewErrorBody": "Sila cuba lagi sebentar nanti.",
   "minorAccountReviewTryAgain": "Cuba Lagi",
-  "minorAccountReviewParentContactTitle": "Hubungan Ibu Bapa",
-  "minorAccountReviewParentContactHeading": "Tambah e-mel ibu bapa atau penjaga",
-  "minorAccountReviewParentContactBody": "Kami akan menggunakan alamat ini untuk semakan kebenaran ibu bapa bagi kes {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "E-mel ibu bapa atau penjaga",
-  "minorAccountReviewSubmitting": "Menghantar...",
-  "minorAccountReviewSubmitEmail": "Hantar E-mel",
   "minorAccountReviewBackToReview": "Kembali ke Semakan Akaun",
-  "minorAccountReviewSubmissionReceivedTitle": "E-mel dihantar",
-  "minorAccountReviewSubmissionReceivedBody": "Kami telah menghantar {email} untuk disemak. Kami akan menghantar e-mel ke alamat ini untuk mengesahkan. Sebaik sahaja ibu bapa atau penjaga anda membalas, kes anda akan bergerak ke hadapan. Guna Semak Semula daripada skrin semakan akaun untuk kemas kini.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Kami telah menerima hubungan ibu bapa atau penjaga untuk akaun ini. Pasukan kami akan menyemaknya sebelum memulihkan akses.",
-  "minorAccountReviewMissingCase": "Kami tidak dapat menemui kes semakan aktif untuk akaun ini.",
-  "minorAccountReviewParentContactError": "Tidak dapat menghantar e-mel ibu bapa. Sila cuba lagi.",
   "minorAccountReviewUnder13SupportTitle": "Sokongan Ibu Bapa",
   "minorAccountReviewUnder13Heading": "Ibu bapa atau penjaga mestilah menghubungi Divine",
   "minorAccountReviewUnder13SupportBody": "Untuk akaun yang mungkin bawah 13 tahun, langkah seterusnya ialah hubungan ibu bapa atau penjaga melalui e-mel.",
@@ -8207,10 +8166,6 @@
   "@creatorHighlightAnalytics": {
     "description": "Private daily creator celebration in Inbox. Uses real publication and view facts; week means the current local calendar week."
   },
-  "minorAccountReviewVideoSubmittedBody": "Video anda telah dihantar untuk semakan.",
-  "minorAccountReviewVideoSubmittedTitle": "Video dihantar",
-  "minorAccountReviewRecordConsentPrivacyBody": "Video anda dihantar secara peribadi kepada pasukan Sokongan serta Kepercayaan dan Keselamatan Divine untuk semakan. Video tidak diterbitkan atau dikongsi dengan pengguna lain.",
-  "minorAccountReviewRecordConsentRejected": "Penyerahan anda tidak diterima. Semak alamat e-mel anda, rakam semula video atau gunakan e-mel.",
   "dmPendingVideoWaiting": "Menunggu…",
   "dmPendingVideoPreparing": "Menyediakan…",
   "dmPendingVideoUploading": "Memuat naik {percent}",

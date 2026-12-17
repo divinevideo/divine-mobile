@@ -6746,52 +6746,11 @@
   "minorAccountReviewUnder13HonestyTitle": "Tại sao bọn mình không bảo bạn cứ bấm quay lại",
   "minorAccountReviewUnder13HonestyBody": "Phần lớn internet được thiết kế để thưởng cho những người nói bất cứ gì giúp họ qua được cổng. Bọn mình không thấy điều đó hay. Vâng, bạn có thể quay lại và nói mình lớn tuổi hơn thật, nhưng điều đó không trung thực, và bọn mình sẽ không hướng dẫn bạn nói dối để có được thứ mình muốn.",
   "minorAccountReviewUnder13LegalBody": "Bọn mình đang cố giúp người trẻ dùng Divine theo cách lành mạnh và tích cực cho họ và những người xung quanh. Bọn mình cũng phải tuân theo luật vốn khác nhau tùy nơi. Vì vậy, nếu bạn dưới 13, câu trả lời là hôm nay bạn chưa thể có tài khoản riêng.",
-  "minorAccountReviewParentConsentTitle": "Nếu tài khoản sẽ thuộc về người từ 13 đến 15",
-  "minorAccountReviewParentConsentBody": "Cha mẹ hoặc người giám hộ nên email hỗ trợ Divine kèm một video riêng tư ngắn. Đội ngũ của bọn mình sẽ xem xét và hướng dẫn các bước tiếp theo.\n\nNếu không thể liên hệ cha mẹ hoặc người giám hộ, hoặc việc đó sẽ khiến ai đó gặp nguy hiểm, hãy email hỗ trợ Divine và cho bọn mình biết.",
-  "minorAccountReviewParentConsentHonestyTitle": "Tại sao bọn mình mời cha mẹ hoặc người giám hộ tham gia",
-  "minorAccountReviewParentConsentHonestyBody": "Divine phải tuân theo các luật về độ tuổi trên thế giới. Bọn mình cũng biết rằng hầu hết các cổng tuổi kỹ thuật đều không hoàn hảo. Thay vì giả vờ quy định không tồn tại hay cho rằng nói dối tuổi là ngầu, bọn mình muốn thanh thiếu niên và gia đình đưa ra quyết định chu đáo về cách dùng Divine tốt nhất. Đó là lý do, với các bạn 13-15 tuổi, bọn mình mời cha mẹ tham gia vào quá trình tạo tài khoản.",
-  "minorAccountReviewParentConsentChecklist": "Video cần thể hiện gì",
-  "minorAccountReviewParentConsentChecklistKid": "Bạn teen trong video",
-  "minorAccountReviewParentConsentChecklistPermission": "Cha mẹ hoặc người giám hộ nói trên camera",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Tuyên bố rõ ràng rằng bạn teen từ 13 đến 15 và được phép dùng Divine",
-  "minorAccountReviewParentConsentChecklistSupervision": "Tuyên bố rõ ràng rằng cha mẹ hoặc người giám hộ biết về tài khoản này và sẽ giám sát việc sử dụng",
-  "minorAccountReviewParentConsentPrivacy": "Cách gửi",
-  "minorAccountReviewParentConsentNeverPost": "Đính kèm video khi bạn email hỗ trợ Divine",
-  "minorAccountReviewParentConsentDoNotSave": "Giữ video riêng tư và không đăng nó trong ứng dụng",
-  "minorAccountReviewParentConsentOneMove": "Đội ngũ của bọn mình sẽ xem xét và trả lời các bước tiếp theo",
-  "minorAccountReviewParentConsentEmailCta": "Email hỗ trợ Divine",
-  "minorAccountReviewParentConsentEmailSubject": "Trợ giúp xem xét Divine Greenlight (13-15 tuổi)",
-  "minorAccountReviewParentConsentEmailBody": "Chào đội hỗ trợ Divine,\n\nTôi liên hệ Divine về Divine Greenlight cho một bạn teen 13-15 tuổi.\n\nTôi đã đính kèm một video riêng tư ngắn thể hiện:\n- bạn teen\n- cha mẹ hoặc người giám hộ nói trên camera\n- rằng bạn teen được phép dùng Divine\n- rằng cha mẹ hoặc người giám hộ biết về tài khoản này và sẽ giám sát việc sử dụng\n\nQuốc gia cư trú:\n\nBối cảnh hữu ích:\n\nCảm ơn.",
   "minorAccountReviewParentSupportInstructions": "Hướng dẫn hỗ trợ phụ huynh",
   "minorAccountReviewErrorTitle": "Bọn mình không tải được trạng thái xem xét tài khoản của bạn.",
   "minorAccountReviewErrorBody": "Vui lòng thử lại sau ít phút.",
   "minorAccountReviewTryAgain": "Thử lại",
-  "minorAccountReviewParentContactTitle": "Liên hệ phụ huynh",
-  "minorAccountReviewParentContactHeading": "Thêm email cha mẹ hoặc người giám hộ",
-  "minorAccountReviewParentContactBody": "Bọn mình sẽ dùng địa chỉ này cho việc xem xét sự đồng ý của phụ huynh cho hồ sơ {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "Email cha mẹ hoặc người giám hộ",
-  "minorAccountReviewSubmitting": "Đang gửi...",
-  "minorAccountReviewSubmitEmail": "Gửi email",
   "minorAccountReviewBackToReview": "Quay lại Xem xét tài khoản",
-  "minorAccountReviewSubmissionReceivedTitle": "Đã gửi email",
-  "minorAccountReviewSubmissionReceivedBody": "Bọn mình đã gửi {email} để xem xét. Bọn mình sẽ email địa chỉ này để xác nhận. Khi cha mẹ hoặc người giám hộ của bạn phản hồi, hồ sơ của bạn sẽ tiến triển. Dùng Kiểm tra lại từ màn hình xem xét tài khoản để cập nhật.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Bọn mình đã nhận được liên hệ cha mẹ hoặc người giám hộ cho tài khoản này. Đội ngũ của bọn mình sẽ xem xét trước khi khôi phục quyền truy cập.",
-  "minorAccountReviewMissingCase": "Bọn mình không tìm thấy hồ sơ xem xét đang hoạt động cho tài khoản này.",
-  "minorAccountReviewParentContactError": "Không gửi được email phụ huynh. Vui lòng thử lại.",
   "minorAccountReviewUnder13SupportTitle": "Hỗ trợ phụ huynh",
   "minorAccountReviewUnder13Heading": "Cha mẹ hoặc người giám hộ phải liên hệ Divine",
   "minorAccountReviewUnder13SupportBody": "Với các tài khoản có khả năng dưới 13, bước tiếp theo là cha mẹ hoặc người giám hộ liên hệ qua email.",
@@ -8207,10 +8166,6 @@
   "@creatorHighlightAnalytics": {
     "description": "Private daily creator celebration in Inbox. Uses real publication and view facts; week means the current local calendar week."
   },
-  "minorAccountReviewVideoSubmittedBody": "Video của bạn đã được gửi để xem xét.",
-  "minorAccountReviewVideoSubmittedTitle": "Đã gửi video",
-  "minorAccountReviewRecordConsentPrivacyBody": "Video của bạn được gửi riêng tư đến các nhóm Hỗ trợ và Tin cậy và An toàn của Divine để xem xét. Video không được đăng công khai hoặc chia sẻ với người dùng khác.",
-  "minorAccountReviewRecordConsentRejected": "Nội dung gửi chưa được chấp nhận. Hãy kiểm tra địa chỉ email, quay lại video hoặc dùng email.",
   "dmPendingVideoWaiting": "Đang chờ…",
   "dmPendingVideoPreparing": "Đang chuẩn bị…",
   "dmPendingVideoUploading": "Đang tải lên {percent}",

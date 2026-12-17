@@ -5125,49 +5125,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "On ne peut pas encore te donner de compte",
   "minorAccountReviewUnder13PublicBody": "Divine n'est pas conçu pour les enfants de moins de 13 ans, et les règles des réseaux sociaux à travers le monde nous lient les mains.\n\nBeaucoup de choses sur internet te poussent à mentir pour obtenir ce que tu veux, et on déteste ça. C'est la mauvaise leçon pour la vie, et on ne va pas te l'apprendre ici.",
-  "minorAccountReviewParentConsentTitle": "Si le compte sera celui d'une personne de 13 à 15 ans",
-  "minorAccountReviewParentConsentBody": "Un parent ou tuteur doit écrire au support Divine avec une courte vidéo privée. Notre équipe l'examinera et t'aidera pour les étapes suivantes.\n\nSi contacter un parent ou tuteur n'est pas possible ou mettrait quelqu'un en danger, écris au support Divine et dis-le-nous.",
-  "minorAccountReviewParentConsentChecklist": "Ce que la vidéo doit montrer",
-  "minorAccountReviewParentConsentChecklistKid": "L'ado dans la vidéo",
-  "minorAccountReviewParentConsentChecklistPermission": "Un parent ou tuteur qui parle face caméra",
-  "minorAccountReviewParentConsentChecklistSupervision": "Une déclaration claire indiquant que le parent ou tuteur connaît le compte et en surveillera l'usage",
-  "minorAccountReviewParentConsentPrivacy": "Comment l'envoyer",
-  "minorAccountReviewParentConsentNeverPost": "Joins la vidéo à ton e-mail au support Divine",
-  "minorAccountReviewParentConsentDoNotSave": "Garde la vidéo privée et ne la publie pas dans l'app",
-  "minorAccountReviewParentConsentOneMove": "Notre équipe l'examinera et répondra avec les étapes suivantes",
-  "minorAccountReviewParentConsentEmailCta": "Écrire au support Divine",
-  "minorAccountReviewParentConsentEmailSubject": "Aide pour l'examen Divine Greenlight (13-15 ans)",
-  "minorAccountReviewParentConsentEmailBody": "Bonjour l'équipe support Divine,\n\nje vous écris au sujet de Divine Greenlight pour un ado de 13 à 15 ans.\n\nJ'ai joint une courte vidéo privée qui montre :\n- l'ado\n- un parent ou tuteur qui parle face caméra\n- que l'ado a l'autorisation d'utiliser Divine\n- que le parent ou tuteur connaît le compte et en surveillera l'usage\n\nPays de résidence :\n\nContexte utile :\n\nMerci.",
   "minorAccountReviewParentSupportInstructions": "Instructions du support pour les parents",
   "minorAccountReviewErrorTitle": "On n'a pas pu charger l'état de l'examen de ton compte.",
   "minorAccountReviewErrorBody": "Réessaie dans un instant.",
   "minorAccountReviewTryAgain": "Réessayer",
-  "minorAccountReviewParentContactTitle": "Contact du parent",
-  "minorAccountReviewParentContactHeading": "Ajoute l'e-mail d'un parent ou tuteur",
-  "minorAccountReviewParentContactBody": "On utilisera cette adresse pour l'examen de l'accord parental sur le dossier {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "E-mail du parent ou tuteur",
-  "minorAccountReviewSubmitting": "Envoi...",
-  "minorAccountReviewSubmitEmail": "Envoyer l'e-mail",
   "minorAccountReviewBackToReview": "Retour à l'examen du compte",
-  "minorAccountReviewSubmissionReceivedTitle": "E-mail envoyé",
-  "minorAccountReviewSubmissionReceivedBody": "On a transmis {email} pour examen. On écrira à cette adresse pour confirmer. Dès que ton parent ou tuteur répond, ton dossier avance. Utilise Vérifier à nouveau sur l'écran d'examen du compte pour suivre.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "On a reçu le contact du parent ou tuteur pour ce compte. Notre équipe l'examinera avant de rétablir l'accès.",
-  "minorAccountReviewMissingCase": "On n'a pas trouvé de dossier d'examen actif pour ce compte.",
-  "minorAccountReviewParentContactError": "Impossible d'envoyer l'e-mail du parent. Réessaie.",
   "minorAccountReviewUnder13SupportTitle": "Support parents",
   "minorAccountReviewUnder13Heading": "Un parent ou tuteur doit contacter Divine",
   "minorAccountReviewUnder13SupportBody": "Pour les comptes qui semblent appartenir à des moins de 13 ans, l'étape suivante est un e-mail d'un parent ou tuteur.",
@@ -5233,7 +5195,6 @@
   "devOptionsProtectedMinorEnabledToast": "État mineur protégé forcé",
   "devOptionsProtectedMinorNonMinorToast": "État mineur protégé désactivé",
   "devOptionsProtectedMinorClearedToast": "Surcharge mineur protégé effacée",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Une déclaration claire indiquant que l'ado a entre 13 et 15 ans et a l'autorisation d'utiliser Divine",
   "minorAccountReviewUnder13FamilyTitle": "Ce que ta famille peut faire à la place",
   "minorAccountReviewUnder13FamilyBody": "Un parent ou tuteur peut tenir le compte et publier, et tu peux tout à fait apparaître dans les vidéos avec eux. On veut que les familles profitent de Divine de la façon qui leur convient.",
   "minorAccountReviewUnder13ComeBackTitle": "Quand tu auras 13 ans",
@@ -5979,8 +5940,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Pourquoi on ne va pas te dire de juste revenir en arrière",
   "minorAccountReviewUnder13HonestyBody": "Une grande partie d'internet est conçue pour récompenser les gens qui disent ce qu'il faut pour passer la porte. On ne trouve pas ça génial. Oui, tu pourrais revenir en arrière et dire que tu es plus âgé que tu ne l'es, mais ce ne serait pas honnête, et on ne va pas t'apprendre à mentir pour obtenir ce que tu veux.",
   "minorAccountReviewUnder13LegalBody": "On essaie d'aider les jeunes à utiliser Divine d'une manière saine et positive pour eux et pour leur entourage. On doit aussi respecter des lois qui diffèrent selon les endroits. Donc, si tu as moins de 13 ans, la réponse est que tu ne peux pas avoir ton propre compte aujourd'hui.",
-  "minorAccountReviewParentConsentHonestyTitle": "Pourquoi on demande qu'un parent ou tuteur soit impliqué",
-  "minorAccountReviewParentConsentHonestyBody": "Divine doit respecter les lois liées à l'âge partout dans le monde. On sait aussi que la plupart des contrôles d'âge techniques sont imparfaits. Plutôt que de faire comme si les règles n'existaient pas ou que c'est cool de mentir sur son âge, on veut que les ados et les familles prennent des décisions réfléchies sur la meilleure façon d'utiliser Divine. C'est pourquoi, pour les 13-15 ans, on demande aux parents de faire partie du processus de création du compte.",
   "authUnder16Prefix": "Pas encore 16 ans ? Pas de souci. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6962,10 +6921,6 @@
   "badgeSubscribeAction": "Suivre la communauté",
   "badgeAcceptedHoldersTitle": "Les membres de cette communauté",
   "badgeSubscriptionLoadError": "Impossible de charger tes abonnements aux badges. Réessaie.",
-  "minorAccountReviewVideoSubmittedBody": "Ta vidéo a été envoyée pour examen.",
-  "minorAccountReviewVideoSubmittedTitle": "Vidéo envoyée",
-  "minorAccountReviewRecordConsentPrivacyBody": "Votre vidéo est envoyée en privé aux équipes d’assistance et de confiance et sécurité de Divine pour examen. Elle n’est ni publiée ni partagée avec d’autres utilisateurs.",
-  "minorAccountReviewRecordConsentRejected": "Votre envoi n’a pas été accepté. Vérifiez votre adresse e-mail, refaites la vidéo ou utilisez l’e-mail.",
   "dmPendingVideoWaiting": "En attente…",
   "dmPendingVideoPreparing": "Préparation…",
   "dmPendingVideoUploading": "Envoi du fichier {percent}",

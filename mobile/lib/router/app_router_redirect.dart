@@ -248,7 +248,6 @@ bool _isAuthEntryLocation(String location) {
       location.startsWith(ResetPasswordScreen.path) ||
       location.startsWith(EmailVerificationScreen.path) ||
       location == MinorAccountReviewScreen.welcomePath ||
-      location == MinorAccountReviewParentConsentScreen.path ||
       location == MinorAccountReviewUnder13Screen.path;
 }
 
@@ -270,8 +269,6 @@ typedef _MinorReviewRoutingSignature = ({
   bool hasCase,
   String? moderationConversationPubkey,
   String? moderationConversationId,
-  bool allowsParentVideoOrEmail,
-  bool canSubmitParentConsent,
 });
 
 _MinorReviewRoutingSignature _minorReviewRoutingSignature(
@@ -288,8 +285,6 @@ _MinorReviewRoutingSignature _minorReviewRoutingSignature(
     hasCase: reviewCase != null,
     moderationConversationPubkey: reviewCase?.moderationConversationPubkey,
     moderationConversationId: reviewCase?.moderationConversationId,
-    allowsParentVideoOrEmail: reviewCase?.allowsParentVideoOrEmail ?? false,
-    canSubmitParentConsent: reviewCase?.canSubmitParentConsent ?? false,
   );
 }
 
@@ -567,12 +562,6 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
       location == AccountDeletionRecoveryScreen.path;
   final isPublicReviewRoute = location == MinorAccountReviewScreen.welcomePath;
   final isReviewLoadingRoute = location == MinorAccountReviewLoadingScreen.path;
-  final isPublicParentConsentRoute =
-      location == MinorAccountReviewParentConsentScreen.path;
-  final isParentContactRoute =
-      location == MinorAccountReviewParentContactScreen.path;
-  final isRecordConsentRoute =
-      location == RoutePaths.minorAccountReviewConsentRecord;
   final isPublicUnder13Route = location == MinorAccountReviewUnder13Screen.path;
   final isUnder13SupportRoute =
       location == MinorAccountReviewUnder13SupportScreen.path;
@@ -650,53 +639,18 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
 
   if (authState == AuthState.authenticated &&
       reviewStatus?.isRestricted != true &&
-      (isReviewRoute || isParentContactRoute || isUnder13SupportRoute) &&
+      (isReviewRoute || isUnder13SupportRoute) &&
       !(isReviewRoute && reviewStatus?.currentCase != null)) {
     return VideoFeedPage.pathForIndex(0);
   }
 
-  // The in-app consent recording was for Divine Greenlight, which has ended,
-  // so its flag is always off. Anyone who still reaches the recording route
-  // goes back to their review, or to the 16+ family guide without one.
-  if (authState == AuthState.authenticated && isRecordConsentRoute) {
-    final reviewCase = reviewStatus?.currentCase;
-    if (reviewCase != null && !reviewCase.allowsParentVideoOrEmail) {
-      return reviewCase.isUnder13Path
-          ? MinorAccountReviewUnder13SupportScreen.path
-          : SupportCenterScreen.path;
-    }
-    if (reviewCase != null && !reviewCase.canSubmitParentConsent) {
-      return MinorAccountReviewScreen.path;
-    }
-    if (!ref.read(
-      isFeatureEnabledProvider(FeatureFlag.minorConsentInAppRecording),
-    )) {
-      return reviewStatus?.isRestricted == true
-          ? MinorAccountReviewScreen.path
-          : MinorAccountReviewScreen.welcomePath;
-    }
-  }
-
   if (authState == AuthState.authenticated &&
       reviewStatus?.isRestricted == true) {
-    final reviewCase = reviewStatus?.currentCase;
-    if (isParentContactRoute || isRecordConsentRoute) {
-      if (reviewCase == null) {
-        return MinorAccountReviewScreen.path;
-      }
-      if (!reviewCase.allowsParentVideoOrEmail) {
-        return MinorAccountReviewUnder13SupportScreen.path;
-      }
-    }
-
     if (!isReviewRoute &&
-        !isParentContactRoute &&
-        !isRecordConsentRoute &&
         !isUnder13SupportRoute &&
         !isSupportRoute &&
         !isModerationConversationRoute &&
         !isPublicReviewRoute &&
-        !isPublicParentConsentRoute &&
         !isPublicUnder13Route) {
       final dmTap = _inboxDmTapToken(state.uri);
       Log.info(
