@@ -75,9 +75,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 part 'video_recorder_event.dart';
 part 'video_recorder_state.dart';
 
-/// SharedPreferences key for the last-used camera lens.
-const _kLastUsedCameraLensKey = 'camera_last_used_lens';
-
 /// SharedPreferences key for the last-used video stabilization mode.
 const _kLastUsedStabilizationModeKey = 'camera_last_used_stabilization';
 
@@ -503,12 +500,23 @@ class VideoRecorderBloc
   /// SharedPreferences key for the low-light boost's on/off choice.
   static const lowLightBoostPrefsKey = 'camera_low_light_boost_enabled';
 
+  static const _lastUsedPhoneLensKey = 'camera_last_used_lens';
+  // A legacy Mac choice of "back" could mean a USB webcam. Keep choices
+  // made under the built-in and Continuity Camera policy in a separate key.
+  static const _lastUsedMacLensKey = 'camera_macos_last_used_lens';
+
   /// The keys above that belong to this device, not to an account: an
   /// account switch leaves the camera as it was.
   static const List<String> deviceScopedPrefsKeys = [
     levelEnabledPrefsKey,
     lowLightBoostPrefsKey,
+    _lastUsedPhoneLensKey,
+    _lastUsedMacLensKey,
   ];
+
+  String get _lastUsedCameraLensKey => DivineCameraLens.allCamerasFaceUser
+      ? _lastUsedMacLensKey
+      : _lastUsedPhoneLensKey;
 
   /// How long the zoom ruler stays visible after the last pinch activity
   /// before the auto-hide timer clears it.
@@ -773,7 +781,7 @@ class VideoRecorderBloc
       emit(state.copyWith(stopMotionStatus: StopMotionStatus.idle));
     }
 
-    final savedLensString = prefs.getString(_kLastUsedCameraLensKey);
+    final savedLensString = prefs.getString(_lastUsedCameraLensKey);
     final initialLens = savedLensString != null
         ? DivineCameraLens.fromNativeString(savedLensString)
         : DivineCameraLens.allCamerasFaceUser
@@ -4220,7 +4228,7 @@ class VideoRecorderBloc
   Future<void> _saveCurrentLensPreference() async {
     final lens = _cameraService.currentLens;
     final prefs = _readSharedPreferences();
-    await prefs.setString(_kLastUsedCameraLensKey, lens.toNativeString());
+    await prefs.setString(_lastUsedCameraLensKey, lens.toNativeString());
     Log.debug(
       '💾 Saved camera lens preference: ${lens.displayName}',
       name: 'VideoRecorderBloc',

@@ -849,6 +849,25 @@ void main() {
       late Completer<bool> switchGate;
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'remembers a successful Mac camera switch under the Mac lens key',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          when(() => cameraService.switchCamera())
+              .thenAnswer((_) async => true);
+          when(() => cameraService.currentLens)
+              .thenReturn(DivineCameraLens.back);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
+        verify: (_) {
+          verify(() => prefs.setString('camera_macos_last_used_lens', 'back'))
+              .called(1);
+          verifyNever(() => prefs.setString('camera_last_used_lens', any()));
+        },
+        tearDown: () => debugDefaultTargetPlatformOverride = null,
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'raises then clears isSwitchingCamera and isFlippingCamera and '
         'propagates the new previewTextureId on a successful switch',
         setUp: () {
@@ -5746,9 +5765,11 @@ void main() {
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'first opens a Mac on its own camera, not on a nearby iPhone',
+        'opens a Mac on its own camera after a legacy webcam selection',
         setUp: () {
           debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          when(() => prefs.getString('camera_last_used_lens'))
+              .thenReturn('back');
         },
         build: buildBloc,
         act: (bloc) => bloc.add(const VideoRecorderInitializeRequested()),
@@ -5775,7 +5796,7 @@ void main() {
         setUp: () {
           debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
           when(
-            () => prefs.getString('camera_last_used_lens'),
+            () => prefs.getString('camera_macos_last_used_lens'),
           ).thenReturn('back');
         },
         build: buildBloc,

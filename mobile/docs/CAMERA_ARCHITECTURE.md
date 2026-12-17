@@ -57,7 +57,7 @@ The usage descriptions are `NSCameraUsageDescription` and `NSMicrophoneUsageDesc
 
 ## Camera startup
 
-`VideoRecorderInitializeRequested` restores the last-used mode, lens (default: back, or front on a Mac) and stabilization (default: `standard`, since `auto` resolves on iOS to a look-ahead mode that delays every stop by about 1.6 s). They are stored in `SharedPreferences` under `camera_last_used_recorder_mode`, `camera_last_used_lens` and `camera_last_used_stabilization`.
+`VideoRecorderInitializeRequested` restores the last-used mode, lens (default: back, or front on a Mac) and stabilization (default: `standard`, since `auto` resolves on iOS to a look-ahead mode that delays every stop by about 1.6 s). They are stored in `SharedPreferences` under `camera_last_used_recorder_mode`, `camera_last_used_lens` and `camera_last_used_stabilization`. On macOS, `camera_macos_last_used_lens` stores the lens choice under the built-in and Continuity Camera policy. After an upgrade, the recorder starts with the built-in camera when available so a saved USB webcam choice cannot select an iPhone.
 
 `CameraService.initialize` then receives everything that is fixed for the life of the capture session:
 
