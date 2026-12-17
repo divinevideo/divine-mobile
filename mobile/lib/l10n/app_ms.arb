@@ -8552,5 +8552,20 @@
   "desktopRailLibrary": "Pustaka",
   "desktopRailCreate": "Cipta",
   "desktopToggleAutoAdvance": "Maju automatik",
-  "desktopToggleReactions": "Reaksi"
+  "desktopToggleReactions": "Reaksi",
+  "desktopAboutMadeWith": "Dibuat bersama",
+  "desktopProvenanceVerified": "Disahkan",
+  "desktopProvenanceRecordedInDivine": "Dirakam dengan kamera Divine dan ditandatangani pada peranti. Tiada apa-apa di sini yang dijana.",
+  "desktopProvenanceHowWeVerify": "Cara kami mengesahkan",
+  "desktopMenuComment": "Komen",
+  "desktopCopyLink": "Salin pautan",
+  "desktopShareTitle": "Kongsi loop",
+  "desktopShareSendTo": "Hantar kepada",
+  "desktopShareSaveToLibrary": "Simpan ke Pustaka",
+  "desktopShareEscToClose": "Esc untuk tutup",
+  "desktopCreatorLatestLoops": "Loop terkini",
+  "desktopCreatorOpenProfile": "Buka profil",
+  "desktopCreatorFollowedByOne": "Diikuti oleh {name}",
+  "desktopCreatorFollowedByTwo": "Diikuti oleh {first} dan {second}",
+  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second} dan {count} lagi"
 }

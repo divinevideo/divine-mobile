@@ -6347,5 +6347,20 @@
   "desktopRailLibrary": "Library",
   "desktopRailCreate": "Gumawa",
   "desktopToggleAutoAdvance": "Auto advance",
-  "desktopToggleReactions": "Reactions"
+  "desktopToggleReactions": "Reactions",
+  "desktopAboutMadeWith": "Kasamang gumawa",
+  "desktopProvenanceVerified": "Beripikado",
+  "desktopProvenanceRecordedInDivine": "Kinunan sa Divine camera at nilagdaan sa device. Walang generated dito.",
+  "desktopProvenanceHowWeVerify": "Paano kami nagbeberipika",
+  "desktopMenuComment": "Magkomento",
+  "desktopCopyLink": "Kopyahin ang link",
+  "desktopShareTitle": "I-share ang loop",
+  "desktopShareSendTo": "Ipadala kay",
+  "desktopShareSaveToLibrary": "I-save sa Library",
+  "desktopShareEscToClose": "Esc para isara",
+  "desktopCreatorLatestLoops": "Pinakabagong loops",
+  "desktopCreatorOpenProfile": "Buksan ang profile",
+  "desktopCreatorFollowedByOne": "Sinusundan ni {name}",
+  "desktopCreatorFollowedByTwo": "Sinusundan nina {first} at {second}",
+  "desktopCreatorFollowedByMore": "Sinusundan nina {first}, {second} at {count} pa"
 }

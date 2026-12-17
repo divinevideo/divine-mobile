@@ -4075,6 +4075,36 @@ void main() {
     );
 
     testWidgetsWithSurfaceSize(
+      'leaves the creator to their own tab',
+      (tester) async {
+        await pumpPanel(tester, _makeVideo(title: 'Beside the video'));
+
+        expect(find.text('Beside the video'), findsOneWidget);
+        expect(find.text('Creator'), findsNothing);
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'stands the provenance card at the foot of the panel',
+      (tester) async {
+        await pumpPanel(
+          tester,
+          _makeVideo(
+            title: 'Proven',
+            rawTags: const {'verification': 'verified_mobile'},
+          ),
+        );
+
+        final panel = tester.getRect(find.byType(VideoMetadataPanel));
+        final howWeVerify = tester.getRect(
+          find.text(_l10n(tester).desktopProvenanceHowWeVerify),
+        );
+        // The card's padding and the panel's 24 under it.
+        expect(panel.bottom - howWeVerify.bottom, lessThan(64));
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
       "reads its counts from the feed item's interactions",
       (tester) async {
         await pumpPanel(tester, _makeVideo(title: 'Counted'));

@@ -7,6 +7,7 @@ import 'package:models/models.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_progress_bar.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
@@ -284,6 +285,7 @@ void main() {
       WidgetTester tester, {
       required double? aspectRatio,
       bool showScrim = false,
+      Widget? progressBar,
     }) => tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -294,12 +296,34 @@ void main() {
               style: const FeedStageStyle(),
               aspectRatio: aspectRatio,
               showScrim: showScrim,
+              progressBar: progressBar,
               child: const SizedBox.expand(key: childKey),
             ),
           ),
         ),
       ),
     );
+
+    testWidgets("lays the progress line along the frame's bottom edge", (
+      tester,
+    ) async {
+      const line = ValueKey('progress');
+      tester.view.physicalSize = stage;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpFrame(
+        tester,
+        aspectRatio: 9 / 16,
+        progressBar: const SizedBox.expand(key: line),
+      );
+
+      final rect = tester.getRect(find.byKey(line));
+      // The design's loop: 441 wide, ending 24 above the stage's edge.
+      expect(rect.width, moreOrLessEquals(441));
+      expect(rect.bottom, moreOrLessEquals(876));
+      expect(rect.height, equals(FeedStageProgressBar.height));
+    });
 
     testWidgets("insets the video layer from the stage's edges", (
       tester,

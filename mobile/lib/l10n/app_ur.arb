@@ -8552,5 +8552,20 @@
   "desktopRailLibrary": "لائبریری",
   "desktopRailCreate": "بنائیں",
   "desktopToggleAutoAdvance": "خودکار آگے بڑھنا",
-  "desktopToggleReactions": "ردعمل"
+  "desktopToggleReactions": "ردعمل",
+  "desktopAboutMadeWith": "ساتھ مل کر بنایا",
+  "desktopProvenanceVerified": "تصدیق شدہ",
+  "desktopProvenanceRecordedInDivine": "Divine کیمرے سے ریکارڈ کیا گیا اور ڈیوائس پر دستخط کیے گئے۔ یہاں کچھ بھی AI سے نہیں بنا۔",
+  "desktopProvenanceHowWeVerify": "ہم تصدیق کیسے کرتے ہیں",
+  "desktopMenuComment": "تبصرہ کریں",
+  "desktopCopyLink": "لنک کاپی کریں",
+  "desktopShareTitle": "لوپ شیئر کریں",
+  "desktopShareSendTo": "انہیں بھیجیں",
+  "desktopShareSaveToLibrary": "لائبریری میں محفوظ کریں",
+  "desktopShareEscToClose": "بند کرنے کے لیے Esc",
+  "desktopCreatorLatestLoops": "تازہ ترین لوپس",
+  "desktopCreatorOpenProfile": "پروفائل کھولیں",
+  "desktopCreatorFollowedByOne": "{name} فالو کرتے ہیں",
+  "desktopCreatorFollowedByTwo": "{first} اور {second} فالو کرتے ہیں",
+  "desktopCreatorFollowedByMore": "{first}، {second} اور {count} مزید فالو کرتے ہیں"
 }

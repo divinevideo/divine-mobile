@@ -7310,5 +7310,20 @@
   "desktopRailLibrary": "Pustaka",
   "desktopRailCreate": "Buat",
   "desktopToggleAutoAdvance": "Lanjut otomatis",
-  "desktopToggleReactions": "Reaksi"
+  "desktopToggleReactions": "Reaksi",
+  "desktopAboutMadeWith": "Dibuat bersama",
+  "desktopProvenanceVerified": "Terverifikasi",
+  "desktopProvenanceRecordedInDivine": "Direkam dengan kamera Divine dan ditandatangani di perangkat. Tidak ada yang dibuat AI di sini.",
+  "desktopProvenanceHowWeVerify": "Cara kami memverifikasi",
+  "desktopMenuComment": "Komentari",
+  "desktopCopyLink": "Salin tautan",
+  "desktopShareTitle": "Bagikan loop",
+  "desktopShareSendTo": "Kirim ke",
+  "desktopShareSaveToLibrary": "Simpan ke Pustaka",
+  "desktopShareEscToClose": "Esc untuk menutup",
+  "desktopCreatorLatestLoops": "Loop terbaru",
+  "desktopCreatorOpenProfile": "Buka profil",
+  "desktopCreatorFollowedByOne": "Diikuti oleh {name}",
+  "desktopCreatorFollowedByTwo": "Diikuti oleh {first} dan {second}",
+  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second}, dan {count} lainnya"
 }

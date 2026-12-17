@@ -172,6 +172,9 @@ class _MetadataCollaboratorsSectionBodyState
 
   @override
   Widget build(BuildContext context) {
+    final label = MetadataPanelScope.isOf(context)
+        ? context.l10n.desktopAboutMadeWith
+        : context.l10n.metadataCollaboratorsLabel;
     final visible = widget.visibility.visiblePubkeys;
     final namesSettled = _namesSettled(ref, visible);
     final canReveal = visible.isNotEmpty && (namesSettled || _graceElapsed);
@@ -187,7 +190,7 @@ class _MetadataCollaboratorsSectionBodyState
     final Widget? content;
     if (canReveal) {
       content = MetadataSection(
-        label: context.l10n.metadataCollaboratorsLabel,
+        label: label,
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -202,7 +205,7 @@ class _MetadataCollaboratorsSectionBodyState
       );
     } else if (visible.isNotEmpty) {
       content = _UserChipsSkeleton(
-        label: context.l10n.metadataCollaboratorsLabel,
+        label: label,
         chipCount: visible.length,
       );
     } else {
@@ -642,7 +645,7 @@ class _TappableUserChip extends ConsumerWidget {
         UserProfile.defaultDisplayNameFor(pubkey);
 
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: metadataChipPaddingOf(context),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         color: context.vineColors.surfaceContainer,

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_progress_bar.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart'
     show VideoOverlayActions, VideoOverlayScrims;
 import 'package:openvine/widgets/video_feed_item/video_sticker_tap_areas.dart';
@@ -219,13 +220,14 @@ class FeedStageBackdrop extends StatelessWidget {
 /// to the stage's video frame, and rounds and shadows that frame.
 ///
 /// With [showScrim] the frame also darkens towards its bottom edge, under
-/// the caption the overlay draws there.
+/// the caption the overlay draws there. [progressBar] lies along that edge.
 class FeedStageVideoFrame extends StatelessWidget {
   const FeedStageVideoFrame({
     required this.style,
     required this.aspectRatio,
     required this.child,
     this.showScrim = false,
+    this.progressBar,
     super.key,
   });
 
@@ -237,11 +239,16 @@ class FeedStageVideoFrame extends StatelessWidget {
 
   final bool showScrim;
 
+  /// Drawn [FeedStageProgressBar.height] tall along the frame's bottom edge,
+  /// inside its rounded corners.
+  final Widget? progressBar;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final aspectRatio = this.aspectRatio;
+    final progressBar = this.progressBar;
     return Padding(
       padding: style.videoInsets,
       child: aspectRatio == null || aspectRatio <= 0
@@ -284,6 +291,16 @@ class FeedStageVideoFrame extends StatelessWidget {
                         children: [
                           child,
                           if (showScrim) _FrameScrim(frame: frame),
+                          if (progressBar != null)
+                            Positioned.fromRect(
+                              rect: Rect.fromLTWH(
+                                frame.left,
+                                frame.bottom - FeedStageProgressBar.height,
+                                frame.width,
+                                FeedStageProgressBar.height,
+                              ),
+                              child: progressBar,
+                            ),
                         ],
                       ),
                     ),

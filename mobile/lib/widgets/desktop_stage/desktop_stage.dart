@@ -9,6 +9,9 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/feed/feed_mode_switch.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
+import 'package:openvine/ui/desktop/desktop_tooltip.dart';
+import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_actions.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_panel.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
@@ -28,6 +31,7 @@ class DesktopStage extends StatefulWidget {
     required this.topBar,
     this.onPreviousVideo,
     this.onNextVideo,
+    this.onInteraction,
     super.key,
   });
 
@@ -43,6 +47,10 @@ class DesktopStage extends StatefulWidget {
 
   /// Shows the video after the current one.
   final VoidCallback? onNextVideo;
+
+  /// Reports that the viewer did something with the video from its menu or
+  /// the keyboard.
+  final VoidCallback? onInteraction;
 
   @override
   State<DesktopStage> createState() => _DesktopStageState();
@@ -72,41 +80,51 @@ class _DesktopStageState extends State<DesktopStage> {
           bloc: _comments,
           listenWhen: (_, request) => request != null,
           listener: (_, _) => _stage.showTab(DesktopStageTab.comments),
-          child: Row(
-            children: [
-              Expanded(
-                key: const ValueKey('desktop-stage'),
-                child: ColoredBox(
-                  color: VineTheme.backgroundCamera,
-                  child: ClipRect(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: widget.feed),
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          child: widget.topBar,
-                        ),
-                        if (onPrevious != null && onNext != null)
-                          PositionedDirectional(
-                            end: 32,
-                            top: insets.top,
-                            bottom: insets.bottom,
-                            child: Center(
-                              child: _StagePager(
-                                onPrevious: onPrevious,
-                                onNext: onNext,
-                              ),
+          child: DesktopStageActions(
+            onPreviousVideo: onPrevious,
+            onNextVideo: onNext,
+            onInteraction: widget.onInteraction,
+            child: Row(
+              children: [
+                Expanded(
+                  key: const ValueKey('desktop-stage'),
+                  child: ColoredBox(
+                    color: VineTheme.backgroundCamera,
+                    child: ClipRect(
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: DesktopStageContextMenu(
+                              onOpen: widget.onInteraction,
+                              child: widget.feed,
                             ),
                           ),
-                      ],
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: widget.topBar,
+                          ),
+                          if (onPrevious != null && onNext != null)
+                            PositionedDirectional(
+                              end: 32,
+                              top: insets.top,
+                              bottom: insets.bottom,
+                              child: Center(
+                                child: _StagePager(
+                                  onPrevious: onPrevious,
+                                  onNext: onNext,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              DesktopStagePanel(commentsPanel: _comments),
-            ],
+                DesktopStagePanel(commentsPanel: _comments),
+              ],
+            ),
           ),
         ),
       ),
@@ -154,21 +172,31 @@ class _StagePager extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 12,
         children: [
-          DivineIconButton(
-            icon: DivineIconName.caretUp,
-            type: DivineIconButtonType.secondary,
-            size: DivineIconButtonSize.compact,
-            semanticIdentifier: 'desktop_stage_previous',
-            semanticLabel: l10n.menuBarPreviousVideo,
-            onPressed: onPrevious,
+          DesktopTooltip(
+            label: l10n.menuBarPreviousVideo,
+            shortcut: FeedShortcutKeys.previousVideo,
+            side: DesktopTooltipSide.start,
+            child: DivineIconButton(
+              icon: DivineIconName.caretUp,
+              type: DivineIconButtonType.secondary,
+              size: DivineIconButtonSize.compact,
+              semanticIdentifier: 'desktop_stage_previous',
+              semanticLabel: l10n.menuBarPreviousVideo,
+              onPressed: onPrevious,
+            ),
           ),
-          DivineIconButton(
-            icon: DivineIconName.caretDown,
-            type: DivineIconButtonType.secondary,
-            size: DivineIconButtonSize.compact,
-            semanticIdentifier: 'desktop_stage_next',
-            semanticLabel: l10n.menuBarNextVideo,
-            onPressed: onNext,
+          DesktopTooltip(
+            label: l10n.menuBarNextVideo,
+            shortcut: FeedShortcutKeys.nextVideo,
+            side: DesktopTooltipSide.start,
+            child: DivineIconButton(
+              icon: DivineIconName.caretDown,
+              type: DivineIconButtonType.secondary,
+              size: DivineIconButtonSize.compact,
+              semanticIdentifier: 'desktop_stage_next',
+              semanticLabel: l10n.menuBarNextVideo,
+              onPressed: onNext,
+            ),
           ),
         ],
       ),

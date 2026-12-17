@@ -7360,5 +7360,20 @@
   "desktopRailLibrary": "ቤተ መፃህፍት",
   "desktopRailCreate": "ፍጠር",
   "desktopToggleAutoAdvance": "ራስ-ሰር ማስቀደም",
-  "desktopToggleReactions": "ምላሾች"
+  "desktopToggleReactions": "ምላሾች",
+  "desktopAboutMadeWith": "አብረው የሠሩት",
+  "desktopProvenanceVerified": "ተረጋግጧል",
+  "desktopProvenanceRecordedInDivine": "በDivine ካሜራ ተቀርጾ በመሣሪያው ላይ ተፈርሟል። እዚህ ምንም ነገር በAI አልተፈጠረም።",
+  "desktopProvenanceHowWeVerify": "እንዴት እንደምናረጋግጥ",
+  "desktopMenuComment": "አስተያየት ይስጡ",
+  "desktopCopyLink": "አገናኝ ይቅዱ",
+  "desktopShareTitle": "ቀለበት ያጋሩ",
+  "desktopShareSendTo": "ይላኩ ለ",
+  "desktopShareSaveToLibrary": "ወደ ቤተ-መጽሐፍት ያስቀምጡ",
+  "desktopShareEscToClose": "ለመዝጋት Esc",
+  "desktopCreatorLatestLoops": "የቅርብ ጊዜ ቀለበቶች",
+  "desktopCreatorOpenProfile": "መገለጫ ይክፈቱ",
+  "desktopCreatorFollowedByOne": "{name} ይከተላቸዋል",
+  "desktopCreatorFollowedByTwo": "{first} እና {second} ይከተሏቸዋል",
+  "desktopCreatorFollowedByMore": "{first}፣ {second} እና ሌሎች {count} ይከተሏቸዋል"
 }

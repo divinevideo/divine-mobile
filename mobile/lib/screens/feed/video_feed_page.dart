@@ -518,6 +518,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
       topBar: DesktopStageTopBar(
         onInteraction: _playbackBudget.recordInteraction,
       ),
+      onInteraction: _playbackBudget.recordInteraction,
       onPreviousVideo: canPage
           ? () => _feedVideosKey.currentState?.showPreviousVideo()
           : null,

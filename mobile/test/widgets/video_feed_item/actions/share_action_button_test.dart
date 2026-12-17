@@ -57,6 +57,7 @@ import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart'
 import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/services/video_sharing_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
 import 'package:openvine/widgets/find_people_sheet.dart';
 import 'package:openvine/widgets/instagram_story_share_sheet.dart';
@@ -3250,6 +3251,182 @@ void main() {
           );
         },
       );
+    });
+
+    group('in the desktop layout', () {
+      const link = 'https://divine.video/video/synthetic';
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final friends = [
+        for (var i = 1; i <= 8; i++)
+          ShareableUser(
+            pubkey: testPubkeyFromSeed(i),
+            displayName: 'Friend $i',
+          ),
+      ];
+
+      setUp(() {
+        when(
+          () => mockVideoSharingService.generateShareUrl(any()),
+        ).thenReturn(link);
+        when(
+          () => mockVideoSharingService.cachedShortUrl(any()),
+        ).thenReturn(null);
+        when(
+          () => mockVideoSharingService.recentlySharedWith,
+        ).thenReturn(friends);
+      });
+
+      Future<void> openDialog(
+        WidgetTester tester, {
+        VideoEvent? video,
+      }) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: DesktopLayoutScope(
+              isActive: true,
+              child: Scaffold(
+                body: ShareActionButton(video: video ?? testVideo),
+              ),
+            ),
+            additionalOverrides: [
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                mockRankingSignalsLoader,
+              ),
+              videoSharingServiceProvider.overrideWith(
+                (ref) => mockVideoSharingService,
+              ),
+            ],
+            mockAuthService: createMockAuthService(),
+            mockProfileRepository: mockProfileRepository,
+          ),
+        );
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('opens a dialog with the video, its link and the ways to '
+          'share', (tester) async {
+        await openDialog(tester);
+
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+        expect(find.text('Test Video'), findsOneWidget);
+        expect(find.text('divine.video/video/synthetic'), findsOneWidget);
+        for (final label in [
+          l10n.desktopCopyLink,
+          l10n.shareSheetAddToList,
+          l10n.shareSheetShareVia,
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        // Saving a video for later is in its own menu, not here.
+        expect(find.text(l10n.shareSheetSave), findsNothing);
+      });
+
+      testWidgets('offers Save to Library, under that name', (tester) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(pubkey: testPubkeyFromSeed(71)),
+        );
+
+        expect(find.text(l10n.desktopShareSaveToLibrary), findsOneWidget);
+        expect(find.text(l10n.shareSheetAddToClips), findsNothing);
+      });
+
+      testWidgets('offers no Save to Library where the creator declined '
+          'remixes', (tester) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(
+            pubkey: testPubkeyFromSeed(71),
+            rawTags: const {'allow_video_reuse': 'false'},
+          ),
+        );
+
+        expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+        expect(find.text(l10n.desktopShareSaveToLibrary), findsNothing);
+      });
+
+      testWidgets('shows six people and a search for the rest', (
+        tester,
+      ) async {
+        await openDialog(tester);
+
+        expect(find.text('Friend 6'), findsOneWidget);
+        expect(find.text('Friend 7'), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel(l10n.shareFindPeople));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FindPeopleSheet), findsOneWidget);
+      });
+
+      testWidgets('picking someone swaps the actions for a message', (
+        tester,
+      ) async {
+        await openDialog(tester);
+
+        await tester.longPress(find.text('Friend 1'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.text(l10n.desktopCopyLink), findsNothing);
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+      });
+
+      testWidgets('Copy copies the link, closes and says so', (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied.add((call.arguments as Map)['text'] as String);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await openDialog(tester);
+
+        await tester.tap(find.text(l10n.shareSheetCopy));
+        await tester.pumpAndSettle();
+
+        expect(copied, equals([link]));
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+        expect(find.text(l10n.shareCopiedPostLink), findsOneWidget);
+      });
+
+      testWidgets('shows the short link once there is one', (tester) async {
+        when(
+          () => mockVideoSharingService.cachedShortUrl(link),
+        ).thenReturn('https://divine.video/l/Abc12345');
+
+        await openDialog(tester);
+
+        expect(find.text('divine.video/l/Abc12345'), findsOneWidget);
+      });
+
+      testWidgets('Esc and the close button close it', (tester) async {
+        await openDialog(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+
+        await tester.tap(find.byType(ShareActionButton));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.desktopShareTitle), findsNothing);
+      });
     });
   });
 }
