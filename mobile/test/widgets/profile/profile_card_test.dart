@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
+import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,7 @@ import 'package:openvine/widgets/profile/profile_badge_chip.dart';
 import 'package:openvine/widgets/profile/profile_card.dart';
 import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -503,6 +505,32 @@ void main() {
         expect(find.byType(ProfileCard), findsNothing);
       });
 
+      testWidgets('tapping the avatar opens the full profile', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+
+        await tester.tap(find.byType(UserAvatar));
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsOneWidget);
+        expect(find.byType(ProfileCard), findsNothing);
+      });
+
+      testWidgets('tapping the name opens the full profile', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+
+        await tester.tap(find.text('Valentina'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsOneWidget);
+        expect(find.byType(ProfileCard), findsNothing);
+      });
+
       testWidgets('swiping up opens the full profile', (tester) async {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
@@ -727,6 +755,127 @@ void main() {
 
         expect(find.text('elsewhere'), findsOneWidget);
         expect(find.byType(ProfileCard), findsNothing);
+      });
+    });
+
+    group('More menu', () {
+      Future<void> openMenu(WidgetTester tester) async {
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.profileMoreButton),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final back = find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIconButton &&
+            widget.icon == DivineIconName.caretLeft,
+      );
+      final viewProfile = find.text(_l10n.inboxConversationViewProfileButton);
+      final blockRow = find.text(_l10n.profileBlockDisplayName('Valentina'));
+
+      testWidgets('turns the card into the menu, in the same sheet', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+
+        await openMenu(tester);
+
+        expect(find.byType(VineBottomSheet), findsOneWidget);
+        expect(find.text('Valentina'), findsOneWidget);
+        expect(blockRow, findsOneWidget);
+        expect(viewProfile, findsNothing);
+      });
+
+      testWidgets('Back returns to the card', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        await openMenu(tester);
+
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+
+        expect(viewProfile, findsOneWidget);
+        expect(blockRow, findsNothing);
+      });
+
+      testWidgets('the system back returns to the card, then closes it', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        await openMenu(tester);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(viewProfile, findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileCard), findsNothing);
+        expect(find.text('player'), findsOneWidget);
+      });
+
+      testWidgets('asks before blocking on a third page', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        await openMenu(tester);
+
+        await tester.tap(blockRow);
+        await tester.pumpAndSettle();
+        expect(find.byType(VineBottomSheet), findsOneWidget);
+        expect(
+          find.text(_l10n.profileBlockTitle('Valentina')),
+          findsOneWidget,
+        );
+
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(blockRow, findsOneWidget);
+      });
+
+      testWidgets('swiping the menu up opens nothing', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        await openMenu(tester);
+
+        await tester.fling(blockRow, const Offset(0, -120), 800);
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsNothing);
+        expect(blockRow, findsOneWidget);
+      });
+
+      testWidgets('fits a small screen at a large text size', (tester) async {
+        tester.view.physicalSize = const Size(320 * 2, 568 * 2);
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        await openMenu(tester);
+
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(blockRow);
+        await tester.pumpAndSettle();
+        await tester.tap(blockRow);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       });
     });
 

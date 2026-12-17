@@ -32,17 +32,13 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
   /// Name to use while the profile has none of its own.
   String? get actionsDisplayNameHint;
 
-  /// Whether the menu lists "Award a badge".
-  bool get offersAwardInMenu => true;
-
   /// Shows [receipt] for a finished block and leaves this surface, which is
   /// about someone the viewer no longer wants to see.
   void showBlockedReceipt(SnackBar receipt);
 
   /// Opens the ⋮ menu and carries out the action picked in it.
   Future<void> showMoreActions() async {
-    final l10n = context.l10n;
-    final fallbackName = l10n.profileUserFallback;
+    final fallbackName = context.l10n.profileUserFallback;
     final otherProfileBloc = context.read<OtherProfileBloc>();
     final isBlocked = otherProfileBloc.isBlocked;
     final isFollowing = otherProfileBloc.isFollowing;
@@ -68,7 +64,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
             isBlocked: isBlocked,
             showAddToList: showAddToList,
             showReport: !isOwnProfile,
-            showAwardBadge: offersAwardInMenu && !isOwnProfile,
+            showAwardBadge: !isOwnProfile,
           );
         },
       ),
@@ -76,7 +72,13 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
     );
 
     if (!mounted || result == null) return;
+    await carryOut(result);
+  }
 
+  /// Carries out [result], picked in a More menu.
+  Future<void> carryOut(MoreSheetResult result) async {
+    final l10n = context.l10n;
+    final fallbackName = l10n.profileUserFallback;
     switch (result) {
       case MoreSheetResult.copy:
         final npub = NostrKeyUtils.encodePubKey(actionsPubkey);

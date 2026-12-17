@@ -18,6 +18,7 @@ import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
 import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
+import 'package:openvine/blocs/profile_card_pages/profile_card_pages_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
@@ -40,6 +41,7 @@ import 'package:openvine/widgets/profile/other_profile_actions.dart';
 import 'package:openvine/widgets/profile/profile_about_text.dart';
 import 'package:openvine/widgets/profile/profile_badge_chip.dart';
 import 'package:openvine/widgets/profile/profile_card_expansion.dart';
+import 'package:openvine/widgets/profile/profile_card_pages.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_link_scope.dart';
 import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
@@ -134,10 +136,15 @@ Future<void> showProfileCard(
         scrollable: false,
         showHeader: false,
         showHeaderDivider: false,
-        contentWrapper: (sheetContext, sheet) => _ProfileCardFrame(
-          expansion: expansion,
-          onViewProfile: () => viewProfile(sheetContext),
-          child: sheet,
+        contentWrapper: (sheetContext, sheet) => BlocProvider(
+          create: (_) => ProfileCardPagesCubit(),
+          child: _BackToPreviousPageOnPop(
+            child: _ProfileCardFrame(
+              expansion: expansion,
+              onViewProfile: () => viewProfile(sheetContext),
+              child: sheet,
+            ),
+          ),
         ),
         body: Builder(
           builder: (context) => ProfileCard(
@@ -177,6 +184,28 @@ Future<void> showProfileCard(
           trafficSource: ViewTrafficSource.profile,
         ),
       ).push<void>(context);
+  }
+}
+
+/// Sends a back gesture on a page opened over the card to the page before it,
+/// rather than closing the sheet.
+class _BackToPreviousPageOnPop extends StatelessWidget {
+  const _BackToPreviousPageOnPop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOnCard = context.select(
+      (ProfileCardPagesCubit pages) => pages.state.page == .card,
+    );
+    return PopScope(
+      canPop: isOnCard,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.read<ProfileCardPagesCubit>().wentBack();
+      },
+      child: child,
+    );
   }
 }
 
@@ -272,19 +301,24 @@ class _ProfileCardFrameState extends State<_ProfileCardFrame>
 
   @override
   Widget build(BuildContext context) {
+    final isOnCard = context.select(
+      (ProfileCardPagesCubit pages) => pages.state.page == .card,
+    );
     return RawGestureDetector(
       // "View profile" does the same for assistive technology.
       excludeFromSemantics: true,
       gestures: {
-        _SwipeUpRecognizer:
-            GestureRecognizerFactoryWithHandlers<_SwipeUpRecognizer>(
-              _SwipeUpRecognizer.new,
-              (recognizer) => recognizer
-                ..onStart = _start
-                ..onUpdate = _update
-                ..onEnd = _end
-                ..onCancel = _settle,
-            ),
+        // The menu is not the profile in short, so it opens into nothing.
+        if (isOnCard)
+          _SwipeUpRecognizer:
+              GestureRecognizerFactoryWithHandlers<_SwipeUpRecognizer>(
+                _SwipeUpRecognizer.new,
+                (recognizer) => recognizer
+                  ..onStart = _start
+                  ..onUpdate = _update
+                  ..onEnd = _end
+                  ..onCancel = _settle,
+              ),
       },
       // The page's own messenger would draw underneath the sheet. This one
       // draws in a Scaffold laid over the card, which takes no taps and, being
@@ -571,16 +605,20 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
   @override
   String? get actionsDisplayNameHint => widget.displayNameHint;
 
-  /// The card has its own chip for it.
-  @override
-  bool get offersAwardInMenu => false;
-
   @override
   void showBlockedReceipt(SnackBar receipt) {
     if (widget.hostMessenger.mounted) {
       widget.hostMessenger.showSnackBar(receipt);
     }
     Navigator.of(context).pop();
+  }
+
+  void _openMenu() {
+    final profile = context.read<OtherProfileBloc>();
+    context.read<ProfileCardPagesCubit>().menuOpened(
+      isFollowing: profile.isFollowing,
+      isBlocked: profile.isBlocked,
+    );
   }
 
   /// Asks again for what only relays hold, once they are connected.
@@ -658,7 +696,8 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
           isVanished: isVanished,
           displayNameHint: nameHint,
           avatarUrlHint: isVanished ? null : widget.avatarUrlHint,
-          onMore: showMoreActions,
+          onViewProfile: widget.onViewProfile,
+          onMore: _openMenu,
         ),
         if (about.isNotEmpty)
           Padding(
@@ -720,7 +759,20 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
       pubkey: pubkey,
       profile: profile,
       enabled: !isVanished,
-      child: SingleChildScrollView(child: _GrowingCard(child: card)),
+      child: SingleChildScrollView(
+        child: _GrowingCard(
+          child: ProfileCardPages(
+            card: card,
+            displayName: displayName,
+            onAction: (action) => runDetached(
+              carryOut(action),
+              'carry out an action from the profile card menu',
+              logName: 'ProfileCard',
+              category: LogCategory.ui,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -752,6 +804,7 @@ class _Identity extends StatelessWidget {
     required this.isVanished,
     required this.displayNameHint,
     required this.avatarUrlHint,
+    required this.onViewProfile,
     required this.onMore,
   });
 
@@ -760,6 +813,7 @@ class _Identity extends StatelessWidget {
   final bool isVanished;
   final String? displayNameHint;
   final String? avatarUrlHint;
+  final VoidCallback onViewProfile;
   final VoidCallback onMore;
 
   @override
@@ -773,6 +827,7 @@ class _Identity extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: _inset, end: 12),
       child: Row(
         children: [
+          // The name beside it does the same for assistive technology.
           ExcludeSemantics(
             child: UserAvatar(
               imageUrl: picture != null && picture.isNotEmpty
@@ -780,6 +835,7 @@ class _Identity extends StatelessWidget {
                   : avatarUrlHint,
               placeholderSeed: pubkey,
               size: _avatarSize,
+              onTap: onViewProfile,
             ),
           ),
           const SizedBox(width: 16),
@@ -788,16 +844,28 @@ class _Identity extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isVanished)
-                  Text(l10n.profileDeletedAccountName, style: nameStyle)
-                else if (profile case final profile?)
-                  UserName.fromUserProfile(profile, style: nameStyle)
-                else
-                  UserName.fromPubKey(
-                    pubkey,
-                    embeddedName: displayNameHint,
-                    style: nameStyle,
+                Semantics(
+                  button: true,
+                  hint: l10n.inboxConversationViewProfileButton,
+                  child: GestureDetector(
+                    onTap: onViewProfile,
+                    child: switch (profile) {
+                      _ when isVanished => Text(
+                        l10n.profileDeletedAccountName,
+                        style: nameStyle,
+                      ),
+                      final profile? => UserName.fromUserProfile(
+                        profile,
+                        style: nameStyle,
+                      ),
+                      null => UserName.fromPubKey(
+                        pubkey,
+                        embeddedName: displayNameHint,
+                        style: nameStyle,
+                      ),
+                    },
                   ),
+                ),
                 ProfileUniqueIdentifier(
                   userIdHex: pubkey,
                   profile: profile,
