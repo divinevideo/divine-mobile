@@ -1,5 +1,5 @@
-// ABOUTME: Tests which series can play as one video: every episode can stream
-// ABOUTME: and none must be warned about first.
+// ABOUTME: Tests which series can play as one video: every episode can stream,
+// ABOUTME: all share one shape, and none must be warned about first.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -12,6 +12,7 @@ final List<VideoEvent> _episodes = [
     createTestVideoEvent(
       id: 'part-$part',
       videoUrl: 'https://media.example.test/part-$part.mp4',
+      dimensions: '720x1280',
     ),
 ];
 
@@ -41,6 +42,47 @@ void main() {
         canPlaySeriesContinuously([
           ..._episodes,
           createTestVideoEvent(id: 'part-4', videoUrl: null),
+        ], isWarned: neverWarned),
+        isFalse,
+      );
+    });
+
+    test('plays episodes of one shape at different sizes', () {
+      expect(
+        canPlaySeriesContinuously([
+          ..._episodes,
+          createTestVideoEvent(
+            id: 'part-4',
+            videoUrl: 'https://media.example.test/part-4.mp4',
+            dimensions: '1080x1920',
+          ),
+        ], isWarned: neverWarned),
+        isTrue,
+      );
+    });
+
+    test('plays a series one episode at a time when its shapes differ', () {
+      expect(
+        canPlaySeriesContinuously([
+          ..._episodes,
+          createTestVideoEvent(
+            id: 'part-4',
+            videoUrl: 'https://media.example.test/part-4.mp4',
+            dimensions: '480x480',
+          ),
+        ], isWarned: neverWarned),
+        isFalse,
+      );
+    });
+
+    test('plays a series one episode at a time when a shape is unknown', () {
+      expect(
+        canPlaySeriesContinuously([
+          ..._episodes,
+          createTestVideoEvent(
+            id: 'part-4',
+            videoUrl: 'https://media.example.test/part-4.mp4',
+          ),
         ], isWarned: neverWarned),
         isFalse,
       );
