@@ -15,7 +15,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_render_prompt.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_stack.dart';
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_stack.dart';
 
@@ -73,7 +73,6 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
   /// Guards against stacking a second prompt: the mount-time check and the
   /// `ref.listen` in `build` can both fire for the same failure.
   bool _isC2paPromptOpen = false;
-  bool _isStickersPromptOpen = false;
 
   @override
   void initState() {
@@ -101,36 +100,7 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
       if (ref.read(videoEditorProvider).c2paSigningFailed) {
         unawaited(_promptC2paMissing());
       }
-      if (ref.read(videoEditorProvider).unavailableStickers.isNotEmpty) {
-        unawaited(_promptStickersMissing());
-      }
     });
-  }
-
-  /// Asks whether to render again or use the still version when animated
-  /// stickers did not download. Dismissed, the preview keeps its retry button.
-  Future<void> _promptStickersMissing() async {
-    if (_isStickersPromptOpen) return;
-    _isStickersPromptOpen = true;
-    final AnimatedStickersMissingChoice? choice;
-    try {
-      choice = await showAnimatedStickersMissingSheet(
-        context,
-        ref.read(videoEditorProvider).unavailableStickers,
-      );
-    } finally {
-      _isStickersPromptOpen = false;
-    }
-    if (!mounted) return;
-    final notifier = ref.read(videoEditorProvider.notifier);
-    switch (choice) {
-      case AnimatedStickersMissingChoice.retry:
-        unawaited(notifier.startRenderVideo());
-      case AnimatedStickersMissingChoice.useStill:
-        unawaited(notifier.renderWithStillStickers());
-      case null:
-        return;
-    }
   }
 
   Future<void> _promptC2paMissing() async {
@@ -235,13 +205,6 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
       }
     });
 
-    ref.listen(videoEditorProvider.select((s) => s.unavailableStickers), (
-      _,
-      next,
-    ) {
-      if (next.isNotEmpty) unawaited(_promptStickersMissing());
-    });
-
     // The recorder bloc is screen-scoped and this screen is a separate route,
     // so read the mode the recorder persisted rather than the (absent) bloc.
     final recorderMode =
@@ -258,21 +221,23 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
         unawaited(ref.read(videoEditorProvider.notifier).cancelRenderVideo());
       },
       // Dismiss keyboard when tapping outside input fields
-      child: GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: switch (recorderMode) {
-          // Stop-motion produces a normal video clip, so it shares the same
-          // capture-mode metadata UI. Upload has no video editor, so recorder
-          // navigation pushes this route without a mode query. A restored
-          // draft uses the capture stack even when upload is the persisted
-          // recorder mode. A Together room's video is put together from its
-          // parts and posted from here like a capture.
-          .capture ||
-          .stopMotion ||
-          .together ||
-          .upload => const VideoMetadataCaptureStack(),
-          .classic => const VideoMetadataClassicStack(),
-        },
+      child: AnimatedStickerRenderPrompt(
+        child: GestureDetector(
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: switch (recorderMode) {
+            // Stop-motion produces a normal video clip, so it shares the same
+            // capture-mode metadata UI. Upload has no video editor, so recorder
+            // navigation pushes this route without a mode query. A restored
+            // draft uses the capture stack even when upload is the persisted
+            // recorder mode. A Together room's video is put together from its
+            // parts and posted from here like a capture.
+            .capture ||
+            .stopMotion ||
+            .together ||
+            .upload => const VideoMetadataCaptureStack(),
+            .classic => const VideoMetadataClassicStack(),
+          },
+        ),
       ),
     );
   }
