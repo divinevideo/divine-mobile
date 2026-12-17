@@ -1439,9 +1439,7 @@ void main() {
         expect(retried.renderFailureReason, isNull);
       });
 
-      test('names the animated stickers that did not download, and keeps the '
-          'choice of their still version until the editor is done '
-          'again', () async {
+      test('keeps a still fallback for the current export only', () async {
         final notifier = container.read(videoEditorProvider.notifier);
         container
             .read(clipManagerProvider.notifier)
@@ -1452,14 +1450,28 @@ void main() {
               originalAspectRatio: 9 / 16,
               duration: const Duration(seconds: 2),
             );
+        final renderedClip = DivineVideoClip(
+          id: 'rendered-with-still-sticker',
+          video: EditorVideo.file('/docs/rendered.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        const proof = '{"manifest":"rendered-with-still-sticker"}';
+        var renders = 0;
         VideoEditorRenderService.renderVideoToClipOverride =
             ({
               required clips,
               required editorStateHistory,
               parameters,
               taskId,
-            }) async =>
+            }) async {
+              if (renders++ == 0) {
                 throw const StickersUnavailableException([animatedTestSticker]);
+              }
+              return (renderedClip, proof);
+            };
 
         await notifier.startRenderVideo();
         expect(container.read(videoEditorProvider).unavailableStickers, [
@@ -1470,6 +1482,19 @@ void main() {
         expect(container.read(videoEditorProvider).stillStickers, {
           animatedTestSticker.assetPath,
         });
+        expect(
+          container.read(videoEditorProvider).finalRenderedClip,
+          renderedClip,
+        );
+        expect(notifier.getActiveDraft().finalRenderedClip, isNull);
+        expect(notifier.getActiveDraft().proofManifestJson, isNull);
+        expect(
+          notifier.getActiveDraft(isAutosave: true).finalRenderedClip,
+          isNull,
+        );
+        final publishDraft = notifier.getActiveDraft(forPublish: true);
+        expect(publishDraft.finalRenderedClip, renderedClip);
+        expect(publishDraft.proofManifestJson, proof);
 
         notifier.updateEditorEditingParameters(CompleteParameters.fromMap({}));
         expect(container.read(videoEditorProvider).stillStickers, isEmpty);

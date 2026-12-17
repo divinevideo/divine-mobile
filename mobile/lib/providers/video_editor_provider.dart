@@ -454,6 +454,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final audioSharingEnabled = ref
         .read(audioSharingPreferenceServiceProvider)
         .isAudioSharingEnabled;
+    final stillStickerRender = state.stillStickers.isEmpty
+        ? null
+        : state.finalRenderedClip;
     state = VideoEditorProviderState(allowAudioReuse: audioSharingEnabled);
     _finalRenderAwaited = false;
     // A render still running belongs to the session this ends; its result
@@ -470,6 +473,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _challengeContext = null;
     if (!keepAutosavedDraft) {
       await removeAutosavedDraft();
+    }
+    // The editor keeps this render only for the current export. The usual
+    // reference check also protects it if an upload has taken ownership.
+    if (stillStickerRender != null) {
+      _deleteRenderedClipFiles(stillStickerRender);
     }
     // Started last, not first: the cleanup reference-checks each path against
     // the drafts table, so it has to run against the state this reset leaves
@@ -877,7 +885,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// [DivineVideoDraft.inspiredByVideo] from the sound's
   /// [AudioEvent.sourceVideoReference] if not already set, falling back to a
   /// single imported clip source when every provenance-bearing clip agrees.
-  DivineVideoDraft getActiveDraft({bool isAutosave = false, String? draftId}) {
+  ///
+  /// [forPublish] carries the render approved for the current post, including
+  /// any still sticker fallback. A draft saved for later renders its
+  /// animations again.
+  DivineVideoDraft getActiveDraft({
+    bool isAutosave = false,
+    bool forPublish = false,
+    String? draftId,
+  }) {
     // Read selected sound from local state. The recorder flow sets
     // [selectedSound]; the editor's "add music" flow instead appends reused
     // sounds as timeline tracks, so fall back to the first attributable track
@@ -899,6 +915,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       );
     }
     inspiredByVideo ??= _attributionSourceFromClips();
+    final keepRender = forPublish || state.stillStickers.isEmpty;
 
     return DivineVideoDraft.create(
       id:
@@ -930,8 +947,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clipSourceCredits: clipSourceCredits,
       selectedSound: selectedSound,
       contentWarning: ContentLabel.toCsv(state.contentWarnings),
-      finalRenderedClip: state.finalRenderedClip,
-      proofManifestJson: state.proofManifestJson,
+      finalRenderedClip: keepRender ? state.finalRenderedClip : null,
+      proofManifestJson: keepRender ? state.proofManifestJson : null,
       // Prefer the persisted cover so the selection survives a re-render that
       // resets finalRenderedClip's thumbnail to its default frame. When no
       // cover was picked, fall back to the rendered clip's own cover so the
@@ -2357,7 +2374,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
     await ref
         .read(videoPublishProvider.notifier)
-        .publishVideo(context, getActiveDraft());
+        .publishVideo(context, getActiveDraft(forPublish: true));
   }
 
   /// Creates the new series the post asks for, if any, then points the post
