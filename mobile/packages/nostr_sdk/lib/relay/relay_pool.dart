@@ -5713,8 +5713,8 @@ class RelayPool {
 
   /// Marks a relay's current socket as requiring authentication.
   ///
-  /// Like a challenge, this lasts only until the socket is replaced: see
-  /// [RelayStatus.alwaysAuth].
+  /// Like a challenge, this lasts only until the socket is replaced, or until
+  /// [Relay.connect] is called on it: see [RelayStatus.alwaysAuth].
   void setRelayAlwaysAuth(String relayUrl, bool alwaysAuth) {
     var relay = _relays[relayUrl];
     if (relay != null) {
@@ -5723,7 +5723,7 @@ class RelayPool {
   }
 
   /// Marks each listed relay's current socket as requiring authentication,
-  /// until that socket is replaced; see [setRelayAlwaysAuth].
+  /// until that socket is replaced or reconnected; see [setRelayAlwaysAuth].
   void configureRelayAuth(Map<String, bool> relayAuthConfig) {
     relayAuthConfig.forEach((url, alwaysAuth) {
       setRelayAlwaysAuth(url, alwaysAuth);

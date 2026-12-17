@@ -1050,13 +1050,13 @@ class Nostr {
   }
 
   /// Marks a relay's current socket as requiring authentication, until the
-  /// socket is replaced; see [RelayPool.setRelayAlwaysAuth].
+  /// socket is replaced or reconnected; see [RelayPool.setRelayAlwaysAuth].
   void setRelayAlwaysAuth(String relayUrl, bool alwaysAuth) {
     _pool.setRelayAlwaysAuth(relayUrl, alwaysAuth);
   }
 
   /// Marks each listed relay's current socket as requiring authentication,
-  /// until that socket is replaced; see [setRelayAlwaysAuth].
+  /// until that socket is replaced or reconnected; see [setRelayAlwaysAuth].
   void configureRelayAuth(Map<String, bool> relayAuthConfig) {
     _pool.configureRelayAuth(relayAuthConfig);
   }

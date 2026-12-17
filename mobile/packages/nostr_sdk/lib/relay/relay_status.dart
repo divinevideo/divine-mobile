@@ -11,7 +11,8 @@ class RelayStatus {
   bool readAccess;
 
   /// Whether the relay has asked the current socket for NIP-42 AUTH: it sent
-  /// a challenge, or refused a publish with `auth-required`.
+  /// a challenge, or refused with `auth-required` a publish the pool was
+  /// awaiting. A refused fire-and-forget write does not set it.
   ///
   /// Cleared with [authed] whenever the socket is replaced, and when
   /// [Relay.connect] is called on a live socket, which the relay may not
