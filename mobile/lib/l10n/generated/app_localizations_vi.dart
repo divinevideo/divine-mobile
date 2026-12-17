@@ -9598,7 +9598,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine chỉ quay bằng camera của máy Mac hoặc iPhone của bạn.\nHãy mở nắp MacBook hoặc đưa iPhone lại gần rồi thử lại.';
+      'Divine chỉ quay bằng camera của máy Mac hoặc iPhone của bạn.\nNếu bạn dùng MacBook, hãy mở nắp máy. Nếu không, hãy đưa iPhone lại gần rồi thử lại.';
 
   @override
   String get cameraUnsupportedPlatform =>

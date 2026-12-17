@@ -9565,7 +9565,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine yalnızca Mac\'inin kamerasıyla veya iPhone\'unla kayıt yapar.\nMacBook\'unun kapağını aç veya iPhone\'unu yaklaştır, sonra tekrar dene.';
+      'Divine yalnızca Mac\'inin kamerasıyla veya iPhone\'unla kayıt yapar.\nMacBook\'un varsa kapağını aç. Yoksa iPhone\'unu yaklaştır ve tekrar dene.';
 
   @override
   String get cameraUnsupportedPlatform =>

@@ -4772,7 +4772,7 @@
   "cameraPermissionWebUnsupportedDescription": "网页版暂时无法拍摄和录制视频。",
   "cameraPermissionBackToFeed": "返回信息流",
   "cameraCouldNotStart": "无法启动相机",
-  "cameraNotAllowedOnMac": "Divine 只能用 Mac 自带的摄像头或你的 iPhone 拍摄。\n请打开 MacBook，或把 iPhone 拿近一点，然后重试。",
+  "cameraNotAllowedOnMac": "Divine 只能用 Mac 自带的摄像头或你的 iPhone 拍摄。\n如果你用的是 MacBook，请打开上盖。如果不是，请把 iPhone 拿近一点，然后重试。",
   "cameraUnsupportedPlatform": "此平台暂不支持相机。\n你仍然可以浏览和观看视频。",
   "cameraPermissionErrorTitle": "权限错误",
   "cameraPermissionErrorDescription": "检查权限时出了点问题。",

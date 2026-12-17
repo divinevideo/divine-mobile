@@ -7440,7 +7440,7 @@
   "@cameraCouldNotStart": {
     "description": "Shown in the camera preview placeholder when the camera fails to initialize."
   },
-  "cameraNotAllowedOnMac": "Divine only records with your Mac's camera or your iPhone.\nOpen your MacBook's lid or bring your iPhone close, then try again.",
+  "cameraNotAllowedOnMac": "Divine only records with your Mac's camera or your iPhone.\nIf you have a MacBook, open the lid. Otherwise, bring your iPhone close and try again.",
   "@cameraNotAllowedOnMac": {
     "description": "Shown in the camera preview placeholder on a Mac when neither its built-in camera nor an iPhone (Continuity Camera) is available. Divine records with no other camera there, so webcams and virtual cameras are refused."
   },

@@ -2733,7 +2733,7 @@
   "cameraPermissionWebUnsupportedDescription": "A captura e a gravação com câmera ainda não estão disponíveis na versão web.",
   "cameraPermissionBackToFeed": "Voltar ao feed",
   "cameraCouldNotStart": "Não foi possível iniciar a câmera",
-  "cameraNotAllowedOnMac": "O Divine só grava com a câmera do seu Mac ou com o seu iPhone.\nAbra a tampa do MacBook ou aproxime o iPhone e tente de novo.",
+  "cameraNotAllowedOnMac": "O Divine só grava com a câmera do seu Mac ou com o seu iPhone.\nSe você tem um MacBook, abra a tampa. Se não, aproxime o iPhone e tente de novo.",
   "cameraUnsupportedPlatform": "A câmera ainda não está disponível nesta plataforma.\nVocê ainda pode navegar e assistir aos vídeos.",
   "cameraPermissionErrorTitle": "Erro de permissão",
   "cameraPermissionErrorDescription": "Ocorreu um erro ao verificar as permissões.",

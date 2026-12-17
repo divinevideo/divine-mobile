@@ -9863,7 +9863,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine filmează doar cu camera Mac-ului tău sau cu iPhone-ul tău.\nDeschide capacul MacBook-ului sau apropie iPhone-ul, apoi încearcă din nou.';
+      'Divine filmează doar cu camera Mac-ului tău sau cu iPhone-ul tău.\nDacă ai un MacBook, deschide-i capacul. Dacă nu, apropie iPhone-ul și încearcă din nou.';
 
   @override
   String get cameraUnsupportedPlatform =>

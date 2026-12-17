@@ -3378,7 +3378,7 @@
   "cameraPermissionWebUnsupportedDescription": "የካሜራ ቀረጻ እና ቀረጻ እስካሁን በድር ስሪት ውስጥ አይገኙም።",
   "cameraPermissionBackToFeed": "ወደ ምግብ ተመለስ",
   "cameraCouldNotStart": "ካሜራውን ማስጀመር አልተቻለም",
-  "cameraNotAllowedOnMac": "Divine የሚቀርጸው በMac ካሜራዎ ወይም በiPhoneዎ ብቻ ነው።\nየMacBook ክዳንዎን ይክፈቱ ወይም iPhoneዎን ያቅርቡና እንደገና ይሞክሩ።",
+  "cameraNotAllowedOnMac": "Divine የሚቀርጸው በMac ካሜራዎ ወይም በiPhoneዎ ብቻ ነው።\nMacBook ካለዎት ክዳኑን ይክፈቱ። ከሌለዎት iPhoneዎን ያቅርቡና እንደገና ይሞክሩ።",
   "cameraUnsupportedPlatform": "ካሜራው በዚህ መድረክ ላይ ገና አይገኝም።\nአሁንም ቪዲዮዎችን ማሰስና መመልከት ይችላሉ።",
   "cameraPermissionErrorTitle": "የፍቃድ ስህተት",
   "cameraPermissionErrorDescription": "ፈቃዶችን በመፈተሽ ላይ ሳለ የሆነ ችግር ተፈጥሯል።",

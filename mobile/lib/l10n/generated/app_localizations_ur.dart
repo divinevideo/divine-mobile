@@ -9652,7 +9652,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine صرف آپ کے Mac کے کیمرے یا آپ کے iPhone سے ریکارڈ کرتا ہے۔\nاپنے MacBook کا ڈھکن کھولیں یا اپنا iPhone قریب لائیں، پھر دوبارہ کوشش کریں۔';
+      'Divine صرف آپ کے Mac کے کیمرے یا آپ کے iPhone سے ریکارڈ کرتا ہے۔\nاگر آپ کے پاس MacBook ہے تو اس کا ڈھکن کھولیں۔ ورنہ اپنا iPhone قریب لائیں اور دوبارہ کوشش کریں۔';
 
   @override
   String get cameraUnsupportedPlatform =>

@@ -9195,7 +9195,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine은 Mac 카메라나 iPhone으로만 촬영할 수 있어요.\nMacBook을 열거나 iPhone을 가까이 가져온 다음 다시 시도해 보세요.';
+      'Divine은 Mac 카메라나 iPhone으로만 촬영할 수 있어요.\nMacBook이라면 덮개를 열어 주세요. 아니라면 iPhone을 가까이 가져온 다음 다시 시도해 보세요.';
 
   @override
   String get cameraUnsupportedPlatform =>

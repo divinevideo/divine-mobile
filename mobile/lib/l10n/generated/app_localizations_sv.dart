@@ -9648,7 +9648,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine spelar bara in med kameran i din Mac eller med din iPhone.\nÖppna locket på din MacBook eller lägg din iPhone nära och försök igen.';
+      'Divine spelar bara in med kameran i din Mac eller med din iPhone.\nOm du har en MacBook, öppna locket. Lägg annars din iPhone nära och försök igen.';
 
   @override
   String get cameraUnsupportedPlatform =>

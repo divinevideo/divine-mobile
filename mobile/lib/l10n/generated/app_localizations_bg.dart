@@ -9732,7 +9732,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Divine записва само с камерата на твоя Mac или с твоя iPhone.\nОтвори капака на своя MacBook или приближи своя iPhone и опитай отново.';
+      'Divine записва само с камерата на твоя Mac или с твоя iPhone.\nАко имаш MacBook, отвори капака му. Ако нямаш, приближи своя iPhone и опитай отново.';
 
   @override
   String get cameraUnsupportedPlatform =>

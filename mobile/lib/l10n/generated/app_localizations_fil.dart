@@ -9715,7 +9715,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'Sa camera lang ng Mac mo o sa iPhone mo nagre-record ang Divine.\nBuksan ang MacBook mo o ilapit ang iPhone mo, tapos subukan ulit.';
+      'Sa camera lang ng Mac mo o sa iPhone mo nagre-record ang Divine.\nKung may MacBook ka, buksan ito. Kung wala, ilapit ang iPhone mo at subukan ulit.';
 
   @override
   String get cameraUnsupportedPlatform =>

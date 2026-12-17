@@ -2730,7 +2730,7 @@
   "cameraPermissionWebUnsupportedDescription": "Kamera ile çekim ve kayıt henüz web sürümünde kullanılamıyor.",
   "cameraPermissionBackToFeed": "Akışa geri dön",
   "cameraCouldNotStart": "Kamera başlatılamadı",
-  "cameraNotAllowedOnMac": "Divine yalnızca Mac'inin kamerasıyla veya iPhone'unla kayıt yapar.\nMacBook'unun kapağını aç veya iPhone'unu yaklaştır, sonra tekrar dene.",
+  "cameraNotAllowedOnMac": "Divine yalnızca Mac'inin kamerasıyla veya iPhone'unla kayıt yapar.\nMacBook'un varsa kapağını aç. Yoksa iPhone'unu yaklaştır ve tekrar dene.",
   "cameraUnsupportedPlatform": "Kamera bu platformda henüz kullanılamıyor.\nYine de videolara göz atıp izleyebilirsin.",
   "cameraPermissionErrorTitle": "İzin hatası",
   "cameraPermissionErrorDescription": "İzinler kontrol edilirken bir sorun oluştu.",

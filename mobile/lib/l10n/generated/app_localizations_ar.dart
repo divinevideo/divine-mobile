@@ -9676,7 +9676,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cameraNotAllowedOnMac =>
-      'يسجّل Divine بكاميرا Mac أو iPhone فقط.\nيمكن فتح غطاء MacBook أو تقريب iPhone ثم المحاولة مرة أخرى.';
+      'يسجّل Divine بكاميرا Mac أو iPhone فقط.\nمع MacBook، يمكن فتح الغطاء. وإلا، يمكن تقريب iPhone ثم المحاولة مرة أخرى.';
 
   @override
   String get cameraUnsupportedPlatform =>
