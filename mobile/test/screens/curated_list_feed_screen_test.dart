@@ -1292,6 +1292,49 @@ void main() {
             );
           });
 
+          for (final (description, isPublic, fails) in [
+            ('a private series with no available videos', false, false),
+            ('a public series when video loading fails', true, true),
+          ]) {
+            testWidgets('opens the stored episodes of $description', (
+              tester,
+            ) async {
+              stubOwnedSeries(const [episode], isPublic: isPublic);
+              final goRouter = MockGoRouter();
+              when(
+                () => goRouter.push<bool>(any(), extra: any(named: 'extra')),
+              ).thenAnswer((_) async => null);
+              await pumpManaging(
+                tester,
+                canPost: false,
+                goRouter: goRouter,
+                overrideVideoEvents: false,
+                extraOverrides: [
+                  isFeatureEnabledProvider(
+                    FeatureFlag.manageSeriesEpisodes,
+                  ).overrideWithValue(true),
+                  curatedListVideoEventsProvider('owned-list').overrideWith(
+                    (ref) => fails
+                        ? Stream<List<VideoEvent>>.error(
+                            Exception('relay unavailable'),
+                          )
+                        : Stream.value(const <VideoEvent>[]),
+                  ),
+                ],
+              );
+
+              verify(
+                () => goRouter.push<bool>(
+                  RoutePaths.seriesManageEpisodesFor(
+                    pubkey: 'owned-pubkey',
+                    listId: 'owned-list',
+                  ),
+                  extra: any(named: 'extra'),
+                ),
+              ).called(1);
+            });
+          }
+
           testWidgets('leaving it without saving reports nothing', (
             tester,
           ) async {

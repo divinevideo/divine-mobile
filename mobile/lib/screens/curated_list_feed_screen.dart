@@ -259,14 +259,17 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         isOwned &&
         (series?.isPublic ?? false) &&
         ref.watch(canPostIntoSeriesProvider);
-    // Managing posts needs loaded content, and something to do with it: an
-    // empty list has nothing to remove, but an empty series can be added to.
-    // hasError, not just a value check: an error kept a previous value in
-    // the AsyncValue, but the body routes it to the error view regardless.
-    final canManagePosts =
-        !videosAsync.hasError &&
-        videosAsync.hasValue &&
-        (canAddEpisodes || videosAsync.requireValue.isNotEmpty);
+    // The editor can remove unavailable episodes by their stored references.
+    // Only the grid requires successfully loaded video tiles.
+    final useEpisodeEditor =
+        isOwned &&
+        series != null &&
+        ref.watch(isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes));
+    final canManagePosts = useEpisodeEditor
+        ? canAddEpisodes || series.seriesEpisodes.isNotEmpty
+        : !videosAsync.hasError &&
+              videosAsync.hasValue &&
+              (canAddEpisodes || videosAsync.requireValue.isNotEmpty);
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -338,7 +341,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           leadingIcon: DivineIconName.listChecks,
           expanded: true,
           onPressed: canManagePosts
-              ? () => _manage(isSeries: series != null)
+              ? (useEpisodeEditor ? _openEpisodeEditor : _enterManageMode)
               : null,
         ),
       if (canFollow)
@@ -507,14 +510,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     );
   }
 
-  /// Opens what manages this list: a series' episode list, or the grid that
-  /// picks posts to remove.
-  void _manage({required bool isSeries}) {
-    if (!isSeries ||
-        !ref.read(isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes))) {
-      _enterManageMode();
-      return;
-    }
+  void _openEpisodeEditor() {
     runDetached(
       _manageEpisodes(),
       'manage the episodes of a series',
