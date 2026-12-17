@@ -347,8 +347,16 @@ class _GalleryScope extends InheritedWidget {
   /// The shared [_GalleryHeader], when this gallery is selected.
   final Widget? header;
 
-  static _GalleryScope of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_GalleryScope>()!;
+  static _GalleryScope of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_GalleryScope>();
+    if (scope == null) {
+      throw FlutterError(
+        '${context.widget.runtimeType} must be inside a ListsGallery, as '
+        'part of its people or videos page.',
+      );
+    }
+    return scope;
+  }
 
   @override
   bool updateShouldNotify(_GalleryScope oldWidget) =>
