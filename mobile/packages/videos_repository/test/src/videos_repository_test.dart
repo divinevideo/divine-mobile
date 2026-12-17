@@ -3720,7 +3720,7 @@ void main() {
               page1.videos.map((v) => v.id),
               equals(['relay-p1-a', 'relay-p1-b']),
             );
-            expect(page1.paginationCursor, equals('relay:2399'));
+            expect(page1.paginationCursor, startsWith('relay:2400:'));
 
             final page2 = await repo.getNewVideos(
               limit: 2,
@@ -3786,8 +3786,14 @@ void main() {
                   ),
                 ]);
               }
-              if (until == 289) {
+              if (until == 290) {
                 return _completedRelayRead([
+                  _createVideoEvent(
+                    id: 'net-290',
+                    pubkey: 'a',
+                    videoUrl: 'https://example.com/290.mp4',
+                    createdAt: 290,
+                  ),
                   _createVideoEvent(
                     id: 'net-280',
                     pubkey: 'a',
@@ -3816,7 +3822,7 @@ void main() {
               page1.videos.map((v) => v.id),
               equals(['net-300', 'net-290']),
             );
-            expect(page1.paginationCursor, equals('relay:289'));
+            expect(page1.paginationCursor, startsWith('relay:290:'));
 
             final page2 = await repo.getNewVideos(
               limit: 2,
@@ -3826,7 +3832,7 @@ void main() {
               page2.videos.map((v) => v.id),
               equals(['net-280', 'net-270']),
             );
-            expect(requestedUntils, equals([null, 289]));
+            expect(requestedUntils, equals([null, 290]));
           },
         );
 
@@ -4401,6 +4407,1126 @@ void main() {
                   'api-older-dated',
                   'api-undated',
                   'api-undated-tail',
+                ]),
+              );
+            });
+          },
+        );
+
+        test(
+          'retains a newer cached edit over a stale visible API revision on '
+          'empty relay refresh without renewing observation time',
+          () async {
+            var fakeNow = DateTime.utc(2026, 12, 17, 12);
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiHidden = false;
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                _createVideoStats(
+                  id: 'stale-api-rev',
+                  pubkey: 'author-a',
+                  dTag: 'edit-d',
+                  videoUrl: 'https://example.com/old.mp4',
+                  createdAt: 2100,
+                  rawTags: {
+                    'd': 'edit-d',
+                    'published_at': '2100',
+                    if (apiHidden) 'content-warning': 'hidden',
+                  },
+                ),
+                _createVideoStats(
+                  id: 'newer-other-api',
+                  pubkey: 'author-b',
+                  dTag: 'other-d',
+                  videoUrl: 'https://example.com/other.mp4',
+                  createdAt: 2600,
+                ),
+              ]),
+            );
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            var liveRelayResult = _completedRelayRead([
+              _createVideoEventWithDTag(
+                id: 'newer-cached-edit',
+                pubkey: 'author-a',
+                dTag: 'edit-d',
+                videoUrl: 'https://example.com/new.mp4',
+                createdAt: 2600,
+                publishedAt: 2500,
+              ),
+            ]);
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) async => liveRelayResult);
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (video) =>
+                  video.rawTags['content-warning'] == 'hidden',
+              now: () => fakeNow,
+            );
+
+            final pull1 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              pull1.videos.map((v) => v.id),
+              equals(['newer-other-api', 'newer-cached-edit']),
+            );
+
+            // Second pull immediately with same stale visible API row and empty
+            // relay must keep the newer cached edit (pub 2500) over stale API
+            // (pub 2100) even though newestRawApiPublication is 2600.
+            liveRelayResult = _completedRelayRead([]);
+            fakeNow = fakeNow.add(const Duration(minutes: 6));
+            final pull2 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              pull2.videos.map((v) => v.id),
+              equals(['newer-other-api', 'newer-cached-edit']),
+            );
+
+            // After 10 minutes from original observation (no renewal on pull2),
+            // the unconfirmed cached edit expires and reverts to API.
+            fakeNow = fakeNow.add(const Duration(minutes: 5));
+            final pull3 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              pull3.videos.map((v) => v.id),
+              equals(['newer-other-api', 'stale-api-rev']),
+            );
+
+            // Re-observe fresh edit, then have API hide that coordinate: hidden
+            // API refusal still vetoes retaining the cached edit.
+            liveRelayResult = _completedRelayRead([
+              _createVideoEventWithDTag(
+                id: 'newer-cached-edit',
+                pubkey: 'author-a',
+                dTag: 'edit-d',
+                videoUrl: 'https://example.com/new.mp4',
+                createdAt: 2600,
+                publishedAt: 2500,
+              ),
+            ]);
+            final pull4 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              pull4.videos.map((v) => v.id),
+              equals(['newer-other-api', 'newer-cached-edit']),
+            );
+            apiHidden = true;
+            liveRelayResult = _completedRelayRead([]);
+            final pull5 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              pull5.videos.map((v) => v.id),
+              equals(['newer-other-api']),
+            );
+          },
+        );
+
+        test(
+          'records below-floor relay revision aliases without leaking '
+          'below-floor visible rows onto page one',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                // Tagless API projection of the older original revision.
+                _createVideoStats(
+                  id: 'orig-below-floor-id',
+                  pubkey: 'author-a',
+                  dTag: '',
+                  videoUrl: 'https://example.com/orig.mp4',
+                  createdAt: 200,
+                ),
+                _createVideoStats(
+                  id: 'api-visible-other',
+                  pubkey: 'author-z',
+                  dTag: 'other-api',
+                  videoUrl: 'https://example.com/other.mp4',
+                  createdAt: 150,
+                ),
+              ]),
+            );
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            // limit=2 -> coveredFloor=290. `orig-below-floor-id` sits at 200
+            // (below floor), while its hidden newer edit sits at 300. Another
+            // visible event sits at 250 (below floor) and must NOT leak onto
+            // page 1.
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer(
+              (_) async => QueryResult(
+                events: [
+                  _createVideoEvent(
+                    id: 'hidden-edit-top',
+                    pubkey: 'author-a',
+                    videoUrl: 'https://example.com/hidden.mp4',
+                    createdAt: 300,
+                    extraTags: const [
+                      ['d', 'shared-d'],
+                      ['content-warning', 'nsfw'],
+                    ],
+                  ),
+                  _createVideoEvent(
+                    id: 'visible-at-floor',
+                    pubkey: 'author-b',
+                    videoUrl: 'https://example.com/floor.mp4',
+                    createdAt: 290,
+                  ),
+                  _createVideoEvent(
+                    id: 'visible-below-floor',
+                    pubkey: 'author-c',
+                    videoUrl: 'https://example.com/below.mp4',
+                    createdAt: 250,
+                  ),
+                  _createVideoEventWithDTag(
+                    id: 'orig-below-floor-id',
+                    pubkey: 'author-a',
+                    dTag: 'shared-d',
+                    videoUrl: 'https://example.com/orig.mp4',
+                    createdAt: 200,
+                  ),
+                ],
+                endedBy: QueryEnd.deadline,
+              ),
+            );
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (video) =>
+                  video.rawTags['content-warning'] == 'nsfw',
+            );
+
+            final result = await repo.getNewVideos(limit: 2, skipCache: true);
+            expect(
+              result.videos.map((v) => v.id),
+              equals(['visible-at-floor', 'api-visible-other']),
+            );
+          },
+        );
+
+        test(
+          'scopes fallback exclusions and hidden relay winners per window '
+          'across interleaved readers and rejects cleared cursors',
+          () async {
+            var apiUp = true;
+            var apiCalls = 0;
+            when(() => mockFunnelcakeClient.isAvailable).thenAnswer(
+              (_) => apiUp,
+            );
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((_) async {
+              apiCalls++;
+              if (apiCalls == 1) {
+                // Page 1 returns a hidden row with hasMore=true, then top-up
+                // fails so Explore falls back to relays carrying the exclusion.
+                return RecentVideosResponse(
+                  videos: [
+                    _createVideoStats(
+                      id: 'api-hidden-window',
+                      pubkey: 'author-h',
+                      dTag: 'hidden-coord',
+                      videoUrl: 'https://example.com/h.mp4',
+                      createdAt: 3000,
+                      rawTags: const {
+                        'd': 'hidden-coord',
+                        'content-warning': 'nsfw',
+                      },
+                    ),
+                  ],
+                  serverItemCount: 2,
+                  hasMore: true,
+                  nextCursor: 'api-p2',
+                );
+              }
+              if (apiCalls <= 3) {
+                throw const FunnelcakeException('top-up down');
+              }
+              // Interleaved Home revalidation succeeds on API.
+              return _recentPage([
+                _createVideoStats(
+                  id: 'home-revalidated',
+                  pubkey: 'author-home',
+                  dTag: 'home-d',
+                  videoUrl: 'https://example.com/home.mp4',
+                  createdAt: 3100,
+                ),
+              ]);
+            });
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((invocation) async {
+              final until =
+                  (invocation.positionalArguments.first as List<Filter>)
+                      .single
+                      .until;
+              if (until == null) {
+                return _completedRelayRead([
+                  // Hidden newer edit of `split-coord` on page 1.
+                  _createVideoEvent(
+                    id: 'split-hidden-new',
+                    pubkey: 'author-split',
+                    videoUrl: 'https://example.com/s-new.mp4',
+                    createdAt: 2500,
+                    extraTags: const [
+                      ['d', 'split-coord'],
+                      ['content-warning', 'nsfw'],
+                    ],
+                  ),
+                  _createVideoEvent(
+                    id: 'p1-visible',
+                    pubkey: 'author-1',
+                    videoUrl: 'https://example.com/1.mp4',
+                    createdAt: 2400,
+                  ),
+                ]);
+              }
+              if (until == 2400) {
+                return _completedRelayRead([
+                  _createVideoEvent(
+                    id: 'p1-visible',
+                    pubkey: 'author-1',
+                    videoUrl: 'https://example.com/1.mp4',
+                    createdAt: 2400,
+                  ),
+                  _createVideoEvent(
+                    id: 'p1-topup-visible',
+                    pubkey: 'author-2',
+                    videoUrl: 'https://example.com/2.mp4',
+                    createdAt: 2300,
+                  ),
+                  _createVideoEvent(
+                    id: 'p2-trigger',
+                    pubkey: 'author-3',
+                    videoUrl: 'https://example.com/3.mp4',
+                    createdAt: 2200,
+                  ),
+                ]);
+              }
+              // Page 2 (`until <= 2200`) returns both the API-hidden coord AND
+              // the older visible revision of `split-coord`: both must stay
+              // hidden even after Home revalidated in between!
+              final page2Pool = [
+                _createVideoEvent(
+                  id: 'p2-trigger',
+                  pubkey: 'author-3',
+                  videoUrl: 'https://example.com/3.mp4',
+                  createdAt: 2200,
+                ),
+                _createVideoEventWithDTag(
+                  id: 'relay-unlabeled-hidden',
+                  pubkey: 'author-h',
+                  dTag: 'hidden-coord',
+                  videoUrl: 'https://example.com/h.mp4',
+                  createdAt: 2150,
+                ),
+                _createVideoEventWithDTag(
+                  id: 'split-visible-old',
+                  pubkey: 'author-split',
+                  dTag: 'split-coord',
+                  videoUrl: 'https://example.com/s-old.mp4',
+                  createdAt: 2100,
+                ),
+                _createVideoEvent(
+                  id: 'p2-clean',
+                  pubkey: 'author-4',
+                  videoUrl: 'https://example.com/4.mp4',
+                  createdAt: 2050,
+                ),
+              ];
+              return _completedRelayRead([
+                for (final event in page2Pool)
+                  if (event.createdAt <= until) event,
+              ]);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (video) =>
+                  video.rawTags['content-warning'] == 'nsfw',
+            );
+
+            final page1 = await repo.getNewVideos(limit: 2);
+            expect(
+              page1.videos.map((v) => v.id),
+              equals(['p1-visible', 'p1-topup-visible', 'p2-trigger']),
+            );
+            expect(page1.paginationCursor, startsWith('relay:2200:'));
+
+            // Interleaved Home revalidation must NOT clobber page 1's window.
+            final home = await repo.getNewVideos(limit: 2, revalidate: true);
+            expect(home.videos.map((v) => v.id), equals(['home-revalidated']));
+
+            // Explore page 2 keeps API exclusions and hidden relay winners.
+            final page2 = await repo.getNewVideos(
+              limit: 2,
+              cursor: page1.paginationCursor,
+            );
+            expect(page2.videos.map((v) => v.id), equals(['p2-clean']));
+
+            // Clearing Latest invalidates stored windows; stale windowed cursor
+            // and malformed multi-colon cursors throw FormatException, while a
+            // legacy plain `relay:<int>` cursor still parses cleanly.
+            repo.clearInMemoryFeedCache(key: 'latest');
+            await expectLater(
+              repo.getNewVideos(limit: 2, cursor: page1.paginationCursor),
+              throwsFormatException,
+            );
+            await expectLater(
+              repo.getNewVideos(limit: 2, cursor: 'relay:2200:w1:extra'),
+              throwsFormatException,
+            );
+            apiUp = false;
+            final legacy = await repo.getNewVideos(
+              limit: 2,
+              cursor: 'relay:2200',
+            );
+            expect(legacy.videos, isNotEmpty);
+          },
+        );
+
+        test(
+          'preserves retry anchor on incomplete reads, overlaps same-second '
+          'boundaries, steps past confirmed or capped boundaries, and bounds '
+          'stored pagination windows',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+
+            // 1. Incomplete network read mixed with disk row preserves retry
+            // anchor (`relay:head:...`) instead of advancing past 290 to 99.
+            var recovered = false;
+            final requestedFilters = <Filter>[];
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((invocation) async {
+              final filter =
+                  (invocation.positionalArguments.first as List<Filter>).single;
+              requestedFilters.add(filter);
+              if (!recovered) {
+                return QueryResult(
+                  events: [
+                    _createVideoEvent(
+                      id: 'net-300',
+                      pubkey: 'a',
+                      videoUrl: 'https://example.com/300.mp4',
+                      createdAt: 300,
+                    ),
+                    _createVideoEvent(
+                      id: 'disk-100',
+                      pubkey: 'd',
+                      videoUrl: 'https://example.com/100.mp4',
+                      createdAt: 100,
+                    ),
+                  ],
+                  endedBy: QueryEnd.deadline,
+                );
+              }
+              if (filter.until == null) {
+                return _completedRelayRead([
+                  _createVideoEvent(
+                    id: 'net-300',
+                    pubkey: 'a',
+                    videoUrl: 'https://example.com/300.mp4',
+                    createdAt: 300,
+                  ),
+                  _createVideoEvent(
+                    id: 'net-290-a',
+                    pubkey: 'a',
+                    videoUrl: 'https://example.com/290a.mp4',
+                    createdAt: 290,
+                  ),
+                  _createVideoEvent(
+                    id: 'net-290-b',
+                    pubkey: 'a',
+                    videoUrl: 'https://example.com/290b.mp4',
+                    createdAt: 290,
+                  ),
+                  _createVideoEvent(
+                    id: 'net-280',
+                    pubkey: 'a',
+                    videoUrl: 'https://example.com/280.mp4',
+                    createdAt: 280,
+                  ),
+                ]);
+              }
+              if (filter.until == 280) {
+                // Same-second overlap returns 280 again plus a second 280 row
+                // and a 270 row, with confirmed boundary completion.
+                return QueryResult(
+                  events: [
+                    _createVideoEvent(
+                      id: 'net-280',
+                      pubkey: 'a',
+                      videoUrl: 'https://example.com/280.mp4',
+                      createdAt: 280,
+                    ),
+                    _createVideoEvent(
+                      id: 'net-280-b',
+                      pubkey: 'a',
+                      videoUrl: 'https://example.com/280b.mp4',
+                      createdAt: 280,
+                    ),
+                    _createVideoEvent(
+                      id: 'net-270',
+                      pubkey: 'a',
+                      videoUrl: 'https://example.com/270.mp4',
+                      createdAt: 270,
+                    ),
+                  ],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                  relays: const [
+                    QueryRelaySummary(
+                      url: 'wss://relay.example',
+                      oldestCreatedAt: 270,
+                      capped: true,
+                      boundaryComplete: true,
+                    ),
+                    QueryRelaySummary(
+                      url: 'wss://relay2.example',
+                      oldestCreatedAt: 260,
+                      capped: false,
+                    ),
+                  ],
+                );
+              }
+              if (filter.until == 269) {
+                // Capped relay stuck returning already-seen rows at 269: must
+                // step past 269 to 268 instead of looping.
+                return QueryResult(
+                  events: [
+                    _createVideoEvent(
+                      id: 'cap-269-a',
+                      pubkey: 'a',
+                      videoUrl: 'https://example.com/269a.mp4',
+                      createdAt: 269,
+                    ),
+                    _createVideoEvent(
+                      id: 'cap-269-b',
+                      pubkey: 'a',
+                      videoUrl: 'https://example.com/269b.mp4',
+                      createdAt: 269,
+                    ),
+                  ],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                  hasCapEvidence: true,
+                );
+              }
+              return _completedRelayRead([]);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+            );
+
+            final partial = await repo.getNewVideos(limit: 2);
+            expect(
+              partial.videos.map((v) => v.id),
+              equals(['net-300', 'disk-100']),
+            );
+            expect(partial.hasMore, isTrue);
+            expect(partial.paginationCursor, startsWith('relay:head:'));
+
+            recovered = true;
+            final retried = await repo.getNewVideos(
+              limit: 2,
+              cursor: partial.paginationCursor,
+            );
+            expect(
+              retried.videos.map((v) => v.id),
+              equals(['net-290-a', 'net-290-b', 'net-280']),
+            );
+            expect(retried.paginationCursor, startsWith('relay:280:'));
+            expect(requestedFilters[1].until, isNull);
+            expect(requestedFilters[1].limit, equals(4));
+
+            // Boundary-confirmed page steps directly to 269 without overlap.
+            final page3 = await repo.getNewVideos(
+              limit: 2,
+              cursor: retried.paginationCursor,
+            );
+            expect(
+              page3.videos.map((v) => v.id),
+              equals(['net-280-b', 'net-270']),
+            );
+            expect(page3.paginationCursor, startsWith('relay:269:'));
+
+            // Opening > 16 windows evicts the oldest window cleanly.
+            final firstCursor = partial.paginationCursor!;
+            for (var i = 0; i < 17; i++) {
+              await repo.getNewVideos(limit: 2, skipCache: true);
+            }
+            await expectLater(
+              repo.getNewVideos(limit: 2, cursor: firstCursor),
+              throwsFormatException,
+            );
+
+            // Second batch returning zero new rows at the same boundary steps
+            // past it instead of looping.
+            var stuckCalls = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((invocation) async {
+              final until =
+                  (invocation.positionalArguments.first as List<Filter>)
+                      .single
+                      .until;
+              stuckCalls++;
+              if (until == null || until == 260) {
+                return QueryResult(
+                  events: [
+                    _createVideoEvent(
+                      id: 'blocked-260-a',
+                      pubkey: 'blocked-author',
+                      videoUrl: 'https://example.com/260a.mp4',
+                      createdAt: 260,
+                    ),
+                    _createVideoEvent(
+                      id: 'blocked-260-b',
+                      pubkey: 'blocked-author',
+                      videoUrl: 'https://example.com/260b.mp4',
+                      createdAt: 260,
+                    ),
+                  ],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                  hasCapEvidence: true,
+                );
+              }
+              return _completedRelayRead([
+                _createVideoEvent(
+                  id: 'past-cap-259',
+                  pubkey: 'ok-author',
+                  videoUrl: 'https://example.com/259.mp4',
+                  createdAt: 259,
+                ),
+              ]);
+            });
+            final repoWithBlock = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              blockFilter: (pubkey) => pubkey == 'blocked-author',
+            );
+            final stepped = await repoWithBlock.getNewVideos(limit: 2);
+            expect(stepped.videos.map((v) => v.id), equals(['past-cap-259']));
+            expect(stuckCalls, equals(3));
+          },
+        );
+
+        test(
+          'rechecks blocks, deletions, and content preferences after an empty '
+          'or nonempty relay fallback top-up wait',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+            final blockedPubkeys = <String>{};
+            final deletedIds = <String>{};
+            var hideTagged = false;
+
+            final emptyTopUpCompleter = Completer<QueryResult>();
+            var callCount = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) {
+              callCount++;
+              if (callCount == 1) {
+                return Future.value(
+                  _completedRelayRead([
+                    _createVideoEvent(
+                      id: 'to-be-blocked',
+                      pubkey: 'author-block',
+                      videoUrl: 'https://example.com/b.mp4',
+                      createdAt: 300,
+                    ),
+                    _createVideoEvent(
+                      id: 'to-be-deleted',
+                      pubkey: 'author-del',
+                      videoUrl: 'https://example.com/d.mp4',
+                      createdAt: 290,
+                    ),
+                    _createVideoEvent(
+                      id: 'to-be-filtered',
+                      pubkey: 'author-cf',
+                      videoUrl: 'https://example.com/cf.mp4',
+                      createdAt: 280,
+                      extraTags: const [
+                        ['t', 'flagged'],
+                      ],
+                    ),
+                    _createVideoEvent(
+                      id: 'survivor',
+                      pubkey: 'author-ok',
+                      videoUrl: 'https://example.com/ok.mp4',
+                      createdAt: 270,
+                    ),
+                  ]),
+                );
+              }
+              return emptyTopUpCompleter.future;
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              blockFilter: blockedPubkeys.contains,
+              deletedFilter: (video) => deletedIds.contains(video.id),
+              contentFilter: (video) =>
+                  hideTagged && video.hashtags.contains('flagged'),
+            );
+
+            // Request limit=4 with 4 events -> batch 1 has 4 events; to force
+            // an empty top-up batch, request limit=5 with 4 events? Wait:
+            // use hasCapEvidence so batch 2 runs and returns empty!
+            callCount = 0;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) {
+              callCount++;
+              if (callCount == 1) {
+                return Future.value(
+                  QueryResult(
+                    events: [
+                      _createVideoEvent(
+                        id: 'to-be-blocked',
+                        pubkey: 'author-block',
+                        videoUrl: 'https://example.com/b.mp4',
+                        createdAt: 300,
+                      ),
+                      _createVideoEvent(
+                        id: 'to-be-deleted',
+                        pubkey: 'author-del',
+                        videoUrl: 'https://example.com/d.mp4',
+                        createdAt: 290,
+                      ),
+                      _createVideoEvent(
+                        id: 'to-be-filtered',
+                        pubkey: 'author-cf',
+                        videoUrl: 'https://example.com/cf.mp4',
+                        createdAt: 280,
+                        extraTags: const [
+                          ['t', 'flagged'],
+                        ],
+                      ),
+                      _createVideoEvent(
+                        id: 'survivor',
+                        pubkey: 'author-ok',
+                        videoUrl: 'https://example.com/ok.mp4',
+                        createdAt: 270,
+                      ),
+                    ],
+                    endedBy: QueryEnd.complete,
+                    answeredNetworkRelayCount: 1,
+                    hasCapEvidence: true,
+                  ),
+                );
+              }
+              return emptyTopUpCompleter.future;
+            });
+
+            final pending = repo.getNewVideos(limit: 5);
+            await Future<void>.delayed(Duration.zero);
+            blockedPubkeys.add('author-block');
+            deletedIds.add('to-be-deleted');
+            hideTagged = true;
+            emptyTopUpCompleter.complete(_completedRelayRead([]));
+
+            final result = await pending;
+            expect(result.videos.map((v) => v.id), equals(['survivor']));
+            final cached = await repo.getNewVideos(limit: 5);
+            expect(cached.videos.map((v) => v.id), equals(['survivor']));
+          },
+        );
+
+        test(
+          'preserves relay NIP-40 expiration alongside API moderation labels '
+          'on exact-ID merge across hydration and cache replay',
+          () async {
+            var fakeNow = DateTime.fromMillisecondsSinceEpoch(
+              1000 * 1000,
+              isUtc: true,
+            );
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                _createVideoStats(
+                  id: 'exact-expiring-id',
+                  pubkey: 'author-a',
+                  dTag: 'exp-d',
+                  videoUrl: 'https://example.com/exp.mp4',
+                  createdAt: 900,
+                  moderationLabels: const ['nudity'],
+                ),
+                _createVideoStats(
+                  id: 'non-expiring-id',
+                  pubkey: 'author-b',
+                  dTag: 'stay-d',
+                  videoUrl: 'https://example.com/stay.mp4',
+                  createdAt: 800,
+                ),
+              ]),
+            );
+
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer(
+              (_) async => _completedRelayRead([
+                _createVideoEvent(
+                  id: 'exact-expiring-id',
+                  pubkey: 'author-a',
+                  videoUrl: 'https://example.com/exp.mp4',
+                  createdAt: 900,
+                  extraTags: const [
+                    ['d', 'exp-d'],
+                    ['expiration', '1050'],
+                  ],
+                ),
+              ]),
+            );
+
+            // Wait 1: survives hydration with both moderationLabels and
+            // expirationTimestamp intact, then expires before cache replay.
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              now: () => fakeNow,
+            );
+
+            final live = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              live.videos.map((v) => v.id),
+              equals(['exact-expiring-id', 'non-expiring-id']),
+            );
+            expect(live.videos.first.moderationLabels, equals(['nudity']));
+            expect(live.videos.first.expirationTimestamp, equals(1050));
+
+            fakeNow = DateTime.fromMillisecondsSinceEpoch(
+              1060 * 1000,
+              isUtc: true,
+            );
+            final replayed = await repo.getNewVideos(limit: 5);
+            expect(
+              replayed.videos.map((v) => v.id),
+              equals(['non-expiring-id']),
+            );
+
+            // Wait 2: expires while bulk-stats hydration is pending.
+            fakeNow = DateTime.fromMillisecondsSinceEpoch(
+              1000 * 1000,
+              isUtc: true,
+            );
+            final hydrationCompleter = Completer<BulkVideoStatsResponse>();
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) => hydrationCompleter.future);
+
+            final pending = repo.getNewVideos(limit: 5, skipCache: true);
+            await Future<void>.delayed(Duration.zero);
+            fakeNow = DateTime.fromMillisecondsSinceEpoch(
+              1060 * 1000,
+              isUtc: true,
+            );
+            hydrationCompleter.complete(
+              const BulkVideoStatsResponse(stats: {}),
+            );
+            final hydratedResult = await pending;
+            expect(
+              hydratedResult.videos.map((v) => v.id),
+              equals(['non-expiring-id']),
+            );
+          },
+        );
+
+        test(
+          'keeps expired relay observation dropped across repeated disk-only '
+          'fallback reads until confirmed by a fresh network read',
+          () async {
+            var fakeNow = DateTime.utc(2026, 12, 17, 12);
+            var apiUp = true;
+            when(() => mockFunnelcakeClient.isAvailable).thenAnswer(
+              (_) => apiUp,
+            );
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                _createVideoStats(
+                  id: 'api-base',
+                  pubkey: 'author-api',
+                  dTag: 'api-d',
+                  videoUrl: 'https://example.com/api.mp4',
+                  createdAt: 1000,
+                ),
+              ]),
+            );
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final freshRelayEvent = _createVideoEvent(
+              id: 'relay-expiring-obs',
+              pubkey: 'author-r',
+              videoUrl: 'https://example.com/r.mp4',
+              createdAt: 2000,
+            );
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) async => _completedRelayRead([freshRelayEvent]));
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer(
+              (_) async => QueryResult(
+                events: [freshRelayEvent],
+                endedBy: QueryEnd.noRelay,
+              ),
+            );
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              now: () => fakeNow,
+            );
+
+            // Minute 0: live network refresh observes `relay-expiring-obs`.
+            final initial = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              initial.videos.map((v) => v.id),
+              equals(['relay-expiring-obs', 'api-base']),
+            );
+
+            // Minute 11 & Minute 12: two successive offline disk-only fallback
+            // reads must BOTH reject the expired observation.
+            apiUp = false;
+            fakeNow = fakeNow.add(const Duration(minutes: 11));
+            final offline1 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(offline1.videos, isEmpty);
+
+            fakeNow = fakeNow.add(const Duration(minutes: 1));
+            final offline2 = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(offline2.videos, isEmpty);
+
+            // Minute 13: fresh live network refresh (`useCache: false`) renews
+            // the observation so the row is accepted again.
+            apiUp = true;
+            fakeNow = fakeNow.add(const Duration(minutes: 1));
+            final renewed = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(
+              renewed.videos.map((v) => v.id),
+              equals(['relay-expiring-obs', 'api-base']),
+            );
+
+            // Recording > 500 live relay observations bounds map size cleanly.
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer(
+              (_) async => _completedRelayRead([
+                for (var i = 0; i < 502; i++)
+                  _createVideoEvent(
+                    id: 'obs-$i',
+                    pubkey: 'author-$i',
+                    videoUrl: 'https://example.com/$i.mp4',
+                    createdAt: 3000 + i,
+                  ),
+              ]),
+            );
+            final bounded = await repo.getNewVideos(
+              limit: 600,
+              skipCache: true,
+            );
+            expect(bounded.videos.length, greaterThan(500));
+          },
+        );
+
+        test(
+          'clears d-tag coordinate on a final valueless d tag and orders '
+          'API-only Latest pages by source publication time',
+          () async {
+            await HttpOverrides.runZoned(() async {
+              final server = await HttpServer.bind(
+                InternetAddress.loopbackIPv4,
+                0,
+              );
+              addTearDown(server.close);
+              server.listen((request) async {
+                final body = request.uri.path.contains('stats')
+                    ? <String, Object?>{'stats': <String, Object?>{}}
+                    : <String, Object?>{
+                        'data': [
+                          {
+                            'id': 'api-undated-only',
+                            'pubkey': 'author-u',
+                            'd_tag': 'u-d',
+                            'kind': 34236,
+                            'video_url': 'https://example.com/u.mp4',
+                          },
+                          {
+                            'id': 'api-dated-only',
+                            'pubkey': 'author-d',
+                            'd_tag': 'd-d',
+                            'kind': 34236,
+                            'created_at': 2000,
+                            'published_at': 2000,
+                            'video_url': 'https://example.com/d.mp4',
+                          },
+                        ],
+                        'pagination': {'has_more': false},
+                      };
+                request.response
+                  ..statusCode = HttpStatus.ok
+                  ..headers.contentType = ContentType.json
+                  ..write(jsonEncode(body));
+                await request.response.close();
+              });
+
+              final realApiClient = FunnelcakeApiClient(
+                baseUrl: 'http://${server.address.address}:${server.port}',
+              );
+              addTearDown(realApiClient.dispose);
+
+              // Empty relay refresh + non-skipCache API-only read must both
+              // place the undated API row after the dated API row.
+              when(
+                () => mockNostrClient.readEvents(
+                  any(),
+                  useCache: false,
+                  preserveAllPageEvents: true,
+                ),
+              ).thenAnswer((_) async => _completedRelayRead([]));
+
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: realApiClient,
+                inMemoryFeedCache: InMemoryFeedCache(),
+              );
+
+              final apiOnly = await repo.getNewVideos(limit: 5);
+              expect(
+                apiOnly.videos.map((v) => v.id),
+                equals(['api-dated-only', 'api-undated-only']),
+              );
+
+              final emptyRelayRefresh = await repo.getNewVideos(
+                limit: 5,
+                skipCache: true,
+              );
+              expect(
+                emptyRelayRefresh.videos.map((v) => v.id),
+                equals(['api-dated-only', 'api-undated-only']),
+              );
+
+              // A final one-element `['d']` clears the earlier `['d', 'd-d']`
+              // tag, matching VideoEvent.fromNostrEvent so it does not collide
+              // with `api-dated-only`'s coordinate.
+              when(
+                () => mockNostrClient.readEvents(
+                  any(),
+                  useCache: false,
+                  preserveAllPageEvents: true,
+                ),
+              ).thenAnswer(
+                (_) async => _completedRelayRead([
+                  _createVideoEvent(
+                    id: 'cleared-d-relay',
+                    pubkey: 'author-d',
+                    videoUrl: 'https://example.com/cleared.mp4',
+                    createdAt: 2500,
+                    extraTags: const [
+                      ['d', 'd-d'],
+                      ['d'],
+                    ],
+                  ),
+                ]),
+              );
+              final withClearedD = await repo.getNewVideos(
+                limit: 5,
+                skipCache: true,
+              );
+              expect(
+                withClearedD.videos.map((v) => v.id),
+                equals([
+                  'cleared-d-relay',
+                  'api-dated-only',
+                  'api-undated-only',
                 ]),
               );
             });
@@ -5272,8 +6398,8 @@ void main() {
             return _completedRelayRead(
               boundary == null
                   ? [edited, recent]
-                  : boundary == 1899
-                  ? [next]
+                  : boundary == 1900
+                  ? [recent, next]
                   : [],
             );
           });
@@ -5284,7 +6410,7 @@ void main() {
 
           final first = await repo.getNewVideos(limit: 2);
           expect(first.videos.map((video) => video.createdAt), contains(100));
-          expect(first.paginationCursor, 'relay:1899');
+          expect(first.paginationCursor, startsWith('relay:1900:'));
           when(() => api.isAvailable).thenReturn(true);
           final second = await repo.getNewVideos(
             limit: 2,
@@ -5294,7 +6420,7 @@ void main() {
           expect(second.videos.single.id, next.id);
           expect(second.hasMore, isFalse);
           expect(second.paginationCursor, isNull);
-          expect(boundaries, [null, 1899]);
+          expect(boundaries, [null, 1900]);
           verifyNever(
             () => api.getRecentVideosPage(
               limit: any(named: 'limit'),
@@ -5330,9 +6456,7 @@ void main() {
             final boundary =
                 (call.positionalArguments.first as List<Filter>).single.until;
             return _completedRelayRead(
-              boundary == null
-                  ? [events.first, events.first]
-                  : events.sublist(1),
+              boundary == null ? [events.first, events.first] : events,
             );
           });
           final result = await repository.getNewVideos(limit: 2);
@@ -5347,7 +6471,7 @@ void main() {
             events[2].id,
             events[0].id,
           ]);
-          expect(result.paginationCursor, 'relay:1799');
+          expect(result.paginationCursor, startsWith('relay:1800:'));
           expect(result.hasMore, isTrue);
         },
       );

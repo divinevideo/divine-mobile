@@ -41,6 +41,23 @@ const int _defaultLimit = 25;
 /// Largest recommendations page Funnelcake serves; it clamps larger requests.
 const int _maxRecommendationPageLimit = 100;
 const _recentRelayCursorPrefix = 'relay:';
+const int _maxRecentRelayFallbackWindows = 16;
+const int _maxRecentRelayBoundaryOverlap = 50;
+const int _maxRecentRelayObservations = 500;
+
+typedef _RelayRevisionRecord = ({int createdAt, String id, bool visible});
+
+class _RecentRelayFallbackWindow {
+  const _RecentRelayFallbackWindow({
+    required this.excludedApiKeys,
+    required this.seenRevisions,
+    required this.boundaryCount,
+  });
+
+  final Set<String> excludedApiKeys;
+  final Map<String, _RelayRevisionRecord> seenRevisions;
+  final int boundaryCount;
+}
 
 class _FollowingFetchResult {
   const _FollowingFetchResult({
@@ -377,9 +394,11 @@ class VideosRepository {
   // Last relay observation (keyed by lowercased event ID) for videos in Latest
   // that the API has yet to return.
   final _recentRelayObservations = <String, DateTime>{};
-  // API exclusions collected on a first-page API failure before falling back
-  // to Nostr relays, retained across relay cursor continuations in that window.
-  final _recentRelayFallbackExcludedApiKeys = <String>{};
+  // Per-window relay fallback pagination state (API exclusions, winning
+  // revisions, and boundary overlap counts), keyed by opaque cursor window ID
+  // so interleaved readers cannot clobber each other's continuations.
+  int _nextRecentRelayWindowId = 0;
+  final _recentRelayFallbackWindows = <String, _RecentRelayFallbackWindow>{};
   // Monotonic generation incremented on every first-page Latest fetch and on
   // cache clear so an in-flight stale refresh cannot retain pre-clear items or
   // overwrite a newer refresh/logout.
@@ -484,14 +503,14 @@ class VideosRepository {
       _cachedHashtagKeys.remove(key);
       if (key == 'latest') {
         _recentRelayObservations.clear();
-        _recentRelayFallbackExcludedApiKeys.clear();
+        _recentRelayFallbackWindows.clear();
         _latestCacheGeneration++;
       }
     } else {
       _cachedHashtagKeys.clear();
       _inMemoryFeedCache?.clear();
       _recentRelayObservations.clear();
-      _recentRelayFallbackExcludedApiKeys.clear();
+      _recentRelayFallbackWindows.clear();
       _latestCacheGeneration++;
     }
   }
@@ -1517,9 +1536,8 @@ class VideosRepository {
     // A relay continuation uses raw revision time, not publication time.
     // Keep the source pinned until refresh, even if the API has recovered.
     final isRelayCursor = cursor?.startsWith(_recentRelayCursorPrefix) ?? false;
-    final relayUntil = isRelayCursor
-        ? int.parse(cursor!.substring(_recentRelayCursorPrefix.length))
-        : until;
+    final relayCursor = isRelayCursor ? _parseRecentRelayCursor(cursor!) : null;
+    final relayUntil = isRelayCursor ? relayCursor!.until : until;
 
     // 1. Try Funnelcake API first
     final collectedApiKeys = <String>{};
@@ -1583,9 +1601,6 @@ class VideosRepository {
           seenApiIds: page.seenApiIds,
           confirmedObservationTimes: effectiveConfirmedTimes,
         );
-        if (isFirstPage && isCurrentGeneration) {
-          _recentRelayFallbackExcludedApiKeys.clear();
-        }
         return _recentVideosResult(
           resultVideos,
           limit: limit,
@@ -1611,36 +1626,49 @@ class VideosRepository {
     }
 
     // 2. Nostr fallback
-    final fallbackExclusions = isRelayCursor
-        ? Set<String>.of(_recentRelayFallbackExcludedApiKeys)
-        : collectedApiKeys;
+    final fallbackExclusions =
+        relayCursor?.window?.excludedApiKeys ?? collectedApiKeys;
     final page = await _fetchVisibleRecentVideosFromRelays(
       limit: limit,
       until: relayUntil,
       excludedApiKeys: fallbackExclusions,
+      priorRevisions: relayCursor?.window?.seenRevisions ?? const {},
+      initialBoundaryCount: relayCursor?.window?.boundaryCount ?? 0,
     );
-    final hydrated = await _hydrateVideosWithBulkStats(page.videos);
-    final apiAvailable =
+    final apiAvailableBeforeHydration =
         _funnelcakeApiClient != null && _funnelcakeApiClient.isAvailable;
+    final hydrated = await _hydrateVideosWithBulkStats(page.videos);
     final resultVideos = _filterCurrentLatestVideos(
       hydrated,
-      includeContentPreferences: apiAvailable,
-      recheckBlockFilter: !apiAvailable && page.batchCount > 1,
+      includeContentPreferences:
+          apiAvailableBeforeHydration || page.batchCount > 1,
     );
     final isCurrentFallbackGeneration =
         isFirstPage && fetchGeneration == _latestCacheGeneration;
-    if (isCurrentFallbackGeneration) {
-      _recentRelayFallbackExcludedApiKeys
-        ..clear()
-        ..addAll(collectedApiKeys);
+    final hasNextPage = page.nextBefore != null || page.hasRetryAnchor;
+    String? nextPaginationCursor;
+    if (hasNextPage) {
+      final mergedWindowRevisions = <String, _RelayRevisionRecord>{
+        ...?relayCursor?.window?.seenRevisions,
+        ...page.seenRevisions,
+      };
+      final windowId = _storeRecentRelayFallbackWindow(
+        _RecentRelayFallbackWindow(
+          excludedApiKeys: Set<String>.of(fallbackExclusions),
+          seenRevisions: mergedWindowRevisions,
+          boundaryCount: page.nextBoundaryCount,
+        ),
+      );
+      final cursorPart = page.nextBefore == null
+          ? 'head'
+          : '${page.nextBefore}';
+      nextPaginationCursor = '$_recentRelayCursorPrefix$cursorPart:$windowId';
     }
     return _recentVideosResult(
       resultVideos,
       limit: limit,
-      serverHasMore: page.nextBefore != null,
-      paginationCursor: page.nextBefore == null
-          ? null
-          : '$_recentRelayCursorPrefix${page.nextBefore}',
+      serverHasMore: hasNextPage,
+      paginationCursor: nextPaginationCursor,
       // The outage fallback can return disk-cached events. Only a live
       // refresh can renew the retention window.
       cacheResult: isCurrentFallbackGeneration,
@@ -1706,22 +1734,18 @@ class VideosRepository {
       paginationCursor: paginationCursor,
     );
     if (cacheResult) {
-      final nextObservations = <String, DateTime>{};
-      for (final video in videos) {
-        final lowerId = video.id.toLowerCase();
-        if (seenApiIds.contains(lowerId)) {
-          continue;
-        }
-        final observedAt =
-            confirmedObservationTimes[lowerId] ??
-            _recentRelayObservations[lowerId];
-        if (observedAt != null) {
-          nextObservations[lowerId] = observedAt;
-        }
+      // Remove API-confirmed IDs and record fresh network relay observations,
+      // while keeping expired observation timestamps intact so repeated
+      // disk-only fallback reads cannot accept an expired row again.
+      seenApiIds.forEach(_recentRelayObservations.remove);
+      for (final entry in confirmedObservationTimes.entries) {
+        _recentRelayObservations
+          ..remove(entry.key)
+          ..[entry.key] = entry.value;
       }
-      _recentRelayObservations
-        ..clear()
-        ..addAll(nextObservations);
+      while (_recentRelayObservations.length > _maxRecentRelayObservations) {
+        _recentRelayObservations.remove(_recentRelayObservations.keys.first);
+      }
       _inMemoryFeedCache?.set('latest', result);
     }
     return result;
@@ -1805,6 +1829,7 @@ class VideosRepository {
       }
       final videos = _transformVideoStats(
         page.videos,
+        sortByCreatedAt: false,
         onParsed: (stats, video) {
           if (video.id.isNotEmpty) {
             final lowerId = video.id.toLowerCase();
@@ -1849,6 +1874,11 @@ class VideosRepository {
         pageCursor = null;
       }
     }
+
+    // Order API-only Latest pages by source publication time so undated rows
+    // (whose display createdAt falls back to DateTime.now()) never sort ahead
+    // of dated videos.
+    visible.sort(_compareLatestPublicationDesc);
 
     // A cursor-backed page returns every visible row, including an
     // over-fetched tail: the opaque cursor resumes after the last fetched
@@ -1914,14 +1944,16 @@ class VideosRepository {
     final oldestApiPublication = apiPublications.isEmpty
         ? null
         : apiPublications.reduce(min);
-    final visibleApiKeys = {
+    final visibleApiByKey = <String, VideoEvent>{
       for (final video in apiVideos) ...{
-        video.id.toLowerCase(),
-        video.feedDedupKey,
+        video.id.toLowerCase(): video,
+        video.feedDedupKey: video,
       },
     };
     // Relay copies can lack the metadata that hid an API row.
-    final hiddenApiKeys = excludedVideoKeys.difference(visibleApiKeys);
+    final hiddenApiKeys = excludedVideoKeys.difference(
+      visibleApiByKey.keys.toSet(),
+    );
     final relayRefresh = relayVideos.where((video) {
       final sourcePub = _sourcePublicationTime(video);
       final aboveCutoff =
@@ -1936,7 +1968,8 @@ class VideosRepository {
             canRetainCachedHead()
         ? _retainNewerCachedHeadVideos(
             previouslyCachedVideos,
-            excludedVideoKeys: excludedVideoKeys,
+            hiddenApiKeys: hiddenApiKeys,
+            visibleApiByKey: visibleApiByKey,
             seenRelayRevisions: seenRelayRevisions,
             newestRawApiPublication: newestRawApiPublication,
           )
@@ -1996,13 +2029,13 @@ class VideosRepository {
   }
 
   /// Mirrors [VideoEvent.fromNostrEvent]'s d-tag resolution (last `'d'` tag
-  /// wins) so raw relay events and parsed [VideoEvent]s always share one
-  /// canonical coordinate key.
+  /// wins, including clearing to `''` on a valueless `['d']` tag) so raw relay
+  /// events and parsed [VideoEvent]s always share one canonical coordinate key.
   String _eventFeedDedupKey(Event event) {
     var dTag = '';
     for (final tag in event.tags) {
-      if (tag.length >= 2 && tag[0] == 'd') {
-        dTag = tag[1];
+      if (tag.isNotEmpty && tag[0] == 'd') {
+        dTag = tag.length >= 2 ? tag[1] : '';
       }
     }
     if (event.kind == _videoKind && dTag.isNotEmpty) {
@@ -2013,6 +2046,36 @@ class VideosRepository {
       ).toAString().toLowerCase();
     }
     return event.id.toLowerCase();
+  }
+
+  ({int? until, _RecentRelayFallbackWindow? window}) _parseRecentRelayCursor(
+    String cursor,
+  ) {
+    final payload = cursor.substring(_recentRelayCursorPrefix.length);
+    final parts = payload.split(':');
+    if (parts.length == 1) {
+      return (until: int.parse(parts[0]), window: null);
+    }
+    if (parts.length == 2 && parts[1].isNotEmpty) {
+      final until = parts[0] == 'head' ? null : int.parse(parts[0]);
+      final window = _recentRelayFallbackWindows[parts[1]];
+      if (window == null) {
+        throw const FormatException('Unknown relay pagination window');
+      }
+      return (until: until, window: window);
+    }
+    throw FormatException('Invalid relay pagination cursor', cursor);
+  }
+
+  String _storeRecentRelayFallbackWindow(_RecentRelayFallbackWindow window) {
+    final id = 'w${++_nextRecentRelayWindowId}';
+    if (_recentRelayFallbackWindows.length >= _maxRecentRelayFallbackWindows) {
+      _recentRelayFallbackWindows.remove(
+        _recentRelayFallbackWindows.keys.first,
+      );
+    }
+    _recentRelayFallbackWindows[id] = window;
+    return id;
   }
 
   bool _isSupersededByRelayRevision(
@@ -2046,15 +2109,11 @@ class VideosRepository {
     Map<String, DateTime> confirmedObservationTimes =
         const <String, DateTime>{},
     bool includeContentPreferences = true,
-    bool recheckBlockFilter = false,
   }) {
     final now = _now();
     final eligible = <VideoEvent>[];
     for (final video in videos) {
       if (!video.hasVideo || _isExpiredAt(video, now)) continue;
-      if (recheckBlockFilter && (_blockFilter?.call(video.pubkey) ?? false)) {
-        continue;
-      }
       final lowerId = video.id.toLowerCase();
       if (!seenApiIds.contains(lowerId)) {
         final observedAt =
@@ -2091,7 +2150,18 @@ class VideosRepository {
         keyById[lowerId] = key;
       } else if (existing.id.toLowerCase() == lowerId) {
         // Exact same event ID (even if only one copy carried d_tag): keep the
-        // earlier (API) copy to preserve server moderation metadata.
+        // earlier (API) copy to preserve server moderation metadata, while
+        // carrying forward a known NIP-40 expiration omitted by the API row.
+        if (existing.expirationTimestamp == null &&
+            video.expirationTimestamp != null) {
+          winnersByKey[existingKey!] = existing.copyWith(
+            expirationTimestamp: video.expirationTimestamp,
+            rawTags: {
+              ...existing.rawTags,
+              'expiration': '${video.expirationTimestamp}',
+            },
+          );
+        }
         continue;
       } else if (_isNewerVideoRevision(video, existing)) {
         winnersByKey.remove(existingKey);
@@ -2114,9 +2184,9 @@ class VideosRepository {
   /// Keeps recent relay discoveries during an incomplete or empty refresh.
   List<VideoEvent> _retainNewerCachedHeadVideos(
     List<VideoEvent> previouslyCachedVideos, {
-    required Set<String> excludedVideoKeys,
-    required Map<String, ({int createdAt, String id, bool visible})>
-    seenRelayRevisions,
+    required Set<String> hiddenApiKeys,
+    required Map<String, VideoEvent> visibleApiByKey,
+    required Map<String, _RelayRevisionRecord> seenRelayRevisions,
     required int? newestRawApiPublication,
   }) {
     if (previouslyCachedVideos.isEmpty) return const [];
@@ -2124,15 +2194,24 @@ class VideosRepository {
     final now = _now();
     final retained = <VideoEvent>[];
     for (final video in previouslyCachedVideos) {
-      final sourcePub = _sourcePublicationTime(video);
-      if (newestRawApiPublication != null &&
-          (sourcePub == null || sourcePub <= newestRawApiPublication)) {
+      final lowerId = video.id.toLowerCase();
+      if (hiddenApiKeys.contains(lowerId) ||
+          hiddenApiKeys.contains(video.feedDedupKey)) {
         continue;
       }
-      final lowerId = video.id.toLowerCase();
-      if (excludedVideoKeys.contains(lowerId) ||
-          excludedVideoKeys.contains(video.feedDedupKey)) {
-        continue;
+      final matchingApi =
+          visibleApiByKey[video.feedDedupKey] ?? visibleApiByKey[lowerId];
+      if (matchingApi != null) {
+        if (matchingApi.id.toLowerCase() == lowerId ||
+            !_isNewerVideoRevision(video, matchingApi)) {
+          continue;
+        }
+      } else {
+        final sourcePub = _sourcePublicationTime(video);
+        if (newestRawApiPublication != null &&
+            (sourcePub == null || sourcePub <= newestRawApiPublication)) {
+          continue;
+        }
       }
       final relayRev =
           seenRelayRevisions[video.feedDedupKey] ?? seenRelayRevisions[lowerId];
@@ -2153,23 +2232,37 @@ class VideosRepository {
     ({
       List<VideoEvent> videos,
       int? nextBefore,
+      bool hasRetryAnchor,
+      int nextBoundaryCount,
       bool complete,
       Map<String, DateTime> observedAtById,
+      Map<String, _RelayRevisionRecord> seenRevisions,
       int batchCount,
     })
   >
   _fetchVisibleRecentVideosFromRelays({
     required int limit,
     int? until,
-    Map<String, ({int createdAt, String id, bool visible})>? seenRelayRevisions,
+    Map<String, _RelayRevisionRecord>? seenRelayRevisions,
     Set<String> excludedApiKeys = const <String>{},
+    Map<String, _RelayRevisionRecord> priorRevisions =
+        const <String, _RelayRevisionRecord>{},
+    int initialBoundaryCount = 0,
   }) async {
     var cursor = until;
+    var alreadySeenAtBoundary = initialBoundaryCount;
     final latestEventsByKey = <String, Event>{};
     final observedIdsByKey = <String, Set<String>>{};
+    final displayedKeys = <String>{};
+    final revisionVisibleByKey = <String, bool>{};
     final visibleByKey = <String, VideoEvent>{};
     final observedAtById = <String, DateTime>{};
+    final seenRawEventIds = <String>{
+      for (final rev in priorRevisions.values) rev.id,
+    };
     int? nextBefore;
+    var hasRetryAnchor = false;
+    var nextBoundaryCount = 0;
     var complete = true;
     var sawCapEvidence = false;
     var batchCount = 0;
@@ -2181,48 +2274,59 @@ class VideosRepository {
         (refreshTimer == null ||
             refreshTimer.elapsed < _recentRelayRefreshTimeout)) {
       nextBefore = null;
-      final filter = Filter(kinds: [_videoKind], limit: limit, until: cursor);
+      hasRetryAnchor = false;
+      nextBoundaryCount = 0;
+      final requestLimit =
+          limit +
+          min<int>(alreadySeenAtBoundary, _maxRecentRelayBoundaryOverlap);
+      final filter = Filter(
+        kinds: [_videoKind],
+        limit: requestLimit,
+        until: cursor,
+      );
       try {
-        final List<Event> events;
+        final QueryResult read;
         if (seenRelayRevisions == null) {
-          final read = await _nostrClient.readEvents(
+          read = await _nostrClient.readEvents(
             [filter],
             preserveAllPageEvents: true,
           );
-          events = read.events;
         } else {
           // Spend one budget across all batches and keep earlier batches if
           // a top-up cannot finish within the remaining time. Preserve all
           // merged relay candidates so equal-timestamp tie-breaks see every
           // revision before any cutoff.
           final remaining = _recentRelayRefreshTimeout - refreshTimer!.elapsed;
-          final read = await _nostrClient
+          read = await _nostrClient
               .readEvents(
                 [filter],
                 useCache: false,
                 preserveAllPageEvents: true,
               )
               .timeout(remaining);
-          events = read.events;
-          if (read.hasCapEvidence) sawCapEvidence = true;
-          complete =
-              read.isComplete &&
-              read.answeredNetworkRelayCount > 0 &&
-              read.unsentNetworkRelayCount == 0;
         }
-        if (events.isEmpty) break;
         batchCount++;
+        final events = read.events;
+        if (read.hasCapEvidence) sawCapEvidence = true;
+        final batchComplete =
+            read.isComplete &&
+            read.answeredNetworkRelayCount > 0 &&
+            read.unsentNetworkRelayCount == 0;
+        complete = batchComplete;
+        if (events.isEmpty) break;
 
         // `preserveAllPageEvents` skips client-side limit slicing so ties at
         // the boundary stay intact, but combining multiple relays or a sparse
-        // disk cache can yield > `limit` rows reaching deep into history.
-        // Restrict this page and its cursor advance to the covered top-`limit`
-        // revision window (including every equal-timestamp tie at its floor).
+        // disk cache can yield > `requestLimit` rows reaching deep into
+        // history. Restrict displayed rows and cursor advancement to the
+        // covered top-`requestLimit` revision window (including every
+        // equal-timestamp tie at its floor), while recording revision evidence
+        // across all returned events so below-floor ID aliases are preserved.
         final List<Event> batchEvents;
-        if (events.length > limit) {
+        if (events.length > requestLimit) {
           final sortedByRevision = [...events]
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          final coveredFloor = sortedByRevision[limit - 1].createdAt;
+          final coveredFloor = sortedByRevision[requestLimit - 1].createdAt;
           batchEvents = [
             for (final event in sortedByRevision)
               if (event.createdAt >= coveredFloor) event,
@@ -2231,12 +2335,23 @@ class VideosRepository {
           batchEvents = events;
         }
 
+        final newlyCoveredKeys = <String>{};
+        var newRawEventCount = 0;
+        for (final event in batchEvents) {
+          final key = _eventFeedDedupKey(event);
+          if (displayedKeys.add(key)) newlyCoveredKeys.add(key);
+          if (seenRawEventIds.add(event.id.toLowerCase())) {
+            newRawEventCount++;
+          }
+        }
+
         final batchObservedAt = _now();
         // Resolve the newest raw revision per addressable coordinate across
-        // relays and batches before applying visibility filters so an older
-        // visible copy cannot survive a newer hidden edit.
+        // all returned events before applying visibility filters so an older
+        // visible copy (including one matched only by ID) cannot survive a
+        // newer hidden edit.
         final updatedKeys = <String>{};
-        for (final event in batchEvents) {
+        for (final event in events) {
           final lowerId = event.id.toLowerCase();
           final key = _eventFeedDedupKey(event);
           (observedIdsByKey[key] ??= <String>{}).add(lowerId);
@@ -2249,14 +2364,27 @@ class VideosRepository {
             updatedKeys.add(key);
           }
         }
-        for (final key in updatedKeys) {
+        for (final key in {...updatedKeys, ...newlyCoveredKeys}) {
           final event = latestEventsByKey[key]!;
           final lowerId = event.id.toLowerCase();
+          final priorRev = priorRevisions[key] ?? priorRevisions[lowerId];
+          final supersededByPrior =
+              priorRev != null &&
+              (event.createdAt < priorRev.createdAt ||
+                  (event.createdAt == priorRev.createdAt &&
+                      lowerId.compareTo(priorRev.id) >= 0));
+          if (supersededByPrior) {
+            visibleByKey.remove(key);
+            observedAtById.remove(lowerId);
+            revisionVisibleByKey[key] = false;
+            continue;
+          }
           final excludedByApi =
               excludedApiKeys.contains(lowerId) ||
               excludedApiKeys.contains(key);
           final video = excludedByApi ? null : _tryParseAndFilter(event);
-          if (video != null) {
+          revisionVisibleByKey[key] = video != null;
+          if (displayedKeys.contains(key) && video != null) {
             visibleByKey[key] = video;
             observedAtById[lowerId] = batchObservedAt;
           } else {
@@ -2264,12 +2392,51 @@ class VideosRepository {
             observedAtById.remove(lowerId);
           }
         }
-        if (!complete || events.length < limit) break;
 
-        final nextCursor = _cursorBeforeOldestEvent(batchEvents);
-        if (nextCursor == null || nextCursor == cursor) break;
+        if (!batchComplete) {
+          // Network coverage was incomplete (e.g. deadline, dropped socket,
+          // or disk-only read). Never advance past unconfirmed gaps; preserve
+          // a retry anchor at the current boundary when more rows may exist.
+          if (read.endedBy != QueryEnd.noRelay ||
+              events.length >= requestLimit ||
+              read.hasCapEvidence) {
+            nextBefore = cursor;
+            hasRetryAnchor = true;
+            nextBoundaryCount = alreadySeenAtBoundary + newRawEventCount;
+          }
+          break;
+        }
+        if (events.length < requestLimit && !read.hasCapEvidence) break;
+
+        final boundary = batchEvents
+            .map((event) => event.createdAt)
+            .reduce(min);
+        final boundaryConfirmed =
+            read.confirmedExhaustive ||
+            (read.relays.isNotEmpty &&
+                read.relays.every(
+                  (relay) =>
+                      relay.boundaryComplete ||
+                      relay.oldestCreatedAt < boundary,
+                ));
+        final distinctAtBoundary = {
+          for (final event in batchEvents)
+            if (event.createdAt == boundary) event.id.toLowerCase(),
+        }.length;
+        final overlapCount = cursor == boundary
+            ? alreadySeenAtBoundary + newRawEventCount
+            : distinctAtBoundary;
+        final shouldStepPastBoundary =
+            boundaryConfirmed ||
+            (cursor != null && boundary >= cursor && newRawEventCount == 0);
+        final nextCursor = shouldStepPastBoundary
+            ? min(boundary, cursor ?? boundary) - 1
+            : boundary;
+        final nextOverlap = shouldStepPastBoundary ? 0 : overlapCount;
         cursor = nextCursor;
+        alreadySeenAtBoundary = nextOverlap;
         nextBefore = nextCursor;
+        nextBoundaryCount = nextOverlap;
       } on Object catch (e) {
         if (refreshTimer == null) rethrow;
         Log.warning(
@@ -2287,20 +2454,26 @@ class VideosRepository {
         (refreshTimer == null ||
             refreshTimer.elapsed < _recentRelayRefreshTimeout);
 
-    if (seenRelayRevisions != null) {
-      for (final entry in latestEventsByKey.entries) {
-        final lowerId = entry.value.id.toLowerCase();
-        final rev = (
-          createdAt: entry.value.createdAt,
-          id: lowerId,
-          visible: visibleByKey.containsKey(entry.key),
-        );
-        seenRelayRevisions[entry.key] = rev;
-        for (final observedId in observedIdsByKey[entry.key]!) {
-          seenRelayRevisions[observedId] = rev;
-        }
+    final recordedRevisions = <String, _RelayRevisionRecord>{};
+    for (final entry in latestEventsByKey.entries) {
+      final isCovered = displayedKeys.contains(entry.key);
+      final isVisible = revisionVisibleByKey[entry.key] ?? false;
+      // Only record revisions that were either covered by this page or hidden,
+      // so a visible below-floor event belonging to a later page is neither
+      // suppressed on page 2 nor used to drop an API row without replacement.
+      if (!isCovered && isVisible) continue;
+      final lowerId = entry.value.id.toLowerCase();
+      final rev = (
+        createdAt: entry.value.createdAt,
+        id: lowerId,
+        visible: isCovered && isVisible,
+      );
+      recordedRevisions[entry.key] = rev;
+      for (final observedId in observedIdsByKey[entry.key]!) {
+        recordedRevisions[observedId] = rev;
       }
     }
+    seenRelayRevisions?.addAll(recordedRevisions);
 
     // Raw batches are ordered by revision time, including edits to old posts.
     // Sort the complete returned page by original source publication time.
@@ -2313,8 +2486,11 @@ class VideosRepository {
     return (
       videos: visible,
       nextBefore: nextBefore,
+      hasRetryAnchor: hasRetryAnchor,
+      nextBoundaryCount: nextBoundaryCount,
       complete: complete,
       observedAtById: observedAtById,
+      seenRevisions: recordedRevisions,
       batchCount: batchCount,
     );
   }
@@ -3801,14 +3977,6 @@ class VideosRepository {
     final isFeedVisibleReply =
         tags[videoReplyVisibilityTagName] == videoReplyVisibilityFeedValue;
     return hasRootTag && hasParentTag && !isFeedVisibleReply;
-  }
-
-  int? _cursorBeforeOldestEvent(List<Event> events) {
-    if (events.isEmpty) return null;
-    final oldest = events
-        .map((event) => event.createdAt)
-        .reduce((a, b) => a < b ? a : b);
-    return oldest - 1;
   }
 
   void _appendUniqueVideos(
