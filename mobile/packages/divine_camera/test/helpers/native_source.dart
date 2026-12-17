@@ -67,12 +67,13 @@ String macOnly(String source) => _compiledFor(source, 'macOS');
 String iosOnly(String source) => _compiledFor(source, 'iOS');
 
 /// Keeps the lines of [source] whose `#if os(...)` branches hold for [os].
-/// Any other condition, such as `#if targetEnvironment(simulator)`, keeps all
-/// of its branches, so code under its `#else` is not overlooked.
+/// Any other condition, such as `#if targetEnvironment(simulator)` or
+/// `#elseif DEBUG`, may or may not hold, so the branches after it are kept too.
 String _compiledFor(String source, String os) {
   final platform = RegExp(r'^#(?:if|elseif) os\((\w+)\)$');
-  // Per open `#if`: whether the branch being read compiles for [os], whether
-  // one before it already did, and whether the condition is a platform.
+  // Per open `#if`: whether the branch being read can compile for [os],
+  // whether a platform condition up to it holds, which rules out the branches
+  // after it, and whether the chain began with a platform.
   final open = <({bool compiles, bool taken, bool isPlatform})>[];
   final kept = StringBuffer();
   for (final line in source.split('\n')) {
@@ -83,17 +84,17 @@ String _compiledFor(String source, String os) {
       final match = platform.firstMatch(directive);
       open.add((
         compiles: match == null || match.group(1) == os,
-        taken: false,
+        taken: match != null && match.group(1) == os,
         isPlatform: match != null,
       ));
     } else if (directive.startsWith('#else')) {
       final before = open.removeLast();
-      final taken = before.compiles || before.taken;
       final match = platform.firstMatch(directive);
-      final holds = match == null || match.group(1) == os;
+      final holds = match != null && match.group(1) == os;
       open.add((
-        compiles: !before.isPlatform || (holds && !taken),
-        taken: taken,
+        compiles:
+            !before.isPlatform || (!before.taken && (match == null || holds)),
+        taken: before.taken || holds,
         isPlatform: before.isPlatform,
       ));
     } else if (open.every((branch) => branch.compiles)) {
