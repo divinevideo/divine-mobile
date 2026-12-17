@@ -51,25 +51,35 @@ String macOnly(String source) => _compiledFor(source, 'macOS');
 String iosOnly(String source) => _compiledFor(source, 'iOS');
 
 /// Keeps the lines of [source] whose `#if os(...)` branches hold for [os].
-/// Any other condition, such as `#if DEBUG`, keeps its first branch.
+/// Any other condition, such as `#if targetEnvironment(simulator)`, keeps all
+/// of its branches, so code under its `#else` is not overlooked.
 String _compiledFor(String source, String os) {
   final platform = RegExp(r'^#(?:if|elseif) os\((\w+)\)$');
-  // Per open `#if`: whether the branch being read compiles for [os], and
-  // whether one before it already did.
-  final open = <({bool compiles, bool taken})>[];
+  // Per open `#if`: whether the branch being read compiles for [os], whether
+  // one before it already did, and whether the condition is a platform.
+  final open = <({bool compiles, bool taken, bool isPlatform})>[];
   final kept = StringBuffer();
   for (final line in source.split('\n')) {
     final directive = line.trim();
     if (directive == '#endif') {
       open.removeLast();
-    } else if (directive.startsWith('#if') || directive.startsWith('#else')) {
-      final outer = directive.startsWith('#if')
-          ? (compiles: false, taken: false)
-          : open.removeLast();
-      final taken = outer.compiles || outer.taken;
+    } else if (directive.startsWith('#if')) {
+      final match = platform.firstMatch(directive);
+      open.add((
+        compiles: match == null || match.group(1) == os,
+        taken: false,
+        isPlatform: match != null,
+      ));
+    } else if (directive.startsWith('#else')) {
+      final before = open.removeLast();
+      final taken = before.compiles || before.taken;
       final match = platform.firstMatch(directive);
       final holds = match == null || match.group(1) == os;
-      open.add((compiles: holds && !taken, taken: taken));
+      open.add((
+        compiles: !before.isPlatform || (holds && !taken),
+        taken: taken,
+        isPlatform: before.isPlatform,
+      ));
     } else if (open.every((branch) => branch.compiles)) {
       kept.writeln(line);
     }

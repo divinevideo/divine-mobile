@@ -74,18 +74,18 @@ void main() {
     });
 
     test('opens no camera outside that list', () {
-      // Everything the controller compiles on a Mac, not one function: a
-      // second way to a camera would bypass the list.
-      final macSource = macOnly(controllerSource);
+      // Everything that compiles on a Mac, not one function: a second way to
+      // a camera would bypass the list.
+      expect(macOnly(controllerSource), contains('MacCameras.allowed()'));
+      for (final source in [controllerSource, pluginSource]) {
+        final macSource = macOnly(source);
+        final defaults = RegExp(
+          r'AVCaptureDevice\.default\(([^)]*)\)',
+        ).allMatches(macSource).map((match) => match.group(1));
 
-      expect(macSource, contains('MacCameras.allowed()'));
-      expect(macSource, isNot(contains('DiscoverySession(')));
-      expect(macSource, isNot(contains('.default(for: .video)')));
-      expect(macSource, isNot(contains('for: .video, position:')));
-      expect(
-        macOnly(pluginSource),
-        isNot(contains('AVCaptureDevice.default(')),
-      );
+        expect(macSource, isNot(contains('DiscoverySession(')));
+        expect(defaults, everyElement('for: .audio'));
+      }
     });
 
     test('reads the shape of the picture once the session runs', () {
