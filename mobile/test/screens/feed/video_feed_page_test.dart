@@ -42,6 +42,7 @@ import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/services/og_viner_cache_service.dart';
+import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:profile_repository/profile_repository.dart';
@@ -508,6 +509,74 @@ void main() {
       verify(
         () => videoFeedBloc.add(const VideoFeedLoadMoreRequested()),
       ).called(1);
+    });
+
+    testWidgets(
+      'can retry an empty Latest page with a saved pagination cursor',
+      (tester) async {
+        whenListen(
+          videoFeedBloc,
+          const Stream<VideoFeedBlocState>.empty(),
+          initialState: const VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: VideoFeedSource.newVideos(),
+            paginationCursor: 'relay:r1w1:1700000000',
+          ),
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                BlocProvider<VideoPlaybackStatusCubit>(
+                  create: (_) => VideoPlaybackStatusCubit(),
+                ),
+                BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+              ],
+              child: const VideoFeedView(),
+            ),
+          ),
+        );
+        await tester.tap(find.widgetWithText(DivineButton, 'Retry'));
+
+        verify(
+          () => videoFeedBloc.add(const VideoFeedLoadMoreRequested()),
+        ).called(1);
+      },
+    );
+
+    testWidgets('shows loading indicator while retrying an empty Latest page', (
+      tester,
+    ) async {
+      whenListen(
+        videoFeedBloc,
+        const Stream<VideoFeedBlocState>.empty(),
+        initialState: const VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: VideoFeedSource.newVideos(),
+          paginationCursor: 'relay:r1w1:1700000000',
+          isLoadingMore: true,
+        ),
+      );
+
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+              BlocProvider<VideoPlaybackStatusCubit>(
+                create: (_) => VideoPlaybackStatusCubit(),
+              ),
+              BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+            ],
+            child: const VideoFeedView(),
+          ),
+        ),
+      );
+
+      expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+      expect(find.widgetWithText(DivineButton, 'Retry'), findsNothing);
     });
 
     testWidgets(

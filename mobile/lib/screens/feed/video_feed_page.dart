@@ -686,18 +686,19 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
 
                 // Empty state
                 if (state.isEmpty) {
-                  final canContinueForYou =
-                      isForYou &&
+                  final canContinueEmptyFeed =
+                      (isForYou ||
+                          state.source.type == VideoFeedSourceType.newVideos) &&
                       state.hasMore &&
                       state.paginationCursor != null;
                   return Stack(
                     children: [
-                      if (canContinueForYou && state.isLoadingMore)
+                      if (canContinueEmptyFeed && state.isLoadingMore)
                         const Center(child: BrandedLoadingIndicator())
                       else
                         FeedEmptyWidget(
                           state: state,
-                          onRetry: canContinueForYou
+                          onRetry: canContinueEmptyFeed
                               ? () => context.read<VideoFeedBloc>().add(
                                   const VideoFeedLoadMoreRequested(),
                                 )

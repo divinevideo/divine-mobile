@@ -340,12 +340,18 @@ void main() {
 
     test('New relay fallback keeps watched posts by both authors', () async {
       when(() => mockFunnelcake.isAvailable).thenReturn(false);
-      when(() => mockNostr.queryEvents(any())).thenAnswer(
-        (_) async => [
-          _event(ownId, pubkey: ownPubkey, createdAt: 1000),
-          _event(otherId, pubkey: otherPubkey, createdAt: 900),
-          _event(freshId, pubkey: otherPubkey, createdAt: 800),
-        ],
+      when(
+        () => mockNostr.readEvents(any(), preserveAllPageEvents: true),
+      ).thenAnswer(
+        (_) async => QueryResult(
+          events: [
+            _event(ownId, pubkey: ownPubkey, createdAt: 1000),
+            _event(otherId, pubkey: otherPubkey, createdAt: 900),
+            _event(freshId, pubkey: otherPubkey, createdAt: 800),
+          ],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
       );
       final result = await repository.getNewVideos();
       expect(result.videos.map((video) => video.id), [ownId, otherId, freshId]);
@@ -907,7 +913,7 @@ void main() {
       expect(result.videos.map((v) => v.id), ['seen-1']);
       expect(page, equals(1));
       expect(result.hasMore, isTrue);
-      expect(result.paginationCursor, 'cursor-1');
+      expect(result.paginationCursor, endsWith(':cursor-1'));
     });
 
     test(
@@ -954,12 +960,15 @@ void main() {
         expect(result.videos.map((v) => v.id), ['unseen-1', 'seen-1']);
         expect(page, equals(1));
         expect(result.hasMore, isTrue);
-        expect(result.paginationCursor, 'cursor-1');
+        expect(result.paginationCursor, endsWith(':cursor-1'));
 
-        final next = await repo.getNewVideos(limit: 2, cursor: 'cursor-1');
+        final next = await repo.getNewVideos(
+          limit: 2,
+          cursor: result.paginationCursor,
+        );
         expect(next.videos.map((v) => v.id), ['seen-2a', 'seen-2b']);
         expect(next.hasMore, isTrue);
-        expect(next.paginationCursor, 'cursor-2');
+        expect(next.paginationCursor, endsWith(':cursor-2'));
         expect(page, equals(2));
       },
     );
@@ -1088,8 +1097,14 @@ void main() {
         () => mockFunnelcake.getBulkVideoStats(any()),
       ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
       when(
-        () => mockNostr.queryEvents(any()),
-      ).thenAnswer((_) async => [middle, oldest, newestSeen]);
+        () => mockNostr.readEvents(any(), preserveAllPageEvents: true),
+      ).thenAnswer(
+        (_) async => QueryResult(
+          events: [middle, oldest, newestSeen],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
 
       final repo = VideosRepository(
         nostrClient: mockNostr,
@@ -1138,8 +1153,18 @@ void main() {
           when(
             () => mockFunnelcake.getBulkVideoStats(any()),
           ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
-          when(() => mockNostr.queryEvents(any())).thenAnswer(
-            (_) async => [_event(relayId, pubkey: author, createdAt: 1100)],
+          when(
+            () => mockNostr.readEvents(
+              any(),
+              useCache: false,
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [_event(relayId, pubkey: author, createdAt: 1100)],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
           );
           final repo = VideosRepository(
             nostrClient: mockNostr,
