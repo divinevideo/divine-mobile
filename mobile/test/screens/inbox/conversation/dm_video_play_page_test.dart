@@ -333,6 +333,34 @@ void main() {
         },
       );
 
+      testWidgets('keeps the clip above the system navigation bar', (
+        tester,
+      ) async {
+        // A 360 × 780 phone with a 48 px navigation bar along the bottom.
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(360, 780)
+          ..padding = const FakeViewPadding(top: 36, bottom: 48)
+          ..viewPadding = const FakeViewPadding(top: 36, bottom: 48);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.view.resetViewPadding);
+        await openPlayer(tester);
+
+        events.emit(const {
+          'status': 'playing',
+          'isFirstFrameRendered': true,
+          'videoWidth': 1080,
+          'videoHeight': 1920,
+        });
+        await tester.pump();
+
+        final rect = tester.getRect(find.byType(DivineVideoPlayer));
+        expect(rect.width, equals(360));
+        expect(rect.bottom, lessThanOrEqualTo(780 - 48));
+      });
+
       testWidgets('allows for non-square pixels', (tester) async {
         await openPlayer(tester);
 
