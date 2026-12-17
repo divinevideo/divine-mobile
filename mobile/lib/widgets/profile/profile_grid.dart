@@ -26,6 +26,7 @@ import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/profile_lists_kind_provider.dart';
 import 'package:openvine/providers/profile_tab_index_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/widgets/profile/profile_saved_grid.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_bar.dart';
 import 'package:openvine/widgets/profile/profile_tab_bloc_lifetime.dart';
+import 'package:openvine/widgets/profile/profile_tab_ground.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_state.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
@@ -346,6 +348,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     if (!tabController.indexIsChanging) {
       _scrollMeasurements = null;
       _scheduleScrollMeasurement();
+      if (_tabKinds[tabController.index] == ProfileTabKind.lists) {
+        _showStartOfLists();
+      }
     }
   }
 
@@ -377,6 +382,24 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
       if (!mounted) return;
       _scrollMeasurements = _measureScrollInputs();
       _settleOuterScrollToLimit();
+    });
+  }
+
+  /// Brings the header down for the kind of list that comes on screen, when it
+  /// is short, or when its switch and first cards would be behind the pinned
+  /// tab bar.
+  void _showStartOfLists() {
+    // Every mounted profile hears the chosen kind, but only one showing its
+    // Lists tab may move its header for it.
+    if (_tabKinds[tabController.index] != ProfileTabKind.lists) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollMeasurements = _measureScrollInputs();
+      final inner = _nestedScrollKey.currentState?.innerController.positions;
+      final startsAtTop = inner?.every((list) => list.pixels <= 0) ?? false;
+      _settleOuterScrollToLimit(
+        furthest: startsAtTop ? _scrollMeasurements?.header : null,
+      );
     });
   }
 
@@ -463,29 +486,44 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     }
   }
 
+  /// Identifies the running animation of [_settleOuterScrollToLimit].
+  Object? _settling;
+
   /// Brings the header back down when the active tab became shorter than
   /// the offset the header is scrolled to: after a switch from a longer tab,
   /// or when a tab's content shrinks. A tab that is still loading is left
   /// alone until its content arrives.
-  void _settleOuterScrollToLimit() {
+  ///
+  /// With [furthest], the header also comes down to that offset.
+  void _settleOuterScrollToLimit({double? furthest}) {
     final controller = widget.scrollController;
     if (controller == null || !controller.hasClients) return;
     final position = controller.position;
     // A profile built beneath an opaque route is not laid out, so its
     // position has no viewport yet. The tabs' first layout reports metrics
     // to _onTabScrollNotification, which schedules this again.
-    if (!position.hasViewportDimension || position.isScrollingNotifier.value) {
-      return;
-    }
-    final limit = _outerScrollLimit(position.viewportDimension);
+    if (!position.hasViewportDimension) return;
+    // A scroll in progress is left alone, unless it is this method's own
+    // settle and [furthest] asks for more.
+    final canRedirect = furthest != null && _settling != null;
+    if (position.isScrollingNotifier.value && !canRedirect) return;
+    final tabLimit = _outerScrollLimit(position.viewportDimension);
+    final limit = furthest == null
+        ? tabLimit
+        : math.min(furthest, tabLimit ?? furthest);
     if (limit == null || position.pixels <= limit) return;
     if (_activeTabIsLoading()) return;
     final duration = kThemeAnimationDuration.autoReduceMotion(context);
     if (duration == Duration.zero) {
       controller.jumpTo(limit);
     } else {
+      final settling = _settling = Object();
       _runDetached(
-        controller.animateTo(limit, duration: duration, curve: Curves.easeOut),
+        controller
+            .animateTo(limit, duration: duration, curve: Curves.easeOut)
+            .whenComplete(() {
+              if (_settling == settling) _settling = null;
+            }),
         'settle profile header to tab height',
       );
     }
@@ -778,6 +816,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(profileListsKindProvider, (_, _) => _showStartOfLists());
     _safeAreaTop = MediaQuery.paddingOf(context).top;
     _safeAreaBottom = MediaQuery.viewPaddingOf(context).bottom;
     _adaptiveLayout = context.adaptiveLayout;
@@ -984,9 +1023,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
           BlocProvider<ProfileSavedVideosBloc>.value(value: savedVideosBloc),
       ],
       child: ColoredBox(
-        color: context.vineColors.isLight
-            ? context.vineColors.surface
-            : context.vineColors.surfaceContainerHigh,
+        color: profileTabGround(context.vineColors),
         child: NotificationListener<Notification>(
           onNotification: _onTabScrollNotification,
           child: _SeriesShelfAbove(

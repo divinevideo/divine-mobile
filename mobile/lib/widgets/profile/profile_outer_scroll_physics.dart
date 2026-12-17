@@ -122,6 +122,9 @@ class _CappedSimulation extends Simulation {
 /// The height of the content in the first viewport below [context], or
 /// `null` when it has not been laid out yet.
 ///
+/// Of two stacked viewports this is the one on top: the Lists tab keeps the
+/// kind of list not chosen underneath the other.
+///
 /// Empty, loading and error states fill the tab with [SliverFillRemaining],
 /// whose own extent is just the space it was given; those count as the
 /// natural height of their message instead, the same height the sliver
@@ -154,7 +157,9 @@ RenderViewportBase? _firstViewportBelow(RenderObject? root) {
   while (queue.isNotEmpty) {
     final node = queue.removeAt(0);
     if (node is RenderViewportBase) return node;
-    node.visitChildren(queue.add);
+    final children = <RenderObject>[];
+    node.visitChildren(children.add);
+    queue.addAll(children.reversed);
   }
   return null;
 }
