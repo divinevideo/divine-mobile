@@ -35,8 +35,9 @@ AppDatabase database(Ref ref) {
 /// Opens an [AppDatabase] the same way [database] does, without a container.
 ///
 /// Used by `main()` to construct the single device-lifetime connection that
-/// [DeviceScope] shares across container swaps. When [cipherKey] is present an
-/// at-rest-encrypted native connection is opened (routed through
+/// [DeviceScope] shares across container swaps, unless the iOS startup probe
+/// already opened it with [openProbedAppDatabase]. When [cipherKey] is present
+/// an at-rest-encrypted native connection is opened (routed through
 /// [corruptionService] when given so a runtime `SQLITE_CORRUPT` schedules a
 /// next-launch salvage, #570); otherwise the default connection is used (web,
 /// tests, or a deferred migration).
