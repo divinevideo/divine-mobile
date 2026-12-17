@@ -1595,15 +1595,16 @@ class VideosRepository {
     }
     final priorApiCursorState = parsedApiCursor?.state;
     // Every first page starts a fresh generation. Continuations remain bound to
-    // their originating window's generation; unknown or evicted cursor tokens
-    // stay unbound (`null`) so they cannot mutate the current session cache.
+    // their originating window's generation; unknown, evicted, or unbound
+    // timestamp-only (`until`) calls stay unbound (`null`) so they cannot
+    // mutate another window's shared session cache.
     final originGeneration = isFirstPage
         ? ++_latestCacheGeneration
         : isRelayCursor
         ? relayCursor?.window?.generation
         : cursor != null
         ? priorApiCursorState?.generation
-        : _latestCacheGeneration;
+        : null;
 
     // 1. Try Funnelcake API first
     final collectedApiKeys = <String>{};
@@ -1726,7 +1727,7 @@ class VideosRepository {
         final visibleCandidateIds = {
           for (final video in visibleCandidates) video.id.toLowerCase(),
         };
-        final finalRefusedApiKeys = {
+        final rawRefusedApiKeys = {
           ...page.refusedApiKeys,
           for (final video in reconciledCandidates)
             if (page.visibleApiIds.contains(video.id.toLowerCase()) &&
@@ -1735,6 +1736,20 @@ class VideosRepository {
               video.feedDedupKey,
             ],
         };
+        // Strip refusals from an older-started overlapping request when a
+        // newer-started read in this window already recorded a visible copy of
+        // that same event ID so a slow refusal cannot evict a newer warned row.
+        final finalRefusedApiKeys = Set<String>.of(rawRefusedApiKeys);
+        for (final entry in liveDecisionsById.entries) {
+          final decision = entry.value;
+          if (decision.seq > apiRequestSeq &&
+              decision.video != null &&
+              rawRefusedApiKeys.contains(entry.key)) {
+            finalRefusedApiKeys
+              ..remove(entry.key)
+              ..remove(decision.video!.feedDedupKey);
+          }
+        }
         final resultVideos = _filterSupersededByRelayRevisions(
           visibleCandidates,
           effectiveApiRevisions,
@@ -1760,55 +1775,61 @@ class VideosRepository {
         final displacedApiIds = <String>{};
         final newlyDisplacedByWinnerId = <String, Set<String>>{};
         final updatedDisplacedAliases = <String, _RelayRevisionRecord>{};
-        if (!isFirstPage) {
-          for (final entry in deliveredApiRevisions.entries) {
-            final winnerId = entry.value.id;
+        final baseRevisionsForDisplacement = _mergeRevisionMaps(
+          effectiveApiRevisions,
+          seenRelayRevisions,
+        );
+        for (final entry in deliveredApiRevisions.entries) {
+          final winnerId = entry.value.id;
+          if (!isFirstPage) {
             final previouslyDisplaced = effectiveDisplacedByWinnerId[winnerId];
             if (previouslyDisplaced != null) {
               displacedApiIds.addAll(previouslyDisplaced);
             }
-            final prior = effectiveApiRevisions[entry.key];
-            if (prior != null &&
-                prior.id != winnerId &&
-                _isNewerRevisionRecord(entry.value, prior)) {
-              final transitiveDisplaced = {
-                prior.id,
-                ...?effectiveDisplacedByWinnerId[prior.id],
-              };
+          }
+          final prior = baseRevisionsForDisplacement[entry.key];
+          if (prior != null &&
+              prior.id != winnerId &&
+              _isNewerRevisionRecord(entry.value, prior)) {
+            final transitiveDisplaced = {
+              prior.id,
+              ...?effectiveDisplacedByWinnerId[prior.id],
+            };
+            if (!isFirstPage) {
               displacedApiIds.addAll(transitiveDisplaced);
-              (newlyDisplacedByWinnerId[winnerId] ??= <String>{}).addAll(
-                transitiveDisplaced,
-              );
-              for (final displacedId in transitiveDisplaced) {
-                updatedDisplacedAliases[displacedId] = entry.value;
-              }
+            }
+            (newlyDisplacedByWinnerId[winnerId] ??= <String>{}).addAll(
+              transitiveDisplaced,
+            );
+            for (final displacedId in transitiveDisplaced) {
+              updatedDisplacedAliases[displacedId] = entry.value;
             }
           }
-          if (canMutateSessionState) {
-            final cached = _inMemoryFeedCache?.get('latest');
-            if (cached != null) {
-              for (final video in cached.videos) {
-                final incoming = deliveredApiRevisions[video.feedDedupKey];
-                final cachedId = video.id.toLowerCase();
-                if (incoming != null &&
-                    incoming.id != cachedId &&
-                    _isNewerRevisionRecord(incoming, (
-                      createdAt:
-                          _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
-                      id: cachedId,
-                      visible: true,
-                    ))) {
-                  final transitiveDisplaced = {
-                    cachedId,
-                    ...?effectiveDisplacedByWinnerId[cachedId],
-                  };
-                  displacedApiIds.addAll(transitiveDisplaced);
-                  (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).addAll(
-                    transitiveDisplaced,
-                  );
-                  for (final displacedId in transitiveDisplaced) {
-                    updatedDisplacedAliases[displacedId] = incoming;
-                  }
+        }
+        if (!isFirstPage && canMutateSessionState) {
+          final cached = _inMemoryFeedCache?.get('latest');
+          if (cached != null) {
+            for (final video in cached.videos) {
+              final incoming = deliveredApiRevisions[video.feedDedupKey];
+              final cachedId = video.id.toLowerCase();
+              if (incoming != null &&
+                  incoming.id != cachedId &&
+                  _isNewerRevisionRecord(incoming, (
+                    createdAt:
+                        _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
+                    id: cachedId,
+                    visible: true,
+                  ))) {
+                final transitiveDisplaced = {
+                  cachedId,
+                  ...?effectiveDisplacedByWinnerId[cachedId],
+                };
+                displacedApiIds.addAll(transitiveDisplaced);
+                (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).addAll(
+                  transitiveDisplaced,
+                );
+                for (final displacedId in transitiveDisplaced) {
+                  updatedDisplacedAliases[displacedId] = incoming;
                 }
               }
             }
@@ -2180,7 +2201,6 @@ class VideosRepository {
     var pageCursor = cursor;
     var legacyBefore = until;
     final visible = <VideoEvent>[];
-    final seenVideoKeys = <String>{};
     final seenApiKeys = collectedApiKeys ?? <String>{};
     final refusedApiKeys = <String>{};
     int? newestRawApiPublication;
@@ -2267,12 +2287,36 @@ class VideosRepository {
       // Only rows rejected by parsing/visibility/moderation count as refusals;
       // older playable revisions dropped solely by supersession must not mark
       // their coordinate refused and evict a newer visible relay edit.
-      refusedApiKeys.addAll(pageSeenKeys.difference(transformedKeys));
+      final pageRefusedKeys = pageSeenKeys.difference(transformedKeys);
+      refusedApiKeys.addAll(pageRefusedKeys);
+      if (pageRefusedKeys.isNotEmpty && visible.isNotEmpty) {
+        visible.removeWhere(
+          (video) =>
+              pageRefusedKeys.contains(video.id.toLowerCase()) ||
+              pageRefusedKeys.contains(video.feedDedupKey),
+        );
+      }
       final videos = _filterSupersededByRelayRevisions(
         transformed,
         priorRevisions,
       );
-      _appendUniqueVideos(visible, videos, seenVideoKeys: seenVideoKeys);
+      for (final video in videos) {
+        final lowerId = video.id.toLowerCase();
+        final key = video.feedDedupKey;
+        if (refusedApiKeys.contains(lowerId) || refusedApiKeys.contains(key)) {
+          continue;
+        }
+        final existingIdx = visible.indexWhere(
+          (existing) =>
+              existing.feedDedupKey == key ||
+              existing.id.toLowerCase() == lowerId,
+        );
+        if (existingIdx == -1) {
+          visible.add(video);
+        } else if (_isNewerVideoRevision(video, visible[existingIdx])) {
+          visible[existingIdx] = video;
+        }
+      }
 
       // Compare the server's row count, not the surviving videos: dropping one
       // malformed row would otherwise read as the source running out and pin a
