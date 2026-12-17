@@ -85,7 +85,7 @@ void main() {
       fakeAsync((async) {
         final progress = StreamController<int>.broadcast();
         final operation = stalled(progress: progress.stream);
-        serve([operation]);
+        serve([operation, stalled(), stalled()]);
         keepAnimatedSticker(animatedTestSticker).ignore();
 
         for (var i = 0; i < 6; i++) {
@@ -95,6 +95,7 @@ void main() {
 
         expect(operation.isCancelled, isFalse);
         unawaited(progress.close());
+        async.elapse(const Duration(minutes: 2));
       });
     });
 
@@ -193,6 +194,40 @@ void main() {
         '${documents.path}/animated_sticker_heart.webp',
       ]);
       expect(kept.path, '${documents.path}/animated_sticker_heart.webp');
+      verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
+    });
+
+    test('shares a pending download between the canvas and export', () async {
+      final download = _MockDownload();
+      final started = Completer<void>();
+      final result = Completer<CancellableDownloadResult>();
+      when(() => download.result).thenAnswer((_) => result.future);
+      when(() => download.progressBytes)
+          .thenAnswer((_) => const Stream.empty());
+      when(
+        () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+      ).thenAnswer((_) {
+        if (!started.isCompleted) started.complete();
+        return CancellableCacheOperation.fromDownload(download);
+      });
+      final downloaded = file('heart.webp', animatedTestStickerBytes);
+      when(() => cache.removeCachedFile(any())).thenAnswer((_) async {
+        if (downloaded.existsSync()) downloaded.deleteSync();
+      });
+
+      final canvas = keepAnimatedSticker(animatedTestSticker);
+      await started.future;
+      final export = keepAnimatedSticker(animatedTestSticker);
+      final keptFiles = Future.wait([canvas, export]);
+      await pumpEventQueue();
+      result.complete(CancellableDownloadResult(file: downloaded));
+
+      final [canvasFile, exportFile] = await keptFiles;
+      expect(canvasFile.path, exportFile.path);
+      expect(exportFile.readAsBytesSync(), animatedTestStickerBytes);
+      verify(
+        () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+      ).called(1);
       verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
     });
 

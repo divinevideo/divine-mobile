@@ -145,6 +145,23 @@ Future<File> keepAnimatedSticker(StickerData sticker) async {
   final kept = File(
     p.join(await getDocumentsPath(), keptAnimatedStickerName(sticker)),
   );
+  final pending = _pendingKeeps[kept.path];
+  if (pending != null) return pending.file;
+
+  // The cache shares the HTTP request. The canvas and export must also share
+  // the copy into documents before either removes the downloaded file.
+  final operation = _keepAnimatedSticker(url, kept);
+  _pendingKeeps[kept.path] = (file: operation);
+  try {
+    return await operation;
+  } finally {
+    _pendingKeeps.remove(kept.path);
+  }
+}
+
+final _pendingKeeps = <String, ({Future<File> file})>{};
+
+Future<File> _keepAnimatedSticker(String url, File kept) async {
   final scope = AsyncScope(debugName: 'AnimatedSticker');
   try {
     return await scope.retryWithBackoff(
