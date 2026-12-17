@@ -1746,7 +1746,6 @@ class VideosRepository {
                 page.seenApiRevisions[decision.video!.feedDedupKey] ??
                 page.displacedApiAliases[entry.key];
             if (pageWinner != null &&
-                !pageWinner.visible &&
                 pageWinner.id != entry.key &&
                 _isNewerRevisionRecord(pageWinner, (
                   createdAt:
@@ -1927,6 +1926,9 @@ class VideosRepository {
           if (!finalResultIds.contains(entry.key) &&
               entry.value.visible &&
               finalResultIds.contains(entry.value.id)) {
+            if (!isFirstPage) {
+              displacedApiIds.add(entry.key);
+            }
             (newlyDisplacedByWinnerId[entry.value.id] ??= <String>{}).add(
               entry.key,
             );
@@ -2428,7 +2430,7 @@ class VideosRepository {
     final refusedApiIds = <String>{};
     final seenKeyById = <String, String>{
       for (final entry in priorRevisions.entries)
-        if (entry.value.id.isNotEmpty && entry.key != entry.value.id)
+        if (entry.value.id.isNotEmpty && entry.key.contains(':'))
           entry.value.id: entry.key,
     };
     final residualRefusedApiKeys = <String>{};
@@ -2543,7 +2545,7 @@ class VideosRepository {
       for (final row in [...pageRawRows, ...rejectedRows]) {
         if (row.id.isNotEmpty) {
           representedRawKeys.add(row.id);
-          if (row.key.isNotEmpty && row.key != row.id) {
+          if (row.key.contains(':')) {
             seenKeyById[row.id] = row.key;
           }
         }
@@ -2600,12 +2602,16 @@ class VideosRepository {
           seenApiRevisions[entry.key] = incoming;
         }
       }
+      final effectiveRevisions = _mergeRevisionMaps(
+        priorRevisions,
+        seenApiRevisions,
+      );
       if (visible.isNotEmpty) {
         visible.removeWhere((video) {
           final lowerId = video.id.toLowerCase();
           if (refusedApiIds.contains(lowerId)) return true;
           final rev =
-              seenApiRevisions[seenKeyById[lowerId] ?? video.feedDedupKey];
+              effectiveRevisions[seenKeyById[lowerId] ?? video.feedDedupKey];
           return rev != null && (!rev.visible || rev.id != lowerId);
         });
       }
@@ -2617,7 +2623,7 @@ class VideosRepository {
         final lowerId = video.id.toLowerCase();
         final key = seenKeyById[lowerId] ?? video.feedDedupKey;
         if (refusedApiIds.contains(lowerId)) continue;
-        final seenRev = seenApiRevisions[key];
+        final seenRev = effectiveRevisions[key];
         if (seenRev != null && (!seenRev.visible || seenRev.id != lowerId)) {
           continue;
         }
@@ -2689,9 +2695,13 @@ class VideosRepository {
           if (entry.value.id.isNotEmpty) entry.value.id,
         ],
     };
+    final finalEffectiveRevisions = _mergeRevisionMaps(
+      priorRevisions,
+      seenApiRevisions,
+    );
     final displacedApiAliases = <String, _RelayRevisionRecord>{
       for (final entry in seenKeyById.entries)
-        if (seenApiRevisions[entry.value] case final winner?
+        if (finalEffectiveRevisions[entry.value] case final winner?
             when winner.id != entry.key)
           entry.key: winner,
     };

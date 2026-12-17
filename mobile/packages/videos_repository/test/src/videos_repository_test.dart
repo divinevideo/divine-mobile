@@ -11733,6 +11733,296 @@ void main() {
         );
 
         test(
+          'tagless replay stays suppressed after a newer edit seen on an '
+          'earlier page during both top-up and later continuations',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final pk = 'a' * 64;
+            final filler = _createVideoStats(
+              id: 'cf-filler',
+              pubkey: 'b' * 64,
+              dTag: 'cf-filler',
+              videoUrl: 'https://example.com/cffiller.mp4',
+              createdAt: 150,
+            );
+            final revBTagged = _createVideoStats(
+              id: 'cf-b',
+              pubkey: pk,
+              dTag: 'cf-coord',
+              videoUrl: 'https://example.com/cfb.mp4',
+              createdAt: 200,
+            );
+            final revBTagless = _createVideoStats(
+              id: 'cf-b',
+              pubkey: pk,
+              dTag: '',
+              videoUrl: 'https://example.com/cfb.mp4',
+              createdAt: 200,
+            );
+
+            for (final cIsHidden in [true, false]) {
+              final revC = _createVideoStats(
+                id: 'cf-c',
+                pubkey: pk,
+                dTag: 'cf-coord',
+                videoUrl: 'https://example.com/cfc.mp4',
+                createdAt: 300,
+                moderationLabels: cIsHidden ? const ['banned-label'] : const [],
+              );
+              // Top-up case (C on page 1, tagged B -> tagless B on page 2
+              // top-up) AND later-page case (tagless B on page 3).
+              for (final separatePage in [false, true]) {
+                when(
+                  () => mockFunnelcakeClient.getRecentVideosPage(
+                    limit: any(named: 'limit'),
+                    before: any(named: 'before'),
+                    cursor: any(named: 'cursor'),
+                  ),
+                ).thenAnswer((invocation) async {
+                  final cursor = invocation.namedArguments[#cursor] as String?;
+                  if (cursor == null) {
+                    return _recentPage(
+                      [revC, filler],
+                      hasMore: true,
+                      nextCursor: 'p2',
+                    );
+                  }
+                  if (cursor == 'p2') {
+                    return _recentPage(
+                      [revBTagged, if (separatePage) filler],
+                      hasMore: true,
+                      nextCursor: 'p3',
+                      serverItemCount: 2,
+                    );
+                  }
+                  return _recentPage([revBTagless], hasMore: false);
+                });
+
+                final repo = VideosRepository(
+                  nostrClient: mockNostrClient,
+                  funnelcakeApiClient: mockFunnelcakeClient,
+                  inMemoryFeedCache: InMemoryFeedCache(),
+                  contentFilter: (v) =>
+                      v.moderationLabels.contains('banned-label'),
+                );
+                final p1 = await repo.getNewVideos(limit: cIsHidden ? 1 : 2);
+                expect(
+                  p1.videos.map((v) => v.id),
+                  cIsHidden ? ['cf-filler'] : ['cf-c', 'cf-filler'],
+                );
+                expect(p1.paginationCursor, isNotNull);
+
+                final p2 = await repo.getNewVideos(
+                  limit: 1,
+                  cursor: p1.paginationCursor,
+                );
+                if (separatePage) {
+                  expect(p2.videos.map((v) => v.id), ['cf-filler']);
+                  final p3 = await repo.getNewVideos(
+                    limit: 1,
+                    cursor: p2.paginationCursor,
+                  );
+                  expect(p3.videos, isEmpty);
+                  expect(p3.removedKeys, isNot(contains('cf-c')));
+                } else {
+                  expect(p2.videos, isEmpty);
+                }
+              }
+            }
+          },
+        );
+
+        test(
+          'displaced IDs never overwrite canonical coordinates across A -> B '
+          '-> C and tagless B stays suppressed for hidden and playable C',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final pk = 'a' * 64;
+            final coord = '34236:$pk:abc-coord';
+            final revA = _createVideoStats(
+              id: 'abc-a',
+              pubkey: pk,
+              dTag: 'abc-coord',
+              videoUrl: 'https://example.com/abca.mp4',
+              createdAt: 100,
+            );
+            final revB = _createVideoStats(
+              id: 'abc-b',
+              pubkey: pk,
+              dTag: 'abc-coord',
+              videoUrl: 'https://example.com/abcb.mp4',
+              createdAt: 200,
+            );
+            final revBTagless = _createVideoStats(
+              id: 'abc-b',
+              pubkey: pk,
+              dTag: '',
+              videoUrl: 'https://example.com/abcb.mp4',
+              createdAt: 200,
+            );
+
+            for (final cIsHidden in [true, false]) {
+              final revC = _createVideoStats(
+                id: 'abc-c',
+                pubkey: pk,
+                dTag: 'abc-coord',
+                videoUrl: 'https://example.com/abcc.mp4',
+                createdAt: 300,
+                moderationLabels: cIsHidden ? const ['banned-label'] : const [],
+              );
+              when(
+                () => mockFunnelcakeClient.getRecentVideosPage(
+                  limit: any(named: 'limit'),
+                  before: any(named: 'before'),
+                  cursor: any(named: 'cursor'),
+                ),
+              ).thenAnswer((invocation) async {
+                final cursor = invocation.namedArguments[#cursor] as String?;
+                if (cursor == null) {
+                  return _recentPage([revA], hasMore: true, nextCursor: 'p2');
+                }
+                if (cursor == 'p2') {
+                  return _recentPage([revB], hasMore: true, nextCursor: 'p3');
+                }
+                return _recentPage([revC, revBTagless], hasMore: false);
+              });
+
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: mockFunnelcakeClient,
+                inMemoryFeedCache: InMemoryFeedCache(),
+                contentFilter: (v) =>
+                    v.moderationLabels.contains('banned-label'),
+              );
+              final p1 = await repo.getNewVideos(limit: 1);
+              expect(p1.videos.map((v) => v.id), ['abc-a']);
+              final p2 = await repo.getNewVideos(
+                limit: 1,
+                cursor: p1.paginationCursor,
+              );
+              expect(p2.videos.map((v) => v.id), ['abc-b']);
+              expect(p2.removedKeys, contains('abc-a'));
+
+              final p3 = await repo.getNewVideos(
+                limit: 2,
+                cursor: p2.paginationCursor,
+              );
+              if (cIsHidden) {
+                expect(p3.videos, isEmpty);
+                expect(
+                  p3.removedKeys,
+                  containsAll(<String>[coord, 'abc-c', 'abc-b', 'abc-a']),
+                );
+              } else {
+                expect(p3.videos.map((v) => v.id), ['abc-c']);
+                expect(p3.removedKeys, containsAll(<String>['abc-b', 'abc-a']));
+                expect(p3.removedKeys, isNot(contains(coord)));
+              }
+            }
+          },
+        );
+
+        test(
+          'overlap recovery suppresses tagless warned B when slower response '
+          'has playable newer C and removes B by ID',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final pk = 'a' * 64;
+            final coord = '34236:$pk:ovp-coord';
+            final p1Row = _createVideoStats(
+              id: 'ovp-p1',
+              pubkey: '1' * 64,
+              dTag: 'ovp-p1',
+              videoUrl: 'https://example.com/ovpp1.mp4',
+              createdAt: 500,
+            );
+            final revBTaglessWarned = _createVideoStats(
+              id: 'ovp-b',
+              pubkey: pk,
+              dTag: '',
+              videoUrl: 'https://example.com/ovpb.mp4',
+              createdAt: 200,
+              moderationLabels: const ['nsfw'],
+            );
+            final revBTaggedRefused = _createVideoStats(
+              id: 'ovp-b',
+              pubkey: pk,
+              dTag: 'ovp-coord',
+              videoUrl: 'https://example.com/ovpb.mp4',
+              createdAt: 200,
+              moderationLabels: const ['banned-label'],
+            );
+            final revCPlayable = _createVideoStats(
+              id: 'ovp-c',
+              pubkey: pk,
+              dTag: 'ovp-coord',
+              videoUrl: 'https://example.com/ovpc.mp4',
+              createdAt: 300,
+            );
+
+            final slowCompleter = Completer<RecentVideosResponse>();
+            var p2Calls = 0;
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (cursor == null) {
+                return _recentPage([p1Row], hasMore: true, nextCursor: 'p2');
+              }
+              p2Calls++;
+              return p2Calls == 1
+                  ? slowCompleter.future
+                  : _recentPage([revBTaglessWarned], hasMore: false);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
+                  ? const ['nsfw']
+                  : const [],
+            );
+
+            final p1 = await repo.getNewVideos(limit: 1);
+            final slowFuture = repo.getNewVideos(
+              limit: 2,
+              cursor: p1.paginationCursor,
+            );
+            final fastRes = await repo.getNewVideos(
+              limit: 2,
+              cursor: p1.paginationCursor,
+            );
+            expect(fastRes.videos.map((v) => v.id), ['ovp-b']);
+
+            slowCompleter.complete(
+              _recentPage([revBTaggedRefused, revCPlayable], hasMore: false),
+            );
+            final slowRes = await slowFuture;
+            expect(slowRes.videos.map((v) => v.id), ['ovp-c']);
+            expect(slowRes.removedKeys, contains('ovp-b'));
+            expect(slowRes.removedKeys, isNot(contains(coord)));
+          },
+        );
+
+        test(
           'nonempty auth-restricted relay answer preserves retry anchor '
           'instead of skipping newer gaps',
           () async {
