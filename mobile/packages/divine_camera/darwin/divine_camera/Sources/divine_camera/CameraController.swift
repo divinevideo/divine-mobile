@@ -2244,12 +2244,16 @@ class CameraController: NSObject {
         disableAutoFlashTorch()
         isAutoFlashMode = false
 
+        // The other camera meters its own scene, so a flip starts from auto.
+        // Here on main, like every other write of these settings: on the
+        // session queue it would race with `setPictureSettings`.
+        if getPositionForLensType(lens) != currentLens {
+            resetPictureSettings()
+        }
+
         #if os(iOS)
         // Both cameras already run: a flip swaps their roles instead.
         if isDualCameraEnabled {
-            if getPositionForLensType(lens) != currentLens {
-                resetPictureSettings()
-            }
             sessionQueue.async { [weak self] in
                 self?.swapDualCameras(completion: completion)
             }
@@ -2329,14 +2333,9 @@ class CameraController: NSObject {
                     }
                 }
 
-                // A failed input change keeps the old lens and its settings.
-                // The new camera meters its own scene after a successful flip.
-                let position = self.getPositionForLensType(lens)
-                if position != self.currentLens {
-                    self.resetPictureSettings()
-                }
+                // Only now, so a failed input change keeps the old lens.
                 self.currentLensType = lens
-                self.currentLens = position
+                self.currentLens = self.getPositionForLensType(lens)
                 self.videoInput = newInput
                 self.videoDevice = newDevice
                 #if os(iOS)

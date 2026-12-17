@@ -146,23 +146,43 @@ void main() {
       );
     });
 
-    test('keeps lens and picture state until a new camera input attaches', () {
+    test('keeps the lens in use until a new camera input attaches', () {
       final change = macOnly(
         declarationAt(controllerSource, 'func switchCamera('),
       );
       final attached = change.lastIndexOf('session.addInput(newInput)');
       final rejected = change.indexOf('Cannot add video input for new camera');
       final updates = RegExp(
-        r'(resetPictureSettings\(\)|self\.currentLens(?:Type)? = )',
+        r'self\.currentLens(?:Type)? = ',
       ).allMatches(change).map((match) => match.start);
 
       expect(attached, greaterThan(-1));
       expect(rejected, greaterThan(attached));
-      expect(updates, hasLength(3));
+      expect(updates, hasLength(2));
       expect(updates, everyElement(greaterThan(rejected)));
       expect(
         change.indexOf('self.applyVideoConnectionSettings()'),
         greaterThan(updates.last),
+      );
+    });
+
+    test('resets the picture settings on the thread that writes them', () {
+      // `setPictureSettings` writes them on main while a flip is in flight, so
+      // a reset on the session queue would be a second, concurrent writer.
+      final change = declarationAt(controllerSource, 'func switchCamera(');
+      const reset = 'resetPictureSettings()';
+
+      expect(change.indexOf(reset), greaterThan(-1));
+      expect(
+        change.lastIndexOf(reset),
+        lessThan(change.indexOf('sessionQueue.async')),
+      );
+      expect(
+        declarationAt(
+          pluginSource,
+          'private func setPictureSettings(',
+        ),
+        isNot(contains('.async')),
       );
     });
 
