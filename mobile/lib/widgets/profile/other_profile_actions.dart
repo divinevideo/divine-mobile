@@ -32,6 +32,9 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
   /// Name to use while the profile has none of its own.
   String? get actionsDisplayNameHint;
 
+  /// Where a message about work that outlives this surface goes.
+  ScaffoldMessengerState get lastingMessenger => ScaffoldMessenger.of(context);
+
   /// Shows [receipt] for a finished block and leaves this surface, which is
   /// about someone the viewer no longer wants to see.
   void showBlockedReceipt(SnackBar receipt);
@@ -209,7 +212,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
     final l10n = context.l10n;
     // The publish can outlast this screen, so the receipt goes to the
     // app-level messenger rather than being dropped when the user leaves.
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = lastingMessenger;
     final profile = ref.read(userProfileReactiveProvider(actionsPubkey)).value;
     final displayName =
         profile?.bestDisplayName ??

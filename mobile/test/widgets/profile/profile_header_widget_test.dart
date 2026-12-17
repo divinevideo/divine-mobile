@@ -1756,10 +1756,11 @@ void main() {
         picture.imageUrl,
         'https://example.com/daily-diviner-thumb.png',
       );
-      // Decoded for its 20 pt circle, not at the size it was uploaded.
+      // Decoded for its 20 pt circle, not at the size it was uploaded: twice
+      // as wide as shown, so a wide picture still fills the circle.
       expect(
         picture.memCacheWidth,
-        (picture.width! * tester.view.devicePixelRatio).ceil(),
+        (picture.width! * 2 * tester.view.devicePixelRatio).ceil(),
       );
 
       await tester.tap(find.text('Diviner of the Day'));

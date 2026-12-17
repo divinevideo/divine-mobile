@@ -3489,6 +3489,13 @@ void main() {
     });
 
     group('watchAcceptedBadgesForProfile', () {
+      void answerFromRelaysOnly(List<Event> events) =>
+          when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+            final filters = call.positionalArguments.single as List<Filter>;
+            return events
+                .where((event) => filters.any((f) => f.checkEvent(event)))
+                .toList();
+          });
       final coordinate = '30009:${_pubkey(3)}:daily-diviner';
       final unsaved = '30009:${_pubkey(3)}:not-saved';
       final list = _profileBadgesEvent(
@@ -3533,6 +3540,21 @@ void main() {
             .toList();
 
         expect(answers.map((badges) => badges.length), [1, 2]);
+      });
+
+      test('keeps a saved name the relays come back without', () async {
+        nostrClient.saved = [list, definition];
+        // The relays hold the list but miss the definition's read.
+        answerFromRelaysOnly([list]);
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        final saved = answers.last.firstWhere(
+          (badge) => badge.definitionCoordinate == coordinate,
+        );
+        expect(saved.definition?.name, 'Diviner of the Day');
       });
 
       test('waits for the relays when nothing is saved', () async {

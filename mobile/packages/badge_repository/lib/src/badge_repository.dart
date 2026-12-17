@@ -1840,8 +1840,12 @@ class BadgeRepository {
     required List<ProfileBadgeViewData>? fromRelays,
   }) {
     final places = <String, int>{};
+    final shownDefinitions = <String, Nip58BadgeDefinition>{};
     for (final badge in shown) {
       places.putIfAbsent(badge.definitionCoordinate, () => places.length);
+      if (badge.definition case final definition?) {
+        shownDefinitions[badge.definitionCoordinate] ??= definition;
+      }
     }
     if (fromRelays == null) {
       return List.unmodifiable([
@@ -1857,7 +1861,9 @@ class BadgeRepository {
       for (final badge in fromRelays)
         ProfileBadgeViewData(
           badge: badge.badge,
-          definition: badge.definition,
+          // A definition read can come back short; what was shown stays.
+          definition:
+              badge.definition ?? shownDefinitions[badge.definitionCoordinate],
           award: badge.award,
           indexed: index[badge.definitionCoordinate],
         ),

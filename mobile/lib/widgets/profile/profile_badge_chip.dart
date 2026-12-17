@@ -150,8 +150,11 @@ class _ProfileBadgeImage extends StatelessWidget {
                     width: size,
                     height: size,
                     // Badge pictures are served full size, some several MB.
+                    // Decoded twice as wide as shown, so a picture up to
+                    // twice as wide as tall still fills the circle sharply.
                     memCacheWidth:
-                        (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                        (size * 2 * MediaQuery.devicePixelRatioOf(context))
+                            .ceil(),
                     errorWidget: (_, _, _) => fallback,
                   ),
                 ),

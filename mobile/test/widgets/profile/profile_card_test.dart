@@ -69,6 +69,7 @@ void main() {
     late _MockVideosRepository videos;
     late _MockSeenVideosService watchHistory;
     late GoRouter router;
+    late ValueNotifier<bool> playerShown;
     late Object? playedExtra;
 
     setUp(() {
@@ -176,17 +177,27 @@ void main() {
       bool isConnecting = false,
       bool reducesMotion = false,
     }) async {
+      playerShown = ValueNotifier(true);
+      addTearDown(playerShown.dispose);
       router = GoRouter(
         routes: [
           GoRoute(
             path: '/',
-            builder: (context, _) => Scaffold(
+            builder: (_, _) => Scaffold(
               body: Center(
-                child: TextButton(
-                  onPressed: () => unawaited(
-                    showProfileCard(context, pubkey: _author),
-                  ),
-                  child: const Text('player'),
+                child: ValueListenableBuilder(
+                  valueListenable: playerShown,
+                  // As a feed refresh replaces the item under the card.
+                  builder: (_, shown, _) => shown
+                      ? Builder(
+                          builder: (context) => TextButton(
+                            onPressed: () => unawaited(
+                              showProfileCard(context, pubkey: _author),
+                            ),
+                            child: const Text('player'),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
             ),
@@ -488,6 +499,10 @@ void main() {
     });
 
     group('navigation', () {
+      final viewProfileButton = find.text(
+        _l10n.inboxConversationViewProfileButton,
+      );
+
       testWidgets('View profile closes the card for the full profile', (
         tester,
       ) async {
@@ -516,6 +531,35 @@ void main() {
 
         expect(find.text('full profile'), findsOneWidget);
         expect(find.byType(ProfileCard), findsNothing);
+      });
+
+      testWidgets('opens the profile after the video under it is gone', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+
+        playerShown.value = false;
+        await tester.pump();
+        await tester.tap(viewProfileButton);
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsOneWidget);
+      });
+
+      testWidgets('the name takes taps beside it too', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        final name = tester.getRect(find.text('Valentina'));
+
+        await tester.tapAt(name.centerRight + const Offset(40, 0));
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsOneWidget);
       });
 
       testWidgets('tapping the name opens the full profile', (tester) async {
@@ -937,6 +981,41 @@ void main() {
         expect(find.byType(ProfileCard), findsNothing);
         expect(
           find.text(_l10n.profileBlockedUser('Valentina')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('an unblock finished after the card closed still says so', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist(isBlocked: true);
+        stubProfile();
+        final unblocked = Completer<bool>();
+        when(
+          () => blocklist.unblockUser(any()),
+        ).thenAnswer((_) => unblocked.future);
+        await openCard(tester);
+
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.profileMoreButton),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(_l10n.profileUnblockDisplayName('Valentina')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_l10n.profileUnblockButton));
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileCard), findsNothing);
+
+        unblocked.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(_l10n.profileUnblockedUser('Valentina')),
           findsOneWidget,
         );
       });

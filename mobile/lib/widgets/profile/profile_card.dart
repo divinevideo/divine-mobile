@@ -99,6 +99,11 @@ Future<void> showProfileCard(
   String? playingVideoId,
 }) async {
   final hostMessenger = ScaffoldMessenger.of(context);
+  // The player item that opened the card can leave the tree while it is
+  // open, as a feed refreshes, so everything the card opens goes through
+  // what outlives it.
+  final router = GoRouter.of(context);
+  final providers = ProviderScope.containerOf(context, listen: false);
   final npub = NostrKeyUtils.encodePubKey(pubkey);
   final expansion = ProfileCardExpansion(
     displayNameHint: displayNameHint,
@@ -114,19 +119,23 @@ Future<void> showProfileCard(
     // After the frame, when the pressed button or the dragged card is painted.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
-        // Already growing, or closed meanwhile.
-        if (expansion.cardRect != null || !context.mounted) return;
-        if (!expansion.capture()) return;
+        // Already growing.
+        if (expansion.cardRect != null) return;
+        // Closed meanwhile, or not painted: a dragged card goes back down.
+        if (!expansion.capture()) {
+          expansion.onReturned?.call();
+          return;
+        }
         final sheet = ModalRoute.of(expansion.cardKey.currentContext!);
         expansion.onCovered = () {
           if (sheet != null && sheet.isActive) {
             sheet.navigator?.removeRoute(sheet);
           }
         };
-        profile = OtherProfileRouteData(
-          npub: npub,
-          $extra: expansion,
-        ).push<void>(context);
+        profile = router.push<void>(
+          OtherProfileRouteData(npub: npub).location,
+          extra: expansion,
+        );
       })
       ..scheduleFrame();
   }
@@ -159,31 +168,28 @@ Future<void> showProfileCard(
       );
   // The sheet was removed from under the profile, which is still open.
   if (expansion.hasCovered) return profile;
-  if (result == null || !context.mounted) return;
+  if (result == null) return;
 
   switch (result) {
     case ProfileCardViewProfile():
-      await OtherProfileRouteData(
-        npub: npub,
-        $extra: expansion,
-      ).push<void>(context);
+      await router.push<void>(
+        OtherProfileRouteData(npub: npub).location,
+        extra: expansion,
+      );
     case ProfileCardAwardBadge():
-      await ProfileBadgeAwardRouteData(npub: npub).push<void>(context);
+      await router.push<void>(ProfileBadgeAwardRouteData(npub: npub).location);
     case ProfileCardPlayNewVideos(:final videos, :final title):
-      await PooledFullscreenVideoFeedRouteData(
-        video: videos.first.id,
-        $extra: PooledFullscreenVideoFeedArgs(
+      await router.push<void>(
+        PooledFullscreenVideoFeedRouteData(video: videos.first.id).location,
+        extra: PooledFullscreenVideoFeedArgs(
           source: VideoListViewSource(videos),
-          feedRepository: ProviderScope.containerOf(
-            context,
-            listen: false,
-          ).read(feedRepositoryProvider),
+          feedRepository: providers.read(feedRepositoryProvider),
           initialIndex: 0,
           initialVideoId: videos.first.id,
           contextTitle: title,
           trafficSource: ViewTrafficSource.profile,
         ),
-      ).push<void>(context);
+      );
   }
 }
 
@@ -606,6 +612,9 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
   String? get actionsDisplayNameHint => widget.displayNameHint;
 
   @override
+  ScaffoldMessengerState get lastingMessenger => widget.hostMessenger;
+
+  @override
   void showBlockedReceipt(SnackBar receipt) {
     if (widget.hostMessenger.mounted) {
       widget.hostMessenger.showSnackBar(receipt);
@@ -848,22 +857,27 @@ class _Identity extends StatelessWidget {
                   button: true,
                   hint: l10n.inboxConversationViewProfileButton,
                   child: GestureDetector(
+                    // The whole line, not just the name, which can be short.
+                    behavior: HitTestBehavior.opaque,
                     onTap: onViewProfile,
-                    child: switch (profile) {
-                      _ when isVanished => Text(
-                        l10n.profileDeletedAccountName,
-                        style: nameStyle,
-                      ),
-                      final profile? => UserName.fromUserProfile(
-                        profile,
-                        style: nameStyle,
-                      ),
-                      null => UserName.fromPubKey(
-                        pubkey,
-                        embeddedName: displayNameHint,
-                        style: nameStyle,
-                      ),
-                    },
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: switch (profile) {
+                        _ when isVanished => Text(
+                          l10n.profileDeletedAccountName,
+                          style: nameStyle,
+                        ),
+                        final profile? => UserName.fromUserProfile(
+                          profile,
+                          style: nameStyle,
+                        ),
+                        null => UserName.fromPubKey(
+                          pubkey,
+                          embeddedName: displayNameHint,
+                          style: nameStyle,
+                        ),
+                      },
+                    ),
                   ),
                 ),
                 ProfileUniqueIdentifier(
