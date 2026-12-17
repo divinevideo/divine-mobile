@@ -1458,6 +1458,92 @@ void main() {
           expect(afterRetry.videos.map((v) => v.id), ['stall-1', 'after-0']);
         },
       );
+
+      test(
+        'delayed page-1 enrichment does not overwrite same-ID warning labels '
+        'applied by page 2',
+        () async {
+          final v0 = _videos(2, idPrefix: 'enrich')[0];
+          final v1 = _videos(2, idPrefix: 'enrich')[1];
+          final v0Warned = v0.copyWith(warnLabels: const ['nsfw']);
+          final page2Extra = _videos(1, idPrefix: 'page2').single;
+
+          final nostrClient = _MockNostrClient();
+          final page1EnrichCompleter = Completer<List<Event>>();
+          var queryCall = 0;
+          when(() => nostrClient.queryEvents(any())).thenAnswer((_) {
+            queryCall++;
+            if (queryCall == 1) return page1EnrichCompleter.future;
+            return Future.value(const <Event>[]);
+          });
+
+          when(
+            () => videosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            if (cursor == null) {
+              return HomeFeedResult(
+                videos: [v0, v1],
+                hasMore: true,
+                paginationCursor: 'p2',
+              );
+            }
+            return HomeFeedResult(
+              videos: [v0Warned, page2Extra],
+              hasMore: false,
+            );
+          });
+
+          final container = ProviderContainer(
+            overrides: [
+              ...getStandardTestOverrides(mockNostrService: nostrClient),
+              appReadyProvider.overrideWithValue(true),
+              videosRepositoryProvider.overrideWithValue(videosRepository),
+              videoEventServiceProvider.overrideWithValue(videoEventService),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                blocklistRepository,
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(provider.future);
+
+          // Page 2 replaces v0 in-place with warning labels before page 1's
+          // background enrichment resolves.
+          await container.read(provider.notifier).loadMore();
+          expect(
+            container.read(provider).requireValue.videos.first.warnLabels,
+            ['nsfw'],
+          );
+
+          // Complete page 1's delayed enrichment with an event for v1 (which
+          // returns the full batch including the stale unwarned v0 snapshot).
+          page1EnrichCompleter.complete([
+            Event(
+              v1.pubkey,
+              34236,
+              [
+                ['d', 'enriched-v1'],
+                ['title', 'Enriched Title'],
+                ['url', v1.videoUrl!],
+              ],
+              'Enriched content',
+              createdAt: v1.createdAt,
+            )..id = v1.id,
+          ]);
+          await pumpEventQueue();
+
+          final finalVideos = container.read(provider).requireValue.videos;
+          expect(finalVideos.first.id, v0.id);
+          expect(finalVideos.first.warnLabels, ['nsfw']);
+        },
+      );
     });
   });
 }

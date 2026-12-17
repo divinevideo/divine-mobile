@@ -1659,13 +1659,36 @@ class VideosRepository {
           candidateVideos = hydrated;
           effectiveConfirmedTimes = confirmedObservationTimes;
         }
-        // Recheck known expirations, blocks, NIP-40 expiry, and retention age
-        // after hydration so visibility changes or previously observed
-        // expirations cannot be returned or cached.
-        final resultVideos = _filterCurrentLatestVideos(
-          _applyKnownExpirations(candidateVideos),
-          seenApiIds: page.visibleApiIds,
-          confirmedObservationTimes: effectiveConfirmedTimes,
+        // Recheck known expirations, blocks, NIP-40 expiry, retention age, and
+        // any concurrently completed newer revisions in this API window after
+        // hydration so overlapping requests cannot return stale revisions or
+        // lose transitive displacement history.
+        final liveApiState = !isFirstPage && parsedApiCursor?.windowId != null
+            ? _recentApiWindows[parsedApiCursor!.windowId!]
+            : null;
+        final effectiveApiRevisions = _mergeRevisionMaps(
+          priorApiRevisions,
+          liveApiState?.revisions ?? const <String, _RelayRevisionRecord>{},
+        );
+        final effectiveDisplacedByWinnerId = <String, Set<String>>{
+          if (priorApiCursorState != null)
+            for (final entry in priorApiCursorState.displacedByWinnerId.entries)
+              entry.key: Set<String>.of(entry.value),
+        };
+        if (liveApiState != null) {
+          for (final entry in liveApiState.displacedByWinnerId.entries) {
+            (effectiveDisplacedByWinnerId[entry.key] ??= <String>{}).addAll(
+              entry.value,
+            );
+          }
+        }
+        final resultVideos = _filterSupersededByRelayRevisions(
+          _filterCurrentLatestVideos(
+            _applyKnownExpirations(candidateVideos),
+            seenApiIds: page.visibleApiIds,
+            confirmedObservationTimes: effectiveConfirmedTimes,
+          ),
+          effectiveApiRevisions,
         );
         final finalResultIds = {
           for (final video in resultVideos) video.id.toLowerCase(),
@@ -1696,22 +1719,19 @@ class VideosRepository {
         final displacedApiIds = <String>{};
         final newlyDisplacedByWinnerId = <String, Set<String>>{};
         if (!isFirstPage) {
-          final priorDisplacedByWinnerId =
-              parsedApiCursor?.state?.displacedByWinnerId ??
-              const <String, Set<String>>{};
           for (final entry in deliveredApiRevisions.entries) {
             final winnerId = entry.value.id;
-            final previouslyDisplaced = priorDisplacedByWinnerId[winnerId];
+            final previouslyDisplaced = effectiveDisplacedByWinnerId[winnerId];
             if (previouslyDisplaced != null) {
               displacedApiIds.addAll(previouslyDisplaced);
             }
-            final prior = priorApiRevisions[entry.key];
+            final prior = effectiveApiRevisions[entry.key];
             if (prior != null &&
                 prior.id != winnerId &&
                 _isNewerRevisionRecord(entry.value, prior)) {
               final transitiveDisplaced = {
                 prior.id,
-                ...?priorDisplacedByWinnerId[prior.id],
+                ...?effectiveDisplacedByWinnerId[prior.id],
               };
               displacedApiIds.addAll(transitiveDisplaced);
               (newlyDisplacedByWinnerId[winnerId] ??= <String>{}).addAll(
@@ -1734,7 +1754,7 @@ class VideosRepository {
                     ))) {
                   final transitiveDisplaced = {
                     cachedId,
-                    ...?priorDisplacedByWinnerId[cachedId],
+                    ...?effectiveDisplacedByWinnerId[cachedId],
                   };
                   displacedApiIds.addAll(transitiveDisplaced);
                   (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).addAll(
@@ -1750,26 +1770,28 @@ class VideosRepository {
           ...displacedApiIds,
         };
         var nextApiCursor = page.nextCursor;
-        if (isSameClearGeneration &&
-            page.nextCursor != null &&
-            originGeneration != null) {
+        if (isSameClearGeneration && originGeneration != null) {
           final apiWindowId = isFirstPage
-              ? 'r${_repositoryInstanceId}a${++_nextRecentApiWindowId}'
+              ? (page.nextCursor != null
+                    ? 'r${_repositoryInstanceId}a${++_nextRecentApiWindowId}'
+                    : null)
               : parsedApiCursor?.windowId;
           if (apiWindowId != null) {
             final mergedApiRevisions = _mergeRevisionMaps(
-              _mergeRevisionMaps(priorApiRevisions, seenRelayRevisions),
+              _mergeRevisionMaps(effectiveApiRevisions, seenRelayRevisions),
               deliveredApiRevisions,
             );
             _storeRecentApiWindow(
               apiWindowId,
               generation: originGeneration,
               revisions: mergedApiRevisions,
-              issuedCursor: page.nextCursor!,
+              issuedCursor: page.nextCursor,
               displacedByWinnerId: newlyDisplacedByWinnerId,
             );
-            nextApiCursor =
-                '$_recentApiCursorPrefix$apiWindowId:${page.nextCursor!}';
+            if (page.nextCursor != null) {
+              nextApiCursor =
+                  '$_recentApiCursorPrefix$apiWindowId:${page.nextCursor!}';
+            }
           }
         }
         return _recentVideosResult(
@@ -2543,7 +2565,7 @@ class VideosRepository {
     if (root == null) return current;
     return _RecentRelayFallbackWindow(
       excludedApiKeys: current.excludedApiKeys,
-      seenRevisions: _mergeBackpropagatedRevisions(
+      seenRevisions: _mergeRevisionMaps(
         current.seenRevisions,
         root.seenRevisions,
       ),
@@ -2620,18 +2642,6 @@ class VideosRepository {
     return (revisions: merged, displacedIds: displacedIds);
   }
 
-  Map<String, _RelayRevisionRecord> _mergeBackpropagatedRevisions(
-    Map<String, _RelayRevisionRecord> base,
-    Map<String, _RelayRevisionRecord> incoming,
-  ) {
-    final filtered = <String, _RelayRevisionRecord>{
-      for (final entry in incoming.entries)
-        if (!entry.value.visible || base.containsKey(entry.key))
-          entry.key: entry.value,
-    };
-    return _mergeRevisionMaps(base, filtered);
-  }
-
   void _mergeRelayFallbackWindowRevisions(
     String windowId,
     Map<String, _RelayRevisionRecord> revisions, {
@@ -2643,10 +2653,7 @@ class VideosRepository {
     if (existing != null) {
       _recentRelayFallbackWindows[windowId] = _RecentRelayFallbackWindow(
         excludedApiKeys: existing.excludedApiKeys,
-        seenRevisions: _mergeBackpropagatedRevisions(
-          existing.seenRevisions,
-          revisions,
-        ),
+        seenRevisions: _mergeRevisionMaps(existing.seenRevisions, revisions),
         boundaryCount: minBoundaryCount == null
             ? existing.boundaryCount
             : max(existing.boundaryCount, minBoundaryCount),
@@ -2662,10 +2669,7 @@ class VideosRepository {
       if (root != null) {
         _recentRelayFallbackWindows[rootId] = _RecentRelayFallbackWindow(
           excludedApiKeys: root.excludedApiKeys,
-          seenRevisions: _mergeBackpropagatedRevisions(
-            root.seenRevisions,
-            revisions,
-          ),
+          seenRevisions: _mergeRevisionMaps(root.seenRevisions, revisions),
           boundaryCount: root.boundaryCount,
           generation: root.generation,
           displacedIds: {...root.displacedIds, ...displacedIds},
@@ -2679,7 +2683,7 @@ class VideosRepository {
     String windowId, {
     required int generation,
     required Map<String, _RelayRevisionRecord> revisions,
-    required String issuedCursor,
+    String? issuedCursor,
     Map<String, Set<String>> displacedByWinnerId =
         const <String, Set<String>>{},
   }) {
@@ -2707,7 +2711,10 @@ class VideosRepository {
         existing?.revisions ?? const <String, _RelayRevisionRecord>{},
         revisions,
       ),
-      issuedCursors: {...?existing?.issuedCursors, issuedCursor},
+      issuedCursors: {
+        ...?existing?.issuedCursors,
+        ?issuedCursor,
+      },
       displacedByWinnerId: mergedDisplaced,
     );
   }
@@ -2996,7 +3003,8 @@ class VideosRepository {
         final batchComplete =
             read.isComplete &&
             read.answeredNetworkRelayCount > 0 &&
-            read.unsentNetworkRelayCount == 0;
+            read.unsentNetworkRelayCount == 0 &&
+            read.cappedWithoutEvents.isEmpty;
         complete = batchComplete;
         if (events.isEmpty) {
           if (batchComplete && cappedFloor != null) {

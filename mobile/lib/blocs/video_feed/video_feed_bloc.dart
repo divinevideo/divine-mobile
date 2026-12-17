@@ -1453,10 +1453,16 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
           previousUntil = nextUntil;
           previousCursor = nextCursor;
           // Save the skipped page's position and any removals/replacements so
-          // a failed fetch retries here without restoring refused rows.
+          // a failed fetch retries here without restoring refused rows or
+          // jumping away from the active video.
           emit(
             state.copyWith(
               videos: updatedExisting,
+              currentIndex: _reconcileCurrentIndex(
+                previousVideos: state.videos,
+                previousIndex: state.currentIndex,
+                nextVideos: updatedExisting,
+              ),
               paginationCursor: nextCursor,
               clearPaginationCursor: nextCursor == null,
               coordination: state.coordination.copyWith(
@@ -1548,6 +1554,11 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       emit(
         state.copyWith(
           videos: updatedVideos,
+          currentIndex: _reconcileCurrentIndex(
+            previousVideos: state.videos,
+            previousIndex: state.currentIndex,
+            nextVideos: updatedVideos,
+          ),
           hasMore: _hasMoreForSource(
             source,
             result,
@@ -1609,7 +1620,17 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
                 !e.removedKeys.contains(video.feedDedupKey))
               video,
         ];
-        emit(state.copyWith(videos: surviving, isLoadingMore: false));
+        emit(
+          state.copyWith(
+            videos: surviving,
+            currentIndex: _reconcileCurrentIndex(
+              previousVideos: state.videos,
+              previousIndex: state.currentIndex,
+              nextVideos: surviving,
+            ),
+            isLoadingMore: false,
+          ),
+        );
       } else {
         emit(state.copyWith(isLoadingMore: false));
       }
@@ -2903,6 +2924,39 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     );
   }
 
+  int _reconcileCurrentIndex({
+    required List<VideoEvent> previousVideos,
+    required int previousIndex,
+    required List<VideoEvent> nextVideos,
+  }) {
+    if (nextVideos.isEmpty) return 0;
+    if (previousIndex >= 0 && previousIndex < previousVideos.length) {
+      final active = previousVideos[previousIndex];
+      final activeId = active.id.toLowerCase();
+      final activeKey = active.feedDedupKey;
+      final byId = nextVideos.indexWhere(
+        (v) => v.id.toLowerCase() == activeId,
+      );
+      if (byId >= 0) return byId;
+      final byCoord = nextVideos.indexWhere(
+        (v) => v.feedDedupKey == activeKey,
+      );
+      if (byCoord >= 0) return byCoord;
+      final removedBefore = previousVideos
+          .take(previousIndex)
+          .where(
+            (v) => !nextVideos.any(
+              (n) =>
+                  n.id.toLowerCase() == v.id.toLowerCase() ||
+                  n.feedDedupKey == v.feedDedupKey,
+            ),
+          )
+          .length;
+      return (previousIndex - removedBefore).clamp(0, nextVideos.length - 1);
+    }
+    return previousIndex.clamp(0, nextVideos.length - 1);
+  }
+
   void _scheduleNostrEnrichment({
     required VideoFeedSource source,
     required List<VideoEvent> videos,
@@ -2916,6 +2970,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
     final snapshot = List<VideoEvent>.unmodifiable(videos);
     final sourceIds = {for (final video in snapshot) video.id.toLowerCase()};
+    final baselineById = {
+      for (final video in snapshot) video.id.toLowerCase(): video,
+    };
 
     unawaited(
       enrichVideos(snapshot)
@@ -2926,6 +2983,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
                 source: source,
                 enrichedVideos: enrichedVideos,
                 sourceIds: sourceIds,
+                baselineById: baselineById,
               ),
             );
           })
@@ -2954,6 +3012,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     final mergedVideos = state.videos.map((video) {
       final key = video.id.toLowerCase();
       if (!event.sourceIds.contains(key)) return video;
+
+      final baseline = event.baselineById[key];
+      if (baseline != null && !identical(video, baseline)) return video;
 
       final enriched = enrichedById[key];
       if (enriched == null || identical(enriched, video)) return video;

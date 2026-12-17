@@ -209,6 +209,7 @@ final class VideoFeedEnrichmentReady extends VideoFeedEvent {
     required this.source,
     required this.enrichedVideos,
     required this.sourceIds,
+    this.baselineById = const <String, VideoEvent>{},
   });
 
   /// Feed source that requested enrichment.
@@ -220,8 +221,13 @@ final class VideoFeedEnrichmentReady extends VideoFeedEvent {
   /// IDs present in the source snapshot that was enriched.
   final Set<String> sourceIds;
 
+  /// Snapshot instances captured when enrichment started so delayed enrichment
+  /// callbacks do not overwrite newer same-ID replacements (e.g. API warning
+  /// updates applied by a subsequent page).
+  final Map<String, VideoEvent> baselineById;
+
   @override
-  List<Object?> get props => [source, enrichedVideos, sourceIds];
+  List<Object?> get props => [source, enrichedVideos, sourceIds, baselineById];
 }
 
 /// Fetches creator profiles independently of the feed load.

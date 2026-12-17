@@ -5004,6 +5004,142 @@ void main() {
         },
       );
 
+      test(
+        'delayed page-1 enrichment does not overwrite same-ID warning labels '
+        'applied by page 2 in VideoFeedBloc',
+        () async {
+          final initialVideos = createTestVideos(2, idPrefix: 'warn');
+          final warnedV0 = initialVideos.first.copyWith(
+            warnLabels: const ['nsfw'],
+          );
+          final nextVideo = createTestVideos(
+            1,
+            startTimestamp: 900,
+            idPrefix: 'warn-next',
+          ).single;
+
+          final page1Enrich = Completer<List<VideoEvent>>();
+          var enrichCall = 0;
+
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            if (cursor == null) {
+              return HomeFeedResult(
+                videos: initialVideos,
+                hasMore: true,
+                paginationCursor: 'p2',
+              );
+            }
+            return HomeFeedResult(
+              videos: [warnedV0, nextVideo],
+              hasMore: false,
+            );
+          });
+
+          final bloc = VideoFeedBloc(
+            videosRepository: mockVideosRepository,
+            followRepository: mockFollowRepository,
+            curatedListRepository: mockCuratedListRepository,
+            enrichVideos: (videos) {
+              enrichCall++;
+              if (enrichCall == 1) return page1Enrich.future;
+              return Future.value(videos);
+            },
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoFeedStarted(mode: FeedMode.latest));
+          await pumpEventQueue();
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(bloc.state.videos.first.warnLabels, ['nsfw']);
+
+          // Delayed page-1 enrichment completes with stale unwarned v0 and
+          // enriched v1. v0's warning labels must survive.
+          page1Enrich.complete([
+            initialVideos[0],
+            initialVideos[1].copyWith(title: 'Enriched'),
+          ]);
+          await pumpEventQueue();
+
+          expect(bloc.state.videos[0].id, initialVideos[0].id);
+          expect(bloc.state.videos[0].warnLabels, ['nsfw']);
+          expect(bloc.state.videos[1].title, 'Enriched');
+        },
+      );
+
+      feedBlocTest(
+        'preserves active playing video index when pagination removes an '
+        'earlier video before currentIndex',
+        setUp: () {
+          final videos = createTestVideos(3, idPrefix: 'play');
+          final extra = createTestVideos(
+            1,
+            startTimestamp: 800,
+            idPrefix: 'play-next',
+          ).single;
+          var calls = 0;
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer((_) async {
+            calls++;
+            if (calls == 1) {
+              // Page 2 removes video A (index 0) and skips onto page 3.
+              return HomeFeedResult(
+                videos: const [],
+                hasMore: true,
+                paginationCursor: 'p3',
+                removedKeys: {videos[0].id},
+              );
+            }
+            if (calls == 2) {
+              return HomeFeedResult(
+                videos: [extra],
+                hasMore: true,
+                paginationCursor: 'p4',
+              );
+            }
+            // Stalled page removes active video B (now at index 0), clamping.
+            throw RelayPaginationStalledException(removedKeys: {videos[1].id});
+          });
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.newVideos(),
+          videos: createTestVideos(3, idPrefix: 'play'),
+          currentIndex: 1,
+          paginationCursor: 'p2',
+        ),
+        act: (bloc) async {
+          // Playing B at index 1 in [A, B, C]; A is removed -> B moves to 0.
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(bloc.state.videos[bloc.state.currentIndex].id, 'play-1');
+          expect(bloc.state.currentIndex, 0);
+
+          // Stalled removal of B at index 0 -> clamps cleanly to index 0 (C).
+          bloc.add(const VideoFeedLoadMoreRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos[bloc.state.currentIndex].id, 'play-2');
+          expect(bloc.state.currentIndex, 0);
+        },
+      );
+
       feedBlocTest(
         'uses recommendations pagination path for forYou mode',
         setUp: () {

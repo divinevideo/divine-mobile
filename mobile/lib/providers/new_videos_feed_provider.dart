@@ -354,6 +354,9 @@ class NewVideosFeed extends _$NewVideosFeed {
     if (videos.isEmpty) return;
 
     final generation = _paginationGeneration;
+    final baselineById = {
+      for (final video in videos) video.id.toLowerCase(): video,
+    };
     enrichVideosInBackground(
       videos,
       nostrService: ref.read(nostrServiceProvider),
@@ -369,9 +372,22 @@ class NewVideosFeed extends _$NewVideosFeed {
         final currentState = state.value;
         if (currentState == null || currentState.videos.isEmpty) return;
 
+        final currentById = {
+          for (final video in currentState.videos)
+            video.id.toLowerCase(): video,
+        };
+        final safeEnriched = [
+          for (final enriched in enrichedVideos)
+            if (currentById[enriched.id.toLowerCase()] case final current?
+                when identical(
+                  current,
+                  baselineById[enriched.id.toLowerCase()],
+                ))
+              enriched,
+        ];
         final mergedVideos = mergeEnrichedVideos(
           existing: currentState.videos,
-          enriched: enrichedVideos,
+          enriched: safeEnriched,
         );
 
         if (videoListsEqual(currentState.videos, mergedVideos)) {
