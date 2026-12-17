@@ -73,13 +73,14 @@ enum DmComposerStatus {
   /// A draft is larger than a message can carry.
   draftTooLarge,
 
-  /// This account may not message the recipient.
+  /// This account may not message the recipient, or a member of the group.
   blocked,
 
-  /// The person has blocked the recipient.
+  /// The person has blocked the recipient, or every member of the group.
   recipientBlockedByUs,
 
-  /// The recipient is a retired account nobody reads.
+  /// The recipient, or a member of the group, is a retired account nobody
+  /// reads.
   retiredRecipient,
 }
 

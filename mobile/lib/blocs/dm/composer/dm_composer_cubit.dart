@@ -14,8 +14,8 @@ import 'package:openvine/services/draft_dm_sender.dart';
 
 part 'dm_composer_state.dart';
 
-/// Keeps the picks that wait in a one-to-one thread's message field, and
-/// sends them when the person taps send.
+/// Keeps the picks that wait in a thread's message field, and sends them to
+/// the peer, or to every other member of a group, when the person taps send.
 class DmComposerCubit extends Cubit<DmComposerState>
     with CloseGuardedEmit<DmComposerState> {
   DmComposerCubit({

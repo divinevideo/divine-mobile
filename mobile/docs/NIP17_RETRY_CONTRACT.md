@@ -76,7 +76,7 @@ a doc comment, and a refactor that rebuilt the rumor through `buildRumor`
 instead would have silently turned Divine into a source of this defect for
 every peer it messages.
 
-Two more paths build a rumor and are not retries of a stored one:
+Three more paths build a rumor and are not retries of a stored one:
 
 - `DmRepository.enqueueSend(idempotencyKey:, createdAt:)` (#8053) rebuilds the
   rumor on every call from the caller's key and timestamp, so a durable intent
@@ -93,8 +93,9 @@ Two more paths build a rumor and are not retries of a stored one:
   ticket tag even if ticket or consent state changed. If the first attempt
   could not build a rumor, for example because the recipient's inbox could
   not be read, the retry builds the first rumor.
-- `sendGroupFileMessage` (video DMs in a group) builds one rumor for every
-  member and keeps it the same way, through `rumor:` and `onRumorCreated`.
+- `sendGroupFileMessage` (video DMs in a group) builds a single rumor that
+  every member receives and keeps it the same way, through `rumor:` and
+  `onRumorCreated`.
   `VideoDmOutbox` also keeps the members `onDelivered` reported, and a retry
   passes them back as `deliveredPubkeys`, so only the members still missing
   the message are sent to. The own copy is published, and the message stored,

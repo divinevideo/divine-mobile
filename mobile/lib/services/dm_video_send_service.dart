@@ -14,8 +14,9 @@ import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_send_cancellation.dart';
 import 'package:openvine/utils/detached_future.dart';
 
-/// Progress stages reported by [DmVideoSendService.uploadVideo] and
-/// [DmVideoSendService.publishVideo].
+/// Progress stages reported by [DmVideoSendService.uploadVideo],
+/// [DmVideoSendService.publishVideo] and
+/// [DmVideoSendService.publishGroupVideo].
 ///
 /// The stages let the composer show where a send is spending its time without
 /// owning the orchestration.
@@ -77,8 +78,9 @@ class DmVideoUploadFailed implements Exception {
 
 /// Composes the encrypted-video DM pipeline in two steps: [uploadVideo]
 /// encrypts the file and uploads the ciphertext to Blossom, then
-/// [publishVideo] sends a NIP-17 kind 15 file message carrying the decryption
-/// metadata. A finished upload can be published again without re-uploading.
+/// [publishVideo], or [publishGroupVideo] for a group, sends a NIP-17 kind 15
+/// file message carrying the decryption metadata. A finished upload can be
+/// published again without re-uploading.
 ///
 /// The ciphertext temp file produced by [DmVideoEncryption] is deleted after
 /// the upload settles, on both the success and failure paths. The key and

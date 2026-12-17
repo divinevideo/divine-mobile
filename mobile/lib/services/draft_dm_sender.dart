@@ -1,5 +1,5 @@
 // ABOUTME: Exports a saved draft and queues it in the DM outbox for one
-// ABOUTME: recipient or a group, checking the account and recipients on the way.
+// ABOUTME: recipient or a group, checking account and recipients on the way.
 
 import 'dart:io';
 
@@ -154,8 +154,9 @@ class DraftDmSender {
   /// Null when the recipients may be sent to, or why not.
   ///
   /// A group goes out only when the policy allows every member, as a group
-  /// text does. It is refused as blocked only when the sender blocked every
-  /// member: a group with some of them blocked stays writable.
+  /// text does. It is refused as [DraftDmSendOutcome.recipientBlockedByUs]
+  /// only when the sender blocked every member: a group with some of them
+  /// blocked stays writable.
   Future<DraftDmSendOutcome?> _checkRecipient() async {
     final decisions = [
       for (final pubkey in recipientPubkeys) await _sendPolicy(pubkey),

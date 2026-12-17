@@ -1159,8 +1159,8 @@ void main() {
       const secondMember =
           '2222222222222222222222222222222222222222222222222222222222222222';
 
-      test('sends one file message to every member, skipping those that '
-          'already have it, and reports each new one', () async {
+      test('forwards the members that already have it and reports each new '
+          'one', () async {
         when(
           () => dmRepository.sendGroupFileMessage(
             recipientPubkeys: any(named: 'recipientPubkeys'),

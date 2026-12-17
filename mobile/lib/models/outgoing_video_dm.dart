@@ -27,7 +27,7 @@ enum OutgoingVideoDmPhase {
   /// The kind 15 file message is being published to relays.
   publishing,
 
-  /// The recipient gift wrap reached a relay.
+  /// The recipient's gift wrap reached a relay; in a group, every member's.
   sent,
 
   /// The send ended without delivering; see [OutgoingVideoDm.failure].
