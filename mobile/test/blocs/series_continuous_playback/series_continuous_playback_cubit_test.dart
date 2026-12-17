@@ -28,8 +28,14 @@ class _FakePlayer extends Fake implements DivineVideoPlayerController {
   bool _initialized = false;
   bool _disposed = false;
 
+  /// What the player last said of itself.
+  DivineVideoPlayerState _state = const DivineVideoPlayerState();
+
   /// Reports [state] as the player's.
-  void report(DivineVideoPlayerState state) => _states.add(state);
+  void report(DivineVideoPlayerState state) {
+    _state = state;
+    _states.add(state);
+  }
 
   void _use(String call) {
     if (_disposed) throw StateError('Controller has been disposed.');
@@ -41,6 +47,9 @@ class _FakePlayer extends Fake implements DivineVideoPlayerController {
 
   @override
   Stream<DivineVideoPlayerState> get stateStream => _states.stream;
+
+  @override
+  DivineVideoPlayerState get state => _state;
 
   @override
   Future<void> initialize() async {
@@ -69,10 +78,16 @@ class _FakePlayer extends Fake implements DivineVideoPlayerController {
   Future<void> jumpToClip(int index) async => _use('jumpToClip $index');
 
   @override
-  Future<void> play() async => _use('play');
+  Future<void> play() async {
+    _use('play');
+    _state = _state.copyWith(status: PlaybackStatus.playing);
+  }
 
   @override
-  Future<void> pause() async => _use('pause');
+  Future<void> pause() async {
+    _use('pause');
+    _state = _state.copyWith(status: PlaybackStatus.paused);
+  }
 
   @override
   Future<void> dispose() async {
@@ -334,6 +349,20 @@ void main() {
             errorMessage: 'decoder failed',
           ),
         );
+        await pumpEventQueue();
+
+        expect(cubit.state.isFailed, isTrue);
+        expect(cubit.state.episodeIndex, 1);
+      });
+
+      test('plays them one at a time when the player holds fewer clips than '
+          'there are episodes', () async {
+        player.report(_playing(1));
+        await pumpEventQueue();
+        expect(cubit.state.isFailed, isFalse);
+
+        // The web player loads only the first clip.
+        player.report(_playing(0).copyWith(clipCount: 1));
         await pumpEventQueue();
 
         expect(cubit.state.isFailed, isTrue);

@@ -24,9 +24,10 @@ typedef SeriesEpisodeClip = VideoClip? Function(VideoEvent episode);
 /// player, and stays the same one when the list of episodes changes.
 ///
 /// The state turns [SeriesContinuousPlaybackStatus.failed] when the episodes
-/// cannot play this way: an episode has no clip, the player fails, or loading
-/// takes longer than [loadTimeout]. A failure that is not the player's is a
-/// bug, and is reported.
+/// cannot play this way: an episode has no clip, the player fails, holds
+/// fewer clips than there are episodes, or loading takes longer than
+/// [loadTimeout]. A failure that is not the player's is a bug, and is
+/// reported.
 class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
     with CloseGuardedEmit<SeriesContinuousPlaybackState> {
   /// Creates a [SeriesContinuousPlaybackCubit] for [episodes], opening at
@@ -223,6 +224,20 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
       return;
     }
     if (!state.isReady) return;
+    // A player that holds fewer clips than there are episodes left some out:
+    // the web player plays only the first, and iOS skips a clip it cannot
+    // use, which would put every later episode's overlay on the wrong one.
+    final clipCount = playerState.clipCount;
+    if (clipCount > 0 && clipCount < state.loadedIds.length) {
+      Log.warning(
+        'Series stopped playing as one video: the player holds $clipCount '
+        'of ${state.loadedIds.length} episodes',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      emitIfOpen(state.copyWith(status: SeriesContinuousPlaybackStatus.failed));
+      return;
+    }
     final clip = playerState.currentClipIndex;
     if (clip < 0 || clip >= state.loadedIds.length) return;
     final jumpTarget = state.jumpTarget;
