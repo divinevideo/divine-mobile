@@ -55,6 +55,7 @@ typedef _RecentApiCursorState = ({
   Set<String> issuedCursors,
   Map<String, Set<String>> displacedByWinnerId,
   Map<String, _ApiIdDecision> decisionsById,
+  Set<String> relayHiddenIds,
 });
 
 class _RecentRelayFallbackWindow {
@@ -1726,6 +1727,13 @@ class VideosRepository {
         final reconciledIds = <String>{
           for (final video in reconciledCandidates) video.id.toLowerCase(),
         };
+        final allRelayHiddenIds = <String>{
+          ...?priorApiCursorState?.relayHiddenIds,
+          ...?liveApiState?.relayHiddenIds,
+          for (final entry in seenRelayRevisions.entries)
+            if (!entry.value.visible && entry.value.id.isNotEmpty)
+              entry.value.id,
+        };
         final recoveredApiIds = <String>{};
         for (final entry in liveDecisionsById.entries) {
           final decision = entry.value;
@@ -1733,6 +1741,20 @@ class VideosRepository {
               decision.video != null &&
               page.refusedApiKeys.contains(entry.key) &&
               !reconciledIds.contains(entry.key)) {
+            final pageWinner =
+                page.seenApiRevisions[decision.video!.feedDedupKey];
+            if (pageWinner != null &&
+                !pageWinner.visible &&
+                pageWinner.id != entry.key &&
+                _isNewerRevisionRecord(pageWinner, (
+                  createdAt:
+                      _sourceRevisionTime(decision.video!) ??
+                      _unknownSourceOrderTime,
+                  id: entry.key,
+                  visible: true,
+                ))) {
+              continue;
+            }
             reconciledCandidates.add(decision.video!);
             reconciledIds.add(entry.key);
             recoveredApiIds.add(entry.key);
@@ -1778,20 +1800,31 @@ class VideosRepository {
         final visibleCandidateIds = {
           for (final video in visibleCandidates) video.id.toLowerCase(),
         };
-        final rawRefusedApiKeys = {
-          ...page.refusedApiKeys,
-          for (final video in reconciledCandidates)
-            if (allSeenVisibleApiIds.contains(video.id.toLowerCase()) &&
-                !visibleCandidateIds.contains(video.id.toLowerCase()) &&
-                !supersededInResponseIds.contains(video.id.toLowerCase())) ...[
-              video.id.toLowerCase(),
-              video.feedDedupKey,
-            ],
-        };
+        final rawRefusedApiKeys = Set<String>.of(page.refusedApiKeys);
+        final hydrationRefusedRevisions = <String, _RelayRevisionRecord>{};
+        for (final video in reconciledCandidates) {
+          final lowerId = video.id.toLowerCase();
+          if (allSeenVisibleApiIds.contains(lowerId) &&
+              !visibleCandidateIds.contains(lowerId) &&
+              !supersededInResponseIds.contains(lowerId)) {
+            rawRefusedApiKeys
+              ..add(lowerId)
+              ..add(video.feedDedupKey);
+            final hidden = (
+              createdAt: _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
+              id: lowerId,
+              visible: false,
+            );
+            hydrationRefusedRevisions[video.feedDedupKey] = hidden;
+            hydrationRefusedRevisions[lowerId] = hidden;
+          }
+        }
         // Strip refusals from an older-started overlapping request when a
         // newer-started read in this window already recorded a currently
         // visible copy of that same event ID so a slow refusal cannot evict a
-        // newer warned row.
+        // newer warned row. Also strip coordinate-level removals for an older
+        // refused edit when this window already holds a strictly newer visible
+        // API revision on that coordinate.
         final finalRefusedApiKeys = Set<String>.of(rawRefusedApiKeys);
         for (final entry in liveDecisionsById.entries) {
           final decision = entry.value;
@@ -1804,9 +1837,42 @@ class VideosRepository {
               ..remove(decision.video!.feedDedupKey);
           }
         }
+        for (final entry in page.seenApiRevisions.entries) {
+          if (!entry.value.visible) {
+            final prior = effectiveApiRevisions[entry.key];
+            if (prior != null &&
+                prior.visible &&
+                prior.id != entry.value.id &&
+                _isNewerRevisionRecord(prior, entry.value)) {
+              finalRefusedApiKeys.remove(entry.key);
+            }
+          }
+        }
+        // Apply request ordering to same-ID API refusals before revision
+        // filtering so a newer-started visible read overrides an older-started
+        // API refusal regardless of completion order, while preserving
+        // independent relay exclusions.
+        final revisionsForResult = Map<String, _RelayRevisionRecord>.of(
+          effectiveApiRevisions,
+        );
+        for (final video in visibleCandidates) {
+          final lowerId = video.id.toLowerCase();
+          final olderDecision = liveDecisionsById[lowerId];
+          if (olderDecision != null &&
+              olderDecision.seq < apiRequestSeq &&
+              olderDecision.video == null &&
+              !allRelayHiddenIds.contains(lowerId)) {
+            for (final key in [video.feedDedupKey, lowerId]) {
+              final rev = revisionsForResult[key];
+              if (rev != null && rev.id == lowerId && !rev.visible) {
+                revisionsForResult.remove(key);
+              }
+            }
+          }
+        }
         final resultVideos = _filterSupersededByRelayRevisions(
           visibleCandidates,
-          effectiveApiRevisions,
+          revisionsForResult,
           displacedIds: allKnownDisplacedApiIds,
         );
         final finalResultIds = {
@@ -1848,7 +1914,19 @@ class VideosRepository {
         };
         final displacedApiIds = <String>{};
         final newlyDisplacedByWinnerId = <String, Set<String>>{};
-        final updatedDisplacedAliases = <String, _RelayRevisionRecord>{};
+        final updatedDisplacedAliases = <String, _RelayRevisionRecord>{
+          for (final entry in page.displacedApiAliases.entries)
+            if (!finalResultIds.contains(entry.key)) entry.key: entry.value,
+        };
+        for (final entry in page.displacedApiAliases.entries) {
+          if (!finalResultIds.contains(entry.key) &&
+              entry.value.visible &&
+              finalResultIds.contains(entry.value.id)) {
+            (newlyDisplacedByWinnerId[entry.value.id] ??= <String>{}).add(
+              entry.key,
+            );
+          }
+        }
         final baseRevisionsForDisplacement = _mergeRevisionMaps(
           effectiveApiRevisions,
           seenRelayRevisions,
@@ -1947,6 +2025,7 @@ class VideosRepository {
               entry.key: entry.value,
               if (entry.value.id.isNotEmpty) entry.value.id: entry.value,
             },
+          ...hydrationRefusedRevisions,
         };
         var nextApiCursor = page.nextCursor;
         if (isSameClearGeneration && originGeneration != null) {
@@ -1959,7 +2038,7 @@ class VideosRepository {
             final mergedApiRevisions = _mergeRevisionMaps(
               _mergeRevisionMaps(
                 _mergeRevisionMaps(
-                  _mergeRevisionMaps(effectiveApiRevisions, seenRelayRevisions),
+                  _mergeRevisionMaps(revisionsForResult, seenRelayRevisions),
                   effectivePageHiddenRevisions,
                 ),
                 deliveredApiRevisions,
@@ -1973,6 +2052,7 @@ class VideosRepository {
               issuedCursor: page.nextCursor,
               displacedByWinnerId: newlyDisplacedByWinnerId,
               decisionsById: recordedApiDecisions,
+              relayHiddenIds: allRelayHiddenIds,
             );
             if (page.nextCursor != null) {
               nextApiCursor =
@@ -2309,6 +2389,7 @@ class VideosRepository {
       Set<String> visibleApiIds,
       Set<String> refusedApiKeys,
       Map<String, _RelayRevisionRecord> seenApiRevisions,
+      Map<String, _RelayRevisionRecord> displacedApiAliases,
       int? newestRawApiPublication,
     })
   >
@@ -2325,6 +2406,7 @@ class VideosRepository {
     final visible = <VideoEvent>[];
     final seenApiKeys = collectedApiKeys ?? <String>{};
     final refusedApiIds = <String>{};
+    final rejectedKeyById = <String, String>{};
     final residualRefusedApiKeys = <String>{};
     final seenApiRevisions = <String, _RelayRevisionRecord>{};
     int? newestRawApiPublication;
@@ -2443,6 +2525,9 @@ class VideosRepository {
       for (final row in rejectedRows) {
         if (row.id.isNotEmpty) {
           refusedApiIds.add(row.id);
+          if (row.key.isNotEmpty) {
+            rejectedKeyById[row.id] = row.key;
+          }
         }
       }
       for (final entry in [
@@ -2576,6 +2661,12 @@ class VideosRepository {
           if (entry.value.id.isNotEmpty) entry.value.id,
         ],
     };
+    final displacedApiAliases = <String, _RelayRevisionRecord>{
+      for (final entry in rejectedKeyById.entries)
+        if (seenApiRevisions[entry.value] case final winner?
+            when winner.id != entry.key)
+          entry.key: winner,
+    };
     return (
       videos: returnedVideos,
       serverHasMore: !cursorBacked && visible.length > limit
@@ -2586,6 +2677,7 @@ class VideosRepository {
       visibleApiIds: visibleApiIds,
       refusedApiKeys: refusedApiKeys,
       seenApiRevisions: seenApiRevisions,
+      displacedApiAliases: displacedApiAliases,
       newestRawApiPublication: newestRawApiPublication,
     );
   }
@@ -3032,6 +3124,7 @@ class VideosRepository {
         const <String, Set<String>>{},
     Map<String, _ApiIdDecision> decisionsById =
         const <String, _ApiIdDecision>{},
+    Set<String> relayHiddenIds = const <String>{},
   }) {
     final existing = _recentApiWindows.remove(windowId);
     if (_recentApiWindows.length >= _maxRecentRelayFallbackWindows) {
@@ -3060,18 +3153,36 @@ class VideosRepository {
         mergedDecisions[entry.key] = entry.value;
       }
     }
+    final mergedRelayHiddenIds = <String>{
+      ...?existing?.relayHiddenIds,
+      ...relayHiddenIds,
+    };
+    final mergedRevisions = _mergeRevisionMaps(
+      existing?.revisions ?? const <String, _RelayRevisionRecord>{},
+      revisions,
+    );
+    for (final entry in mergedRevisions.entries.toList()) {
+      final rev = entry.value;
+      if (!rev.visible &&
+          !mergedRelayHiddenIds.contains(rev.id) &&
+          mergedDecisions[rev.id]?.video != null) {
+        mergedRevisions[entry.key] = (
+          createdAt: rev.createdAt,
+          id: rev.id,
+          visible: true,
+        );
+      }
+    }
     _recentApiWindows[windowId] = (
       generation: generation,
-      revisions: _mergeRevisionMaps(
-        existing?.revisions ?? const <String, _RelayRevisionRecord>{},
-        revisions,
-      ),
+      revisions: mergedRevisions,
       issuedCursors: {
         ...?existing?.issuedCursors,
         ?issuedCursor,
       },
       displacedByWinnerId: mergedDisplaced,
       decisionsById: mergedDecisions,
+      relayHiddenIds: mergedRelayHiddenIds,
     );
   }
 
