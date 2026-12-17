@@ -3557,6 +3557,26 @@ void main() {
         expect(saved.definition?.name, 'Diviner of the Day');
       });
 
+      test('keeps a saved name on your own profile too', () async {
+        final ownList = _profileBadgesEvent(
+          id: _eventId(17),
+          pubkey: _pubkey(1),
+          tags: [
+            ['a', coordinate],
+            ['e', _eventId(15)],
+          ],
+        );
+        nostrClient.saved = [ownList, definition];
+        // The relays hold the list but miss the definition's read.
+        answerFromRelaysOnly([ownList]);
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(1))
+            .toList();
+
+        expect(answers.last.single.definition?.name, 'Diviner of the Day');
+      });
+
       test('waits for the relays when nothing is saved', () async {
         _stubQueries(nostrClient, {
           'profileCurrent:${_pubkey(2)}': [list],
@@ -6790,6 +6810,25 @@ void main() {
 
         expect(await repository.hasCreatedBadges(), isTrue);
       });
+
+      test(
+        'keeps a yes that a later read found while this one waited',
+        () async {
+          // The first read was sent before the relays connected.
+          final early = Completer<List<Event>>();
+          var reads = 0;
+          when(() => nostrClient.queryEvents(any())).thenAnswer(
+            (_) => ++reads == 1 ? early.future : Future.value([definition()]),
+          );
+
+          final first = repository.hasCreatedBadges();
+          await pumpEventQueue();
+          expect(await repository.hasCreatedBadges(), isTrue);
+          early.complete(const []);
+
+          expect(await first, isTrue);
+        },
+      );
 
       test('reads again after a no', () async {
         expect(await repository.hasCreatedBadges(), isFalse);

@@ -82,6 +82,25 @@ void main() {
             verifyNever(() => visits.recordVisit(any(), at: any(named: 'at'))),
       );
 
+      test('lets a later load replace an earlier one still running', () async {
+        stubLastVisit(_lastVisit);
+        // The first load reads before the relays connect, and answers last.
+        final early = StreamController<List<VideoEvent>>();
+        addTearDown(early.close);
+        stubVideos(early.stream);
+        final cubit = build();
+        addTearDown(cubit.close);
+        unawaited(cubit.load());
+        await pumpEventQueue();
+
+        stubVideos(Stream.value([second, first]));
+        await cubit.load();
+        early.add(const []);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, [second, first]);
+      });
+
       blocTest<NewProfileVideosCubit, NewProfileVideosState>(
         'asks for no videos of someone never visited',
         setUp: () => stubLastVisit(null),

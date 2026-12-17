@@ -44,6 +44,10 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState>
   /// Hex pubkey of the person whose videos are looked for.
   final String profilePubkey;
 
+  /// Which [load] is the latest. Not state: it only lets a later load
+  /// silence an earlier one still running, which nothing renders.
+  var _latestLoad = 0;
+
   /// Event id of the video under the card.
   final String? playingVideoId;
 
@@ -52,23 +56,28 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState>
   /// Finds nothing for someone never visited: there is no visit to count
   /// from. A failed read leaves the row as it was, since the card works
   /// without it.
+  ///
+  /// A later call takes over: an earlier one still running stops, so its
+  /// answer, read before the relays connected, cannot replace a fuller one.
   Future<void> load() async {
+    final thisLoad = ++_latestLoad;
+    bool superseded() => isClosed || thisLoad != _latestLoad;
     try {
       final lastVisit = await _visitsRepository.lastVisit(profilePubkey);
-      if (lastVisit == null || isClosed) return;
+      if (lastVisit == null || superseded()) return;
       await _loadWatchHistory();
-      if (isClosed) return;
+      if (superseded()) return;
 
       DateTime? caughtUpAt;
       await for (final videos in _videosRepository.watchVideosByAuthors(
         authorPubkeys: [profilePubkey],
         limit: maxVideos,
       )) {
-        if (isClosed) return;
+        if (superseded()) return;
         caughtUpAt = _caughtUpAt(lastVisit, videos);
         emitIfOpen(_newSince(caughtUpAt ?? lastVisit, videos));
       }
-      if (caughtUpAt == null || isClosed) return;
+      if (caughtUpAt == null || superseded()) return;
       await _visitsRepository.recordVisit(profilePubkey, at: caughtUpAt);
     } on Object catch (error, stackTrace) {
       if (!isClosed) addError(error, stackTrace);

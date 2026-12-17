@@ -497,30 +497,26 @@ void main() {
       );
     });
 
-    for (final (problem, body) in [
-      ('no badges', <String, dynamic>{}),
-      (
-        'a badge without a definition',
-        {
-          'badges': [
-            badge(fields: {'definition': null}),
-          ],
-        },
-      ),
-      (
-        'a badge without an award',
-        {
-          'badges': [
-            badge(fields: {'award_event_id': ''}),
-          ],
-        },
-      ),
+    test('refuses a response with no badges', () async {
+      await expectLater(
+        clientAnswering(<String, dynamic>{}).getUserBadges(holder),
+        throwsA(isA<FunnelcakeException>()),
+      );
+    });
+
+    for (final (problem, broken) in [
+      ('without a definition', badge(fields: {'definition': null})),
+      ('without an award', badge(fields: {'award_event_id': ''})),
+      ('that is not an object', 'daily'),
     ]) {
-      test('refuses a response with $problem', () async {
-        await expectLater(
-          clientAnswering(body).getUserBadges(holder),
-          throwsA(isA<FunnelcakeException>()),
-        );
+      test('skips a badge $problem and keeps the rest', () async {
+        final client = clientAnswering({
+          'badges': [broken, badge()],
+        });
+
+        final result = await client.getUserBadges(holder);
+
+        expect(result.single.coordinate, '30009:$_issuer:daily');
       });
     }
 

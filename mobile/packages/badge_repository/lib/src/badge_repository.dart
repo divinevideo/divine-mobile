@@ -1808,7 +1808,12 @@ class BadgeRepository {
     if (shown.isNotEmpty) yield shown;
     // The index lags a change the viewer just published to their own list.
     if (pubkey.isEmpty || pubkey == _currentPubkey()) {
-      yield await loadAcceptedBadgesForProfile(pubkey);
+      final fromRelays = await loadAcceptedBadgesForProfile(pubkey);
+      // The relays also decide the order here: the owner may just have
+      // changed it.
+      yield List.unmodifiable(
+        _keepShownDefinitions(fromRelays, shown: shown),
+      );
       return;
     }
 
@@ -1840,12 +1845,8 @@ class BadgeRepository {
     required List<ProfileBadgeViewData>? fromRelays,
   }) {
     final places = <String, int>{};
-    final shownDefinitions = <String, Nip58BadgeDefinition>{};
     for (final badge in shown) {
       places.putIfAbsent(badge.definitionCoordinate, () => places.length);
-      if (badge.definition case final definition?) {
-        shownDefinitions[badge.definitionCoordinate] ??= definition;
-      }
     }
     if (fromRelays == null) {
       return List.unmodifiable([
@@ -1857,22 +1858,42 @@ class BadgeRepository {
     final index = {
       for (final badge in indexed) badge.definitionCoordinate: badge.indexed,
     };
-    final badges = [
+    final badges = _keepShownDefinitions(
+      fromRelays,
+      shown: shown,
+      index: index,
+    );
+    int placeOf(ProfileBadgeViewData badge) =>
+        places[badge.definitionCoordinate] ?? places.length;
+    // Stable, so badges not shown yet follow in their owner's order.
+    mergeSort(badges, compare: (a, b) => placeOf(a).compareTo(placeOf(b)));
+    return List.unmodifiable(badges);
+  }
+
+  /// [fromRelays], with the definition already shown for any badge whose
+  /// definition the relays did not return: a definition read can come back
+  /// short, and what was shown stays.
+  List<ProfileBadgeViewData> _keepShownDefinitions(
+    List<ProfileBadgeViewData> fromRelays, {
+    required List<ProfileBadgeViewData> shown,
+    Map<String, IndexedProfileBadge?> index = const {},
+  }) {
+    final shownDefinitions = <String, Nip58BadgeDefinition>{};
+    for (final badge in shown) {
+      if (badge.definition case final definition?) {
+        shownDefinitions[badge.definitionCoordinate] ??= definition;
+      }
+    }
+    return [
       for (final badge in fromRelays)
         ProfileBadgeViewData(
           badge: badge.badge,
-          // A definition read can come back short; what was shown stays.
           definition:
               badge.definition ?? shownDefinitions[badge.definitionCoordinate],
           award: badge.award,
           indexed: index[badge.definitionCoordinate],
         ),
     ];
-    int placeOf(ProfileBadgeViewData badge) =>
-        places[badge.definitionCoordinate] ?? places.length;
-    // Stable, so badges not shown yet follow in their owner's order.
-    mergeSort(badges, compare: (a, b) => placeOf(a).compareTo(placeOf(b)));
-    return List.unmodifiable(badges);
   }
 
   /// Funnelcake's badges for [pubkey], or none when it cannot answer.
@@ -2629,9 +2650,13 @@ class BadgeRepository {
       pubkey,
       limit: _createdBadgesProbeLimit,
     );
-    if (definitions.isEmpty) return false;
-    _knownBadgeCreator = pubkey;
-    return true;
+    if (definitions.isNotEmpty) {
+      _knownBadgeCreator = pubkey;
+      return true;
+    }
+    // A read started later, once the relays connected, may have found some
+    // while this one waited.
+    return _knownBadgeCreator == pubkey;
   }
 
   Future<bool> _hasSavedDefinition(String pubkey) async {

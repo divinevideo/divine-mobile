@@ -2614,7 +2614,7 @@ class FunnelcakeApiClient {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       return [
         for (final badge in data['badges'] as List<dynamic>)
-          UserBadge.fromJson(badge as Map<String, dynamic>),
+          ?_userBadgeOrNull(badge),
       ];
     } on TimeoutException {
       throw FunnelcakeTimeoutException(uri.toString());
@@ -2625,6 +2625,19 @@ class FunnelcakeApiClient {
         'Failed to fetch user badges: $error',
         cause: error,
       );
+    }
+  }
+
+  /// One entry of a user's badges, or null when it is malformed.
+  ///
+  /// A bad entry is dropped rather than failing the whole list: callers also
+  /// read badges from relays, which fill in whatever is dropped here.
+  static UserBadge? _userBadgeOrNull(Object? badge) {
+    if (badge is! Map<String, dynamic>) return null;
+    try {
+      return UserBadge.fromJson(badge);
+    } on FormatException {
+      return null;
     }
   }
 
