@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Removes metadata from a picked image, returning the cleaned file.
@@ -14,16 +16,19 @@ typedef SandboxImageMetadataStripper = Future<File> Function(File imageFile);
 /// Picks and strips images for one sandbox, keeping the resulting files
 /// available until the sandbox closes.
 class SandboxImageSelection {
-  /// Uses [picker] to select photos and optionally overrides the stripper.
+  /// Uses the picker and optionally overrides stripping and cache lookup.
   SandboxImageSelection(
     this._picker, {
     SandboxImageMetadataStripper? metadataStripper,
+    Future<Directory?> Function()? pickerCacheDirectory,
   }) : _stripMetadata =
            metadataStripper ??
-           ImageMetadataStripper.stripMetadataInPlaceOrThrow;
+           ImageMetadataStripper.stripMetadataInPlaceOrThrow,
+       _pickerCacheDirectory = pickerCacheDirectory ?? _mobilePickerCache;
 
   final ImagePicker _picker;
   final SandboxImageMetadataStripper _stripMetadata;
+  final Future<Directory?> Function() _pickerCacheDirectory;
   final _readyUploads = <Directory>[];
   bool _closed = false;
 
@@ -49,23 +54,30 @@ class SandboxImageSelection {
         picked = [?file];
       }
 
-      if (_closed || picked.isEmpty) return const <String>[];
+      if (picked.isEmpty) return const <String>[];
 
-      // On macOS the picker returns the user's own file, so strip a copy.
-      final uploadDirectory = await Directory.systemTemp.createTemp(
-        'sandbox_upload_',
-      );
-      workingDirectory = uploadDirectory;
+      final Directory uploadDirectory;
       final strippedPaths = <String>[];
-      for (final (index, file) in picked.indexed) {
-        final copyDirectory = await Directory(
-          '${uploadDirectory.path}/$index',
-        ).create();
-        final copy = await File(
-          file.path,
-        ).copy('${copyDirectory.path}/${file.name}');
-        final stripped = await _stripMetadata(copy);
-        strippedPaths.add(stripped.path);
+      try {
+        if (_closed) return const <String>[];
+
+        // On macOS the picker returns the user's own file, so strip a copy.
+        uploadDirectory = await Directory.systemTemp.createTemp(
+          'sandbox_upload_',
+        );
+        workingDirectory = uploadDirectory;
+        for (final (index, file) in picked.indexed) {
+          final copyDirectory = await Directory(
+            '${uploadDirectory.path}/$index',
+          ).create();
+          final copy = await File(
+            file.path,
+          ).copy('${copyDirectory.path}/${file.name}');
+          final stripped = await _stripMetadata(copy);
+          strippedPaths.add(stripped.path);
+        }
+      } finally {
+        await _deletePickerCopies(picked);
       }
       if (_closed) return const <String>[];
 
@@ -93,6 +105,41 @@ class SandboxImageSelection {
     final uploads = _readyUploads.toList();
     _readyUploads.clear();
     await Future.wait(uploads.map(_deleteUpload));
+  }
+
+  static Future<Directory?> _mobilePickerCache() async {
+    // image_picker writes selected photos to app-owned temporary storage on
+    // Android and iOS. On macOS the path is the user's own file.
+    if (Platform.isAndroid) return getTemporaryDirectory();
+    if (Platform.isIOS) return Directory.systemTemp;
+    return null;
+  }
+
+  Future<void> _deletePickerCopies(List<XFile> picked) async {
+    try {
+      final cache = await _pickerCacheDirectory();
+      if (cache == null) return;
+      final cachePath = await cache.resolveSymbolicLinks();
+      await Future.wait(
+        picked.map((file) async {
+          final copy = File(file.path);
+          try {
+            final resolved = await copy.resolveSymbolicLinks();
+            if (path.isWithin(cachePath, resolved)) await copy.delete();
+          } on PathNotFoundException {
+            // The OS may already have evicted the picker copy.
+          }
+        }),
+      );
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Could not remove mobile picker copies',
+        name: 'SandboxImageSelection',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<void> _deleteUpload(Directory directory) async {

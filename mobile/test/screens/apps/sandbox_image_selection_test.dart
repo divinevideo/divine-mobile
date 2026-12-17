@@ -203,6 +203,27 @@ void main() {
       expect(original.existsSync(), isTrue);
     });
 
+    test('deletes the raw picker copy inside the mobile cache', () async {
+      final picked = File(pickedFile('cache-copy.jpg'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(picked.path));
+      final selection = SandboxImageSelection(
+        picker,
+        pickerCacheDirectory: () async => pickedDirectory,
+        metadataStripper: (copy) => copy.writeAsString('stripped image'),
+      );
+      addTearDown(selection.close);
+
+      final paths = await selection.pick(multiple: false, fromCamera: false);
+
+      expect(await File(paths.single).readAsString(), 'stripped image');
+      expect(picked.existsSync(), isFalse);
+    });
+
     test('copies nothing when the sandbox closes during a pick', () async {
       final pick = Completer<XFile?>();
       when(
