@@ -78,16 +78,18 @@ class FloatingHeaderSliverState extends State<FloatingHeaderSliver>
   }
 
   void _onMoved() {
-    final position = _position!;
-    final end = position.hasContentDimensions
-        ? position.maxScrollExtent
-        : double.infinity;
-    // Springing back from past the end is not scrolling up.
-    _header?.pastEnd = math.max(0, position.pixels - end);
-    final pixels = math.min(position.pixels, end);
+    final pixels = _position!.pixels;
     if (pixels == _lastPixels) return;
-    _header?.isReturning = pixels < _lastPixels;
+    _header?.isReturning = pixels < _lastPixels && !_isAtEnd();
     _lastPixels = pixels;
+  }
+
+  /// Whether the last of the content is on screen. A move that ends here is the
+  /// content springing back or getting shorter, never the viewer scrolling up.
+  bool _isAtEnd() {
+    final position = _position!;
+    return position.hasContentDimensions &&
+        position.pixels >= position.maxScrollExtent;
   }
 
   void _onScrollingChanged() {
@@ -130,25 +132,30 @@ class FloatingHeaderSliverState extends State<FloatingHeaderSliver>
 
   @override
   Widget build(BuildContext context) =>
-      _FloatingHeader(key: _sliverKey, child: widget.child);
+      _FloatingHeader(key: _sliverKey, isAtEnd: _isAtEnd, child: widget.child);
 }
 
 class _FloatingHeader extends SingleChildRenderObjectWidget {
-  const _FloatingHeader({required super.child, super.key});
+  const _FloatingHeader({
+    required this.isAtEnd,
+    required super.child,
+    super.key,
+  });
+
+  final ValueGetter<bool> isAtEnd;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderFloatingHeader();
+      _RenderFloatingHeader(isAtEnd);
 }
 
 class _RenderFloatingHeader extends RenderSliverSingleBoxAdapter {
+  _RenderFloatingHeader(this._isAtEnd);
+
+  final ValueGetter<bool> _isAtEnd;
+
   /// Whether the last move was back up towards the header.
   bool isReturning = false;
-
-  /// How far the content is pulled up past its end. Applies to the layout that
-  /// the same scroll causes.
-  double pastEnd = 0;
-  double _lastPastEnd = 0;
 
   /// How much of the header is above the top edge that the viewer sees.
   double get hidden => _hidden;
@@ -167,6 +174,7 @@ class _RenderFloatingHeader extends RenderSliverSingleBoxAdapter {
   /// How far the header's own place has gone past the top edge, as of the last
   /// layout.
   double? _scrolled;
+  double _lastScrollOffset = 0;
 
   /// How much of this scroll view is behind what is pinned above it.
   double get _covered {
@@ -191,10 +199,10 @@ class _RenderFloatingHeader extends RenderSliverSingleBoxAdapter {
     final covered = _covered;
     final scrolled = constraints.scrollOffset + covered;
     var moved = scrolled - (_scrolled ?? 0);
-    if (moved < 0) {
-      moved = math.min(0, moved + math.max(0, _lastPastEnd - pastEnd));
+    if (_isAtEnd()) {
+      moved -= math.min(0, constraints.scrollOffset - _lastScrollOffset);
     }
-    _lastPastEnd = pastEnd;
+    _lastScrollOffset = constraints.scrollOffset;
     if (_scrolled != null && moved != 0) isReturning = moved < 0;
     _scrolled = scrolled;
     _hidden = math.min(clampDouble(_hidden + moved, 0, height), scrolled);

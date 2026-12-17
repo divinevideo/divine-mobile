@@ -11,23 +11,25 @@ void main() {
     const pinnedHeight = 100.0;
     final header = find.byKey(const ValueKey('header'));
 
-    Widget content({Duration duration = const Duration(milliseconds: 200)}) =>
-        CustomScrollView(
-          slivers: [
-            FloatingHeaderSliver(
-              duration: duration,
-              child: const SizedBox(
-                key: ValueKey('header'),
-                height: headerHeight,
-              ),
-            ),
-            SliverFixedExtentList.builder(
-              itemExtent: 100,
-              itemCount: 100,
-              itemBuilder: (_, index) => Text('$index'),
-            ),
-          ],
-        );
+    Widget content({
+      Duration duration = const Duration(milliseconds: 200),
+      int count = 100,
+    }) => CustomScrollView(
+      slivers: [
+        FloatingHeaderSliver(
+          duration: duration,
+          child: const SizedBox(
+            key: ValueKey('header'),
+            height: headerHeight,
+          ),
+        ),
+        SliverFixedExtentList.builder(
+          itemExtent: 100,
+          itemCount: count,
+          itemBuilder: (_, index) => Text('$index'),
+        ),
+      ],
+    );
 
     Widget app(Widget child) => Directionality(
       textDirection: TextDirection.ltr,
@@ -57,7 +59,7 @@ void main() {
         final start = top(tester);
         await scroll(tester, 500);
         await tester.pumpAndSettle();
-        expect(header.hitTestable(), findsNothing);
+        expect(header, findsNothing);
 
         final gesture = await tester.startGesture(const Offset(400, 300));
         await gesture.moveBy(const Offset(0, 20));
@@ -134,6 +136,28 @@ void main() {
     });
 
     group('at the edges', () {
+      testWidgets('stays away when the content gets shorter at its end', (
+        tester,
+      ) async {
+        await tester.pumpWidget(app(content(count: 50)));
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        while (position.pixels < position.maxScrollExtent) {
+          await scroll(tester, 300);
+        }
+        await tester.pumpAndSettle();
+        expect(header, findsNothing);
+        final before = position.pixels;
+
+        await tester.pumpWidget(app(content(count: 44)));
+        await tester.pumpAndSettle();
+
+        expect(position.pixels, lessThan(before));
+        expect(position.pixels, position.maxScrollExtent);
+        expect(header, findsNothing);
+      });
+
       testWidgets('stays put while the content is pulled down', (tester) async {
         await tester.pumpWidget(
           app(
@@ -198,7 +222,10 @@ void main() {
         expect(top(tester), 300 + pinnedHeight);
         await scroll(tester, 1000);
         await tester.pumpAndSettle();
-        expect(header.hitTestable(), findsNothing);
+        expect(
+          tester.getBottomLeft(header).dy,
+          lessThanOrEqualTo(pinnedHeight),
+        );
 
         await scroll(tester, -40);
         await tester.pumpAndSettle();

@@ -482,6 +482,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     }
   }
 
+  /// Identifies the running animation of [_settleOuterScrollToLimit].
+  Object? _settling;
+
   /// Brings the header back down when the active tab became shorter than
   /// the offset the header is scrolled to: after a switch from a longer tab,
   /// or when a tab's content shrinks. A tab that is still loading is left
@@ -495,9 +498,10 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     // A profile built beneath an opaque route is not laid out, so its
     // position has no viewport yet. The tabs' first layout reports metrics
     // to _onTabScrollNotification, which schedules this again.
-    if (!position.hasViewportDimension || position.isScrollingNotifier.value) {
-      return;
-    }
+    if (!position.hasViewportDimension) return;
+    // Only a settle to the tab's own limit may be taken further.
+    final canRedirect = furthest != null && _settling != null;
+    if (position.isScrollingNotifier.value && !canRedirect) return;
     final tabLimit = _outerScrollLimit(position.viewportDimension);
     final limit = furthest == null
         ? tabLimit
@@ -508,8 +512,13 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     if (duration == Duration.zero) {
       controller.jumpTo(limit);
     } else {
+      final settling = _settling = Object();
       _runDetached(
-        controller.animateTo(limit, duration: duration, curve: Curves.easeOut),
+        controller
+            .animateTo(limit, duration: duration, curve: Curves.easeOut)
+            .whenComplete(() {
+              if (_settling == settling) _settling = null;
+            }),
         'settle profile header to tab height',
       );
     }
