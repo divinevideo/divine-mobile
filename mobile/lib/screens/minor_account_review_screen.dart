@@ -356,9 +356,10 @@ class _LoadedView extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         if (!appealDuplicatesPrimary) ...[
-          // Keyed so a refresh that adds a primary action above it moves the
-          // button rather than rebuilding it, which would drop an open that
-          // is still in flight.
+          // Keyed so a refresh that changes what sits above it, such as a
+          // case arriving with its response-clock card, moves the button
+          // rather than rebuilding it, which would drop an open that is still
+          // in flight.
           _AppealSupportButton(
             key: const ValueKey('appealSupport'),
             path: appealPath,

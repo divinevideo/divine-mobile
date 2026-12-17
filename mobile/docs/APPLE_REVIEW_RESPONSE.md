@@ -196,7 +196,7 @@ All reports are acknowledged and resolved within 24 hours maximum.
 
 The welcome and sign-in flows require users to agree to the Terms of Service (EULA), Privacy Policy, and Safety Standards before participating:
 
-1. **Age check** — user confirms they meet the minimum age requirement (16+ or completed Divine age authorization).
+1. **Age check** — user confirms they are at least 16 years old.
 2. **TOS (EULA) / Privacy Policy / Safety Standards agreement** — all three documents are linked directly (`divine.video/terms`, `divine.video/privacy`, `divine.video/safety`), and both the in-app notice and the Terms explicitly state that Divine has no tolerance for objectionable content or abusive users.
 3. **No bypass** — selecting any sign-in or account creation option records acceptance before entering the authenticated experience.
 
