@@ -19,6 +19,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/lists_gallery.dart';
 import 'package:openvine/widgets/profile/profile_list_order.dart';
+import 'package:openvine/widgets/profile/profile_tab_ground.dart';
 
 /// The profile viewer's own lists, people or videos.
 class ProfileListsGrid extends ConsumerWidget {
@@ -42,7 +43,6 @@ class ProfileListsGrid extends ConsumerWidget {
       kinds.state = {...currentKinds, viewer: kind};
     }
 
-    final colors = context.vineColors;
     return ListsGallery(
       selected: selected,
       onSelected: select,
@@ -50,8 +50,7 @@ class ProfileListsGrid extends ConsumerWidget {
       onCreate: select,
       people: const _PeopleListsGallery(),
       videos: const _VideoListsGallery(),
-      // The ground of the profile's other tabs.
-      ground: colors.isLight ? colors.surface : colors.surfaceContainerHigh,
+      ground: profileTabGround(context.vineColors),
       // The profile header takes the overscroll.
       physics: const ClampingScrollPhysics(),
     );

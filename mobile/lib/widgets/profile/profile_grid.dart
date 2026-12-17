@@ -44,6 +44,7 @@ import 'package:openvine/widgets/profile/profile_saved_grid.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_bar.dart';
 import 'package:openvine/widgets/profile/profile_tab_bloc_lifetime.dart';
+import 'package:openvine/widgets/profile/profile_tab_ground.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_state.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
@@ -1022,9 +1023,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
           BlocProvider<ProfileSavedVideosBloc>.value(value: savedVideosBloc),
       ],
       child: ColoredBox(
-        color: context.vineColors.isLight
-            ? context.vineColors.surface
-            : context.vineColors.surfaceContainerHigh,
+        color: profileTabGround(context.vineColors),
         child: NotificationListener<Notification>(
           onNotification: _onTabScrollNotification,
           child: _SeriesShelfAbove(
