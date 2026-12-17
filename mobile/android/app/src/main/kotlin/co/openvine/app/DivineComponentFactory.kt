@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Build
+import android.os.Process
 import androidx.core.app.AppComponentFactory
 import dalvik.system.BaseDexClassLoader
 import java.io.IOException
@@ -23,7 +24,7 @@ class DivineComponentFactory : AppComponentFactory() {
             // ReLinker can still extract a compressed library from the base or a split.
             // Only inspect archives on a loader miss, never on a normal launch.
             val info = application?.applicationInfo
-            if (info != null && missingFlutterEngine(info.sourceDir, info.splitSourceDirs, Build.SUPPORTED_ABIS)) {
+            if (info != null && missingFlutterEngine(info.sourceDir, info.splitSourceDirs)) {
                 return IncompleteInstallActivity()
             }
         }
@@ -31,8 +32,16 @@ class DivineComponentFactory : AppComponentFactory() {
     }
 }
 
-internal fun missingFlutterEngine(base: String, splits: Array<String>?, abis: Array<String>): Boolean =
-    (sequenceOf(base) + splits.orEmpty().asSequence()).none { path ->
+internal fun missingFlutterEngine(
+    base: String,
+    splits: Array<String>?,
+    is64Bit: Boolean = Process.is64Bit(),
+    supported64: Array<String> = Build.SUPPORTED_64_BIT_ABIS,
+    supported32: Array<String> = Build.SUPPORTED_32_BIT_ABIS,
+): Boolean {
+    // A dual-ABI phone can run either process width, but a process cannot mix them.
+    val abis = if (is64Bit) supported64 else supported32
+    return (sequenceOf(base) + splits.orEmpty().asSequence()).none { path ->
         try {
             ZipFile(path).use { apk ->
                 abis.any { apk.getEntry("lib/$it/libflutter.so") != null }
@@ -42,3 +51,4 @@ internal fun missingFlutterEngine(base: String, splits: Array<String>?, abis: Ar
             false
         }
     }
+}

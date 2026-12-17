@@ -23,34 +23,57 @@ class FlutterEngineInstallTest {
         return file.path
     }
 
-    private val abis = arrayOf("arm64-v8a", "armeabi-v7a")
+    private fun missingOnDualAbiPhone(
+        base: String,
+        splits: Array<String>?,
+        is64Bit: Boolean = true,
+    ) = missingFlutterEngine(
+        base,
+        splits,
+        is64Bit,
+        supported64 = arrayOf("arm64-v8a"),
+        supported32 = arrayOf("armeabi-v7a", "armeabi"),
+    )
 
     @Test
     fun `missing ABI split leaves only unrelated libraries and resources`() {
         val base = apk("classes.dex", "lib/arm64-v8a/libapp.so")
         val density = apk("res/drawable/icon.png")
-        assertTrue(missingFlutterEngine(base, arrayOf(density), abis))
+        assertTrue(missingOnDualAbiPhone(base, arrayOf(density)))
     }
 
     @Test
     fun `standalone APK with a recoverable engine still reaches Flutter`() {
-        assertFalse(missingFlutterEngine(apk("lib/arm64-v8a/libflutter.so"), null, abis))
+        assertFalse(missingOnDualAbiPhone(apk("lib/arm64-v8a/libflutter.so"), null))
     }
 
     @Test
-    fun `checks every split and supported ABI before giving up`() {
+    fun `a 32-bit process can recover a matching engine from a later compressed split`() {
         val splits = arrayOf(apk("resources.arsc"), apk("lib/armeabi-v7a/libflutter.so"))
-        assertFalse(missingFlutterEngine(apk("classes.dex"), splits, abis))
+        assertFalse(missingOnDualAbiPhone(apk("classes.dex"), splits, is64Bit = false))
+    }
+
+    @Test
+    fun `a 64-bit process cannot use a 32-bit engine on a dual-ABI phone`() {
+        val base = apk("lib/arm64-v8a/libapp.so")
+        assertTrue(missingOnDualAbiPhone(base, arrayOf(apk("lib/armeabi-v7a/libflutter.so"))))
+    }
+
+    @Test
+    fun `a 32-bit process cannot use a 64-bit engine on a dual-ABI phone`() {
+        val base = apk("lib/armeabi-v7a/libapp.so")
+        val splits = arrayOf(apk("lib/arm64-v8a/libflutter.so"))
+        assertTrue(missingOnDualAbiPhone(base, splits, is64Bit = false))
     }
 
     @Test
     fun `an engine for a different architecture cannot run`() {
-        assertTrue(missingFlutterEngine(apk("lib/x86_64/libflutter.so"), null, abis))
+        assertTrue(missingOnDualAbiPhone(apk("lib/x86_64/libflutter.so"), null))
     }
 
     @Test
     fun `unreadable split does not hide a usable one`() {
         val splits = arrayOf(temp.newFile().path, apk("lib/arm64-v8a/libflutter.so"))
-        assertFalse(missingFlutterEngine(apk("classes.dex"), splits, abis))
+        assertFalse(missingOnDualAbiPhone(apk("classes.dex"), splits))
     }
 }
