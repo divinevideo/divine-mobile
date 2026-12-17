@@ -27,7 +27,7 @@ class IncompleteInstallActivity : Activity() {
         // The label is a bare address, so tell TalkBack what the button does.
         download.contentDescription = getString(R.string.open_download_address, address)
         download.setOnClickListener {
-            val uri = Uri.parse("https://" + address)
+            val uri = Uri.parse("https://$address")
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri))
             } catch (_: ActivityNotFoundException) {
