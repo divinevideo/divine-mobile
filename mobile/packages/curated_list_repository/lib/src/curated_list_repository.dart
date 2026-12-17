@@ -1127,8 +1127,9 @@ class CuratedListRepository {
   /// Reads the revision at [seriesCoordinate] even if the newest list is no
   /// longer a public series or no longer contains [episodeCoordinate].
   ///
-  /// A cached public series containing the episode can satisfy the read.
-  /// Otherwise, try the relays. A null result means no revision could be read.
+  /// A cached public series containing the episode can answer; otherwise it
+  /// reads the relays. Null when [seriesCoordinate] is malformed or no
+  /// revision could be read.
   Future<CuratedList?> fetchSeriesRevision({
     required String seriesCoordinate,
     required String episodeCoordinate,

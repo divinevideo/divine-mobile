@@ -34,15 +34,12 @@ class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 class _InMemoryCacheDao implements CacheDao {
   final Map<String, String> store = {};
 
-  /// Keys whose entries read as expired, as a past-TTL row would.
-  final Set<String> staleKeys = {};
-
   @override
   Future<CacheEntry?> readEntry(String key) async {
     final payload = store[key];
     return payload == null
         ? null
-        : CacheEntry(payload: payload, isStale: staleKeys.contains(key));
+        : CacheEntry(payload: payload, isStale: false);
   }
 
   @override
@@ -600,7 +597,8 @@ void main() {
               await service.removeVideoFromList(series.id, _episode1),
               isFalse,
             );
-            // A lookup can have cached the still-published revision in the meantime.
+            // A lookup can have cached the still-published revision in the
+            // meantime.
             forgotten.clear();
             if (removedElsewhere) {
               relayEvents.add(await publishedElsewhere(series, [_episode2]));

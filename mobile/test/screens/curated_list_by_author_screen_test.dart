@@ -389,7 +389,8 @@ void main() {
                 ['series', 'true'],
               ],
             );
-        // Manage took the first episode out; another device renamed the series.
+        // Manage took the first episode out; another device published a newer
+        // revision that still has it.
         final stored = revision([b], day: 2);
         final opened = revision([a, b], day: 3);
 

@@ -1083,8 +1083,7 @@ void main() {
         expect(find.byType(FollowListButton), findsNothing);
         final manageButton = tester.widget<DivineButton>(manageVideosButton());
         expect(manageButton.type, DivineButtonType.secondary);
-        // A play icon here read as playing the list. Screen readers hear the
-        // full action.
+        // Check marks for picking posts; screen readers hear the full action.
         expect(manageButton.leadingIcon, DivineIconName.listChecks);
         expect(manageButton.semanticLabel, l10n.listManageVideosAction);
       });

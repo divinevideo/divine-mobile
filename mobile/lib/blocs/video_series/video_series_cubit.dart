@@ -16,9 +16,9 @@ part 'video_series_state.dart';
 /// Loads the series a video names in its `series` tag, and where the video
 /// sits in it.
 ///
-/// The video is an episode only when the series is a list marked as a series
-/// that holds the video's own address. Otherwise the state ends as
-/// [VideoSeriesNone].
+/// The video is an episode only when the series is a public list marked as a
+/// series, not deleted on this device, that holds the video's own address.
+/// Otherwise the state ends as [VideoSeriesNone].
 class VideoSeriesCubit extends Cubit<VideoSeriesState>
     with CloseGuardedEmit<VideoSeriesState> {
   VideoSeriesCubit({
@@ -82,7 +82,8 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
     }
   }
 
-  /// Uses the current device's list after the owner changes it.
+  /// Applies this device's copy of the series after its owner edits it; null
+  /// when this device no longer holds it as its own.
   void applyLocalRevision(CuratedList? list) {
     _ownedCarriesEpisodeEdit =
         list != null &&

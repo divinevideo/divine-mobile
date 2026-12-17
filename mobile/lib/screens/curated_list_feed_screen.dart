@@ -89,8 +89,8 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   ///
   /// Share and the hero's description/visibility read the list record, and
   /// without this they would stay hidden until a Follow caches it — which
-  /// breaks re-sharing the share URL itself. Local storage still wins when
-  /// the list is there.
+  /// breaks re-sharing the share URL itself. Local storage wins when the
+  /// list is there, except while a newer opened revision plays.
   final CuratedList? discoveredList;
 
   /// The position in the list to start playback at, as a link's `play`
@@ -124,8 +124,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   /// Keeps a discovered list on its navigation-time ids while fullscreen
   /// playback stays open so following from the player never swaps in a partial
-  /// or differently-ordered stored stream mid-episode. The grid always shows
-  /// the stored list.
+  /// or differently-ordered stored stream mid-episode. Once playback closes,
+  /// the grid shows the stored list if there is one.
   bool _pinFrozenSourceWhilePlaying = false;
 
   /// Live while manage-posts mode is active; each entry into the mode gets a
@@ -174,10 +174,11 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Frozen navigation-time ids are only for lists the local store cannot
-    // resolve. Once the list is local (owned, or followed), the store is the
-    // source of truth — otherwise removal and refresh invalidate providers
-    // this screen never watches, and tiles stick (#8453 review).
+    // Frozen navigation-time ids serve lists the local store cannot resolve,
+    // an open player, and a newer opened revision that holds the requested
+    // video. Otherwise the store is the source of truth: removal and refresh
+    // invalidate providers this screen never watches, and tiles stick (#8453
+    // review).
     final localList = _localList();
     final frozenIds = _frozenIdsToLoad;
     // Only an open player keeps the source it started from.
