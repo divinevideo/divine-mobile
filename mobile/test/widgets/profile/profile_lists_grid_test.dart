@@ -284,7 +284,7 @@ void main() {
         setTestWindowSize(tester, 1000);
         when(() => peopleBloc.state).thenReturn(
           readyPeople([
-            for (final month in [3, 2, 1])
+            for (final month in [5, 4, 3, 2, 1])
               _peopleList('$month', createdAt: DateTime(2026, month)),
           ]),
         );
@@ -293,12 +293,17 @@ void main() {
 
         // 968 pt between the margins crosses two breakpoints: 4 columns.
         final lefts = [
-          for (final month in [3, 2, 1])
+          for (final month in [5, 4, 3, 2, 1])
             tester.getTopLeft(find.text('People $month')),
         ];
-        expect(lefts.map((left) => left.dy).toSet(), hasLength(1));
-        expect(lefts[0].dx, lessThan(lefts[1].dx));
-        expect(lefts[1].dx, lessThan(lefts[2].dx));
+        final firstRow = lefts.take(4);
+        expect(firstRow.map((left) => left.dy).toSet(), hasLength(1));
+        for (var column = 1; column < 4; column++) {
+          expect(lefts[column - 1].dx, lessThan(lefts[column].dx));
+        }
+        // The fifth list starts the next row, under the first.
+        expect(lefts[4].dy, greaterThan(lefts[0].dy));
+        expect(lefts[4].dx, lefts[0].dx);
       });
 
       testWidgets('keeps an owned list visible before it has any videos', (
