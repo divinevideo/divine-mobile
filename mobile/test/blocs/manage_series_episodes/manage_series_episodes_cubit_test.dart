@@ -103,6 +103,26 @@ void main() {
         expect(cubit.state.hasChanges, isTrue);
       });
 
+      test('returning from the picker keeps a remote reorder on removal', () {
+        final cubit = buildCubit()..remove(_episode('two'));
+        items = _episodes(['three', 'two', 'one', 'four']);
+
+        cubit.refresh();
+
+        expect(cubit.state.episodes, _episodes(['three', 'one', 'four']));
+        expect(cubit.state.saved, items);
+      });
+
+      test('a remote reorder alone creates no unsaved changes', () {
+        final cubit = buildCubit();
+        items = _episodes(['three', 'two', 'one']);
+
+        cubit.refresh();
+
+        expect(cubit.state.episodes, items);
+        expect(cubit.state.hasChanges, isFalse);
+      });
+
       test('does not bring back an episode taken out here', () {
         final cubit = buildCubit()..remove(_episode('two'));
         items = _episodes(['one', 'two', 'three', 'four']);

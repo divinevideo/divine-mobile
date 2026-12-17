@@ -3,6 +3,25 @@
 
 part of '../curated_list_service.dart';
 
+/// Replays the editor's changes on the latest episodes, both on return from
+/// the picker and when saving. Keep the latest order unless the creator
+/// moved episodes that are still in the series.
+List<String> mergeSeriesEpisodes({
+  required Set<String> current,
+  required List<String> before,
+  required List<String> after,
+}) {
+  final removed = before.toSet().difference(after.toSet());
+  final kept = after.where(current.contains).toSet();
+  final moved = !const IterableEquality<String>().equals(
+    before.where(kept.contains),
+    kept,
+  );
+  final remaining = current.difference(removed);
+  if (!moved) return remaining.toList();
+  return [...kept, ...remaining.difference(kept)];
+}
+
 /// The items of [series] once its episodes are arranged as [after].
 ///
 /// [before] is the order the creator started from, so anything missing from
@@ -19,15 +38,11 @@ List<String> arrangedSeriesItems(
   Set<String> removedAliases = const {},
 }) {
   final episodes = series.seriesEpisodes.toSet();
-  final removed = before.toSet().difference(after.toSet());
-  final moved = !const ListEquality<String>().equals([
-    for (final episode in before)
-      if (!removed.contains(episode)) episode,
-  ], after);
-  final arranged = {
-    if (moved) ...after.where(episodes.contains),
-    ...episodes.where((episode) => !removed.contains(episode)),
-  }.iterator;
+  final arranged = mergeSeriesEpisodes(
+    current: episodes,
+    before: before,
+    after: after,
+  ).iterator;
   return [
     for (final item in series.videoEventIds)
       if (episodes.contains(item)) ...[

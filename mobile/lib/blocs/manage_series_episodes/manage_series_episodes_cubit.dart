@@ -79,16 +79,17 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
         same.equals(current, state.episodes)) {
       return;
     }
-    final held = current.toSet();
-    final known = state.saved.toSet();
     emit(
       state.copyWith(
         status: ManageSeriesEpisodesStatus.editing,
         saved: current,
-        episodes: List.unmodifiable([
-          ...state.episodes.where(held.contains),
-          ...current.where((episode) => !known.contains(episode)),
-        ]),
+        episodes: List.unmodifiable(
+          mergeSeriesEpisodes(
+            current: current.toSet(),
+            before: state.saved,
+            after: state.episodes,
+          ),
+        ),
       ),
     );
   }
