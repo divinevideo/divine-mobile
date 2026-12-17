@@ -347,6 +347,7 @@ class _RetractionAttempt {
   final bool Function() canPrompt;
   Future<void>? task;
   bool completed = false;
+  bool failed = false;
   bool cancelled = false;
 
   void cancel() => cancelled = true;
@@ -392,13 +393,8 @@ class _RetractionRegistry {
   final Ref _ref;
   final Map<String, _RetractionAttempt> attempts = {};
 
-  bool isLiveFor(
-    String pubkey,
-    NostrClient client,
-    _RetractionAttempt attempt,
-  ) {
-    if (attempt.cancelled || !_ref.mounted) return false;
-    if (!identical(attempts[pubkey], attempt)) return false;
+  bool isSessionRetractionActive(String pubkey, NostrClient client) {
+    if (!_ref.mounted) return false;
     if (_ref.read(currentAuthStateProvider) != AuthState.authenticated) {
       return false;
     }
@@ -417,6 +413,16 @@ class _RetractionRegistry {
       isProtectedMinor: _ref.read(isProtectedMinorProvider),
       isAccountEnforced: _ref.read(isAccountEnforcedProvider),
     );
+  }
+
+  bool isLiveFor(
+    String pubkey,
+    NostrClient client,
+    _RetractionAttempt attempt,
+  ) {
+    if (attempt.cancelled) return false;
+    if (!identical(attempts[pubkey], attempt)) return false;
+    return isSessionRetractionActive(pubkey, client);
   }
 
   void dispose() {
@@ -684,12 +690,25 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
           attempt != null &&
           retractionRegistry.isLiveFor(pubkey, client, attempt);
       if (stillLive) {
+        attempt.failed = true;
         retractions.remove(pubkey);
         incomplete[pubkey] = client;
       } else if (attempt != null && identical(retractions[pubkey], attempt)) {
         retractions.remove(pubkey);
       }
-      if (!ref.mounted || !stillLive) return;
+      if (!ref.mounted) return;
+      // When an unmounted prior build's catch runs first (FIFO) and removes
+      // the shared attempt from [retractions], the mounted build that joined
+      // it still owns notifying pending listeners and scheduling the retry.
+      final failedForCurrentSession =
+          stillLive ||
+          (attempt != null &&
+              attempt.failed &&
+              !attempt.cancelled &&
+              retractions[pubkey] == null &&
+              identical(incomplete[pubkey], client) &&
+              retractionRegistry.isSessionRetractionActive(pubkey, client));
+      if (!failedForCurrentSession) return;
       ref.read(_receiveRetractionStatusRevisionProvider.notifier).bump();
       Log.warning(
         'Wallet endpoint retraction incomplete (${error.runtimeType})',

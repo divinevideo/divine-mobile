@@ -41,10 +41,16 @@ final accountStatusApiClientProvider = Provider<AccountStatusApiClient>(
 );
 
 class _InteractiveStatusRetry {
+  static const Duration _settledAdoptionWindow = Duration(seconds: 2);
+
   String? owner;
   String? inFlightPubkey;
   AccountStatusApiClient? inFlightClient;
   Future<AccountEnforcementStatus>? inFlightFetch;
+  String? settledPubkey;
+  AccountStatusApiClient? settledClient;
+  AccountEnforcementStatus? settledStatus;
+  Stopwatch? _settledElapsed;
 
   bool consume(String pubkey) {
     final interactive = owner == pubkey;
@@ -52,20 +58,55 @@ class _InteractiveStatusRetry {
     return interactive;
   }
 
+  void clearInFlight() {
+    inFlightPubkey = null;
+    inFlightClient = null;
+    inFlightFetch = null;
+  }
+
+  void clearSettled() {
+    settledPubkey = null;
+    settledClient = null;
+    settledStatus = null;
+    _settledElapsed = null;
+  }
+
+  void recordSettled({
+    required String pubkey,
+    required AccountStatusApiClient client,
+    required AccountEnforcementStatus status,
+  }) {
+    settledPubkey = pubkey;
+    settledClient = client;
+    settledStatus = status;
+    _settledElapsed = Stopwatch()..start();
+  }
+
+  AccountEnforcementStatus? consumeSettled({
+    required String pubkey,
+    required AccountStatusApiClient client,
+  }) {
+    final elapsed = _settledElapsed?.elapsed;
+    final match =
+        settledPubkey == pubkey &&
+        identical(settledClient, client) &&
+        elapsed != null &&
+        elapsed <= _settledAdoptionWindow;
+    final status = match ? settledStatus : null;
+    clearSettled();
+    return status;
+  }
+
   void clearIfDifferent(String? pubkey) {
     if (owner != pubkey) owner = null;
-    if (inFlightPubkey != pubkey) {
-      inFlightPubkey = null;
-      inFlightClient = null;
-      inFlightFetch = null;
-    }
+    if (inFlightPubkey != pubkey) clearInFlight();
+    if (settledPubkey != pubkey) clearSettled();
   }
 
   void clear() {
     owner = null;
-    inFlightPubkey = null;
-    inFlightClient = null;
-    inFlightFetch = null;
+    clearInFlight();
+    clearSettled();
   }
 }
 
@@ -216,7 +257,9 @@ accountEnforcementStatusProvider =
 
       final memory = ref.read(accountRestrictionMemoryProvider);
       final Future<AccountEnforcementStatus> fetch;
-      if (interactive || retry.inFlightPubkey == pubkey) {
+      if (interactive ||
+          retry.inFlightPubkey == pubkey ||
+          retry.settledPubkey == pubkey) {
         final interactiveClient = ref.watch(_accountStatusClientProvider(true));
         final existingInteractive =
             retry.inFlightPubkey == pubkey &&
@@ -230,31 +273,50 @@ accountEnforcementStatusProvider =
           // signer returns null.
           fetch = existingInteractive;
         } else if (interactive) {
+          retry.clearSettled();
           final repository = AccountEnforcementRepository(
             apiClient: interactiveClient,
           );
           final started = repository.fetchCurrentStatus(pubkey: pubkey);
           retry
+            ..clearInFlight()
             ..inFlightPubkey = pubkey
             ..inFlightClient = interactiveClient
             ..inFlightFetch = started;
-          void clearInFlight() {
-            if (identical(retry.inFlightFetch, started)) {
-              retry
-                ..inFlightPubkey = null
-                ..inFlightClient = null
-                ..inFlightFetch = null;
-            }
-          }
 
           unawaited(
             started.then<void>(
-              (_) => clearInFlight(),
-              onError: (Object _, StackTrace _) => clearInFlight(),
+              (resolved) {
+                if (identical(retry.inFlightFetch, started)) {
+                  // Retain the resolved status briefly for one-shot adoption
+                  // if a resume invalidation was already queued before
+                  // Riverpod's deferred rebuild flushes.
+                  retry
+                    ..clearInFlight()
+                    ..recordSettled(
+                      pubkey: pubkey,
+                      client: interactiveClient,
+                      status: resolved,
+                    );
+                }
+              },
+              onError: (Object _, StackTrace _) {
+                if (identical(retry.inFlightFetch, started)) {
+                  retry.clearInFlight();
+                }
+              },
             ),
           );
           fetch = started;
         } else {
+          final adopted = retry.consumeSettled(
+            pubkey: pubkey,
+            client: interactiveClient,
+          );
+          if (adopted != null) {
+            memory.record(pubkey, adopted);
+            return adopted;
+          }
           final repository = ref.watch(accountEnforcementRepositoryProvider);
           fetch = repository.fetchCurrentStatus(pubkey: pubkey);
         }
@@ -320,5 +382,6 @@ void retryAccountEnforcementStatus(ProviderContainer container) {
 }
 
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
+  container.read(_interactiveStatusRetryProvider).clearSettled();
   container.invalidate(accountEnforcementStatusProvider);
 }

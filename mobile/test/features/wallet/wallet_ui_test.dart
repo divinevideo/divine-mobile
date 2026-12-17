@@ -871,5 +871,48 @@ void main() {
         expect(createdRepos.single.meltedInvoices, equals(['lnbc500n1ptest']));
       },
     );
+
+    testWidgets(
+      'WalletView invokes onUserRefresh from both the app bar refresh button '
+      'and pull-to-refresh',
+      (tester) async {
+        final repo = _TestWalletRepository(
+          snapshot: const WalletSnapshot(
+            isEnabled: true,
+            isInitialized: true,
+            mints: <String>['https://mint.example.com'],
+          ),
+        );
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo, isWithdrawOnly: true)
+          ..add(const WalletStarted());
+        addTearDown(bloc.close);
+
+        var userRefreshCalls = 0;
+        await tester.pumpWidget(
+          _wrap(
+            BlocProvider<WalletBloc>.value(
+              value: bloc,
+              child: WalletView(onUserRefresh: () => userRefreshCalls++),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // App bar refresh button (wallet_screen.dart:105).
+        await tester.tap(find.bySemanticsLabel('Refresh wallet'));
+        await tester.pumpAndSettle();
+        expect(userRefreshCalls, 1);
+
+        // Pull-to-refresh RefreshIndicator (wallet_screen.dart:254).
+        await tester.fling(
+          find.byType(ListView).first,
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(userRefreshCalls, 2);
+      },
+    );
   });
 }

@@ -271,6 +271,111 @@ void main() {
       );
     });
 
+    test(
+      'retains a settled interactive unrestricted status when resume '
+      'invalidation fires before Riverpod flushes the deferred rebuild',
+      () async {
+        final authService = _MockAuthService();
+        when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+        when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+        final nip98 = _MockNip98AuthService();
+        final httpStarted = Completer<void>();
+        final releaseHttp = Completer<void>();
+        final approvals = <bool>[];
+        when(
+          () => nip98.createAuthToken(
+            url: any(named: 'url'),
+            method: HttpMethod.get,
+            allowUserInteraction: any(named: 'allowUserInteraction'),
+          ),
+        ).thenAnswer((call) async {
+          final interactive =
+              call.namedArguments[#allowUserInteraction] as bool;
+          approvals.add(interactive);
+          if (!interactive) return null;
+          final now = DateTime.utc(2026);
+          return Nip98Token(
+            token: 'approved-token',
+            signedEvent: Event(_pubkeyA, 27235, const [], ''),
+            createdAt: now,
+            expiresAt: now.add(const Duration(minutes: 1)),
+          );
+        });
+        var httpRequests = 0;
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            authServiceProvider.overrideWithValue(authService),
+            nip98AuthServiceProvider.overrideWithValue(nip98),
+            currentEnvironmentProvider.overrideWithBuild(
+              (_, _) => EnvironmentConfig.production,
+            ),
+            instrumentedHttpClientFactoryProvider.overrideWithValue(
+              () => MockClient((request) async {
+                httpRequests++;
+                expect(
+                  request.headers['authorization'],
+                  'Nostr approved-token',
+                );
+                if (!httpStarted.isCompleted) {
+                  httpStarted.complete();
+                }
+                await releaseHttp.future;
+                return http.Response(
+                  jsonEncode({'pubkey': _pubkeyA, 'status': 'active'}),
+                  200,
+                );
+              }),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final sub = container.listen(
+          accountEnforcementStatusProvider,
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        final clearedSub = container.listen(
+          isAccountEnforcementClearedProvider,
+          (_, _) {},
+        );
+        addTearDown(clearedSub.close);
+
+        // Passive cold read fails because external signer refuses silent auth.
+        await expectLater(
+          container.read(accountEnforcementStatusProvider.future),
+          throwsA(_failedRead),
+        );
+        expect(clearedSub.read(), isFalse);
+
+        // User taps Retry; interactive signing succeeds and HTTP is in flight.
+        retryAccountEnforcementStatus(container);
+        await httpStarted.future;
+
+        // AppLifecycleHandler invalidates on resume with NO synchronous read.
+        // The interactive HTTP response settles and drains microtasks BEFORE
+        // Riverpod's deferred rebuild runs on the next pump.
+        container.invalidate(accountEnforcementStatusProvider);
+        releaseHttp.complete();
+        await pumpEventQueue();
+
+        // Flush Riverpod's deferred rebuild; it must adopt the settled
+        // unrestricted response instead of falling back to the passive client.
+        await container.pump();
+        final resolved = await container.read(
+          accountEnforcementStatusProvider.future,
+        );
+
+        expect(resolved.kind, AccountEnforcementKind.noRestrictionReported);
+        expect(clearedSub.read(), isTrue);
+        expect(approvals, [false, true]);
+        expect(httpRequests, 1);
+      },
+    );
+
     test('account switch does not coalesce onto a prior account in-flight '
         'interactive retry', () async {
       final authService = _MockAuthService();

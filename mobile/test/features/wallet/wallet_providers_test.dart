@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/config/wallet_build_config.dart';
+import 'package:openvine/features/wallet/screens/wallet_screen.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -2173,6 +2175,232 @@ void main() {
           container.read(walletAccessModeProvider),
           WalletAccessMode.disabled,
         );
+      },
+    );
+
+    testWidgets(
+      'notifies pending retraction listeners and schedules 2-minute retry '
+      'when a shared attempt fails after a background/resume rebuild',
+      (tester) async {
+        final localSigner = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final account = (await localSigner.getPublicKey())!;
+        final bunkerSigner = _MockBunkerSigner();
+        final bunkerIdentity = BunkerNostrIdentity(
+          pubkey: account,
+          remoteSigner: bunkerSigner,
+        );
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+        when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => auth.currentIdentity).thenReturn(bunkerIdentity);
+        when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
+        when(() => walletStore.read(account)).thenAnswer((_) async => null);
+        when(() => client.signer).thenReturn(bunkerIdentity);
+        when(() => client.writableRelays)
+            .thenReturn(const ['wss://relay.example.com']);
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(account);
+
+        final firstRead = Completer<CurrentVersionRead>();
+        var readCalls = 0;
+        when(
+          () => client.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: account,
+          ),
+        ).thenAnswer((_) {
+          readCalls++;
+          if (readCalls == 1) return firstRead.future;
+          return Future<CurrentVersionRead>.value(
+            const CurrentVersionFailed(noRelay: true),
+          );
+        });
+
+        var isInForeground = true;
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWithValue(account),
+            isProtectedMinorProvider.overrideWithValue(false),
+            isAccountEnforcedProvider.overrideWithValue(true),
+            isAppInForegroundProvider.overrideWith((_) => isInForeground),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: account,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        try {
+          final pendingEvents = <bool>[];
+          container
+            ..listen(walletReceiveEndpointRetractionProvider, (_, _) {})
+            ..listen(
+              walletReceiveEndpointRetractionPendingProvider,
+              (_, next) => pendingEvents.add(next),
+              fireImmediately: true,
+            );
+          await tester.pump(Duration.zero);
+          expect(readCalls, 1);
+          expect(pendingEvents, [false]);
+
+          // Background and resume while the first attempt is still awaiting
+          // readCurrentVersion; build #1 is now unmounted and build #2 joins
+          // the same in-flight attempt.
+          isInForeground = false;
+          container.invalidate(isAppInForegroundProvider);
+          await tester.pump(Duration.zero);
+          isInForeground = true;
+          container.invalidate(isAppInForegroundProvider);
+          await tester.pump(Duration.zero);
+          expect(readCalls, 1);
+
+          // Completing the shared attempt with a failure (silent NIP-46 signer
+          // returns null -> CashuException) must still notify the active
+          // pending listener AND schedule the 2-minute retry timer.
+          firstRead.complete(const CurrentVersionFailed(noRelay: true));
+          await tester.pump(Duration.zero);
+          expect(
+            pendingEvents,
+            contains(true),
+            reason:
+                'mounted build #2 must bump the pending revision even when '
+                'unmounted build #1 caught the failure first',
+          );
+
+          await tester.pump(const Duration(minutes: 2));
+          await tester.pump(Duration.zero);
+          expect(
+            readCalls,
+            2,
+            reason: 'mounted build #2 must schedule the 2-minute retry timer',
+          );
+        } finally {
+          container.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'WalletScreen withdraw-only refresh triggers interactive NIP-46 '
+      'endpoint retraction',
+      (tester) async {
+        final localSigner = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final account = (await localSigner.getPublicKey())!;
+        final bunkerSigner = _MockBunkerSigner();
+        final bunkerIdentity = BunkerNostrIdentity(
+          pubkey: account,
+          remoteSigner: bunkerSigner,
+        );
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+        registerFallbackValue(WalletLocalState.empty(account));
+        when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => auth.currentIdentity).thenReturn(bunkerIdentity);
+        when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
+        when(() => bunkerSigner.signEvent(any())).thenAnswer(
+          (call) => localSigner.signEvent(
+            call.positionalArguments.single as Event,
+          ),
+        );
+        when(() => walletStore.hasLocalWallet(account))
+            .thenAnswer((_) async => true);
+        when(() => walletStore.read(account))
+            .thenAnswer((_) async => WalletLocalState.empty(account));
+        when(() => walletStore.write(any())).thenAnswer((_) async {});
+        when(() => client.signer).thenReturn(bunkerIdentity);
+        when(() => client.writableRelays)
+            .thenReturn(const ['wss://relay.example.com']);
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(account);
+        when(
+          () => client.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: account,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final published = <Event>[];
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((invocation) async {
+          final event = invocation.positionalArguments.first as Event;
+          published.add(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://relay.example.com'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWithValue(account),
+            isProtectedMinorProvider.overrideWithValue(false),
+            protectedMinorClearanceProvider.overrideWithValue(true),
+            isAccountEnforcedProvider.overrideWithValue(true),
+            isAccountEnforcementClearedProvider.overrideWithValue(false),
+            isAppInForegroundProvider.overrideWithValue(true),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: account,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        try {
+          container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: VineTheme.theme,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const WalletScreen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Passive background retraction stays silent for NIP-46 accounts.
+          verifyNever(() => bunkerSigner.signEvent(any()));
+          expect(published, isEmpty);
+
+          // Explicitly refreshing the withdraw-only WalletScreen triggers one
+          // user-approved interactive retraction signing attempt.
+          await tester.tap(find.bySemanticsLabel('Refresh wallet'));
+          await tester.pumpAndSettle();
+
+          expect(published, hasLength(1));
+          expect(published.single.kind, WalletKind.deletion);
+          verify(() => bunkerSigner.signEvent(any())).called(1);
+        } finally {
+          container.dispose();
+        }
       },
     );
   });
