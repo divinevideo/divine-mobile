@@ -1582,6 +1582,9 @@ class VideosRepository {
     final parsedApiCursor = !isRelayCursor && cursor != null
         ? _parseRecentApiCursor(cursor)
         : null;
+    if (parsedApiCursor?.isInvalidWrappedToken ?? false) {
+      return const HomeFeedResult(videos: [], hasMore: false);
+    }
     final priorApiCursorState = parsedApiCursor?.state;
     // Every first page starts a fresh generation. Continuations remain bound to
     // their originating window's generation; unknown or evicted cursor tokens
@@ -1706,8 +1709,14 @@ class VideosRepository {
             if (prior != null &&
                 prior.id != winnerId &&
                 _isNewerRevisionRecord(entry.value, prior)) {
-              displacedApiIds.add(prior.id);
-              (newlyDisplacedByWinnerId[winnerId] ??= <String>{}).add(prior.id);
+              final transitiveDisplaced = {
+                prior.id,
+                ...?priorDisplacedByWinnerId[prior.id],
+              };
+              displacedApiIds.addAll(transitiveDisplaced);
+              (newlyDisplacedByWinnerId[winnerId] ??= <String>{}).addAll(
+                transitiveDisplaced,
+              );
             }
           }
           if (canMutateSessionState) {
@@ -1723,9 +1732,13 @@ class VideosRepository {
                       id: cachedId,
                       visible: true,
                     ))) {
-                  displacedApiIds.add(cachedId);
-                  (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).add(
+                  final transitiveDisplaced = {
                     cachedId,
+                    ...?priorDisplacedByWinnerId[cachedId],
+                  };
+                  displacedApiIds.addAll(transitiveDisplaced);
+                  (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).addAll(
+                    transitiveDisplaced,
                   );
                 }
               }
@@ -1806,6 +1819,7 @@ class VideosRepository {
       priorDeliveredIds: initialWindow?.deliveredIds ?? const {},
       initialBoundaryCount: initialWindow?.boundaryCount ?? 0,
       clearGeneration: clearGeneration,
+      isContinuation: !isFirstPage,
     );
     final apiAvailableBeforeHydration =
         _funnelcakeApiClient != null && _funnelcakeApiClient.isAvailable;
@@ -1907,6 +1921,7 @@ class VideosRepository {
         effectivePageRevisions,
         displacedIds: newlyDisplacedIds,
         minBoundaryCount: isStalledRetry ? page.nextBoundaryCount : null,
+        fallbackRootWindowId: latestWindowBeforeReturn?.rootWindowId,
       );
     }
     if (!isFirstPage && canMutateFallbackSession) {
@@ -2540,13 +2555,29 @@ class VideosRepository {
     );
   }
 
-  ({String serverCursor, String? windowId, _RecentApiCursorState? state})
+  ({
+    String serverCursor,
+    String? windowId,
+    _RecentApiCursorState? state,
+    bool isInvalidWrappedToken,
+  })
   _parseRecentApiCursor(String cursor) {
-    final sep = cursor.startsWith(_recentApiCursorPrefix)
-        ? cursor.indexOf(':', _recentApiCursorPrefix.length)
-        : -1;
+    if (!cursor.startsWith(_recentApiCursorPrefix)) {
+      return (
+        serverCursor: cursor,
+        windowId: null,
+        state: null,
+        isInvalidWrappedToken: false,
+      );
+    }
+    final sep = cursor.indexOf(':', _recentApiCursorPrefix.length);
     if (sep <= _recentApiCursorPrefix.length) {
-      return (serverCursor: cursor, windowId: null, state: null);
+      return (
+        serverCursor: cursor,
+        windowId: null,
+        state: null,
+        isInvalidWrappedToken: true,
+      );
     }
     final windowId = cursor.substring(_recentApiCursorPrefix.length, sep);
     final serverCursor = cursor.substring(sep + 1);
@@ -2560,6 +2591,7 @@ class VideosRepository {
       serverCursor: serverCursor,
       windowId: state == null ? null : windowId,
       state: state,
+      isInvalidWrappedToken: state == null,
     );
   }
 
@@ -2605,24 +2637,26 @@ class VideosRepository {
     Map<String, _RelayRevisionRecord> revisions, {
     Set<String> displacedIds = const <String>{},
     int? minBoundaryCount,
+    String? fallbackRootWindowId,
   }) {
     final existing = _recentRelayFallbackWindows[windowId];
-    if (existing == null) return;
-    _recentRelayFallbackWindows[windowId] = _RecentRelayFallbackWindow(
-      excludedApiKeys: existing.excludedApiKeys,
-      seenRevisions: _mergeBackpropagatedRevisions(
-        existing.seenRevisions,
-        revisions,
-      ),
-      boundaryCount: minBoundaryCount == null
-          ? existing.boundaryCount
-          : max(existing.boundaryCount, minBoundaryCount),
-      generation: existing.generation,
-      rootWindowId: existing.rootWindowId,
-      displacedIds: {...existing.displacedIds, ...displacedIds},
-      deliveredIds: existing.deliveredIds,
-    );
-    final rootId = existing.rootWindowId;
+    if (existing != null) {
+      _recentRelayFallbackWindows[windowId] = _RecentRelayFallbackWindow(
+        excludedApiKeys: existing.excludedApiKeys,
+        seenRevisions: _mergeBackpropagatedRevisions(
+          existing.seenRevisions,
+          revisions,
+        ),
+        boundaryCount: minBoundaryCount == null
+            ? existing.boundaryCount
+            : max(existing.boundaryCount, minBoundaryCount),
+        generation: existing.generation,
+        rootWindowId: existing.rootWindowId,
+        displacedIds: {...existing.displacedIds, ...displacedIds},
+        deliveredIds: existing.deliveredIds,
+      );
+    }
+    final rootId = existing?.rootWindowId ?? fallbackRootWindowId;
     if (rootId != null) {
       final root = _recentRelayFallbackWindows[rootId];
       if (root != null) {
@@ -2890,6 +2924,7 @@ class VideosRepository {
         const <String, _RelayRevisionRecord>{},
     Set<String> priorDeliveredIds = const <String>{},
     int initialBoundaryCount = 0,
+    bool isContinuation = false,
   }) async {
     var cursor = until;
     var alreadySeenAtBoundary = initialBoundaryCount;
@@ -2976,7 +3011,8 @@ class VideosRepository {
             nextBefore = cappedFloor;
             continue;
           }
-          if ((!batchComplete && read.endedBy != QueryEnd.noRelay) ||
+          if ((!batchComplete &&
+                  (isContinuation || read.endedBy != QueryEnd.noRelay)) ||
               read.hasCapEvidence) {
             nextBefore = cursor;
             hasRetryAnchor = true;
@@ -3074,7 +3110,8 @@ class VideosRepository {
           // Network coverage was incomplete (e.g. deadline, dropped socket,
           // or disk-only read). Never advance past unconfirmed gaps; preserve
           // a retry anchor at the current boundary when more rows may exist.
-          if (read.endedBy != QueryEnd.noRelay ||
+          if (isContinuation ||
+              read.endedBy != QueryEnd.noRelay ||
               events.length >= requestLimit ||
               read.hasCapEvidence) {
             nextBefore = cursor;
