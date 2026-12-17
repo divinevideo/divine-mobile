@@ -4724,6 +4724,66 @@ void main() {
       );
 
       feedBlocTest(
+        'applies removedKeys and exact-ID replacements across skipped and '
+        'final newVideos pages',
+        setUp: () {
+          final updatedExisting = createTestVideos(2)[1].copyWith(
+            warnLabels: const ['nudity'],
+          );
+          final pageThreeVideos = [
+            updatedExisting,
+            ...createTestVideos(2, startTimestamp: 1000, idPrefix: 'fresh'),
+          ];
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:page-2',
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: const [],
+              hasMore: true,
+              paginationCursor: 'p:page-3',
+              removedKeys: {createTestVideos(2).first.id},
+            ),
+          );
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:page-3',
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: pageThreeVideos,
+              hasMore: false,
+              paginationCursor: 'p:page-4',
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.newVideos(),
+          videos: createTestVideos(2),
+          paginationCursor: 'p:page-2',
+        ),
+        act: (bloc) => bloc.add(const VideoFeedLoadMoreRequested()),
+        verify: (bloc) {
+          expect(bloc.state.isLoadingMore, isFalse);
+          expect(
+            bloc.state.videos.map((v) => v.id),
+            ['video-1', 'fresh-0', 'fresh-1'],
+          );
+          expect(bloc.state.videos.first.warnLabels, ['nudity']);
+          expect(bloc.state.hasMore, isFalse);
+        },
+      );
+
+      feedBlocTest(
         'uses recommendations pagination path for forYou mode',
         setUp: () {
           final moreVideos = createTestVideos(

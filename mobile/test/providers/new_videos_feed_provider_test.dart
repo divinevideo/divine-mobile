@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:feed_repository/feed_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -1291,6 +1292,124 @@ void main() {
             )).videos.any((v) => v.id == relayVideo.id),
             isFalse,
           );
+        },
+      );
+
+      test(
+        'commits skipped-page removals before fetching the next page so a '
+        'competing failed refresh cannot restore a refused row',
+        () async {
+          final firstVideos = _videos(2, idPrefix: 'head');
+          final pageThreeCompleter = Completer<HomeFeedResult>();
+          var firstPageCalls = 0;
+
+          when(
+            () => videosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((invocation) {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            if (cursor == 'c1') {
+              return Future.value(
+                HomeFeedResult(
+                  videos: const [],
+                  hasMore: true,
+                  paginationCursor: 'c2',
+                  removedKeys: {firstVideos.first.id},
+                ),
+              );
+            }
+            if (cursor == 'c2') return pageThreeCompleter.future;
+            firstPageCalls++;
+            if (firstPageCalls == 1) {
+              return Future.value(
+                HomeFeedResult(
+                  videos: firstVideos,
+                  hasMore: true,
+                  paginationCursor: 'c1',
+                ),
+              );
+            }
+            return Future<HomeFeedResult>.error(
+              const FunnelcakeApiException(message: 'offline', statusCode: 503),
+            );
+          });
+
+          final container = createContainer();
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(provider.future);
+
+          final loadMoreFuture = container.read(provider.notifier).loadMore();
+          await Future<void>.delayed(Duration.zero);
+
+          // Skipped page 2 has already removed `head-0` while page 3 is pending.
+          await container.read(provider.notifier).refresh();
+          pageThreeCompleter.complete(
+            const HomeFeedResult(videos: [], hasMore: false),
+          );
+          await loadMoreFuture;
+
+          final after = container.read(provider).requireValue;
+          expect(after.videos.map((v) => v.id), ['head-1']);
+        },
+      );
+
+      test(
+        'filters exact-ID WebM replacements on iOS during loadMore',
+        () async {
+          final previousPlatform = debugDefaultTargetPlatformOverride;
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          try {
+            final mp4Video = VideoEvent(
+              id: 'vid-1',
+              pubkey: 'a' * 64,
+              createdAt: 2000,
+              content: 'MP4 video',
+              timestamp: DateTime.fromMillisecondsSinceEpoch(2000 * 1000),
+              videoUrl: 'https://example.com/vid-1.mp4',
+              thumbnailUrl: 'https://example.com/vid-1.jpg',
+            );
+            final webmReplacement = mp4Video.copyWith(
+              videoUrl: 'https://example.com/vid-1.webm',
+            );
+            final secondVideo = _videos(1, idPrefix: 'next').single;
+
+            when(
+              () => videosRepository.getNewVideos(
+                limit: any(named: 'limit'),
+                until: any(named: 'until'),
+                cursor: any(named: 'cursor'),
+                skipCache: any(named: 'skipCache'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (cursor == null) {
+                return HomeFeedResult(
+                  videos: [mp4Video],
+                  hasMore: true,
+                  paginationCursor: 'c1',
+                );
+              }
+              return HomeFeedResult(
+                videos: [webmReplacement, secondVideo],
+                hasMore: false,
+              );
+            });
+
+            final container = createContainer();
+            final provider = newVideosFeedProvider(PublicationFeed.latest);
+            await container.read(provider.future);
+
+            await container.read(provider.notifier).loadMore();
+            final after = container.read(provider).requireValue;
+            expect(after.videos.any((v) => v.isWebM), isFalse);
+            expect(after.videos.map((v) => v.id), ['next-0']);
+          } finally {
+            debugDefaultTargetPlatformOverride = previousPlatform;
+          }
         },
       );
     });

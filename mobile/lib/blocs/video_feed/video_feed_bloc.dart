@@ -1371,6 +1371,33 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         return;
       }
 
+      List<VideoEvent> playablePage(HomeFeedResult page) =>
+          _withoutRemovedVideos(
+            page.videos,
+          ).where((video) => video.videoUrl != null).toList();
+
+      List<VideoEvent> applyPageUpdates(
+        List<VideoEvent> existing,
+        HomeFeedResult page,
+        List<VideoEvent> playableIncoming,
+      ) {
+        final incomingById = {
+          for (final video in playableIncoming) video.id.toLowerCase(): video,
+        };
+        final rejectedIncomingIds = {
+          for (final video in page.videos)
+            if (!incomingById.containsKey(video.id.toLowerCase()))
+              video.id.toLowerCase(),
+        };
+        return [
+          for (final video in existing)
+            if (!page.removedKeys.contains(video.id.toLowerCase()) &&
+                !page.removedKeys.contains(video.feedDedupKey) &&
+                !rejectedIncomingIds.contains(video.id.toLowerCase()))
+              incomingById[video.id.toLowerCase()] ?? video,
+        ];
+      }
+
       if (source.type == VideoFeedSourceType.newVideos) {
         var previousUntil =
             state.coordination.newVideosUntil ?? _oldestTimestamp(state.videos);
@@ -1383,16 +1410,21 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
               : nextUntil != null &&
                     (previousUntil == null || nextUntil < previousUntil);
           final hasMore = result.hasMore ?? result.videos.isNotEmpty;
-          final existingKeys = state.videos.map((v) => v.feedDedupKey).toSet();
+          final playableIncoming = playablePage(result);
+          final updatedExisting = applyPageUpdates(
+            state.videos,
+            result,
+            playableIncoming,
+          );
+          final existingKeys = updatedExisting
+              .map((v) => v.feedDedupKey)
+              .toSet();
           final displayable = filterNewFeedVideos([
-            ...state.videos,
-            ..._withoutRemovedVideos(result.videos).where(
-              (v) => v.videoUrl != null && existingKeys.add(v.feedDedupKey),
-            ),
+            ...updatedExisting,
+            ...playableIncoming.where((v) => existingKeys.add(v.feedDedupKey)),
           ]);
-          if (displayable.length > state.videos.length ||
-              !hasMore ||
-              !progressed) {
+          final addedDisplayable = displayable.length > updatedExisting.length;
+          if (addedDisplayable || !hasMore || !progressed) {
             emit(
               state.copyWith(
                 coordination: state.coordination.copyWith(
@@ -1405,15 +1437,18 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
             result = HomeFeedResult(
               videos: result.videos,
               paginationCursor: nextCursor,
-              hasMore: hasMore && displayable.length > state.videos.length,
+              hasMore: hasMore && addedDisplayable,
+              removedKeys: result.removedKeys,
             );
             break;
           }
           previousUntil = nextUntil;
           previousCursor = nextCursor;
-          // Save the skipped page's position so a failed fetch retries here.
+          // Save the skipped page's position and any removals/replacements so
+          // a failed fetch retries here without restoring refused rows.
           emit(
             state.copyWith(
+              videos: updatedExisting,
               paginationCursor: nextCursor,
               clearPaginationCursor: nextCursor == null,
               coordination: state.coordination.copyWith(
@@ -1433,11 +1468,6 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
           }
         }
       }
-
-      List<VideoEvent> playablePage(HomeFeedResult page) =>
-          _withoutRemovedVideos(
-            page.videos,
-          ).where((video) => video.videoUrl != null).toList();
 
       var validNewVideos = playablePage(result);
       if (source.type == VideoFeedSourceType.forYou) {
@@ -1468,12 +1498,18 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         }
       }
 
-      // Deduplicate by logical video identity. Addressable videos can be
-      // republished with fresh event IDs, and bare d-tags can collide across
-      // authors, so the key is the full addressable coordinate when present.
+      // Apply page removals and exact-ID updates before deduplicating by
+      // logical video identity. Addressable videos can be republished with
+      // fresh event IDs, and bare d-tags can collide across authors, so the
+      // key is the full addressable coordinate when present.
+      final updatedExisting = applyPageUpdates(
+        state.videos,
+        result,
+        validNewVideos,
+      );
       final seenVideoKeys = <String>{};
       var updatedVideos = <VideoEvent>[];
-      for (final video in [...state.videos, ...validNewVideos]) {
+      for (final video in [...updatedExisting, ...validNewVideos]) {
         if (seenVideoKeys.add(video.feedDedupKey)) {
           updatedVideos.add(video);
         }
@@ -1488,7 +1524,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       if (source.type == VideoFeedSourceType.newVideos) {
         updatedVideos = filterNewFeedVideos(updatedVideos);
       }
-      final addedUniqueVideos = updatedVideos.length > state.videos.length;
+      final addedUniqueVideos = updatedVideos.length > updatedExisting.length;
 
       // Merge attribution metadata from pagination with existing state.
       final mergedSources = Map.of(state.videoListSources);

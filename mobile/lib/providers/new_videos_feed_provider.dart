@@ -238,29 +238,43 @@ class NewVideosFeed extends _$NewVideosFeed {
                   _nextCursor != null &&
                   (requestedUntil == null || _nextCursor! < requestedUntil);
         final hasMore = page.hasMore ?? false;
+        final filteredPage = _filterVideos(page.videos);
         final incomingById = {
-          for (final video in page.videos) video.id.toLowerCase(): video,
+          for (final video in filteredPage) video.id.toLowerCase(): video,
+        };
+        final rejectedIncomingIds = {
+          for (final video in page.videos)
+            if (!incomingById.containsKey(video.id.toLowerCase()))
+              video.id.toLowerCase(),
         };
         final updatedExisting = <VideoEvent>[
           for (final video in activeVideos)
             if (!page.removedKeys.contains(video.id.toLowerCase()) &&
-                !page.removedKeys.contains(video.feedDedupKey))
+                !page.removedKeys.contains(video.feedDedupKey) &&
+                !rejectedIncomingIds.contains(video.id.toLowerCase()))
               incomingById[video.id.toLowerCase()] ?? video,
         ];
         final dedupedNew = dedupeByFeedKey(
-          page.videos,
+          filteredPage,
           alreadySeen: updatedExisting.map((v) => v.feedDedupKey),
         );
         final allVideos = _limitPerCreator([
           ...updatedExisting,
-          ..._filterVideos(dedupedNew),
+          ...dedupedNew,
         ]);
         final filteredNew = allVideos.skip(updatedExisting.length).toList();
         activeVideos = allVideos;
 
         // A page with nothing new to show (capped, filtered or already
-        // shown) must not strand the viewer at the end of the window.
-        if (filteredNew.isEmpty && hasMore && progressed) continue;
+        // shown) must not strand the viewer at the end of the window. Commit
+        // any removals or metadata updates before fetching the next page so
+        // a competing failed refresh cannot restore a refused row.
+        if (filteredNew.isEmpty && hasMore && progressed) {
+          state = AsyncData(
+            currentState.copyWith(videos: allVideos, isLoadingMore: true),
+          );
+          continue;
+        }
 
         state = AsyncData(
           currentState.copyWith(
