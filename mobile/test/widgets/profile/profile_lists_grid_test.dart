@@ -532,6 +532,34 @@ void main() {
         expect(shownKind(tester), ListsGalleryKind.videos);
       });
 
+      testWidgets('shows people lists when one is being created', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+        await showVideos(tester);
+        expect(shownKind(tester), ListsGalleryKind.videos);
+
+        await tester.tap(createButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.listTypePeopleList));
+        await tester.pumpAndSettle();
+
+        expect(pushedRoute, CreatePeopleListPage.path);
+        // The create page covers the tab, which stays built beneath it.
+        expect(
+          tester
+              .widget<CollapsingToggle<ListsGalleryKind>>(
+                find.byType(
+                  CollapsingToggle<ListsGalleryKind>,
+                  skipOffstage: false,
+                ),
+              )
+              .selected,
+          ListsGalleryKind.people,
+        );
+      });
+
       testWidgets('people list opens the create page', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();

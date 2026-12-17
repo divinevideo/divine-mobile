@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -54,6 +55,7 @@ void main() {
       bool videoAvailable = true,
       bool peopleAvailable = true,
       ValueListenable<bool>? shown,
+      ValueChanged<ListsGalleryKind>? onCreate,
     }) {
       final service = _MockCuratedListService();
       when(() => service.recoveryNeedsRepair).thenReturn(!videoAvailable);
@@ -91,6 +93,7 @@ void main() {
               valueListenable: shown ?? ValueNotifier(true),
               builder: (context, isShown, _) => isShown
                   ? CreateListAction(
+                      onCreate: onCreate,
                       builder: (context, onCreate) => TextButton(
                         onPressed: onCreate,
                         child: const Text('create'),
@@ -143,6 +146,46 @@ void main() {
           ),
         ).captured;
         expect(pushed, [RoutePaths.createPeopleList]);
+      });
+
+      for (final (choice, kind) in [
+        (l10n.listTypeVideoList, ListsGalleryKind.videos),
+        (l10n.listTypePeopleList, ListsGalleryKind.people),
+      ]) {
+        testWidgets('reports a ${kind.name} list before its form opens', (
+          tester,
+        ) async {
+          final created = <(ListsGalleryKind, bool)>[];
+          await tester.pumpWidget(
+            buildSubject(
+              onCreate: (kind) => created.add((
+                kind,
+                find.byType(ListInfoForm).evaluate().isEmpty,
+              )),
+            ),
+          );
+          await tapCreate(tester);
+
+          await tester.tap(find.text(choice));
+          await tester.pumpAndSettle();
+
+          expect(created, [(kind, true)]);
+        });
+      }
+
+      testWidgets('reports nothing when the question is dismissed', (
+        tester,
+      ) async {
+        final created = <ListsGalleryKind>[];
+        await tester.pumpWidget(buildSubject(onCreate: created.add));
+        await tapCreate(tester);
+        expect(find.text(l10n.listTypeSheetTitle), findsOneWidget);
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.listTypeSheetTitle), findsNothing);
+        expect(created, isEmpty);
       });
 
       testWidgets('still opens the people form when the button is gone', (
