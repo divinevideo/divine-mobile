@@ -1244,6 +1244,19 @@ void main() {
                   ),
                 ]);
               }
+              if (relayCall == 2) {
+                return QueryResult(
+                  events: [
+                    _createVideoEvent(
+                      id: 'relay-late',
+                      pubkey: 'relay-pubkey',
+                      videoUrl: 'https://example.com/relay-late.mp4',
+                      createdAt: 2400,
+                    ),
+                  ],
+                  endedBy: QueryEnd.deadline,
+                );
+              }
               return _completedRelayRead([]);
             });
 
@@ -1274,16 +1287,34 @@ void main() {
             );
             expect(
               atSixMinutes.videos.map((v) => v.id),
-              equals(['relay-new']),
+              equals(['relay-new', 'relay-late']),
             );
 
-            // The discovery expires 10 minutes after the relay last saw it.
-            clock = clock.add(const Duration(minutes: 5));
+            clock = clock.add(const Duration(minutes: 2));
+            final atEightMinutes = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(atEightMinutes.videos.map((v) => v.id), [
+              'relay-new',
+              'relay-late',
+            ]);
+
+            // The later observation still has time on both read paths.
+            clock = clock.add(const Duration(minutes: 3));
+            final navigationReplay = await repositoryWithApi.getNewVideos(
+              limit: 5,
+            );
+            expect(navigationReplay.videos.map((v) => v.id), ['relay-late']);
             final atElevenMinutes = await repositoryWithApi.getNewVideos(
               skipCache: true,
               limit: 5,
             );
-            expect(atElevenMinutes.videos, isEmpty);
+            expect(atElevenMinutes.videos.map((v) => v.id), ['relay-late']);
+
+            clock = clock.add(const Duration(minutes: 6));
+            final expired = await repositoryWithApi.getNewVideos(limit: 5);
+            expect(expired.videos, isEmpty);
           },
         );
 

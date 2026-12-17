@@ -375,7 +375,8 @@ class VideosRepository {
   final Duration _recentRelayRefreshTimeout;
   final DateTime Function() _now;
   // Last relay observation for videos in Latest that the API has yet to return.
-  final _recentConfirmedAtByKey = <String, DateTime>{};
+  final _recentRelayObservations =
+      <String, ({DateTime observedAt, bool retained})>{};
   // Monotonic generation incremented on every first-page Latest fetch and on
   // cache clear so an in-flight stale refresh cannot retain pre-clear items or
   // overwrite a newer refresh/logout.
@@ -479,13 +480,13 @@ class VideosRepository {
       _inMemoryFeedCache?.remove(key);
       _cachedHashtagKeys.remove(key);
       if (key == 'latest') {
-        _recentConfirmedAtByKey.clear();
+        _recentRelayObservations.clear();
         _latestCacheGeneration++;
       }
     } else {
       _cachedHashtagKeys.clear();
       _inMemoryFeedCache?.clear();
-      _recentConfirmedAtByKey.clear();
+      _recentRelayObservations.clear();
       _latestCacheGeneration++;
     }
   }
@@ -1493,7 +1494,18 @@ class VideosRepository {
     // one is fetched again rather than replayed.
     if (!skipCache && !revalidate && until == null && cursor == null) {
       final cached = _inMemoryFeedCache?.get('latest');
-      if (cached != null && cached.videos.isNotEmpty) return cached;
+      if (cached != null && cached.videos.isNotEmpty) {
+        final now = _now();
+        final visible = cached.videos.where((video) {
+          final observation = _recentRelayObservations[video.feedDedupKey];
+          return observation == null ||
+              !observation.retained ||
+              now.difference(observation.observedAt) <=
+                  _maxUnconfirmedRecentRetention;
+        }).toList();
+        if (visible.length == cached.videos.length) return cached;
+        if (visible.isNotEmpty) return cached.withVideos(visible);
+      }
     }
 
     final isFirstPage = until == null && cursor == null;
@@ -1641,9 +1653,9 @@ class VideosRepository {
       paginationCursor: paginationCursor,
     );
     if (cacheResult) {
-      _inMemoryFeedCache?.set('latest', result);
       final now = _now();
-      final nextConfirmed = <String, DateTime>{};
+      final nextObservations =
+          <String, ({DateTime observedAt, bool retained})>{};
       for (final video in videos) {
         final key = video.feedDedupKey;
         if (seenApiKeys.contains(key) ||
@@ -1651,17 +1663,21 @@ class VideosRepository {
           continue;
         }
         if (confirmedVideoKeys.contains(key)) {
-          nextConfirmed[key] = now;
+          nextObservations[key] = (observedAt: now, retained: false);
         } else {
-          final existing = _recentConfirmedAtByKey[key];
+          final existing = _recentRelayObservations[key];
           if (existing != null) {
-            nextConfirmed[key] = existing;
+            nextObservations[key] = (
+              observedAt: existing.observedAt,
+              retained: true,
+            );
           }
         }
       }
-      _recentConfirmedAtByKey
+      _recentRelayObservations
         ..clear()
-        ..addAll(nextConfirmed);
+        ..addAll(nextObservations);
+      _inMemoryFeedCache?.set('latest', result);
     }
     return result;
   }
@@ -1852,9 +1868,10 @@ class VideosRepository {
           excludedVideoKeys.contains(video.feedDedupKey)) {
         continue;
       }
-      final confirmedAt = _recentConfirmedAtByKey[video.feedDedupKey];
-      if (confirmedAt == null ||
-          now.difference(confirmedAt) > _maxUnconfirmedRecentRetention) {
+      final observation = _recentRelayObservations[video.feedDedupKey];
+      if (observation == null ||
+          now.difference(observation.observedAt) >
+              _maxUnconfirmedRecentRetention) {
         continue;
       }
       if (video.hasVideo && !video.isExpired) retained.add(video);
@@ -1896,7 +1913,7 @@ class VideosRepository {
               read.isComplete &&
               read.answeredNetworkRelayCount > 0 &&
               read.unsentNetworkRelayCount == 0;
-          // A current revision can rule out the cached one even if it is hidden.
+          // Even a hidden revision can rule out an older cached copy.
           for (final event in events) {
             seenRelayKeys.add(event.id.toLowerCase());
             final dTag = event.dTagValue;
