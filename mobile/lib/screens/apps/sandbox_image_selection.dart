@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as path;
@@ -94,7 +95,7 @@ class SandboxImageSelection {
         'Sandbox WebView file selection failed',
         name: 'SandboxImageSelection',
         category: LogCategory.ui,
-        error: error,
+        error: _pickerErrorDetails(error),
         stackTrace: stackTrace,
       );
       return const <String>[];
@@ -119,6 +120,14 @@ class SandboxImageSelection {
     return null;
   }
 
+  // Picker and file errors may contain the original path or filename.
+  static String _pickerErrorDetails(Object error) => switch (error) {
+    FileSystemException(:final osError?) =>
+      '${error.runtimeType} (OS error ${osError.errorCode})',
+    PlatformException(:final code) => 'PlatformException ($code)',
+    _ => error.runtimeType.toString(),
+  };
+
   Future<void> _deletePickerCopies(List<XFile> picked) async {
     try {
       final cache = await _pickerCacheDirectory();
@@ -140,7 +149,7 @@ class SandboxImageSelection {
         'Could not remove mobile picker copies',
         name: 'SandboxImageSelection',
         category: LogCategory.storage,
-        error: error,
+        error: _pickerErrorDetails(error),
         stackTrace: stackTrace,
       );
     }

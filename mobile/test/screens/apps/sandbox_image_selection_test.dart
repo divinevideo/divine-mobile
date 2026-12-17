@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/screens/apps/sandbox_image_selection.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockImagePicker extends Mock implements ImagePicker {}
 
@@ -168,6 +169,32 @@ void main() {
       );
 
       expect(result, isEmpty);
+    });
+
+    test('omits the picked filename from copy failure logs', () async {
+      const filename = 'private-photo.jpg';
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile('${pickedDirectory.path}/$filename'));
+
+      final result = await selectFiles(
+        const SandboxOpenPanelRequest(
+          allowsMultipleSelection: false,
+          allowsDirectories: false,
+        ),
+      );
+
+      expect(result, isEmpty);
+      final warning = LogCaptureService().getRecentLogs().lastWhere(
+        (entry) =>
+            entry.name == 'SandboxImageSelection' &&
+            entry.message == 'Sandbox WebView file selection failed',
+      );
+      expect(warning.error, isNot(contains(filename)));
+      expect(warning.error, contains('OS error'));
     });
 
     test('strips a copy and leaves the picked original untouched', () async {
