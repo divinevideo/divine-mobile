@@ -101,11 +101,14 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
     emit(state.copyWith(status: ManageSeriesEpisodesStatus.saving));
     var saved = false;
     try {
+      final removed = state.saved.toSet().difference(state.episodes.toSet());
       saved = await _service.arrangeSeries(
         seriesId,
         before: state.saved,
         after: state.episodes,
-        removedAliases: await _removedAliases(videos),
+        resolveRemovedAliases: removed.isEmpty
+            ? null
+            : (series) => _removedAliases(series, removed, videos),
       );
     } on Object catch (error, stackTrace) {
       // Expected: a signer or relay that fails. The arrangement stays.
@@ -120,10 +123,11 @@ class ManageSeriesEpisodesCubit extends Cubit<ManageSeriesEpisodesState>
     );
   }
 
-  Future<Set<String>> _removedAliases(Iterable<VideoEvent> videos) async {
-    final series = _service.getListById(seriesId);
-    final removed = state.saved.toSet().difference(state.episodes.toSet());
-    if (series == null || removed.isEmpty) return const {};
+  Future<Set<String>> _removedAliases(
+    CuratedList series,
+    Set<String> removed,
+    Iterable<VideoEvent> videos,
+  ) async {
     final addressByEventId = {
       ...await _lookUpOlderVersions(series),
       for (final video in videos) video.id: ?video.addressableId,

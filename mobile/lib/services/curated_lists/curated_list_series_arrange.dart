@@ -3,6 +3,11 @@
 
 part of '../curated_list_service.dart';
 
+/// Looks up other references to removed episodes in the latest revision.
+typedef ResolveRemovedAliases = Future<Set<String>> Function(
+  CuratedList series,
+);
+
 /// Replays the editor's changes on the latest episodes, both on return from
 /// the picker and when saving. Keep the latest order unless the creator
 /// moved episodes that are still in the series.
@@ -57,7 +62,7 @@ extension _CuratedListSeriesArrange on CuratedListService {
     String seriesId, {
     required List<String> before,
     required List<String> after,
-    required Set<String> removedAliases,
+    required ResolveRemovedAliases? resolveRemovedAliases,
   }) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     final series = getListById(seriesId);
@@ -72,6 +77,16 @@ extension _CuratedListSeriesArrange on CuratedListService {
             !current.isSeries ||
             current.pubkey != owner) {
           return false;
+        }
+        // A relay can add an older event ID after the editor opened.
+        // Resolve against the revision we are actually going to change.
+        var removedAliases = const <String>{};
+        if (resolveRemovedAliases != null) {
+          removedAliases = await resolveRemovedAliases(current);
+          if (!_isCurrent(owner) ||
+              getListById(series.authorScopedId) != current) {
+            return false;
+          }
         }
         final items = arrangedSeriesItems(
           current,

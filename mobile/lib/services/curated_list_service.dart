@@ -500,8 +500,8 @@ class CuratedListService extends ChangeNotifier {
 
   /// Saves the owner's new order of the series [seriesId] in one revision:
   /// its episodes go from [before] to [after], which can leave some out
-  /// (#11408). [removedAliases] are other names the list may hold a removed
-  /// episode by. The series is read from the relays before it is changed.
+  /// (#11408). After reading the series from the relays, [resolveRemovedAliases]
+  /// finds other names that revision holds a removed episode by.
   ///
   /// Returns true once this device saved it, even while no relay has it yet:
   /// the next sync sends it.
@@ -509,12 +509,12 @@ class CuratedListService extends ChangeNotifier {
     String seriesId, {
     required List<String> before,
     required List<String> after,
-    Set<String> removedAliases = const {},
+    ResolveRemovedAliases? resolveRemovedAliases,
   }) => _arrangeSeries(
     seriesId,
     before: before,
     after: after,
-    removedAliases: removedAliases,
+    resolveRemovedAliases: resolveRemovedAliases,
   );
 
   /// Unreadable accepted evidence must be repaired before changing lists.

@@ -105,7 +105,7 @@ void main() {
       any(),
       before: any(named: 'before'),
       after: any(named: 'after'),
-      removedAliases: any(named: 'removedAliases'),
+      resolveRemovedAliases: any(named: 'resolveRemovedAliases'),
     ),
   ).thenAnswer((_) => answer());
 
@@ -311,7 +311,7 @@ void main() {
             _seriesId,
             before: ['one', 'two', 'three'].map(_episode).toList(),
             after: ['three', 'one', 'two'].map(_episode).toList(),
-            removedAliases: any(named: 'removedAliases'),
+            resolveRemovedAliases: any(named: 'resolveRemovedAliases'),
           ),
         ).called(1);
         expect(results, [true]);
@@ -350,7 +350,7 @@ void main() {
             _seriesId,
             before: ['one', 'two', 'three'].map(_episode).toList(),
             after: ['three', 'one', 'two'].map(_episode).toList(),
-            removedAliases: any(named: 'removedAliases'),
+            resolveRemovedAliases: any(named: 'resolveRemovedAliases'),
           ),
         ).called(1);
         expect(results, [true]);

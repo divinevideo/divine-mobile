@@ -30,7 +30,7 @@ void main() {
         any(),
         before: any(named: 'before'),
         after: any(named: 'after'),
-        removedAliases: any(named: 'removedAliases'),
+        resolveRemovedAliases: any(named: 'resolveRemovedAliases'),
       ),
     ).thenAnswer((_) => answer());
 
@@ -180,15 +180,19 @@ void main() {
             ),
           ]);
           expect(cubit.state.status, ManageSeriesEpisodesStatus.success);
-          return verify(
-                () => service.arrangeSeries(
-                  any(),
-                  before: any(named: 'before'),
-                  after: any(named: 'after'),
-                  removedAliases: captureAny(named: 'removedAliases'),
-                ),
-              ).captured.single
-              as Set<String>;
+          final lookup =
+              verify(
+                    () => service.arrangeSeries(
+                      any(),
+                      before: any(named: 'before'),
+                      after: any(named: 'after'),
+                      resolveRemovedAliases: captureAny(
+                        named: 'resolveRemovedAliases',
+                      ),
+                    ),
+                  ).captured.single
+                  as ResolveRemovedAliases;
+          return lookup(service.getListById(_seriesId)!);
         }
 
         test(
@@ -228,6 +232,13 @@ void main() {
 
           expect(cubit.state.status, ManageSeriesEpisodesStatus.success);
           expect(lookups, 0);
+          verify(
+            () => service.arrangeSeries(
+              _seriesId,
+              before: _episodes(['one', 'two', 'three']),
+              after: _episodes(['two', 'one', 'three']),
+            ),
+          ).called(1);
         });
       });
 
@@ -255,16 +266,19 @@ void main() {
         ]);
 
         expect(cubit.state.status, ManageSeriesEpisodesStatus.success);
-        final aliases =
+        final lookup =
             verify(
                   () => service.arrangeSeries(
                     _seriesId,
                     before: _episodes(['one', 'two', 'three']),
                     after: _episodes(['three', 'one']),
-                    removedAliases: captureAny(named: 'removedAliases'),
+                    resolveRemovedAliases: captureAny(
+                      named: 'resolveRemovedAliases',
+                    ),
                   ),
                 ).captured.single
-                as Set<String>;
+                as ResolveRemovedAliases;
+        final aliases = await lookup(service.getListById(_seriesId)!);
         expect(aliases, contains(eventId));
       });
 
@@ -279,7 +293,7 @@ void main() {
             any(),
             before: any(named: 'before'),
             after: any(named: 'after'),
-            removedAliases: any(named: 'removedAliases'),
+            resolveRemovedAliases: any(named: 'resolveRemovedAliases'),
           ),
         );
       });

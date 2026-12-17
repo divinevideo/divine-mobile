@@ -15,6 +15,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:openvine/blocs/manage_series_episodes/manage_series_episodes_cubit.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -828,6 +829,80 @@ void main() {
           equals([_episode2, _episode1, episode3]),
         );
       });
+
+      test(
+        'removes older versions first seen in the fresh relay revision',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+          final older = 'a' * 64;
+          final unrelated = 'c' * 64;
+          final reads = <List<String>>[];
+          final editor = ManageSeriesEpisodesCubit(
+            service: service,
+            seriesId: series.authorScopedId,
+            resolveVideoAddresses: (ids) async {
+              reads.add(ids);
+              return {older: _episode1, unrelated: _episode2};
+            },
+          )..remove(_episode1);
+          addTearDown(editor.close);
+          relayEvents.add(
+            await publishedElsewhere(series, [
+              _episode1,
+              older,
+              _episode2,
+              unrelated,
+            ]),
+          );
+
+          sent.clear();
+          await editor.save(const []);
+
+          expect(editor.state.status, ManageSeriesEpisodesStatus.success);
+          expect(reads, [
+            [older, unrelated],
+          ]);
+          expect(addressTags(sent.single), [_episode2]);
+          expect(
+            sent.single.tags
+                .where((tag) => tag.first == 'e')
+                .map((tag) => tag[1]),
+            [unrelated],
+          );
+          expect(service.getListById(series.authorScopedId)?.videoEventIds, [
+            _episode2,
+            unrelated,
+          ]);
+        },
+      );
+
+      test(
+        'does not write after an account change during alias lookup',
+        () async {
+          final (service, series) = await seriesOf([_episode1, _episode2]);
+          final started = Completer<void>();
+          final aliases = Completer<Set<String>>();
+          final save = service.arrangeSeries(
+            series.authorScopedId,
+            before: [_episode1, _episode2],
+            after: [_episode2],
+            resolveRemovedAliases: (_) {
+              started.complete();
+              return aliases.future;
+            },
+          );
+
+          await started.future;
+          when(() => auth.currentPublicKeyHex).thenReturn(_otherOwner);
+          aliases.complete({});
+
+          expect(await save, isFalse);
+          expect(sent, isEmpty);
+          expect(forgotten, isEmpty);
+        },
+      );
 
       test('keeps the order to send later when no relay takes it', () async {
         final (service, series) = await seriesOf([_episode1, _episode2]);
