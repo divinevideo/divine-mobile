@@ -174,6 +174,30 @@ void main() {
         // An emit after close throws, and load would report it as an error.
         expect(observer.errors, isEmpty);
       });
+
+      test('still reports a read that fails after close', () async {
+        final observer = _ErrorRecordingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final read = Completer<CuratedList?>();
+        answerSeries(() => read.future);
+        final cubit = buildCubit();
+
+        final loading = cubit.load();
+        await cubit.close();
+        read.completeError(StateError('broken'));
+
+        await expectLater(loading, completes);
+        expect(cubit.state, equals(const VideoSeriesLoading()));
+        expect(observer.errors, [
+          isA<Reportable<Object>>().having(
+            (error) => error.unwrap(),
+            'unwrap',
+            isA<StateError>(),
+          ),
+        ]);
+      });
     });
   });
 }

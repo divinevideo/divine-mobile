@@ -50,11 +50,9 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   /// Whether [_ownedSeries] comes from an episode edit this chip saw queued,
   /// so it is shown even while no relay can be read.
   bool _ownedCarriesEpisodeEdit = false;
-  int _loadGeneration = 0;
 
   /// Reads the series and emits where the video sits in it.
   Future<void> load({CuratedList? Function()? currentOwnedSeries}) async {
-    final generation = ++_loadGeneration;
     try {
       final owned = currentOwnedSeries?.call();
       if (owned != null && _pendingEpisodeEdit(owned) != null) {
@@ -64,11 +62,10 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         seriesCoordinate: _seriesCoordinate,
         episodeCoordinate: _episodeCoordinate,
       );
-      if (generation != _loadGeneration || isClosed) return;
+      if (isClosed) return;
       _relaySeries = series;
       applyLocalRevision(currentOwnedSeries?.call() ?? _ownedSeries);
     } on Object catch (error, stackTrace) {
-      if (generation != _loadGeneration || isClosed) return;
       Log.error(
         'Reading the series of a video failed',
         name: 'VideoSeriesCubit',
@@ -79,6 +76,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       // The repository answers null for every failure it expects, so a
       // throw is a defect.
       addError(Reportable(error, context: 'load'), stackTrace);
+      if (isClosed) return;
       _relaySeries = null;
       _emitCurrentEpisode();
     }
