@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -15,6 +16,7 @@ import 'package:openvine/repositories/account_deletion_recovery_repository.dart'
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/account_deletion_recovery_screen.dart';
+import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
@@ -35,6 +37,11 @@ class _NotReadyNostrSession extends NostrSession {
   NostrSessionReadiness build() =>
       const NostrSessionReadiness.identityKnown(pubkey: 'user-pubkey');
 }
+
+class _MockGoRouterState extends Mock implements GoRouterState {}
+
+/// Exposes the container's [Ref] so a test can call [appRouterRedirect].
+final _refProbeProvider = Provider<Ref>((ref) => ref);
 
 class _MockDeletionRepository extends Mock
     implements AccountDeletionRecoveryRepository {}
@@ -507,35 +514,119 @@ void main() {
       );
     });
 
-    testWidgets('retired Greenlight paths redirect restricted accounts', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => restrictedStatus(),
-          ),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container);
-
-      final router = container.read(goRouterProvider);
-      for (final path in [
+    group('retired Greenlight paths', () {
+      const retiredPaths = [
         '/account-review/parent-consent',
         '/account-review/parent-consent/record',
         '/account-review/parent-contact',
-      ]) {
-        router.go(path);
-        await tester.pumpAndSettle();
-        expect(
-          router.routeInformationProvider.value.uri.path,
-          MinorAccountReviewScreen.path,
-          reason: path,
-        );
+      ];
+
+      final restrictedCases = <String, MinorAccountReviewStatus Function()>{
+        'a 13-15 account awaiting a response': restrictedStatus,
+        'an under-13 account': () => restrictedStatus(
+          state: MinorReviewCaseState.restrictedPendingSupportEmail,
+          ageBand: SuspectedAgeBand.under13,
+          resolution: MinorReviewResolutionType.supportEmailOnly,
+        ),
+        'a case needing follow-up': () =>
+            restrictedStatus(state: MinorReviewCaseState.needsFollowUp),
+        'a closed case': () =>
+            restrictedStatus(state: MinorReviewCaseState.deniedClosed),
+      };
+
+      for (final MapEntry(key: description, value: status)
+          in restrictedCases.entries) {
+        for (final path in retiredPaths) {
+          testWidgets('sends $description on $path to account review', (
+            tester,
+          ) async {
+            final container = ProviderContainer(
+              overrides: [
+                ...routerOverrides(),
+                nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
+                currentMinorAccountReviewStatusProvider.overrideWith(
+                  (ref) async => status(),
+                ),
+              ],
+            );
+            registerContainerTearDown(tester, container);
+            await container.read(
+              currentMinorAccountReviewStatusProvider.future,
+            );
+            await pumpRouter(tester, container);
+
+            final router = container.read(goRouterProvider);
+            router.go(path);
+            await tester.pumpAndSettle();
+
+            expect(
+              router.routeInformationProvider.value.uri.path,
+              MinorAccountReviewScreen.path,
+            );
+          });
+        }
+      }
+
+      for (final path in retiredPaths) {
+        // Asserted on the redirect itself: landing on the feed would pump the
+        // whole app shell, whose blocs this harness does not provide.
+        test('sends a signed-in active account on $path to the feed', () async {
+          final container = ProviderContainer(
+            overrides: [
+              ...routerOverrides(),
+              currentMinorAccountReviewStatusProvider.overrideWith(
+                (ref) async => MinorAccountReviewStatus.active(),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+          await container.read(currentMinorAccountReviewStatusProvider.future);
+          await container.read(currentAccountDeletionAttemptProvider.future);
+          final state = _MockGoRouterState();
+          when(() => state.uri).thenReturn(Uri.parse(path));
+          when(() => state.matchedLocation).thenReturn(path);
+
+          expect(
+            appRouterRedirect(container.read(_refProbeProvider), state),
+            VideoFeedPage.pathForIndex(0),
+          );
+        });
+
+        testWidgets('sends a signed-out user on $path to welcome', (
+          tester,
+        ) async {
+          when(() => mockAuthService.isAuthenticated).thenReturn(false);
+          when(
+            () => mockAuthService.authState,
+          ).thenReturn(AuthState.unauthenticated);
+          when(() => mockAuthService.currentPublicKeyHex).thenReturn(null);
+          when(
+            () => mockAuthService.getKnownAccounts(),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockAuthService.getSessionRecoveryAnchorNpub(),
+          ).thenAnswer((_) async => null);
+          final container = ProviderContainer(
+            overrides: [
+              ...routerOverrides(),
+              currentMinorAccountReviewStatusProvider.overrideWith(
+                (ref) async => MinorAccountReviewStatus.active(),
+              ),
+            ],
+          );
+          registerContainerTearDown(tester, container);
+          await container.read(currentMinorAccountReviewStatusProvider.future);
+          await pumpRouter(tester, container);
+
+          final router = container.read(goRouterProvider);
+          router.go(path);
+          await tester.pumpAndSettle();
+
+          expect(
+            router.routeInformationProvider.value.uri.path,
+            WelcomeScreen.path,
+          );
+        });
       }
     });
 

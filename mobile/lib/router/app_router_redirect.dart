@@ -251,6 +251,18 @@ bool _isAuthEntryLocation(String location) {
       location == MinorAccountReviewUnder13Screen.path;
 }
 
+// TODO(#12209): Remove once builds that linked to these locations have aged out.
+/// Locations of the parent-consent and parent-contact screens #12205 removed.
+///
+/// Kept out of [RoutePaths] because nothing resolves them any more. A
+/// restricted account is still sent to review by its catch-all; this only
+/// keeps everyone else off the unknown-path screen.
+const _retiredGreenlightLocations = {
+  '${RoutePaths.minorAccountReview}/parent-consent',
+  '${RoutePaths.minorAccountReview}/parent-consent/record',
+  '${RoutePaths.minorAccountReview}/parent-contact',
+};
+
 bool _isPublicRecorderLocation(String location) =>
     location == VideoRecorderScreen.path ||
     location.startsWith('${VideoRecorderScreen.path}?');
@@ -565,6 +577,9 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
   final isPublicUnder13Route = location == MinorAccountReviewUnder13Screen.path;
   final isUnder13SupportRoute =
       location == MinorAccountReviewUnder13SupportScreen.path;
+  final isRetiredGreenlightRoute = _retiredGreenlightLocations.contains(
+    location,
+  );
   final isSupportRoute =
       location == SupportCenterScreen.path ||
       location == BugReportScreen.path ||
@@ -639,7 +654,7 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
 
   if (authState == AuthState.authenticated &&
       reviewStatus?.isRestricted != true &&
-      (isReviewRoute || isUnder13SupportRoute) &&
+      (isReviewRoute || isUnder13SupportRoute || isRetiredGreenlightRoute) &&
       !(isReviewRoute && reviewStatus?.currentCase != null)) {
     return VideoFeedPage.pathForIndex(0);
   }
