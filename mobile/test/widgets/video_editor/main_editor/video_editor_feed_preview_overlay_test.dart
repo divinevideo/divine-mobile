@@ -54,6 +54,8 @@ void main() {
     Widget buildOverlay({
       NostrSessionReadiness? nostrSession,
       bool isFeedPreviewVisible = true,
+      double targetAspectRatio = 9 / 16,
+      double? canvasAspectRatio,
     }) => testProviderScope(
       nostrSession: nostrSession,
       mockProfileRepository: createMockProfileRepository(),
@@ -64,12 +66,12 @@ void main() {
         home: Scaffold(
           body: BlocProvider<TimelineOverlayBloc>.value(
             value: timelineOverlayBloc,
-            // The editor canvas: a 9:16 video.
+            // The source canvas can be taller than the final crop.
             child: Center(
               child: AspectRatio(
-                aspectRatio: 9 / 16,
+                aspectRatio: canvasAspectRatio ?? targetAspectRatio,
                 child: VideoEditorFeedPreviewOverlay(
-                  targetAspectRatio: 9 / 16,
+                  targetAspectRatio: targetAspectRatio,
                   isFeedPreviewVisible: isFeedPreviewVisible,
                 ),
               ),
@@ -84,6 +86,8 @@ void main() {
       Size screenSize = _screenSize,
       NostrSessionReadiness? nostrSession,
       bool isFeedPreviewVisible = true,
+      double targetAspectRatio = 9 / 16,
+      double? canvasAspectRatio,
     }) async {
       tester.view
         ..devicePixelRatio = _devicePixelRatio
@@ -95,6 +99,8 @@ void main() {
 
       await tester.pumpWidget(
         buildOverlay(
+          targetAspectRatio: targetAspectRatio,
+          canvasAspectRatio: canvasAspectRatio,
           nostrSession: nostrSession,
           isFeedPreviewVisible: isFeedPreviewVisible,
         ),
@@ -168,16 +174,18 @@ void main() {
     });
 
     group('frame', () {
+      Finder feedFrame() => find
+          .descendant(
+            of: find.byType(FittedBox),
+            matching: find.byType(Stack),
+          )
+          .first;
+
       testWidgets('is the size the feed gives the video', (tester) async {
         await pumpOverlay(tester);
 
-        final frame = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.byType(Stack),
-        );
-
         expect(
-          tester.getSize(frame.first),
+          tester.getSize(feedFrame()),
           equals(
             Size(
               _screenSize.width,
@@ -187,18 +195,54 @@ void main() {
         );
       });
 
+      testWidgets('keeps the phone feed centered on a portrait video', (
+        tester,
+      ) async {
+        await pumpOverlay(tester);
+        final canvas = tester.getRect(
+          find.byType(VideoEditorFeedPreviewOverlay),
+        );
+        final frame = tester.getRect(feedFrame());
+        expect(frame.center, offsetMoreOrLessEquals(canvas.center));
+        expect(frame.height, closeTo(canvas.height, 0.001));
+      });
+
+      for (final sourceRatio in [1.0, 9 / 16]) {
+        testWidgets('maps the letterboxed square onto the visible crop '
+            'for a $sourceRatio source', (tester) async {
+          await pumpOverlay(
+            tester,
+            targetAspectRatio: 1,
+            canvasAspectRatio: sourceRatio,
+          );
+
+          final canvas = tester.getRect(
+            find.byType(VideoEditorFeedPreviewOverlay),
+          );
+          final frame = tester.getRect(feedFrame());
+          final square = Rect.fromCenter(
+            center: canvas.center,
+            width: canvas.shortestSide,
+            height: canvas.shortestSide,
+          );
+
+          // The feed leaves 37.5% of the spare height above the video.
+          expect(frame.left, closeTo(square.left, 0.001));
+          expect(frame.width, closeTo(square.width, 0.001));
+          expect(
+            frame.top + (frame.height - frame.width) * 0.375,
+            closeTo(square.top, 0.001),
+          );
+        });
+      }
+
       testWidgets('shows the feed of a phone held upright in a landscape '
           'window with the large-screen layouts', (tester) async {
         await pumpOverlay(tester, screenSize: const Size(951, 669));
 
-        final frame = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.byType(Stack),
-        );
-
         // A landscape frame would shrink to a strip across the 9:16 video.
         expect(
-          tester.getSize(frame.first),
+          tester.getSize(feedFrame()),
           equals(const Size(402, 874 - vineBottomNavBarHeight - _bottomInset)),
         );
       });

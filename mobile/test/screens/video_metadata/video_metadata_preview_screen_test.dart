@@ -432,11 +432,14 @@ void main() {
             .first,
       );
       expect(fittedBox.fit, equals(BoxFit.contain));
+      // Placed where the feed letterboxes it, its bars to match.
+      expect(fittedBox.alignment, equals(feedLetterboxAlignment));
       final backdrop = tester.widget<BlurredVideoBackdrop>(
         find.byType(BlurredVideoBackdrop),
       );
       expect(backdrop.filePath, equals('/tmp/poster.jpg'));
       expect(backdrop.videoAspectRatio, equals(1.0));
+      expect(backdrop.videoAlignment, equals(feedLetterboxAlignment));
     });
 
     testWidgets('renders close button', (tester) async {
@@ -793,13 +796,15 @@ void main() {
             .first,
       );
       expect(targetBox.aspectRatio, equals(1.0));
-      expect(
-        find.ancestor(
-          of: find.byType(StopMotionPlayer),
-          matching: find.byType(Center),
-        ),
-        findsOneWidget,
+      final placement = tester.widget<Align>(
+        find
+            .ancestor(
+              of: find.byType(StopMotionPlayer),
+              matching: find.byType(Align),
+            )
+            .first,
       );
+      expect(placement.alignment, equals(feedLetterboxAlignment));
     });
 
     testWidgets('cover-fills vertical stop-motion clips edge to edge', (

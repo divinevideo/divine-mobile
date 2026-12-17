@@ -806,6 +806,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           maxPlaybackDuration: AppConstants.maxFeedPlaybackDuration,
           onVideoLoopCompleted: _handleVideoLoopCompleted,
           shouldPortraitExpand: fillsViewport,
+          letterboxAlignment: feedLetterboxAlignment,
           canAutoPlay: _canAutoPlayVideo,
           videoBuilder: (context, child, index, controller) {
             if (index < 0 || index >= widget.videos.length) {
@@ -2299,6 +2300,7 @@ class _LetterboxBackdrop extends StatelessWidget {
         url: thumbnailUrl,
         blurhash: blurhash,
         videoAspectRatio: aspectRatio,
+        videoAlignment: feedLetterboxAlignment,
       ),
     );
   }
@@ -2479,7 +2481,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
                     shouldPortraitExpand: shouldPortraitExpand,
                   ),
                   // The placeholder paints the page background, so the bars
-                  // go over it; they never reach the poster in the middle.
+                  // go over it; they never reach the poster between them.
                   _LetterboxBackdrop(
                     video: video,
                     shouldPortraitExpand: shouldPortraitExpand,

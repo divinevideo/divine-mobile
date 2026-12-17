@@ -39,6 +39,7 @@ class BlurredVideoBackdrop extends StatelessWidget {
     this.filePath,
     this.blurhash,
     this.videoAspectRatio,
+    this.videoAlignment = Alignment.center,
     this.useRuntimeBlur = !kIsWeb,
   });
 
@@ -63,6 +64,11 @@ class BlurredVideoBackdrop extends StatelessWidget {
   /// paints fullscreen — the safe fallback when dimensions are unknown.
   final double? videoAspectRatio;
 
+  /// Where the contained video sits in the box, which decides where its
+  /// letterbox bars are. Pass the player's alignment, so the bars line up
+  /// with the video.
+  final Alignment videoAlignment;
+
   /// Whether to bake a blurred poster when there is no [blurhash].
   ///
   /// Defaults to `false` on web: a poster there can be a browser HTML image
@@ -86,7 +92,7 @@ class BlurredVideoBackdrop extends StatelessWidget {
       builder: (context, constraints) {
         final size = constraints.biggest;
         final bands = letterboxBands(
-          letterboxVideoRect(aspectRatio, size),
+          letterboxVideoRect(aspectRatio, size, alignment: videoAlignment),
           size,
         );
         return Stack(
@@ -305,11 +311,24 @@ List<Rect> letterboxBands(Rect video, Size box) {
   return bands;
 }
 
-/// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted and
-/// centered in [box] — mirrors the player's `FittedBox(fit: contain)`. Locates
-/// the letterbox bars the blurred fill covers, and the frame a grid tile's
-/// picture flies to when it opens the video.
-Rect letterboxVideoRect(double aspectRatio, Size box) {
+/// Where the fullscreen feed places a video it letterboxes above and below:
+/// a square video, or any video that does not fill the viewport.
+///
+/// Moving the picture a quarter of the way from center toward the top leaves
+/// more room below for subtitles and metadata. On shorter viewports the
+/// header can overlap the picture. A video that fills the viewport is cropped
+/// evenly.
+const Alignment feedLetterboxAlignment = Alignment(0, -0.25);
+
+/// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted in
+/// [box] at [alignment] — mirrors the player's `FittedBox(fit: contain)`.
+/// Locates the letterbox bars the blurred fill covers, and the frame a grid
+/// tile's picture flies to when it opens the video.
+Rect letterboxVideoRect(
+  double aspectRatio,
+  Size box, {
+  Alignment alignment = Alignment.center,
+}) {
   final boxAspect = box.width / box.height;
   final double width;
   final double height;
@@ -322,12 +341,7 @@ Rect letterboxVideoRect(double aspectRatio, Size box) {
     height = box.height;
     width = box.height * aspectRatio;
   }
-  return Rect.fromLTWH(
-    (box.width - width) / 2,
-    (box.height - height) / 2,
-    width,
-    height,
-  );
+  return alignment.inscribe(Size(width, height), Offset.zero & box);
 }
 
 /// The intrinsic aspect ratio (width / height) that drives the backdrop's

@@ -620,6 +620,33 @@ void main() {
     );
 
     testWidgets(
+      'places the player and the letterbox bars at the feed alignment',
+      (tester) async {
+        final video = _makeVideo(
+          dimensions: '480x480',
+          blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+        );
+        await _pumpFeedVideos(tester, videos: [video]);
+        await tester.pump();
+
+        // The posters and sticker areas assume the feed alignment, so the
+        // player and the bars must be handed the same one.
+        expect(
+          tester
+              .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+              .letterboxAlignment,
+          equals(feedLetterboxAlignment),
+        );
+        expect(
+          tester
+              .widget<BlurredVideoBackdrop>(find.byType(BlurredVideoBackdrop))
+              .videoAlignment,
+          equals(feedLetterboxAlignment),
+        );
+      },
+    );
+
+    testWidgets(
       'leaves no letterbox bars around a portrait video while it loads',
       (tester) async {
         final video = _makeVideo(

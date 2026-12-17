@@ -362,6 +362,7 @@ class _VideoPreviewContent extends StatelessWidget {
             BlurredVideoBackdrop(
               filePath: thumbnailPath,
               videoAspectRatio: aspectRatio,
+              videoAlignment: feedLetterboxAlignment,
             ),
           if (stopMotionFrames != null)
             _FittedStopMotion(
@@ -459,6 +460,10 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
     return ClipRect(
       child: FittedBox(
         fit: widget.fit,
+        // Where the feed puts a letterboxed video; a covering one is centered.
+        alignment: widget.fit == BoxFit.contain
+            ? feedLetterboxAlignment
+            : Alignment.center,
         child: SizedBox(
           width: videoAspectRatio * 100,
           height: 100,
@@ -505,7 +510,8 @@ class _FittedStopMotion extends StatelessWidget {
               .round(),
     );
     if (coversViewport) return player;
-    return Center(
+    return Align(
+      alignment: feedLetterboxAlignment,
       child: AspectRatio(aspectRatio: aspectRatio, child: player),
     );
   }

@@ -2526,7 +2526,11 @@ void main() {
 
         setUp(DivineVideoPlayerController.resetIdCounterForTesting);
 
-        Future<void> pumpFeed(WidgetTester tester, VideoEvent video) async {
+        Future<void> pumpFeed(
+          WidgetTester tester,
+          VideoEvent video, {
+          Alignment letterboxAlignment = Alignment.center,
+        }) async {
           harness = _NativePlayerHarness(tester);
           await harness.install(playerIds: const <int>[0]);
           await tester.pumpWidget(
@@ -2536,6 +2540,7 @@ void main() {
                 cache: cache,
                 prefetchCount: 0,
                 preloadGracePeriod: Duration.zero,
+                letterboxAlignment: letterboxAlignment,
               ),
             ),
           );
@@ -2562,6 +2567,33 @@ void main() {
             );
 
             expect(_laidOutAspectRatio(tester), equals(1.0));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'places a letterboxed square video at the given alignment',
+          (tester) async {
+            tester.view
+              ..physicalSize = const Size(400, 800)
+              ..devicePixelRatio = 1;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            await pumpFeed(
+              tester,
+              _makeSizedVideo(
+                'legacy_classic',
+                dimensions: '480x480',
+                isClassic: true,
+              ),
+              letterboxAlignment: Alignment.topCenter,
+            );
+
+            final viewport = tester.getRect(find.byType(InfiniteVideoFeed));
+            final player = tester.getRect(find.byType(DivineVideoPlayer));
+            expect(player.height, lessThan(viewport.height));
+            expect(player.top, moreOrLessEquals(viewport.top));
 
             await tearDownFeed(tester);
           },

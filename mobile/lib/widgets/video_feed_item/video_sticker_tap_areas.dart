@@ -24,6 +24,7 @@ import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/live_countdown.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/countdown_sticker_reminder.dart';
 import 'package:openvine/widgets/video_feed_item/crew_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
@@ -151,8 +152,9 @@ void openVideoSticker(
 }
 
 /// The rect a video of [aspectRatio] fills in [box], the way the feed fits
-/// it: covering the box, unless it is square or [shouldPortraitExpand] is
-/// off, when it is contained in it.
+/// it: covering the box, centered, unless it is square or
+/// [shouldPortraitExpand] is off, when it is contained in it at
+/// [feedLetterboxAlignment].
 Rect videoFrameRect(
   double aspectRatio,
   Size box, {
@@ -160,11 +162,14 @@ Rect videoFrameRect(
 }) {
   // Allows the same float rounding of a square video the player allows.
   final covers = shouldPortraitExpand && (aspectRatio - 1).abs() >= 1e-6;
-  // Covering, the frame is as tall as it must be to reach every side of the
-  // box; contained, as tall as it may be to stay inside them.
-  final height = covers
-      ? math.max(box.width / aspectRatio, box.height)
-      : math.min(box.width / aspectRatio, box.height);
+  if (!covers) {
+    return letterboxVideoRect(
+      aspectRatio,
+      box,
+      alignment: feedLetterboxAlignment,
+    );
+  }
+  final height = math.max(box.width / aspectRatio, box.height);
   return Rect.fromCenter(
     center: box.center(Offset.zero),
     width: height * aspectRatio,

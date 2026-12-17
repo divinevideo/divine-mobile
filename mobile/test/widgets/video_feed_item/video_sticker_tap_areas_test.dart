@@ -139,13 +139,14 @@ void main() {
     });
 
     test('contains a square video, and any video the feed does not expand', () {
+      // A quarter of the way up from center, where the feed letterboxes it.
       expect(
         videoFrameRect(1, box, shouldPortraitExpand: true),
-        equals(const Rect.fromLTWH(0, 140, 360, 360)),
+        equals(const Rect.fromLTWH(0, 105, 360, 360)),
       );
       expect(
-        videoFrameRect(16 / 9, box, shouldPortraitExpand: false).width,
-        equals(360),
+        videoFrameRect(16 / 9, box, shouldPortraitExpand: false),
+        equals(const Rect.fromLTWH(0, 164.0625, 360, 202.5)),
       );
     });
   });
@@ -513,8 +514,9 @@ void main() {
       testWidgets('leaves the bars beside a contained video to the player', (
         tester,
       ) async {
-        // A square video fills the middle 360 points of the 640-point box;
-        // the sticker reaches 18 points above it, into the bar.
+        // A square video fills 360 points of the 640-point box, from 105
+        // down, where the feed letterboxes it; the sticker reaches 18 points
+        // above it, into the bar.
         when(
           () => controller.state,
         ).thenReturn(_playing(Duration.zero, videoHeight: 1080));
@@ -528,11 +530,11 @@ void main() {
         );
         await pump(tester, [onEdge]);
 
-        await tapAt(tester, const Offset(180, 140 - 10));
+        await tapAt(tester, const Offset(180, 105 - 10));
         expect(opened, isEmpty);
         expect(playerTaps, equals(1));
 
-        await tapAt(tester, const Offset(180, 140 + 10));
+        await tapAt(tester, const Offset(180, 105 + 10));
         expect(opened, equals([onEdge]));
       });
 

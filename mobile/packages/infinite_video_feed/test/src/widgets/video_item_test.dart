@@ -89,6 +89,59 @@ void main() {
       },
     );
 
+    group('letterboxAlignment', () {
+      Future<FakeController> pumpSized(
+        WidgetTester tester, {
+        required int videoWidth,
+        required int videoHeight,
+      }) async {
+        final controller = FakeController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 400,
+                height: 800,
+                child: VideoItemWidget(
+                  controller: controller,
+                  letterboxAlignment: Alignment.topCenter,
+                ),
+              ),
+            ),
+          ),
+        );
+        controller.pushState(
+          DivineVideoPlayerState(
+            videoWidth: videoWidth,
+            videoHeight: videoHeight,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        return controller;
+      }
+
+      testWidgets('places a contained video at the alignment', (tester) async {
+        await pumpSized(tester, videoWidth: 100, videoHeight: 100);
+
+        final bounds = tester.getRect(find.byType(VideoItemWidget));
+        final player = tester.getRect(find.byType(DivineVideoPlayer));
+        expect(player.top, moreOrLessEquals(bounds.top));
+        expect(player.height, moreOrLessEquals(bounds.width));
+      });
+
+      testWidgets('keeps a covering video centered', (tester) async {
+        await pumpSized(tester, videoWidth: 1080, videoHeight: 2400);
+
+        final bounds = tester.getRect(find.byType(VideoItemWidget));
+        final player = tester.getRect(find.byType(DivineVideoPlayer));
+        expect(player.height, greaterThan(bounds.height));
+        expect(player.center.dy, moreOrLessEquals(bounds.center.dy));
+      });
+    });
+
     testWidgets('uses BoxFit.cover for non-square ratio when portrait expand', (
       tester,
     ) async {
