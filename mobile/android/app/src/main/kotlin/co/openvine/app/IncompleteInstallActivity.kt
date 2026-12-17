@@ -13,7 +13,7 @@ import androidx.core.view.WindowCompat
 class IncompleteInstallActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.NormalTheme)
-        // A saved MainActivity state may contain a FlutterFragment.
+        // savedInstanceState is MainActivity's, not this screen's.
         super.onCreate(null)
         setContentView(R.layout.incomplete_install)
         val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
