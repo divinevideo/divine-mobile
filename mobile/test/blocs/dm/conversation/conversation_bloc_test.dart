@@ -677,6 +677,92 @@ void main() {
           ).called(3);
         },
       );
+
+      group('a send leaving the queue', () {
+        late StreamController<List<DmMessage>> thread;
+        late StreamController<List<OutgoingDm>> queue;
+
+        setUp(() {
+          thread = StreamController<List<DmMessage>>();
+          queue = StreamController<List<OutgoingDm>>();
+          when(
+            () => mockDmRepository.markConversationAsRead(conversationId),
+          ).thenAnswer((_) async => true);
+          when(
+            () => mockDmRepository.watchMessages(conversationId),
+          ).thenAnswer((_) => thread.stream);
+          when(
+            () => mockDmRepository.watchOutgoing(any()),
+          ).thenAnswer((_) => queue.stream);
+          addTearDown(() async {
+            await thread.close();
+            await queue.close();
+          });
+        });
+
+        Iterable<String> shownIds(ConversationBloc bloc) =>
+            bloc.state.displayedMessages.map((message) => message.id);
+
+        Future<ConversationBloc> startSending(OutgoingDm row) async {
+          final bloc = buildBloc()..add(const ConversationStarted());
+          addTearDown(bloc.close);
+          await untilCalled(
+            () => mockDmRepository.watchMessages(conversationId),
+          );
+          thread.add(const <DmMessage>[]);
+          queue.add([row]);
+          await _waitForConversationState(
+            bloc,
+            (state) => state.pendingOutgoing.isNotEmpty,
+          );
+          return bloc;
+        }
+
+        test('stays on screen until its stored copy is in', () async {
+          final bloc = await startSending(_outgoingDm(id: messageId));
+
+          // The queue answers before the stored message is in.
+          queue.add(const <OutgoingDm>[]);
+          await pumpEventQueue();
+          expect(shownIds(bloc), equals([messageId]));
+
+          thread.add(const [testMessage]);
+          await _waitForConversationState(
+            bloc,
+            (state) => state.messages.isNotEmpty,
+          );
+          expect(shownIds(bloc), equals([messageId]));
+          expect(bloc.state.pendingOutgoing, isEmpty);
+        });
+
+        test('goes once the grace passes when it was never stored', () async {
+          final bloc = await startSending(_outgoingDm(id: messageId));
+
+          queue.add(const <OutgoingDm>[]);
+          await pumpEventQueue();
+          expect(shownIds(bloc), equals([messageId]));
+
+          await _waitForConversationState(
+            bloc,
+            (state) => state.displayedMessages.isEmpty,
+          );
+          expect(bloc.state.pendingOutgoing, isEmpty);
+        });
+
+        test('goes at once when it had failed', () async {
+          final bloc = await startSending(
+            _outgoingDm(
+              id: messageId,
+              recipientWrap: OutgoingWrapStatus.failed,
+            ),
+          );
+
+          queue.add(const <OutgoingDm>[]);
+          await pumpEventQueue();
+
+          expect(shownIds(bloc), isEmpty);
+        });
+      });
     });
 
     group('ConversationMessageSent', () {
@@ -718,6 +804,86 @@ void main() {
               SendStatus.sent,
             ),
           ],
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
+          "forwards a sticker's emoji tag with the message",
+          setUp: () {
+            when(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: ':cat:',
+                additionalTags: any(named: 'additionalTags'),
+              ),
+            ).thenAnswer(
+              (_) async => NIP17SendResult.success(
+                rumorEventId: sentEventId,
+                messageEventId: sentEventId,
+                recipientPubkey: recipientPubkey,
+              ),
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey],
+              content: ':cat:',
+              additionalTags: [
+                ['emoji', 'cat', 'https://example.com/cat.webp'],
+              ],
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: ':cat:',
+                additionalTags: [
+                  ['emoji', 'cat', 'https://example.com/cat.webp'],
+                ],
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
+          'dates the message with the time it carries',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: 'after the sticker',
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer(
+              (_) async => NIP17SendResult.success(
+                rumorEventId: sentEventId,
+                messageEventId: sentEventId,
+                recipientPubkey: recipientPubkey,
+              ),
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey],
+              content: 'after the sticker',
+              createdAt: 1700000001,
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendMessage(
+                backgroundDelivery: true,
+                recipientPubkey: recipientPubkey,
+                content: 'after the sticker',
+                createdAt: 1700000001,
+              ),
+            ).called(1);
+          },
         );
 
         blocTest<ConversationBloc, ConversationState>(
@@ -1183,6 +1349,47 @@ void main() {
       });
 
       group('group message', () {
+        blocTest<ConversationBloc, ConversationState>(
+          'dates a group message with the time it carries',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: [recipientPubkey, recipientPubkey2],
+                content: 'after the videos',
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer(
+              (_) async => [
+                for (final pubkey in [recipientPubkey, recipientPubkey2])
+                  NIP17SendResult.success(
+                    rumorEventId: sentEventId,
+                    messageEventId: sentEventId,
+                    recipientPubkey: pubkey,
+                  ),
+              ],
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey, recipientPubkey2],
+              content: 'after the videos',
+              createdAt: 1700000002,
+            ),
+          ),
+          verify: (_) {
+            verify(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: [recipientPubkey, recipientPubkey2],
+                content: 'after the videos',
+                createdAt: 1700000002,
+              ),
+            ).called(1);
+          },
+        );
+
         blocTest<ConversationBloc, ConversationState>(
           'emits [sending with optimistic message, sent] '
           'when at least one sendGroupMessage succeeds',
@@ -2469,7 +2676,7 @@ void main() {
       }) => OutgoingVideoDm(
         id: id,
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: const [recipientPubkey],
         localPath: '/documents/$id.mp4',
         requestedAt: DateTime.utc(2026, 11, 13, 10),
         phase: phase,
@@ -2624,12 +2831,13 @@ void main() {
 
       blocTest<ConversationBloc, ConversationState>(
         '$ConversationVideoSendRequested calls outbox.sendVideo with this '
-        'conversationId',
+        'conversationId and the date it was given',
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationVideoSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             file: File('/documents/picked.mp4'),
+            createdAt: 1700000042,
           ),
         ),
         expect: () => const <ConversationState>[],
@@ -2637,8 +2845,9 @@ void main() {
           final captured = verify(
             () => mockVideoOutbox.sendVideo(
               conversationId: conversationId,
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: [recipientPubkey],
               file: captureAny(named: 'file'),
+              createdAt: 1700000042,
             ),
           ).captured;
           expect(captured.single, isA<File>());
@@ -2662,12 +2871,13 @@ void main() {
 
       blocTest<ConversationBloc, ConversationState>(
         '$ConversationClipsSendRequested calls outbox.sendClips with this '
-        'conversationId',
+        'conversationId and the date it was given',
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationClipsSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             clips: clips,
+            createdAt: 1700000042,
           ),
         ),
         expect: () => const <ConversationState>[],
@@ -2675,8 +2885,9 @@ void main() {
           verify(
             () => mockVideoOutbox.sendClips(
               conversationId: conversationId,
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: [recipientPubkey],
               clips: clips,
+              createdAt: 1700000042,
             ),
           ).called(1);
         },
@@ -2699,6 +2910,16 @@ void main() {
         expect: () => const <ConversationState>[],
         verify: (_) {
           verify(() => mockVideoOutbox.remove('video-1')).called(1);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        '$ConversationClipSentAnyway calls outbox.sendAnyway with the id',
+        build: buildBloc,
+        act: (bloc) => bloc.add(const ConversationClipSentAnyway('video-1')),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(() => mockVideoOutbox.sendAnyway('video-1')).called(1);
         },
       );
     });
@@ -2728,7 +2949,7 @@ void main() {
       final entry = OutgoingVideoDm(
         id: 'video-1',
         conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
+        recipientPubkeys: const [recipientPubkey],
         localPath: '/documents/video-1.mp4',
         requestedAt: DateTime.utc(2026, 11, 13),
       );
@@ -3020,12 +3241,12 @@ void main() {
         final file = File('/documents/picked.mp4');
         expect(
           ConversationVideoSendRequested(
-            recipientPubkey: recipientPubkey,
+            recipientPubkeys: const [recipientPubkey],
             file: file,
           ),
           equals(
             ConversationVideoSendRequested(
-              recipientPubkey: recipientPubkey,
+              recipientPubkeys: const [recipientPubkey],
               file: file,
             ),
           ),
@@ -3037,6 +3258,10 @@ void main() {
         expect(
           const ConversationVideoSendRemoved('video-1'),
           equals(const ConversationVideoSendRemoved('video-1')),
+        );
+        expect(
+          const ConversationClipSentAnyway('video-1'),
+          isNot(equals(const ConversationClipSentAnyway('video-2'))),
         );
       });
     });
@@ -3104,6 +3329,26 @@ void main() {
         );
       });
 
+      test('events with different tags are not equal', () {
+        expect(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: ':cat:',
+          ),
+          isNot(
+            equals(
+              const ConversationMessageSent(
+                recipientPubkeys: [recipientPubkey],
+                content: ':cat:',
+                additionalTags: [
+                  ['emoji', 'cat', 'https://example.com/cat.webp'],
+                ],
+              ),
+            ),
+          ),
+        );
+      });
+
       test('props are correct', () {
         expect(
           const ConversationMessageSent(
@@ -3113,7 +3358,28 @@ void main() {
           equals([
             [recipientPubkey],
             'Hello',
+            <List<String>>[],
+            null,
           ]),
+        );
+      });
+
+      test('events dated apart are not equal', () {
+        expect(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+            createdAt: 1700000000,
+          ),
+          isNot(
+            equals(
+              const ConversationMessageSent(
+                recipientPubkeys: [recipientPubkey],
+                content: 'Hello',
+                createdAt: 1700000001,
+              ),
+            ),
+          ),
         );
       });
     });

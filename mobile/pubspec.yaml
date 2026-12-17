@@ -36,6 +36,7 @@ workspace:
   - packages/bookmarks_repository
   - packages/cache_sync
   - packages/caption_generator
+  - packages/cashu_client
   - packages/categories_repository
   - packages/collaborator_repository
   - packages/comments_repository
@@ -52,7 +53,9 @@ workspace:
   - packages/divine_camera
   - packages/divine_device_attestation
   - packages/divine_quick_actions
+  - packages/divine_secure_storage_android
   - packages/divine_status_client
+  - packages/divine_text_looks
   - packages/dm_repository
   - packages/challenge_protocol
   - packages/challenges_repository
@@ -101,6 +104,7 @@ workspace:
   - packages/video_responses_repository
   - packages/videos_repository
   - packages/voice_effects
+  - packages/wallet_repository
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -113,6 +117,8 @@ dependencies:
     path: packages/account_state_repository
   publishing_suggestions:
     path: packages/publishing_suggestions
+  wallet_repository:
+    path: packages/wallet_repository
   flutter:
     sdk: flutter
 
@@ -199,6 +205,8 @@ dependencies:
     path: packages/divine_device_attestation
   divine_quick_actions:
     path: packages/divine_quick_actions
+  divine_secure_storage_android:
+    path: packages/divine_secure_storage_android
   divine_video_player:
     path: packages/divine_video_player
   infinite_video_feed:
@@ -229,6 +237,7 @@ dependencies:
   shared_preferences: ^2.2.3
   sqflite: ^2.3.3+1
   path_provider: ^2.1.4
+  # Android runs divine_secure_storage_android, a copy of 9.2.4's code (#11990).
   flutter_secure_storage: ^9.0.0
   flutter_secure_storage_platform_interface: ^1.1.2
   local_auth: ^3.0.2
@@ -367,6 +376,9 @@ dependencies:
   # TV static noise effect
   tv_static_effect:
 
+  # Text looks Divine draws on the editor's text layers
+  divine_text_looks:
+
   # Content Policy — parse-gate ingress filter
   content_policy:
 
@@ -445,8 +457,9 @@ dependencies:
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
   pro_video_editor: ^2.61.0
-  # 14.32.0: strokes drawn for a time range and an onion skin (#11762).
-  pro_image_editor: ^14.32.0
+  # 14.35.0: text looks the app draws itself (divine_text_looks), on top of
+  # 14.34.0's text effects (#12116) and crop teardown fix (#12093).
+  pro_image_editor: ^14.35.0
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0
@@ -583,6 +596,7 @@ flutter:
       flavors: [DivineUITests]
     - assets/seed_media/classic_viner_avatars/brittany-furlan.png
     - assets/seed_media/classic_viner_avatars/jerome-jarre.png
+    - assets/animated_stickers/
     - assets/divine_stickers/
     - assets/stickers/
     - assets/stickers/i18n/
@@ -601,27 +615,38 @@ flutter:
     - shaders/ascii.frag
     - shaders/aurora.frag
     - shaders/bass_hit.frag
+    - shaders/black_light.frag
     - shaders/blast.frag
+    - shaders/blueprint.frag
     - shaders/bricks.frag
     - shaders/camcorder.frag
+    - shaders/cctv.frag
     - shaders/chroma_key.frag
     - shaders/clone_trail.frag
     - shaders/color_splash.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
+    - shaders/deep_fried.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
+    - shaders/emboss.frag
     - shaders/emoji_rain.frag
+    - shaders/film_burn.frag
+    - shaders/firelight.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
+    - shaders/frosted_glass.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
+    - shaders/heartbeat.frag
     - shaders/heat_haze.frag
+    - shaders/hologram.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
+    - shaders/led_wall.frag
     - shaders/lens_flare.frag
     - shaders/light_leak.frag
     - shaders/light_leak_transition.frag
@@ -637,22 +662,27 @@ flutter:
     - shaders/particles.frag
     - shaders/pencil_sketch.frag
     - shaders/pixel_sort.frag
+    - shaders/pixel_stretch.frag
     - shaders/police_lights.frag
     - shaders/pop_art.frag
     - shaders/prism.frag
+    - shaders/rainbow_cycle.frag
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/shattered_glass.frag
+    - shaders/slow_zoom.frag
     - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
+    - shaders/stylized_look.frag
     - shaders/swirl.frag
     - shaders/tape_rewind.frag
     - shaders/thermal.frag
     - shaders/tilt_shift.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
+    - shaders/tiny_planet.frag
     - shaders/tunnel.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag

@@ -17,9 +17,11 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
+import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/draft_transfer_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
@@ -44,6 +46,8 @@ class _MockBlocklist extends Mock implements ContentBlocklistRepository {}
 class _MockDecryptor extends Mock implements DmVideoDecryptor {}
 
 class _MockTransfer extends Mock implements DraftTransferService {}
+
+class _MockStore extends Mock implements DmVideoStore {}
 
 class _Publisher extends VideoPublishNotifier {
   @override
@@ -98,16 +102,47 @@ void main() {
         WidgetTester tester,
         DmMessage message, {
         bool showPreview = true,
+        bool canOpen = false,
+        bool isOnSentFill = false,
+        DmVideoStore? store,
       }) => tester.pumpWidget(
         testMaterialApp(
+          additionalOverrides: [
+            if (store != null) dmVideoStoreProvider.overrideWithValue(store),
+          ],
           home: Scaffold(
             body: EditableDraftCard(
               message: message,
-              canOpen: false,
+              canOpen: canOpen,
               showPreview: showPreview,
+              isOnSentFill: isOnSentFill,
             ),
           ),
         ),
+      );
+
+      testWidgets(
+        'the cover itself over its blurhash on the device that sent it',
+        (tester) async {
+          final draft = sharedDraft(title: 'Beach cut', cover: blurhash);
+          final store = _MockStore();
+          when(
+            () => store.knownPreviewPathFor(draft),
+          ).thenReturn('/kept/cover.preview.jpg');
+
+          await pumpCard(tester, draft, store: store);
+
+          final image = tester.widget<Image>(find.byType(Image));
+          expect(
+            (image.image as ResizeImage).imageProvider,
+            isA<FileImage>().having(
+              (provider) => provider.file.path,
+              'path',
+              '/kept/cover.preview.jpg',
+            ),
+          );
+          expect(find.byType(BlurhashDisplay), findsOneWidget);
+        },
       );
 
       testWidgets("the draft's title and cover", (tester) async {
@@ -116,7 +151,6 @@ void main() {
           sharedDraft(title: 'Beach cut', cover: blurhash),
         );
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text('Beach cut'), findsOneWidget);
         expect(
           tester.widget<BlurhashDisplay>(find.byType(BlurhashDisplay)).blurhash,
@@ -124,14 +158,100 @@ void main() {
         );
       });
 
-      testWidgets('only the label for an untitled draft without a cover', (
-        tester,
-      ) async {
+      testWidgets('no text saying it is a shared draft, which only screen '
+          'readers hear, on the cover', (tester) async {
+        await pumpCard(
+          tester,
+          sharedDraft(title: 'Beach cut', cover: blurhash),
+        );
+
+        expect(find.text(l10n.dmSharedDraft), findsNothing);
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+      });
+
+      testWidgets('a draft icon in place of the cover for an untitled draft '
+          'without one', (tester) async {
         await pumpCard(tester, sharedDraft());
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
         expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.videoDraft,
+        );
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+        // The large icon already says it is a draft.
+        expect(find.byType(DmDraftBadge), findsNothing);
       });
+
+      testWidgets('the draft badge in the bottom start corner of the cover '
+          'of an untitled sent draft', (tester) async {
+        await pumpCard(
+          tester,
+          sharedDraft(cover: blurhash),
+          isOnSentFill: true,
+        );
+
+        final cover = tester.getRect(find.byType(BlurhashDisplay));
+        final badge = tester.getRect(find.byType(DmDraftBadge));
+        expect(badge.left, cover.left + DmDraftBadge.inset);
+        expect(badge.bottom, cover.bottom - DmDraftBadge.inset);
+      });
+
+      testWidgets('the draft badge over the cover the sending device kept, '
+          'without a blurhash', (tester) async {
+        final draft = sharedDraft();
+        final store = _MockStore();
+        when(
+          () => store.knownPreviewPathFor(draft),
+        ).thenReturn('/kept/cover.preview.jpg');
+
+        await pumpCard(tester, draft, isOnSentFill: true, store: store);
+
+        expect(find.byType(DmDraftBadge), findsOneWidget);
+      });
+
+      testWidgets('the draft badge adds nothing for screen readers to the '
+          'cover, which they hear as a shared draft', (tester) async {
+        await pumpCard(
+          tester,
+          sharedDraft(cover: blurhash),
+          isOnSentFill: true,
+        );
+
+        expect(
+          tester.getSemantics(find.byType(DmDraftBadge)).label,
+          l10n.dmSharedDraft,
+        );
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+      });
+
+      for (final (fill, isOnSentFill, buttonType) in [
+        ('the sent green', true, DivineButtonType.tertiary),
+        ('a received card', false, DivineButtonType.primary),
+      ]) {
+        testWidgets('a $buttonType open button on $fill', (tester) async {
+          await pumpCard(
+            tester,
+            sharedDraft(title: 'Beach cut'),
+            canOpen: true,
+            isOnSentFill: isOnSentFill,
+          );
+
+          final button = tester.widget<DivineButton>(
+            find.ancestor(
+              of: find.text(l10n.dmOpenDraft),
+              matching: find.byType(DivineButton),
+            ),
+          );
+          expect(button.type, buttonType);
+          if (isOnSentFill) {
+            expect(
+              tester.widget<Text>(find.text('Beach cut')).style!.color,
+              VineTheme.whiteText,
+            );
+          }
+        });
+      }
 
       testWidgets('neither title nor cover when the preview is held back', (
         tester,
@@ -142,9 +262,12 @@ void main() {
           showPreview: false,
         );
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text('Beach cut'), findsNothing);
         expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.videoDraft,
+        );
       });
     });
 

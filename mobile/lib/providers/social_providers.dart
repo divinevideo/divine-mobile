@@ -42,6 +42,7 @@ import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/services/analytics_ingest_client.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
@@ -64,7 +65,6 @@ import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/services/view_event_retry_service.dart';
 import 'package:openvine/utils/local_content_owner.dart';
-import 'package:openvine/utils/open_vine_image_cache.dart';
 import 'package:openvine/utils/recap_share_cache.dart';
 import 'package:openvine/utils/relay_connected_transitions.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -85,12 +85,6 @@ Stream<void> _dmRetryConnectivityTriggerStream() => Connectivity()
     .map<void>((_) {});
 
 typedef PendingUploadOwnerCleanup = Future<int> Function(String ownerPubkey);
-
-final openVineImageCacheClearProvider = Provider<Future<void> Function()>((
-  ref,
-) {
-  return clearOpenVineImageCache;
-});
 
 final pendingUploadOwnerCleanupProvider = Provider<PendingUploadOwnerCleanup>((
   ref,
@@ -944,6 +938,10 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           await requiredCleanup(
             'removedMessageIds',
             () => db.removedMessageIdsDao.clearAllForUser(userPubkey),
+          );
+          await requiredCleanup(
+            'walletLocalStore',
+            () => ref.read(walletAccountCleanupProvider)(userPubkey),
           );
         }
         // Queued kind 22236 views wait for their account's next session to

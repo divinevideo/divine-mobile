@@ -159,16 +159,25 @@ Future<void> retryAgeRestrictedPooledVideo({
         // of implying verification failed. Unawaited so the "Verify age"
         // spinner clears as the sheet opens rather than when it closes.
         unawaited(_promptAdultContentHidden(context));
+      case ViewerAuthAccountStatusUnknown():
+        Log.warning(
+          'Age-gated playback still waiting on the account status for event '
+          '${video.id}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        _showVerifyAgeFailed(context);
       case ViewerAuthUnavailable():
-        // Unavailable covers both a deliberate decline (stay silent) and an
-        // accept-then-no-header case (surface feedback). Distinguish the two by
-        // the persisted verification flag so an auth failure isn't silent.
-        final accepted = ref
-            .read(ageVerificationServiceProvider)
-            .isAdultContentVerified;
-        if (accepted) {
+        // Unavailable covers a deliberate decline and a protected minor (both
+        // stay silent) and an accept-then-no-header case. It can also arrive
+        // while the account's status is unknown, if checking it failed or the
+        // account changed meanwhile. Surface feedback for all but the decline
+        // and the minor, so none of the others is a silent no-op.
+        final ageVerification = ref.read(ageVerificationServiceProvider);
+        if (ageVerification.isAdultContentVerified ||
+            ageVerification.isAwaitingAccountStatus) {
           Log.warning(
-            'Age-gated playback auth unavailable after verification for '
+            'Age-gated playback auth unavailable for '
             'event ${video.id}',
             name: _logName,
             category: LogCategory.video,
@@ -240,6 +249,7 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
           ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
       case ViewerAuthBlockedByPreference():
+      case ViewerAuthAccountStatusUnknown():
       case ViewerAuthUnavailable():
         break;
     }

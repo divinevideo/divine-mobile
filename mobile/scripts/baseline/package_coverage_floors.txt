@@ -15,6 +15,7 @@ blurhash_service 100
 bookmarks_repository 100
 cache_sync 100
 caption_generator 100
+cashu_client 95
 categories_repository 100
 challenge_protocol 99
 challenges_repository 95
@@ -34,6 +35,7 @@ divine_camera 100
 divine_device_attestation 100
 divine_quick_actions 76
 divine_status_client 100
+divine_text_looks 100
 divine_ui 100
 divine_video_player 100
 dm_repository 93
@@ -80,3 +82,4 @@ video_event_cache 0
 video_responses_repository 100
 videos_repository 100
 voice_effects 100
+wallet_repository 85

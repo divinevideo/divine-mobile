@@ -76,6 +76,10 @@ class BuildConfiguration {
         // else starts as a room.
         return const bool.fromEnvironment('FF_GROUP_MESSAGES');
       case FeatureFlag.bunnyPlayback:
+        // Default OFF. With it on, eligible videos wait on a lookup and skip
+        // disk prefetch even at a 0% server rollout, and during the lookup
+        // pause, network playback goes ahead without the lookup's policy
+        // check. See the feature flag README before turning it on for a build.
         return const bool.fromEnvironment('FF_BUNNY_PLAYBACK');
       case FeatureFlag.b2PlaybackCanary:
       case FeatureFlag.bunnyPlaybackCanary:
@@ -95,9 +99,13 @@ class BuildConfiguration {
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
       case FeatureFlag.seriesPlayer:
-        // Off until watching and finding series are ready, so creating series
-        // never ships without them (#11402).
-        return const bool.fromEnvironment('FF_SERIES_PLAYER');
+        // On: the episode strip and Explore's Series tab let people watch and
+        // find series (#11402). Turning it off also stops posting into a
+        // series, whatever videoSeries says (canPostIntoSeriesProvider).
+        return const bool.fromEnvironment(
+          'FF_SERIES_PLAYER',
+          defaultValue: true,
+        );
       case FeatureFlag.seriesContinuousPlayback:
         // Default OFF until a series playing as one video has been watched on
         // every platform (#8105).
@@ -119,8 +127,12 @@ class BuildConfiguration {
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.videoSeries:
-        // Default OFF until posting into a series is ready to ship (#11402).
-        return const bool.fromEnvironment('FF_VIDEO_SERIES');
+        // On: creators can post a video into a series (#11402), while
+        // seriesPlayer is on too (canPostIntoSeriesProvider).
+        return const bool.fromEnvironment(
+          'FF_VIDEO_SERIES',
+          defaultValue: true,
+        );
     }
   }
 

@@ -457,6 +457,63 @@ void main() {
       expect(row.environment, 'staging');
     });
 
+    test('v43 queued DMs gain an empty kept own copy, keeping every field '
+        'they had (#11524)', () async {
+      final schema = await verifier.schemaAt(43);
+      final rumorId = 'a' * 64;
+      final owner = 'b' * 64;
+      const recipientWrap = '{"id":"recipient-wrap","kind":1059}';
+      schema.rawDatabase.execute(
+        'INSERT INTO outgoing_dms (id, conversation_id, recipient_pubkey, '
+        'content, created_at, rumor_event_json, recipient_wrap_status, '
+        'self_wrap_status, retry_count, queued_at, owner_pubkey, environment, '
+        'unconfirmed_recipient_wrap_json, is_video_share) '
+        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [
+          rumorId,
+          'c' * 64,
+          'd' * 64,
+          'queued before the upgrade',
+          1700000000,
+          '{"id":"$rumorId","kind":14}',
+          'sent',
+          'failed',
+          1,
+          1700000000,
+          owner,
+          'staging',
+          recipientWrap,
+          1,
+        ],
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 44);
+
+      final row = await db.outgoingDmsDao.getById(rumorId);
+      expect(row, isNotNull);
+      expect(row!.unconfirmedSelfWrapJson, isNull);
+      expect(row.unconfirmedRecipientWrapJson, recipientWrap);
+      expect(row.selfWrapStatus, OutgoingWrapStatus.failed);
+      expect(row.recipientWrapStatus, OutgoingWrapStatus.sent);
+      expect(row.isVideoShare, isTrue);
+      expect(row.retryCount, 1);
+      expect(row.content, 'queued before the upgrade');
+      expect(
+        await db.outgoingDmsDao.recordUnconfirmedSelfWrap(
+          id: rumorId,
+          wrapJson: '{"id":"own-copy","kind":1059}',
+        ),
+        isTrue,
+        reason: 'the upgraded row can keep the own copy it still owes',
+      );
+      expect(
+        (await db.outgoingDmsDao.getById(rumorId))!.unconfirmedSelfWrapJson,
+        '{"id":"own-copy","kind":1059}',
+      );
+    });
+
     test('v38 gift wrap ledger rows keep their dedup evidence and gain no '
         'verified alias', () async {
       final schema = await verifier.schemaAt(38);
@@ -540,8 +597,8 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 43', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 43);
+    test('current schema version is 44', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 44);
     });
 
     test('v43 adds saved_effect_styles with its owner index and keeps the '
@@ -625,6 +682,44 @@ void main() {
           )
           .get();
       expect(tables, hasLength(1));
+    });
+
+    // A v43 database repaired itself on every open too, and its first v44
+    // open is an upgrade, which skips that (#11524).
+    test('v44 restores a push-ticket table a v43 database lost', () async {
+      final schema = await verifier.schemaAt(43);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE dm_push_ticket_revocations');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 44);
+
+      final tables = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'dm_push_ticket_revocations'",
+          )
+          .get();
+      expect(tables, hasLength(1));
+    });
+
+    // The repair rebuilds outgoing_dms from its own SQL, so this checks the
+    // table works rather than its DDL text, as the v41 cases below do.
+    test('v44 restores the outgoing_dms table a v43 database lost', () async {
+      final schema = await verifier.schemaAt(43);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE outgoing_dms');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      final columns = await db
+          .customSelect("SELECT name FROM pragma_table_info('outgoing_dms')")
+          .map((row) => row.read<String>('name'))
+          .get();
+
+      expect(columns, contains('unconfirmed_self_wrap_json'));
+      expect(await db.outgoingDmsDao.getById('none'), isNull);
     });
 
     test('v42 backfills push tickets from the tags of stored 1:1 '

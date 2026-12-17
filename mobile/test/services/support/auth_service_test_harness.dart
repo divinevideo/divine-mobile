@@ -44,6 +44,9 @@ class AuthServiceChannelMocks {
   /// Backing store for the mocked flutter_secure_storage channel.
   final Map<String, String> secureStorage = {};
 
+  /// Keys read through the mocked secure-storage channel.
+  final List<String> secureStorageReads = [];
+
   /// Reported by the native `existAndroidNostrSigner` probe (NIP-55 Amber).
   bool androidSignerInstalled = true;
 
@@ -89,7 +92,9 @@ class AuthServiceChannelMocks {
       ..setMockMethodCallHandler(_secureStorageChannel, (call) async {
         switch (call.method) {
           case 'read':
-            return store[call.arguments['key'] as String?];
+            final key = call.arguments['key'] as String;
+            mocks.secureStorageReads.add(key);
+            return store[key];
           case 'write':
             if (mocks.failWrites) {
               throw PlatformException(

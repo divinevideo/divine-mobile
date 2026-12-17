@@ -42,6 +42,10 @@ enum DivineIconName {
   arrowUpRight('arrow_up_right'),
   arrowsClockwise('arrows_clockwise'),
   arrowsCounterClockwise('arrows_counter_clockwise'),
+
+  /// A key pointing left with a cross in it: deleting the character before
+  /// the cursor, on a panel that stands in for the keyboard.
+  backspace('backspace'),
   bellSimple('bell_simple'),
   bookmarkPlus('bookmark_plus'),
   bookmarkSimple('bookmark_simple'),
@@ -91,6 +95,9 @@ enum DivineIconName {
   copyNpub('copy_npub'),
   copySimple('copy_simple'),
   copySimpleFill('copy_simple_fill'),
+
+  /// Four corners pointing outward: open a video full screen.
+  cornersOut('corners_out'),
   cropSquare('crop_square'),
   cropPortrait('crop_portrait'),
 
@@ -101,6 +108,9 @@ enum DivineIconName {
   /// An outline crosshair: following a point, as the video editor's Track
   /// action pins a layer to a moving object.
   crosshair('crosshair'),
+
+  /// A dollar sign: Cash App, whose own mark is one.
+  currencyDollar('currency_dollar'),
   diamond('diamond'),
   diamondFill('diamond_fill'),
   divineMark('divine_mark'),
@@ -174,17 +184,30 @@ enum DivineIconName {
   infinity('infinity'),
   info('info'),
 
+  /// Instagram's camera glyph: sharing a video to Instagram.
+  instagramLogo('instagram_logo'),
+
+  /// Instagram's camera glyph, filled: the platform beside other filled logos.
+  instagramLogoFill('instagram_logo_fill'),
+
   /// Two overlapping circles with their overlap filled: two pictures
   /// combined, as the video editor's Blend action mixes a layer with the
   /// video beneath it.
   intersect('intersect'),
   key('key'),
+
+  /// A keyboard with a row of keys over a space bar: back to typing, where
+  /// an emoji panel stood in for the keyboard.
+  keyboard('keyboard'),
   lightning('lightning'),
   lightningA('lightning_a'),
   lightningSlash('lightning_slash'),
   linkSimple('linkSimple'),
   list('list'),
   listBullets('list_bullets'),
+
+  /// Check marks beside lines of a list: picking items in a list to act on.
+  listChecks('list_checks'),
   listDashes('list_dashes'),
   listNumbers('list_numbers'),
   listPlus('list_plus'),
@@ -205,10 +228,16 @@ enum DivineIconName {
   paperPlane('paper_plane'),
   paperPlaneRight('paper_plane_right'),
   paperPlaneTilt('paper_plane_tilt'),
+
+  /// Patreon's mark: a creator's Patreon link.
+  patreonLogo('patreon_logo'),
   pause('pause'),
   pauseFill('pause_fill'),
   pauseCircle('pause_circle'),
   pauseCircleFill('pause_circle_fill'),
+
+  /// PayPal's double P: a creator's PayPal link.
+  paypalLogo('paypal_logo'),
   pencilSimple('pencil_simple'),
   pencilSimpleLine('pencil_simple_line'),
   pencilSimpleLineDuo('pencil_simple_line_duo'),
@@ -260,6 +289,9 @@ enum DivineIconName {
   sliders('sliders'),
   slidersHorizontal('sliders_horizontal'),
 
+  /// A smiling face: picking an emoji.
+  smiley('smiley'),
+
   /// A four-pointed star with two small crosses: AI, recommendations and
   /// highlights. Not a fallback for a control no icon fits; add a new one.
   sparkle('sparkle'),
@@ -303,6 +335,9 @@ enum DivineIconName {
 
   /// Two capital As: text drawn in capital letters.
   textUppercase('text_uppercase'),
+
+  /// TikTok's musical note: the platform.
+  tiktokLogo('tiktok_logo'),
   timer('timer'),
   timer3('timer_3'),
   timer5('timer_5'),
@@ -322,10 +357,19 @@ enum DivineIconName {
   userPlus('userPlus'),
   users('users'),
   videoCamera('video_camera'),
+
+  /// A video with a half-drawn progress bar: an unfinished draft.
+  videoDraft('video_draft'),
   warning('warning'),
   warningCircle('warning_circle'),
   waveform('waveform'),
-  x('close');
+  x('close'),
+
+  /// X's mark, the social platform. For a close button use [x].
+  xLogo('x_logo'),
+
+  /// YouTube's play button: the platform.
+  youtubeLogo('youtube_logo');
 
   const DivineIconName(this.fileName);
 

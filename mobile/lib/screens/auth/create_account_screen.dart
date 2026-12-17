@@ -77,8 +77,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
         emailConfirmationRepository: emailConfirmationRepository,
         sharedPreferences: sharedPreferences,
         requirePasswordConfirmation: true,
-        appVersion: ref.watch(appVersionProvider),
-        analyticsTracker: ref.watch(authAnalyticsTrackerProvider),
+        // Both are fixed until an account switch, which remounts this screen.
+        appVersion: ref.read(appVersionProvider),
+        analyticsTracker: ref.read(authAnalyticsTrackerProvider),
       )..initialize(),
       child: const _CreateAccountView(),
     );

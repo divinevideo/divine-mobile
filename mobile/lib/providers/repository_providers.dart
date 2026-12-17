@@ -445,7 +445,26 @@ CuratedListRepository curatedListRepository(Ref ref) {
     // dispose this repository and deny late previews through the mounted gate.
     videoFilter: (video) =>
         !ref.mounted || ref.read(curatedListThumbnailFilterProvider)(video),
+    // The same read the series player uses, so a cover and the episode behind
+    // it follow the same moderation labels.
+    videosReader: (videoIds, {required onContentFiltered}) async => ref.mounted
+        ? await ref
+              .read(videosRepositoryProvider)
+              .getVideosForList(
+                videoIds,
+                includeFeedShape: false,
+                onContentFiltered: onContentFiltered,
+              )
+        : const [],
+    // Lightweight token per policy version so the repository cache never holds
+    // a strong reference to retired filter closures and their VideosRepository.
+    videoPolicy: () =>
+        ref.mounted ? ref.read(curatedListThumbnailPolicyTokenProvider) : null,
   );
+
+  ref.listen(curatedListThumbnailPolicyTokenProvider, (_, _) {
+    repository.clearSeriesEpisodeCovers();
+  });
 
   // Bridge: push curated list updates from legacy service into repository
   ref.listen(curatedListsStateProvider, (_, next) {
@@ -479,6 +498,15 @@ class VideoDeletionVersion extends Notifier<int> {
     return 0;
   }
 }
+
+/// Lightweight identity token that changes whenever
+/// [curatedListThumbnailFilterProvider] rebuilds, letting long-lived caches
+/// invalidate on policy changes without retaining filter closures or retired
+/// [VideosRepository] instances.
+final curatedListThumbnailPolicyTokenProvider = Provider<Object>((ref) {
+  ref.watch(curatedListThumbnailFilterProvider);
+  return Object();
+});
 
 /// Shared preview policy for My Lists and public list search.
 ///
@@ -668,9 +696,24 @@ HashtagRepository hashtagRepository(Ref ref) {
 @Riverpod(keepAlive: true)
 CategoriesRepository categoriesRepository(Ref ref) {
   final funnelcakeClient = ref.watch(funnelcakeApiClientProvider);
+  final contentFilters = ref.watch(contentFilterServiceProvider);
+  var labels = ref.read(moderationLabelServiceProvider);
   return CategoriesRepository(
     funnelcakeApiClient: funnelcakeClient,
     blockFilter: createBlockedAuthorFilter(ref),
+    // Applied on every page and snapshot read, so it follows the viewer's
+    // current preferences without rebuilding the repository's caches. A new
+    // Nostr client replaces the label service, so that is read each time too:
+    // an open gallery keeps the repository it started with.
+    contentFilter: (video) {
+      if (ref.mounted) labels = ref.read(moderationLabelServiceProvider);
+      return createContentPreferenceApplier(
+        contentFilters,
+        moderationLabelService: labels,
+        viewerPubkey: () =>
+            ref.mounted ? ref.read(nostrSessionProvider).signedInPubkey : null,
+      )(video);
+    },
   );
 }
 
@@ -884,7 +927,7 @@ class CuratedListsState extends _$CuratedListsState {
       cacheWriteCoordinator: ref.watch(
         curatedListCacheWriteCoordinatorProvider,
       ),
-      // Read when an append needs it, not watched: the repository listens to
+      // Read when a save needs it, not watched: the repository listens to
       // this provider, so watching it here would be a cycle.
       forgetCachedSeries: (seriesCoordinate) async {
         if (!providerRef.mounted) return;

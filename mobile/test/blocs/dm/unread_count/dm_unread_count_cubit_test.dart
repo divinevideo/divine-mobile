@@ -582,6 +582,7 @@ void main() {
                 lastMessageTimestamp: 1699999000,
                 lastMessageSenderPubkey: _alice,
                 lastMessageIsVideoShare: false,
+                lastMessageSubject: null,
                 hasUnread: hasUnread,
               ),
             },

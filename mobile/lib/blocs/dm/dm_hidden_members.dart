@@ -151,6 +151,8 @@ DmConversation _withVisibleActivity(
   return conversation.copyWith(
     lastMessageContent: visible.lastMessageContent,
     lastMessageIsVideoShare: visible.lastMessageIsVideoShare,
+    lastMessageSubject: visible.lastMessageSubject,
+    clearLastMessageSubject: visible.lastMessageSubject == null,
     lastMessageTimestamp: timestamp,
     lastMessageSenderPubkey: visible.lastMessageSenderPubkey,
     isRead: isRead,

@@ -90,6 +90,30 @@ void main() {
     );
 
     blocTest<ExploreTabsCubit, ExploreTabsState>(
+      'adds Series right after Lists when series are available',
+      build: _buildCubit,
+      act: (cubit) => cubit.updateAvailability(
+        classicsAvailable: false,
+        newCreatorsAvailable: false,
+        forYouAvailable: false,
+        appsAvailable: false,
+        seriesAvailable: true,
+      ),
+      expect: () => [
+        isA<ExploreTabsState>()
+            .having((s) => s.seriesAvailable, 'seriesAvailable', isTrue)
+            .having((s) => s.tabNames, 'tabNames', const [
+              'latest',
+              'popular',
+              'categories',
+              'lists',
+              exploreSeriesTabName,
+              'badges',
+            ]),
+      ],
+    );
+
+    blocTest<ExploreTabsCubit, ExploreTabsState>(
       'does not emit when availability is unchanged',
       build: _buildCubit,
       act: (cubit) => cubit.updateAvailability(

@@ -5831,6 +5831,33 @@ void main() {
         });
       });
 
+      test('asks for series only, or for lists that are not series', () async {
+        for (final filter in PublicListSeriesFilter.values) {
+          answer('{"data": [], "pagination": {"has_more": false}}');
+
+          await client.discoverLists(
+            kind: PublicListKind.videos,
+            series: filter,
+          );
+
+          expect(requestedUri().queryParameters, {
+            'kind': '30005',
+            'limit': '25',
+            'series': filter.value,
+          }, reason: filter.name);
+        }
+      });
+
+      test('refuses a series filter on people lists', () {
+        expect(
+          () => client.discoverLists(
+            kind: PublicListKind.people,
+            series: PublicListSeriesFilter.only,
+          ),
+          throwsArgumentError,
+        );
+      });
+
       test('refuses a page size the server does not take', () {
         for (final limit in [0, FunnelcakeApiClient.maxListSearchLimit + 1]) {
           expect(

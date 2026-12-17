@@ -55,6 +55,7 @@ class DivineAuthTextField extends StatefulWidget {
     this.hintText,
     this.errorText,
     this.autofillHints,
+    this.fillColor,
     this.showPasswordSemanticLabel = 'Show password',
     this.hidePasswordSemanticLabel = 'Hide password',
   });
@@ -145,6 +146,12 @@ class DivineAuthTextField extends StatefulWidget {
   /// Common values include [AutofillHints.email], [AutofillHints.password],
   /// and [AutofillHints.newPassword].
   final Iterable<String>? autofillHints;
+
+  /// Background of the field, in place of the default surface container.
+  ///
+  /// For a field on a card of that same color, where the default would make
+  /// its edges disappear. An error still shows its own background.
+  final Color? fillColor;
 
   /// Semantic label for the visibility toggle when password is obscured.
   ///
@@ -263,7 +270,7 @@ class _DivineAuthTextFieldState extends State<DivineAuthTextField> {
             decoration: BoxDecoration(
               color: _hasError
                   ? VineTheme.errorOverlay
-                  : context.vineColors.surfaceContainer,
+                  : widget.fillColor ?? context.vineColors.surfaceContainer,
               borderRadius: BorderRadius.circular(24),
               border: _hasError
                   ? Border.all(color: VineTheme.error, width: 2)

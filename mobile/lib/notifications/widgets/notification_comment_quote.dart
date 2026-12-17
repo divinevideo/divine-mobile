@@ -76,7 +76,8 @@ class _NotificationCommentQuoteState
       onProfileTap: (hexPubkey) => _navigateToProfile(context, hexPubkey),
       onVideoTap: (routeReference) => _navigateToVideo(context, routeReference),
       onMentionTap: (username) => _navigateToSearch(context, username),
-      onUrlTap: LinkifiedTextNavigation.launchRawUrl,
+      onUrlTap: (rawUrl) =>
+          LinkifiedTextNavigation.handleUrlTap(rawUrl, context: context),
     ).build();
     _replaceCurrentBodySpans(bodySpans);
 

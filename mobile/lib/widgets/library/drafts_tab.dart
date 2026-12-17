@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -354,9 +355,9 @@ class _DraftsList extends ConsumerWidget {
       category: LogCategory.video,
     );
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: true);
+    // Resolve the app-scoped cleanup owner before this library can unmount.
+    final publisher = ref.read(videoPublishProvider.notifier);
+    await publisher.clearAll(keepAutosavedDraft: true);
 
     if (!context.mounted) return;
 
@@ -365,13 +366,13 @@ class _DraftsList extends ConsumerWidget {
       from: VideoEditorScreen.libraryOrigin,
     ).push<void>(context);
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: true);
+    await publisher.clearAll(keepAutosavedDraft: true);
 
-    // Reload drafts after returning
+    // The editor saves clips to the library without telling this screen,
+    // so the clips list reloads along with the drafts.
     if (context.mounted) {
       context.read<DraftsLibraryBloc>().add(const DraftsLibraryLoadRequested());
+      context.read<ClipsLibraryBloc>().add(const ClipsLibraryClipsChanged());
     }
   }
 

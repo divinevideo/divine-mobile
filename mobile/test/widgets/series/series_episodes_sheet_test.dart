@@ -88,19 +88,22 @@ void main() {
     });
 
     /// Opens the sheet for a series of [episodes] where the first is watched
-    /// and the one at [currentIndex] plays.
+    /// and the one at [currentIndex] plays. The first was watched at
+    /// [lastWatched], which is after every episode came out when left out.
     Future<void> openSheet(
       WidgetTester tester, {
       int episodes = 3,
       int currentIndex = 1,
       List<VideoEvent>? videos,
       ThemeData? theme,
+      DateTime? lastWatched,
     }) async {
       final series = _series(episodes);
       final cubit = SeriesEpisodeStripCubit(
-        lastSeenAt: (videoId) =>
+        lastSeenAt: (videoId) => videoId == 'ep-1-event'
             // After the episodes, which come out in November of this year.
-            videoId == 'ep-1-event' ? DateTime(DateTime.now().year, 12) : null,
+            ? lastWatched ?? DateTime(DateTime.now().year, 12)
+            : null,
       );
       addTearDown(cubit.close);
       cubit.playerChanged(
@@ -380,6 +383,32 @@ void main() {
         expect(row(l10n.seriesStripEpisodeNotWatched('3')), findsOneWidget);
         handle.dispose();
       });
+
+      testWidgets(
+        'the New badge only on an unwatched episode that came out since the '
+        'viewer last watched',
+        (tester) async {
+          // Episode 2 came out before that, and 3 and 4 after it.
+          await openSheet(
+            tester,
+            episodes: 4,
+            currentIndex: 2,
+            lastWatched: DateTime(DateTime.now().year, 11, 2, 18),
+          );
+
+          final badge = find.text(l10n.seriesSheetNew);
+          expect(badge, findsOneWidget);
+          final newRow = tester.getRect(
+            find
+                .ancestor(
+                  of: find.text('Episode title 4'),
+                  matching: find.byType(GestureDetector),
+                )
+                .first,
+          );
+          expect(newRow.contains(tester.getCenter(badge)), isTrue);
+        },
+      );
 
       testWidgets('an episode that did not load, without a way to play it', (
         tester,

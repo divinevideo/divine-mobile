@@ -812,6 +812,125 @@ void main() {
       expect(built.audioVisualizer!.bandCount, data.bandCount);
     });
 
+    group('a text whose effect plays', () {
+      pie.ExportedLayer glitching({List<Uint8List>? effectFrames}) =>
+          pie.ExportedLayer(
+            layer: pie.TextLayer(
+              text: 'Glitch',
+              startTime: const Duration(seconds: 1),
+              endTime: const Duration(seconds: 3),
+              effect: const pie.TextLayerEffect(
+                type: pie.TextLayerEffectType.glitch,
+              ),
+            ),
+            bytes: Uint8List.fromList(const [3]),
+            logicalSize: const Size(10, 20),
+            effectFrames:
+                effectFrames ??
+                [
+                  for (var i = 0; i < 24; i++) Uint8List.fromList([i]),
+                ],
+          );
+
+      test('loops the frames of the effect from one layer', () {
+        final layers = VideoEditorRenderService.buildImageLayers(
+          capturedLayers: [glitching()],
+          bodySize: const Size(100, 200),
+          videoSize: const Size(300, 600),
+          targetAspectRatio: vertical,
+          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+        )!;
+
+        final sequence = layers.single;
+        expect(sequence.frames.map((f) => f.image.byteArray!.single), [
+          for (var i = 0; i < 24; i++) i,
+        ]);
+        // 12 frames a second, as in the editor.
+        expect(
+          sequence.frames.map((f) => f.duration).toSet(),
+          {const Duration(microseconds: 83333)},
+        );
+        expect(sequence.loop, isTrue);
+        expect(sequence.startTime, const Duration(seconds: 1));
+        expect(sequence.endTime, const Duration(seconds: 3));
+      });
+
+      // The loop is built from the still's layer, so it must sit, move and
+      // blend exactly as the still would.
+      test('keeps the place, the motion and the blend of the text', () {
+        pie.ExportedLayer moving(List<Uint8List> effectFrames) =>
+            pie.ExportedLayer(
+              layer: pie.TextLayer(
+                text: 'Glitch',
+                offset: const Offset(20, -30),
+                startTime: const Duration(seconds: 1),
+                endTime: const Duration(seconds: 3),
+                blendMode: BlendMode.screen,
+                animations: const [
+                  pie.LayerAnimation(
+                    type: pie.LayerAnimationType.fade,
+                    phase: pie.AnimationPhase.animateIn,
+                    duration: Duration(milliseconds: 300),
+                  ),
+                ],
+                keyframes: const [
+                  pie.LayerKeyframe(time: Duration.zero, offset: Offset.zero),
+                  pie.LayerKeyframe(
+                    time: Duration(seconds: 1),
+                    offset: Offset(10, 0),
+                    scale: 2,
+                  ),
+                ],
+                effect: const pie.TextLayerEffect(
+                  type: pie.TextLayerEffectType.glitch,
+                ),
+              ),
+              bytes: Uint8List.fromList(const [3]),
+              logicalSize: const Size(10, 20),
+              effectFrames: effectFrames,
+            );
+        ImageLayer exported(pie.ExportedLayer item) =>
+            VideoEditorRenderService.buildImageLayers(
+              capturedLayers: [item],
+              bodySize: const Size(100, 200),
+              videoSize: const Size(300, 600),
+              targetAspectRatio: vertical,
+              timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+            )!.single;
+
+        final still = exported(moving(const []));
+        final sequence = exported(
+          moving([
+            for (var i = 0; i < 24; i++) Uint8List.fromList([i]),
+          ]),
+        );
+
+        expect(sequence.frames, hasLength(24));
+        expect(still.animations, isNotEmpty);
+        expect(still.keyframes, isNotEmpty);
+        expect(sequence.offset, still.offset);
+        expect(sequence.size, still.size);
+        expect(sequence.animations, still.animations);
+        expect(sequence.keyframes, still.keyframes);
+        expect(sequence.keyframeClock, still.keyframeClock);
+        expect(sequence.blendMode, LayerBlendMode.screen);
+      });
+
+      test('exports the captured image when the effect does not play', () {
+        final layers = VideoEditorRenderService.buildImageLayers(
+          capturedLayers: [glitching(effectFrames: const [])],
+          bodySize: const Size(100, 200),
+          videoSize: const Size(300, 600),
+          targetAspectRatio: vertical,
+          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+        )!;
+
+        final layer = layers.single;
+        expect(layer.frames, isEmpty);
+        expect(layer.image.byteArray, [3]);
+      });
+    });
+
     group('word-highlighted captions', () {
       pie.ExportedLayer karaoke() => pie.ExportedLayer(
         layer: pie.TextLayer(

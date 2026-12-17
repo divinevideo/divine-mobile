@@ -374,6 +374,16 @@ void _stubBuildDeletionRumor(_MockNIP17MessageService service) {
   );
 }
 
+/// No stored message names the room, so a preview refresh keeps its name.
+void _stubNoNewestSubject(_MockDirectMessagesDao dao) {
+  when(
+    () => dao.newestSubject(
+      conversationId: any(named: 'conversationId'),
+      ownerPubkey: any(named: 'ownerPubkey'),
+    ),
+  ).thenAnswer((_) async => null);
+}
+
 class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
 
 class _MockConversationsDao extends Mock implements ConversationsDao {}
@@ -1028,6 +1038,7 @@ void main() {
           content: any(named: 'content'),
           tags: any(named: 'tags'),
           eventKind: any(named: 'eventKind'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
 
@@ -15432,7 +15443,7 @@ void main() {
 
     void stubPlainPreview() {
       when(
-        () => mockConversationsDao.latestPreviewTags(
+        () => mockConversationsDao.latestPreviewMetadata(
           any(),
           ownerPubkey: any(named: 'ownerPubkey'),
         ),
@@ -15896,6 +15907,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         });
@@ -15930,6 +15942,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         });
@@ -15964,6 +15977,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).called(1);
         });
@@ -15990,6 +16004,7 @@ void main() {
               content: captureAny(named: 'content'),
               tags: captureAny(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).captured;
           expect(captured, isNotEmpty);
@@ -16034,6 +16049,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         },
@@ -16059,6 +16075,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).called(1);
       });
@@ -16187,6 +16204,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).called(1);
         },
@@ -16210,6 +16228,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         );
       });
@@ -16252,6 +16271,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         },
@@ -16276,6 +16296,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         );
       });
@@ -20988,7 +21009,10 @@ void main() {
     // -----------------------------------------------------------------
 
     group('deleteMessageForEveryone', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -21130,12 +21154,11 @@ void main() {
           ).thenAnswer((_) async => true);
 
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
 
           when(
             () => mockConversationsDao.upsertConversation(
@@ -21274,12 +21297,11 @@ void main() {
           ).thenAnswer((_) async => true);
 
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
 
           when(
             () => mockConversationsDao.upsertConversation(
@@ -21484,12 +21506,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.upsertConversation(
             id: any(named: 'id'),
@@ -21638,12 +21659,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.upsertConversation(
             id: any(named: 'id'),
@@ -21755,29 +21775,26 @@ void main() {
           stubSendRumor((_, _) => const NIP17SendResult.blocked('blocked'));
           var previewRead = 0;
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               conversationId,
-              limit: 1,
               ownerPubkey: _validPubkeyA,
             ),
           ).thenAnswer((_) async {
             previewRead++;
-            if (previewRead == 1) return [];
-            return [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _rumorEventId,
-                conversationId: conversationId,
-                senderPubkey: _validPubkeyA,
-                content: 'Hello',
-                createdAt: 1700000000,
-                giftWrapId: _giftWrapEventId,
-                messageKind: 14,
-                isDeleted: false,
-                twinCollapsed: false,
-                deletionPublishStatus: DirectMessagesDao.deletionBlocked,
-              ),
-            ];
+            if (previewRead == 1) return null;
+            return DirectMessageRow(
+              ownerPubkey: '',
+              id: _rumorEventId,
+              conversationId: conversationId,
+              senderPubkey: _validPubkeyA,
+              content: 'Hello',
+              createdAt: 1700000000,
+              giftWrapId: _giftWrapEventId,
+              messageKind: 14,
+              isDeleted: false,
+              twinCollapsed: false,
+              deletionPublishStatus: DirectMessagesDao.deletionBlocked,
+            );
           });
 
           final repo = createRepository();
@@ -21830,7 +21847,10 @@ void main() {
     });
 
     group('retryMessageDeletion', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -21902,28 +21922,25 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             conversationId,
-            limit: 1,
             ownerPubkey: _validPubkeyA,
           ),
         ).thenAnswer(
-          (_) async => [
-            DirectMessageRow(
-              ownerPubkey: '',
-              id: _rumorEventId,
-              conversationId: conversationId,
-              senderPubkey: _validPubkeyA,
-              content: 'Hello',
-              createdAt: 1700000000,
-              giftWrapId: _giftWrapEventId,
-              messageKind: 14,
-              isDeleted: false,
-              twinCollapsed: false,
-              deletionRumorJson: rumorJson,
-              deletionPublishStatus: DirectMessagesDao.deletionBlocked,
-            ),
-          ],
+          (_) async => DirectMessageRow(
+            ownerPubkey: '',
+            id: _rumorEventId,
+            conversationId: conversationId,
+            senderPubkey: _validPubkeyA,
+            content: 'Hello',
+            createdAt: 1700000000,
+            giftWrapId: _giftWrapEventId,
+            messageKind: 14,
+            isDeleted: false,
+            twinCollapsed: false,
+            deletionRumorJson: rumorJson,
+            deletionPublishStatus: DirectMessagesDao.deletionBlocked,
+          ),
         );
         when(
           () => mockConversationsDao.upsertConversation(
@@ -24742,12 +24759,11 @@ void main() {
 
         // Stub _refreshConversationPreview: no messages remain
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             convId,
-            limit: 1,
             ownerPubkey: any(named: 'ownerPubkey'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
 
         when(
           () => mockConversationsDao.getConversation(
@@ -24855,12 +24871,11 @@ void main() {
             ),
           ).thenAnswer((_) async => true);
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => null);
           when(
             () => mockConversationsDao.getConversation(
               convId,
@@ -25329,12 +25344,11 @@ void main() {
           ),
         ).thenAnswer((_) async => true);
         when(
-          () => mockDirectMessagesDao.getMessagesForConversation(
+          () => mockDirectMessagesDao.latestPreviewedMessage(
             convId,
-            limit: 1,
             ownerPubkey: any(named: 'ownerPubkey'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => null);
         when(
           () => mockConversationsDao.getConversation(
             convId,
@@ -26671,7 +26685,10 @@ void main() {
     });
 
     group('_refreshConversationPreview', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final participants = [_validPubkeyA, _validPubkeyB]..sort();
       final convId = DmRepository.computeConversationId(participants);
@@ -26744,26 +26761,23 @@ void main() {
 
           // After deletion, one message remains
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer(
-            (_) async => [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _giftWrapEventId2,
-                conversationId: convId,
-                senderPubkey: _validPubkeyB,
-                content: 'Older message',
-                createdAt: 1699999000,
-                giftWrapId: _giftWrapEventId2,
-                messageKind: 14,
-                isDeleted: false,
-                twinCollapsed: false,
-              ),
-            ],
+            (_) async => DirectMessageRow(
+              ownerPubkey: '',
+              id: _giftWrapEventId2,
+              conversationId: convId,
+              senderPubkey: _validPubkeyB,
+              content: 'Older message',
+              createdAt: 1699999000,
+              giftWrapId: _giftWrapEventId2,
+              messageKind: 14,
+              isDeleted: false,
+              twinCollapsed: false,
+            ),
           );
 
           when(
@@ -26874,27 +26888,24 @@ void main() {
 
           // After deletion, a file message remains
           when(
-            () => mockDirectMessagesDao.getMessagesForConversation(
+            () => mockDirectMessagesDao.latestPreviewedMessage(
               convId,
-              limit: 1,
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer(
-            (_) async => [
-              DirectMessageRow(
-                ownerPubkey: '',
-                id: _giftWrapEventId2,
-                conversationId: convId,
-                senderPubkey: _validPubkeyB,
-                content: 'https://blossom.example.com/file.enc',
-                createdAt: 1699999000,
-                giftWrapId: _giftWrapEventId2,
-                messageKind: EventKind.fileMessage,
-                isDeleted: false,
-                twinCollapsed: false,
-                fileType: 'image/jpeg',
-              ),
-            ],
+            (_) async => DirectMessageRow(
+              ownerPubkey: '',
+              id: _giftWrapEventId2,
+              conversationId: convId,
+              senderPubkey: _validPubkeyB,
+              content: 'https://blossom.example.com/file.enc',
+              createdAt: 1699999000,
+              giftWrapId: _giftWrapEventId2,
+              messageKind: EventKind.fileMessage,
+              isDeleted: false,
+              twinCollapsed: false,
+              fileType: 'image/jpeg',
+            ),
           );
 
           when(
@@ -30729,6 +30740,53 @@ void main() {
         },
       );
 
+      // A drift or SQLite error prints its statement with every bound value:
+      // the rumor's text and the members' pubkeys. A result's error reaches
+      // the app's log, which a bug report exports.
+      test(
+        'a sibling enqueue write failure keeps SQL values out of results '
+        'and crash reports',
+        () async {
+          const content = 'only the members should read this';
+          when(() => mockOutgoingDmsDao.enqueue(any())).thenAnswer((
+            invocation,
+          ) async {
+            final row = invocation.positionalArguments.first as OutgoingDm;
+            if (row.recipientPubkey == _validPubkeyC) {
+              throw StateError(
+                'database is locked, INSERT INTO outgoing_dms with '
+                '${row.rumorEventJson}',
+              );
+            }
+          });
+
+          final repository = createRepository(
+            outgoingDmsDao: mockOutgoingDmsDao,
+          );
+
+          final results = await repository.sendGroupMessage(
+            recipientPubkeys: [_validPubkeyB, _validPubkeyC],
+            content: content,
+          );
+
+          expect(results, hasLength(2));
+          for (final result in results) {
+            expect(result.success, isFalse);
+            expect(result.error, contains('$StateError'));
+            expect(result.error, isNot(contains(content)));
+            expect(result.error, isNot(contains(_validPubkeyC)));
+          }
+          final report = reporterCalls.single;
+          expect(
+            report.site,
+            DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
+          );
+          expect(report.error.toString(), contains('$StateError'));
+          expect(report.error.toString(), isNot(contains(content)));
+          expect(report.error.toString(), isNot(contains(_validPubkeyC)));
+        },
+      );
+
       test(
         'queue is opt-in: when no OutgoingDmsDao is injected, '
         'sendGroupMessage falls back to the direct-write behaviour',
@@ -32009,6 +32067,10 @@ void main() {
         ).thenAnswer((_) async => true);
         when(
           () => mockOutgoingDmsDao.incrementRetry(any()),
+        ).thenAnswer((_) async => true);
+        // A failed replay forgets any own copy kept for the row (#11524).
+        when(
+          () => mockOutgoingDmsDao.clearUnconfirmedSelfWrap(any()),
         ).thenAnswer((_) async => true);
       });
 

@@ -190,7 +190,7 @@ QueryExecutor openEncryptedConnection({
 /// It is intentionally **not** used as the startup guard for the large
 /// production database — that would add an unbounded whole-DB scan to every
 /// launch. The app-layer startup recovery instead uses the reactive
-/// `encryptedDatabaseOpensCleanly`, which forces Drift's `beforeOpen` cleanup
+/// `openDatabaseWithStartupProbe`, which forces Drift's `beforeOpen` cleanup
 /// (the operation that trips on the field corruption) rather than pre-scanning.
 Future<bool> encryptedDatabaseOpensWithKey({
   required String rawKeyHex,
@@ -1264,15 +1264,27 @@ Future<String> getSharedDatabasePath() async {
   applyDbCacheVersionReset(newPath);
 
   final docDir = await getApplicationDocumentsDirectory();
-  final legacyPath = p.join(
-    docDir.path,
-    'openvine',
-    'database',
-    'divine_db.db',
-  );
+  final legacyPath = buildSharedDatabasePath(docDir.path);
   await migrateLegacyDatabase(legacyPath: legacyPath, newPath: newPath);
 
   return newPath;
+}
+
+/// Checks Android's current and legacy database locations without running any
+/// migration or creating a version file. An existing directory is enough to
+/// require normal startup because an interrupted recovery can leave only
+/// sidecars or a backup.
+Future<bool> hasAndroidDatabaseDirectory() async {
+  final directories = await Future.wait([
+    getApplicationSupportDirectory(),
+    getApplicationDocumentsDirectory(),
+  ]);
+  for (final base in directories) {
+    if (File(buildSharedDatabasePath(base.path)).parent.existsSync()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Bump this version when startup needs to mark that a database compatibility

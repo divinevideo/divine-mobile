@@ -89,6 +89,7 @@ void main() {
       final nostrClient = _MockNostrClient();
       when(() => nostrClient.publicKey).thenReturn(_viewer);
       final ageVerification = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: prefs,
         isProtectedMinor: () => false,
         currentPubkeyHex: () => _viewer,

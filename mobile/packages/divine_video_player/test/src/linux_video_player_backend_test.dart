@@ -75,7 +75,7 @@ void main() {
               },
               videoControllerReady: (output) =>
                   (output as _FakeVideoController).ready.future,
-              videoViewBuilder: (_) => const SizedBox.expand(),
+              videoViewBuilder: (_, _) => const SizedBox.expand(),
             );
         final savedFactory = DivineVideoPlayerController.linuxBackendFactory;
         final savedForced = DivineVideoPlayerController.debugForceLinuxBackend;
@@ -1287,7 +1287,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         final states = <DivineVideoPlayerState>[];
         final errors = <Object>[];
@@ -1385,7 +1385,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
         await backend.setClips([
@@ -1423,7 +1423,7 @@ void main() {
           },
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         await backend.initialize(
           onStateChanged: states.add,
@@ -1470,7 +1470,7 @@ void main() {
           videoControllerReady: (controller) => outputs.length < 3
               ? Future<void>.error(StateError('Synthetic output failure'))
               : (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         await backend.initialize(
           onStateChanged: states.add,
@@ -1510,7 +1510,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
         player.volumeError = StateError('Synthetic volume failure');
@@ -1534,7 +1534,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         await backend.initialize(onStateChanged: (_) {}, onError: errors.add);
         await backend.setClips([
@@ -1573,7 +1573,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
       await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
       await backend.setClips([
@@ -1610,7 +1610,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
       await backend.initialize(
         onStateChanged: emitted.add,
@@ -1647,7 +1647,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         addTearDown(backend.dispose);
         await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
@@ -1691,7 +1691,7 @@ void main() {
           },
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         addTearDown(backend.dispose);
         await backend.initialize(onStateChanged: emitted.add, onError: (_) {});
@@ -1736,7 +1736,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
           durationProbe: (_) => duration.future,
         );
 
@@ -1777,7 +1777,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
         await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
       }
@@ -1802,6 +1802,33 @@ void main() {
       expect(() => backend.jumpToClip(0), throwsStateError);
     });
 
+    testWidgets('letterboxes the view by default and stretches on request', (
+      tester,
+    ) async {
+      final fits = <BoxFit>[];
+      late final MediaKitLinuxVideoPlayerBackend backend;
+      await tester.runAsync(() async {
+        backend = MediaKitLinuxVideoPlayerBackend(
+          mediaKitInitializer: _noop,
+          playerFactory: () => Player(platformPlayer: _FakePlatformPlayer()),
+          videoControllerFactory: (_) => _FakeVideoController(),
+          videoControllerReady: (_) => Completer<void>().future,
+          videoViewBuilder: (_, fit) {
+            fits.add(fit);
+            return const SizedBox.shrink();
+          },
+        );
+        await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
+      });
+
+      backend
+        ..buildView()
+        ..buildView(stretchToBox: true);
+
+      expect(fits, equals([BoxFit.contain, BoxFit.fill]));
+      await tester.runAsync(backend.dispose);
+    });
+
     testWidgets('initialize wires first-frame callback and buildView', (
       tester,
     ) async {
@@ -1815,7 +1842,7 @@ void main() {
           videoControllerFactory: (_) => fakeVideoController,
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const Text('Linux view'),
+          videoViewBuilder: (_, _) => const Text('Linux view'),
         );
         await backend.initialize(
           onStateChanged: emittedStates.add,
@@ -1856,7 +1883,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
 
         await backend.initialize(
@@ -1885,7 +1912,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
 
       await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
@@ -1909,7 +1936,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
         durationProbe: (_) async => 3.seconds,
       );
 
@@ -1936,7 +1963,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
 
       await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
@@ -1976,7 +2003,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
           durationProbe: (_) async => 7.seconds,
         );
 
@@ -2084,7 +2111,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
 
       await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
@@ -2107,7 +2134,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
         durationProbe: (_) async => 4.seconds,
       );
 
@@ -2138,7 +2165,7 @@ void main() {
           videoControllerFactory: (_) => fakeVideoController,
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
         );
 
         await backend.initialize(
@@ -2163,7 +2190,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
         durationProbe: (_) async => 4.seconds,
       );
 
@@ -2196,7 +2223,7 @@ void main() {
         videoControllerFactory: (_) => _FakeVideoController(),
         videoControllerReady: (controller) =>
             (controller as _FakeVideoController).ready.future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
         durationProbe: (_) async => 10.seconds,
       );
       await backend.initialize(onStateChanged: (_) {}, onError: (_) {});
@@ -2266,7 +2293,7 @@ void main() {
           videoControllerFactory: (_) => _FakeVideoController(),
           videoControllerReady: (controller) =>
               (controller as _FakeVideoController).ready.future,
-          videoViewBuilder: (_) => const SizedBox.shrink(),
+          videoViewBuilder: (_, _) => const SizedBox.shrink(),
           durationProbe: (_) async => 10.seconds,
         );
         await backend.initialize(

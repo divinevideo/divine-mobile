@@ -11,15 +11,23 @@ extension CuratedListPublication on CuratedListService {
     String? owner, {
     required bool recovering,
     required bool allowOfflineDraft,
+    required bool readUncachedOwnedList,
   }) async {
     final list = getListById(listId);
     // Creating a new coordinate has no cached replacement to reconcile.
     // Signed-out drafts stay local and never publish over relay data.
-    if (list == null) return true;
+    final String dTag;
+    if (list == null) {
+      if (!readUncachedOwnedList) return true;
+      if (owner == null || !listId.startsWith('$owner:')) return false;
+      dTag = listId.substring(owner.length + 1);
+    } else {
+      dTag = list.id;
+    }
     // readCurrentVersion refuses an empty d tag, so this list's current
     // version can never be read: refuse every change, deletion included,
     // rather than keep a draft that can never be sent.
-    if (list.id.isEmpty) {
+    if (dTag.isEmpty) {
       Log.warning(
         'Not changing a list with an empty d tag: its current version '
         'cannot be read',
@@ -29,13 +37,14 @@ extension CuratedListPublication on CuratedListService {
       return false;
     }
     if (owner == null) {
-      if (allowOfflineDraft && _canStageOfflineDraft(list)) {
+      if (allowOfflineDraft && list != null && _canStageOfflineDraft(list)) {
         _offlineListOperations.add(listId);
       }
       return true;
     }
-    if (list.pubkey != null && list.pubkey != owner) return false;
-    if (!recovering && !_defaultAuthority.canMutate(list)) {
+    if (list != null &&
+        ((list.pubkey != null && list.pubkey != owner) ||
+            (!recovering && !_defaultAuthority.canMutate(list)))) {
       return false;
     }
 
@@ -44,13 +53,13 @@ extension CuratedListPublication on CuratedListService {
     try {
       final snapshot = await _relayGateway.readOwnedListForMutation(
         owner,
-        list.id,
+        dTag,
         timeout: _relaySyncTimeout,
         cancelled: cancel.future,
       );
       if (cancel.isCompleted || !_isCurrent(owner)) return false;
       if (!snapshot.completedNormally) {
-        if (allowOfflineDraft && _canStageOfflineDraft(list)) {
+        if (allowOfflineDraft && list != null && _canStageOfflineDraft(list)) {
           _offlineListOperations.add(listId);
           return true;
         }
@@ -67,8 +76,10 @@ extension CuratedListPublication on CuratedListService {
       final current = getListById(listId);
       return !cancel.isCompleted &&
           _isCurrent(owner) &&
-          current != null &&
-          _relayEvidence.allows(current);
+          (current == null
+              ? list == null &&
+                    (events.isEmpty || _cacheStore.wasListDeleted(owner, dTag))
+              : _relayEvidence.allows(current));
     } on Object catch (error) {
       Log.warning(
         'Not changing list $listId: relay read failed (${error.runtimeType})',
@@ -76,6 +87,7 @@ extension CuratedListPublication on CuratedListService {
         category: LogCategory.system,
       );
       if (allowOfflineDraft &&
+          list != null &&
           !cancel.isCompleted &&
           _isCurrent(owner) &&
           _canStageOfflineDraft(list)) {
@@ -92,6 +104,7 @@ extension CuratedListPublication on CuratedListService {
     CuratedList sourceList, {
     Event? signedRetry,
     bool confirmed = false,
+    bool saveBeforeSend = true,
     bool duringInitialization = false,
     bool explicitDefaultIntent = false,
     void Function()? onPublicationUnconfirmed,
@@ -118,6 +131,7 @@ extension CuratedListPublication on CuratedListService {
         sourceList,
         signedRetry: signedRetry,
         confirmed: confirmed,
+        saveBeforeSend: saveBeforeSend,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
       );
       if (!published && isCurrentSession) {

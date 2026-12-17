@@ -2,6 +2,8 @@
 // ABOUTME: displayedMessages batch collapsing/suppression, reply linkage,
 // ABOUTME: and the sibling helpers that drive group-bubble status + actions.
 
+import 'dart:convert';
+
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +43,7 @@ OutgoingDm _outgoingDm({
   OutgoingWrapStatus recipientWrap = OutgoingWrapStatus.pending,
   OutgoingWrapStatus selfWrap = OutgoingWrapStatus.pending,
   String? sendBatchId,
+  String? rumorEventJson,
 }) {
   return OutgoingDm(
     id: id,
@@ -48,7 +51,8 @@ OutgoingDm _outgoingDm({
     recipientPubkey: recipientPubkey,
     content: content,
     createdAt: createdAtSec,
-    rumorEventJson: rumorId == null ? '{}' : '{"id":"$rumorId"}',
+    rumorEventJson:
+        rumorEventJson ?? (rumorId == null ? '{}' : '{"id":"$rumorId"}'),
     replyToId: replyToId,
     recipientWrapStatus: recipientWrap,
     selfWrapStatus: selfWrap,
@@ -67,6 +71,7 @@ DmMessage _message({
   int createdAtSec = 1700000000,
   String conversationId = _groupConversationId,
   String? sendBatchId,
+  String? subject,
 }) {
   return DmMessage(
     id: id,
@@ -76,6 +81,7 @@ DmMessage _message({
     createdAt: createdAtSec,
     giftWrapId: 'wrap-$id',
     sendBatchId: sendBatchId,
+    subject: subject,
   );
 }
 
@@ -85,15 +91,19 @@ OutgoingVideoDm _videoSend({
   required DateTime requestedAt,
   OutgoingVideoDmPhase phase = OutgoingVideoDmPhase.uploading,
   String? rumorEventId,
+  DateTime? stalledAt,
+  int? createdAt,
 }) {
   return OutgoingVideoDm(
     id: id,
     conversationId: _groupConversationId,
-    recipientPubkey: _recipientB,
+    recipientPubkeys: const [_recipientB],
     localPath: '/documents/$id.mp4',
     requestedAt: requestedAt,
+    stalledAt: stalledAt,
     phase: phase,
     rumorEventId: rumorEventId,
+    createdAt: createdAt,
   );
 }
 
@@ -117,6 +127,23 @@ void main() {
         );
 
         expect(before.displayedVideoSends, equals([sent]));
+        expect(after.displayedVideoSends, isEmpty);
+      });
+
+      test('hides an entry still publishing once its row is persisted', () {
+        final publishing = _videoSend(
+          id: 'video-publishing',
+          requestedAt: DateTime.utc(2026, 11, 13, 10),
+          phase: OutgoingVideoDmPhase.publishing,
+          rumorEventId: rowId,
+        );
+        final before = ConversationState(pendingVideoSends: [publishing]);
+        final after = ConversationState(
+          messages: [_message(id: rowId)],
+          pendingVideoSends: [publishing],
+        );
+
+        expect(before.displayedVideoSends, equals([publishing]));
         expect(after.displayedVideoSends, isEmpty);
       });
 
@@ -199,9 +226,206 @@ void main() {
       });
     });
 
+    group('displayedVideoSlots', () {
+      final stoppedAt = DateTime.utc(2026, 11, 13, 10);
+      final stoppedSec = stoppedAt.millisecondsSinceEpoch ~/ 1000;
+      final messages = [
+        _message(id: 'newest', createdAtSec: stoppedSec + 120),
+        _message(id: 'newer', createdAtSec: stoppedSec + 60),
+        _message(id: 'older', createdAtSec: stoppedSec - 60),
+      ];
+
+      test('is empty with nothing pending', () {
+        expect(
+          ConversationState(messages: messages).displayedVideoSlots,
+          isEmpty,
+        );
+      });
+
+      test('puts a send on its way below every message', () {
+        final uploading = _videoSend(
+          id: 'video-uploading',
+          requestedAt: stoppedAt,
+        );
+        final state = ConversationState(
+          messages: messages,
+          pendingVideoSends: [uploading],
+        );
+
+        expect(
+          state.displayedVideoSlots,
+          equals([PendingVideoSlot(uploading, newerMessageCount: 0)]),
+        );
+      });
+
+      test('keeps one that waits on the sender above what came after it '
+          'stopped', () {
+        final failed = _videoSend(
+          id: 'video-failed',
+          requestedAt: stoppedAt,
+          phase: OutgoingVideoDmPhase.failed,
+          stalledAt: stoppedAt,
+        );
+        final state = ConversationState(
+          messages: messages,
+          pendingVideoSends: [failed],
+        );
+
+        expect(
+          state.displayedVideoSlots,
+          equals([PendingVideoSlot(failed, newerMessageCount: 2)]),
+        );
+      });
+
+      test('keeps a send dated from the field above what was sent after '
+          'it', () {
+        // Text typed with the video goes out a second after it.
+        final dated = _videoSend(
+          id: 'video-dated',
+          requestedAt: stoppedAt,
+          createdAt: stoppedSec + 59,
+        );
+        final state = ConversationState(
+          messages: messages,
+          pendingVideoSends: [dated],
+        );
+
+        expect(
+          state.displayedVideoSlots,
+          equals([PendingVideoSlot(dated, newerMessageCount: 2)]),
+        );
+      });
+
+      test('puts a send on its way below one that waits', () {
+        final uploading = _videoSend(
+          id: 'video-uploading',
+          requestedAt: stoppedAt.subtract(const Duration(minutes: 1)),
+        );
+        final failed = _videoSend(
+          id: 'video-failed',
+          requestedAt: stoppedAt,
+          phase: OutgoingVideoDmPhase.failed,
+          stalledAt: stoppedAt,
+        );
+        final state = ConversationState(
+          pendingVideoSends: [uploading, failed],
+        );
+
+        expect(
+          state.displayedVideoSlots.map((slot) => slot.entry),
+          equals([uploading, failed]),
+        );
+      });
+    });
+
+    // NIP-17: the newest subject names the room. A rename still in the queue
+    // names it too, so the thread is retitled the moment the user saves.
+    group('newestSubject', () {
+      test('is the newest non-blank name, trimmed', () {
+        final state = ConversationState(
+          messages: [
+            _message(id: 'blank', createdAtSec: 1700000300, subject: '  '),
+            _message(id: 'plain', createdAtSec: 1700000200),
+            _message(
+              id: 'named',
+              createdAtSec: 1700000100,
+              subject: ' Pier crew ',
+            ),
+            _message(id: 'older', subject: 'Old name'),
+          ],
+        );
+
+        expect(state.newestSubject, equals('Pier crew'));
+      });
+
+      test('is null when no message names the group', () {
+        final state = ConversationState(messages: [_message(id: 'plain')]);
+
+        expect(state.newestSubject, isNull);
+      });
+
+      test('reads a rename still waiting in the outgoing queue', () {
+        final queued = _outgoingDm(
+          id: 'rename',
+          content: '',
+          createdAtSec: 1700000100,
+          rumorEventJson: jsonEncode({
+            'id': 'rename',
+            'tags': [
+              ['p', _recipientB],
+              ['subject', 'Night swim'],
+            ],
+          }),
+        );
+        final state = ConversationState(
+          messages: [
+            _message(id: 'named', subject: 'Pier crew'),
+          ],
+          pendingOutgoing: [queued],
+        );
+
+        expect(
+          state.displayedMessages
+              .firstWhere((message) => message.id == 'rename')
+              .subject,
+          equals('Night swim'),
+        );
+        expect(state.newestSubject, equals('Night swim'));
+      });
+
+      test('ignores a queued row whose rumor is not readable', () {
+        final queued = _outgoingDm(
+          id: 'broken',
+          createdAtSec: 1700000100,
+          rumorEventJson: 'not json',
+        );
+        final state = ConversationState(
+          messages: [
+            _message(id: 'named', subject: 'Pier crew'),
+          ],
+          pendingOutgoing: [queued],
+        );
+
+        expect(state.newestSubject, equals('Pier crew'));
+      });
+    });
+
     group('displayedMessages', () {
       const parentId =
           '7777777777777777777777777777777777777777777777777777777777777777';
+
+      test('keeps rows that share a second in the stored order while one is '
+          'still sending', () {
+        const sticker =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        const text =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        // Stored rows come newest first, a shared second broken by id
+        // descending, as DirectMessagesDao orders them.
+        final stored = [
+          _message(id: text, conversationId: _pairConversationId(_recipientB)),
+          _message(
+            id: sticker,
+            conversationId: _pairConversationId(_recipientB),
+          ),
+        ];
+        final sending = ConversationState(
+          messages: [stored.last],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: text,
+              rumorId: text,
+              conversationId: _pairConversationId(_recipientB),
+            ),
+          ],
+        );
+        final sent = ConversationState(messages: stored);
+
+        expect(
+          sending.displayedMessages.map((m) => m.id),
+          equals(sent.displayedMessages.map((m) => m.id)),
+        );
+      });
 
       test(
         'optimistic outgoing bubble carries its replyToId so an in-flight '
@@ -234,6 +458,36 @@ void main() {
           expect(bubble.replyToId, isNull);
         },
       );
+
+      test('optimistic outgoing bubble carries the rumor tags, so a sticker '
+          'shows as one from the moment it is sent', () {
+        const emojiTag = ['emoji', 'cat', 'https://example.com/cat.webp'];
+        final row = _outgoingDm(
+          id: 'rumor-sticker',
+          content: ':cat:',
+          rumorEventJson: jsonEncode({
+            'id': 'rumor-sticker',
+            'tags': [emojiTag],
+          }),
+        );
+        final state = ConversationState(pendingOutgoing: [row]);
+
+        expect(
+          state.displayedMessages.single.tags,
+          equals([emojiTag]),
+        );
+      });
+
+      test('optimistic outgoing bubble has no tags when the rumor cannot be '
+          'read', () {
+        final row = _outgoingDm(
+          id: 'rumor-broken',
+          rumorEventJson: 'not json',
+        );
+        final state = ConversationState(pendingOutgoing: [row]);
+
+        expect(state.displayedMessages.single.tags, isEmpty);
+      });
 
       test('a shared-rumor group batch exposes the wire id while retaining '
           'queue handles for recovery', () {
@@ -1016,6 +1270,150 @@ void main() {
                 'the persisted winner suppresses its own batch A pending '
                 "bubble but must not swallow batch B's independent send",
           );
+        },
+      );
+    });
+
+    group('newestSubject', () {
+      String renameRumorJson(String id, String subject) => jsonEncode({
+        'id': id,
+        'tags': [
+          ['subject', subject],
+        ],
+      });
+
+      test('ignores an unpersisted failed rename and keeps the prior name', () {
+        final state = ConversationState(
+          messages: [
+            _message(
+              id: 'persisted-old',
+              content: '',
+              subject: 'Old name',
+            ),
+          ],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: 'q-fail',
+              content: '',
+              createdAtSec: 1700000060,
+              recipientWrap: OutgoingWrapStatus.failed,
+              sendBatchId: 'batch-fail',
+              rumorEventJson: renameRumorJson('rumor-fail', 'Failed name'),
+            ),
+          ],
+        );
+
+        expect(state.newestSubject, equals('Old name'));
+      });
+
+      test(
+        'ignores an unpersisted blocked rename and keeps the prior name',
+        () {
+          final state = ConversationState(
+            messages: [
+              _message(
+                id: 'persisted-old',
+                content: '',
+                subject: 'Old name',
+              ),
+            ],
+            pendingOutgoing: [
+              _outgoingDm(
+                id: 'q-blocked',
+                content: '',
+                createdAtSec: 1700000060,
+                recipientWrap: OutgoingWrapStatus.blocked,
+                selfWrap: OutgoingWrapStatus.blocked,
+                sendBatchId: 'batch-blocked',
+                rumorEventJson: renameRumorJson(
+                  'rumor-blocked',
+                  'Blocked name',
+                ),
+              ),
+            ],
+          );
+
+          expect(
+            state.displayedMessages.map((message) => message.subject),
+            contains('Blocked name'),
+          );
+          expect(
+            state.statusFor('rumor-blocked'),
+            equals(DmDeliveryStatus.blocked),
+          );
+          expect(state.newestSubject, equals('Old name'));
+        },
+      );
+
+      // Stored once one member got it, a rename names the group even while
+      // another member's copy has failed.
+      test('keeps a stored rename whose sibling failed', () {
+        final state = ConversationState(
+          messages: [
+            _message(
+              id: 'rumor-renamed',
+              content: '',
+              createdAtSec: 1700000060,
+              sendBatchId: 'batch-renamed',
+              subject: 'Pier crew',
+            ),
+            _message(
+              id: 'persisted-old',
+              content: '',
+              subject: 'Old name',
+            ),
+          ],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: 'q-sibling',
+              recipientPubkey: _recipientC,
+              content: '',
+              createdAtSec: 1700000060,
+              recipientWrap: OutgoingWrapStatus.failed,
+              selfWrap: OutgoingWrapStatus.failed,
+              sendBatchId: 'batch-renamed',
+              rumorEventJson: renameRumorJson('rumor-renamed', 'Pier crew'),
+            ),
+          ],
+        );
+
+        expect(
+          state.statusFor('rumor-renamed'),
+          equals(DmDeliveryStatus.failed),
+        );
+        expect(state.newestSubject, equals('Pier crew'));
+      });
+
+      test(
+        'breaks a createdAt tie by the larger id even with pending rows',
+        () {
+          final state = ConversationState(
+            messages: [
+              _message(
+                id: 'aaa',
+                content: '',
+                createdAtSec: 1700000060,
+                subject: 'From aaa',
+              ),
+              _message(
+                id: 'bbb',
+                content: '',
+                createdAtSec: 1700000060,
+                subject: 'From bbb',
+              ),
+            ],
+            pendingOutgoing: [
+              _outgoingDm(
+                id: 'q-other',
+                content: 'in flight',
+                createdAtSec: 1700000050,
+                rumorId: 'rumor-other',
+                sendBatchId: 'batch-other',
+              ),
+            ],
+          );
+
+          expect(state.newestSubject, equals('From bbb'));
         },
       );
     });

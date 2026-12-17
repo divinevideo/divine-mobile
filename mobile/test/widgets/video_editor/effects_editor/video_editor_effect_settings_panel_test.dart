@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoDatePicker, DatePickerDateOrder;
+    show CupertinoDatePicker, CupertinoDatePickerMode, DatePickerDateOrder;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -516,7 +516,7 @@ void main() {
                       '${Directory.systemTemp.path}/clip.mp4',
                     ),
                     duration: const Duration(seconds: 3),
-                    recordedAt: DateTime(1998, 12, 24),
+                    recordedAt: DateTime(1998, 12, 24, 18, 30, 15),
                     targetAspectRatio: model.AspectRatio.vertical,
                     originalAspectRatio: 9 / 16,
                   ),
@@ -615,6 +615,31 @@ void main() {
           isNot(same(turned)),
         );
         expect(wheel(tester).initialDateTime, DateTime(1998, 12, 24));
+      });
+
+      testWidgets("starts the security cam's clock at the time the video was "
+          'recorded, and stores the time turned to', (tester) async {
+        await pumpPanel(tester, EditorEffectType.cctv);
+        CupertinoDatePicker clock() => tester.widget<CupertinoDatePicker>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CupertinoDatePicker &&
+                widget.mode == CupertinoDatePickerMode.time,
+          ),
+        );
+
+        expect(find.text(l10n.videoEditorEffectSettingTime), findsOneWidget);
+        expect(clock().initialDateTime, DateTime(2000, 1, 1, 18, 30));
+        expect(clock().use24hFormat, isTrue);
+
+        clock().onDateTimeChanged(DateTime(2000, 1, 1, 7, 5));
+        await tester.pumpAndSettle();
+
+        // The seconds the clock started at stay, as the wheel has none.
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.time],
+          7 * 3600 + 5 * 60 + 15,
+        );
       });
 
       testWidgets('hides the day and its format while the stamp is off', (

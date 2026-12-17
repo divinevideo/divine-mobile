@@ -69,6 +69,10 @@ void main() {
     late _MockDmRepository mockDmRepository;
     late _MockAuthService mockAuthService;
 
+    void stubSignInType() => when(
+      () => mockAuthService.authenticationSource,
+    ).thenReturn(AuthenticationSource.importedKeys);
+
     setUp(() {
       mockDmRepository = _MockDmRepository();
       mockAuthService = _MockAuthService();
@@ -135,6 +139,8 @@ void main() {
     });
 
     group('renders', () {
+      setUp(stubSignInType);
+
       // Only these tests pump the page and build a ConversationBloc, which
       // holds its loading state while the repository owner is unknown
       // (#8187). Declared here rather than in the shared setUp so the
@@ -231,7 +237,7 @@ void main() {
         addTearDown(outbox.dispose);
         outbox.sendVideo(
           conversationId: testConversationId,
-          recipientPubkey: otherPubkey,
+          recipientPubkeys: [otherPubkey],
           file: File('/tmp/clip.mp4'),
         );
         onPhase!(DmVideoSendPhase.uploading);
@@ -259,7 +265,10 @@ void main() {
 
         await tester.tap(find.byType(_ConversationOpener));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.dmPendingVideoUploading('50%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('50%')),
+          findsOneWidget,
+        );
 
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
@@ -267,13 +276,19 @@ void main() {
 
         await tester.tap(find.byType(_ConversationOpener));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.dmPendingVideoUploading('50%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('50%')),
+          findsOneWidget,
+        );
 
         upload.complete(uploaded);
         await tester.pumpAndSettle();
         // Sent while its row has not arrived: the bubble stays, without its
         // upload status.
-        expect(find.text(l10n.dmPendingVideoUploading('50%')), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('50%')),
+          findsNothing,
+        );
         expect(find.byType(PendingVideoBubble), findsOneWidget);
       });
 
@@ -661,6 +676,8 @@ void main() {
       );
     });
     group('when the conversation on screen is taken apart', () {
+      setUp(stubSignInType);
+
       const movedToId =
           '00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff';
       late StreamController<Set<String>> refiled;

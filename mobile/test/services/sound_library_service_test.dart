@@ -101,7 +101,7 @@ void main() {
 
         for (final sound in soundBotSounds) {
           expect(
-            File(sound.assetPath).existsSync(),
+            File(sound.assetPath!).existsSync(),
             isTrue,
             reason: '${sound.id} should reference a bundled sound asset',
           );
@@ -138,15 +138,16 @@ void main() {
         await manifestFile.readAsString(),
       );
 
-      final mp3Sounds = sounds
-          .where((sound) => sound.assetPath.endsWith('.mp3'))
-          .toList();
-      expect(mp3Sounds, isNotEmpty);
+      final mp3Paths = {
+        for (final sound in sounds)
+          if (sound.assetPath case final path? when path.endsWith('.mp3'))
+            sound.id: path,
+      };
+      expect(mp3Paths, isNotEmpty);
 
       final silentSoundIds = [
-        for (final sound in mp3Sounds)
-          if (!_mp3HasCodedAudio(File(sound.assetPath).readAsBytesSync()))
-            sound.id,
+        for (final MapEntry(key: id, value: path) in mp3Paths.entries)
+          if (!_mp3HasCodedAudio(File(path).readAsBytesSync())) id,
       ];
 
       expect(
@@ -154,6 +155,40 @@ void main() {
         isEmpty,
         reason: 'these bundled sounds decode to pure digital silence',
       );
+    });
+
+    group('sounds the app no longer ships', () {
+      late List<VineSound> sounds;
+
+      setUp(() async {
+        sounds = SoundLibraryService.parseManifest(
+          await File('assets/sounds/sounds_manifest.json').readAsString(),
+        );
+      });
+
+      test('every manifest sound ships its file or plays a moved copy', () {
+        final unplayable = [
+          for (final sound in sounds)
+            if (switch (sound.assetPath) {
+              final path? => !File(path).existsSync(),
+              null => !movedBundledSounds.containsKey(sound.id),
+            })
+              sound.id,
+        ];
+
+        expect(unplayable, isEmpty);
+      });
+
+      test('every moved sound is listed without a file, at its new length', () {
+        final listed = {for (final sound in sounds) sound.id: sound};
+
+        expect(listed.keys, containsAll(movedBundledSounds.keys));
+        for (final MapEntry(key: id, value: moved)
+            in movedBundledSounds.entries) {
+          expect(listed[id]!.assetPath, isNull, reason: id);
+          expect(listed[id]!.duration, moved.duration, reason: id);
+        }
+      });
     });
 
     test('searchSounds filters by query', () {

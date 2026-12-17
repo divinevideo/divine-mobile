@@ -281,6 +281,21 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets('renders Tips button with question icon', (tester) async {
+        await tester.pumpWidget(buildWidget());
+
+        expect(
+          find.bySemanticsLabel(l10n.cameraTipsOpenLabel),
+          findsOneWidget,
+        );
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is DivineIcon && w.icon == DivineIconName.question,
+          ),
+          findsOneWidget,
+        );
+      });
     });
 
     group('timeline toggle beside the timeline', () {

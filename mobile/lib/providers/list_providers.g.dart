@@ -704,7 +704,7 @@ final class VideoEventsByIdsProvider
   }
 }
 
-String _$videoEventsByIdsHash() => r'8b4540161a11e0f874b8b8b05e280d7e30e19fab';
+String _$videoEventsByIdsHash() => r'951a94509df8d031f76ec2f769ee677fa77b58ac';
 
 /// The videos a list names, for a discovered list that is not in local
 /// storage, as [_listVideos] reads them.
@@ -734,4 +734,125 @@ final class VideoEventsByIdsFamily extends $Family
 
   @override
   String toString() => r'videoEventsByIdsProvider';
+}
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+
+@ProviderFor(VideoEventsByIdsSettled)
+final videoEventsByIdsSettledProvider = VideoEventsByIdsSettledFamily._();
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+final class VideoEventsByIdsSettledProvider
+    extends $NotifierProvider<VideoEventsByIdsSettled, bool> {
+  /// Whether [videoEventsByIds] has finished reading these ids, so a video it
+  /// has not shown is not coming. The stream itself cannot tell: a read that
+  /// fails after a first paint keeps what is shown and surfaces no error.
+  VideoEventsByIdsSettledProvider._({
+    required VideoEventsByIdsSettledFamily super.from,
+    required List<String> super.argument,
+  }) : super(
+         retry: null,
+         name: r'videoEventsByIdsSettledProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$videoEventsByIdsSettledHash();
+
+  @override
+  String toString() {
+    return r'videoEventsByIdsSettledProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  VideoEventsByIdsSettled create() => VideoEventsByIdsSettled();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VideoEventsByIdsSettledProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$videoEventsByIdsSettledHash() =>
+    r'd85f739747af45387ab484792f17df6c15ecc9e2';
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+
+final class VideoEventsByIdsSettledFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          VideoEventsByIdsSettled,
+          bool,
+          bool,
+          bool,
+          List<String>
+        > {
+  VideoEventsByIdsSettledFamily._()
+    : super(
+        retry: null,
+        name: r'videoEventsByIdsSettledProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether [videoEventsByIds] has finished reading these ids, so a video it
+  /// has not shown is not coming. The stream itself cannot tell: a read that
+  /// fails after a first paint keeps what is shown and surfaces no error.
+
+  VideoEventsByIdsSettledProvider call(List<String> videoIds) =>
+      VideoEventsByIdsSettledProvider._(argument: videoIds, from: this);
+
+  @override
+  String toString() => r'videoEventsByIdsSettledProvider';
+}
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+
+abstract class _$VideoEventsByIdsSettled extends $Notifier<bool> {
+  late final _$args = ref.$arg as List<String>;
+  List<String> get videoIds => _$args;
+
+  bool build(List<String> videoIds);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
 }

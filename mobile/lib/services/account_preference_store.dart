@@ -15,14 +15,17 @@ import 'package:unified_logger/unified_logger.dart';
 /// The complete allowlist of account choices. Credentials, local consent,
 /// hardware, permissions, caches and developer switches never enter this map.
 abstract final class AccountPreferenceRegistry {
+  /// The account's own 18+ confirmation.
+  static const adultContentVerified = 'adult_content_verified';
+
   static const strings = {
     'content_language',
     'subtitle_target_language',
     'app_locale',
     'account_content_label',
   };
-  static const booleans = {
-    'adult_content_verified',
+  static const booleans = <String>{
+    adultContentVerified,
     'audio_sharing_enabled',
     'following_moderation_enabled',
     'show_divine_hosted_only',
@@ -40,6 +43,7 @@ abstract final class AccountPreferenceRegistry {
     'newPostsEnabled',
     'campaignsEnabled',
     'directMessagesEnabled',
+    'summarizedDeliveryEnabled',
   };
   static Set<String> get keys => {
     ...strings,
@@ -92,6 +96,12 @@ class AccountPreferenceStore {
 
   static const projectionOwnerStorageKey =
       'account_preferences_projection_owner';
+
+  /// Choices each account makes for itself. The import of older device settings
+  /// leaves them out.
+  static const _neverImported = <String>{
+    AccountPreferenceRegistry.adultContentVerified,
+  };
 
   /// Device-wide provenance, retained on switch to prevent cross-account seed.
   static const List<String> deviceScopedPrefsKeys = [projectionOwnerStorageKey];
@@ -332,6 +342,7 @@ class AccountPreferenceStore {
           }
         }
       }
+      _neverImported.forEach(legacy.remove);
       final categories = _readLegacyCategories(
         categorySource,
         older: LegacyContentFilterPreferences.adultPreference(olderAdultIndex),

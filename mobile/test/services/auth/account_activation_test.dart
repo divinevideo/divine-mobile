@@ -38,6 +38,8 @@ void main() {
   late SecureKeyStorage storage;
   late _Discovery discovery;
   late Map<String, String> native;
+  late List<String> nativeReads;
+  void Function(String key)? onNativeWrite;
   Completer<void>? writeEntered;
   Completer<void>? resumeWrite;
   var holdNextPrimary = false;
@@ -50,6 +52,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     native = {};
+    nativeReads = [];
+    onNativeWrite = null;
     holdNextPrimary = false;
     heldKey = primaryKey;
     refusedKey = null;
@@ -62,8 +66,10 @@ void main() {
       final key = args['key'] as String?;
       switch (call.method) {
         case 'read':
+          nativeReads.add(key!);
           return native[key];
         case 'write':
+          onNativeWrite?.call(key!);
           if (key == refusedKey && args['value'] == failedValue) {
             throw PlatformException(code: 'test_native_write_refused');
           }
@@ -557,6 +563,58 @@ void main() {
       expect(auth.currentPublicKeyHex, isNull);
       expect(native['keycast_session'], isNull);
     });
+  });
+
+  group('cold last-used restore', () {
+    late String owner;
+
+    // Signs in once, then drops the key cache as a new process would, unless
+    // [warmCache] keeps it.
+    Future<AuthService> restartedAuth({bool warmCache = false}) async {
+      final previous = subject();
+      final imported = await previous.importFromHex('2' * 64);
+      expect(imported.success, isTrue);
+      owner = previous.currentPublicKeyHex!;
+      if (!warmCache) storage.clearCache();
+      nativeReads.clear();
+      return subject();
+    }
+
+    for (final warmCache in [false, true]) {
+      test('reads PRIMARY from native storage once '
+          '(${warmCache ? 'warm' : 'cold'} key cache)', () async {
+        final auth = await restartedAuth(warmCache: warmCache);
+
+        await auth.initialize();
+
+        expect(auth.currentPublicKeyHex, owner);
+        expect(auth.committedAccountActivationReceipt!.isCurrent, isTrue);
+        // The activation readback trusts this read, so it must come from
+        // storage even when the cache already holds a key.
+        expect(nativeReads.where((key) => key == primaryKey), hasLength(1));
+      });
+    }
+
+    test(
+      'stores the identity archive once the account is authenticated',
+      () async {
+        final auth = await restartedAuth();
+        final archiveKey =
+            'saved_identity_${NostrKeyUtils.encodePubKey(owner)}';
+        // As after an upgrade from a build that never wrote the archive, so
+        // only this restore can produce it.
+        native.remove(archiveKey);
+        final statesAtArchiveWrite = <AuthState>[];
+        onNativeWrite = (key) {
+          if (key == archiveKey) statesAtArchiveWrite.add(auth.authState);
+        };
+
+        await auth.initialize();
+
+        expect(statesAtArchiveWrite, [AuthState.authenticated]);
+        expect(native[archiveKey], contains(owner));
+      },
+    );
   });
 
   group('coupled OAuth native settlement', () {

@@ -341,6 +341,75 @@ void main() {
       },
     );
 
+    test('dates a message with the time it is given', () async {
+      final queued = await repository.sendMessage(
+        recipientPubkey: peerB,
+        content: 'sent after a sticker',
+        backgroundDelivery: true,
+        createdAt: 1700000123,
+      );
+      final row = (await outgoingDao.getById(queued.queuedRumorId!))!;
+      expect(row.createdAt, equals(1700000123));
+      final finished = repository.recoverFullSend(rumorId: row.id);
+      discovery.complete();
+      expect((await finished).success, isTrue);
+      final messages = await repository.getMessages(row.conversationId);
+      expect(messages.single.createdAt, equals(1700000123));
+    });
+
+    test(
+      'previews the first message of a new conversation with its own time',
+      () async {
+        final queued = await repository.sendMessage(
+          recipientPubkey: peerB,
+          content: 'first words',
+          backgroundDelivery: true,
+          createdAt: 1700000123,
+        );
+        final row = (await outgoingDao.getById(queued.queuedRumorId!))!;
+        Future<ConversationRow> preview() async => (await ConversationsDao(
+          db,
+        ).getConversation(row.conversationId, ownerPubkey: owner))!;
+        final shown = await preview();
+        expect(shown.lastMessageId, row.rumorId);
+        expect(shown.lastMessageTimestamp, 1700000123);
+
+        final finished = repository.recoverFullSend(rumorId: row.id);
+        discovery.complete();
+        expect((await finished).success, isTrue);
+
+        final stored = await preview();
+        expect(stored.lastMessageId, row.rumorId);
+        expect(stored.lastMessageTimestamp, 1700000123);
+      },
+    );
+
+    test('a retried message keeps its own time in the preview', () async {
+      failPublishes = true;
+      final queued = await repository.sendMessage(
+        recipientPubkey: peerB,
+        content: 'retry me',
+        backgroundDelivery: true,
+        createdAt: 1700000123,
+      );
+      final row = (await outgoingDao.getById(queued.queuedRumorId!))!;
+      final attempt = repository.recoverFullSend(rumorId: row.id);
+      discovery.complete();
+      expect((await attempt).success, isFalse);
+      failPublishes = false;
+
+      expect(
+        (await repository.recoverFullSend(rumorId: row.id)).success,
+        isTrue,
+      );
+
+      final preview = (await ConversationsDao(
+        db,
+      ).getConversation(row.conversationId, ownerPubkey: owner))!;
+      expect(preview.lastMessageId, row.rumorId);
+      expect(preview.lastMessageTimestamp, 1700000123);
+    });
+
     test(
       'a synced self-copy stays queued until the recipient route accepts',
       () async {

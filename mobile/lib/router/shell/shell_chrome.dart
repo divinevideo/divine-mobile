@@ -128,8 +128,20 @@ class ShellChrome extends StatelessWidget {
               right: columnOnRight,
               child: Column(
                 children: [
-                  Expanded(child: child),
-                  const UpdateBanner(),
+                  // The update card floats over the content, so it never
+                  // resizes the branches when it comes and goes.
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        child,
+                        const Align(
+                          alignment: Alignment.bottomCenter,
+                          child: UpdateBanner(),
+                        ),
+                      ],
+                    ),
+                  ),
                   if (!navAtBottom) const EnvironmentIndicatorLine(),
                 ],
               ),

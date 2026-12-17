@@ -377,6 +377,159 @@ void main() {
       });
     });
 
+    group('checkForUpdate on an App Store install', () {
+      void stubVersions({
+        required String gitHub,
+        required String store,
+        String? minimumVersion,
+        int storeAgeInDays = 1,
+      }) {
+        when(client.fetchLatestRelease).thenAnswer(
+          (_) async =>
+              buildInfo(version: gitHub, minimumVersion: minimumVersion),
+        );
+        when(client.fetchAppStoreVersion).thenAnswer(
+          (_) async => AppStoreVersion(
+            version: store,
+            releasedAt: DateTime.now().subtract(Duration(days: storeAgeInDays)),
+          ),
+        );
+      }
+
+      for (final source in [InstallSource.appStore, InstallSource.testFlight]) {
+        test('offers nothing the store lacks to ${source.name}', () async {
+          stubVersions(gitHub: '1.0.41', store: '1.0.38');
+
+          final repo = buildRepo(
+            currentVersion: '1.0.38',
+            installSource: source,
+          );
+
+          expect(
+            await repo.checkForUpdate(),
+            equals(const UpdateCheckResult.none()),
+          );
+          expect(
+            prefs.getString(UpdatePrefsKeys.appStoreLatestVersion),
+            isNull,
+          );
+        });
+      }
+
+      test('offers the store version, without the notes of another', () async {
+        stubVersions(gitHub: '1.0.41', store: '1.0.38');
+
+        final repo = buildRepo(
+          currentVersion: '1.0.37',
+          installSource: InstallSource.appStore,
+        );
+        final result = await repo.checkForUpdate();
+
+        expect(result!.urgency, equals(UpdateUrgency.gentle));
+        expect(result.latestVersion, equals('1.0.38'));
+        expect(result.downloadUrl, equals(DownloadUrls.appStore));
+        expect(result.releaseHighlights, isEmpty);
+        expect(result.releaseNotesUrl, isNull);
+      });
+
+      test('keeps the release notes when both versions match', () async {
+        stubVersions(gitHub: '1.0.41', store: '1.0.41');
+
+        final repo = buildRepo(installSource: InstallSource.appStore);
+        final result = await repo.checkForUpdate();
+
+        expect(result!.releaseHighlights, equals(['New feature']));
+        expect(result.releaseNotesUrl, endsWith('/tag/1.0.41'));
+      });
+
+      test('ignores cached updates from before the App Store check', () async {
+        await prefs.setString(
+          UpdatePrefsKeys.lastChecked,
+          DateTime.now().toIso8601String(),
+        );
+        await prefs.setString(UpdatePrefsKeys.latestVersion, '1.0.41');
+        await prefs.setString(
+          UpdatePrefsKeys.downloadUrl,
+          DownloadUrls.appStore,
+        );
+        final repo = buildRepo(
+          currentVersion: '1.0.38',
+          installSource: InstallSource.appStore,
+        );
+
+        expect(await repo.checkForUpdate(), isNull);
+      });
+
+      test(
+        'restores a store-verified update inside the check window',
+        () async {
+          stubVersions(gitHub: '1.0.41', store: '1.0.38');
+          final repo = buildRepo(
+            currentVersion: '1.0.37',
+            installSource: InstallSource.appStore,
+          );
+
+          await repo.checkForUpdate();
+          final cached = await repo.checkForUpdate();
+
+          expect(cached!.latestVersion, '1.0.38');
+          expect(cached.downloadUrl, DownloadUrls.appStore);
+          expect(cached.urgency, UpdateUrgency.none);
+          verify(client.fetchAppStoreVersion).called(1);
+        },
+      );
+
+      test('measures the age from the store release', () async {
+        stubVersions(gitHub: '1.0.41', store: '1.0.38', storeAgeInDays: 15);
+
+        final repo = buildRepo(installSource: InstallSource.appStore);
+        final result = await repo.checkForUpdate();
+
+        expect(result!.urgency, equals(UpdateUrgency.moderate));
+      });
+
+      test('stays urgent below the minimum version', () async {
+        stubVersions(
+          gitHub: '1.0.41',
+          store: '1.0.38',
+          minimumVersion: '1.0.30',
+        );
+
+        final repo = buildRepo(installSource: InstallSource.appStore);
+        final result = await repo.checkForUpdate();
+
+        expect(result!.urgency, equals(UpdateUrgency.urgent));
+      });
+
+      test('offers nothing new when the store lookup fails', () async {
+        when(
+          client.fetchLatestRelease,
+        ).thenAnswer((_) async => buildInfo(version: '1.0.41'));
+        when(
+          client.fetchAppStoreVersion,
+        ).thenThrow(const AppVersionFetchException('no network'));
+
+        final repo = buildRepo(installSource: InstallSource.appStore);
+
+        expect(
+          await repo.checkForUpdate(),
+          equals(const UpdateCheckResult.none()),
+        );
+      });
+
+      test('other installs never ask the App Store', () async {
+        when(
+          client.fetchLatestRelease,
+        ).thenAnswer((_) async => buildInfo(version: '1.0.41'));
+
+        final repo = buildRepo(installSource: InstallSource.playStore);
+        final result = await repo.checkForUpdate();
+
+        expect(result!.latestVersion, equals('1.0.41'));
+        verifyNever(client.fetchAppStoreVersion);
+      });
+    });
+
     group('dismissUpdate', () {
       test('persists version and timestamp', () async {
         final repo = buildRepo();

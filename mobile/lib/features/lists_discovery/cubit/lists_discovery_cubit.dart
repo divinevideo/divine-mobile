@@ -12,7 +12,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 
 export 'package:openvine/features/lists_discovery/cubit/lists_discovery_state.dart';
 
-/// How many lists each column shows.
+/// How many lists of each kind the gallery shows.
 const kListsDiscoveryColumnCap = 50;
 
 /// How many thumbnails each video-list card fan needs.
@@ -20,7 +20,7 @@ const kListsDiscoveryThumbnails = 5;
 
 /// Drives the Explore Lists discovery gallery.
 ///
-/// The two columns load independently: kind-30005 video lists arrive over
+/// The two sources load independently: kind-30005 video lists arrive over
 /// [CuratedListRepository.discoverLists], first as summaries and then
 /// completed with their videos and thumbnails, while kind-30000 people lists
 /// come from a one-shot [PeopleListsRepository.discoverPublicLists]. The
@@ -34,8 +34,10 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     required String? viewerPubkey,
     bool videoInitializationFailed = false,
     bool Function(String authorPubkey)? blockFilter,
+    bool excludeSeries = false,
     ListsDiscoveryState? seed,
   }) : _curatedListRepository = curatedListRepository,
+       _excludeSeries = excludeSeries,
        _peopleListsRepository = peopleListsRepository,
        _viewerPubkey = viewerPubkey,
        _blockFilter = blockFilter,
@@ -57,6 +59,9 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
   final bool _videoInitializationFailed;
   final bool Function(String authorPubkey)? _blockFilter;
 
+  /// Whether video series are left out, for Explore's Series tab lists them.
+  final bool _excludeSeries;
+
   StreamSubscription<List<CuratedListSearchResult>>? _videoSubscription;
 
   /// Settles when the video stream errors, completes, or the cubit closes —
@@ -64,7 +69,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
   /// pending [load] future would dangle forever.
   Completer<void>? _videoStreamSettled;
 
-  /// Loads both columns. Safe to call again to refresh.
+  /// Loads both sources. Safe to call again to refresh.
   Future<void> load() {
     if (_isSeeded || isClosed) return Future.value();
     return Future.wait([
@@ -105,6 +110,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
           // value is this feature's product invariant (the fan has 5 slots).
           // ignore: avoid_redundant_argument_values
           maxThumbnails: kListsDiscoveryThumbnails,
+          excludeSeries: _excludeSeries,
         )
         .listen(
           (results) {

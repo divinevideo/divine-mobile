@@ -57,6 +57,18 @@ class CrosspostingSettingsState extends Equatable {
   CrosspostingPlatform? get benefitCardPlatform =>
       allPlatformsDisconnected ? entries.first.platform : null;
 
+  /// The platforms that get their own card below the benefit card.
+  ///
+  /// The benefit card is already its platform's connect button, so that
+  /// platform is left out unless its connection expired: its card says so.
+  List<CrosspostingPlatformSettings> get platformCardEntries {
+    final benefitPlatform = benefitCardPlatform;
+    return [
+      for (final entry in entries)
+        if (entry.platform != benefitPlatform || entry.needsReauth) entry,
+    ];
+  }
+
   /// The first connected platform that could switch to automatic crossposting
   /// but has not, or `null` when the automatic-mode card is hidden.
   CrosspostingPlatform? get automaticModeCardPlatform {

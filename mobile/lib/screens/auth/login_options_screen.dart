@@ -71,7 +71,8 @@ class LoginOptionsScreen extends ConsumerWidget {
             pendingVerificationService: pendingVerificationService,
             validationMessages: AuthValidationMessages.fromL10n(l10n),
             emailConfirmationRepository: emailConfirmationRepository,
-            analyticsTracker: ref.watch(authAnalyticsTrackerProvider),
+            // Fixed until an account switch, which remounts this screen.
+            analyticsTracker: ref.read(authAnalyticsTrackerProvider),
           )..initialize(
             isSignIn: true,
             initialEmail: initialEmail,

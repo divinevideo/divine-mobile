@@ -15,6 +15,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/moderation_account_preferences.dart';
 import 'package:openvine/services/moderation_label_history_reader.dart';
 import 'package:openvine/services/moderation_label_history_recovery.dart';
+import 'package:openvine/services/moderation_label_index.dart';
 import 'package:openvine/services/moderation_label_preview_observation.dart';
 import 'package:openvine/services/moderation_label_replay_window.dart';
 import 'package:openvine/services/moderation_label_tail_history_proof.dart';
@@ -184,6 +185,12 @@ class ModerationLabelService {
   }
 
   Stream<int> get previewChanges => _previewObservation.changes;
+
+  /// Fires after the labels this service holds change.
+  ///
+  /// Unlike [previewChanges], listening does not start the relay checks that
+  /// previews need before they can rely on a label being absent.
+  Stream<void> get labelChanges => _labels.changes;
 
   /// Absence of a warning is usable only after all intended histories and
   /// their matching live tail have caught up for this account.
@@ -366,17 +373,7 @@ class ModerationLabelService {
   Set<String> get customLabelers =>
       _subscribedLabelers.difference({_divineModerationPubkey});
 
-  /// Labels keyed by target event ID.
-  final Map<String, List<ModerationLabel>> _labelsByEventId = {};
-
-  /// Labels keyed by target addressable id (`a` tag).
-  final Map<String, List<ModerationLabel>> _labelsByAddressableId = {};
-
-  /// Labels keyed by target pubkey.
-  final Map<String, List<ModerationLabel>> _labelsByPubkey = {};
-
-  /// Labels keyed by content hash (from `x` tags).
-  final Map<String, List<ModerationLabel>> _labelsByHash = {};
+  final _labels = ModerationLabelIndex();
 
   /// Currently subscribed labeler pubkeys.
   final Set<String> _subscribedLabelers = {};
@@ -1087,31 +1084,31 @@ class ModerationLabelService {
 
   /// Get content-warning labels for a specific event ID.
   List<ModerationLabel> getContentWarnings(String eventId) {
-    return _labelsByEventId[eventId] ?? const [];
+    return _labels.byEventId[eventId] ?? const [];
   }
 
   /// Get content-warning labels for a specific addressable id (`a` tag).
   List<ModerationLabel> getContentWarningsByAddressableId(
     String addressableId,
   ) {
-    return _labelsByAddressableId[addressableId] ?? const [];
+    return _labels.byAddressableId[addressableId] ?? const [];
   }
 
   /// Get content-warning labels for a specific content hash (`x` tag).
   List<ModerationLabel> getContentWarningsByHash(String sha256) {
-    return _labelsByHash[sha256] ?? const [];
+    return _labels.byHash[sha256] ?? const [];
   }
 
   /// Get content-warning labels for a specific pubkey (account-level labels).
   List<ModerationLabel> getLabelsForPubkey(String pubkey) {
-    return _labelsByPubkey[pubkey] ?? const [];
+    return _labels.byPubkey[pubkey] ?? const [];
   }
 
   /// Get AI detection result for a specific event ID, if available.
   ///
   /// Looks for `ai-generated` labels from subscribed labelers.
   AIDetectionResult? getAIDetectionResult(String eventId) {
-    final labels = _labelsByEventId[eventId];
+    final labels = _labels.byEventId[eventId];
     if (labels == null) return null;
 
     for (final label in labels) {
@@ -1130,7 +1127,7 @@ class ModerationLabelService {
   ///
   /// Useful when matching moderation results to videos via their content hash.
   AIDetectionResult? getAIDetectionByHash(String sha256) {
-    final labels = _labelsByHash[sha256];
+    final labels = _labels.byHash[sha256];
     if (labels == null) return null;
 
     for (final label in labels) {
@@ -1147,8 +1144,8 @@ class ModerationLabelService {
 
   /// Check if an event has any content-warning labels from subscribed labelers.
   bool hasContentWarning(String eventId) {
-    return _labelsByEventId.containsKey(eventId) &&
-        _labelsByEventId[eventId]!.isNotEmpty;
+    return _labels.byEventId.containsKey(eventId) &&
+        _labels.byEventId[eventId]!.isNotEmpty;
   }
 
   /// Process a Kind 1985 label event and cache its labels.
@@ -1227,8 +1224,8 @@ class ModerationLabelService {
         if (!pending.isContentWarning(namespaces)) continue;
 
         for (final eventId in eventIds) {
-          _cacheLabel(
-            _labelsByEventId,
+          _labels.add(
+            _labels.byEventId,
             eventId,
             pending.toModerationLabel(
               labelerPubkey: labelerPubkey,
@@ -1238,8 +1235,8 @@ class ModerationLabelService {
           );
         }
         for (final addressableId in addressableIds) {
-          _cacheLabel(
-            _labelsByAddressableId,
+          _labels.add(
+            _labels.byAddressableId,
             addressableId,
             pending.toModerationLabel(
               labelerPubkey: labelerPubkey,
@@ -1249,8 +1246,8 @@ class ModerationLabelService {
           );
         }
         for (final pubkey in pubkeys) {
-          _cacheLabel(
-            _labelsByPubkey,
+          _labels.add(
+            _labels.byPubkey,
             pubkey,
             pending.toModerationLabel(
               labelerPubkey: labelerPubkey,
@@ -1260,8 +1257,8 @@ class ModerationLabelService {
           );
         }
         for (final hash in hashes) {
-          _cacheLabel(
-            _labelsByHash,
+          _labels.add(
+            _labels.byHash,
             hash,
             pending.toModerationLabel(labelerPubkey: labelerPubkey),
             deduplicate: deduplicateValues,
@@ -1276,16 +1273,6 @@ class ModerationLabelService {
         category: LogCategory.system,
       );
     }
-  }
-
-  void _cacheLabel(
-    Map<String, List<ModerationLabel>> cache,
-    String target,
-    ModerationLabel label, {
-    required bool deduplicate,
-  }) {
-    final labels = cache.putIfAbsent(target, () => []);
-    if (!deduplicate || !labels.any(label.hasSameWarningAs)) labels.add(label);
   }
 
   /// Stops saving labeler subscriptions to the device until [resume]. An
@@ -1380,18 +1367,7 @@ class ModerationLabelService {
     // Drop event dedup only with the rows themselves. Recovery merges into
     // the active mirror and retains its current replay window.
     _appliedLabelEventIds.remove(pubkey);
-    _labelsByEventId.forEach((_, labels) {
-      labels.removeWhere((l) => l.labelerPubkey == pubkey);
-    });
-    _labelsByPubkey.forEach((_, labels) {
-      labels.removeWhere((l) => l.labelerPubkey == pubkey);
-    });
-    _labelsByHash.forEach((_, labels) {
-      labels.removeWhere((l) => l.labelerPubkey == pubkey);
-    });
-    _labelsByAddressableId.forEach((_, labels) {
-      labels.removeWhere((l) => l.labelerPubkey == pubkey);
-    });
+    _labels.removeLabeler(pubkey);
   }
 
   /// Adopt [pubkey] as the moderation labeler identity.
@@ -1484,6 +1460,7 @@ class ModerationLabelService {
     _tailReplay.dispose();
     _historyRecovery.dispose();
     _previewObservation.close();
+    _labels.close();
     _tailGeneration++;
     unawaited(_relayReadyRetrySubscription?.cancel());
     _relayReadyRetrySubscription = null;

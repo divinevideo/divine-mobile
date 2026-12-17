@@ -68,6 +68,7 @@ void main() {
                   SettingsSearchRequirement.typingIndicators,
                 ).overrideWithValue(false),
                 isDeveloperModeEnabledProvider.overrideWithValue(false),
+                isProtectedMinorProvider.overrideWithValue(false),
                 for (final flag in [
                   FeatureFlag.blueskyPublishing,
                   FeatureFlag.advancedRelaySettings,
@@ -118,6 +119,7 @@ void main() {
                 SettingsSearchRequirement.typingIndicators,
               ).overrideWithValue(false),
               isDeveloperModeEnabledProvider.overrideWithValue(true),
+              isProtectedMinorProvider.overrideWithValue(false),
               isFeatureEnabledProvider(FeatureFlag.blueskyPublishing)
                   .overrideWithValue(true),
               isFeatureEnabledProvider(FeatureFlag.advancedRelaySettings)
@@ -201,6 +203,24 @@ void main() {
         });
       }
     });
+
+    for (final isProtectedMinor in [false, true]) {
+      test(
+        'the delivery choice is ${isProtectedMinor ? 'not ' : ''}offered '
+        'to ${isProtectedMinor ? 'a protected minor' : 'other accounts'}',
+        () {
+          expect(
+            _requirementHolds(
+              SettingsSearchItem.notificationSettingsDelivery.requirement,
+              [
+                isProtectedMinorProvider.overrideWithValue(isProtectedMinor),
+              ],
+            ),
+            !isProtectedMinor,
+          );
+        },
+      );
+    }
 
     group('typing indicators', () {
       final account = testPubkeyFromSeed(1);

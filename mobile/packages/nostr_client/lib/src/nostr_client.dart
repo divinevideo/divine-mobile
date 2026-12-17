@@ -806,7 +806,9 @@ class NostrClient {
   ///   relay serves it back
   ///
   /// Returns a [PublishResult] describing the outcome:
-  /// - [PublishSuccess] — the event was broadcast to at least one relay.
+  /// - [PublishSuccess] — at least one relay's socket took the frame. That
+  ///   is not acceptance: use [publishEventAwaitOk] when the caller needs a
+  ///   relay's `OK` (#11524).
   /// - [PublishNoRelays] — no relays were connected even after retry.
   /// - [PublishFailed] — the relay pool was reachable but the SDK send
   ///   returned null (e.g. a serialisation error).

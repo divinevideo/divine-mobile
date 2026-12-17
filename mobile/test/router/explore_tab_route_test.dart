@@ -159,6 +159,13 @@ void main() {
       );
     });
 
+    test('maps the series slug to the Series tab', () {
+      expect(
+        ExploreScreen.tabNameFromPathParameter('series'),
+        equals(exploreSeriesTabName),
+      );
+    });
+
     test('rejects unknown and underscore tab slugs', () {
       expect(ExploreScreen.tabNameFromPathParameter('garbage'), isNull);
       expect(ExploreScreen.tabNameFromPathParameter('for_you'), isNull);

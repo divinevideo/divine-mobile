@@ -26,6 +26,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       preferences = await SharedPreferences.getInstance();
       ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         currentPubkeyHex: () => _testPubkey,
       );
@@ -423,6 +424,36 @@ void main() {
         },
       );
 
+      test(
+        'an unverified show choice does not take effect once the viewer '
+        'verifies their age',
+        () async {
+          await ageService.initialize();
+          await service.initialize();
+
+          await service.setPreference(
+            ContentLabel.nudity,
+            ContentFilterPreference.show,
+          );
+          await ageService.setAdultContentVerified(true);
+
+          expect(ageService.isAdultContentVerified, isTrue);
+          expect(
+            service.getPreference(ContentLabel.nudity),
+            equals(ContentFilterPreference.hide),
+          );
+          final reloaded = ContentFilterService(
+            ageVerificationService: ageService,
+          );
+          addTearDown(reloaded.dispose);
+          await reloaded.initialize();
+          expect(
+            reloaded.getPreference(ContentLabel.nudity),
+            equals(ContentFilterPreference.hide),
+          );
+        },
+      );
+
       test('can set adult category to show when age verified', () async {
         await ageService.initialize();
         await ageService.setAdultContentVerified(true);
@@ -556,6 +587,7 @@ void main() {
           'adult_content_verified_$_testPubkey': true,
         });
         final minorAgeService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: await SharedPreferences.getInstance(),
           currentPubkeyHex: () => _testPubkey,
           isProtectedMinor: () => true,
@@ -906,6 +938,7 @@ void main() {
         await service.unlockAdultCategories();
 
         final newAgeService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -1102,6 +1135,7 @@ void main() {
         () async {
           var clearCount = 0;
           ageService = AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: preferences,
             currentPubkeyHex: () => _testPubkey,
           );
@@ -1232,6 +1266,7 @@ void main() {
         await migrationService.initialize();
 
         final restartedAgeService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );

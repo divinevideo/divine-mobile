@@ -1515,6 +1515,7 @@ void main() {
 
           expect(payload, isNot(contains('kinds')));
           expect(payload, isNot(contains('campaignsEnabled')));
+          expect(payload, isNot(contains('deliveryMode')));
           expect(payload['dmTicketHashes'], ['h1']);
           expect(payload['dmTicketRevokedHashes'], ['t1']);
         });
@@ -1576,9 +1577,23 @@ void main() {
 
           expect(payload['kinds'], contains(1059));
           expect(payload, contains('campaignsEnabled'));
+          expect(payload, containsPair('deliveryMode', 'instant'));
           expect(payload, isNot(contains('dmTicketHashes')));
           expect(payload, isNot(contains('dmTicketRevokedHashes')));
         });
+
+        test(
+          'a summarized choice tells the push service to summarize',
+          () async {
+            final payload = await payloadOf(
+              (service) => service.updatePreferences(
+                const NotificationPreferences(summarizedDeliveryEnabled: true),
+              ),
+            );
+
+            expect(payload, containsPair('deliveryMode', 'summarized'));
+          },
+        );
       });
 
       group('fetchPublishedTicketState', () {

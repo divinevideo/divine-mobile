@@ -13,6 +13,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 MARKERS = {
     'DIVINE_PLAYBACK_LOCAL_PIXELS_PASS',
     'DIVINE_PLAYBACK_HTTP_PIXELS_PASS',
+    'DIVINE_PLAYBACK_STRETCH_PIXELS_PASS',
     'DIVINE_PLAYBACK_INVALID_SOURCE_PASS',
     'DIVINE_PLAYBACK_PASS',
 }
@@ -33,7 +34,23 @@ class ProbeFailure implements Exception {
 
 enum FrameColor { green, red, blue }
 
-Future<void> checkPixels(GlobalKey key, FrameColor color) async {
+Future<void> checkPixels(GlobalKey key, FrameColor color) => checkRegions(
+  key,
+  width: 128,
+  height: 240,
+  expected: [
+    for (final point in [(32, 60), (64, 120), (96, 180)]) (point, color),
+  ],
+  failure: 'pixels_${color.name}',
+);
+
+Future<void> checkRegions(
+  GlobalKey key, {
+  required int width,
+  required int height,
+  required List<((int, int), FrameColor)> expected,
+  required String failure,
+}) async {
   final deadline = Stopwatch()..start();
   while (deadline.elapsed < const Duration(seconds: 10)) {
     SchedulerBinding.instance.scheduleFrame();
@@ -44,12 +61,12 @@ Future<void> checkPixels(GlobalKey key, FrameColor color) async {
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 1);
     try {
-      if (image.width != 128 || image.height != 240)
+      if (image.width != width || image.height != height)
         throw ProbeFailure('surface_size');
       final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (bytes == null) throw ProbeFailure('pixel_readback');
       var matches = true;
-      for (final point in [(32, 60), (64, 120), (96, 180)]) {
+      for (final (point, color) in expected) {
         final offset = (point.$2 * image.width + point.$1) * 4;
         final r = bytes.getUint8(offset);
         final g = bytes.getUint8(offset + 1);
@@ -67,7 +84,7 @@ Future<void> checkPixels(GlobalKey key, FrameColor color) async {
       image.dispose();
     }
   }
-  throw ProbeFailure('pixels_${color.name}');
+  throw ProbeFailure(failure);
 }
 
 Future<int> respond(HttpRequest request, List<int> data) async {
@@ -240,6 +257,59 @@ Future<void> main() async {
     await checkPixels(key, FrameColor.blue);
     if (requests == 0 || servedBytes == 0) throw ProbeFailure('http_unused');
     stdout.writeln('DIVINE_PLAYBACK_HTTP_PIXELS_PASS');
+
+    // A 1280x720 frame in a square box with stretchToBox, as the feed shows a
+    // legacy classic rendition. Its red and blue edge bands must reach the
+    // box's corners: a letterboxed picture leaves black bars above and below
+    // it, and a covering one crops both bands away.
+    await controller.pause();
+    final stretchKey = GlobalKey();
+    runApp(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ColoredBox(
+          color: const Color(0xffff00ff),
+          child: Center(
+            child: SizedBox(
+              width: 120,
+              height: 120,
+              child: RepaintBoundary(
+                key: stretchKey,
+                child: DivineVideoPlayer(
+                  controller: controller,
+                  stretchToBox: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final landscape = File(Platform.environment['DIVINE_PLAYBACK_LANDSCAPE']!);
+    stage = 'stretch_load';
+    await controller.setSource(VideoClip(uri: landscape.uri.toString()));
+    if (!await controller.firstFrameRendered.timeout(
+      const Duration(seconds: 15),
+    )) {
+      throw ProbeFailure('stretch_frame');
+    }
+    stage = 'stretch_pixels';
+    await checkRegions(
+      stretchKey,
+      width: 120,
+      height: 120,
+      expected: const [
+        ((5, 5), FrameColor.red),
+        ((5, 114), FrameColor.red),
+        ((114, 5), FrameColor.blue),
+        ((114, 114), FrameColor.blue),
+        ((60, 5), FrameColor.green),
+        ((60, 60), FrameColor.green),
+        ((60, 114), FrameColor.green),
+      ],
+      failure: 'pixels_stretch',
+    );
+    stdout.writeln('DIVINE_PLAYBACK_STRETCH_PIXELS_PASS');
 
     // A known duration bypasses metadata probing so the active renderer must
     // reject the source. Decoder failures must remain observable.
@@ -466,7 +536,8 @@ dependencies:
             command = [str(app / 'build/windows/x64/runner/Release/playback_probe.exe')]
         environment = dict(os.environ,
             DIVINE_PLAYBACK_LOCAL=str(PACKAGE / 'test/fixtures/desktop_audio_portrait.mp4'),
-            DIVINE_PLAYBACK_HTTP=str(PACKAGE / 'test/fixtures/desktop_changing_portrait.mp4'))
+            DIVINE_PLAYBACK_HTTP=str(PACKAGE / 'test/fixtures/desktop_changing_portrait.mp4'),
+            DIVINE_PLAYBACK_LANDSCAPE=str(PACKAGE / 'test/fixtures/desktop_legacy_landscape.mp4'))
         environment.pop('DIVINE_LINUX_NO_VIDEO_OUTPUT', None)
         environment.pop('DIVINE_PLAYBACK_HOLD', None)
         child = subprocess.Popen(command, cwd=app, env=environment,

@@ -105,7 +105,7 @@ void main() {
         ),
       ).thenAnswer((_) async => const RepostersPage(pubkeys: []));
       when(
-        () => curatedListRepository.fetchSeriesContaining(
+        () => curatedListRepository.fetchSeriesRevision(
           seriesCoordinate: _seriesCoordinate,
           episodeCoordinate: _episode,
         ),

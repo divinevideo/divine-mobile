@@ -1,17 +1,22 @@
 import 'package:analytics/analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/auth_result.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _RecordingAnalyticsSink implements AnalyticsEventSink {
   final List<Map<String, Object>> events = [];
-  bool shouldThrow = false;
+  int failuresLeft = 0;
 
   @override
   Future<void> logEvent({
     required String name,
     required Map<String, Object> parameters,
   }) async {
-    if (shouldThrow) throw StateError('analytics unavailable');
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw StateError('analytics unavailable');
+    }
     events.add({
       'name': name,
       'parameters': Map<String, Object>.from(parameters),
@@ -30,7 +35,7 @@ class _RecordingAnalyticsSink implements AnalyticsEventSink {
 }
 
 void main() {
-  group('AuthAnalyticsTracker', () {
+  group(AuthAnalyticsTracker, () {
     test('records started event with bounded method and flow', () async {
       final sink = _RecordingAnalyticsSink();
       final tracker = AuthAnalyticsTracker(
@@ -158,36 +163,117 @@ void main() {
       },
     );
 
-    test('swallows sink errors without throwing', () async {
-      final sink = _RecordingAnalyticsSink()..shouldThrow = true;
+    group('recordNostrSignInResult', () {
+      late _RecordingAnalyticsSink sink;
+      late AuthAnalyticsTracker tracker;
+
+      setUp(() {
+        sink = _RecordingAnalyticsSink();
+        tracker = AuthAnalyticsTracker(
+          analytics: sink,
+          collectionAllowed: () => true,
+        );
+      });
+
+      test('records a sign-in that is never a new registration', () async {
+        tracker.recordNostrSignInResult(
+          method: AuthAnalyticsMethod.nostrKey,
+          success: true,
+        );
+        await pumpEventQueue();
+
+        expect(sink.events.single['parameters'], {
+          'method': 'nostr_key',
+          'flow': 'sign_in',
+          'outcome': 'success',
+          'newly_registered': 0,
+        });
+      });
+
+      test(
+        'falls back to a generic reason for an unexplained failure',
+        () async {
+          tracker.recordNostrSignInResult(
+            method: AuthAnalyticsMethod.nostrAmber,
+            success: false,
+          );
+          await pumpEventQueue();
+
+          expect(sink.events.single['parameters'], {
+            'method': 'nostr_amber',
+            'flow': 'sign_in',
+            'outcome': 'failure',
+            'failure_reason': 'nostr_sign_in_failed',
+          });
+        },
+      );
+
+      test('keeps the reason the sign-in reported', () async {
+        tracker.recordNostrSignInResult(
+          method: AuthAnalyticsMethod.nostrBunker,
+          success: false,
+          failureReason: AuthFailureReason.accountCleanupFailed,
+        );
+        await pumpEventQueue();
+
+        expect(sink.events.single['parameters'], {
+          'method': 'nostr_bunker',
+          'flow': 'sign_in',
+          'outcome': 'failure',
+          'failure_reason': 'accountCleanupFailed',
+        });
+      });
+    });
+
+    test('keeps sending after a delivery fails', () async {
+      final sink = _RecordingAnalyticsSink()..failuresLeft = 1;
       final tracker = AuthAnalyticsTracker(
         analytics: sink,
         collectionAllowed: () => true,
       );
 
-      expect(
-        () => tracker.recordStarted(
+      tracker
+        ..recordStarted(
           method: AuthAnalyticsMethod.email,
           flow: AuthAnalyticsFlow.signUp,
-        ),
-        returnsNormally,
-      );
+        )
+        ..recordStarted(
+          method: AuthAnalyticsMethod.google,
+          flow: AuthAnalyticsFlow.social,
+        );
       await pumpEventQueue();
-      expect(sink.events, isEmpty);
+
+      expect(sink.failuresLeft, isZero);
+      expect(sink.events, [
+        {
+          'name': 'auth_method_started',
+          'parameters': {'method': 'google', 'flow': 'social'},
+        },
+      ]);
     });
 
-    test('noop tracker does nothing', () async {
-      const tracker = AuthAnalyticsTracker.noop();
-      tracker.recordStarted(
-        method: AuthAnalyticsMethod.nostrAmber,
-        flow: AuthAnalyticsFlow.signIn,
+    test('names the error type when an event cannot be sent', () async {
+      await LogCaptureService().clearAllLogs();
+      final sink = _RecordingAnalyticsSink();
+      final tracker = AuthAnalyticsTracker(
+        analytics: sink,
+        collectionAllowed: () => throw StateError('stored consent unreadable'),
       );
-      tracker.recordCompleted(
-        method: AuthAnalyticsMethod.nostrAmber,
+
+      tracker.recordStarted(
+        method: AuthAnalyticsMethod.email,
         flow: AuthAnalyticsFlow.signIn,
-        outcome: AuthAnalyticsOutcome.success,
       );
       await pumpEventQueue();
+
+      final warnings = LogCaptureService()
+          .getRecentLogs(minLevel: LogLevel.warning)
+          .map((entry) => entry.message)
+          .where((message) => message.contains('Auth analytics'));
+      expect(warnings, [
+        'Auth analytics delivery failed (event=auth_method_started, error=StateError)',
+      ]);
+      expect(sink.events, isEmpty);
     });
   });
 }

@@ -523,10 +523,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get contentFiltersOther => 'دیگر';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'بالغ مواد فلٹرز کھولنے کے لیے حفاظت اور رازداری ترتیبات میں اپنی عمر کی تصدیق کریں';
-
-  @override
   String get contentFiltersShow => 'دکھائیں';
 
   @override
@@ -534,6 +530,28 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'فلٹر کریں';
+
+  @override
+  String get contentFiltersShowDescription => 'معمول کے مطابق چلتا ہے';
+
+  @override
+  String get contentFiltersWarnDescription => 'پہلے آپ سے پوچھتا ہے';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'کبھی نظر نہیں آتا';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'اس سے تالے کے نشان والے فلٹرز کھل جاتے ہیں۔';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage کھولیں';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'یہ اکاؤنٹ دستیاب نہیں ہے';
@@ -2311,6 +2329,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesSheetPlaying => 'چل رہی ہے';
 
   @override
+  String get seriesSheetNew => 'نئی';
+
+  @override
   String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
 
   @override
@@ -2341,6 +2362,39 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get seriesShelfEmpty => 'ابھی کوئی سیریز نہیں';
+
+  @override
+  String get exploreTabSeries => 'سیریز';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'ابھی کوئی سیریز نہیں';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'جب کری ایٹرز اقساط پوسٹ کرنا شروع کریں گے تو ان کی سیریز یہاں نظر آئیں گی۔';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'سیریز لوڈ نہیں ہو سکیں';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesDiscoveryRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'سیریز لوڈ ہو رہی ہیں';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'قسط $episode، اگلی';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
 
   @override
   String get videoSeriesNotCreated =>
@@ -2393,6 +2447,67 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoSeriesPickerNoSeries => 'کوئی سیریز نہیں';
+
+  @override
+  String get seriesAddEpisodesAction => 'اقساط شامل کریں';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'ویڈیوز پر اسی ترتیب سے ٹیپ کریں جس میں آپ انہیں چلانا چاہتے ہیں۔';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count اقساط شامل کریں',
+      one: '$count قسط شامل کریں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count اقساط شامل ہو گئیں',
+      one: '$count قسط شامل ہو گئی',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ویڈیوز شامل نہیں ہو سکیں۔ دوبارہ کوشش کریں۔',
+      one: '$count ویڈیو شامل نہیں ہو سکی۔ دوبارہ کوشش کریں۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'شامل کرنے کے لیے کوئی اور ویڈیو نہیں';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'اس سیریز میں منتقل کریں؟';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count ویڈیوز کسی اور سیریز کی اقساط ہیں۔ وہ اس سیریز سے نکل جائیں گی۔',
+      one: '$count ویڈیو کسی اور سیریز کی قسط ہے۔ وہ اس سیریز سے نکل جائے گی۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'منتقل کریں';
 
   @override
   String get videoSeriesNewSeries => 'نئی سیریز';
@@ -3328,6 +3443,23 @@ class AppLocalizationsUr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'ڈیفالٹ پر ری سیٹ کریں';
 
   @override
+  String get notificationSettingsDelivery => 'ترسیل';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'فوری';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'ہر اطلاع، جیسے ہی کچھ ہو';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'خلاصہ';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'کم اطلاعات: ہم پسندوں اور ریپوسٹس کو اکٹھا کرتے ہیں اور رات کو خاموش رہتے ہیں';
+
+  @override
   String get notificationSettingsTypes => 'اطلاعات کی اقسام';
 
   @override
@@ -3431,7 +3563,25 @@ class AppLocalizationsUr extends AppLocalizations {
   String get safetySettingsAgeRequired => 'بالغ مواد دیکھنے کے لیے درکار';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'شراب، تمباکو، منشیات، گالم گلوچ اور جوئے کے فلٹرز کھل جاتے ہیں۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'آپ کے اکاؤنٹ کے لیے مقفل';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'آپ کے اکاؤنٹ کی ابھی تصدیق نہیں ہوئی، اس لیے یہ سیٹنگ روکی ہوئی ہے۔';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'دوبارہ کوشش کریں';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'چیک ہو رہا ہے...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'ابھی آپ کے اکاؤنٹ کی جانچ نہیں ہو سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -4283,9 +4433,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'واٹر مارک کے ساتھ محفوظ کریں';
 
   @override
-  String get dmAttachVideo => 'ویڈیو منسلک کریں';
-
-  @override
   String get dmVideoUnavailable => 'یہ ویڈیو نہیں کھل سکی';
 
   @override
@@ -4293,6 +4440,22 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'ویڈیو نہیں بھیجی جا سکی';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'مسودہ بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmVideoSendServerError =>
+      'ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendServerError =>
+      'مسودہ بھیجتے وقت ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4304,6 +4467,42 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'آپ کی گیلری سے ویڈیو';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'آپ کی لائبریری سے مسودہ';
+
+  @override
+  String get dmDraftPickerTitle => 'مسودہ شامل کریں';
+
+  @override
+  String get dmComposerShowEmoji => 'ایموجی دکھائیں';
+
+  @override
+  String get dmComposerShowKeyboard => 'کی بورڈ دکھائیں';
+
+  @override
+  String get dmAttachRecordVideo => 'ویڈیو ریکارڈ کریں';
+
+  @override
+  String get dmComposerAttachmentVideo => 'ویڈیو';
+
+  @override
+  String get dmComposerAttachmentDraft => 'مسودہ';
+
+  @override
+  String get dmAttachSticker => 'اسٹیکر شامل کریں';
+
+  @override
+  String get dmSticker => 'اسٹیکر';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'اسٹیکر: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle =>
+      'وہ آپ کی بھیجی ہوئی چیز استعمال کر سکتے ہیں';
 
   @override
   String get dmClipBadge => 'کلپ';
@@ -4360,8 +4559,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'ویڈیو نہیں بھیجی جا سکی';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ہم تصدیق نہیں کر سکے کہ یہ کلپ Divine کیمرے سے بنی ہے، اس لیے اسے کلپ کے طور پر نہیں بھیجا جا سکتا۔';
+  String get dmClipNotVerifiedWarning =>
+      'ہم تصدیق نہیں کر سکے کہ یہ کلپ Divine کیمرے سے بنی ہے، اس لیے وہ اسے اپنی کلپس میں شامل نہیں کر سکیں گے۔';
+
+  @override
+  String get dmClipSendAnyway => 'پھر بھی بھیجیں';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'ایک کلپ کی تصدیق نہیں ہو سکی۔ اسے پھر بھی بھیجنے کے لیے چیٹ کھولیں۔';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'کلپ ابھی نہیں بھیجی گئی';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4457,6 +4666,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get shareSheetShareVia => 'کے ذریعے شیئر کریں';
+
+  @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
 
   @override
   String get shareSheetEventJson => 'ایونٹ JSON';
@@ -4598,6 +4810,12 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'واٹر مارک والی ویڈیو آپ کے کیمرہ رول میں محفوظ ہو رہی ہے...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram کھل رہا ہے';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram پر شیئر نہیں ہو سکا';
 
   @override
   String get shareMenuBookmarks => 'بک مارکس';
@@ -5230,6 +5448,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'آپ کے فالو کردہ لوگوں کی طرف سے کچھ نیا نہیں۔\nمزید پسندیدہ کریئیٹرز تلاش کریں اور انہیں فالو کریں۔';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'سب کچھ دیکھا جا چکا ہے۔\nآپ کے فالو کردہ لوگوں کی تمام ویڈیوز دیکھی جا چکی ہیں۔';
+
+  @override
+  String get feedFollowingShowSeen => 'دوبارہ دیکھیں';
 
   @override
   String get feedLatestEmpty => 'ابھی کوئی نئی ویڈیو نہیں۔\nجلد دوبارہ دیکھیں۔';
@@ -6795,9 +7020,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'یہ گفتگو کوئی نہیں پڑھ رہا۔ اس کے بجائے Divine Moderation کو پیغام بھیجیں۔';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'سب کے لیے حذف نہیں ہو سکا۔';
@@ -9771,6 +9993,12 @@ class AppLocalizationsUr extends AppLocalizations {
       'آڈیو شامل ہونے تک دستیاب نہیں';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'خودکار';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'دستی';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'دستی ایکسپوژر';
 
   @override
@@ -10114,6 +10342,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'پکسل ترتیب';
 
   @override
+  String get videoEditorEffectDeepFried => 'ڈیپ فرائیڈ';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'پکسل کھنچاؤ';
+
+  @override
   String get videoEditorEffectFisheye => 'فش آئی';
 
   @override
@@ -10157,6 +10391,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'قطبی روشنی';
+
+  @override
+  String get videoEditorEffectFirelight => 'آگ کی روشنی';
+
+  @override
+  String get videoEditorEffectBlackLight => 'بلیک لائٹ';
 
   @override
   String get videoEditorEffectSnow => 'برف';
@@ -10216,6 +10456,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'تتلیاں';
 
   @override
+  String get videoEditorEffectFlames => 'شعلے';
+
+  @override
+  String get videoEditorEffectShootingStars => 'ٹوٹتے تارے';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'کاغذی جہاز';
+
+  @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
 
   @override
@@ -10235,6 +10484,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'سب ووفر';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'دل کی دھڑکن';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'آہستہ زوم';
 
   @override
   String get videoEditorEffectPlasma => 'پلازما';
@@ -10258,6 +10513,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'دھاری دار شیشہ';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'دھندلا شیشہ';
+
+  @override
   String get videoEditorEffectTunnel => 'سرنگ';
 
   @override
@@ -10270,6 +10528,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'ٹوٹا ہوا شیشہ';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'ننھا سیارہ';
+
+  @override
   String get videoEditorEffectEightBit => '8 بٹ';
 
   @override
@@ -10280,6 +10541,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectHandheld => 'ہینڈہیلڈ گیم اسکرین';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'جلی ہوئی فلم';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED وال';
+
+  @override
+  String get videoEditorEffectCctv => 'سی سی ٹی وی کیمرا';
 
   @override
   String get videoEditorEffectRiso => 'ریسو پرنٹ';
@@ -10324,6 +10594,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectXRay => 'ایکس رے';
 
   @override
+  String get videoEditorEffectHologram => 'ہولوگرام';
+
+  @override
+  String get videoEditorEffectEmboss => 'ابھرا نقش';
+
+  @override
+  String get videoEditorEffectBlueprint => 'بلیو پرنٹ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';
 
   @override
@@ -10355,6 +10634,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'رنگ کی جھلک';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'سائبر پنک';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ویپر ویو';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'قوس قزح کا چکر';
 
   @override
   String get videoEditorEffectCategoryRetro => 'ریٹرو';
@@ -10449,6 +10737,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'پکسل کا سائز';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'بلیڈوں کی تعداد';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'تختیوں کی تعداد';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -10498,6 +10792,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'پکسلیٹ آؤٹ';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'شٹر کھلنا';
+
+  @override
+  String get videoEditorEffectShutterClose => 'شٹر بند ہونا';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'بلائنڈز کھلنا';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'بلائنڈز بند ہونا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -10751,6 +11057,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'خاکہ';
 
   @override
+  String get videoEditorEffectSettingDepth => 'گہرائی';
+
+  @override
   String get videoEditorEffectSettingLevels => 'درجے';
 
   @override
@@ -10832,6 +11141,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectSettingFlicker => 'جھلملاہٹ';
 
   @override
+  String get videoEditorEffectSettingGlow => 'دمک';
+
+  @override
   String get videoEditorEffectSettingVignette => 'وگنیٹ';
 
   @override
@@ -10851,6 +11163,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorEffectSettingTime => 'وقت';
 
   @override
   String get videoEditorEffectSettingLightShade => 'ہلکا رنگ';
@@ -11451,6 +11766,30 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'سائے کا رنگ';
 
   @override
+  String get videoEditorTextLook => 'ایفیکٹ';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'چمک';
+
+  @override
+  String get videoEditorTextLookHollow => 'کھوکھلا';
+
+  @override
+  String get videoEditorTextLookChrome => 'کروم';
+
+  @override
+  String get videoEditorTextLookBreathe => 'سانس';
+
+  @override
+  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
+
+  @override
+  String get videoEditorTextLookColor => 'ایفیکٹ کا رنگ';
+
+  @override
   String get videoEditorTextLineHeight => 'لائن کی اونچائی';
 
   @override
@@ -11473,6 +11812,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'خم';
+
+  @override
+  String get videoEditorTextStyleFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorTextThickness => 'موٹائی';
+
+  @override
+  String get videoEditorTextStrength => 'شدت';
+
+  @override
+  String get videoEditorTextStyleInUse => 'زیرِ استعمال';
 
   @override
   String get videoEditorTextFillSolid => 'ایک رنگ';
@@ -15819,7 +16170,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'سپورٹر بنیں';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15889,6 +16240,17 @@ class AppLocalizationsUr extends AppLocalizations {
       'Divine کے اس ورژن میں ممبرشپ Google Play یا App Store کے ذریعے ہوتی ہے۔ Divine کو سپورٹ کرنے کے دوسرے طریقے جلد آ رہے ہیں۔';
 
   @override
+  String get supporterPricePerMonth => 'ماہانہ';
+
+  @override
+  String get supporterPricePerYear => 'سالانہ';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent بچائیں';
+  }
+
+  @override
   String get supporterRestorePurchases => 'خریداریاں بحال کریں';
 
   @override
@@ -15912,6 +16274,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'خریداری مکمل نہیں ہوئی۔ آپ سے کوئی رقم نہیں لی گئی۔';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'ادائیگی سے پہلے قیمت یا پیشکش بدل گئی۔ آپ سے کوئی رقم نہیں لی گئی۔ پلان دیکھیں اور دوبارہ کوشش کریں۔';
 
   @override
   String get supporterErrorPurchasePending =>
@@ -16949,7 +17315,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'ایک نئی اپ ڈیٹ آ گئی ہے۔ دیکھیں ←';
+  String get updateGentleTitle => 'نئی اپ ڈیٹ';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'ورژن $version آ گیا ہے';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17173,9 +17544,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'نئی ویڈیو فہرست';
 
   @override
   String get peopleListsPublicNotice =>
@@ -17641,6 +18009,34 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'گروپ کے ارکان';
+
+  @override
+  String get inboxRenameGroup => 'گروپ کا نام بدلیں';
+
+  @override
+  String get inboxGroupNameLabel => 'گروپ کا نام';
+
+  @override
+  String get inboxRenameGroupSave => 'محفوظ کریں';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'گروپ کا نام نہیں بدلا جا سکا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'آپ نے گروپ کا نام “$name” رکھ دیا';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender نے گروپ کا نام “$name” رکھ دیا';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'گروپ کا نام اب “$name” ہے';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'گروپ چھوڑیں؟';
@@ -18739,4 +19135,495 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine قابل اعتراض مواد یا بدسلوکی کرنے والے صارفین کے لیے کوئی رواداری نہیں رکھتا۔';
+
+  @override
+  String get cameraTipsOpenLabel => '6 سیکنڈ کے مشورے';
+
+  @override
+  String get cameraTipsSheetTitle => '6 سیکنڈ کے مشورے';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine کے ٹیوٹوریلز';
+
+  @override
+  String get cameraTipsRecommendedSection => 'اس ٹول کے لیے';
+
+  @override
+  String get cameraTipsMoreSection => 'مزید 6 سیکنڈ کے مشورے';
+
+  @override
+  String get cameraTipsAllSection => '6 سیکنڈ کے ٹیوٹوریلز دیکھیں';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'ویڈیو ٹیوٹوریلز لوڈ نہیں ہو سکے';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      '@howtodivine کے نئے 6 سیکنڈ ٹیوٹوریلز کے لیے جلد دوبارہ دیکھیں۔';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'ٹیوٹوریل چلائیں';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'ٹیوٹوریل روکیں';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'ٹیوٹوریل پلیئر بند کریں';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'ٹیوٹوریل فل اسکرین میں دیکھیں';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'فل اسکرین سے باہر نکلیں';
+
+  @override
+  String get cameraTipsLoadingLabel => 'ٹیوٹوریلز لوڈ ہو رہے ہیں';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'موسیقی: $work از $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'تخلیق کار';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source پر $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'لائسنس';
+
+  @override
+  String get cameraTipsCreditEdited => 'اس ٹیوٹوریل کے لیے ترمیم کی گئی';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'پیش نظارہ فی الحال دستیاب نہیں';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '6 سیکنڈ تک کے کلپس ریکارڈ کرنے کے لیے شٹر کو ٹیپ کریں یا دبا کر رکھیں، پھر ایڈیٹر میں بہتر بنائیں۔';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'ایک وقت میں ایک فریم لینے اور لوپنگ اینیمیشن بنانے کے لیے شٹر کو ٹیپ کریں۔';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'دوستوں کو ساتھ مل کر اسپلٹ اسکرین 6 سیکنڈ لوپ فلمانے کی دعوت دیں۔';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'فوری 6 سیکنڈ لوپس کے لیے مربع پیش نظارے پر کہیں بھی ٹیپ کر کے دبا کر رکھیں۔';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'فیڈ کو انسانی تخلیق رکھنے کے لیے ہر Divine ویڈیو ایپ کے اندر ہی فلمائی جاتی ہے۔';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'کلپس کاٹیں، آوازیں شامل کریں، ڈرائنگ کریں یا اسٹیکرز لگائیں — آپ کا ڈرافٹ محفوظ رہتا ہے۔';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'ٹیکسٹ اوورلیز کو اسٹائل کریں اور اپنے فریم پر کہیں بھی گھسیٹیں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'اپنی ویڈیو پر براہِ راست ڈرا کریں، لمحات نمایاں کریں، یا چھپانے والے حصے ڈھانپ دیں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'مینشن، پرامپٹ یا جواب کے اسٹیکرز شامل کریں تاکہ دوسرے آپ کے لوپ میں شامل ہو سکیں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'موسیقی، کسٹم آوازیں یا وائس اوور شامل کریں اور اپنے کلپس کے ساتھ ہم آہنگ کریں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'کلپس کو اسپلٹ اسکرین لے آؤٹ میں ترتیب دیں یا فلوٹنگ اوورلے کے طور پر الگ کریں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'اپنے لوپ کو منفرد انداز دینے کے لیے بصری ایفیکٹس، فلٹرز یا رنگ کی ترتیبات یکجا کریں۔';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'آوازوں اور ایفیکٹس کے ساتھ ملٹی کلپ فلم بندی';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'فریم بہ فریم اینیمیشن بنائیں';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'دوستوں کے ساتھ اسپلٹ اسکرین لوپ فلمائیں';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'مربع 6 سیکنڈ لوپس کے لیے کہیں بھی دبا کر رکھیں';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Divine ویڈیوز ایپ میں کیوں فلمائی جاتی ہیں';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'فلمانے کے لیے ٹیپ کریں یا دبا کر رکھیں';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'فریم لینے کے لیے ٹیپ کریں';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'فلمانے کے لیے کہیں بھی ٹیپ کر کے دبا کر رکھیں';
+
+  @override
+  String get walletTitle => 'والٹ';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash اور Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'یہ والٹ اس اکاؤنٹ کے لیے دستیاب نہیں ہے۔';
+
+  @override
+  String get walletApprovalNeededTitle => 'والٹ سیٹ اپ کی منظوری دیں';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'آپ کے سائنر کو Cashu والٹ سیٹ اپ کرنے کے لیے اجازت درکار ہے۔';
+
+  @override
+  String get walletApprovalNeededAction => 'دوبارہ کوشش کریں';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'پس منظر میں پچھلی ادائیگی چیک ہو رہی ہے۔ اگر بیلنس نامکمل لگے تو ریفریش کریں۔';
+
+  @override
+  String get walletRefreshTooltip => 'والٹ ریفریش کریں';
+
+  @override
+  String get walletDepositAction => 'جمع کریں';
+
+  @override
+  String get walletWithdrawAction => 'نکالیں';
+
+  @override
+  String get walletReceiveTokenAction => 'ٹوکن وصول کریں';
+
+  @override
+  String get walletSendTokenAction => 'ٹوکن بھیجیں';
+
+  @override
+  String get walletDepositTitle => 'Lightning کے ذریعے جمع کریں';
+
+  @override
+  String get walletAmountSatsLabel => 'رقم (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'انوائس بنائیں';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning انوائس';
+
+  @override
+  String get walletCopyInvoiceAction => 'انوائس کاپی کریں';
+
+  @override
+  String get walletInvoiceCopied => 'انوائس کلپ بورڈ پر کاپی ہو گئی';
+
+  @override
+  String get walletCheckPaymentAction => 'ادائیگی چیک کریں';
+
+  @override
+  String get walletDismissAction => 'بند کریں';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning انوائس ادا کریں';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 انوائس';
+
+  @override
+  String get walletPayInvoiceAction => 'انوائس ادا کریں';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu ٹوکن کیش کریں';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu ٹوکن (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'کیش کریں';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu ٹوکن بنائیں';
+
+  @override
+  String get walletExportTokenAction => 'ٹوکن بنائیں';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu ٹوکن تیار ہے';
+
+  @override
+  String get walletCopyTokenAction => 'ٹوکن کاپی کریں';
+
+  @override
+  String get walletTokenCopied => 'ٹوکن کلپ بورڈ پر کاپی ہو گیا';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning ایڈریس کاپی ہو گیا';
+
+  @override
+  String get walletMintsSectionTitle => 'منٹس';
+
+  @override
+  String get walletNoMintsConfigured => 'ابھی کوئی منٹ ترتیب نہیں دیا گیا۔';
+
+  @override
+  String get walletAddMintAction => 'منٹ شامل کریں';
+
+  @override
+  String get walletAddMintTitle => 'Cashu منٹ شامل کریں';
+
+  @override
+  String get walletMintUrlLabel => 'منٹ URL';
+
+  @override
+  String get walletHistorySectionTitle => 'حالیہ سرگرمی';
+
+  @override
+  String get walletHistoryEmpty => 'ابھی تک والٹ کی کوئی سرگرمی نہیں۔';
+
+  @override
+  String get walletHistoryReceived => 'موصول شدہ';
+
+  @override
+  String get walletHistorySent => 'بھیجا گیا';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'آپ کے والٹ میں $count sats شامل کیے گئے',
+      one: 'آپ کے والٹ میں $count sat شامل کیا گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'انوائس ابھی ادا نہیں ہوئی۔ ادائیگی کر کے دوبارہ چیک کریں۔';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کیش ہو گئے',
+      one: '$count sat کیش ہو گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کا ٹوکن بن گیا',
+      one: '$count sat کا ٹوکن بن گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ادا ہو گئے',
+      one: '$count sat ادا ہو گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'ادائیگی کی تصدیق زیر التوا ہے۔';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'ادائیگی کی کیفیت غیر یقینی ہے — رقم ابھی عمل میں ہو سکتی ہے۔ دوبارہ کوشش سے پہلے والٹ ریفریش کریں۔';
+
+  @override
+  String get walletFeedbackMintAdded => 'منٹ شامل ہو گیا';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'رقم اور فیس ادا کرنے کے لیے کافی sats نہیں ہیں۔';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'یہ شخص Zaps وصول نہیں کر سکتا۔';
+
+  @override
+  String get walletGenericError => 'والٹ آپریشن ناکام ہو گیا';
+
+  @override
+  String get walletNotReadyError =>
+      'والٹ ابھی تیار نہیں ہے۔ سیٹ اپ مکمل کرنے کے لیے سیٹنگز میں والٹ کھولیں۔';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient کو Zap بھیجیں';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap بھیجیں';
+
+  @override
+  String get zapCustomAmountLabel => 'مخصوص رقم (sats)';
+
+  @override
+  String get zapCommentLabel => 'نوٹ (عوامی ہو سکتا ہے)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کا Zap بھیجیں',
+      one: '$count sat کا Zap بھیجیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'ناکافی بیلنس۔ جاری رکھنے کے لیے Lightning کے ذریعے sats جمع کریں۔';
+
+  @override
+  String get zapAddSatsAction => 'Lightning کے ذریعے sats شامل کریں';
+
+  @override
+  String get zapSendingLabel => 'Zap بھیجا جا رہا ہے...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کا Zap بھیجا گیا',
+      one: '$count sat کا Zap بھیجا گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap تصدیق کا منتظر ہے';
+
+  @override
+  String get zapUncertainTitle => 'Zap کی کیفیت غیر یقینی';
+
+  @override
+  String get zapUncertainBody =>
+      'یہ ادائیگی ابھی عمل میں ہو سکتی ہے۔ اندھا دھند دوبارہ کوشش نہ کریں — پہلے اپنا والٹ ریفریش کریں۔';
+
+  @override
+  String get zapFailedTitle => 'Zap ناکام ہو گیا';
+
+  @override
+  String get zapDoneAction => 'مکمل';
+
+  @override
+  String get zapRetryAction => 'دوبارہ کوشش کریں';
+
+  @override
+  String get zapCancelAction => 'منسوخ کریں';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'اس اکاؤنٹ کے لیے Zaps بھیجنا غیر فعال ہے۔';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'براہ کرم انوائس یا ٹوکن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'پہلے اپنے والیٹ کی رقم منتقل کریں';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'آپ کے والیٹ میں ابھی ecash سیٹس موجود ہیں۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا بیلنس نکالیں یا ایکسپورٹ کریں — حذف شدہ دستخطی کلیدیں واپس نہیں مل سکتیں۔';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'والیٹ کی ایک ادائیگی ابھی پس منظر میں مکمل ہو رہی ہے۔ اس اکاؤنٹ کو حذف کرنے سے پہلے والیٹ کھولیں اور مکمل ہونے تک ریفریش کریں۔';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'آپ کا ایک ایکسپورٹ کیا گیا Cashu ٹوکن ابھی تک وصول نہیں ہوا ہے۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اس کی حیثیت چیک کریں یا اسے واپس لے لیں۔';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'اس ڈیوائس پر مقامی والیٹ فائل موجود ہے، لیکن اس کی انکرپشن کلید پڑھی نہیں جا سکی۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا والیٹ چیک کریں۔';
+
+  @override
+  String get walletOpenWalletAction => 'والیٹ کھولیں';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash بیلنس Divine کے بجائے آپ کے Cashu منٹ کے پاس محفوظ ہوتا ہے۔ اگر کوئی منٹ بند ہو جائے یا ٹوکن قبول کرنا چھوڑ دے تو Divine رقم واپس نہیں لا سکتا۔';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'اس اکاؤنٹ کے لیے Zaps بھیجنا اور نئے ڈپازٹ غیر فعال ہیں۔ آپ اب بھی اپنا باقی بیلنس نکال یا ایکسپورٹ کر سکتے ہیں۔';
+
+  @override
+  String get walletTakeBackTokenAction => 'واپس لیں';
+
+  @override
+  String get walletReviewPaymentAction => 'ادائیگی کا جائزہ لیں';
+
+  @override
+  String get walletReviewTokenAction => 'ٹوکن کا جائزہ لیں';
+
+  @override
+  String get walletPreviewAmountLabel => 'رقم';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'زیادہ سے زیادہ فیس ریزرو';
+
+  @override
+  String get walletPreviewMintLabel => 'منٹ';
+
+  @override
+  String get walletEditInputAction => 'ترمیم کریں';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'یہ ٹوکن ایک غیر مانوس منٹ ($mintHost) سے ہے۔ صرف ان منٹس کے ٹوکن قبول کریں جن پر آپ اعتماد کرتے ہیں۔';
+  }
 }

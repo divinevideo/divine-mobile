@@ -103,11 +103,11 @@ void main() {
       expect(FeatureFlag.concordChat.audience, FeatureFlagAudience.internal);
     });
 
-    test('videoSeries is internal and off by default', () {
+    test('videoSeries is internal and on by default', () {
       expect(FeatureFlag.videoSeries.audience, FeatureFlagAudience.internal);
       expect(
         const BuildConfiguration().getDefault(FeatureFlag.videoSeries),
-        isFalse,
+        isTrue,
       );
       expect(
         const BuildConfiguration().getEnvironmentKey(FeatureFlag.videoSeries),
@@ -178,11 +178,11 @@ void main() {
       );
     });
 
-    test('seriesPlayer is internal and off by default', () {
+    test('seriesPlayer is internal and on by default', () {
       expect(FeatureFlag.seriesPlayer.audience, FeatureFlagAudience.internal);
       expect(
         const BuildConfiguration().getDefault(FeatureFlag.seriesPlayer),
-        isFalse,
+        isTrue,
       );
       expect(
         const BuildConfiguration().getEnvironmentKey(FeatureFlag.seriesPlayer),

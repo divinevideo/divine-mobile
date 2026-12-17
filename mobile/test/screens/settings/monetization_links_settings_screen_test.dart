@@ -296,6 +296,11 @@ void main() {
         await _mount(tester, repository: newRepository, auth: newAuth);
         oldRead.complete(_profile(links: _links));
         await tester.pump();
+        expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
+        // The old account's links would have opened their fields.
+        expect(find.byType(TextFormField), findsNothing);
+        await tester.tap(find.byType(Switch).first);
+        await tester.pumpAndSettle();
         expect(
           tester
               .widget<TextFormField>(find.byType(TextFormField).first)
@@ -303,7 +308,6 @@ void main() {
               .text,
           isEmpty,
         );
-        expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
         expect(tester.takeException(), isNull);
       });
     }
@@ -325,6 +329,8 @@ void main() {
         auth: auth,
         receipt: _MockActivationReceipt(),
       );
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
       expect(
         tester
             .widget<TextFormField>(find.byType(TextFormField).first)
@@ -358,6 +364,28 @@ void main() {
         r'https://cash.app/$old',
       );
       expect(find.text('Patreon', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('a link field shows only while its link is on', (tester) async {
+      debugUsesAppleAppStoreTipPolicyOverride = true;
+      final repository = _MockProfileRepository();
+      _stubRead(repository, _profile(links: _links));
+      await _mount(tester, repository: repository, auth: _auth());
+      await tester.pumpAndSettle();
+      final field = find.widgetWithText(
+        TextFormField,
+        r'https://cash.app/$old',
+      );
+      expect(field, findsOneWidget);
+
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+
+      // Turning it back on brings the same link back.
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
     });
 
     testWidgets('Apple storefront displays only tip providers', (tester) async {

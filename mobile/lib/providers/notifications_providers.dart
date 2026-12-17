@@ -278,6 +278,18 @@ notificationPreferencesDirtySyncBridgeProvider =
         handleReadiness(readiness);
       });
 
+      // A protected minor's pushes are always summarized. Before the session
+      // is ready, the readiness drain above catches up instead.
+      ref.listen<bool>(isProtectedMinorProvider, (_, _) {
+        final pubkey = ref.read(nostrSessionProvider).pubkey;
+        if (pubkey == null || !isReadyForPubkey(pubkey)) return;
+        unawaited(
+          ref
+              .read(notificationPreferencesServiceProvider)
+              .protectedMinorStatusChanged(),
+        );
+      });
+
       runProviderDetached(
         Future.microtask(
           () => handleReadiness(ref.read(nostrSessionProvider)),
@@ -474,6 +486,8 @@ notificationPreferencesServiceProvider =
         accountPreferences: ref.watch(accountPreferenceStoreProvider),
         store: ref.watch(notificationPreferencesStoreProvider),
         currentPubkey: () => authService.currentIdentity?.pubkey,
+        isProtectedMinor: () =>
+            ref.mounted && ref.read(isProtectedMinorProvider),
         onStillDirty: (pubkey) {
           if (!ref.mounted) return;
           ref.read(notificationPreferencesDirtySyncBridgeProvider)(pubkey);

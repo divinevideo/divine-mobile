@@ -18,6 +18,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nip98_http_client.dart';
@@ -58,6 +59,19 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
   );
   // The close aborts any request in flight; disposing stops it retrying.
   ref.onDispose(funnelcakeApiClient.dispose);
+  // Public video metadata goes to apiBaseUrl (the Fastly-backed
+  // api.divine.video in production) without NIP-98; its own client closes
+  // with this account (#10291).
+  final videoMetadataHttpClient = ref.watch(
+    instrumentedHttpClientFactoryProvider,
+  )();
+  ref.onDispose(videoMetadataHttpClient.close);
+  final videoMetadataApiClient = FunnelcakeApiClient(
+    baseUrl: environmentConfig.apiBaseUrl,
+    httpClient: videoMetadataHttpClient,
+    appVersion: ref.watch(appVersionProvider),
+  );
+  ref.onDispose(videoMetadataApiClient.dispose);
   final db = ref.watch(databaseProvider);
   final authService = ref.watch(authServiceProvider);
   final userPubkey = authService.currentPublicKeyHex ?? '';
@@ -98,6 +112,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
     announcementsRepository: announcements,
     localNotifications: ref.watch(chatMentionRepositoryProvider),
     funnelcakeApiClient: funnelcakeApiClient,
+    videoMetadataApiClient: videoMetadataApiClient,
     profileRepository: profileRepository,
     notificationsDao: db.notificationsDao,
     userPubkey: userPubkey,

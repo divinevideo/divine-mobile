@@ -21,6 +21,7 @@ import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/saved_sound_context_builder.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_update_stream.dart';
@@ -653,9 +654,10 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
   String? _licenseUrl;
   String? _sourceUrl;
 
-  /// Whether the app ships only a cut of this bundled sound's recording; a
-  /// published sound says so in its own description instead.
-  bool _isBundledExcerpt = false;
+  /// Whether this bundled sound plays a changed copy of its recording: a cut
+  /// of it, or the edited copy the app plays for a sound it no longer ships.
+  /// A published sound says so in its own description instead.
+  bool _isBundledChanged = false;
 
   @override
   void initState() {
@@ -685,7 +687,7 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
       _license = vineSound.license;
       _licenseUrl = _launchableUrl(vineSound.licenseUrl);
       _sourceUrl = _launchableUrl(vineSound.sourceUrl);
-      _isBundledExcerpt = vineSound.isExcerpt;
+      _isBundledChanged = vineSound.isExcerpt || vineSound.isEdited;
     }
   }
 
@@ -725,11 +727,12 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
     final profileCreditPubkey = _profileCreditPubkey(sound);
     // Divine's imported library changes most of its recordings before
     // sharing them (loudness, edge silence, length) and says so in the
-    // event, and the app ships two CC BY sounds as cuts of longer
-    // recordings. An Attribution licence asks the credit to say so.
+    // event; the app plays those copies for the sounds it no longer ships,
+    // two of them CC BY cuts of longer recordings. An Attribution licence
+    // asks the credit to say so.
     final isEdited =
         sound.requiresAttribution &&
-        (sound.isChangedFromOriginal || _isBundledExcerpt);
+        (sound.isChangedFromOriginal || _isBundledChanged);
     // Matches the feed pill and the metadata sheet: a credited creator who is
     // not the signer means the signer only shared the sound. Bundled sounds
     // carry a marker pubkey rather than a real signer, so they are excluded
@@ -957,6 +960,19 @@ class _SoundVideoGrid extends ConsumerStatefulWidget {
   ConsumerState<_SoundVideoGrid> createState() => _SoundVideoGridState();
 }
 
+/// The viewer's content preferences, applied as the feeds apply them: these
+/// videos are loaded by id, outside the repository's filtered readers.
+VideoEvent? Function(VideoEvent video) _contentPreferencesFor(WidgetRef ref) {
+  ref
+    ..watch(contentFilterVersionProvider)
+    ..watch(adultContentVerificationVersionProvider);
+  return createContentPreferenceApplier(
+    ref.watch(contentFilterServiceProvider),
+    moderationLabelService: ref.watch(moderationLabelServiceProvider),
+    viewerPubkey: () => ref.read(nostrSessionProvider).signedInPubkey,
+  );
+}
+
 class _SoundVideoGridState extends ConsumerState<_SoundVideoGrid> {
   final _revisions = <String, VideoEvent>{};
 
@@ -992,15 +1008,19 @@ class _SoundVideoGridState extends ConsumerState<_SoundVideoGrid> {
       ref.listen(_soundVideoUpdatesProvider, (_, next) {
         if (next.asData?.value case final revision?) _onVideoUpdated(revision);
       });
-      visibleVideos = visibleVideos
-          .map(_withLatestRevision)
-          .where(
-            (video) =>
-                !videoEventService.isVideoEventKnownDeleted(video) &&
-                (!widget.applyFeedFilter ||
-                    !videoEventService.shouldHideVideo(video)),
-          )
-          .toList();
+      final applyContentPreferences = widget.applyFeedFilter
+          ? _contentPreferencesFor(ref)
+          : null;
+      visibleVideos = [
+        for (final video in visibleVideos.map(_withLatestRevision))
+          if (!videoEventService.isVideoEventKnownDeleted(video) &&
+              (!widget.applyFeedFilter ||
+                  !videoEventService.shouldHideVideo(video)))
+            if (applyContentPreferences == null)
+              video
+            else
+              ?applyContentPreferences(video),
+      ];
     }
     return ComposableVideoGrid(
       videos: visibleVideos,

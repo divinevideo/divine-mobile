@@ -24,6 +24,8 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
+import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/local_search.dart';
@@ -32,7 +34,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show VideoEffect, VideoEffectPreview, VideoEffectType;
+    show VideoEffect, VideoEffectParams, VideoEffectPreview, VideoEffectType;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Bottom bar of the effects editor: a [VideoEditorCategoryPicker] of the
@@ -57,6 +59,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// same look can be told apart; see [IntroOutroTile]. The stutter tile pans in
 /// steps, as a still has no frames to hold; see [StutterTile]. The handheld
 /// sway tile sways, as a still one would not show it; see [HandheldSwayTile].
+/// The slow zoom tile zooms in, for the same reason; see [SlowZoomTile].
 class VideoEditorEffectsBottomBar extends ConsumerWidget {
   const VideoEditorEffectsBottomBar({super.key});
 
@@ -159,8 +162,9 @@ class _EffectItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = thumbnailPath;
-    // The camcorder's tile stamps the date a new one starts with, and the
-    // emoji rain's rains the emoji a new one starts with, once it is drawn.
+    // The camcorder's tile stamps the date a new one starts with, the
+    // security cam's the date and time, and the emoji rain's rains the emoji
+    // a new one starts with, once it is drawn.
     final dateStamp = context.select(
       (VideoEditorEffectsCubit cubit) => cubit.state.dateStamp,
     );
@@ -188,6 +192,10 @@ class _EffectItem extends StatelessWidget {
           ? StutterTile(path: path)
           : type == EditorEffectType.handheldSway
           ? HandheldSwayTile(path: path)
+          : type == EditorEffectType.slowZoom
+          ? SlowZoomTile(path: path)
+          : type == EditorEffectType.rainbowCycle
+          ? RainbowCycleTile(path: path)
           : type.isIntroOutro
           ? IntroOutroTile(path: path, type: type)
           : type == EditorEffectType.emojiRain && emojiPicture == null
@@ -489,6 +497,154 @@ ShaderTile handheldSwayTileOf(double loopValue) {
   );
 }
 
+/// The slow zoom tile: the thumbnail zooms in as the effect zooms the
+/// picture at full strength and its default settings, once each [loop],
+/// easing in and out; see [slowZoomTileOf].
+///
+/// With reduced motion it stands still, zoomed in as far as the move goes,
+/// as at [slowZoomTileStill].
+@visibleForTesting
+class SlowZoomTile extends StatefulWidget {
+  const SlowZoomTile({required this.path, super.key});
+
+  /// How long one zoom of the tile takes.
+  static const loop = Duration(milliseconds: 3000);
+
+  final String path;
+
+  @override
+  State<SlowZoomTile> createState() => _SlowZoomTileState();
+}
+
+class _SlowZoomTileState extends State<SlowZoomTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: SlowZoomTile.loop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      return;
+    }
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _ShaderThumbnail(
+        path: widget.path,
+        tile: slowZoomTileOf(slowZoomTileStill),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _ShaderThumbnail(
+        path: widget.path,
+        tile: slowZoomTileOf(_controller.value),
+      ),
+    );
+  }
+}
+
+/// How far through its move the slow zoom tile stands with reduced motion,
+/// and in the picker's still: at its end, zoomed in as far as it goes.
+const slowZoomTileStill = 1.0;
+
+/// The slow zoom tile [progress] of the way through its move: the thumbnail
+/// through the effect's own shader, zoomed as the effect zooms at full
+/// strength and its default settings, in towards the middle.
+@visibleForTesting
+ShaderTile slowZoomTileOf(double progress) {
+  final at = const SlowZoom().at(progress);
+  return (asset: 'shaders/slow_zoom.frag', values: [at.zoom, at.x, at.y]);
+}
+
+/// The rainbow cycle tile: the thumbnail's hues turn round the colour wheel,
+/// once per [loop], through the effect's own shader; see
+/// [rainbowCycleTileOf]. It turns faster than the effect does by default, so
+/// the picker shows a whole turn in a few seconds, and still slower than the
+/// effect's flash-safe top speed.
+///
+/// With reduced motion it stands still, turned [rainbowCycleTileStill] of the
+/// way round.
+@visibleForTesting
+class RainbowCycleTile extends StatefulWidget {
+  const RainbowCycleTile({required this.path, super.key});
+
+  /// How long one turn of the tile takes.
+  static const loop = Duration(seconds: 3);
+
+  final String path;
+
+  @override
+  State<RainbowCycleTile> createState() => _RainbowCycleTileState();
+}
+
+class _RainbowCycleTileState extends State<RainbowCycleTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: RainbowCycleTile.loop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      return;
+    }
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _ShaderThumbnail(
+        path: widget.path,
+        tile: rainbowCycleTileOf(rainbowCycleTileStill),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _ShaderThumbnail(
+        path: widget.path,
+        tile: rainbowCycleTileOf(_controller.value),
+      ),
+    );
+  }
+}
+
+/// How far round the colour wheel the rainbow cycle tile stands with reduced
+/// motion, and in the picker's still: a third of a turn, where reds lean
+/// green and greens blue.
+const double rainbowCycleTileStill = 1 / 3;
+
+/// The rainbow cycle tile [turn] of the way round the colour wheel, at full
+/// intensity, through the effect's own shader.
+@visibleForTesting
+ShaderTile rainbowCycleTileOf(double turn) => (
+  asset: 'shaders/rainbow_cycle.frag',
+  values: [1.0, 2 * math.pi * turn],
+);
+
 /// How the tile of an effect Divine draws itself shows it: the thumbnail
 /// through [asset], the same shader the native effect runs, with [values] for
 /// the uniforms after the texture size.
@@ -500,6 +656,10 @@ const _speedLinesTileSeconds = 0.185;
 
 /// Seconds into the particles at which their tiles show them.
 const _particlesTileSeconds = 3.0;
+
+/// Seconds into the shooting stars at which their tile shows them, when two
+/// meteors are streaking across, one just past halfway.
+const _shootingStarsTileSeconds = 3.5;
 
 /// Seconds into the prism at which its tile shows it, when the rainbow lies
 /// well inside the corner.
@@ -632,6 +792,21 @@ List<double> _windowSlantOf(double degrees) {
 /// is halfway out.
 const _shockwaveTileSeconds = 0.12;
 
+/// The uniforms of the heartbeat's tile, [type]: full strength, the picture
+/// pumped in and the vignette swollen as [HeartbeatPulse.tileSeconds] into a
+/// beat, at the default punch.
+@visibleForTesting
+List<double> heartbeatTileValues(EditorEffectType type) => [
+  1,
+  effectSettingDefaultOf<double>(
+        type,
+        EffectSettingKeys.punch,
+        fallback: 1,
+      ) *
+      HeartbeatPulse.pumpAt(HeartbeatPulse.tileSeconds),
+  HeartbeatPulse.swellAt(HeartbeatPulse.tileSeconds),
+];
+
 /// The shader the plasma, energy wave and smoke burst tiles draw with, the
 /// one the native `BlastVideoEffect` runs; its last value is the style.
 const _blastShader = 'shaders/blast.frag';
@@ -690,6 +865,39 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
   ];
 }
 
+/// How far the film burn tile shows its holes grown: halfway through its
+/// window, the first spot wide open, the second just caught and the edges
+/// starting to char.
+@visibleForTesting
+const filmBurnTileProgress = 0.5;
+
+/// The security cam tile's values: at full strength, with its first noise
+/// pattern, and the timestamp a new one starts with, from [dateStamp],
+/// standing at the time of day the video was recorded; the clock alone, at
+/// midnight, while it is `null`.
+@visibleForTesting
+List<double> cctvTileValues(DateStampDefaults? dateStamp) {
+  const type = EditorEffectType.cctv;
+  final params = cctvTimestampParams(
+    effectSettingStartsOf(type, dateStamp: dateStamp),
+  );
+  final line = cctvTimestampGlyphs(
+    params[EditorVideoEffect.stampParam]! as List<int>,
+    params[EffectSettingKeys.time] as int?,
+  );
+  return [
+    1.0,
+    0.0,
+    ..._settingDefaults(type, const [
+      EffectSettingKeys.grain,
+      EffectSettingKeys.tint,
+    ]),
+    line.length.toDouble(),
+    ...line.map((glyph) => glyph.toDouble()),
+    for (var slot = line.length; slot < cctvTimestampSlots; slot++) -1.0,
+  ];
+}
+
 /// The tile of [type], or `null` for an effect whose tile is drawn otherwise.
 ///
 /// Each shows the effect at full strength, with every setting its shader reads
@@ -700,7 +908,8 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// intensity 1, the pinch's turned round; the heat haze shows its waves before
 /// they rise, and shattered glass its first break (see
 /// [shatteredGlassCells]); the handheld sway stands where its animated tile
-/// does with reduced motion (see [HandheldSwayTile]), and the speed lines show
+/// does with reduced motion (see [HandheldSwayTile]), as does the slow zoom
+/// (see [SlowZoomTile]), and the speed lines show
 /// their first burst on the beat with every line rushed in; night vision shows its first noise pattern; the
 /// drops show the default settings at a moment where two of them flow into
 /// each other; disco and laser show their
@@ -718,7 +927,8 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// sensitivity, so a dim one shows it too; the police lights show the
 /// left light lit and the right one going dark;
 /// the shockwave shows its ring halfway out and the subwoofer its cone bulged
-/// out, right as they hit, the plasma and energy wave their core opened into
+/// out, right as they hit, the heartbeat its lub at its strongest (see
+/// [heartbeatTileValues]), the plasma and energy wave their core opened into
 /// a ring and the smoke burst its smoke halfway out; the particles' third value
 /// is the style the native `ParticlesVideoEffect` draws; watercolour and oil
 /// paint share one shader, told apart by their second value; the bass hits
@@ -726,10 +936,13 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// another, told apart by their third (see [hitTileValues]). The looks share
 /// one shader, which reads the look's table from
 /// [lookTableAssets]; the ASCII shader reads its glyphs from [asciiGlyphsAsset]
-/// and the camcorder's from [dateStampGlyphsAsset] (see
+/// and the camcorder's and the security cam's from [dateStampGlyphsAsset] (see
 /// [shaderTileTextureOf]). The camcorder shows its first grain pattern with
 /// its REC lit, and the date stamp a new one starts with, from [dateStamp]
-/// (see [camcorderTileValues]).
+/// (see [camcorderTileValues]), and the security cam its first noise pattern
+/// and the timestamp a new one starts with, from [dateStamp] too (see
+/// [cctvTileValues]). The film burn shows its holes halfway grown (see
+/// [filmBurnTileProgress]).
 @visibleForTesting
 ShaderTile? shaderTileOf(
   EditorEffectType type, {
@@ -790,6 +1003,34 @@ ShaderTile? shaderTileOf(
       1.0,
       0.5,
       ..._settingDefaults(type, const [EffectSettingKeys.length]),
+      0.0,
+      -1.0,
+      1.0,
+    ],
+  ),
+  deepFriedVideoEffectId => (
+    asset: 'shaders/deep_fried.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        EffectSettingKeys.size,
+        EffectSettingKeys.grain,
+      ]),
+    ],
+  ),
+  // A still holds the cut line where the reach puts it: at its start, with no
+  // window to drift over. At the default direction the streaks run down.
+  pixelStretchVideoEffectId => (
+    asset: 'shaders/pixel_stretch.frag',
+    values: [
+      1.0,
+      0.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.reach,
+        EffectSettingKeys.speed,
+      ]),
       0.0,
       -1.0,
       1.0,
@@ -943,6 +1184,28 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  firelightVideoEffectId => (
+    asset: 'shaders/firelight.frag',
+    values: [
+      1.0,
+      0.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.color,
+        EffectSettingKeys.reach,
+        VideoEffectParams.flicker,
+        EffectSettingKeys.speed,
+      ]),
+    ],
+  ),
+  blackLightVideoEffectId => (
+    asset: 'shaders/black_light.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.glow]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1020,6 +1283,18 @@ ShaderTile? shaderTileOf(
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 17.0, ..._particleDefaults(type)],
   ),
+  flamesVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 18.0, ..._particleDefaults(type)],
+  ),
+  shootingStarsVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _shootingStarsTileSeconds, 19.0, ..._particleDefaults(type)],
+  ),
+  paperPlanesVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 20.0, ..._particleDefaults(type)],
+  ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
     values: [
@@ -1077,6 +1352,13 @@ ShaderTile? shaderTileOf(
       ..._turnOf(_degreesOf(type, EffectSettingKeys.angle)),
     ],
   ),
+  frostedGlassVideoEffectId => (
+    asset: 'shaders/frosted_glass.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.frost]),
+    ],
+  ),
   tunnelVideoEffectId => (
     asset: 'shaders/tunnel.frag',
     values: const [1.0, 0.0, 1.0, 0.0],
@@ -1109,6 +1391,15 @@ ShaderTile? shaderTileOf(
       0.0,
     ],
   ),
+  tinyPlanetVideoEffectId => (
+    asset: 'shaders/tiny_planet.frag',
+    values: [
+      1.0,
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+      _degreesOf(type, EffectSettingKeys.angle) * math.pi / 180,
+    ],
+  ),
   zoomBlurVideoEffectId => (
     asset: 'shaders/zoom_blur.frag',
     values: [1.0, ..._settingDefaults(type, _center)],
@@ -1118,6 +1409,7 @@ ShaderTile? shaderTileOf(
     values: [1.0, ..._settingDefaults(type, _center)],
   ),
   handheldSwayVideoEffectId => handheldSwayTileOf(handheldSwayTileStill),
+  slowZoomVideoEffectId => slowZoomTileOf(slowZoomTileStill),
   speedLinesVideoEffectId => (
     asset: 'shaders/speed_lines.frag',
     values: [
@@ -1143,6 +1435,10 @@ ShaderTile? shaderTileOf(
   subwooferVideoEffectId => (
     asset: _bassHitShader,
     values: hitTileValues(type, seconds: 0, style: 1),
+  ),
+  heartbeatVideoEffectId => (
+    asset: 'shaders/heartbeat.frag',
+    values: heartbeatTileValues(type),
   ),
   plasmaVideoEffectId => (
     asset: _blastShader,
@@ -1199,6 +1495,21 @@ ShaderTile? shaderTileOf(
         EffectSettingKeys.color2,
       ]),
     ],
+  ),
+  filmBurnVideoEffectId => (
+    asset: 'shaders/film_burn.frag',
+    values: const [1.0, filmBurnTileProgress, 0.0, 0.0],
+  ),
+  ledWallVideoEffectId => (
+    asset: 'shaders/led_wall.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+    ],
+  ),
+  cctvVideoEffectId => (
+    asset: 'shaders/cctv.frag',
+    values: cctvTileValues(dateStamp),
   ),
   risoVideoEffectId => (
     asset: 'shaders/riso.frag',
@@ -1298,6 +1609,43 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.color]),
     ],
   ),
+  hologramVideoEffectId => (
+    asset: 'shaders/hologram.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        VideoEffectParams.scanlines,
+        EffectSettingKeys.fringe,
+      ]),
+      // The scanlines where they start, the band two fifths of the way up at
+      // its default strength, and no flicker.
+      0.0,
+      0.4,
+      ..._settingDefaults(type, const [VideoEffectParams.flicker]),
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+    ],
+  ),
+  embossVideoEffectId => (
+    asset: 'shaders/emboss.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.depth]),
+    ],
+  ),
+  blueprintVideoEffectId => (
+    asset: 'shaders/blueprint.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.sensitivity,
+        EffectSettingKeys.density,
+      ]),
+    ],
+  ),
   popArtVideoEffectId => (
     asset: 'shaders/pop_art.frag',
     values: [
@@ -1355,6 +1703,16 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  // One shader draws both stylized looks, told apart by its second value.
+  cyberpunkVideoEffectId => (
+    asset: 'shaders/stylized_look.frag',
+    values: const [1.0, 0.0],
+  ),
+  vaporwaveVideoEffectId => (
+    asset: 'shaders/stylized_look.frag',
+    values: const [1.0, 1.0],
+  ),
+  rainbowCycleVideoEffectId => rainbowCycleTileOf(rainbowCycleTileStill),
   _ when type.introOutroLook != null => (
     asset: _introOutroShader,
     values: introOutroTileValues(
@@ -1378,10 +1736,10 @@ const _introOutroStillAmount = 0.5;
 /// The uniforms of the intro or outro [type]'s tile, covered by [amount] when
 /// it is [progress] of the way through its effect: how far it is covered, the
 /// structure of its look at the look's starting intensity, the look, which
-/// the shader branches on, how far a moving curtain's bottom trails behind,
-/// [swing] (see [introOutroSwing]), [progress] itself, the seconds the tile
-/// has played its effect for, and a circle, the shape the circle look starts
-/// in.
+/// the shader branches on, how far a moving curtain's or the blinds' bottom
+/// trails behind, [swing] (see [introOutroSwing]), [progress] itself, the
+/// seconds the tile has played its effect for, and a circle, the shape the
+/// circle look starts in.
 @visibleForTesting
 List<double> introOutroTileValues(
   EditorEffectType type, {
@@ -1494,7 +1852,7 @@ class _IntroOutroTileState extends State<IntroOutroTile>
 @visibleForTesting
 String? shaderTileTextureOf(EditorEffectType type) => switch (type.customId) {
   asciiVideoEffectId => asciiGlyphsAsset,
-  camcorderVideoEffectId => dateStampGlyphsAsset,
+  camcorderVideoEffectId || cctvVideoEffectId => dateStampGlyphsAsset,
   final id? => lookTableAssets[id],
   null => null,
 };
@@ -1683,6 +2041,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     tapeRewindVideoEffectId => context.l10n.videoEditorEffectTapeRewind,
     datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
     pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
+    deepFriedVideoEffectId => context.l10n.videoEditorEffectDeepFried,
+    pixelStretchVideoEffectId => context.l10n.videoEditorEffectPixelStretch,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
     pinchVideoEffectId => context.l10n.videoEditorEffectPinch,
     dropsVideoEffectId => context.l10n.videoEditorEffectDrops,
@@ -1698,6 +2058,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     lensFlareVideoEffectId => context.l10n.videoEditorEffectLensFlare,
     policeLightsVideoEffectId => context.l10n.videoEditorEffectPoliceLights,
     auroraVideoEffectId => context.l10n.videoEditorEffectAurora,
+    firelightVideoEffectId => context.l10n.videoEditorEffectFirelight,
+    blackLightVideoEffectId => context.l10n.videoEditorEffectBlackLight,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -1716,21 +2078,28 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     fireworksVideoEffectId => context.l10n.videoEditorEffectFireworks,
     fogVideoEffectId => context.l10n.videoEditorEffectFog,
     butterfliesVideoEffectId => context.l10n.videoEditorEffectButterflies,
+    flamesVideoEffectId => context.l10n.videoEditorEffectFlames,
+    shootingStarsVideoEffectId => context.l10n.videoEditorEffectShootingStars,
+    paperPlanesVideoEffectId => context.l10n.videoEditorEffectPaperPlanes,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
     rippleVideoEffectId => context.l10n.videoEditorEffectRipple,
     flutedGlassVideoEffectId => context.l10n.videoEditorEffectFlutedGlass,
+    frostedGlassVideoEffectId => context.l10n.videoEditorEffectFrostedGlass,
     tunnelVideoEffectId => context.l10n.videoEditorEffectTunnel,
     spiralTunnelVideoEffectId => context.l10n.videoEditorEffectSpiralTunnel,
     heatHazeVideoEffectId => context.l10n.videoEditorEffectHeatHaze,
     shatteredGlassVideoEffectId => context.l10n.videoEditorEffectShatteredGlass,
+    tinyPlanetVideoEffectId => context.l10n.videoEditorEffectTinyPlanet,
     zoomBlurVideoEffectId => context.l10n.videoEditorEffectZoomBlur,
     spinBlurVideoEffectId => context.l10n.videoEditorEffectSpinBlur,
     handheldSwayVideoEffectId => context.l10n.videoEditorEffectHandheldSway,
     speedLinesVideoEffectId => context.l10n.videoEditorEffectSpeedLines,
     shockwaveVideoEffectId => context.l10n.videoEditorEffectShockwave,
     subwooferVideoEffectId => context.l10n.videoEditorEffectSubwoofer,
+    heartbeatVideoEffectId => context.l10n.videoEditorEffectHeartbeat,
+    slowZoomVideoEffectId => context.l10n.videoEditorEffectSlowZoom,
     plasmaVideoEffectId => context.l10n.videoEditorEffectPlasma,
     energyWaveVideoEffectId => context.l10n.videoEditorEffectEnergyWave,
     smokeBurstVideoEffectId => context.l10n.videoEditorEffectSmokeBurst,
@@ -1739,6 +2108,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     anaglyphVideoEffectId => context.l10n.videoEditorEffectAnaglyph,
     camcorderVideoEffectId => context.l10n.videoEditorEffectCamcorder,
     handheldVideoEffectId => context.l10n.videoEditorEffectHandheld,
+    filmBurnVideoEffectId => context.l10n.videoEditorEffectFilmBurn,
+    ledWallVideoEffectId => context.l10n.videoEditorEffectLedWall,
+    cctvVideoEffectId => context.l10n.videoEditorEffectCctv,
     risoVideoEffectId => context.l10n.videoEditorEffectRiso,
     watercolorVideoEffectId => context.l10n.videoEditorEffectWatercolor,
     oilPaintVideoEffectId => context.l10n.videoEditorEffectOilPaint,
@@ -1749,6 +2121,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     thermalVideoEffectId => context.l10n.videoEditorEffectThermal,
     nightVisionVideoEffectId => context.l10n.videoEditorEffectNightVision,
     xRayVideoEffectId => context.l10n.videoEditorEffectXRay,
+    hologramVideoEffectId => context.l10n.videoEditorEffectHologram,
+    embossVideoEffectId => context.l10n.videoEditorEffectEmboss,
+    blueprintVideoEffectId => context.l10n.videoEditorEffectBlueprint,
     popArtVideoEffectId => context.l10n.videoEditorEffectPopArt,
     paperCutVideoEffectId => context.l10n.videoEditorEffectPaperCut,
     crossStitchVideoEffectId => context.l10n.videoEditorEffectCrossStitch,
@@ -1764,6 +2139,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     moonlightLookId => context.l10n.videoEditorEffectMoonlight,
     silverLookId => context.l10n.videoEditorEffectSilver,
     colorSplashVideoEffectId => context.l10n.videoEditorEffectColorSplash,
+    cyberpunkVideoEffectId => context.l10n.videoEditorEffectCyberpunk,
+    vaporwaveVideoEffectId => context.l10n.videoEditorEffectVaporwave,
+    rainbowCycleVideoEffectId => context.l10n.videoEditorEffectRainbowCycle,
     introFadeVideoEffectId => context.l10n.videoEditorEffectFadeIn,
     outroFadeVideoEffectId => context.l10n.videoEditorEffectFadeOut,
     introCircleVideoEffectId => context.l10n.videoEditorEffectCircleOpen,
@@ -1781,6 +2159,10 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroGlitchVideoEffectId => context.l10n.videoEditorEffectGlitchOut,
     introPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateIn,
     outroPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateOut,
+    introShutterVideoEffectId => context.l10n.videoEditorEffectShutterOpen,
+    outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
+    introBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsOpen,
+    outroBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

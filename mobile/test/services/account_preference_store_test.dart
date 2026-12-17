@@ -112,6 +112,7 @@ void main() {
           final unbound = AccountPreferenceStore(preferences);
           final filters = ContentFilterService(
             ageVerificationService: AgeVerificationService(
+              hasProtectedMinorClearance: () => true,
               preferences: preferences,
             ),
             accountPreferences: mode == 'legacy'
@@ -147,6 +148,7 @@ void main() {
     test('remote changes and resets refresh once without echo or unrelated notifications', () async {
       final filters = ContentFilterService(
         ageVerificationService: AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
         ),
         accountPreferences: store,
@@ -180,6 +182,7 @@ void main() {
     test('a held category write cannot affect an incoming account', () async {
       final filters = ContentFilterService(
         ageVerificationService: AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
         ),
         accountPreferences: store,
@@ -220,7 +223,10 @@ void main() {
           final account = FakeAccountState(_accountB);
           await bound.bind(account);
           final filters = ContentFilterService(
-            ageVerificationService: AgeVerificationService(preferences: device),
+            ageVerificationService: AgeVerificationService(
+              hasProtectedMinorClearance: () => true,
+              preferences: device,
+            ),
             accountPreferences: bound,
           );
           await filters.initialize();
@@ -325,6 +331,7 @@ void main() {
       'filter readiness follows bound values independently of projection health',
       () async {
         final age = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _accountA,
         );
@@ -513,6 +520,7 @@ void main() {
       () async {
         var protectedMinor = true;
         final age = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _accountA,
           isProtectedMinor: () => protectedMinor,
@@ -550,6 +558,45 @@ void main() {
         );
         expect(repository.localWrites, 0);
         await cubit.close();
+        filters.dispose();
+      },
+    );
+
+    test(
+      'synced category settings cannot show an always-filtered category, even '
+      'to a verified adult',
+      () async {
+        final age = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
+          preferences: preferences,
+          currentPubkeyHex: () => _accountA,
+        );
+        expect(await age.setAdultContentVerified(true), isTrue);
+        final filters = ContentFilterService(
+          ageVerificationService: age,
+          accountPreferences: store,
+        );
+        repository.receive({
+          for (final label in ContentFilterService.alwaysFilteredCategories)
+            'content_filter/${label.value}': 'show',
+          'content_filter/flashing-lights': 'show',
+        });
+        await pumpEventQueue();
+
+        // The synced store does hold the show values, so a hide here comes
+        // from the always-filtered rule rather than a missing entry.
+        expect(store.read('content_filter/porn'), 'show');
+        expect(
+          filters.getPreference(ContentLabel.flashingLights),
+          ContentFilterPreference.show,
+        );
+        for (final label in ContentFilterService.alwaysFilteredCategories) {
+          expect(
+            filters.getPreference(label),
+            ContentFilterPreference.hide,
+            reason: '${label.value} must stay hidden',
+          );
+        }
         filters.dispose();
       },
     );
@@ -724,6 +771,7 @@ void main() {
         final account = _HeldLegacySeed(_accountB)..fail = fails;
         final filters = ContentFilterService(
           ageVerificationService: AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: preferences,
           ),
           accountPreferences: bound,
@@ -783,6 +831,7 @@ void main() {
         final signedOut = AccountPreferenceStore(devicePreferences)..detach();
         final filters = ContentFilterService(
           ageVerificationService: AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: devicePreferences,
           ),
           accountPreferences: signedOut,

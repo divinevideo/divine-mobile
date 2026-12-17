@@ -314,6 +314,9 @@ class _ExploreViewState extends ConsumerState<ExploreView>
     final appsAvailable =
         nostrAppsSandboxSupported &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.integratedApps));
+    final seriesAvailable = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.seriesPlayer),
+    );
 
     // The audience listener clears the cubit's tab synchronously. Rebuild in
     // that same frame rather than waiting for its asynchronous stream event.
@@ -328,6 +331,7 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       newCreatorsAvailable: newCreatorsAvailable,
       forYouAvailable: forYouAvailable,
       appsAvailable: appsAvailable,
+      seriesAvailable: seriesAvailable,
       featuredTab: featuredTab,
     );
 

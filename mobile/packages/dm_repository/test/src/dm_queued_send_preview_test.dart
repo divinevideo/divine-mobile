@@ -136,12 +136,11 @@ void main() {
     });
 
     /// Stores [content] as the newest message of the conversation, written by
-    /// [sender] at [sentAt] and shown in the preview from [shownAt].
+    /// [sender] at [sentAt].
     Future<void> store(
       String content, {
       required String sender,
       required int sentAt,
-      int? shownAt,
       bool userHasSent = true,
     }) async {
       final id = 'stored-$sentAt';
@@ -161,7 +160,7 @@ void main() {
         createdAt: 1700000000,
         lastMessageId: id,
         lastMessageContent: content,
-        lastMessageTimestamp: shownAt ?? sentAt,
+        lastMessageTimestamp: sentAt,
         lastMessageSenderPubkey: sender,
         currentUserHasSent: userHasSent,
         ownerPubkey: owner,
@@ -379,15 +378,9 @@ void main() {
     });
 
     test(
-      'shows a queued send over an earlier one relays confirmed after it',
+      'shows a queued send over a sent one from the same second',
       () async {
-        // Sent in the same second as the queued one, confirmed a second later.
-        await store(
-          'running late',
-          sender: owner,
-          sentAt: 1700000100,
-          shownAt: 1700000101,
-        );
+        await store('running late', sender: owner, sentAt: 1700000100);
 
         await queueSend('ten minutes', createdAt: 1700000100);
 
@@ -454,6 +447,89 @@ void main() {
       );
 
       expect((await inboxRow()).lastMessageIsVideoShare, isTrue);
+    });
+
+    group('in a named group', () {
+      final secondPeer = getPublicKey(_secondPeerKey);
+      final members = [owner, peer, secondPeer]..sort();
+      final groupId = DmRepository.computeConversationId(members);
+
+      /// Stores a member's rename to [name] as the group's newest message.
+      Future<void> storeRename(String name) async {
+        const id = 'stored-rename';
+        await db.directMessagesDao.insertMessage(
+          id: id,
+          conversationId: groupId,
+          senderPubkey: peer,
+          content: '',
+          createdAt: 1700000000,
+          giftWrapId: 'wrap-stored-rename',
+          subject: name,
+          tagsJson: jsonEncode([
+            ['subject', name],
+          ]),
+          ownerPubkey: owner,
+        );
+        await db.conversationsDao.upsertConversation(
+          id: groupId,
+          participantPubkeys: jsonEncode(members),
+          isGroup: true,
+          createdAt: 1700000000,
+          lastMessageId: id,
+          lastMessageContent: '',
+          lastMessageTimestamp: 1700000000,
+          lastMessageSenderPubkey: peer,
+          subject: name,
+          currentUserHasSent: true,
+          ownerPubkey: owner,
+          isNewMessage: true,
+        );
+      }
+
+      /// Lets the queued sends reach the relays and leave the queue.
+      Future<void> deliverQueued() async {
+        discovery.complete();
+        await repository
+            .watchOutgoing(groupId)
+            .firstWhere((queued) => queued.isEmpty);
+      }
+
+      test('previews a queued rename with the name it gives', () async {
+        await storeRename('Old');
+
+        final queued = await repository.renameGroup(
+          recipientPubkeys: [peer, secondPeer],
+          subject: 'New',
+          backgroundDelivery: true,
+        );
+
+        final row = await inboxRow();
+        expect(queued.every((result) => result.retryablePending), isTrue);
+        expect(published, isEmpty, reason: 'no relay has the send yet');
+        expect(row.lastMessageContent, isEmpty);
+        expect(row.lastMessageSubject, equals('New'));
+        expect(row.subject, equals('Old'));
+
+        await deliverQueued();
+      });
+
+      test('previews a queued message with no name over a stored '
+          'rename', () async {
+        await storeRename('Old');
+
+        final queued = await repository.sendGroupMessage(
+          recipientPubkeys: [peer, secondPeer],
+          content: 'nice name',
+          backgroundDelivery: true,
+        );
+
+        final row = await inboxRow();
+        expect(queued.every((result) => result.retryablePending), isTrue);
+        expect(row.lastMessageContent, equals('nice name'));
+        expect(row.lastMessageSubject, isNull);
+
+        await deliverQueued();
+      });
     });
   });
 }

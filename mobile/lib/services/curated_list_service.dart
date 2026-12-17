@@ -481,12 +481,21 @@ class CuratedListService extends ChangeNotifier {
   Future<SeriesAppendResult> appendToSeries(
     String seriesId,
     String episodeCoordinate,
+  ) => appendAllToSeries(seriesId, [episodeCoordinate]);
+
+  /// Appends the published videos at [episodeCoordinates] to the end of the
+  /// owned series [seriesId] in that order, in one revision, as
+  /// [appendToSeries] does for one (#11408). The episodes the series already
+  /// holds keep their place.
+  Future<SeriesAppendResult> appendAllToSeries(
+    String seriesId,
+    List<String> episodeCoordinates,
   ) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
       return const SeriesAppendUnauthenticated();
     }
-    return _appendToSeries(seriesId, episodeCoordinate);
+    return _appendToSeries(seriesId, episodeCoordinates);
   }
 
   /// Unreadable accepted evidence must be repaired before changing lists.
@@ -607,15 +616,53 @@ class CuratedListService extends ChangeNotifier {
     String listId,
     String videoEventId, {
     bool allowSeries = true,
-  }) => _serializeListOperation(
-    listId,
-    () => _removeVideoFromList(listId, videoEventId),
-    allowOfflineDraft: true,
-    allowSeries: allowSeries,
+  }) async {
+    final removed = await _serializeListOperation(
+      listId,
+      () => _removeVideoFromList(listId, videoEventId),
+      allowOfflineDraft: true,
+      allowSeries: allowSeries,
+      cancelled: false,
+    );
+    // A removal saved to send later returns false and leaves the revision as it
+    // was, so saving it did not forget the lookup.
+    final list = getListById(listId);
+    if (!removed &&
+        list != null &&
+        list.isSeries &&
+        !list.videoEventIds.contains(videoEventId)) {
+      await _forgetSeriesLookup('30005:${list.pubkey}:${list.id}');
+    }
+    return removed;
+  }
+
+  /// Takes the video at [episodeCoordinate] out of the series [seriesId].
+  ///
+  /// Returns true once a relay accepted that, or when another device made the
+  /// series an ordinary list, which keeps its videos. A removal that cannot be
+  /// sent now is not queued: it would also run on a list that stopped being a
+  /// series meanwhile.
+  Future<bool> removeEpisodeFromSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) => _serializeListOperation(
+    seriesId,
+    () async {
+      final series = getListById(seriesId);
+      if (series != null && !series.isSeries) {
+        await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
+        return true;
+      }
+      return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
+    },
     cancelled: false,
   );
 
-  Future<bool> _removeVideoFromList(String listId, String videoEventId) async {
+  Future<bool> _removeVideoFromList(
+    String listId,
+    String videoEventId, {
+    bool queued = true,
+  }) async {
     try {
       final listIndex = _listIndex(listId);
       if (listIndex == -1) {
@@ -637,7 +684,9 @@ class CuratedListService extends ChangeNotifier {
         updatedAt: clock.now(),
       );
 
-      if (!await _commitListMutation(updatedList)) return false;
+      if (!await _commitListMutation(updatedList, queueUnsent: queued)) {
+        return false;
+      }
 
       Log.debug(
         '➖ Removed video from list "${list.name}": $videoEventId',
@@ -655,6 +704,28 @@ class CuratedListService extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Reads the series [seriesId] again and returns whether it can still take
+  /// episodes: another device can have made it private or an ordinary list.
+  /// False when its current version cannot be read, or when a change to who
+  /// can see it still waits to be synced.
+  Future<bool> refreshSeriesForEpisodes(String seriesId) =>
+      _serializeListOperation(
+        seriesId,
+        () async => _canTakeEpisodes(seriesId),
+        cancelled: false,
+      );
+
+  /// Reads a source series again before changing a video's series tag.
+  /// A complete relay read can establish that the source no longer exists, and
+  /// one deleted on this device is gone even while a relay still sends it.
+  Future<bool> refreshSeriesMoveSource(String authorScopedId) =>
+      _serializeListOperation(
+        authorScopedId,
+        () async => true,
+        readUncachedOwnedList: true,
+        cancelled: false,
+      );
 
   /// Retries this list's pending publication without changing its members.
   Future<bool> retryListSync(String listId) => _retryListSync(listId);
@@ -969,6 +1040,10 @@ class CuratedListService extends ChangeNotifier {
       return const CuratedListUpdateResult.failed();
     }
   }
+
+  /// Whether this device deleted the owned list at [authorScopedId].
+  bool wasListDeleted(String authorScopedId) =>
+      _cacheStore.wasScopedListDeleted(authorScopedId);
 
   /// Deletes the captured owned coordinate after confirming any relay deletion.
   Future<bool> deleteOwnedList(String listId) {
@@ -1363,11 +1438,13 @@ class CuratedListService extends ChangeNotifier {
         return false;
       }
       enteredCacheWrite = true;
+      final replacedSeries = _replacedSeriesRevisions();
       await _cacheStore.saveListsOrThrow(
         _lists,
         isCurrent: () => _isCurrent(owner),
         ownershipClaims: claims,
       );
+      await replacedSeries.map(_forgetSeriesLookup).wait;
       return true;
     } on Exception catch (error, stackTrace) {
       Log.error(

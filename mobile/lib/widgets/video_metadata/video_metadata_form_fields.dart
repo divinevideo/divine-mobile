@@ -6,6 +6,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_audio_sharing_section.dart';
@@ -47,7 +48,7 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   /// (#8105).
   final bool enableSchedule;
 
-  /// Whether the "Series" tile is offered, behind [FeatureFlag.videoSeries].
+  /// Whether the "Series" tile is offered, behind [canPostIntoSeriesProvider].
   /// Off when editing a published video; replies and Together posts hide it
   /// too, and so does a post time (#8105).
   final bool enableSeries;
@@ -179,9 +180,7 @@ class _VideoMetadataFormFieldsState
     // kept is not published, so it does not take the post time away. A draft
     // that holds both, set while series were off, shows both, so either can
     // be cleared: publishing refuses the pair.
-    final seriesEnabled = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.videoSeries),
-    );
+    final seriesEnabled = ref.watch(canPostIntoSeriesProvider);
     final hasSeries =
         seriesEnabled &&
         ref.watch(

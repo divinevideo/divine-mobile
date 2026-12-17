@@ -1,8 +1,8 @@
 # Sharing clips in direct messages
 
 Co-creation from a conversation (#7992): people can send each other clips from
-their clip library in a 1:1 DM, and the recipient can add a received clip to
-their own library, edit it, send it on, or post it. A clip keeps the proof that
+their clip library in a DM or a group, and the recipient can add a received
+clip to their own library, edit it, send it on, or post it. A clip keeps the proof that
 it was shot with the Divine camera through every edit (#9893), and everyone who
 recorded or edited it along the way is credited. Joint projects are a later
 phase.

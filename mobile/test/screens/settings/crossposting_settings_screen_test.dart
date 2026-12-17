@@ -6,6 +6,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,8 +27,11 @@ import 'package:openvine/screens/settings/general_settings_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/crossposting/crossposting_benefit_card.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/scroll.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -59,6 +63,10 @@ void main() {
   group(CrosspostingSettingsScreen, () {
     late _MockAuthService authService;
     late _MockCrosspostingRepository repository;
+    final benefitButton = find.descendant(
+      of: find.byType(CrosspostingBenefitCard),
+      matching: find.byType(DivineButton),
+    );
     late AppLocalizations l10n;
 
     setUpAll(() {
@@ -89,6 +97,7 @@ void main() {
     Widget buildApp({
       CrosspostingOAuthLauncher launchOAuth = _cancelOAuth,
       TextScaler textScaler = TextScaler.noScaling,
+      Locale? locale,
       List<Override> additionalOverrides = const [],
     }) {
       final router = GoRouter(
@@ -112,6 +121,7 @@ void main() {
           ...additionalOverrides,
         ],
         child: MaterialApp.router(
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: VineTheme.theme,
@@ -185,6 +195,43 @@ void main() {
       verify(repository.loadSettings).called(2);
     });
 
+    testWidgets('keeps the @ in front of a handle in Arabic', (tester) async {
+      when(repository.loadSettings).thenAnswer(
+        (_) async => const [
+          CrosspostingPlatformSettings(
+            platform: CrosspostingPlatform.instagram,
+            supportsAutomatic: true,
+            mode: CrosspostingMode.manual,
+            connection: CrosspostingConnection(
+              id: 'instagram-connection',
+              platform: CrosspostingPlatform.instagram,
+              status: CrosspostingConnectionStatus.connected,
+              externalAccountName: '@creator',
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(buildApp(locale: const Locale('ar')));
+      await tester.pumpAndSettle();
+
+      final line = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text('@creator'),
+          matching: find.byType(RichText),
+        ),
+      );
+      final at = line.getOffsetForCaret(
+        const TextPosition(offset: 0),
+        Rect.zero,
+      );
+      final end = line.getOffsetForCaret(
+        const TextPosition(offset: 8),
+        Rect.zero,
+      );
+      expect(at.dx, lessThan(end.dx));
+    });
+
     testWidgets('shows loading while the repository read is pending', (
       tester,
     ) async {
@@ -220,7 +267,7 @@ void main() {
       expect(find.text(l10n.crosspostingReconnect), findsOneWidget);
     });
 
-    testWidgets('renders every row action as a visibly bounded button', (
+    testWidgets('fills only the action that needs doing', (
       tester,
     ) async {
       await tester.pumpWidget(buildApp());
@@ -235,8 +282,11 @@ void main() {
           )
           .type;
 
-      expect(typeOf(l10n.crosspostingDisconnect), DivineButtonType.secondary);
-      expect(typeOf(l10n.crosspostingConnect), DivineButtonType.primary);
+      expect(
+        typeOf(l10n.crosspostingDisconnect),
+        DivineButtonType.ghostSecondary,
+      );
+      expect(typeOf(l10n.crosspostingConnect), DivineButtonType.secondary);
       expect(typeOf(l10n.crosspostingReconnect), DivineButtonType.primary);
     });
 
@@ -346,10 +396,10 @@ void main() {
         await tester.pumpWidget(buildApp());
         await tester.pumpAndSettle();
 
-        final manualButton = tester.widget<DivineButton>(
-          find.byKey(const ValueKey('crossposting-mode-x-manual')),
+        expect(
+          _modeControl(tester, CrosspostingPlatform.x).selected,
+          CrosspostingMode.manual,
         );
-        expect(manualButton.type, DivineButtonType.primary);
         expect(find.text(l10n.crosspostingModeManual), findsOneWidget);
         expect(find.text(l10n.crosspostingModeAutomatic), findsNothing);
         expect(find.text(l10n.crosspostingModeAutomaticSubtitle), findsNothing);
@@ -367,9 +417,7 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('crossposting-mode-instagram-automatic')),
-      );
+      await tester.tap(find.text(l10n.crosspostingModeAutomatic));
       await tester.pumpAndSettle();
 
       verify(
@@ -381,9 +429,7 @@ void main() {
       expect(find.text(l10n.crosspostingModeAutomaticSubtitle), findsOneWidget);
       expect(find.text(l10n.crosspostingModeManualSubtitle), findsNothing);
 
-      await tester.tap(
-        find.byKey(const ValueKey('crossposting-mode-instagram-disabled')),
-      );
+      await tester.tap(find.text(l10n.crosspostingModeOff));
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.crosspostingModeAutomaticSubtitle), findsNothing);
@@ -424,7 +470,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(
-        find.byKey(const ValueKey('crossposting-action-instagram')),
+        find.text(l10n.crosspostingBenefitConnect('Instagram')),
       );
       await tester.pumpAndSettle();
 
@@ -494,7 +540,65 @@ void main() {
           'instagram-connection',
         ),
       ).called(1);
-      expect(find.text(l10n.crosspostingConnect), findsOneWidget);
+      expect(
+        find.text(l10n.crosspostingBenefitConnect('Instagram')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a disconnect does not read as connecting while it refreshes', (
+      tester,
+    ) async {
+      final reload = Completer<List<CrosspostingPlatformSettings>>();
+      var loadCount = 0;
+      when(repository.loadSettings).thenAnswer((_) {
+        loadCount++;
+        return loadCount == 1 ? Future.value([_connected()]) : reload.future;
+      });
+      when(() => repository.disconnect(any(), any())).thenAnswer((_) async {});
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('crossposting-action-instagram')),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final button = tester.widget<DivineButton>(benefitButton);
+      expect(button.onPressed, isNull);
+      expect(button.isLoading, isFalse);
+
+      reload.complete([_disconnected()]);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the invitation shows progress on its own Connect button', (
+      tester,
+    ) async {
+      final start = Completer<CrosspostingStart>();
+      when(repository.loadSettings).thenAnswer((_) async => [_disconnected()]);
+      when(
+        () => repository.startConnection(
+          any(),
+          returnUrl: any(named: 'returnUrl'),
+        ),
+      ).thenAnswer((_) => start.future);
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      expect(tester.widget<DivineButton>(benefitButton).isLoading, isFalse);
+
+      await tester.tap(benefitButton);
+      await tester.pump();
+      await tester.pump();
+
+      final button = tester.widget<DivineButton>(benefitButton);
+      expect(button.isLoading, isTrue);
+      expect(button.onPressed, isNull);
+
+      start.completeError(const CrosspostingApiException('down'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('shows a clear empty state when no platforms are enabled', (
@@ -528,7 +632,7 @@ void main() {
       await tester.tap(find.text(l10n.crosspostingRetry));
       await tester.pumpAndSettle();
 
-      expect(find.text('Instagram'), findsOneWidget);
+      expect(find.text(l10n.crosspostingBenefitTitle), findsOneWidget);
       verify(repository.loadSettings).called(2);
     });
 
@@ -581,7 +685,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.tap(
-          find.byKey(const ValueKey('crossposting-action-instagram')),
+          find.text(l10n.crosspostingBenefitConnect('Instagram')),
         );
         await tester.pumpAndSettle();
 
@@ -603,7 +707,7 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('crossposting-action-instagram')),
+        find.text(l10n.crosspostingBenefitConnect('Instagram')),
       );
       await tester.pumpAndSettle();
 
@@ -641,14 +745,14 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(
-        find.byKey(const ValueKey('crossposting-action-instagram')),
+        find.text(l10n.crosspostingBenefitConnect('Instagram')),
       );
       await tester.pumpAndSettle();
       final denied = l10n.crosspostingConnectionDenied('Instagram');
       expect(find.text(denied), findsOneWidget);
 
       await tester.tap(
-        find.byKey(const ValueKey('crossposting-action-instagram')),
+        find.text(l10n.crosspostingBenefitConnect('Instagram')),
       );
       await tester.pumpAndSettle();
 
@@ -688,12 +792,10 @@ void main() {
       expect(instagramButton.isLoading, isTrue);
       expect(xButton.onPressed, isNull);
       expect(xButton.isLoading, isFalse);
-      for (final mode in CrosspostingMode.values) {
-        final modeButton = tester.widget<DivineButton>(
-          find.byKey(ValueKey('crossposting-mode-instagram-${mode.wireName}')),
-        );
-        expect(modeButton.onPressed, isNull);
-      }
+      expect(
+        _modeControl(tester, CrosspostingPlatform.instagram).onChanged,
+        isNull,
+      );
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       disconnect.complete();
@@ -733,11 +835,11 @@ void main() {
       final action = tester.widget<DivineButton>(
         find.byKey(const ValueKey('crossposting-action-instagram')),
       );
-      final mode = tester.widget<DivineButton>(
-        find.byKey(const ValueKey('crossposting-mode-instagram-manual')),
-      );
       expect(action.onPressed, isNull);
-      expect(mode.onPressed, isNull);
+      expect(
+        _modeControl(tester, CrosspostingPlatform.instagram).onChanged,
+        isNull,
+      );
 
       refreshed.complete(_defaultEntries);
       await tester.pumpAndSettle();
@@ -765,9 +867,7 @@ void main() {
 
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('crossposting-mode-instagram-automatic')),
-      );
+      await tester.tap(find.text(l10n.crosspostingModeAutomatic));
       await tester.pump();
 
       expect(
@@ -778,20 +878,11 @@ void main() {
             .isLoading,
         isFalse,
       );
-      expect(
-        tester
-            .widget<DivineButton>(
-              find.byKey(
-                const ValueKey('crossposting-mode-instagram-automatic'),
-              ),
-            )
-            .isLoading,
-        isTrue,
-      );
+      final control = _modeControl(tester, CrosspostingPlatform.instagram);
+      expect(control.selected, CrosspostingMode.automatic);
+      expect(control.isLoading, isTrue);
       final savingSemantics = tester.getSemantics(
-        find.byKey(
-          const ValueKey('crossposting-mode-semantics-instagram-automatic'),
-        ),
+        find.bySemanticsLabel(l10n.crosspostingModeAutomatic),
       );
       expect(savingSemantics.flagsCollection.isEnabled, Tristate.isFalse);
       expect(
@@ -803,42 +894,36 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('actions and modes use accessible small tap targets', (
+    testWidgets('actions and modes use accessible tap targets', (
       tester,
     ) async {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
 
-      const keys = [
+      for (final key in const [
         'crossposting-action-instagram',
         'crossposting-action-x',
         'crossposting-action-youtube',
-        'crossposting-mode-instagram-disabled',
-        'crossposting-mode-instagram-manual',
-        'crossposting-mode-instagram-automatic',
-      ];
-      for (final key in keys) {
-        final finder = find.byKey(ValueKey(key));
-        final button = tester.widget<DivineButton>(finder);
-        expect(button.size, DivineButtonSize.small, reason: key);
+        'crossposting-mode-instagram',
+      ]) {
         expect(
-          tester.getSize(finder).height,
+          tester.getSize(find.byKey(ValueKey(key))).height,
           greaterThanOrEqualTo(kMinInteractiveDimension),
           reason: key,
         );
       }
 
       final semantics = tester.getSemantics(
-        find.byKey(
-          const ValueKey('crossposting-mode-semantics-instagram-manual'),
-        ),
+        find.bySemanticsLabel(l10n.crosspostingModeManual),
       );
-      expect(semantics.label, contains(l10n.crosspostingModeManual));
       expect(semantics.flagsCollection.isButton, isTrue);
       expect(semantics.flagsCollection.isEnabled, Tristate.isTrue);
       expect(semantics.flagsCollection.isSelected, Tristate.isTrue);
       expect(
-        semantics.getSemanticsData().hasAction(SemanticsAction.tap),
+        tester
+            .getSemantics(find.bySemanticsLabel(l10n.crosspostingModeOff))
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
         isTrue,
       );
     });
@@ -852,19 +937,43 @@ void main() {
       await tester.pumpWidget(buildApp(textScaler: const TextScaler.linear(2)));
       await tester.pumpAndSettle();
 
+      final control = find.byKey(const ValueKey('crossposting-mode-instagram'));
+      await tester.scrollUntilVisible(control, 100);
+      await tester.pumpAndSettle();
+
       expect(tester.takeException(), isNull);
       expect(find.text(l10n.crosspostingModeOff), findsOneWidget);
       expect(find.text(l10n.crosspostingModeManual), findsOneWidget);
       expect(find.text(l10n.crosspostingModeAutomatic), findsOneWidget);
       expect(
-        tester
-            .getSize(
-              find.byKey(
-                const ValueKey('crossposting-mode-instagram-automatic'),
-              ),
-            )
-            .height,
+        tester.getSize(control).height,
         greaterThanOrEqualTo(kMinInteractiveDimension),
+      );
+    });
+
+    testWidgets('stacks the Malay disconnect action on a narrow card', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 750));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        buildApp(
+          locale: const Locale('ms'),
+          textScaler: const TextScaler.linear(1.25),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final action = find.byKey(
+        const ValueKey('crossposting-action-instagram'),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(action).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.text('divine.creator')).dy,
+        ),
       );
     });
 
@@ -874,7 +983,7 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(DivineButton, 'Refresh'));
+      await tester.tap(find.bySemanticsLabel('Refresh'));
       await tester.pumpAndSettle();
 
       verify(repository.loadSettings).called(2);
@@ -919,6 +1028,37 @@ void main() {
       expect(find.text(l10n.crosspostingBenefitTitle), findsOneWidget);
       expect(
         find.text(l10n.crosspostingBenefitConnect('Instagram')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('offers each platform once, in the card or in a row', (
+      tester,
+    ) async {
+      when(repository.loadSettings).thenAnswer(
+        (_) async => [
+          _disconnected(),
+          _disconnected(platform: CrosspostingPlatform.x),
+        ],
+      );
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.crosspostingBenefitConnect('Instagram')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('crossposting-action-instagram')),
+        findsNothing,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('crossposting-action-x')),
+        100,
+      );
+      expect(
+        find.byKey(const ValueKey('crossposting-action-x')),
         findsOneWidget,
       );
     });
@@ -1000,7 +1140,12 @@ void main() {
     testWidgets('sends a platform row connect to the web when in-app OAuth is '
         'unsupported', (tester) async {
       when(() => authService.isRegistered).thenReturn(true);
-      when(repository.loadSettings).thenAnswer((_) async => [_disconnected()]);
+      when(repository.loadSettings).thenAnswer(
+        (_) async => [
+          _disconnected(),
+          _disconnected(platform: CrosspostingPlatform.x),
+        ],
+      );
       var webOpened = false;
       var oauthLaunched = false;
 
@@ -1021,8 +1166,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await scrollUntilTappable(
+        tester,
+        find.byKey(const ValueKey('crossposting-action-x')),
+        100,
+      );
       await tester.tap(
-        find.byKey(const ValueKey('crossposting-action-instagram')),
+        find.byKey(const ValueKey('crossposting-action-x')),
       );
       await tester.pumpAndSettle();
 
@@ -1247,6 +1397,13 @@ void main() {
     });
   });
 }
+
+DivineSegmentedControl<CrosspostingMode> _modeControl(
+  WidgetTester tester,
+  CrosspostingPlatform platform,
+) => tester.widget(
+  find.byKey(ValueKey('crossposting-mode-${platform.wireName}')),
+);
 
 const _defaultEntries = <CrosspostingPlatformSettings>[
   CrosspostingPlatformSettings(

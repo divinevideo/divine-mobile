@@ -1158,6 +1158,35 @@ void main() {
         expect(shipped.audio.attributionEventId, 'a' * 64);
       });
 
+      testWidgets('plays a sound the app moved from its published copy, '
+          'tied to the event', (tester) async {
+        final moved = movedBundledSounds['freesound_yay']!;
+        await tester.pumpWidget(
+          buildWidget(
+            trendingSoundsAsync: const AsyncValue.data([]),
+            bundledSounds: [
+              VineSound(
+                id: 'freesound_yay',
+                title: 'YAY!',
+                duration: const Duration(milliseconds: 4754),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final shipped = tester.widget<AudioListTile>(
+          find.ancestor(
+            of: find.text('YAY!'),
+            matching: find.byType(AudioListTile),
+          ),
+        );
+        expect(shipped.audio.isBundled, isTrue);
+        expect(shipped.audio.url, moved.url);
+        expect(shipped.audio.attributionEventId, moved.eventId);
+        expect(find.byKey(const Key('audio_community_badge')), findsNothing);
+      });
+
       testWidgets('badges community sounds but not Divine sounds', (
         tester,
       ) async {
@@ -1240,6 +1269,41 @@ void main() {
         );
         // A followed sound that also fits is listed once, with the matches.
         expect(wagging, findsOneWidget);
+      });
+
+      testWidgets('list a sound the app moved once when its copy fits', (
+        tester,
+      ) async {
+        final cubit = _MockVideoSoundMatchCubit();
+        whenListen(
+          cubit,
+          const Stream<VideoSoundMatchState>.empty(),
+          initialState: VideoSoundMatchState(
+            status: VideoSoundMatchStatus.success,
+            sounds: [
+              _createTestAudioEvent(
+                id: movedBundledSounds['freesound_yay']!.eventId,
+                title: 'YAY!',
+              ),
+            ],
+          ),
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            trendingSoundsAsync: const AsyncValue.data([]),
+            bundledSounds: [
+              VineSound(
+                id: 'freesound_yay',
+                title: 'YAY!',
+                duration: const Duration(milliseconds: 4754),
+              ),
+            ],
+            videoSoundMatch: cubit,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('YAY!'), findsOneWidget);
       });
 
       testWidgets('are held a place while they are still being found', (

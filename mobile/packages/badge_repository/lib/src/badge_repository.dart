@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:badge_repository/src/badge_account_state_closed_exception.dart';
+import 'package:badge_repository/src/badge_account_unavailable_exception.dart';
 import 'package:badge_repository/src/badge_coordinate.dart';
 import 'package:badge_repository/src/badge_dismissal_sync.dart';
 import 'package:badge_repository/src/badge_read_incomplete_exception.dart';
@@ -1602,7 +1603,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or its badge state is
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if its badge state is
   ///   already closed when the load starts.
   /// * [BadgeAccountStateClosedException] if that state closes while the load
   ///   still reads or writes it, as sign-out with data erasure can.
@@ -1875,7 +1877,7 @@ class BadgeRepository {
   /// returned, newest first. Award totals count every award the user
   /// published for each definition.
   ///
-  /// Throws [StateError] if there is no current pubkey.
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey.
   Future<List<CreatedBadgeViewData>> loadCreatedBadges({int limit = 100}) =>
       _loadCreatedBadges(_DashboardLookupMemo(), limit: limit);
 
@@ -2048,8 +2050,8 @@ class BadgeRepository {
   ///
   /// * [ArgumentError] if the draft has no identifier, no name, or no
   ///   artwork.
-  /// * [StateError] if there is no current pubkey or the event cannot be
-  ///   signed into a valid definition.
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the event cannot be signed into a valid definition.
   /// * [BadgePublishException] when no relay accepts the definition.
   Future<Nip58BadgeDefinition> saveDefinition(
     BadgeDefinitionDraft draft,
@@ -2113,7 +2115,8 @@ class BadgeRepository {
   /// Throws:
   ///
   /// * [ArgumentError] if no valid recipient remains.
-  /// * [StateError] if there is no current pubkey, the badge belongs to
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the badge belongs to
   ///   someone else, or the event cannot be signed into a valid award.
   /// * [BadgePublishException] when no relay accepts the award.
   Future<Nip58BadgeAward> awardBadge({
@@ -2179,7 +2182,8 @@ class BadgeRepository {
   /// Throws:
   ///
   /// * [ArgumentError] if [recipientPubkey] is not a hex pubkey.
-  /// * [StateError] if there is no current pubkey, the badge belongs to
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the badge belongs to
   ///   someone else.
   /// * [BadgeSigningException] if an event cannot be signed.
   /// * [ProfileBadgesWriteRefusedException] when taking down the current
@@ -2263,7 +2267,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, the badge belongs to
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the badge belongs to
   ///   someone else.
   /// * [BadgeSigningException] if the request cannot be signed.
   /// * [BadgePublishException] when no relay accepts the request.
@@ -2310,7 +2315,7 @@ class BadgeRepository {
   /// a second — including for everyone already holding an award for it. The
   /// editor uses this to refuse that by accident.
   ///
-  /// Throws [StateError] if there is no current pubkey.
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey.
   Future<Set<String>> loadCreatedIdentifiers({int limit = 100}) async {
     final pubkey = _requireCurrentPubkey();
     return {
@@ -2509,7 +2514,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or the signer returns an
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the signer returns an
   ///   event for a different account or `created_at`.
   /// * [BadgeSigningException] if signing is declined or times out.
   /// * [ProfileBadgesWriteRefusedException] if the relays cannot confirm the
@@ -2557,7 +2563,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or the signer returns an
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if the signer returns an
   ///   event for a different account or `created_at`.
   /// * [BadgeSigningException] if signing is declined or times out.
   /// * [ProfileBadgesWriteRefusedException] if the relays cannot confirm the
@@ -2604,7 +2611,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or its badge state is
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if its badge state is
   ///   already closed when the call starts.
   /// * [BadgeAccountStateClosedException] if that state closes after the call
   ///   starts and before the choice is saved.
@@ -2634,7 +2642,8 @@ class BadgeRepository {
   ///
   /// Throws:
   ///
-  /// * [StateError] if there is no current pubkey, or its badge state is
+  /// * [BadgeAccountUnavailableException] if there is no current pubkey.
+  /// * [StateError] if its badge state is
   ///   already closed when the call starts.
   /// * [BadgeAccountStateClosedException] if that state closes after the call
   ///   starts and before the choice is saved.
@@ -2658,7 +2667,7 @@ class BadgeRepository {
   /// the user has published more awards than [loadCreatedBadges] reads. Only
   /// signature-verified awards count.
   ///
-  /// Throws [StateError] if there is no current pubkey, and
+  /// Throws [BadgeAccountUnavailableException] if there is no current pubkey, and
   /// [BadgeReadIncompleteException] when a readable relay did not finish the
   /// read or the read may have been capped: a caller deciding whether to award again must
   /// not mistake a missing answer for "not awarded".
@@ -3174,7 +3183,7 @@ class BadgeRepository {
   String _requireCurrentPubkey() {
     final pubkey = _currentPubkey();
     if (pubkey == null || pubkey.isEmpty) {
-      throw StateError('Cannot load badges without a current pubkey');
+      throw const BadgeAccountUnavailableException();
     }
     return pubkey;
   }

@@ -21,7 +21,8 @@ import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Builds the [SeriesShelfCubit] for [creatorPubkey], re-created when any of
-/// its dependencies changes identity (see rules/state_management.md).
+/// its dependencies changes identity (see rules/state_management.md) or when
+/// blocks, mutes or content settings change.
 ///
 /// A profile puts one above all its tabs, so the shelf on the Videos tab and
 /// the Lists tab, which leaves out the series the shelf shows, read the same
@@ -49,11 +50,18 @@ class SeriesShelfScope extends ConsumerWidget {
     final curatedListRepository = ref.watch(curatedListRepositoryProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     final seenVideos = ref.watch(seenVideosServiceProvider);
+    // Blocks and mutes change which series are visible. The provenance
+    // preference can also restore a previously hidden episode without
+    // replacing the repository.
+    final blocklistVersion = ref.watch(blocklistVersionProvider);
+    final provenanceVersion = ref.watch(videoProvenanceFilterVersionProvider);
     return BlocProvider<SeriesShelfCubit>(
       key: ValueKey((
         curatedListRepository,
         videosRepository,
         seenVideos,
+        blocklistVersion,
+        provenanceVersion,
         creatorPubkey,
       )),
       create: (_) {
@@ -385,6 +393,13 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
                 .watch(contentFilterServiceProvider)
                 .getPreferenceForLabels(firstEpisode.contentWarningLabels) !=
             ContentFilterPreference.show;
+    // A creator's image may show the first episode. Keep it covered until
+    // that episode is available to the viewer.
+    final withholdCover =
+        firstEpisode == null ||
+        communityWarned ||
+        filterRestricted ||
+        ref.watch(curatedListThumbnailFilterProvider)(firstEpisode);
     return SeriesShelfCard(
       title: entry.list.name,
       meta: furthest == null
@@ -396,10 +411,7 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
       episodeCountLabel: format.format(total),
       imageUrl: entry.list.imageUrl,
       firstEpisode: firstEpisode,
-      hideFirstEpisodeThumbnail:
-          communityWarned ||
-          filterRestricted ||
-          (firstEpisode?.warnLabels.isNotEmpty ?? false),
+      withholdCover: withholdCover,
       progress: entry.progress,
       onTap: () => runDetached(
         _open(context),

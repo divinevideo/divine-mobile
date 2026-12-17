@@ -56,6 +56,29 @@ void main() {
       );
     });
 
+    testWidgets('rows read as unavailable until the setting has loaded', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSetting());
+
+      final row = find.text(l10n.contentPreferencesSubtitleLanguage);
+      expect(
+        tester.getSemantics(row),
+        isSemantics(
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(row),
+        isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+      );
+    });
+
     testWidgets('shows a persisted kept source language by name', (
       tester,
     ) async {

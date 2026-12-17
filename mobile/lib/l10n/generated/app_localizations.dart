@@ -571,10 +571,10 @@ abstract class AppLocalizations {
   /// **'Choose what usage data you share'**
   String get settingsPrivacySubtitle;
 
-  /// Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers.
+  /// Section header above the analytics consent toggle on the Privacy screen. Sentence case, like the other settings section headers.
   ///
   /// In en, this message translates to:
-  /// **'ANALYTICS'**
+  /// **'Analytics'**
   String get privacySettingsAnalyticsSection;
 
   /// Label of the switch that turns analytics collection on or off. Consent copy: keep it plain and literal, never playful.
@@ -595,7 +595,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t save that. Usage data stays off for now.'**
   String get privacySettingsSaveFailed;
 
-  /// Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers.
+  /// Section header above the typing indicators switch on the Privacy screen. Sentence case, like the other settings section headers.
   ///
   /// In en, this message translates to:
   /// **'Messages'**
@@ -622,25 +622,25 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsSectionIntegrations.
   ///
   /// In en, this message translates to:
-  /// **'INTEGRATIONS'**
+  /// **'Integrations'**
   String get generalSettingsSectionIntegrations;
 
   /// No description provided for @generalSettingsSectionViewing.
   ///
   /// In en, this message translates to:
-  /// **'VIEWING'**
+  /// **'Viewing'**
   String get generalSettingsSectionViewing;
 
   /// No description provided for @generalSettingsSectionCreating.
   ///
   /// In en, this message translates to:
-  /// **'CREATING'**
+  /// **'Creating'**
   String get generalSettingsSectionCreating;
 
   /// No description provided for @generalSettingsSectionApp.
   ///
   /// In en, this message translates to:
-  /// **'APP'**
+  /// **'App'**
   String get generalSettingsSectionApp;
 
   /// No description provided for @appearanceSettingsTitle.
@@ -880,7 +880,7 @@ abstract class AppLocalizations {
   /// No description provided for @contentFiltersAdultContent.
   ///
   /// In en, this message translates to:
-  /// **'ADULT CONTENT'**
+  /// **'Adult content'**
   String get contentFiltersAdultContent;
 
   /// No description provided for @contentFiltersViolenceGore.
@@ -892,20 +892,14 @@ abstract class AppLocalizations {
   /// No description provided for @contentFiltersSubstances.
   ///
   /// In en, this message translates to:
-  /// **'SUBSTANCES'**
+  /// **'Substances'**
   String get contentFiltersSubstances;
 
   /// No description provided for @contentFiltersOther.
   ///
   /// In en, this message translates to:
-  /// **'OTHER'**
+  /// **'Other'**
   String get contentFiltersOther;
-
-  /// No description provided for @contentFiltersAgeGateMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Verify your age in Safety & Privacy settings to unlock adult content filters'**
-  String get contentFiltersAgeGateMessage;
 
   /// No description provided for @contentFiltersShow.
   ///
@@ -924,6 +918,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Filter Out'**
   String get contentFiltersFilterOut;
+
+  /// Under "Show" in the key at the top of Content Filters: the video plays as usual. Keep it very short, it sits in a third of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays as usual'**
+  String get contentFiltersShowDescription;
+
+  /// Under "Warn" in the key at the top of Content Filters: the app asks before playing the video. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks you first'**
+  String get contentFiltersWarnDescription;
+
+  /// Under "Filter Out" in the key at the top of Content Filters: the video never appears. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'Never shows up'**
+  String get contentFiltersFilterOutDescription;
+
+  /// Title of the card on Content Filters shown until the person confirmed they are an adult.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm you\'re 18 or older'**
+  String get contentFiltersAgeGateTitle;
+
+  /// Body of the age card on Content Filters. "It" is the confirmation named in contentFiltersAgeGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It unlocks the filters marked with a lock.'**
+  String get contentFiltersAgeGateBody;
+
+  /// Button on the age card that opens the screen where the age is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {settingsPage}'**
+  String contentFiltersAgeGateOpenSettings(String settingsPage);
 
   /// No description provided for @profileBlockedAccountNotAvailable.
   ///
@@ -3785,7 +3815,7 @@ abstract class AppLocalizations {
     String total,
   );
 
-  /// On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
+  /// On the thumbnail of a video in a series' grid, and on an episode's cover in a series' row on Explore's Series tab: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
   ///
   /// In en, this message translates to:
   /// **'Ep {episode}'**
@@ -3803,7 +3833,7 @@ abstract class AppLocalizations {
   /// **'Episodes'**
   String get seriesStripLabel;
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, watched'**
@@ -3815,7 +3845,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, playing'**
   String seriesStripEpisodePlaying(String episode);
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has not watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, not watched yet'**
@@ -3833,7 +3863,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, not available'**
   String seriesStripEpisodeUnavailable(String episode);
 
-  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, after it in a series' row on Explore's Series tab, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
@@ -3862,6 +3892,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playing'**
   String get seriesSheetPlaying;
+
+  /// Badge beside an episode the viewer has not watched that came out since they last watched the series, in a series' episodes sheet. Agrees with the word for episode.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get seriesSheetNew;
 
   /// Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up.
   ///
@@ -3910,6 +3946,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No series yet'**
   String get seriesShelfEmpty;
+
+  /// Explore tab listing video series from every creator: a series is a set of videos a creator posts as numbered episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get exploreTabSeries;
+
+  /// Heading on Explore's Series tab when no creator has made a series yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No series yet'**
+  String get seriesDiscoveryEmptyTitle;
+
+  /// Under the heading on Explore's Series tab when no creator has made a series yet.
+  ///
+  /// In en, this message translates to:
+  /// **'When creators start posting episodes, their series show up here.'**
+  String get seriesDiscoveryEmptyBody;
+
+  /// Heading on Explore's Series tab when the series could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load series'**
+  String get seriesDiscoveryErrorTitle;
+
+  /// Under the heading on Explore's Series tab when the series could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get seriesDiscoveryErrorBody;
+
+  /// Button on Explore's Series tab that tries again after its series, or the next page of them, could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get seriesDiscoveryRetry;
+
+  /// Screen reader label of the placeholder rows shown while Explore's Series tab loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading series'**
+  String get seriesDiscoveryLoadingLabel;
+
+  /// Screen reader label of the first episode the viewer has not watched yet, in a series' row on Explore's Series tab; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, up next'**
+  String seriesDiscoveryEpisodeUpNext(String episode);
+
+  /// Screen reader label of an episode in a series' row on Explore's Series tab: its number and whether it was watched, such as 'Episode 2, watched', then its title.
+  ///
+  /// In en, this message translates to:
+  /// **'{status}: {title}'**
+  String seriesDiscoveryEpisodeWithTitle(String status, String title);
 
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
@@ -3982,6 +4072,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No series'**
   String get videoSeriesPickerNoSeries;
+
+  /// Button under the owner's series in manage mode, and the title of the screen it opens, where they pick their already published videos to add as episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes'**
+  String get seriesAddEpisodesAction;
+
+  /// Above the creator's own videos on the Add episodes screen. The order they are tapped in is the order they are added in.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap videos in the order you want them to play.'**
+  String get seriesAddEpisodesHint;
+
+  /// Confirm button on the Add episodes screen once videos are picked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 episode} other{Add {count} episodes}}'**
+  String seriesAddEpisodesButton(int count);
+
+  /// Confirmation shown on the series after adding episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 episode} other{Added {count} episodes}}'**
+  String seriesAddEpisodesSuccess(int count);
+
+  /// Shown on the Add episodes screen when some picked videos could not be added. They stay picked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Couldn\'t add 1 video. Try again.} other{Couldn\'t add {count} videos. Try again.}}'**
+  String seriesAddEpisodesFailure(int count);
+
+  /// Shown on the Add episodes screen when every video of the creator is already in the series, or there is none.
+  ///
+  /// In en, this message translates to:
+  /// **'No other videos to add'**
+  String get seriesAddEpisodesEmpty;
+
+  /// Title of the question asked before adding videos that are already in another of the creator's series.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to this series?'**
+  String get seriesMoveEpisodesTitle;
+
+  /// Body of the question asked before moving videos out of another of the creator's series. A video is in one series at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 video is an episode of another series. It\'ll leave that one.} other{{count} videos are episodes of another series. They\'ll leave it.}}'**
+  String seriesMoveEpisodesBody(int count);
+
+  /// Button that confirms moving the videos to this series.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get seriesMoveEpisodesAction;
 
   /// Button on the series sheet, and title of the form it opens, that start a new series for the video being posted. Also the label on the sheet's row for a series that is created when the video goes out, before 'this video becomes Ep 1'.
   ///
@@ -5495,6 +5639,36 @@ abstract class AppLocalizations {
   /// **'Reset to defaults'**
   String get notificationSettingsResetTooltip;
 
+  /// Section header above the choice between instant and summarized push notifications
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get notificationSettingsDelivery;
+
+  /// Delivery option: every push notification is sent as soon as it happens
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get notificationSettingsDeliveryInstant;
+
+  /// No description provided for @notificationSettingsDeliveryInstantSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every notification, the moment it happens'**
+  String get notificationSettingsDeliveryInstantSubtitle;
+
+  /// Delivery option: fewer push notifications, likes and reposts bundled, quiet at night
+  ///
+  /// In en, this message translates to:
+  /// **'Summarized'**
+  String get notificationSettingsDeliverySummarized;
+
+  /// No description provided for @notificationSettingsDeliverySummarizedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer pings: we bundle likes and reposts and stay quiet at night'**
+  String get notificationSettingsDeliverySummarizedSubtitle;
+
   /// No description provided for @notificationSettingsTypes.
   ///
   /// In en, this message translates to:
@@ -5648,19 +5822,19 @@ abstract class AppLocalizations {
   /// No description provided for @safetySettingsModeration.
   ///
   /// In en, this message translates to:
-  /// **'MODERATION'**
+  /// **'Moderation'**
   String get safetySettingsModeration;
 
   /// No description provided for @safetySettingsBlockedUsers.
   ///
   /// In en, this message translates to:
-  /// **'BLOCKED USERS'**
+  /// **'Blocked users'**
   String get safetySettingsBlockedUsers;
 
   /// No description provided for @safetySettingsAgeVerification.
   ///
   /// In en, this message translates to:
-  /// **'AGE VERIFICATION'**
+  /// **'Age verification'**
   String get safetySettingsAgeVerification;
 
   /// No description provided for @safetySettingsAgeConfirmation.
@@ -5675,11 +5849,41 @@ abstract class AppLocalizations {
   /// **'Required to view adult content'**
   String get safetySettingsAgeRequired;
 
+  /// Subtitle under the 18+ confirmation in Safety settings on storefronts where NSFW settings are managed on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW content settings are managed on divine.video.'**
+  String get safetySettingsAgeRequiredWebNsfw;
+
   /// Subtitle on the disabled adult-content toggle for protected minors
   ///
   /// In en, this message translates to:
   /// **'Locked for your account'**
   String get safetySettingsAgeLockedForMinor;
+
+  /// Subtitle on the disabled 18+ checkbox while it is not yet known whether the account is a protected minor. Shown both while a check runs and after the checks have stopped, so it must not say a check is in progress. Must not say the setting was removed or that age verification failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account hasn\'t been confirmed yet, so this setting is on hold.'**
+  String get safetySettingsAgeAccountNotConfirmed;
+
+  /// Button under the 18+ checkbox that asks again whether the account is a protected minor.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get safetySettingsAgeCheckTryAgain;
+
+  /// Label of the Try again button under the 18+ checkbox while it asks whether the account is a protected minor.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get safetySettingsAgeCheckInProgress;
+
+  /// Snackbar when Try again under the 18+ checkbox ends without learning whether the account is a protected minor. Must not imply age verification failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check your account right now. Try again in a bit.'**
+  String get safetySettingsAgeCheckFailed;
 
   /// No description provided for @safetySettingsDivine.
   ///
@@ -7133,12 +7337,6 @@ abstract class AppLocalizations {
   /// **'Save with Watermark'**
   String get shareSheetSaveWithWatermark;
 
-  /// Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach video'**
-  String get dmAttachVideo;
-
   /// Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing.
   ///
   /// In en, this message translates to:
@@ -7157,25 +7355,115 @@ abstract class AppLocalizations {
   /// **'Couldn\'t send video'**
   String get dmVideoSendFailed;
 
+  /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when a video or clip DM stopped uploading because the connection timed out, dropped or could not be made. The failed video offers Retry, which can succeed once the connection is back. Must not blame the server or the sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection dropped while sending. Try again.'**
+  String get dmVideoSendConnectionLost;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when an editable draft sent in a DM stopped uploading because the connection timed out, dropped or could not be made. The failed draft offers Retry, which can succeed once the connection is back.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection dropped while sending the draft. Try again.'**
+  String get dmDraftSendConnectionLost;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the media server answered a video or clip DM upload with a server error (HTTP 5xx). The failed video offers Retry, which can succeed once the server recovers. "Our" is Divine speaking about its own server; do not blame the sender or their connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Our server hit a snag. Try again in a bit.'**
+  String get dmVideoSendServerError;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when the media server answered an editable draft DM upload with a server error (HTTP 5xx). The failed draft offers Retry, which can succeed once the server recovers. "Our" is Divine speaking about its own server.
+  ///
+  /// In en, this message translates to:
+  /// **'Our server hit a snag sending the draft. Try again in a bit.'**
+  String get dmDraftSendServerError;
+
   /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the picked video exceeds the encrypted video DM size limit, before anything is uploaded.
   ///
   /// In en, this message translates to:
   /// **'That video\'s too big to send. Pick one under {maxMegabytes} MB'**
   String dmVideoTooLarge(String maxMegabytes);
 
-  /// Option in the DM composer's attach menu that opens the user's clip library to send a raw clip they recorded with the Divine camera. The recipient can add a sent clip to their own clip library.
+  /// Screen-reader label for the button in the DM composer's row of actions that opens the user's clip library. Picked clips wait in the field until the person taps send. The recipient can add a sent clip to their own clip library.
   ///
   /// In en, this message translates to:
   /// **'Clip from your library'**
   String get dmAttachClipFromLibrary;
 
-  /// Option in the DM composer's attach menu that opens the device photo gallery to send any video. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording.
+  /// Screen-reader label for the button in the DM composer's row of actions that opens the device photo gallery. The picked video waits in the field until the person taps send. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording.
   ///
   /// In en, this message translates to:
   /// **'Video from your gallery'**
   String get dmAttachVideoFromGallery;
 
-  /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video.
+  /// Screen-reader label for the button in the DM composer's row of actions that lists the user's drafts. The picked draft waits in the field until the person taps send, and goes to the other person as an editable project, with its original clips and edit history.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from your library'**
+  String get dmAttachDraftFromLibrary;
+
+  /// Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a draft'**
+  String get dmDraftPickerTitle;
+
+  /// Screen-reader label for the smiley button in the DM composer's row of actions. It replaces the keyboard with an emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show emoji'**
+  String get dmComposerShowEmoji;
+
+  /// Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get dmComposerShowKeyboard;
+
+  /// Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a video'**
+  String get dmAttachRecordVideo;
+
+  /// Screen-reader label for the thumbnail of a video from the gallery that waits in the DM composer, above the text, until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get dmComposerAttachmentVideo;
+
+  /// Screen-reader label for the thumbnail of an editable draft that waits in the DM composer, above the text, until the person taps send. The draft goes out as a project the other person can open and edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get dmComposerAttachmentDraft;
+
+  /// Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a sticker'**
+  String get dmAttachSticker;
+
+  /// Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get dmSticker;
+
+  /// Screen-reader label for a sticker that waits in the DM composer, above the text, until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker: {name}'**
+  String dmStickerLabel(String name);
+
+  /// Title of a sheet shown once, when the person first sends clips or a draft in a direct message. Below it, the sheet explains that the recipient can add the clips to their own and post them with credit, or open and edit the draft. The sheet's button sends.
+  ///
+  /// In en, this message translates to:
+  /// **'They can use what you send'**
+  String get dmShareNoticeTitle;
+
+  /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video. Also the screen-reader label of a clip's thumbnail while it waits in the DM composer's field.
   ///
   /// In en, this message translates to:
   /// **'Clip'**
@@ -7253,7 +7541,7 @@ abstract class AppLocalizations {
   /// **'Sending…'**
   String get dmPendingVideoSending;
 
-  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it.
+  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
@@ -7271,11 +7559,29 @@ abstract class AppLocalizations {
   /// **'Video failed to send'**
   String get dmPendingVideoFailedSemantics;
 
-  /// SnackBar shown anywhere in the app, and the status line under the failed clip in the conversation, when a clip picked from the sender's own library has no valid Divine camera credential, so it is not sent: the recipient could never add it to their clips.
+  /// Status line under a clip in the conversation that failed its Divine camera check. The clip has not gone out yet; the sender can still send it as a plain video (Send anyway) or remove it. Says why the recipient will not be able to add it to their clips.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t confirm this clip was shot with the Divine camera, so it can\'t be sent as a clip.'**
-  String get dmClipSendNotVerified;
+  /// **'We couldn\'t confirm this clip was shot with the Divine camera, so they won\'t be able to add it to their clips.'**
+  String get dmClipNotVerifiedWarning;
+
+  /// Button under a clip that failed its Divine camera check: sends it as a plain video that the recipient can watch but not add to their clips.
+  ///
+  /// In en, this message translates to:
+  /// **'Send anyway'**
+  String get dmClipSendAnyway;
+
+  /// SnackBar shown anywhere in the app after a clip failed its Divine camera check, so the clips wait unsent until the sender opens the chat and sends it anyway or removes it. Appears after the chat name, as '{chat}: {outcome}'.
+  ///
+  /// In en, this message translates to:
+  /// **'A clip couldn\'t be verified. Open the chat to send it anyway.'**
+  String get dmClipNotVerifiedOutcome;
+
+  /// Screen reader label for a clip that failed its Divine camera check and waits for the sender to send it anyway or remove it.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip not sent yet'**
+  String get dmPendingClipNotVerifiedSemantics;
 
   /// Short note at the top of the DM composer's attach menu. Tells the sender, before they pick what to send, that the recipient can add a sent video to their own clip library and post it, and that the sender is then credited publicly in that post.
   ///
@@ -7432,6 +7738,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share via'**
   String get shareSheetShareVia;
+
+  /// Share-sheet action that hands the video to Instagram's story composer. Instagram Stories is a product name; keep it as written.
+  ///
+  /// In en, this message translates to:
+  /// **'Instagram Stories'**
+  String get shareSheetInstagramStories;
 
   /// No description provided for @shareSheetEventJson.
   ///
@@ -7684,6 +7996,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving the watermarked video to your camera roll...'**
   String get watermarkDownloadStageSavingDesc;
+
+  /// Progress title while Divine hands a video to the Instagram app to post as a story. Follows the watermarkDownloadStage titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Instagram'**
+  String get instagramStoryShareOpening;
+
+  /// Shown when a video could not be prepared for, or handed to, the Instagram app.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share to Instagram'**
+  String get instagramStoryShareFailed;
 
   /// No description provided for @shareMenuBookmarks.
   ///
@@ -8681,6 +9005,18 @@ abstract class AppLocalizations {
   /// **'Nothing new from people you follow.\nFind more creators you like and follow them.'**
   String get feedFollowingNothingNew;
 
+  /// Following feed empty state when the viewer has already seen every video from the people they follow.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all caught up.\nYou\'ve seen every video from people you follow.'**
+  String get feedFollowingAllSeen;
+
+  /// Button in the Following caught-up state that shows the videos the viewer has already seen again.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch them again'**
+  String get feedFollowingShowSeen;
+
   /// No description provided for @feedLatestEmpty.
   ///
   /// In en, this message translates to:
@@ -9605,7 +9941,7 @@ abstract class AppLocalizations {
   /// **'Create New List'**
   String get listCreateNewList;
 
-  /// Title of the sheet that asks which kind of list to create from the profile Lists tab.
+  /// Title of the sheet that asks which kind of list to create, from the profile Lists tab or the Explore Lists tab.
   ///
   /// In en, this message translates to:
   /// **'New list'**
@@ -11416,12 +11752,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nobody is reading this conversation. Message Divine Moderation instead.'**
   String get dmSendBlockedRetiredMessage;
-
-  /// Names an own message whose delete-for-everyone is still in flight. Used twice: as the screen-reader label on the bubble's spinner, and as the visible title of the sheet that offers to try again. Keep it short enough to read as a sheet title.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleting for everyone'**
-  String get dmDeletePendingLabel;
 
   /// Temporary SnackBar text and failed-retraction sheet title shown when Delete for everyone was not confirmed for every recipient (#8201).
   ///
@@ -16302,6 +16632,18 @@ abstract class AppLocalizations {
   /// **'Not available while audio is added'**
   String get videoRecorderCameraSettingsSlowMotionSoundHint;
 
+  /// Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the camera controls the section on its own. Keep it short; it sits beside the heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get videoRecorderCameraSettingsModeAuto;
+
+  /// Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the section's sliders are set by hand. Keep it short; it sits beside the heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get videoRecorderCameraSettingsModeManual;
+
   /// Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them.
   ///
   /// In en, this message translates to:
@@ -16920,6 +17262,18 @@ abstract class AppLocalizations {
   /// **'Pixel Sort'**
   String get videoEditorEffectPixelSort;
 
+  /// Name of a video effect (the 'deep-fried meme' look, internet slang): the picture looks like a meme saved as a low-quality JPEG over and over, with blown-out colours, a red-orange cast, bright halos on its edges and blocky compression. Keep the English term where your language's internet uses it; keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep Fried'**
+  String get videoEditorEffectDeepFried;
+
+  /// Name of a video effect ('pixel stretch' or 'pixel drag', a glitch-art technique): past a line across the picture, the pixels of that one line smear in long streaks to the edge of the frame. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Stretch'**
+  String get videoEditorEffectPixelStretch;
+
   /// Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens.
   ///
   /// In en, this message translates to:
@@ -17009,6 +17363,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Aurora'**
   String get videoEditorEffectAurora;
+
+  /// Name of a video effect: the picture is lit warm and orange by a campfire just below its bottom edge, darker towards the corners, and the light flickers gently.
+  ///
+  /// In en, this message translates to:
+  /// **'Firelight'**
+  String get videoEditorEffectFirelight;
+
+  /// Name of a video effect: the picture looks lit by a UV black light at a party, dark violet, with whites and bright colours glowing violet, blue, neon green or pink. Use the term your language uses for an ultraviolet party lamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Black Light'**
+  String get videoEditorEffectBlackLight;
 
   /// Name of a video effect: snowflakes fall over the picture.
   ///
@@ -17124,6 +17490,24 @@ abstract class AppLocalizations {
   /// **'Butterflies'**
   String get videoEditorEffectButterflies;
 
+  /// Name of a video effect: flickering flames lick up from the bottom edge of the picture, with a warm glow above them and the odd spark, as from a fire burning just below the frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Flames'**
+  String get videoEditorEffectFlames;
+
+  /// Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Shooting stars'**
+  String get videoEditorEffectShootingStars;
+
+  /// Name of a video effect: a few white folded paper planes glide across the picture on gently curving paths, tilting into their turns, each casting a soft shadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper Planes'**
+  String get videoEditorEffectPaperPlanes;
+
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
   /// In en, this message translates to:
@@ -17165,6 +17549,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subwoofer'**
   String get videoEditorEffectSubwoofer;
+
+  /// Name of a video effect: the picture pumps in a double pulse, a strong beat and a weaker one, like a pounding heart in a tense moment, while a red vignette in the corners swells with each beat.
+  ///
+  /// In en, this message translates to:
+  /// **'Heartbeat'**
+  String get videoEditorEffectHeartbeat;
+
+  /// Name of a video effect: the picture zooms slowly and smoothly in or out over the clip, like the Ken Burns move in documentaries, optionally drifting towards a chosen point. Unlike Zoom Blur it stays sharp.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow Zoom'**
+  String get videoEditorEffectSlowZoom;
 
   /// Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes.
   ///
@@ -17208,6 +17604,12 @@ abstract class AppLocalizations {
   /// **'Fluted Glass'**
   String get videoEditorEffectFlutedGlass;
 
+  /// Name of a video effect: the picture is seen through frosted (sandblasted, milky) glass, which scatters its detail into a soft, grainy haze.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted Glass'**
+  String get videoEditorEffectFrostedGlass;
+
   /// Name of a video effect: the picture holds a smaller copy of itself in its middle, which holds another, and so on, and the picture keeps zooming into them, like flying down an endless tunnel.
   ///
   /// In en, this message translates to:
@@ -17232,6 +17634,12 @@ abstract class AppLocalizations {
   /// **'Shattered Glass'**
   String get videoEditorEffectShatteredGlass;
 
+  /// Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiny Planet'**
+  String get videoEditorEffectTinyPlanet;
+
   /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
   ///
   /// In en, this message translates to:
@@ -17255,6 +17663,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Handheld Screen'**
   String get videoEditorEffectHandheld;
+
+  /// Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Film Burn'**
+  String get videoEditorEffectFilmBurn;
+
+  /// Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building.
+  ///
+  /// In en, this message translates to:
+  /// **'LED Wall'**
+  String get videoEditorEffectLedWall;
+
+  /// Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras.
+  ///
+  /// In en, this message translates to:
+  /// **'Security Cam'**
+  String get videoEditorEffectCctv;
 
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
@@ -17340,6 +17766,24 @@ abstract class AppLocalizations {
   /// **'X-Ray'**
   String get videoEditorEffectXRay;
 
+  /// Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Hologram'**
+  String get videoEditorEffectHologram;
+
+  /// Name of a video effect: the picture looks pressed into a grey metal plate, its shapes standing out in relief, lit from the top left like a stamped coin or medal.
+  ///
+  /// In en, this message translates to:
+  /// **'Emboss'**
+  String get videoEditorEffectEmboss;
+
+  /// Name of a video effect: the picture looks like an architectural blueprint, its outlines drawn as thin white lines on deep blue paper with a faint grid. Use your language's usual word for an architect's or engineer's blueprint or technical drawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Blueprint'**
+  String get videoEditorEffectBlueprint;
+
   /// Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; "& " may become your language's "and".
   ///
   /// In en, this message translates to:
@@ -17405,6 +17849,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Color Splash'**
   String get videoEditorEffectColorSplash;
+
+  /// Name of a video effect in the Looks group: a neon night colour grade with deep blacks, teal shadows, hot pink highlights and a glow round the lights. Keep the English genre name where speakers use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyberpunk'**
+  String get videoEditorEffectCyberpunk;
+
+  /// Name of a video effect in the Looks group: a soft, faded pastel colour grade in pink, lavender and turquoise, after the 2010s internet art style that recalls the 80s and 90s. Keep the English name where speakers use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaporwave'**
+  String get videoEditorEffectVaporwave;
+
+  /// Name of a video effect in the Looks group: every colour of the video slowly turns round the colour wheel, through all the colours of the rainbow, while the brightness stays the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow Cycle'**
+  String get videoEditorEffectRainbowCycle;
 
   /// Name of a group in the video effects picker: effects that look like old media, such as VHS tape, old film or an old TV.
   ///
@@ -17568,6 +18030,18 @@ abstract class AppLocalizations {
   /// **'Pixel size'**
   String get videoEditorEffectShapePixelateSize;
 
+  /// Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of blades'**
+  String get videoEditorEffectShapeShutterBlades;
+
+  /// Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of slats'**
+  String get videoEditorEffectShapeBlindsSlats;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -17669,6 +18143,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pixelate Out'**
   String get videoEditorEffectPixelateOut;
+
+  /// Name of an intro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin open from the middle to reveal the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter Open'**
+  String get videoEditorEffectShutterOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter Close'**
+  String get videoEditorEffectShutterClose;
+
+  /// Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Open'**
+  String get videoEditorEffectBlindsOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Close'**
+  String get videoEditorEffectBlindsClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -17838,7 +18336,7 @@ abstract class AppLocalizations {
   /// **'Color fringes'**
   String get videoEditorDropsFringesLabel;
 
-  /// Button in the Drops effect settings that gives the drops a new random arrangement and new paths.
+  /// Button in the settings of the Drops and Film Burn video effects that gives the effect a new random arrangement: new places and paths for the drops, new spots for the film burn's holes to open at.
   ///
   /// In en, this message translates to:
   /// **'Shuffle'**
@@ -18132,7 +18630,7 @@ abstract class AppLocalizations {
   /// **'Wind'**
   String get videoEditorEffectSettingWind;
 
-  /// Slider label in a video effect's settings: how large the comic effect's printed dots are.
+  /// Slider label in a video effect's settings: how large the comic effect's printed dots, or the LED Wall effect's lights, are.
   ///
   /// In en, this message translates to:
   /// **'Dot size'**
@@ -18143,6 +18641,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Outline'**
   String get videoEditorEffectSettingOutline;
+
+  /// Slider label in the Emboss video effect's settings: how deep the picture is pressed into the metal plate, from flat to a strong relief.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get videoEditorEffectSettingDepth;
 
   /// Slider label in a video effect's settings: how many shades or colour steps the effect uses.
   ///
@@ -18168,7 +18672,7 @@ abstract class AppLocalizations {
   /// **'Brush size'**
   String get videoEditorEffectSettingBrushSize;
 
-  /// Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching.
+  /// Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching or the blueprint's grid.
   ///
   /// In en, this message translates to:
   /// **'Density'**
@@ -18306,6 +18810,12 @@ abstract class AppLocalizations {
   /// **'Flicker'**
   String get videoEditorEffectSettingFlicker;
 
+  /// Slider label in the Black light video effect's settings: how strongly and how far the soft glow around the glowing parts of the picture spreads.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get videoEditorEffectSettingGlow;
+
   /// Slider label in a video effect's settings: how dark the corners of the picture get.
   ///
   /// In en, this message translates to:
@@ -18330,23 +18840,29 @@ abstract class AppLocalizations {
   /// **'Blinking REC'**
   String get videoEditorEffectSettingRecLight;
 
-  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  /// Switch label in the Camcorder and Security Cam video effects' settings: whether the date is printed on the picture, as old camcorders and security cameras recorded it into the video; the camcorder prints it in the bottom corner, the security cam in the top corner with a running clock.
   ///
   /// In en, this message translates to:
   /// **'Date stamp'**
   String get videoEditorEffectSettingDateStamp;
 
-  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  /// Label of a date wheel in the Camcorder and Security Cam video effects' settings: the day the date stamp shows.
   ///
   /// In en, this message translates to:
   /// **'Date'**
   String get videoEditorEffectSettingDate;
 
-  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  /// Label of a row of options in the Camcorder and Security Cam video effects' settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
   ///
   /// In en, this message translates to:
   /// **'Format'**
   String get videoEditorEffectSettingDateFormat;
+
+  /// Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get videoEditorEffectSettingTime;
 
   /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
   ///
@@ -19470,6 +19986,54 @@ abstract class AppLocalizations {
   /// **'Shadow color'**
   String get videoEditorTextShadowColor;
 
+  /// Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine, hollow, echo, chrome, wave, rainbow, breathe).
+  ///
+  /// In en, this message translates to:
+  /// **'Effect'**
+  String get videoEditorTextLook;
+
+  /// Name of a text effect in the video editor: a solid block extruded behind the letters so the title stands out in 3D.
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get videoEditorTextLookBlock;
+
+  /// Name of an animated text effect in the video editor: a band of light sweeps across the letters of a title, then rests before the next sweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Shine'**
+  String get videoEditorTextLookShine;
+
+  /// Name of a text effect in the video editor: only the outline of the letters of a title is drawn, and their inside stays see-through.
+  ///
+  /// In en, this message translates to:
+  /// **'Hollow'**
+  String get videoEditorTextLookHollow;
+
+  /// Name of a text effect in the video editor: the letters of a title look like polished metal, with a sky above a dark horizon line and a warm ground below it, as in 80s titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome'**
+  String get videoEditorTextLookChrome;
+
+  /// Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe'**
+  String get videoEditorTextLookBreathe;
+
+  /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect strength'**
+  String get videoEditorTextLookStrength;
+
+  /// Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect color'**
+  String get videoEditorTextLookColor;
+
   /// Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size.
   ///
   /// In en, this message translates to:
@@ -19517,6 +20081,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Curve'**
   String get videoEditorTextCurve;
+
+  /// Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorTextStyleFormat;
+
+  /// Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get videoEditorTextThickness;
+
+  /// Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get videoEditorTextStrength;
+
+  /// Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get videoEditorTextStyleInUse;
 
   /// Tab in the text color panel of the video editor that fills the letters with a single color.
   ///
@@ -26749,6 +27337,24 @@ abstract class AppLocalizations {
   /// **'Memberships in this version of Divine go through Google Play or the App Store. Other ways to back Divine are on the way.'**
   String get supporterStoreNotInThisBuild;
 
+  /// Under a monthly membership price, which is shown above it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'per month'**
+  String get supporterPricePerMonth;
+
+  /// Under an annual membership price, which is shown above it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'per year'**
+  String get supporterPricePerYear;
+
+  /// Chip on the annual membership: how much less it costs than twelve months of the monthly one.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {percent}'**
+  String supporterSavePercent(String percent);
+
   /// Button label that re-checks the store for an existing supporter subscription.
   ///
   /// In en, this message translates to:
@@ -26790,6 +27396,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The purchase did not complete. You were not charged.'**
   String get supporterErrorPurchaseFailed;
+
+  /// Error shown when the store price or offer of a supporter plan changed after the plans loaded. Checkout did not start, and the plans on screen now show the new prices.
+  ///
+  /// In en, this message translates to:
+  /// **'The price or offer changed before you paid. You were not charged. Check the plans and try again.'**
+  String get supporterErrorOfferChanged;
 
   /// Error-banner variant shown when a supporter purchase is left in a pending state.
   ///
@@ -28171,19 +28783,19 @@ abstract class AppLocalizations {
   /// **'Unfollow user {index}'**
   String unfollowUserIndexedSemanticLabel(String index);
 
-  /// Label on a supporter subscription button: the tier name, its price, and the monthly billing period.
+  /// What screen readers say for a supporter plan card: the tier name, its price, and the monthly billing period.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price} / month'**
   String supporterTierMonthlyLabel(String title, String price);
 
-  /// Label on a supporter subscription button: the tier name, its price, and the yearly billing period.
+  /// What screen readers say for a supporter plan card: the tier name, its price, and the yearly billing period.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price} / year'**
   String supporterTierAnnualLabel(String title, String price);
 
-  /// Label on a supporter subscription button whose billing period is not known: the tier name and its price only.
+  /// What screen readers say for a supporter plan card whose billing period is not known: the tier name and its price only.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price}'**
@@ -28399,11 +29011,17 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get accountStatusRetry;
 
-  /// No description provided for @updateGentleBanner.
+  /// Title of the floating card shown when a new app version is available. Keep it short: it shares one line with a sticker and the Update button.
   ///
   /// In en, this message translates to:
-  /// **'A fresh update just dropped. Check it out →'**
-  String get updateGentleBanner;
+  /// **'A fresh update'**
+  String get updateGentleTitle;
+
+  /// Line under updateGentleTitle naming the version that is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} just dropped'**
+  String updateGentleBody(String version);
 
   /// No description provided for @updateModerateTitle.
   ///
@@ -28758,12 +29376,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **' ∙ '**
   String get listStatsSeparator;
-
-  /// No description provided for @listNewVideoList.
-  ///
-  /// In en, this message translates to:
-  /// **'New video list'**
-  String get listNewVideoList;
 
   /// No description provided for @peopleListsPublicNotice.
   ///
@@ -29520,6 +30132,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Group members'**
   String get inboxGroupMembers;
+
+  /// Row in a group conversation's options menu, and the title of the screen it opens, where any member gives the group a new name. Every member sees the new name.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get inboxRenameGroup;
+
+  /// Label of the text field holding a group conversation's name on the Rename group screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get inboxGroupNameLabel;
+
+  /// Button on the Rename group screen that sends the new name to the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get inboxRenameGroupSave;
+
+  /// Shown when a new group name could not be sent. The screen stays open with the name typed, so the user can try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t rename the group. Try again.'**
+  String get inboxRenameGroupFailed;
+
+  /// Line in a group conversation, and the inbox preview, when the viewer renamed the group.
+  ///
+  /// In en, this message translates to:
+  /// **'You renamed the group to “{name}”'**
+  String inboxGroupRenamedByYou(String name);
+
+  /// Line in a group conversation, and the inbox preview, when another member renamed the group.
+  ///
+  /// In en, this message translates to:
+  /// **'{sender} renamed the group to “{name}”'**
+  String inboxGroupRenamedBy(String sender, String name);
+
+  /// Line in a group conversation, and the inbox preview, when the group was renamed and the name of who renamed it is not known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The group was renamed to “{name}”'**
+  String inboxGroupRenamed(String name);
 
   /// Title of the confirmation shown before leaving a group conversation.
   ///
@@ -31378,6 +32032,786 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **' Divine has no tolerance for objectionable content or abusive users.'**
   String get authTermsZeroToleranceNotice;
+
+  /// Accessibility label for the question-mark button in the camera and video editor toolbars that opens contextual 6-second tips.
+  ///
+  /// In en, this message translates to:
+  /// **'6-second tips'**
+  String get cameraTipsOpenLabel;
+
+  /// Header title of the contextual camera and video editor tips bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'6-Second Tips'**
+  String get cameraTipsSheetTitle;
+
+  /// Footer attribution crediting the @howtodivine tutorial account.
+  ///
+  /// In en, this message translates to:
+  /// **'Tutorials by @howtodivine'**
+  String get cameraTipsAttribution;
+
+  /// Section heading for tutorials matching the currently open camera mode or editor tool.
+  ///
+  /// In en, this message translates to:
+  /// **'For this tool'**
+  String get cameraTipsRecommendedSection;
+
+  /// Section heading for additional tutorials beyond the context-matched ones.
+  ///
+  /// In en, this message translates to:
+  /// **'More 6-second tips'**
+  String get cameraTipsMoreSection;
+
+  /// Section heading when all @howtodivine tutorials are displayed in a single list.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch 6-second tutorials'**
+  String get cameraTipsAllSection;
+
+  /// Error message shown inside the tips sheet when fetching @howtodivine videos fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load video tutorials'**
+  String get cameraTipsLoadErrorTitle;
+
+  /// Button label to retry loading @howtodivine tutorials.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cameraTipsLoadErrorRetry;
+
+  /// Empty-state message shown if no tutorial videos are returned.
+  ///
+  /// In en, this message translates to:
+  /// **'Check back soon for new 6-second tutorials from @howtodivine.'**
+  String get cameraTipsEmptyMessage;
+
+  /// Semantic label for tapping a paused full-screen tutorial to play it.
+  ///
+  /// In en, this message translates to:
+  /// **'Play tutorial'**
+  String get cameraTipsPlayVideoLabel;
+
+  /// Semantic label for tapping a playing full-screen tutorial to pause it.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause tutorial'**
+  String get cameraTipsPauseVideoLabel;
+
+  /// Semantic label for the close button in the corner of an open tutorial card.
+  ///
+  /// In en, this message translates to:
+  /// **'Close tutorial player'**
+  String get cameraTipsClosePlayerLabel;
+
+  /// Semantic label for the button on a playing tutorial that opens it full screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch tutorial full screen'**
+  String get cameraTipsFullscreenLabel;
+
+  /// Semantic label for the button that closes a full-screen tutorial.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen'**
+  String get cameraTipsExitFullscreenLabel;
+
+  /// Screen reader label of the placeholder cards shown while the tips sheet loads its tutorials.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading tutorials'**
+  String get cameraTipsLoadingLabel;
+
+  /// Screen reader label of a tutorial's music credit row, which opens the credit's details. Work is the song's title, author its creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Music: {work} by {author}'**
+  String cameraTipsCreditMusicLabel(String work, String author);
+
+  /// Label above the creator of a tutorial's music, in the opened music credit.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator'**
+  String get cameraTipsCreditCreatorLabel;
+
+  /// The creator of a tutorial's music and the site that hosts it, e.g. 'YellowTree on Freesound'. Tapping it opens the work's page there.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} on {source}'**
+  String cameraTipsCreditCreatorOnSource(String author, String source);
+
+  /// Label above the license of a tutorial's music, such as CC BY 4.0, in the opened music credit.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get cameraTipsCreditLicenseLabel;
+
+  /// Note in a tutorial's music credit that the music was changed for the tutorial, as its license asks.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited for this tutorial'**
+  String get cameraTipsCreditEdited;
+
+  /// Fallback message shown if an inline tutorial video fails to play.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable right now'**
+  String get cameraTipsVideoUnavailable;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Capture mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or hold the shutter to shoot clips up to 6 seconds, then refine in the editor.'**
+  String get cameraTipsQuickTipCapture;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Stop Motion mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the shutter to snap one frame at a time and build a looping animation.'**
+  String get cameraTipsQuickTipStopMotion;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Together mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends to film a split-screen 6-second loop together.'**
+  String get cameraTipsQuickTipTogether;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Classic mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap and hold anywhere on the square preview to capture instant 6-second loops.'**
+  String get cameraTipsQuickTipClassic;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Upload mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Every Divine video is captured in-app to keep the feed human-made.'**
+  String get cameraTipsQuickTipUpload;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in the main video editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim clips, add sounds, draw, or layer stickers — your draft stays safe while you explore.'**
+  String get cameraTipsQuickTipEditorMain;
+
+  /// Offline-ready quick tip shown when opening tips from the text editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Style text overlays and drag them anywhere on your frame.'**
+  String get cameraTipsQuickTipEditorText;
+
+  /// Offline-ready quick tip shown when opening tips from the drawing editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Sketch directly over your video, highlight moments, or cover areas you want hidden.'**
+  String get cameraTipsQuickTipEditorDraw;
+
+  /// Offline-ready quick tip shown when opening tips from the stickers editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add mentions, prompts, or reply stickers so others can jump into your loop.'**
+  String get cameraTipsQuickTipEditorStickers;
+
+  /// Offline-ready quick tip shown when opening tips from the audio or voice-over editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer music, custom sounds, or voice-over and time them to your clips.'**
+  String get cameraTipsQuickTipEditorAudio;
+
+  /// Offline-ready quick tip shown when opening tips from the layout editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange clips into split-screen layouts or detach clips as floating overlays.'**
+  String get cameraTipsQuickTipEditorLayout;
+
+  /// Offline-ready quick tip shown when opening tips from effects, filters, or tune tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack visual effects, filters, or color tweaks to give your loop its own look.'**
+  String get cameraTipsQuickTipEditorEffects;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Capture mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-clip filming with sounds & effects'**
+  String get videoRecorderModeHintCapture;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap frame-by-frame animation'**
+  String get videoRecorderModeHintStopMotion;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Together mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Film a split-screen loop with friends'**
+  String get videoRecorderModeHintTogether;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Classic mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold anywhere to shoot square 6s loops'**
+  String get videoRecorderModeHintClassic;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Why Divine videos are filmed in-app'**
+  String get videoRecorderModeHintUpload;
+
+  /// First-time non-blocking hint pill shown above the Capture record button.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or hold to film'**
+  String get videoRecorderShutterHintCapture;
+
+  /// First-time non-blocking hint pill shown above the Stop Motion shutter button.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to capture a frame'**
+  String get videoRecorderShutterHintStopMotion;
+
+  /// First-time non-blocking hint pill shown on the Classic square viewfinder.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap & hold anywhere to film'**
+  String get videoRecorderShutterHintClassic;
+
+  /// Title of the Cashu wallet screen and Settings tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get walletTitle;
+
+  /// Subtitle on the Wallet tile in Settings when balance is unavailable or zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashu ecash and Zaps'**
+  String get walletSettingsSubtitle;
+
+  /// Formatted satoshi balance.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} sat} other{{count} sats}}'**
+  String walletBalanceSats(int count);
+
+  /// Shown if the wallet screen is opened while wallet access is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet is unavailable for this account.'**
+  String get walletDisabledMessage;
+
+  /// Heading when an external signer declined automatic wallet initialization.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve wallet setup'**
+  String get walletApprovalNeededTitle;
+
+  /// Explanation shown when signer approval is required to initialize the wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your signer needs permission to set up your Cashu wallet.'**
+  String get walletApprovalNeededBody;
+
+  /// Button to retry wallet initialization.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get walletApprovalNeededAction;
+
+  /// Banner shown when NUT-09 WAL recovery entries are still pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking a previous payment in the background. Refresh if your balance looks incomplete.'**
+  String get walletPendingRecoveryNotice;
+
+  /// Tooltip and semantic label for the wallet refresh action.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh wallet'**
+  String get walletRefreshTooltip;
+
+  /// Button label to deposit sats via Lightning.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit'**
+  String get walletDepositAction;
+
+  /// Button label to withdraw sats by paying a BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get walletWithdrawAction;
+
+  /// Button label to redeem a pasted Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive token'**
+  String get walletReceiveTokenAction;
+
+  /// Button label to export a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Send token'**
+  String get walletSendTokenAction;
+
+  /// Bottom sheet title for creating a Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit via Lightning'**
+  String get walletDepositTitle;
+
+  /// Input field label for an amount in satoshis.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (sats)'**
+  String get walletAmountSatsLabel;
+
+  /// Button label to generate a Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invoice'**
+  String get walletCreateInvoiceAction;
+
+  /// Card heading for an active Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightning invoice'**
+  String get walletInvoiceReadyTitle;
+
+  /// Button label to copy the BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invoice'**
+  String get walletCopyInvoiceAction;
+
+  /// Snackbar confirmation when a BOLT11 invoice is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice copied to clipboard'**
+  String get walletInvoiceCopied;
+
+  /// Button label to check and claim a Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Check payment'**
+  String get walletCheckPaymentAction;
+
+  /// Button label to dismiss a card or notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get walletDismissAction;
+
+  /// Bottom sheet title for melting ecash to a BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Lightning invoice'**
+  String get walletWithdrawTitle;
+
+  /// Input field label for a BOLT11 Lightning invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'BOLT11 invoice'**
+  String get walletInvoiceInputLabel;
+
+  /// Button label to pay the pasted BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay invoice'**
+  String get walletPayInvoiceAction;
+
+  /// Bottom sheet title for redeeming a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem Cashu token'**
+  String get walletReceiveTokenTitle;
+
+  /// Input field label for a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashu token (cashuB...)'**
+  String get walletTokenInputLabel;
+
+  /// Button label to redeem a Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem'**
+  String get walletRedeemAction;
+
+  /// Bottom sheet title for exporting a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Cashu token'**
+  String get walletSendTokenTitle;
+
+  /// Button label to create a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Create token'**
+  String get walletExportTokenAction;
+
+  /// Card heading for an exported Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashu token ready'**
+  String get walletExportedTokenTitle;
+
+  /// Button label to copy the exported Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get walletCopyTokenAction;
+
+  /// Snackbar confirmation when an exported Cashu token is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Token copied to clipboard'**
+  String get walletTokenCopied;
+
+  /// Snackbar confirmation when the user's Lightning address is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightning address copied'**
+  String get walletLightningAddressCopied;
+
+  /// Section heading listing configured Cashu mints.
+  ///
+  /// In en, this message translates to:
+  /// **'Mints'**
+  String get walletMintsSectionTitle;
+
+  /// Empty state text when no Cashu mints are configured.
+  ///
+  /// In en, this message translates to:
+  /// **'No mints configured yet.'**
+  String get walletNoMintsConfigured;
+
+  /// Button label to add a Cashu mint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Add mint'**
+  String get walletAddMintAction;
+
+  /// Bottom sheet title for adding a Cashu mint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Cashu mint'**
+  String get walletAddMintTitle;
+
+  /// Input field label for a Cashu mint HTTPS URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint URL'**
+  String get walletMintUrlLabel;
+
+  /// Section heading for NIP-60 wallet history.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent activity'**
+  String get walletHistorySectionTitle;
+
+  /// Empty state text when the wallet has no history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'No wallet activity yet.'**
+  String get walletHistoryEmpty;
+
+  /// Label for an incoming wallet transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get walletHistoryReceived;
+
+  /// Label for an outgoing wallet transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get walletHistorySent;
+
+  /// Snackbar message after claiming a Lightning deposit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Added {count} sat to your wallet} other{Added {count} sats to your wallet}}'**
+  String walletFeedbackDepositClaimed(int count);
+
+  /// Snackbar message when a deposit quote is still unpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice not paid yet. Pay the invoice and check again.'**
+  String get walletFeedbackDepositPending;
+
+  /// Snackbar message after redeeming a Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Redeemed {count} sat} other{Redeemed {count} sats}}'**
+  String walletFeedbackTokenRedeemed(int count);
+
+  /// Snackbar message after exporting a Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Created a {count} sat token} other{Created a {count} sats token}}'**
+  String walletFeedbackTokenExported(int count);
+
+  /// Snackbar message after paying a BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Paid {count} sat} other{Paid {count} sats}}'**
+  String walletFeedbackWithdrawPaid(int count);
+
+  /// Snackbar message when a Lightning melt is pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is pending confirmation.'**
+  String get walletFeedbackWithdrawPending;
+
+  /// Warning message when a Lightning melt outcome is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment status is uncertain — funds may still be in flight. Refresh your wallet before retrying.'**
+  String get walletFeedbackWithdrawUncertain;
+
+  /// Snackbar confirmation after adding a Cashu mint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint added'**
+  String get walletFeedbackMintAdded;
+
+  /// A wallet payment failed because the mint balance cannot cover the amount and fees.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough sats to cover the amount and fees.'**
+  String get walletPaymentInsufficientBalance;
+
+  /// A Zap failed because the recipient has no compatible wallet or Lightning address.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipient can’t receive Zaps.'**
+  String get zapRecipientWalletUnavailable;
+
+  /// Fallback error message when a wallet operation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet operation failed'**
+  String get walletGenericError;
+
+  /// Error message when attempting to zap before wallet initialization completes.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet is not ready yet. Open Wallet in Settings to finish setup.'**
+  String get walletNotReadyError;
+
+  /// Action label and semantic label for the Zap button on videos and profiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap'**
+  String get zapActionLabel;
+
+  /// Heading of the Zap bottom sheet naming the recipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap {recipient}'**
+  String zapSheetTitle(String recipient);
+
+  /// Fallback heading of the Zap bottom sheet when recipient name is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a Zap'**
+  String get zapSheetTitleFallback;
+
+  /// Input field label for entering a custom zap amount in sats.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom amount (sats)'**
+  String get zapCustomAmountLabel;
+
+  /// Input field label for an optional zap comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (may be public)'**
+  String get zapCommentLabel;
+
+  /// Primary submit button label in the Zap bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Zap {count} sat} other{Zap {count} sats}}'**
+  String zapSendButton(int count);
+
+  /// Notice shown when wallet balance is lower than the selected zap amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough balance. Deposit sats via Lightning to continue.'**
+  String get zapInsufficientBalance;
+
+  /// Button label to create an inline Lightning deposit invoice inside the Zap sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sats via Lightning'**
+  String get zapAddSatsAction;
+
+  /// Progress label while a zap payment is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zap...'**
+  String get zapSendingLabel;
+
+  /// Confirmation heading after a zap succeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Zapped {count} sat} other{Zapped {count} sats}}'**
+  String zapSuccessTitle(int count);
+
+  /// Heading when a zap payment is pending settlement.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap pending confirmation'**
+  String get zapPendingTitle;
+
+  /// Warning heading when a zap melt outcome is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap status uncertain'**
+  String get zapUncertainTitle;
+
+  /// Warning explanation when a zap outcome is uncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment may still be in flight. Do not retry blindly — refresh your wallet to verify before sending again.'**
+  String get zapUncertainBody;
+
+  /// Error heading when a zap payment fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap failed'**
+  String get zapFailedTitle;
+
+  /// Button label to close the Zap sheet after completion.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get zapDoneAction;
+
+  /// Button label to retry a failed zap.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get zapRetryAction;
+
+  /// Button label to cancel an inline deposit or sheet action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get zapCancelAction;
+
+  /// Error shown when an enforced or restricted account attempts to send a Zap
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zaps is disabled for this account.'**
+  String get walletPaymentSendingDisabled;
+
+  /// Error shown when a pasted BOLT11 invoice or Cashu token is malformed or unsupported
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the invoice or token and try again.'**
+  String get walletPaymentInvalidInput;
+
+  /// Title of bottom sheet blocking account deletion when wallet still holds funds or pending state
+  ///
+  /// In en, this message translates to:
+  /// **'Move your wallet funds first'**
+  String get walletDeleteAccountBlockedTitle;
+
+  /// Explanation shown when account deletion is blocked because the wallet still holds ecash sats
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet still holds ecash sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.'**
+  String get walletDeleteAccountBlockedBalance;
+
+  /// Explanation shown when account deletion is blocked because a wallet payment is still settling
+  ///
+  /// In en, this message translates to:
+  /// **'A wallet payment is still settling in the background. Open your wallet and refresh until it finishes before deleting this account.'**
+  String get walletDeleteAccountBlockedPending;
+
+  /// Explanation shown when account deletion is blocked because an exported Cashu token has not been claimed
+  ///
+  /// In en, this message translates to:
+  /// **'You have an exported Cashu token that has not been claimed yet. Check its status or take it back before deleting this account.'**
+  String get walletDeleteAccountBlockedExport;
+
+  /// Explanation shown when account deletion is blocked because a local encrypted wallet file could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'A local wallet file exists on this device, but its encryption key could not be read. Check your wallet before deleting this account.'**
+  String get walletDeleteAccountBlockedUnreadable;
+
+  /// Button label that navigates to the Wallet screen
+  ///
+  /// In en, this message translates to:
+  /// **'Open Wallet'**
+  String get walletOpenWalletAction;
+
+  /// Short disclosure explaining that Cashu ecash balances are held by the mint, not by Divine
+  ///
+  /// In en, this message translates to:
+  /// **'Ecash balances are held by your Cashu mint, not by Divine. Divine cannot recover funds if a mint shuts down or stops honoring tokens.'**
+  String get walletCustodyDisclosure;
+
+  /// Banner explaining that the wallet is in withdraw-only mode
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zaps and new deposits are disabled for this account. You can still withdraw or export your remaining balance.'**
+  String get walletWithdrawOnlyNotice;
+
+  /// Button label to reclaim an unspent exported Cashu bearer token back into the user's wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get walletTakeBackTokenAction;
+
+  /// Primary button label to preview a Lightning invoice amount and fee reserve before paying
+  ///
+  /// In en, this message translates to:
+  /// **'Review payment'**
+  String get walletReviewPaymentAction;
+
+  /// Primary button label to inspect a pasted Cashu token offline before redeeming
+  ///
+  /// In en, this message translates to:
+  /// **'Review token'**
+  String get walletReviewTokenAction;
+
+  /// Row label for the amount shown in a withdrawal or token preview
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get walletPreviewAmountLabel;
+
+  /// Row label for the maximum Lightning routing fee reserve shown before melting ecash
+  ///
+  /// In en, this message translates to:
+  /// **'Max fee reserve'**
+  String get walletWithdrawFeeReserveLabel;
+
+  /// Row label for the Cashu mint shown in a withdrawal or token preview
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get walletPreviewMintLabel;
+
+  /// Secondary button label to return from a preview step to edit the pasted invoice or token
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get walletEditInputAction;
+
+  /// Warning shown when redeeming a Cashu token issued by a mint not in the user's configured mint list
+  ///
+  /// In en, this message translates to:
+  /// **'This token is from an unfamiliar mint ({mintHost}). Only redeem tokens from mints you trust.'**
+  String walletUnfamiliarMintWarning(String mintHost);
 }
 
 class _AppLocalizationsDelegate

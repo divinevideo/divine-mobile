@@ -39,7 +39,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     required SocialSignInRepository repository,
     required AuthService authService,
     required List<SocialProvider> displayOrder,
-    AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
+    required AuthAnalyticsTracker analyticsTracker,
   }) : _repository = repository,
        _authService = authService,
        _displayOrder = displayOrder,

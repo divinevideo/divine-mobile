@@ -58,9 +58,9 @@ void main() {
         expect(args['key'], primary);
         final options = args['options'] as Map<dynamic, dynamic>;
         final accessibility = options['accessibility'] as String?;
-        // Linux and Android have one fallback namespace, so the read order
-        // identifies the two actual storage reads. Keying Apple reads by
-        // accessibility models macOS; iOS reads ignore accessibility.
+        // Linux and Android have one fallback namespace. Android reads it
+        // once; on Linux the read order identifies the two reads. Keying Apple
+        // reads by accessibility models macOS; iOS reads ignore accessibility.
         final slot =
             accessibility ?? (fallbackReads.isEmpty ? current : legacy);
         if (Platform.isMacOS || Platform.isIOS) {
@@ -264,7 +264,7 @@ void main() {
         expect(fallbackReads, isEmpty);
         // The strict API preserves ordinary fallback compatibility.
         expect(await platformStorage.hasKey(primary), isFalse);
-        expect(fallbackReads, [current, legacy]);
+        expect(fallbackReads, [current]);
       },
     );
 
@@ -290,7 +290,7 @@ void main() {
         missingNativeInitialization = true;
         missingNativeReadMethods = true;
         expect(await platformStorage.hasKeyStrict(primary), isFalse);
-        expect(fallbackReads, [current, legacy]);
+        expect(fallbackReads, [current]);
         expect(nativeCalls, [
           'getCapabilities',
           'initializeAndroid',
@@ -382,7 +382,7 @@ void main() {
         nativePresence = true;
         expect(await platformStorage.hasKeyStrict(primary), isTrue);
         expect(nativeCalls, ['getCapabilities', 'initializeAndroid', 'hasKey']);
-        expect(fallbackReads, [current, legacy]);
+        expect(fallbackReads, [current]);
       },
     );
 
@@ -405,7 +405,7 @@ void main() {
         nativePresence = false;
         expect(await platformStorage.hasKeyStrict(primary), isFalse);
         expect(nativeCalls, ['getCapabilities', 'initializeAndroid', 'hasKey']);
-        expect(fallbackReads, [current, legacy]);
+        expect(fallbackReads, [current]);
       },
     );
   });

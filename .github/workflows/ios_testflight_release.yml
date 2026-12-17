@@ -29,8 +29,10 @@ permissions:
   actions: read
 
 concurrency:
-  group: ios-testflight-release
+  # Serialize credential refresh in store_release_credentials with other native store drivers.
+  group: store-release-train
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release:

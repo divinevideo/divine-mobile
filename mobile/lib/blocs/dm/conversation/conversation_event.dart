@@ -19,13 +19,27 @@ class ConversationMessageSent extends ConversationEvent {
   const ConversationMessageSent({
     required this.recipientPubkeys,
     required this.content,
+    this.additionalTags = const [],
+    this.createdAt,
   });
 
   final List<String> recipientPubkeys;
   final String content;
 
+  /// Tags the message carries besides its content, such as the NIP-30
+  /// `emoji` tag of a sticker.
+  final List<List<String>> additionalTags;
+
+  /// When the message is dated, in Unix seconds; now when null.
+  final int? createdAt;
+
   @override
-  List<Object?> get props => [recipientPubkeys, content];
+  List<Object?> get props => [
+    recipientPubkeys,
+    content,
+    additionalTags,
+    createdAt,
+  ];
 }
 
 /// Delete a sent message for everyone via NIP-09 kind 5.
@@ -108,40 +122,52 @@ class ConversationOutgoingSendCancelled extends ConversationEvent {
   List<Object?> get props => [rumorId];
 }
 
-/// Send [file] to [recipientPubkey] as a video DM in this conversation,
+/// Send [file] to [recipientPubkeys] as a video DM in this conversation,
 /// through the account's video outbox.
 class ConversationVideoSendRequested extends ConversationEvent {
   const ConversationVideoSendRequested({
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required this.file,
+    this.createdAt,
   });
 
-  /// Hex public key of the recipient.
-  final String recipientPubkey;
+  /// Hex public keys of the peer of a one-to-one chat, or of every other
+  /// member of a group.
+  final List<String> recipientPubkeys;
 
   /// The picked video file.
   final File file;
 
+  /// The message's `created_at` in Unix seconds, so it keeps its place among
+  /// what was sent with it; null to date it when it is published.
+  final int? createdAt;
+
   @override
-  List<Object?> get props => [recipientPubkey, file];
+  List<Object?> get props => [recipientPubkeys, file, createdAt];
 }
 
-/// Send library [clips] to [recipientPubkey] in this conversation, through
+/// Send library [clips] to [recipientPubkeys] in this conversation, through
 /// the account's video outbox.
 class ConversationClipsSendRequested extends ConversationEvent {
   const ConversationClipsSendRequested({
-    required this.recipientPubkey,
+    required this.recipientPubkeys,
     required this.clips,
+    this.createdAt,
   });
 
-  /// Hex public key of the recipient.
-  final String recipientPubkey;
+  /// Hex public keys of the peer of a one-to-one chat, or of every other
+  /// member of a group.
+  final List<String> recipientPubkeys;
 
   /// The picked library clips, in send order.
   final List<DivineVideoClip> clips;
 
+  /// The first clip's `created_at` in Unix seconds, each later clip's a
+  /// second after; null to date each when it is published.
+  final int? createdAt;
+
   @override
-  List<Object?> get props => [recipientPubkey, clips];
+  List<Object?> get props => [recipientPubkeys, clips, createdAt];
 }
 
 /// Retry the failed outgoing video DM [id].
@@ -158,6 +184,18 @@ class ConversationVideoSendRetried extends ConversationEvent {
 /// Discard the failed outgoing video DM [id].
 class ConversationVideoSendRemoved extends ConversationEvent {
   const ConversationVideoSendRemoved(this.id);
+
+  /// The outbox entry id.
+  final String id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+/// Send the outgoing clip [id] that failed its check as a plain video, which
+/// the recipient can watch but not add to their clips.
+class ConversationClipSentAnyway extends ConversationEvent {
+  const ConversationClipSentAnyway(this.id);
 
   /// The outbox entry id.
   final String id;

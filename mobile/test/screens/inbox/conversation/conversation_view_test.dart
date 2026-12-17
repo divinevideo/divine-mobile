@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart' show ContentPolicyState;
 // `ProfileStats` here is the domain model from `models`, not the Drift
 // table class of the same name — the repository hides it the same way.
 import 'package:db_client/db_client.dart' hide ProfileStats;
@@ -38,6 +39,9 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart' show PublishStatus;
+import 'package:openvine/models/dm_sticker.dart';
+import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
@@ -51,13 +55,20 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_clip_recorder.dart';
+import 'package:openvine/screens/inbox/conversation/dm_draft_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_share_notice.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart' show AuthState;
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
+import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/short_link_client.dart';
@@ -183,6 +194,9 @@ class _FakeImagePicker extends ImagePicker {
 class _MockAuthService extends MockAuthService {
   _MockAuthService(this._pubkey) {
     when(() => authState).thenReturn(AuthState.authenticated);
+    when(
+      () => authenticationSource,
+    ).thenReturn(AuthenticationSource.importedKeys);
     when(() => authStateStream)
         .thenAnswer((_) => const Stream<AuthState>.empty());
   }
@@ -194,6 +208,9 @@ class _MockAuthService extends MockAuthService {
 
 const _conversationId =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
+const _groupDraftPeer =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
 void main() {
   const currentPubkey =
@@ -305,6 +322,14 @@ void main() {
       when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(false);
     }
 
+    // An invite card asks the content policy whether its video's creator is
+    // hidden from the viewer.
+    void stubNobodyHiddenByPolicy() {
+      when(
+        () => mockBlocklist.currentState,
+      ).thenReturn(ContentPolicyState.empty());
+    }
+
     Widget buildSubject({
       ConversationState? state,
       UserProfile? otherProfile,
@@ -325,6 +350,7 @@ void main() {
       FollowRepository? followRepository,
       List<Override> extraOverrides = const [],
       Locale? locale,
+      SharedPreferences? sharedPreferences,
       VideoEventService? videoEventService,
     }) {
       final effectiveState = state ?? const ConversationState();
@@ -348,6 +374,7 @@ void main() {
       final app = testMaterialApp(
         mockVideoEventService:
             videoEventService ?? VisibleTestVideoEventService(),
+        mockSharedPreferences: sharedPreferences,
         mockAuthService: mockAuthService,
         mockNostrService: mockNostrClient,
         mockFollowRepository: followRepository,
@@ -471,6 +498,7 @@ void main() {
 
         expect(find.byType(GroupOptionsSheet), findsOneWidget);
         expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+        expect(find.text(l10n.inboxRenameGroup), findsOneWidget);
         expect(find.text(l10n.inboxActionLeaveGroup), findsOneWidget);
         expect(find.byType(MoreSheetContent), findsNothing);
         expect(find.text(l10n.profileCopyPublicKey), findsNothing);
@@ -497,6 +525,84 @@ void main() {
             extra: groupPeers,
           ),
         ).called(1);
+      });
+
+      group('Rename group', () {
+        Future<Object?> renameExtra(
+          WidgetTester tester, {
+          String? subject,
+          ConversationState state = const ConversationState(
+            status: ConversationStatus.loaded,
+          ),
+        }) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              goRouter: goRouter,
+              subject: subject,
+              state: state,
+            ),
+          );
+          await tester.pump();
+          await tester.tap(
+            find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.inboxRenameGroup));
+          await tester.pumpAndSettle();
+          return verify(
+            () => goRouter.push<void>(
+              RoutePaths.renameGroupForId(_conversationId),
+              extra: captureAny(named: 'extra'),
+            ),
+          ).captured.single;
+        }
+
+        testWidgets('opens the rename screen with the members and the name', (
+          tester,
+        ) async {
+          final extra = await renameExtra(tester, subject: 'Pier crew');
+
+          expect(
+            extra,
+            equals({'participantPubkeys': groupPeers, 'subject': 'Pier crew'}),
+          );
+        });
+
+        testWidgets('starts from a name the thread received after it opened', (
+          tester,
+        ) async {
+          final extra = await renameExtra(
+            tester,
+            subject: 'Pier crew',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'f' * 64,
+                  conversationId: _conversationId,
+                  senderPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000000,
+                  giftWrapId: 'e' * 64,
+                  subject: 'Night swim',
+                ),
+              ],
+            ),
+          );
+
+          expect(
+            extra,
+            equals({'participantPubkeys': groupPeers, 'subject': 'Night swim'}),
+          );
+        });
+
+        testWidgets('sends no name for an unnamed group', (tester) async {
+          final extra = await renameExtra(tester);
+
+          expect(extra, equals({'participantPubkeys': groupPeers}));
+        });
       });
 
       testWidgets('Leave group asks first and leaves nothing on Cancel', (
@@ -574,8 +680,475 @@ void main() {
       });
     });
 
+    // NIP-17: the newest subject names the room. A rename is a message with
+    // no text, drawn as a line across the thread rather than a bubble.
+    group('a group rename', () {
+      const secondPeer =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      const groupPeers = [otherPubkey, secondPeer];
+      final maya = UserProfile(
+        pubkey: otherPubkey,
+        displayName: 'Maya',
+        rawData: const {},
+        createdAt: now,
+        eventId: 'c' * 64,
+      );
+
+      setUp(stubNobodyHiddenFromDms);
+
+      DmMessage message({
+        required String id,
+        required String sender,
+        required int createdAt,
+        String content = '',
+        String? subject,
+      }) => DmMessage(
+        id: id * 64,
+        conversationId: _conversationId,
+        senderPubkey: sender,
+        content: content,
+        createdAt: createdAt,
+        giftWrapId: '${id}0' * 32,
+        subject: subject,
+      );
+
+      testWidgets('is a line, not a bubble, and retitles the thread', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: currentPubkey,
+                  createdAt: 1700000060,
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: secondPeer,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.byType(DmGroupRenameNotice), findsOneWidget);
+        expect(find.byType(MessageBubble), findsOneWidget);
+        expect(find.text('Pier crew'), findsOneWidget);
+        expect(find.text('Old name'), findsNothing);
+      });
+
+      testWidgets('marks a message with text that changes the name, above its '
+          'bubble', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: currentPubkey,
+                  createdAt: 1700000060,
+                  content: 'new name, same crew',
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: currentPubkey,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                  subject: 'Old name',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Old name')),
+          findsNothing,
+        );
+        expect(find.byType(MessageBubble), findsNWidgets(2));
+      });
+
+      testWidgets('names the member who renamed it, not the viewer', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            otherProfile: maya,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000060,
+                  subject: 'Pier crew',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedBy('Maya', 'Pier crew')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsNothing,
+        );
+        expect(find.byType(MessageBubble), findsNothing);
+      });
+
+      testWidgets("marks a member's message with text that changes the name, "
+          'above its bubble', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            otherProfile: maya,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000060,
+                  content: 'new name, same crew',
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: otherPubkey,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                  subject: 'Old name',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedBy('Maya', 'Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text('new name, same crew'), findsOneWidget);
+      });
+
+      // With no text the message is a rename anywhere else, so only the
+      // one-to-one keeps the line away.
+      testWidgets('is not drawn in a 1:1 thread', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000000,
+                  subject: 'Topic',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DmGroupRenameNotice), findsNothing);
+        expect(find.byType(MessageBubble), findsOneWidget);
+      });
+
+      testWidgets(
+        'marks a failed own rename, keeps the old title, and opens retry/delete on tap',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final rumorId = 'f' * 64;
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              subject: 'Old name',
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"$rumorId","tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+          expect(find.text('Old name'), findsOneWidget);
+
+          await tester.tap(find.byType(DmGroupRenameNotice));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.dmSendFailedMessage), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionRetrySend), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionCancelSend), findsOneWidget);
+        },
+      );
+
+      // The tap opens the same resend-or-delete sheet as a failed bubble, so
+      // it is named the same way.
+      testWidgets('tells a screen reader what tapping a failed own rename '
+          'does', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"${'f' * 64}",'
+                        '"tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            tester.getSemantics(find.byType(DmGroupRenameNotice)),
+            isSemantics(
+              isButton: true,
+              onTapHint: l10n.dmMessageBubbleFailedTapHint,
+            ),
+          );
+        } finally {
+          semantics.dispose();
+        }
+      });
+
+      // A refusal is final: the line says why and offers nothing to retry.
+      testWidgets('marks a refused own rename and opens nothing on tap', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-blocked-rename',
+                  conversationId: _conversationId,
+                  recipientPubkey: otherPubkey,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'f' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.blocked,
+                  selfWrapStatus: OutgoingWrapStatus.blocked,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-rename-blocked',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmSendBlockedRetiredMessage), findsOneWidget);
+
+        await tester.tap(find.byType(DmGroupRenameNotice));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmSendFailedMessage), findsNothing);
+        expect(find.text(l10n.dmMessageActionRetrySend), findsNothing);
+      });
+
+      // A group whose every member is blocked is read-only, and a resend
+      // would reach the members the viewer blocked (#10150).
+      testWidgets('offers no retry for a failed own rename when every member '
+          'is blocked', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(true);
+        when(() => mockBlocklist.isBlocked(secondPeer)).thenReturn(true);
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-failed-rename',
+                  conversationId: _conversationId,
+                  recipientPubkey: otherPubkey,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'f' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.failed,
+                  selfWrapStatus: OutgoingWrapStatus.failed,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-rename-fail',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+
+        await tester.tap(find.byType(DmGroupRenameNotice));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.dmMessageActionRetrySend),
+          findsNothing,
+          reason: 'a retry would send the rename to the blocked members',
+        );
+        verifyNever(
+          () => mockBloc.add(
+            any(that: isA<ConversationFullSendRecoveryRequested>()),
+          ),
+        );
+      });
+
+      testWidgets('marks a rename that did not reach every member', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final msg = message(
+          id: 'a',
+          sender: currentPubkey,
+          createdAt: 1700000060,
+          subject: 'Pier crew',
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: msg.id,
+                  conversationId: msg.conversationId,
+                  senderPubkey: msg.senderPubkey,
+                  content: msg.content,
+                  createdAt: msg.createdAt,
+                  giftWrapId: msg.giftWrapId,
+                  subject: msg.subject,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-stopped',
+                  conversationId: _conversationId,
+                  recipientPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'e' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.cancelled,
+                  selfWrapStatus: OutgoingWrapStatus.sent,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusNotSentToEveryone), findsOneWidget);
+      });
+    });
+
     // A note to yourself carries drafts between your own devices, so an own
-    // draft opens there and nowhere else.
+    // draft opens there and nowhere else. Another member's draft opens in a
+    // group as in a one-to-one chat.
     group('an own shared draft', () {
       final ownDraft = DmMessage(
         id: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
@@ -609,7 +1182,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text(l10n.dmSharedDraft), findsWidgets);
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text(l10n.dmOpenDraft), findsOneWidget);
       });
 
@@ -625,8 +1198,53 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text(l10n.dmSharedDraft), findsWidgets);
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text(l10n.dmOpenDraft), findsNothing);
+      });
+
+      testWidgets('does not open in a group', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: const [otherPubkey, _groupDraftPeer],
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [ownDraft],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+        expect(find.text(l10n.dmOpenDraft), findsNothing);
+      });
+
+      testWidgets("a member's draft opens in a group", (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: const [otherPubkey, _groupDraftPeer],
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: ownDraft.id,
+                  conversationId: ownDraft.conversationId,
+                  senderPubkey: _groupDraftPeer,
+                  content: ownDraft.content,
+                  createdAt: ownDraft.createdAt,
+                  giftWrapId: ownDraft.giftWrapId,
+                  messageKind: ownDraft.messageKind,
+                  fileMetadata: ownDraft.fileMetadata,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+        expect(find.text(l10n.dmOpenDraft), findsOneWidget);
       });
     });
 
@@ -1380,6 +1998,197 @@ void main() {
       });
     });
 
+    group('a message leaving the thread', () {
+      DmMessage ownText(String id, String content, int secondsAgo) => DmMessage(
+        id: id,
+        conversationId:
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        senderPubkey: currentPubkey,
+        content: content,
+        createdAt: now.millisecondsSinceEpoch ~/ 1000 - secondsAgo,
+        giftWrapId: 'w$id'.padRight(64, '0').substring(0, 64),
+      );
+
+      testWidgets('folds away instead of jumping out', (tester) async {
+        final newer = ownText('1' * 64, 'stays below', 10);
+        final deleted = ownText('2' * 64, 'deleted one', 20);
+        final older = ownText('3' * 64, 'stays above', 30);
+        final before = ConversationState(
+          status: ConversationStatus.loaded,
+          messages: [newer, deleted, older],
+        );
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(state: before, stateStream: states.stream),
+        );
+        await tester.pump();
+        final height = tester
+            .getSize(find.byKey(ValueKey(deleted.id)).first)
+            .height;
+
+        states.add(
+          ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [newer, older],
+          ),
+        );
+        // One frame brings the state in, the next starts the fold.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(DmLeavingMessages.duration ~/ 2);
+
+        expect(find.text('deleted one'), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(ValueKey(deleted.id)).first).height,
+          inExclusiveRange(0, height),
+        );
+
+        await tester.pumpAndSettle();
+        expect(find.text('deleted one'), findsNothing);
+        expect(find.text('stays above'), findsOneWidget);
+      });
+    });
+
+    group('sticker messages', () {
+      DmMessage receivedText(
+        String content, {
+        List<List<String>> tags = const [],
+      }) => DmMessage(
+        id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+        conversationId:
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        senderPubkey: otherPubkey,
+        content: content,
+        createdAt: now.millisecondsSinceEpoch ~/ 1000,
+        giftWrapId:
+            'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+        tags: tags,
+      );
+
+      testWidgets('shows a received sticker as the sticker', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                receivedText(
+                  DmSticker.contentFor(DivineStickerName.balloonDog),
+                  tags: [DmSticker.emojiTagFor(DivineStickerName.balloonDog)],
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester.widget<DivineSticker>(find.byType(DivineSticker)).sticker,
+          equals(DivineStickerName.balloonDog),
+        );
+        expect(find.text(':balloon_dog:'), findsNothing);
+      });
+
+      testWidgets('keeps a typed shortcode as text', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [receivedText(':balloon_dog:')],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DivineSticker), findsNothing);
+        expect(find.text(':balloon_dog:'), findsOneWidget);
+      });
+
+      group('between own bubbles', () {
+        final seconds = now.millisecondsSinceEpoch ~/ 1000;
+        DmMessage own(
+          String id,
+          int secondsAgo,
+          String content, {
+          List<List<String>> tags = const [],
+        }) => DmMessage(
+          id: id * 64,
+          conversationId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+          senderPubkey: currentPubkey,
+          content: content,
+          createdAt: seconds - secondsAgo,
+          giftWrapId: '${id}f'.padRight(64, 'f'),
+          tags: tags,
+        );
+        final sticker = own(
+          '2',
+          20,
+          DmSticker.contentFor(DivineStickerName.balloonDog),
+          tags: [DmSticker.emojiTagFor(DivineStickerName.balloonDog)],
+        );
+
+        MessageBubble bubbleOf(WidgetTester tester, String text) =>
+            tester.widget<MessageBubble>(
+              find.ancestor(
+                of: find.text(text),
+                matching: find.byType(MessageBubble),
+              ),
+            );
+
+        testWidgets('ends the run above a sticker, keeping its tail', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [sticker, own('3', 30, 'before the sticker')],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(bubbleOf(tester, 'before the sticker').isLastInGroup, isTrue);
+        });
+
+        testWidgets('starts a run below a sticker, with its time', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [own('1', 10, 'after the sticker'), sticker],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(bubbleOf(tester, 'after the sticker').isFirstInGroup, isTrue);
+        });
+
+        testWidgets('dates a message from this minute by the clock', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [own('1', 10, 'just sent')],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.text(l10n.timeVerboseNow), findsNothing);
+          expect(
+            bubbleOf(tester, 'just sent').timestamp,
+            matches(RegExp(r'\d{1,2}[:.]\d{2}')),
+          );
+        });
+      });
+    });
+
     group('double-tap to like', () {
       DmMessage reactableMessage({required bool sent}) => DmMessage(
         id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
@@ -1764,6 +2573,8 @@ void main() {
       // One name was handed to every received row: the room's title in a
       // group, so an invite card that must name a person named the room.
       group('names the author, not the room', () {
+        setUp(stubNobodyHiddenByPolicy);
+
         DmMessage inviteFrom(String sender, String dTag) {
           final message = messageFrom(
             sender,
@@ -2473,6 +3284,37 @@ void main() {
             find.text(l10n.dmStartChatWithoutBlockedAction(2)),
             findsNothing,
           );
+        });
+
+        // A rename is a message to every member, so it would undo the block
+        // just as a reply would.
+        testWidgets('offers no Rename group when every member is blocked', (
+          tester,
+        ) async {
+          when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(true);
+          when(() => mockBlocklist.isBlocked(bob)).thenReturn(true);
+          when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(true);
+
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: const [otherPubkey, bob],
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: memberOverrides(bob, name: 'Bob'),
+            ),
+          );
+          await tester.pump();
+          expect(find.byType(MessageInputBar), findsNothing);
+
+          await tester.tap(
+            find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(GroupOptionsSheet), findsOneWidget);
+          expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+          expect(find.text(l10n.inboxRenameGroup), findsNothing);
         });
 
         // A group with every member blocked reads like a blocked one-to-one:
@@ -3347,6 +4189,157 @@ void main() {
 
           expect(inAppBar('Alice, Bob'), findsOneWidget);
         });
+      });
+    });
+
+    // An invite card plays the video it names. One by an account the viewer
+    // blocked or muted shows as unavailable, as a video shared by them does,
+    // even in a one-to-one with them that stays readable in full.
+    group("a collaborator invite to a hidden account's video", () {
+      final creator = testPubkeyFromSeed(3);
+      const title = 'Hidden loop';
+      final inlinePlayer = find.byKey(
+        const ValueKey('collaborator_invite_inline_player'),
+      );
+
+      setUp(stubNobodyHiddenByPolicy);
+
+      setUp(() {
+        when(
+          () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+            '34236:$creator:hidden-loop',
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer(
+          (_) async => VideoEventBuilder(
+            id: '7' * 64,
+            pubkey: creator,
+            title: title,
+            videoUrl: 'https://cdn.divine.video/videos/hidden-loop.mp4',
+            thumbnailUrl: 'https://cdn.divine.video/thumbs/hidden-loop.jpg',
+          ).build(),
+        );
+      });
+
+      void viewerHides({
+        Set<String> blocked = const {},
+        Set<String> muted = const {},
+        Set<String> mutingUs = const {},
+      }) {
+        when(() => mockBlocklist.currentState).thenReturn(
+          ContentPolicyState(
+            currentUserPubkey: currentPubkey,
+            mutedPubkeys: muted,
+            blockedPubkeys: blocked,
+            pubkeysBlockingUs: const {},
+            pubkeysMutingUs: mutingUs,
+          ),
+        );
+        for (final pubkey in blocked) {
+          when(() => mockBlocklist.isBlocked(pubkey)).thenReturn(true);
+        }
+      }
+
+      Future<void> pumpInvite(
+        WidgetTester tester, {
+        required String author,
+      }) async {
+        await tester.binding.setSurfaceSize(const Size(1800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparty: creator,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: '8' * 64,
+                  conversationId: 'f' * 64,
+                  senderPubkey: creator,
+                  content: 'Want to co-post this?',
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000,
+                  giftWrapId: 'b' * 64,
+                ),
+                DmMessage(
+                  id: '9' * 64,
+                  conversationId: 'f' * 64,
+                  senderPubkey: author,
+                  content: 'You were invited to collaborate.',
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000,
+                  giftWrapId: 'a' * 64,
+                  tags: [
+                    const ['divine', 'collab-invite'],
+                    [
+                      'a',
+                      '34236:$author:hidden-loop',
+                      'wss://relay.divine.video',
+                    ],
+                    ['p', author],
+                    const ['role', 'Collaborator'],
+                    const ['title', title],
+                    const [
+                      'thumb',
+                      'https://cdn.divine.video/thumbs/hidden-loop.jpg',
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('plays the video of an account the viewer does not hide', (
+        tester,
+      ) async {
+        await pumpInvite(tester, author: creator);
+
+        expect(inlinePlayer, findsOneWidget);
+        expect(find.textContaining(title), findsOneWidget);
+      });
+
+      for (final (description, hide) in [
+        ('the viewer blocked', () => viewerHides(blocked: {creator})),
+        ('that muted the viewer', () => viewerHides(mutingUs: {creator})),
+      ]) {
+        testWidgets(
+          'shows the video of an account $description as unavailable in a '
+          'thread that stays readable',
+          (tester) async {
+            hide();
+
+            await pumpInvite(tester, author: creator);
+
+            expect(inlinePlayer, findsNothing);
+            expect(find.textContaining(title), findsNothing);
+            expect(
+              find.text(l10n.notificationsVideoUnavailable),
+              findsOneWidget,
+            );
+            expect(find.text('Want to co-post this?'), findsOneWidget);
+            expect(
+              find.text(l10n.inboxCollabInviteNotMineButton),
+              findsOneWidget,
+            );
+            expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          },
+        );
+      }
+
+      testWidgets("keeps the viewer's own sent invite as it was", (
+        tester,
+      ) async {
+        viewerHides(muted: {creator, currentPubkey});
+
+        await pumpInvite(tester, author: currentPubkey);
+
+        expect(find.textContaining(title), findsOneWidget);
+        expect(find.text(l10n.notificationsVideoUnavailable), findsNothing);
+        expect(find.text(l10n.inboxCollabInviteSentStatus), findsOneWidget);
+        expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+        expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
       });
     });
 
@@ -4410,7 +5403,205 @@ void main() {
       });
     });
 
+    group('a message deleted for everyone', () {
+      // The message folds away the moment its delete starts, and comes back
+      // only if that delete does not reach everyone (#8201).
+      const ownId =
+          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+      const conversationId =
+          'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+
+      DmMessage own({
+        DmRetractionStatus retraction = DmRetractionStatus.none,
+        int age = 0,
+      }) => DmMessage(
+        id: ownId,
+        conversationId: conversationId,
+        senderPubkey: currentPubkey,
+        content: 'Deleting this',
+        createdAt: now.millisecondsSinceEpoch ~/ 1000 - age,
+        giftWrapId:
+            'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+        retractionStatus: retraction,
+      );
+
+      DmMessage received(String id, String content, {required int age}) =>
+          DmMessage(
+            id: id,
+            conversationId: conversationId,
+            senderPubkey: otherPubkey,
+            content: content,
+            createdAt: now.millisecondsSinceEpoch ~/ 1000 - age,
+            giftWrapId: id,
+          );
+
+      final older = received(
+        'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+        'Older reply',
+        age: 60,
+      );
+
+      // The first pump delivers the state, the second builds the list with
+      // it and starts the fold.
+      Future<void> deliver(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('folds away as soon as its delete starts', (tester) async {
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [own(), older],
+            ),
+            stateStream: states.stream,
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Deleting this'), findsOneWidget);
+        final shownHeight = tester.getSize(find.byKey(const ValueKey(ownId)));
+
+        states.add(
+          ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [
+              own(retraction: DmRetractionStatus.pending),
+              older,
+            ],
+            awaitingRetraction: const {ownId},
+          ),
+        );
+        await deliver(tester);
+        await tester.pump(RetractingMessage.duration ~/ 2);
+
+        expect(
+          tester.getSize(find.byKey(const ValueKey(ownId))).height,
+          lessThan(shownHeight.height),
+        );
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Deleting this'), findsNothing);
+        expect(find.text('Older reply'), findsOneWidget);
+      });
+
+      testWidgets('takes no space when the thread opens while it is pending', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                own(retraction: DmRetractionStatus.pending),
+                older,
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Deleting this'), findsNothing);
+        expect(find.text('Older reply'), findsOneWidget);
+      });
+
+      testWidgets('comes back with its warning when the delete fails', (
+        tester,
+      ) async {
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                own(retraction: DmRetractionStatus.pending),
+                older,
+              ],
+              awaitingRetraction: const {ownId},
+            ),
+            stateStream: states.stream,
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Deleting this'), findsNothing);
+
+        states.add(
+          ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [
+              own(retraction: DmRetractionStatus.failed),
+              older,
+            ],
+          ),
+        );
+        await deliver(tester);
+        await tester.pump(RetractingMessage.duration);
+
+        expect(find.text('Deleting this'), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.warningCircle,
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmDeleteRefusedMessage), findsWidgets);
+
+        await tester.tap(find.text('Deleting this'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.authTryAgain));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBloc.add(
+            const ConversationMessageDeletionRetryRequested(rumorId: ownId),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('groups the messages around it as if it were gone', (
+        tester,
+      ) async {
+        final newer = received(
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+          'Newer reply',
+          age: 0,
+        );
+        final ownBetween = own(
+          retraction: DmRetractionStatus.pending,
+          age: 30,
+        );
+
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [newer, ownBetween, older],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        MessageBubble bubbleOf(String text) => tester.widget<MessageBubble>(
+          find.ancestor(
+            of: find.text(text),
+            matching: find.byType(MessageBubble),
+          ),
+        );
+        expect(bubbleOf('Newer reply').isFirstInGroup, isFalse);
+        expect(bubbleOf('Older reply').isLastInGroup, isFalse);
+      });
+    });
+
     group('renders', () {
+      setUp(stubNobodyHiddenByPolicy);
+
       testWidgets('renders $ConversationAppBar', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pump();
@@ -4811,47 +6002,6 @@ void main() {
 
         await tester.tap(find.text(l10n.authTryAgain));
         await tester.pumpAndSettle();
-
-        verify(
-          () => mockBloc.add(
-            ConversationMessageDeletionRetryRequested(rumorId: message.id),
-          ),
-        ).called(1);
-      });
-
-      testWidgets('tapping a pending retraction dispatches the retry', (
-        tester,
-      ) async {
-        final message = DmMessage(
-          id: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
-          conversationId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-          senderPubkey: currentPubkey,
-          content: 'Still deleting',
-          createdAt: now.millisecondsSinceEpoch ~/ 1000,
-          giftWrapId: 'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
-          retractionStatus: DmRetractionStatus.pending,
-        );
-
-        await tester.pumpWidget(
-          buildSubject(
-            state: ConversationState(
-              status: ConversationStatus.loaded,
-              messages: [message],
-            ),
-          ),
-        );
-        await tester.pump();
-
-        await tester.tap(find.text('Still deleting'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-
-        expect(find.text(l10n.dmDeletePendingLabel), findsOneWidget);
-        expect(find.text(l10n.dmDeleteRefusedDetails), findsOneWidget);
-
-        await tester.tap(find.text(l10n.authTryAgain));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
 
         verify(
           () => mockBloc.add(
@@ -6904,8 +8054,17 @@ void main() {
     group('encrypted video DM sends', () {
       late Directory tempDir;
 
-      setUp(() {
+      late SharedPreferences preferences;
+
+      setUp(() async {
         tempDir = Directory.systemTemp.createTempSync('dm_video_view_');
+        // What a recipient can do with clips and drafts was already said, so
+        // a send goes straight out; the notice has tests of its own.
+        SharedPreferences.setMockInitialValues({
+          DmShareNoticePrefs.clipsNoticeShownKey: true,
+          DmShareNoticePrefs.draftsNoticeShownKey: true,
+        });
+        preferences = await SharedPreferences.getInstance();
       });
 
       tearDown(() {
@@ -6922,94 +8081,261 @@ void main() {
         String id = 'video-1',
         OutgoingVideoDmPhase phase = OutgoingVideoDmPhase.uploading,
         OutgoingVideoDmFailure? failure,
+        DateTime? stalledAt,
       }) => OutgoingVideoDm(
         id: id,
         conversationId: 'conversation-1',
-        recipientPubkey: otherPubkey,
+        recipientPubkeys: const [otherPubkey],
         localPath: '${tempDir.path}/clip.mp4',
         requestedAt: now,
         phase: phase,
         uploadProgress: phase == OutgoingVideoDmPhase.uploading ? 0.42 : null,
         failure: failure,
+        stalledAt: stalledAt,
       );
 
-      Future<void> attachGalleryVideo(WidgetTester tester) async {
-        await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.dmAttachVideoFromGallery));
+      DivineVideoClip libraryClip(String id) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('${tempDir.path}/$id.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime.utc(2026, 9, 28),
+        targetAspectRatio: models.AspectRatio.square,
+        originalAspectRatio: 9 / 16,
+      );
+
+      Finder composerField() => find.descendant(
+        of: find.byType(MessageInputBar),
+        matching: find.byType(TextField),
+      );
+
+      /// Focuses the message field, which shows its row of actions.
+      Future<void> openActions(WidgetTester tester) async {
+        await tester.showKeyboard(composerField());
         await tester.pumpAndSettle();
       }
 
-      testWidgets('offers a library clip beside a gallery video', (
+      Future<void> tapAction(WidgetTester tester, String identifier) async {
+        await tester.tap(find.bySemanticsIdentifier(identifier));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tapSend(WidgetTester tester) async {
+        await tester.tap(find.bySemanticsIdentifier('dm_message_send_button'));
+        await tester.pumpAndSettle();
+      }
+
+      /// Picks a gallery video into the field. With no native decoder in a
+      /// test, its frame read ends at its timeout, so the clock runs to it.
+      Future<void> attachGalleryVideo(WidgetTester tester) async {
+        await openActions(tester);
+        await tapAction(tester, 'dm_composer_gallery_button');
+        await tester.pump(dmVideoPreviewTimeout);
+      }
+
+      testWidgets('offers the camera, library clips, a gallery video, a '
+          'sticker and a draft in the field, then emoji beside send', (
         tester,
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: const ConversationState(status: ConversationStatus.loaded),
           ),
         );
         await tester.pump();
 
-        await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
-        );
-        await tester.pumpAndSettle();
+        await openActions(tester);
 
-        expect(find.text(l10n.dmAttachClipFromLibrary), findsOneWidget);
-        expect(find.text(l10n.dmAttachVideoFromGallery), findsOneWidget);
-        expect(find.text(l10n.dmAttachReuseNotice), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.dmAttachRecordVideo), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachClipFromLibrary),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachVideoFromGallery),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel(l10n.dmComposerShowEmoji), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.dmAttachSticker), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
+          findsOneWidget,
+        );
+        final drafts = tester.getCenter(
+          find.bySemanticsIdentifier('dm_composer_drafts_button'),
+        );
+        final emoji = tester.getCenter(
+          find.bySemanticsIdentifier('dm_emoji_toggle_button'),
+        );
+        final send = tester.getCenter(
+          find.bySemanticsIdentifier('dm_message_send_button'),
+        );
+        expect(emoji.dx, greaterThan(drafts.dx));
+        expect(emoji.dx, lessThan(send.dx));
       });
 
-      testWidgets(
-        'picking a gallery video adds $ConversationVideoSendRequested',
-        (tester) async {
-          final picked = pickedVideo();
-          await tester.pumpWidget(
-            buildSubject(
-              state: const ConversationState(
-                status: ConversationStatus.loaded,
+      testWidgets('a group sends a picked video to every other member', (
+        tester,
+      ) async {
+        const secondMember =
+            'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+        stubNobodyHiddenFromDms();
+        final picked = pickedVideo();
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            counterparties: const [otherPubkey, secondMember],
+            videoPicker: _FakeImagePicker(picked),
+          ),
+        );
+        await tester.pump();
+
+        await openActions(tester);
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
+          findsOneWidget,
+        );
+        await attachGalleryVideo(tester);
+        await tapSend(tester);
+
+        verify(
+          () => mockBloc.add(
+            any(
+              that: isA<ConversationVideoSendRequested>().having(
+                (event) => event.recipientPubkeys,
+                'recipientPubkeys',
+                [otherPubkey, secondMember],
               ),
-              videoPicker: _FakeImagePicker(picked),
             ),
-          );
-          await tester.pump();
+          ),
+        ).called(1);
+      });
 
-          await attachGalleryVideo(tester);
+      testWidgets('a picked draft waits in the field, and its X takes it '
+          'out', (tester) async {
+        final draft = DraftSummary(
+          id: 'draft-1',
+          title: 'Beach day',
+          lastModified: DateTime.utc(2026, 12),
+          publishStatus: PublishStatus.draft,
+          clipCount: 2,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            extraOverrides: [
+              dmDraftPickerProvider.overrideWithValue((_, _) async => draft),
+            ],
+          ),
+        );
+        await tester.pump();
 
-          verify(
-            () => mockBloc.add(
-              any(
-                that: isA<ConversationVideoSendRequested>()
-                    .having(
-                      (event) => event.recipientPubkey,
-                      'recipientPubkey',
-                      otherPubkey,
-                    )
-                    .having((event) => event.file.path, 'file', picked.path),
-              ),
-            ),
-          ).called(1);
-        },
-      );
+        await openActions(tester);
+        await tapAction(tester, 'dm_composer_drafts_button');
 
-      group('picking clips from the library', () {
-        DivineVideoClip libraryClip(String id) => DivineVideoClip(
-          id: id,
-          video: EditorVideo.file('${tempDir.path}/$id.mp4'),
-          duration: const Duration(seconds: 3),
-          recordedAt: DateTime.utc(2026, 9, 28),
-          targetAspectRatio: models.AspectRatio.square,
-          originalAspectRatio: 9 / 16,
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentDraft),
+          findsOneWidget,
         );
 
+        await tester.tap(find.bySemanticsLabel(l10n.dmPendingVideoRemove));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentDraft),
+          findsNothing,
+        );
+      });
+
+      testWidgets('a picked gallery video waits in the field until send', (
+        tester,
+      ) async {
+        final picked = pickedVideo();
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            videoPicker: _FakeImagePicker(picked),
+          ),
+        );
+        await tester.pump();
+
+        await attachGalleryVideo(tester);
+
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentVideo),
+          findsOneWidget,
+        );
+        verifyNever(
+          () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
+        );
+
+        await tapSend(tester);
+
+        verify(
+          () => mockBloc.add(
+            any(
+              that: isA<ConversationVideoSendRequested>()
+                  .having(
+                    (event) => event.recipientPubkeys,
+                    'recipientPubkeys',
+                    [otherPubkey],
+                  )
+                  .having((event) => event.file.path, 'file', picked.path),
+            ),
+          ),
+        ).called(1);
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentVideo),
+          findsNothing,
+        );
+      });
+
+      testWidgets('sends the waiting video before the text', (tester) async {
+        final picked = pickedVideo();
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            videoPicker: _FakeImagePicker(picked),
+          ),
+        );
+        await tester.pump();
+
+        await attachGalleryVideo(tester);
+        await tester.enterText(composerField(), 'Look at this');
+        await tester.pumpAndSettle();
+        await tapSend(tester);
+
+        final sent = verify(
+          () => mockBloc.add(captureAny(that: isA<ConversationEvent>())),
+        ).captured;
+        expect(
+          sent.whereType<ConversationVideoSendRequested>(),
+          hasLength(1),
+        );
+        final message = sent.whereType<ConversationMessageSent>().single;
+        expect(message.content, equals('Look at this'));
+        expect(
+          sent.indexOf(sent.whereType<ConversationVideoSendRequested>().single),
+          lessThan(sent.indexOf(message)),
+        );
+        expect(
+          tester.widget<TextField>(composerField()).controller!.text,
+          isEmpty,
+        );
+      });
+
+      group('picking clips from the library', () {
         Future<void> attachLibraryClips(
           WidgetTester tester,
           List<DivineVideoClip>? picked,
         ) async {
           await tester.pumpWidget(
             buildSubject(
+              sharedPreferences: preferences,
               state: const ConversationState(
                 status: ConversationStatus.loaded,
               ),
@@ -7020,28 +8346,26 @@ void main() {
           );
           await tester.pump();
 
-          await tester.tap(
-            find.bySemanticsIdentifier('dm_attach_video_button'),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(l10n.dmAttachClipFromLibrary));
-          await tester.pumpAndSettle();
+          await openActions(tester);
+          await tapAction(tester, 'dm_composer_clips_button');
         }
 
-        testWidgets('adds $ConversationClipsSendRequested with the recipient '
-            'and the picked clips', (tester) async {
+        testWidgets('sends the picked clips together, with the recipient, on '
+            'send', (tester) async {
           final clips = [libraryClip('clip-a'), libraryClip('clip-b')];
 
           await attachLibraryClips(tester, clips);
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNWidgets(2));
+          await tapSend(tester);
 
           verify(
             () => mockBloc.add(
               any(
                 that: isA<ConversationClipsSendRequested>()
                     .having(
-                      (event) => event.recipientPubkey,
-                      'recipientPubkey',
-                      otherPubkey,
+                      (event) => event.recipientPubkeys,
+                      'recipientPubkeys',
+                      [otherPubkey],
                     )
                     .having((event) => event.clips, 'clips', equals(clips)),
               ),
@@ -7049,15 +8373,240 @@ void main() {
           ).called(1);
         });
 
-        testWidgets('adds nothing when the library is dismissed', (
-          tester,
-        ) async {
+        testWidgets('puts nothing in the field when the library is '
+            'dismissed', (tester) async {
           await attachLibraryClips(tester, null);
 
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNothing);
+        });
+
+        testWidgets('says once, before the first clips go, that they can be '
+            'posted', (tester) async {
+          await preferences.remove(DmShareNoticePrefs.clipsNoticeShownKey);
+          final clips = [libraryClip('clip-a')];
+
+          await attachLibraryClips(tester, clips);
+          expect(find.text(l10n.dmAttachReuseNotice), findsNothing);
+          await tapSend(tester);
+
+          expect(find.text(l10n.dmAttachReuseNotice), findsOneWidget);
           verifyNever(
-            () =>
-                mockBloc.add(any(that: isA<ConversationClipsSendRequested>())),
+            () => mockBloc.add(
+              any(that: isA<ConversationClipsSendRequested>()),
+            ),
           );
+
+          await tester.tap(find.text(l10n.videoStickerQuestionAnswerSend));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockBloc.add(
+              any(that: isA<ConversationClipsSendRequested>()),
+            ),
+          ).called(1);
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNothing);
+        });
+      });
+
+      testWidgets('sends a gallery video without the clips notice, which it '
+          'rarely passes', (tester) async {
+        await preferences.remove(DmShareNoticePrefs.clipsNoticeShownKey);
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            videoPicker: _FakeImagePicker(pickedVideo()),
+          ),
+        );
+        await tester.pump();
+
+        await attachGalleryVideo(tester);
+        await tapSend(tester);
+
+        expect(find.text(l10n.dmShareNoticeTitle), findsNothing);
+        verify(
+          () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
+        ).called(1);
+      });
+
+      group('picking a sticker', () {
+        const balloonDog = StickerData(
+          assetPath: 'assets/divine_stickers/balloon_dog.webp',
+          description: LocalizedText({'en': 'Balloon dog'}),
+          tags: [],
+          packData: StickerPackData.fallback,
+        );
+
+        Future<void> attachSticker(
+          WidgetTester tester,
+          StickerData? picked,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              sharedPreferences: preferences,
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: [
+                dmStickerPickerProvider.overrideWithValue((_) async => picked),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          await openActions(tester);
+          await tapAction(tester, 'dm_composer_sticker_button');
+        }
+
+        testWidgets('waits in the field, then goes out as a NIP-30 emoji '
+            'message', (tester) async {
+          await attachSticker(tester, balloonDog);
+
+          expect(
+            find.bySemanticsLabel(l10n.dmStickerLabel('Balloon dog')),
+            findsOneWidget,
+          );
+          verifyNever(
+            () => mockBloc.add(any(that: isA<ConversationMessageSent>())),
+          );
+
+          await tapSend(tester);
+
+          verify(
+            () => mockBloc.add(
+              any(
+                that: isA<ConversationMessageSent>()
+                    .having(
+                      (event) => event.recipientPubkeys,
+                      'recipientPubkeys',
+                      equals([otherPubkey]),
+                    )
+                    .having(
+                      (event) => event.content,
+                      'content',
+                      ':balloon_dog:',
+                    )
+                    .having(
+                      (event) => event.additionalTags,
+                      'additionalTags',
+                      equals([
+                        [
+                          'emoji',
+                          'balloon_dog',
+                          '${DmSticker.publicUrlBase}balloon_dog.webp',
+                        ],
+                      ]),
+                    ),
+              ),
+            ),
+          ).called(1);
+          expect(
+            find.bySemanticsLabel(l10n.dmStickerLabel('Balloon dog')),
+            findsNothing,
+          );
+        });
+
+        testWidgets('dates the text sent with it a second after it', (
+          tester,
+        ) async {
+          await attachSticker(tester, balloonDog);
+          await tester.enterText(composerField(), 'Look at this');
+          await tester.pumpAndSettle();
+
+          await tapSend(tester);
+
+          final sent = verify(
+            () => mockBloc.add(
+              captureAny(that: isA<ConversationMessageSent>()),
+            ),
+          ).captured.cast<ConversationMessageSent>();
+          expect(
+            sent.map((event) => event.content),
+            equals([':balloon_dog:', 'Look at this']),
+          );
+          expect(sent.first.createdAt, isNotNull);
+          expect(sent.last.createdAt, equals(sent.first.createdAt! + 1));
+        });
+
+        testWidgets('leaves text sent alone undated', (tester) async {
+          await attachSticker(tester, null);
+          await tester.enterText(composerField(), 'Just words');
+          await tester.pumpAndSettle();
+
+          await tapSend(tester);
+
+          final sent = verify(
+            () => mockBloc.add(
+              captureAny(that: isA<ConversationMessageSent>()),
+            ),
+          ).captured.cast<ConversationMessageSent>();
+          expect(sent.single.createdAt, isNull);
+        });
+
+        testWidgets('puts nothing in the field when the sheet is dismissed', (
+          tester,
+        ) async {
+          await attachSticker(tester, null);
+
+          expect(
+            find.bySemanticsLabel(RegExp(RegExp.escape(l10n.dmSticker))),
+            findsNothing,
+          );
+        });
+      });
+
+      group('recording with the camera', () {
+        Future<void> attachRecording(
+          WidgetTester tester,
+          List<DivineVideoClip>? recorded,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              sharedPreferences: preferences,
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: [
+                dmClipRecorderProvider.overrideWithValue(
+                  (_, _) async => recorded,
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          await openActions(tester);
+          await tapAction(tester, 'dm_composer_record_button');
+        }
+
+        testWidgets('sends the recorded takes as clips, with the recipient, '
+            'on send', (tester) async {
+          final takes = [libraryClip('take-a')];
+
+          await attachRecording(tester, takes);
+          await tapSend(tester);
+
+          verify(
+            () => mockBloc.add(
+              any(
+                that: isA<ConversationClipsSendRequested>()
+                    .having(
+                      (event) => event.recipientPubkeys,
+                      'recipientPubkeys',
+                      [otherPubkey],
+                    )
+                    .having((event) => event.clips, 'clips', equals(takes)),
+              ),
+            ),
+          ).called(1);
+        });
+
+        testWidgets('puts nothing in the field when the camera is closed', (
+          tester,
+        ) async {
+          await attachRecording(tester, null);
+
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNothing);
         });
       });
 
@@ -7065,6 +8614,7 @@ void main() {
           'bottom of the thread', (tester) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               messages: [
@@ -7087,11 +8637,51 @@ void main() {
           find.byKey(const ValueKey('pending-video-video-1')),
           findsOneWidget,
         );
-        expect(find.text(l10n.dmPendingVideoUploading('42%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('42%')),
+          findsOneWidget,
+        );
         expect(
           tester.getTopLeft(find.byType(PendingVideoBubble)).dy,
           greaterThan(
             tester.getBottomLeft(find.text('typed during the upload')).dy,
+          ),
+        );
+      });
+
+      testWidgets('a video that waits on the sender stays above what is '
+          'written after it stopped', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'c' * 64,
+                  conversationId: 'conversation-1',
+                  senderPubkey: currentPubkey,
+                  content: 'written after it failed',
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000 + 60,
+                  giftWrapId: 'd' * 64,
+                ),
+              ],
+              pendingVideoSends: [
+                pendingVideo(
+                  phase: OutgoingVideoDmPhase.failed,
+                  failure: OutgoingVideoDmFailure.clipNotVerified,
+                  stalledAt: now,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester.getBottomLeft(find.byType(PendingVideoBubble)).dy,
+          lessThan(
+            tester.getTopLeft(find.text('written after it failed')).dy,
           ),
         );
       });
@@ -7101,6 +8691,7 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               // One batch: both share a request time.
@@ -7134,6 +8725,7 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               pendingVideoSends: [pendingVideo()],
@@ -7151,6 +8743,7 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               pendingVideoSends: [
@@ -7171,17 +8764,44 @@ void main() {
         ).called(1);
 
         await tester.tap(find.text(l10n.dmPendingVideoRemove));
-        await tester.pump();
+        await tester.pumpAndSettle();
         verify(
           () => mockBloc.add(const ConversationVideoSendRemoved('video-1')),
         ).called(1);
       });
 
-      testWidgets('the attach button stays enabled while a video is sending', (
+      testWidgets('tapping Send anyway on an unverified clip dispatches '
+          '$ConversationClipSentAnyway', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingVideoSends: [
+                pendingVideo(
+                  phase: OutgoingVideoDmPhase.failed,
+                  failure: OutgoingVideoDmFailure.clipNotVerified,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text(l10n.dmClipSendAnyway));
+        await tester.pump();
+
+        verify(
+          () => mockBloc.add(const ConversationClipSentAnyway('video-1')),
+        ).called(1);
+      });
+
+      testWidgets('the gallery stays open while a video is sending', (
         tester,
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               pendingVideoSends: [pendingVideo()],
@@ -7192,15 +8812,13 @@ void main() {
         await tester.pump();
 
         await attachGalleryVideo(tester);
+        await tapSend(tester);
         await attachGalleryVideo(tester);
+        await tapSend(tester);
 
         verify(
           () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
         ).called(2);
-        expect(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
-          findsOneWidget,
-        );
       });
     });
 

@@ -48,8 +48,8 @@ const dbCipherKeyV2StorageKey = 'db.cipher.key.v2';
 /// Resolves the SQLite3MultipleCiphers key for the local database before the first
 /// `AppDatabase` open and performs the one-time plaintext→encrypted migration.
 ///
-/// db_client stays keystore-free: this app-layer service reads/generates the
-/// key from [FlutterSecureStorage] and injects it via `db_cipher_key_provider`.
+/// This app-layer service reads or creates the key in [FlutterSecureStorage].
+/// App startup passes the resolved key to the database connection.
 /// Native runtime hooks (the cipher-availability probe, the migration, the
 /// key-loss backup/recreate path) are injected so the orchestration is
 /// unit-testable.

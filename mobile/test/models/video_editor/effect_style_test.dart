@@ -133,6 +133,41 @@ void main() {
           19991231,
         );
       });
+
+      test("forgets a security cam's day and time of day when they were the "
+          "video's, and keeps a time the creator picked", () {
+        const recordedAt = DateStampDefaults(
+          day: 20260315,
+          layout: DateStampLayout.yearMonthDayDashes,
+          secondOfDay: 51785,
+        );
+        final recorded = effect(
+          'a',
+          EditorEffectType.cctv,
+          settings: {
+            EffectSettingKeys.date: recordedAt.day,
+            EffectSettingKeys.time: 51785,
+          },
+        );
+        final picked = effect(
+          'b',
+          EditorEffectType.cctv,
+          settings: {
+            EffectSettingKeys.date: recordedAt.day,
+            EffectSettingKeys.time: 3600,
+          },
+        );
+
+        final style = EffectStyle.of(
+          [recorded, picked],
+          videoEnd: s(6),
+          dateStamp: recordedAt,
+        );
+
+        expect(style.effects.first.custom!.params, isNot(contains('date')));
+        expect(style.effects.first.custom!.params, isNot(contains('time')));
+        expect(style.effects.last.custom!.params[EffectSettingKeys.time], 3600);
+      });
     });
 
     group('placedOn', () {
@@ -311,6 +346,43 @@ void main() {
         );
 
         expect(placed.single.custom!.params[EffectSettingKeys.date], 20261201);
+      });
+
+      test("starts a security cam's clock at the time the other video was "
+          'recorded at, when the style forgot its own', () {
+        const recordedAt = DateStampDefaults(
+          day: 20260315,
+          layout: DateStampLayout.yearMonthDayDashes,
+          secondOfDay: 51785,
+        );
+        final style = EffectStyle.of(
+          [
+            effect(
+              'a',
+              EditorEffectType.cctv,
+              settings: {
+                EffectSettingKeys.date: recordedAt.day,
+                EffectSettingKeys.time: 51785,
+              },
+            ),
+          ],
+          videoEnd: s(6),
+          dateStamp: recordedAt,
+        );
+        const otherVideo = DateStampDefaults(
+          day: 20261201,
+          layout: DateStampLayout.yearMonthDayDashes,
+          secondOfDay: 3600,
+        );
+
+        final placed = style.placedOn(
+          videoEnd: s(6),
+          createId: idsFrom('x'),
+          dateStamp: otherVideo,
+        );
+
+        expect(placed.single.custom!.params[EffectSettingKeys.date], 20261201);
+        expect(placed.single.custom!.params[EffectSettingKeys.time], 3600);
       });
 
       test('keeps the intensity, settings and on-beat choice', () {

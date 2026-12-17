@@ -14,7 +14,6 @@ import 'package:openvine/providers/container_swap_host.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/database_corruption_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
-import 'package:openvine/providers/db_cipher_key_provider.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/providers/feed_mode_persistence_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
@@ -74,7 +73,6 @@ class DeviceScope {
     required this.startupPerformance,
     required this.crashReporting,
     required this.logMessageBatcher,
-    this.dbCipherKey,
     this.databaseCorruptionService,
     this.installSource = InstallSource.sideload,
     this.shorebirdAvailable = false,
@@ -151,10 +149,6 @@ class DeviceScope {
   /// it outlives — and drives — every container swap.
   final AccountSwitchController switchController;
 
-  /// At-rest encryption key resolved by the startup bootstrap, or null on web /
-  /// tests / a deferred migration.
-  final String? dbCipherKey;
-
   /// Runtime corruption reporter, or null when the connection is
   /// uninstrumented (no cipher key).
   final DatabaseCorruptionService? databaseCorruptionService;
@@ -193,7 +187,6 @@ class DeviceScope {
     announcementSessionsProvider.overrideWithValue(announcementSessions),
     appVersionProvider.overrideWithValue(appVersion),
     documentsPathProvider.overrideWithValue(documentsPath),
-    dbCipherKeyProvider.overrideWithValue(dbCipherKey),
     databaseCorruptionServiceProvider.overrideWithValue(
       databaseCorruptionService,
     ),

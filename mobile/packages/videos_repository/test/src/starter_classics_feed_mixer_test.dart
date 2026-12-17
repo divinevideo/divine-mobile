@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,14 +7,16 @@ import 'package:videos_repository/videos_repository.dart';
 
 String _id(int value) => value.toRadixString(16).padLeft(64, '0');
 
-VideoEvent _video(int value, {int author = 1000}) => VideoEvent(
-  id: _id(value),
-  pubkey: _id(author),
-  createdAt: 1,
-  content: '',
-  timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
-  videoUrl: 'https://example.com/$value.mp4',
-);
+VideoEvent _video(int value, {int author = 1000, int? originalLoops}) =>
+    VideoEvent(
+      id: _id(value),
+      pubkey: _id(author),
+      createdAt: 1,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
+      videoUrl: 'https://example.com/$value.mp4',
+      originalLoops: originalLoops,
+    );
 
 HomeFeedResult _page(
   List<int> ids, {
@@ -32,9 +33,144 @@ HomeFeedResult _page(
 void main() {
   group('StarterClassicsFeedMixer', () {
     test(
-      'shares a pending starter read and order across concurrent preparations',
+      'falls back to rawTags loops when originalLoops is absent or a sentinel, '
+      'and rejects malformed separators and sentinels',
       () async {
-        final starters = [_video(501), _video(502), _video(503)];
+        final rawTagFormatted = _video(521).copyWith(
+          rawTags: const {'loops': '123,000,000'},
+        );
+        // Would outrank 123M if commas were stripped without grouping checks.
+        final rawTagMalformed = _video(522).copyWith(
+          rawTags: const {'loops': '999,,000,000'},
+        );
+        // Max-uint32 sentinel (including leading zero) and int64 overflow must
+        // not outrank real counts.
+        final rawTagSentinel = _video(523).copyWith(
+          rawTags: const {'loops': '04,294,967,295'},
+        );
+        final rawTagOverflow = _video(527).copyWith(
+          rawTags: const {'loops': '9,223,372,036,854,775,808'},
+        );
+        // Sentinel originalLoops falls back to the valid rawTags count.
+        final sentinelOriginalWithValidTag = _video(
+          524,
+          originalLoops: 4294967295,
+        ).copyWith(rawTags: const {'loops': '90,000,000'});
+        final withOriginalLoops = _video(525, originalLoops: 80_000_000);
+        final zeroCount = _video(526, originalLoops: 0);
+
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => [
+            zeroCount,
+            rawTagMalformed,
+            rawTagSentinel,
+            rawTagOverflow,
+            withOriginalLoops,
+            sentinelOriginalWithValidTag,
+            rawTagFormatted,
+          ],
+          isWatched: (_) => false,
+        );
+
+        final page = await mixer.decorate(_page([1]));
+        expect(
+          page.videos.map((v) => v.id),
+          orderedEquals([
+            _id(521), // 123M (rawTags)
+            _id(524), // 90M (fallback after sentinel originalLoops)
+            _id(525), // 80M (originalLoops)
+            _id(
+              526,
+            ), // 0 (preserves curated tie order ahead of rejected values)
+            _id(522), // 0 (rejected malformed 999,,000,000)
+            _id(523), // 0 (rejected leading-zero sentinel 04,294,967,295)
+            _id(527), // 0 (rejected int64 overflow 9,223,372,036,854,775,808)
+            _id(1),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'ranks by originalLoops over a differing rawTags loops value',
+      () async {
+        final staleTag = _video(
+          531,
+          originalLoops: 50_000_000,
+        ).copyWith(rawTags: const {'loops': '200,000,000'});
+        final higher = _video(532, originalLoops: 100_000_000);
+
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => [staleTag, higher],
+          isWatched: (_) => false,
+        );
+
+        final page = await mixer.decorate(_page([1]));
+        expect(
+          page.videos.map((v) => v.id),
+          orderedEquals([_id(532), _id(531), _id(1)]),
+        );
+      },
+    );
+
+    test(
+      'ranks hydrated curated list items with comma-formatted archival loops '
+      'consistently with web',
+      () async {
+        VideoEvent hydratedItem(int value, List<List<String>> tags) =>
+            VideoStats.fromJson({
+              'id': _id(value),
+              'pubkey': _id(1000),
+              'created_at': 1457922740,
+              'kind': 34236,
+              'd_tag': 'vine-$value',
+              'video_url': 'https://example.com/$value.mp4',
+              'tags': tags,
+              'reactions': 0,
+              'comments': 0,
+              'reposts': 0,
+              'engagement_score': 0,
+            }).toVideoEvent();
+
+        final malformed = hydratedItem(511, [
+          ['d', 'vine-511'],
+          ['loops', '1,,0,000'],
+        ]);
+        final unformatted = hydratedItem(512, [
+          ['d', 'vine-512'],
+          ['loops', '80000000'],
+        ]);
+        final formatted = hydratedItem(513, [
+          ['d', 'vine-513'],
+          ['loops', '123,000,000'],
+        ]);
+        expect(formatted.originalLoops, equals(123000000));
+        expect(unformatted.originalLoops, equals(80000000));
+        expect(malformed.originalLoops, isNull);
+
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => [malformed, unformatted, formatted],
+          isWatched: (_) => false,
+        );
+
+        final page = await mixer.decorate(_page([1]));
+        expect(
+          page.videos.map((v) => v.id),
+          orderedEquals([_id(513), _id(512), _id(511), _id(1)]),
+        );
+      },
+    );
+
+    test(
+      'shares a pending starter read and loop-descending order across '
+      'concurrent preparations',
+      () async {
+        final low = _video(501, originalLoops: 30_000_000);
+        final highest = _video(502, originalLoops: 123_000_000);
+        final middle = _video(503, originalLoops: 80_000_000);
         final response = Completer<List<VideoEvent>>();
         var reads = 0;
         final mixer = StarterClassicsFeedMixer(
@@ -44,26 +180,58 @@ void main() {
             return response.future;
           },
           isWatched: (_) => false,
-          random: Random(11),
         );
 
         final first = mixer.decorate(_page([1]));
         final second = mixer.decorate(_page([2]));
-        response.complete(starters);
+        response.complete([low, highest, middle]);
         final [firstPage, secondPage] = await Future.wait([first, second]);
 
-        final shuffled = List<VideoEvent>.of(starters)..shuffle(Random(11));
-        expect(firstPage.videos, [...shuffled, _video(1)]);
-        expect(secondPage.videos, [...shuffled, _video(2)]);
+        expect(
+          firstPage.videos,
+          orderedEquals([highest, middle, low, _video(1)]),
+        );
+        expect(
+          secondPage.videos,
+          orderedEquals([highest, middle, low, _video(2)]),
+        );
         expect(reads, 1);
       },
     );
 
     test(
-      'reshuffles the cached starter list for a fresh Classics opening',
+      'reuses cached starter list in stable loop-descending order across '
+      'fresh Classics openings',
       () async {
+        final low = _video(501, originalLoops: 30_000_000);
+        final tiedFirst = _video(502, originalLoops: 80_000_000);
+        final highest = _video(503, originalLoops: 123_000_000);
+        final tiedSecond = _video(504, originalLoops: 80_000_000);
+        final missingLoops = _video(505);
+        final negativeLoops = _video(506, originalLoops: -5);
+        // Enough entries that List.sort leaves insertion sort for its
+        // unstable quicksort, so ties must fall back to curated index.
+        final extraTied = [
+          for (var index = 0; index < 35; index++)
+            _video(600 + index, originalLoops: 50_000_000),
+        ];
         final starters = [
-          for (var index = 1; index <= 6; index++) _video(500 + index),
+          low,
+          tiedFirst,
+          highest,
+          tiedSecond,
+          ...extraTied,
+          missingLoops,
+          negativeLoops,
+        ];
+        final expectedOrder = [
+          highest,
+          tiedFirst,
+          tiedSecond,
+          ...extraTied,
+          low,
+          missingLoops,
+          negativeLoops,
         ];
         var reads = 0;
         final mixer = StarterClassicsFeedMixer(
@@ -73,20 +241,18 @@ void main() {
             return starters;
           },
           isWatched: (_) => false,
-          random: Random(42),
         );
 
         final initial = await mixer.decorate(_page([1]));
         final refreshed = await mixer.decorate(_page([2]));
 
-        expect(initial.videos.take(starters.length), unorderedEquals(starters));
         expect(
-          refreshed.videos.take(starters.length),
-          unorderedEquals(starters),
+          initial.videos.take(starters.length),
+          orderedEquals(expectedOrder),
         );
         expect(
           refreshed.videos.take(starters.length),
-          isNot(orderedEquals(initial.videos.take(starters.length))),
+          orderedEquals(expectedOrder),
         );
         expect(refreshed.videos.last, _video(2));
         expect(reads, 1);
@@ -94,11 +260,25 @@ void main() {
     );
 
     test(
-      'shuffles starter classics first and mixes tutorials only after them',
+      'orders starter classics by archived loops descending and mixes '
+      'tutorials only after them',
       () async {
-        final starters = [for (var i = 1; i <= 6; i++) _video(500 + i)];
-        final expectedShuffled = List<VideoEvent>.of(starters)
-          ..shuffle(Random(42));
+        final starters = [
+          _video(501, originalLoops: 30_000_000),
+          _video(502, originalLoops: 120_000_000),
+          _video(503, originalLoops: 45_000_000),
+          _video(504, originalLoops: 90_000_000),
+          _video(505, originalLoops: 10_000_000),
+          _video(506, originalLoops: 123_000_000),
+        ];
+        final expectedOrdered = [
+          _id(506),
+          _id(502),
+          _id(504),
+          _id(503),
+          _id(501),
+          _id(505),
+        ];
         final tutorials = [
           _video(901, author: 2000),
           _video(902, author: 2000),
@@ -116,7 +296,6 @@ void main() {
           loadStarterClassics: () async => starters,
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(42),
         );
 
         final page = await mixer.decorate(
@@ -126,7 +305,7 @@ void main() {
         expect(
           page.videos.map((v) => v.id),
           [
-            ...expectedShuffled.map((v) => v.id),
+            ...expectedOrdered,
             _id(1),
             _id(2),
             _id(3),
@@ -174,7 +353,6 @@ void main() {
           },
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(7),
         );
 
         // First page has only 3 general classics (< 5), so no tutorial yet.
@@ -206,7 +384,6 @@ void main() {
           isEnabled: () => true,
           loadStarterClassics: () async => [shared, otherStarter],
           isWatched: (_) => false,
-          random: Random(1),
         );
 
         final page = await mixer.decorate(
@@ -253,7 +430,6 @@ void main() {
           isWatched: (video) => watchedKeys.contains(video.feedDedupKey),
           filterVideos: (videos) =>
               videos.where((video) => video.id != blocked.id).toList(),
-          random: Random(3),
         );
 
         final page = await mixer.decorate(
@@ -316,7 +492,6 @@ void main() {
           },
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(1),
         );
 
         final first = await mixer.decorate(_page([1, 2, 3, 4, 5]));
@@ -401,7 +576,6 @@ void main() {
           loadStarterClassics: () async => starters,
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(2),
         );
 
         // Resumed prefix has 4 starter classics + 3 general classics (7 total;

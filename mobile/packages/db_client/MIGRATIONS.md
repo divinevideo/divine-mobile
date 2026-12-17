@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 43** (see `app_database.dart`).
+**Version: 44** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -771,3 +771,16 @@ A v42 database ran the guarded `beforeOpen` recovery, including
 on every open. An upgrading open skips `beforeOpen`, so the `from == 42` step
 runs that recovery itself before the table is added, and `beforeOpen` keeps
 running `_ensureDmPushTickets` on every open from v42 on.
+
+## Version 44: the own copy a queued DM still owes
+
+Version 44 adds nullable `outgoing_dms.unconfirmed_self_wrap_json` (#11524):
+the signed self-addressed gift wrap of an attempt that no relay accepted, kept
+until a relay refuses it for good. The retry sends that same event again
+instead of a new copy, as v34 does for the recipient's wrap. Existing rows keep
+NULL. The column is a `_migrateVersionedColumns` entry, so the upgrade, the
+guarded repair and the historical migration tests all add it or withhold it by
+version. The upgrade to v44 also runs the guarded repair, as every upgrade from
+v42 on now does: a v43 database ran it on every open, and an upgrade skips
+`beforeOpen`, so a v43 database that had lost a table would otherwise open its
+first v44 session without it.

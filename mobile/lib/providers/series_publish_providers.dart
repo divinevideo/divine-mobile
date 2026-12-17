@@ -5,9 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Creates the series [request] names and returns it, or null when it was
@@ -16,18 +22,29 @@ typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
   NewVideoSeries request,
 );
 
+/// Whether a video can be posted into a series: [FeatureFlag.videoSeries]
+/// and [FeatureFlag.seriesPlayer] are both on.
+///
+/// Posting needs the player too, so a build that turns series playback off
+/// never lets a creator post into a series it cannot play.
+final canPostIntoSeriesProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
+      ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer)),
+);
+
 /// Creates the new series a publish asks for, before its first episode is
 /// uploaded and signed (#8105).
 ///
 /// A series counts as created only once a relay accepted it and this device
 /// saved it, so a video is never signed into a series no one can see.
 ///
-/// Null while [FeatureFlag.videoSeries] is off: a series a draft chose while
-/// it was on is not created, and the video posts outside any series.
+/// Null while [canPostIntoSeriesProvider] is false: a series a draft chose
+/// while it was true is not created, and the video posts outside any series.
 final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
   ref,
 ) {
-  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+  if (!ref.watch(canPostIntoSeriesProvider)) {
     return null;
   }
   return (request) async {
@@ -75,10 +92,10 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
 
 /// Adds a published video to the end of its creator's series (#8105).
 ///
-/// Null while [FeatureFlag.videoSeries] is off, so a publish signs no series
-/// into the video and adds it to none (see [PublishedSeriesEpisode]).
+/// Null while [canPostIntoSeriesProvider] is false, so a publish signs no
+/// series into the video and adds it to none (see [PublishedSeriesEpisode]).
 final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
-  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+  if (!ref.watch(canPostIntoSeriesProvider)) {
     return null;
   }
   return (seriesId, episodeCoordinate) =>
@@ -112,6 +129,23 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
         }
       });
 });
+
+/// Names a series in a video its creator already published, so the video can
+/// be added to that series (#11408).
+final videoSeriesTagPublisherProvider = Provider<VideoSeriesTagPublisher>(
+  (ref) => VideoSeriesTagPublisher(
+    authService: ref.watch(authServiceProvider),
+    relayPublisher: SignedEventRelayPublisher(
+      nostrClient: ref.watch(nostrServiceProvider),
+      trustedRelayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
+    ),
+    personalEventCache: ref.watch(personalEventCacheServiceProvider),
+    videoEventService: ref.watch(videoEventServiceProvider),
+    readLatestRevision: ref
+        .watch(videosRepositoryProvider)
+        .fetchLatestVideoRevision,
+  ),
+);
 
 /// Runs [use] with the signed-in account's list service once its lists have
 /// loaded, holding them while it runs: a publish outlives the screens that

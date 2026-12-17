@@ -80,6 +80,22 @@ void main() {
       },
     );
 
+    test('updates the anchor in place, keeping its recommendations', () async {
+      final repository = SingleVideoFeedRepository(
+        video: anchor,
+        loadPage: ({cursor}) async =>
+            HomeFeedResult(videos: [_video('next')], hasMore: false),
+      );
+      addTearDown(repository.dispose);
+      await repository.loadMore(source);
+
+      repository.updateVideo(anchor.copyWith(warnLabels: const ['nudity']));
+
+      final videos = await repository.watchView(source).first;
+      expect(videos.map((v) => v.id), ['anchor', 'next']);
+      expect(videos.first.warnLabels, ['nudity']);
+    });
+
     test(
       'popular fallback without a cursor stops rather than skipping newer videos',
       () async {

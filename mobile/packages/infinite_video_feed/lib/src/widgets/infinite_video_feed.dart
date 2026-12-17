@@ -31,6 +31,7 @@ import 'package:infinite_video_feed/src/services/playback_source_registry.dart';
 import 'package:infinite_video_feed/src/services/pointer_scroll_pager.dart';
 import 'package:infinite_video_feed/src/services/stale_playback_detector.dart';
 import 'package:infinite_video_feed/src/utils/canonical_divine_url.dart';
+import 'package:infinite_video_feed/src/utils/display_aspect_ratio.dart';
 import 'package:infinite_video_feed/src/utils/playback_failure_log.dart';
 import 'package:infinite_video_feed/src/utils/playback_sources.dart';
 import 'package:infinite_video_feed/src/utils/source_loader.dart';
@@ -151,7 +152,12 @@ class InfiniteVideoFeed extends StatefulWidget {
   final Set<String> bunnyPlaybackPaths;
 
   /// Fetches the server-selected public playback inventory. Null disables it.
-  final Future<Set<String>> Function(VideoEvent video)? bunnyPlaybackSelector;
+  /// `opensCachedBytes` is true when the slot would otherwise play disk bytes.
+  final Future<Set<String>> Function(
+    VideoEvent video, {
+    bool opensCachedBytes,
+  })?
+  bunnyPlaybackSelector;
 
   /// Builder for the loading state shown while a video initializes.
   final LoadingBuilder? loadingBuilder;
@@ -1379,6 +1385,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   bool _hasViewerHeaders(int? index) =>
       _httpHeadersByIndex[index]?.isNotEmpty ?? false;
 
+  bool _canSelectBunny(VideoEvent video) =>
+      !widget.preferB2Original &&
+      bunnyProgressivePath(video.videoUrl) != null &&
+      unsignedCanonicalMediaPath(_resolveUrl(video)) != null;
+
   List<String> _playbackSources(VideoEvent video, {int? index}) =>
       resolvePlaybackSources(
         video,
@@ -1664,10 +1675,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       endIndex: prefetchEnd,
       videos: widget.videos,
       resolveUrls: (video) {
-        final sources = _playbackSources(video);
-        if (widget.bunnyPlaybackSelector != null && !widget.preferB2Original) {
+        // Keep speculative downloads away from server-selected media.
+        if (widget.bunnyPlaybackSelector != null && _canSelectBunny(video)) {
           return const [];
         }
+        final sources = _playbackSources(video);
         // Event-key disk bytes can mask the Bunny attempt or its policy denial.
         if (sources.any(isBunnyPlaybackSource)) return const [];
         return sources
@@ -1824,12 +1836,18 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     try {
       final selector = widget.bunnyPlaybackSelector;
-      if (selector != null &&
-          !widget.preferB2Original &&
+      final canSelect =
+          selector != null &&
           !_hasViewerHeaders(index) &&
-          bunnyProgressivePath(video.videoUrl) != null &&
-          unsignedCanonicalMediaPath(_resolveUrl(video)) != null) {
-        final paths = await selector(video);
+          _canSelectBunny(video);
+      final preselectedCachedFile = canSelect && !skipCache
+          ? widget.cache.getCachedFileSync(video.id)
+          : null;
+      if (canSelect) {
+        final paths = await selector(
+          video,
+          opensCachedBytes: preselectedCachedFile != null,
+        );
         if (!guardInitOwnership('Bunny selection')) return false;
         _selectedBunnyPaths[index] = paths;
       }
@@ -1840,6 +1858,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
               _hasViewerHeaders(index) ||
               _bypassesDiskCache(playbackSources)
           ? null
+          : canSelect
+          ? preselectedCachedFile
           : widget.cache.getCachedFileSync(video.id);
       final fromCache = cachedFile != null;
       _log(
@@ -2789,12 +2809,23 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // coverage:ignore-end
 
   // Determine if the video is square from the controller's resolved
-  // dimensions. False until dimensions are available.
-  bool _isSquareVideo(DivineVideoPlayerController? controller) {
-    if (controller == null) return false;
-    final state = controller.state;
+  // dimensions. Until they are available, only a video that may be a legacy
+  // stretched rendition counts as square: its event already says it will be
+  // laid out square, so the loading layer keeps one fit throughout.
+  bool _isSquareVideo(
+    DivineVideoPlayerController? controller,
+    VideoEvent video,
+  ) {
+    final mayHaveLegacyStretch = mayHaveLegacyStretchedRendition(video);
+    if (controller == null || controller.state.aspectRatio <= 0) {
+      return mayHaveLegacyStretch;
+    }
+    final aspectRatio = displayAspectRatio(
+      controller.state,
+      mayHaveLegacyStretch: mayHaveLegacyStretch,
+    );
     // Media3 pixel ratios arrive rounded to float32 precision.
-    return (state.aspectRatio - 1.0).abs() < 1e-6;
+    return (aspectRatio - 1.0).abs() < 1e-6;
   }
 
   // ─── Build ──────────────────────────────────────────────────────────────
@@ -2843,9 +2874,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       controller,
       isActive: index == _currentIndex && !_interstitialVisible,
     );
+    final video = widget.videos[index];
     final videoItem = VideoItemWidget(
       controller: controller,
       shouldPortraitExpand: widget.shouldPortraitExpand,
+      mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
     );
 
     final hasVideoSize =
@@ -2861,7 +2894,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ?widget.loadingBuilder?.call(
             context,
             index,
-            isSquare: _isSquareVideo(controller),
+            isSquare: _isSquareVideo(controller, video),
             hasSourceFailure: _loadingSourceFailures.contains(index),
           ),
 

@@ -22,6 +22,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_confirm_sheet.dart';
 import 'package:openvine/utils/byte_size_format.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Settings screen showing what Divine stores and freeing what it can.
@@ -76,34 +77,37 @@ class StorageManagementView extends StatelessWidget {
         onBackPressed: () =>
             context.safePop(fallback: RoutePaths.settingsAppPreferences),
       ),
-      backgroundColor: context.vineColors.background,
-      body: MultiBlocListener(
-        listeners: [
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) => prev.freeUpStatus != curr.freeUpStatus,
-            listener: _showFreeUpResult,
-          ),
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) =>
-                prev.libraryStatus != curr.libraryStatus,
-            listener: announceLibraryStatus,
-          ),
-        ],
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SettingsSearchList(
-              padding: EdgeInsets.only(
-                bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: MultiBlocListener(
+          listeners: [
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.freeUpStatus != curr.freeUpStatus,
+              listener: _showFreeUpResult,
+            ),
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.libraryStatus != curr.libraryStatus,
+              listener: announceLibraryStatus,
+            ),
+          ],
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SettingsSearchList(
+                padding: EdgeInsets.only(
+                  bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                children: [
+                  const _UsageOverview(),
+                  const _BrokenClipsTile(),
+                  const _VideoCacheTile(),
+                  if (_libraryBackupSupported) const _LibraryBackupTile(),
+                  const _FixProblemsTile(),
+                ],
               ),
-              children: [
-                const _UsageOverview(),
-                const _BrokenClipsTile(),
-                const _VideoCacheTile(),
-                if (_libraryBackupSupported) const _LibraryBackupTile(),
-                const _FixProblemsTile(),
-              ],
             ),
           ),
         ),

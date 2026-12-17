@@ -15,8 +15,8 @@ import pro_video_editor
 /// in the export.
 ///
 /// The REC and the date are drawn from the glyph atlas in the Flutter assets,
-/// which `tools/generate_date_stamp_glyphs.dart` writes: sixteen cells of 12×16
-/// texels side by side, `0123456789./-REC`, each a 5×7 dot character two
+/// which `tools/generate_date_stamp_glyphs.dart` writes: nineteen cells of
+/// 12×16 texels side by side, `0123456789./-RECAM:`, each a 5×7 dot character two
 /// texels to a dot, red the character and green its outline, a texel wide. It is uploaded as a second texture and read at its texel centres,
 /// blended across a frame pixel at their edges, as the Android
 /// `CamcorderVideoEffect` and the picker tile's `shaders/camcorder.frag` read
@@ -44,7 +44,7 @@ final class CamcorderVideoEffect: ShaderVideoEffect {
   static let blinkUs: Int64 = 500_000
 
   /// How many glyphs the atlas holds.
-  static let glyphCount = 16
+  static let glyphCount = 19
 
   /// How many glyphs of a date stamp the kernel draws.
   static let slots = 12
@@ -117,7 +117,7 @@ final class CamcorderVideoEffect: ShaderVideoEffect {
   private static var cached: CIImage?
 
   /// The glyph atlas, read on first use, or `nil` when the app does not
-  /// carry it.
+  /// carry it. The security cam draws its text from it too.
   static func glyphs() -> CIImage? {
     lock.lock()
     defer { lock.unlock() }
@@ -134,7 +134,7 @@ final class CamcorderVideoEffect: ShaderVideoEffect {
   /// atlas top row first, the glyphs' top. A glyph's slot picks its component
   /// of the stamp's three vectors by comparison, as Android's does.
   static let source = """
-    constant float kGlyphs = 16.0;
+    constant float kGlyphs = 19.0;
     constant float kCellWidth = 12.0;
     constant float kCellHeight = 16.0;
 

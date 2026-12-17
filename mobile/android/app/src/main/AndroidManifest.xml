@@ -237,6 +237,7 @@
                 <data android:scheme="https" android:host="login.divine.video" />
 
                 <data android:pathPrefix="/video"/>
+                <data android:pathPattern="/v/.*"/>
                 <data android:pathPattern="/l/.*"/>
                 <data android:pathPrefix="/profile"/>
                 <data android:pathPrefix="/hashtag"/>
@@ -317,6 +318,17 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Serves the copy of a video made for each share to Instagram's
+             story composer; see InstagramStorySharePlugin. -->
+        <provider
+            android:name=".InstagramStoryShareFileProvider"
+            android:authorities="${applicationId}.instagram_story_share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/instagram_story_share_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -341,5 +353,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.APP_EMAIL" />
         </intent>
+
+        <!-- Instagram, to offer sharing a video to its stories only when
+             it is installed. -->
+        <package android:name="com.instagram.android" />
     </queries>
 </manifest>

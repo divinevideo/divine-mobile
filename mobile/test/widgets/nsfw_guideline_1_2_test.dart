@@ -80,6 +80,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
         final ageService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: prefs,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -119,7 +120,6 @@ void main() {
           find.byKey(const ValueKey('content-filter-sexual')),
           findsNothing,
         );
-        expect(find.text(_l10n.contentFiltersAgeGateMessage), findsNothing);
       },
     );
 

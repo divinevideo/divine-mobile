@@ -37,6 +37,7 @@ import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
+import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
@@ -215,12 +216,16 @@ class _Rig {
     required this.immersive,
     required this.likes,
     required this.container,
+    required this.show,
   });
 
   final _NativePlayerHarness harness;
   final ProviderContainer container;
   final FeedImmersiveCubit immersive;
   final _MockLikesRepository likes;
+
+  /// Gives the open feed a newer copy of its video.
+  final Future<void> Function(VideoEvent video) show;
 }
 
 /// The like publish the feed asks of [likes], for any video.
@@ -312,7 +317,7 @@ Future<_Rig> _pumpReadyFeed(
   container.read(appForegroundProvider.notifier).setForeground(true);
   addTearDown(container.dispose);
 
-  await tester.pumpWidget(
+  Future<void> show(VideoEvent shown) => tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
@@ -327,7 +332,7 @@ Future<_Rig> _pumpReadyFeed(
           ],
           child: Scaffold(
             body: FeedVideos(
-              videos: [video ?? _makeVideo()],
+              videos: [shown],
               onNearEnd: () {},
             ),
           ),
@@ -335,6 +340,7 @@ Future<_Rig> _pumpReadyFeed(
       ),
     ),
   );
+  await show(video ?? _makeVideo());
   // Let the controller initialize and start playing.
   await tester.pump();
   await tester.pump(const Duration(seconds: 4));
@@ -349,6 +355,7 @@ Future<_Rig> _pumpReadyFeed(
     immersive: immersive,
     likes: likes,
     container: container,
+    show: show,
   );
 }
 
@@ -631,6 +638,74 @@ void main() {
         isZero,
         reason: 'a backgrounded feed must not start playing on release',
       );
+      await _unmount(tester);
+    });
+
+    testWidgets('stays paused behind a warning that arrives mid-hold', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester);
+      await rig.harness.emitStatus('playing');
+      final center = tester.getCenter(find.byType(InfiniteVideoFeed));
+      final playsBefore = rig.harness.countCalls('play');
+
+      final gesture = await tester.startGesture(center, pointer: 1);
+      await tester.pump(
+        kFeedHoldToPeekDelay + const Duration(milliseconds: 50),
+      );
+      await rig.harness.emitStatus('paused');
+      await rig.show(_makeVideo().copyWith(warnLabels: const ['nudity']));
+      await tester.pump();
+      expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
+      await gesture.up();
+      await tester.pump();
+
+      expect(rig.immersive.state.isHolding, isFalse);
+      expect(
+        rig.harness.countCalls('play') - playsBefore,
+        isZero,
+        reason: 'a video behind its warning must not start on release',
+      );
+
+      tester
+          .widget<ContentWarningBlurOverlay>(
+            find.byType(ContentWarningBlurOverlay),
+          )
+          .onReveal();
+      await tester.pump();
+
+      expect(find.byType(ContentWarningBlurOverlay), findsNothing);
+      expect(rig.harness.countCalls('play') - playsBefore, equals(1));
+      await _unmount(tester);
+    });
+
+    testWidgets('resumes a video whose warning the viewer tapped past', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester);
+      await rig.harness.emitStatus('playing');
+      await rig.show(_makeVideo().copyWith(warnLabels: const ['nudity']));
+      await tester.pump();
+      tester
+          .widget<ContentWarningBlurOverlay>(
+            find.byType(ContentWarningBlurOverlay),
+          )
+          .onReveal();
+      await rig.harness.emitStatus('playing');
+      await tester.pump();
+      final center = tester.getCenter(find.byType(InfiniteVideoFeed));
+      final playsBefore = rig.harness.countCalls('play');
+
+      final gesture = await tester.startGesture(center, pointer: 1);
+      await tester.pump(
+        kFeedHoldToPeekDelay + const Duration(milliseconds: 50),
+      );
+      expect(rig.immersive.state.isHolding, isTrue);
+      await rig.harness.emitStatus('paused');
+      await gesture.up();
+      await tester.pump();
+
+      expect(rig.harness.countCalls('play') - playsBefore, equals(1));
       await _unmount(tester);
     });
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one cache folder InstagramStoryShareFileProvider serves; see
+     InstagramStorySharePlugin. -->
+<paths>
+    <cache-path name="instagram_story_share" path="instagram_story_share/" />
+</paths>

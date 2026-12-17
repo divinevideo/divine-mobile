@@ -589,6 +589,100 @@ void main() {
       });
     });
 
+    group('latestPreviewedMessage', () {
+      const owner = 'pubkey_alice';
+
+      Future<void> seed() async {
+        await dao.insertMessage(
+          id: 'msg_older',
+          conversationId: conversationId1,
+          senderPubkey: 'pubkey_bob',
+          content: 'Older',
+          createdAt: 1700000000,
+          giftWrapId: 'gw_older',
+          ownerPubkey: owner,
+        );
+        await dao.insertMessage(
+          id: 'msg_own',
+          conversationId: conversationId1,
+          senderPubkey: owner,
+          content: 'Own newest',
+          createdAt: 1700000100,
+          giftWrapId: 'gw_own',
+          ownerPubkey: owner,
+        );
+        await dao.markMessageDeletionPending(
+          'msg_own',
+          deletionRumorJson: '{"kind":5}',
+          ownerPubkey: owner,
+        );
+      }
+
+      test("skips the sender's own pending retraction", () async {
+        await seed();
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_older'));
+        // The thread still holds it, folded away until it settles.
+        final thread = await dao.getMessagesForConversation(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+        expect(thread.map((row) => row.id), contains('msg_own'));
+      });
+
+      test('takes the retraction back once its retries ran out', () async {
+        await seed();
+        await dao.markMessageDeletionUnconfirmed('msg_own', ownerPubkey: owner);
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_own'));
+      });
+
+      test('takes the retraction back once it was blocked', () async {
+        await seed();
+        await dao.markMessageDeletionBlocked(
+          'msg_own',
+          restoreToThread: true,
+          ownerPubkey: owner,
+        );
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_own'));
+      });
+
+      test('skips a confirmed retraction', () async {
+        await seed();
+        await dao.markMessageDeletionSent('msg_own', ownerPubkey: owner);
+
+        final latest = await dao.latestPreviewedMessage(
+          conversationId1,
+          ownerPubkey: owner,
+        );
+
+        expect(latest?.id, equals('msg_older'));
+      });
+
+      test('returns null when nothing previews the conversation', () async {
+        expect(
+          await dao.latestPreviewedMessage(conversationId1, ownerPubkey: owner),
+          isNull,
+        );
+      });
+    });
+
     group('getMessagesForConversation', () {
       test(
         'returns messages sorted by createdAt desc (newest first)',
@@ -2675,6 +2769,113 @@ void main() {
             ownerPubkey: ownerB,
           ),
           isFalse,
+        );
+      });
+    });
+
+    group('newestSubject', () {
+      const owner = 'pubkey_owner_a';
+
+      Future<void> store(
+        String id, {
+        required int createdAt,
+        String? subject,
+        String ownerPubkey = owner,
+        String conversationId = conversationId1,
+      }) => dao.insertMessage(
+        id: id,
+        conversationId: conversationId,
+        senderPubkey: owner,
+        content: '',
+        createdAt: createdAt,
+        giftWrapId: 'gw_$id',
+        subject: subject,
+        ownerPubkey: ownerPubkey,
+      );
+
+      test('is the subject of the newest message that carries one', () async {
+        await store('newer', createdAt: 1700000060, subject: 'Newer');
+        await store('older', createdAt: 1700000000, subject: 'Older');
+        await store('newest_none', createdAt: 1700000090);
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('Newer'),
+        );
+      });
+
+      test('skips blank subjects and deleted messages, and trims', () async {
+        await store('named', createdAt: 1700000000, subject: ' Pier crew ');
+        await store('blank', createdAt: 1700000030, subject: '   ');
+        await store('deleted', createdAt: 1700000060, subject: 'Gone');
+        await dao.markMessageDeleted('deleted', ownerPubkey: owner);
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('Pier crew'),
+        );
+      });
+
+      // Rows stored before subjects were trimmed hold the tag's raw value.
+      test('skips a subject that is only whitespace', () async {
+        await store('named', createdAt: 1700000000, subject: 'Pier crew');
+        const blanks = ['\n', '\t', ' \r\n ', ' ', '　'];
+        for (final (index, blank) in blanks.indexed) {
+          await store(
+            'blank_$index',
+            createdAt: 1700000030 + index,
+            subject: blank,
+          );
+        }
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('Pier crew'),
+        );
+      });
+
+      test('breaks a tie on created_at by the larger id', () async {
+        await store('aaa', createdAt: 1700000000, subject: 'From aaa');
+        await store('bbb', createdAt: 1700000000, subject: 'From bbb');
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('From bbb'),
+        );
+      });
+
+      test('reads only its conversation and owner, else null', () async {
+        await store(
+          'other_owner',
+          createdAt: 1700000000,
+          subject: 'Theirs',
+          ownerPubkey: 'pubkey_owner_b',
+        );
+        await store(
+          'other_room',
+          createdAt: 1700000000,
+          subject: 'Elsewhere',
+          conversationId: conversationId2,
+        );
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          isNull,
         );
       });
     });

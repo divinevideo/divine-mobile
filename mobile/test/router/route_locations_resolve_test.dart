@@ -119,6 +119,9 @@ final _locations = <String, List<String>>{
   'collabRoomPartFor': [RoutePaths.collabRoomPartFor(_collabRoomId)],
   'conversationForId': [RoutePaths.conversationForId(_conversationId)],
   'creatorSeriesFor': [RoutePaths.creatorSeriesFor(_pubkeyHex)],
+  'seriesAddEpisodesFor': [
+    RoutePaths.seriesAddEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
     RoutePaths.curatedListByAuthorFor(
@@ -138,6 +141,7 @@ final _locations = <String, List<String>>{
   'followersForPubkey': [RoutePaths.followersForPubkey(_pubkeyHex)],
   'followingForPubkey': [RoutePaths.followingForPubkey(_pubkeyHex)],
   'groupMembersForId': [RoutePaths.groupMembersForId(_conversationId)],
+  'renameGroupForId': [RoutePaths.renameGroupForId(_conversationId)],
   'hashtagForTag': [RoutePaths.hashtagForTag('music')],
   // Without an index this returns `notifications`, excluded below.
   'notificationsForIndex': [RoutePaths.notificationsForIndex(1)],
@@ -160,6 +164,7 @@ final _locations = <String, List<String>>{
   'profileUnavailablePinsForNpub': [
     RoutePaths.profileUnavailablePinsForNpub(_npub),
   ],
+  'profileUsernameFor': [RoutePaths.profileUsernameFor('alice')],
   'shortLinkForCode': [RoutePaths.shortLinkForCode('Abc12345')],
   'soundDetailForId': [RoutePaths.soundDetailForId(_eventId)],
   'subtitleEditorFor': [RoutePaths.subtitleEditorFor(_eventId)],
@@ -196,6 +201,7 @@ const _notLocations = {
   'collabRoom',
   'collabRoomPart',
   'creatorSeries',
+  'seriesAddEpisodes',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.
@@ -207,8 +213,9 @@ const _notLocations = {
   'storageVideoCacheSubpath',
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
-  // A route pattern with an :npub placeholder; its builder is checked instead.
+  // Route patterns with placeholders; their builders are checked instead.
   'profileUnavailablePins',
+  'profileUsername',
   // Alias route pattern; the complete shortLinkForCode location is checked above.
   'shortLink',
   // Web and Share addresses. No route is registered at them: the deep-link
@@ -222,6 +229,10 @@ const _notLocations = {
   // to welcome or the home feed, `notifications` to /notifications/0.
   'notifications',
   'root',
+  // Compile-time gated behind kZapWalletCompiled (ENABLE_ZAP_WALLET=true).
+  // Absent from the default route table so App Store / Play builds tree-shake
+  // the wallet feature out.
+  'wallet',
 };
 
 void main() {

@@ -247,9 +247,10 @@ class VideoEditorEffectsState extends Equatable {
     return leadIn.isNegative ? Duration.zero : leadIn;
   }
 
-  /// What a new date stamp shows: the day the video's first clip was
-  /// recorded on, written the way the creator's locale writes dates; `null`
-  /// before the editor said, when a new one has no day.
+  /// What a new date stamp shows: the day and time of day the video's first
+  /// clip was recorded at, the day written the way the creator's locale
+  /// writes dates; `null` before the editor said, when a new one has no day
+  /// and a new security cam's clock starts at midnight.
   final DateStampDefaults? dateStamp;
 
   /// The committed effects as a style to save, to put on another video; see

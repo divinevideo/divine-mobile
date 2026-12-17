@@ -76,7 +76,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open the multiselect sheet.
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(find.byType(DivineListItem).first);
       await tester.pumpAndSettle();
       expect(find.byType(DivineRowCheckbox), findsWidgets);
 

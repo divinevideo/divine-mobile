@@ -96,6 +96,36 @@ void main() {
       );
     });
 
+    test('search finds the delivery choice by either mode name', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final cubit = SettingsSearchCubit();
+      addTearDown(cubit.close);
+      cubit.updateEntries([
+        SettingsSearchItem.notificationSettingsDelivery.entry(l10n),
+        SettingsSearchItem.notificationSettingsLikes.entry(l10n),
+      ]);
+
+      for (final mode in [
+        l10n.notificationSettingsDeliveryInstant,
+        l10n.notificationSettingsDeliverySummarized,
+      ]) {
+        cubit.search(mode);
+        final result = cubit.state.results.single;
+        expect(
+          result.id,
+          SettingsSearchItem.notificationSettingsDelivery.name,
+          reason: mode,
+        );
+        expect(result.breadcrumb, l10n.settingsNotifications, reason: mode);
+      }
+      expect(
+        SettingsSearchItem.notificationSettingsDelivery.location,
+        contains(
+          'setting=${SettingsSearchItem.notificationSettingsDelivery.name}',
+        ),
+      );
+    });
+
     test('settings tiles cannot add an independent title outside the catalog', () {
       // These screens compose the primary Settings categories and their inline
       // controls. Dynamic account/content rows and deeper editors are excluded.

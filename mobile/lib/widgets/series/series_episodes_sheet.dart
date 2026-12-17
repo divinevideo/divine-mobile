@@ -305,7 +305,7 @@ class _SeriesPageLink extends StatelessWidget {
 }
 
 /// One episode: its number, picture, title, date and loops, and whether it
-/// was watched or plays now.
+/// was watched, plays now or is new.
 class _EpisodeRow extends StatelessWidget {
   const _EpisodeRow({
     required this.slot,
@@ -383,7 +383,9 @@ class _EpisodeRow extends StatelessWidget {
                     icon: DivineIconName.check,
                     size: 20,
                     color: colors.secondaryText,
-                  ),
+                  )
+                else if (slot.isNew)
+                  const _NewBadge(),
               ],
             ),
           ),
@@ -479,6 +481,28 @@ class _PlayingLabel extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Marks an episode the viewer has not watched yet as new.
+class _NewBadge extends StatelessWidget {
+  const _NewBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: VineTheme.primary,
+        shape: StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          context.l10n.seriesSheetNew,
+          style: VineTheme.labelSmallFont(color: VineTheme.onPrimary),
+        ),
+      ),
     );
   }
 }

@@ -1289,8 +1289,8 @@ void main() {
             ],
           );
 
-      test('starts a new stamp at the day the first clip was recorded, '
-          "written the creator's way", () async {
+      test('starts a new stamp at the day and time of day the first clip was '
+          "recorded, written the creator's way", () async {
         final cubit = buildRecorded();
 
         expect(
@@ -1298,6 +1298,7 @@ void main() {
           const DateStampDefaults(
             day: 19981224,
             layout: DateStampLayout.dayMonthYearDots,
+            secondOfDay: 18 * 3600 + 30 * 60,
           ),
         );
         await cubit.close();
@@ -1329,6 +1330,25 @@ void main() {
         expect(camcorderStampGlyphs(added.custom!.params), [
           2, 4, 10, 1, 2, 10, 1, 9, 9, 8, //
         ]);
+        await cubit.close();
+      });
+
+      test('stores the day and the time of day with a new security '
+          'cam', () async {
+        final cubit = buildRecorded()
+          ..startEditing()
+          ..selectType(EditorEffectType.cctv);
+
+        final added = cubit.confirm().effects.single;
+
+        expect(added.custom!.params[EffectSettingKeys.date], 19981224);
+        expect(added.custom!.params[EffectSettingKeys.time], 66600);
+        expect(
+          cctvTimestampParams(
+            added.custom!.params,
+          )[EditorVideoEffect.stampParam],
+          [2, 4, 10, 1, 2, 10, 1, 9, 9, 8],
+        );
         await cubit.close();
       });
 

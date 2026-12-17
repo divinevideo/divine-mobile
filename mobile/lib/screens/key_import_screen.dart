@@ -330,6 +330,12 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
         );
       }
     } catch (e) {
+      analyticsTracker.recordCompleted(
+        method: method,
+        flow: AuthAnalyticsFlow.signIn,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: AuthAnalyticsFailureReason.unexpected,
+      );
       Log.error(
         'Key import failed: $e',
         name: 'KeyImportScreen',

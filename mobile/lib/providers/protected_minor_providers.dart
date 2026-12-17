@@ -1,9 +1,12 @@
 // ABOUTME: Riverpod providers exposing the non-blocking protected-minor (13-15)
 // ABOUTME: state from Keycast's verified_minor flag, for #175/#176 to consume.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/models/protected_minor_status.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -11,6 +14,7 @@ import 'package:openvine/repositories/protected_minor_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/protected_minor_override_service.dart';
 import 'package:openvine/services/protected_minor_sticky_store.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Developer-only override service (debug builds).
 final protectedMinorOverrideServiceProvider =
@@ -47,11 +51,13 @@ final protectedMinorRepositoryProvider = Provider<ProtectedMinorRepository>((
 ///   reused with no refresh. A session that is not bound to the signed-in
 ///   account yields no token at all, which reads as unknown — the fail-safe
 ///   answer for a session whose owner cannot be named.
-/// - This only recomputes when auth state changes. An account approved as a
-///   minor mid-session (no auth-state transition) will not refetch until the
-///   provider is invalidated. When the answer may just have changed, call
-///   `ProtectedMinorRecheck.requireFreshAnswer` rather than invalidating
-///   directly, so the personalization gate waits for the new answer.
+/// - This recomputes when auth state changes or when it is invalidated: on
+///   resume (`AccountStateResumeRefresher`) and, while the answer is
+///   unknown, by [ProtectedMinorStatusRetry]. An account approved as a minor
+///   mid-session is not refetched until one of those. When the answer may
+///   just have changed, call `ProtectedMinorRecheck.requireFreshAnswer`
+///   rather than invalidating directly, so the personalization gate waits for
+///   the new answer.
 final protectedMinorStatusProvider = FutureProvider<ProtectedMinorStatus>((
   ref,
 ) async {
@@ -275,7 +281,8 @@ final confirmedNotProtectedMinorProvider = Provider<bool>(
 /// account. Returns `true` only for OAuth-authenticated accounts and for
 /// accounts that have previously been marked as Keycast-custodial.
 ///
-/// The #182 key-management restriction uses this to distinguish accounts that
+/// Key management (#182) and the 18+ gate, both through
+/// [protectedMinorClearanceProvider], use this to distinguish accounts that
 /// may have an unknown verdict from Keycast (and must fail closed) from pure
 /// self-custody accounts that Keycast can never produce a verdict for (and must
 /// not be permanently restricted by an unanswerable check).
@@ -290,21 +297,22 @@ final keycastSignalApplicableProvider = Provider<bool>((ref) {
   final authSource = authService.authenticationSource;
   final store = ref.watch(protectedMinorStickyStoreProvider);
 
-  // OAuth accounts can receive a Keycast verdict, so key management fails
-  // closed on unknown.
+  // OAuth accounts can receive a Keycast verdict, so key management and the
+  // 18+ gate fail closed on unknown.
   if (authSource == AuthenticationSource.divineOAuth) {
     return true;
   }
 
-  // Key management stays fail-closed for self-custody accounts that were
-  // previously seen by Keycast, since a pubkey can flip between auth sources
-  // on the same device.
+  // Key management and the 18+ gate stay fail-closed for self-custody accounts
+  // that were previously seen by Keycast, since a pubkey can flip between auth
+  // sources on the same device.
   if (pubkey != null && store.wasKeycastAccountFor(pubkey)) {
     return true;
   }
 
   // Keep this exhaustive so every new auth source requires an explicit
-  // key-management fail-direction decision at this child-safety boundary.
+  // fail-direction decision for key management and the 18+ gate at this
+  // child-safety boundary.
   return switch (authSource) {
     AuthenticationSource.divineOAuth => true,
     AuthenticationSource.none ||
@@ -336,15 +344,17 @@ final hasConfirmedDmRestrictionProvider = Provider<bool>(
   (ref) => ref.watch(isDmRestrictedProvider),
 );
 
-/// The #182 key-management seam — gates nsec export ("copy private key") and
-/// key import/change (swapping the account to a self-held key) for protected
-/// minors.
+/// Whether the current account is cleared of protected-minor status.
 ///
-/// Key management intentionally retains its fail-closed posture independently
-/// of the DM policy: a protected minor — or any Keycast-backed account whose
-/// status cannot be positively cleared — cannot export or replace its key.
-/// Pure self-custody accounts that Keycast has never known remain unrestricted.
-final isKeyManagementRestrictedProvider = Provider<bool>((ref) {
+/// `true` once Keycast says the account is not a protected minor, when that was
+/// its last answer on this device, or for a self-custody account Keycast can
+/// never answer for. A protected minor, and any account Keycast could answer
+/// for but has not, read as `false`.
+///
+/// Gates that must stay closed on an unknown answer read this. It does not mean
+/// the opposite of [isProtectedMinorProvider]: while the answer is unknown both
+/// are `false`, so use that one to say an account *is* a protected minor.
+final protectedMinorClearanceProvider = Provider<bool>((ref) {
   final authState = ref.watch(currentAuthStateProvider);
   final authService = ref.watch(authServiceProvider);
   final pubkey = authService.currentPublicKeyHex;
@@ -373,23 +383,153 @@ final isKeyManagementRestrictedProvider = Provider<bool>((ref) {
     // there and here; whichever seam resolves first records the verdict).
     runProviderDetached(
       store.applyLiveStatus(pubkey, trusted),
-      'persist key-management minor status',
+      'persist protected-minor clearance',
       logName: 'ProtectedMinorProviders',
     );
-    if (trusted.kind == ProtectedMinorStatusKind.protected) return true;
-    if (trusted.kind == ProtectedMinorStatusKind.notProtected) return false;
+    if (trusted.kind == ProtectedMinorStatusKind.protected) return false;
+    if (trusted.kind == ProtectedMinorStatusKind.notProtected) return true;
   }
   // No trusted answer: an explicit persisted verdict wins. Otherwise, fail
   // closed only when Keycast could apply to this account now or historically.
   final lastKnown = store.lastKnownFor(pubkey);
-  if (lastKnown != null) return lastKnown;
-  if (authState != AuthState.authenticated || pubkey == null) return true;
+  if (lastKnown != null) return !lastKnown;
+  if (authState != AuthState.authenticated || pubkey == null) return false;
 
   // The auth source is restored asynchronously after the pubkey, so `none`
   // means we do not yet know whether Keycast applies to this account. Fail
   // closed rather than guess in the permissive direction.
-  if (authSource == AuthenticationSource.none) return true;
+  if (authSource == AuthenticationSource.none) return false;
 
   // Fail closed only when Keycast signals are applicable to this account.
-  return keycastApplicable;
+  return !keycastApplicable;
 });
+
+/// The #182 key-management seam — gates nsec export ("copy private key") and
+/// key import/change (swapping the account to a self-held key) for protected
+/// minors.
+///
+/// Key management intentionally retains its fail-closed posture independently
+/// of the DM policy: a protected minor — or any Keycast-backed account whose
+/// status cannot be positively cleared — cannot export or replace its key.
+/// Pure self-custody accounts that Keycast has never known remain unrestricted.
+final isKeyManagementRestrictedProvider = Provider<bool>(
+  (ref) => !ref.watch(protectedMinorClearanceProvider),
+);
+
+/// How long to wait before each repeated check when Keycast gave no answer.
+const _statusRetryDelays = [
+  Duration(seconds: 10),
+  Duration(minutes: 1),
+  Duration(minutes: 5),
+];
+
+/// How long someone who asked for the answer waits for it. The check's own
+/// limits are longer, and much longer when the sign-in needs a refresh first.
+const _askNowLimit = Duration(seconds: 10);
+
+/// Asks Keycast again when it could not say whether the account is a protected
+/// minor and this device has no earlier answer to go by.
+///
+/// [protectedMinorStatusProvider] reports a failed check as unknown instead of
+/// throwing, so Riverpod never retries it, and an unknown account is not
+/// cleared (see [protectedMinorClearanceProvider]). The checks are few and
+/// spaced out, stop at the first real answer, and only run while the app is in
+/// the foreground. Signing in, or coming back to the app, starts them over.
+///
+/// A repeated check is an ordinary reload: it never counts as the fresh answer
+/// [ProtectedMinorRecheck.requireFreshAnswer] waits for unless Keycast gives
+/// one.
+class ProtectedMinorStatusRetry {
+  ProtectedMinorStatusRetry._(this._ref) {
+    // The container's listeners, because this has to run even while nothing
+    // listens to the services that start it.
+    final container = _ref.container;
+    final subscriptions = [
+      // Signing out or switching accounts also reloads the status below, which
+      // cancels the pending check.
+      container.listen(currentAuthStateProvider, (_, next) {
+        if (next != AuthState.authenticated) _attempts = 0;
+      }),
+      container.listen(appForegroundProvider, (_, isForeground) {
+        if (isForeground) _attempts = 0;
+        _schedule();
+      }),
+      container.listen(protectedMinorStatusProvider, (_, _) => _schedule()),
+    ];
+    _ref.onDispose(() {
+      _timer?.cancel();
+      for (final subscription in subscriptions) {
+        subscription.close();
+      }
+    });
+    _schedule();
+  }
+
+  final Ref _ref;
+  Timer? _timer;
+  int _attempts = 0;
+
+  /// Whether Keycast could answer for this account but never has. Signed out
+  /// counts as answered.
+  bool get _needsAnswer =>
+      _ref.read(keycastSignalApplicableProvider) &&
+      _ref
+              .read(protectedMinorStickyStoreProvider)
+              .lastKnownFor(
+                _ref.read(authServiceProvider).currentPublicKeyHex,
+              ) ==
+          null &&
+      !_hasLiveAnswer;
+
+  /// While a check runs, the status still carries the previous answer, which
+  /// may be another account's.
+  bool get _hasLiveAnswer {
+    final status = _ref.read(protectedMinorStatusProvider);
+    return !status.isLoading && (status.value?.isKnown ?? false);
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = null;
+    if (_attempts >= _statusRetryDelays.length ||
+        !_ref.read(appForegroundProvider) ||
+        !_needsAnswer ||
+        _ref.read(protectedMinorStatusProvider).isLoading) {
+      return;
+    }
+    _timer = Timer(_statusRetryDelays[_attempts], () {
+      _attempts++;
+      _ref.invalidate(protectedMinorStatusProvider);
+    });
+  }
+
+  /// Asks now instead of at the next scheduled check, and completes once the
+  /// answer is in or [_askNowLimit] has passed. The check carries on after
+  /// that, so a late answer still counts. Joins a check that is already
+  /// running, and does nothing when there is an answer to go by.
+  Future<void> askNow() async {
+    if (!_needsAnswer) return;
+    if (!_ref.read(protectedMinorStatusProvider).isLoading) {
+      _ref.invalidate(protectedMinorStatusProvider);
+    }
+    await _ref
+        .read(protectedMinorStatusProvider.future)
+        .timeout(
+          _askNowLimit,
+          onTimeout: () {
+            Log.warning(
+              'Account status check still running after '
+              '${_askNowLimit.inSeconds}s; it carries on in the background',
+              name: 'ProtectedMinorProviders',
+              category: LogCategory.auth,
+            );
+            return ProtectedMinorStatus.unknown();
+          },
+        );
+  }
+}
+
+/// See [ProtectedMinorStatusRetry].
+final protectedMinorStatusRetryProvider = Provider<ProtectedMinorStatusRetry>(
+  ProtectedMinorStatusRetry._,
+);

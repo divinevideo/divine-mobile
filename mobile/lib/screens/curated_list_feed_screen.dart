@@ -3,6 +3,7 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,11 +21,14 @@ import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/providers/video_address_lookup.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
+import 'package:openvine/utils/curated_list_revision.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -85,8 +89,8 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   ///
   /// Share and the hero's description/visibility read the list record, and
   /// without this they would stay hidden until a Follow caches it — which
-  /// breaks re-sharing the share URL itself. Local storage still wins when
-  /// the list is there.
+  /// breaks re-sharing the share URL itself. Local storage wins when the
+  /// list is there, except while a newer opened revision plays.
   final CuratedList? discoveredList;
 
   /// The position in the list to start playback at, as a link's `play`
@@ -120,7 +124,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   /// Keeps a discovered list on its navigation-time ids while fullscreen
   /// playback stays open so following from the player never swaps in a partial
-  /// or differently-ordered stored stream mid-episode.
+  /// or differently-ordered stored stream mid-episode. Once playback closes,
+  /// the grid shows the stored list if there is one.
   bool _pinFrozenSourceWhilePlaying = false;
 
   /// Live while manage-posts mode is active; each entry into the mode gets a
@@ -169,26 +174,45 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Frozen navigation-time ids are only for lists the local store cannot
-    // resolve. Once the list is local (owned, or followed), the store is the
-    // source of truth — otherwise removal and refresh invalidate providers
-    // this screen never watches, and tiles stick (#8453 review).
+    // Frozen navigation-time ids serve lists the local store cannot resolve,
+    // an open player, and a newer opened revision that holds the requested
+    // video. Otherwise the store is the source of truth: removal and refresh
+    // invalidate providers this screen never watches, and tiles stick (#8453
+    // review).
     final localList = _localList();
     final frozenIds = _frozenIdsToLoad;
-    final hasActivePlayback =
-        _activeVideoId != null || _pendingListIndex != null;
-    if (!hasActivePlayback) {
-      _pinFrozenSourceWhilePlaying = false;
-    } else if (frozenIds != null && localList == null) {
-      _pinFrozenSourceWhilePlaying = true;
+    // Only an open player keeps the source it started from.
+    if (_activeVideoId == null) _pinFrozenSourceWhilePlaying = false;
+    final openedNewerRevision =
+        frozenIds != null &&
+        _activeVideoId == null &&
+        _openedNewerRevisionThan(localList);
+    final requested = _requestedReference(
+      canUseStoredPosition: !openedNewerRevision,
+    );
+    var playsNewerRevision = false;
+    var awaitsNewerRevision = false;
+    if (openedNewerRevision && requested != null) {
+      final opened = ref.watch(videoEventsByIdsProvider(frozenIds));
+      final videos = opened.isLoading || opened.hasError ? null : opened.value;
+      playsNewerRevision =
+          videos != null && _indexOfRequested(requested, videos) != null;
+      awaitsNewerRevision =
+          !playsNewerRevision &&
+          !opened.hasError &&
+          !ref.watch(videoEventsByIdsSettledProvider(frozenIds));
     }
     final useFrozenIds =
         frozenIds != null &&
-        (localList == null || _pinFrozenSourceWhilePlaying);
+        (localList == null ||
+            _pinFrozenSourceWhilePlaying ||
+            playsNewerRevision);
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final list = localList ?? widget.discoveredList;
+    final list = useFrozenIds
+        ? widget.discoveredList ?? localList
+        : localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
     final playingVideos = _playingVideos;
     final keepsPlaying =
@@ -202,21 +226,20 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ? null
         : videosAsync.value;
     final pendingIndex =
-        activeVideoId == null && videos != null && !videosAsync.isLoading
-        ? _pendingPlaybackIndex(videos, useFrozenIds: useFrozenIds)
+        requested != null &&
+            !awaitsNewerRevision &&
+            videos != null &&
+            !videosAsync.isLoading
+        ? _indexOfRequested(requested, videos)
         : null;
+    if (useFrozenIds && (activeVideoId != null || pendingIndex != null)) {
+      _pinFrozenSourceWhilePlaying = true;
+    }
     if (pendingIndex != null) _keepPendingPlayback(videos![pendingIndex].id);
     final activeVideoIndex = activeVideoId == null
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
     _playingVideos = activeVideoIndex == null ? null : videos;
-
-    // Managing posts needs loaded, non-empty content: an empty list has
-    // nothing to remove and an error view has no posts to manage.
-    // hasError, not just a value check: an error kept a previous value in
-    // the AsyncValue, but the body routes it to the error view regardless.
-    final canManagePosts =
-        !videosAsync.hasError && (videosAsync.value?.isNotEmpty ?? false);
 
     final serviceAsync = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
@@ -231,6 +254,19 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ) ??
         false;
     final series = list != null && list.isSeries ? list : null;
+    // A private series seals its episodes, so none can be added to it.
+    final canAddEpisodes =
+        isOwned &&
+        (series?.isPublic ?? false) &&
+        ref.watch(canPostIntoSeriesProvider);
+    // Managing posts needs loaded content, and something to do with it: an
+    // empty list has nothing to remove, but an empty series can be added to.
+    // hasError, not just a value check: an error kept a previous value in
+    // the AsyncValue, but the body routes it to the error view regardless.
+    final canManagePosts =
+        !videosAsync.hasError &&
+        videosAsync.hasValue &&
+        (canAddEpisodes || videosAsync.requireValue.isNotEmpty);
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -299,7 +335,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           label: context.l10n.listManageButton,
           semanticLabel: context.l10n.listManageVideosAction,
           type: DivineButtonType.secondary,
-          leadingIcon: DivineIconName.play,
+          leadingIcon: DivineIconName.listChecks,
           expanded: true,
           onPressed: canManagePosts ? _enterManageMode : null,
         ),
@@ -366,7 +402,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       ),
       bottomNavigationBar: _manageCubit == null
           ? null
-          : _ManageRemoveBar(cubit: _manageCubit!),
+          : _ManageBar(
+              cubit: _manageCubit!,
+              onAddEpisodes: canAddEpisodes ? _addEpisodes : null,
+            ),
     );
 
     final cubit = _manageCubit;
@@ -396,6 +435,33 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     );
   }
 
+  /// The video waiting to open, or null when none is or the list has no such
+  /// position.
+  ///
+  /// The position counts in the list that was opened, whatever order or videos
+  /// the stored one has. The stored list decides only when it may know better:
+  /// nothing was opened, or that list is older and too short.
+  String? _requestedReference({required bool canUseStoredPosition}) {
+    final position = _pendingListIndex;
+    if (_activeVideoId != null || position == null || position < 0) return null;
+    final opened = widget.videoIds?.elementAtOrNull(position);
+    if (opened != null || !canUseStoredPosition) return opened;
+    return ref
+        .watch(curatedListVideosProvider(_cacheListId))
+        .value
+        ?.elementAtOrNull(position);
+  }
+
+  bool _openedNewerRevisionThan(CuratedList? localList) {
+    final opened = widget.discoveredList;
+    return opened != null &&
+        localList != null &&
+        isNewerListRevision(
+          relayRevisionOf(opened),
+          relayRevisionOf(localList),
+        );
+  }
+
   void _exitVideoMode() {
     setState(() {
       _activeVideoId = null;
@@ -403,22 +469,11 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     });
   }
 
-  /// Where the video at the pending list position sits in [videos], or
-  /// null while it has not resolved, or when it never will.
-  int? _pendingPlaybackIndex(
-    List<VideoEvent> videos, {
-    required bool useFrozenIds,
-  }) {
-    final position = _pendingListIndex;
-    if (position == null) return null;
-    final references = useFrozenIds
-        ? widget.videoIds
-        : ref.watch(curatedListVideosProvider(_cacheListId)).value;
-    if (references == null || position < 0 || position >= references.length) {
-      return null;
-    }
+  /// Where the video [reference] names sits in [videos], or null while it has
+  /// not resolved, or when it never will.
+  int? _indexOfRequested(String reference, List<VideoEvent> videos) {
     final index = ListVideoOrder.indexOfReference(
-      references[position],
+      reference,
       videos,
       isEligible: ref.watch(curatedListPlaybackEligibilityProvider),
     );
@@ -491,6 +546,35 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     _closeManageCubit(cubit);
   }
 
+  /// Opens the picker that adds published videos to this series, and shows
+  /// the ones it added.
+  Future<void> _addEpisodes() async {
+    final list = _localList();
+    final author = list?.pubkey;
+    if (list == null || author == null) return;
+    final added = await AddSeriesEpisodesRouteData(
+      pubkey: author,
+      listId: list.id,
+    ).push<int>(context);
+    if (!mounted) return;
+    if (added != null ||
+        !listEquals(list.videoEventIds, _localList()?.videoEventIds)) {
+      _refreshListVideos();
+    }
+    if (added == null) return;
+    _exitManageMode();
+    final message = context.l10n.seriesAddEpisodesSuccess(added);
+    announceDetached(
+      context,
+      message,
+      description: 'announce added episodes',
+      logName: 'CuratedListFeedScreen',
+    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message));
+  }
+
   /// Drop both cached layers: the id-list provider and the video stream
   /// that watches it. Invalidating only the stream re-runs it against the
   /// id provider's cached value, which is how a removed post kept its
@@ -523,12 +607,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       description: 'announce list removal',
       logName: 'CuratedListFeedScreen',
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: failed ? VineTheme.error : VineTheme.vineGreen,
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message, error: failed));
     _exitManageMode();
   }
 
@@ -942,6 +1023,11 @@ class _ListBody extends ConsumerWidget {
     }
 
     final episodeNumberOf = series == null ? null : _episodeNumberOf;
+    // The system navigation bar covers the grid's end. While managing, the
+    // button bar stands above it and this inset is zero.
+    final gridPadding = EdgeInsets.only(
+      bottom: 4 + MediaQuery.paddingOf(context).bottom,
+    );
     final cubit = manageCubit;
     if (cubit != null && videos != null) {
       return BlocSelector<
@@ -959,7 +1045,7 @@ class _ListBody extends ConsumerWidget {
             // from the grid's spacing, not outer side padding. No top
             // padding, so the first row sits flush on the panel's rounded
             // top edge.
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: gridPadding,
             topOuterRadius: VineTheme.shellInnerCornerRadius,
             backgroundColor: context.vineColors.surfaceContainerHigh,
             selectedVideoIds: selectedVideoIds,
@@ -981,7 +1067,7 @@ class _ListBody extends ConsumerWidget {
         // Edge-to-edge like the Explore grids: the 4px column gap comes from
         // the grid's spacing, not outer side padding. No top padding, so the
         // first row sits flush on the panel's rounded top edge.
-        padding: const EdgeInsets.only(bottom: 4),
+        padding: gridPadding,
         topOuterRadius: VineTheme.shellInnerCornerRadius,
         backgroundColor: context.vineColors.surfaceContainerHigh,
         headerSlivers: [SliverToBoxAdapter(child: header)],
@@ -1096,11 +1182,15 @@ class _ListHeroHeader extends StatelessWidget {
   }
 }
 
-/// Bottom bar in manage-posts mode: removes the selected posts.
-class _ManageRemoveBar extends StatelessWidget {
-  const _ManageRemoveBar({required this.cubit});
+/// Bottom bar in manage-posts mode: removes the selected posts or, while
+/// none is selected, adds episodes to a series.
+class _ManageBar extends StatelessWidget {
+  const _ManageBar({required this.cubit, required this.onAddEpisodes});
 
   final CuratedListManagePostsCubit cubit;
+
+  /// Opens the episode picker, or null for a list that takes no episodes.
+  final VoidCallback? onAddEpisodes;
 
   @override
   Widget build(BuildContext context) {
@@ -1113,6 +1203,15 @@ class _ManageRemoveBar extends StatelessWidget {
               final count = state.selectedVideoIds.length;
               final removing =
                   state.status == CuratedListManagePostsStatus.removing;
+              if (onAddEpisodes != null && count == 0 && !removing) {
+                return DivineButton(
+                  label: context.l10n.seriesAddEpisodesAction,
+                  type: DivineButtonType.secondary,
+                  leadingIcon: DivineIconName.plus,
+                  expanded: true,
+                  onPressed: onAddEpisodes,
+                );
+              }
               return DivineButton(
                 label: context.l10n.listRemoveVideosButton(count),
                 type: DivineButtonType.secondary,

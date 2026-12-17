@@ -98,6 +98,7 @@ String get _notNowText =>
 AgeVerificationService _ageService({required bool verified}) {
   final service = _MockAgeVerificationService();
   when(() => service.isAdultContentVerified).thenReturn(verified);
+  when(() => service.isAwaitingAccountStatus).thenReturn(false);
   return service;
 }
 
@@ -1556,10 +1557,9 @@ class _RetryHarnessState extends State<_RetryHarness> {
         mediaAuthInterceptorProvider.overrideWithValue(
           widget.mediaAuthInterceptor,
         ),
-        if (widget.ageVerificationService != null)
-          ageVerificationServiceProvider.overrideWithValue(
-            widget.ageVerificationService!,
-          ),
+        ageVerificationServiceProvider.overrideWithValue(
+          widget.ageVerificationService ?? _ageService(verified: true),
+        ),
       ],
       child: Consumer(
         builder: (context, _, _) {

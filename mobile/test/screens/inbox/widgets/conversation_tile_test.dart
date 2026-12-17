@@ -510,6 +510,36 @@ void main() {
         },
       );
 
+      testWidgets('previews a sticker message as a sticker', (tester) async {
+        final testProfile = createTestProfile(displayName: 'Alice');
+        final testConversation = createTestConversation(
+          lastMessageContent: ':balloon_dog:',
+          lastMessageTimestamp: nowUnix,
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              fetchUserProfileProvider(
+                otherPubkey,
+              ).overrideWith((ref) async => testProfile),
+            ],
+            home: Scaffold(
+              body: ConversationTile(
+                conversation: testConversation,
+                currentUserPubkey: currentPubkey,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.dmSticker), findsOneWidget);
+        expect(find.textContaining(':balloon_dog:'), findsNothing);
+      });
+
       // #3662 — the structured collab invite carries a deterministic
       // plaintext fallback ('...Open diVine to review and accept.') so
       // legacy clients can still see something. Inside diVine that copy
@@ -1789,6 +1819,8 @@ void main() {
         required String? lastSender,
         String? content = 'see you at 8',
         bool isGroup = true,
+        String? subject,
+        String? lastMessageSubject,
       }) => DmConversation(
         id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
         participantPubkeys: isGroup
@@ -1797,8 +1829,10 @@ void main() {
         isGroup: isGroup,
         createdAt: nowUnix,
         lastMessageContent: content,
+        lastMessageSubject: lastMessageSubject,
         lastMessageTimestamp: nowUnix,
         lastMessageSenderPubkey: lastSender,
+        subject: subject,
       );
 
       UserProfile memberProfile(String name) => UserProfile(
@@ -1937,6 +1971,137 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+
+      // A rename carries no text: the row says who renamed the group.
+      group('after a rename', () {
+        testWidgets('names the member who renamed it', (tester) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: memberPubkey,
+              content: '',
+              subject: 'Pier crew',
+              lastMessageSubject: 'Pier crew',
+            ),
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamedBy('Bob', 'Pier crew')),
+            findsOneWidget,
+          );
+          expect(find.textContaining(prefixFor('Bob')), findsNothing);
+        });
+
+        testWidgets('says "You" when the viewer renamed it', (tester) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: currentPubkey,
+              content: '',
+              subject: 'Pier crew',
+              lastMessageSubject: 'Pier crew',
+            ),
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('names no one while the member is still being resolved', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: memberPubkey,
+              content: '',
+              subject: 'Pier crew',
+              lastMessageSubject: 'Pier crew',
+            ),
+            memberResolving: true,
+            memberHasProfile: false,
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamed('Pier crew')),
+            findsOneWidget,
+          );
+        });
+
+        // A rename still sending, or one that landed after a newer rename,
+        // gave a name the room no longer carries.
+        testWidgets('names the name that message gave, not the room name', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: currentPubkey,
+              content: '',
+              subject: 'Old',
+              lastMessageSubject: 'New',
+            ),
+          );
+
+          expect(find.text(l10n.inboxGroupRenamedByYou('New')), findsOneWidget);
+          expect(find.text(l10n.inboxGroupRenamedByYou('Old')), findsNothing);
+          expect(find.text('Old'), findsOneWidget, reason: 'the row title');
+        });
+
+        testWidgets('reads a message with no text and no name as no rename', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: memberPubkey,
+              content: '',
+              subject: 'Pier crew',
+            ),
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamedBy('Bob', 'Pier crew')),
+            findsNothing,
+          );
+          expect(find.text(prefixFor('Bob')), findsOneWidget);
+        });
+
+        testWidgets('keeps a message with text as the preview', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(lastSender: memberPubkey, subject: 'Pier crew'),
+          );
+
+          expect(find.text('${prefixFor('Bob')}see you at 8'), findsOneWidget);
+          expect(
+            find.text(l10n.inboxGroupRenamedBy('Bob', 'Pier crew')),
+            findsNothing,
+          );
+        });
+
+        // A one-to-one has no group to rename, whatever another client tags
+        // its messages with.
+        testWidgets('reads no rename in a one-to-one', (tester) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: otherPubkey,
+              content: '',
+              isGroup: false,
+              subject: 'Topic',
+              lastMessageSubject: 'Topic',
+            ),
+          );
+
+          expect(find.text('Alice'), findsOneWidget);
+          expect(find.textContaining('Topic'), findsNothing);
+        });
       });
 
       testWidgets('shows the bare preview while the writer is still being '
@@ -2164,6 +2329,7 @@ void main() {
               lastMessageTimestamp: nowUnix - 60,
               lastMessageSenderPubkey: otherPubkey,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           );
@@ -2188,6 +2354,7 @@ void main() {
               lastMessageTimestamp: nowUnix - 60,
               lastMessageSenderPubkey: otherPubkey,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: true,
             ),
           );
@@ -2211,6 +2378,7 @@ void main() {
               lastMessageTimestamp: null,
               lastMessageSenderPubkey: null,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           );

@@ -38,7 +38,7 @@ class SocialSignInScope extends ConsumerWidget {
     final authService = ref.watch(authServiceProvider);
     final analyticsTracker = ref.watch(authAnalyticsTrackerProvider);
     return BlocProvider(
-      key: ValueKey((repository, authService)),
+      key: ValueKey((repository, authService, analyticsTracker)),
       create: (_) {
         final cubit = SocialSignInCubit(
           repository: repository,

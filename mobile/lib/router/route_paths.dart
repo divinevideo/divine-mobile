@@ -18,6 +18,8 @@ abstract final class RoutePaths {
       '/challenges/${Uri.encodeComponent(naddr)}';
   static const shortLink = '/l/:code';
   static String shortLinkForCode(String code) => '/l/$code';
+  static const profileUsername = '/u/:username';
+  static String profileUsernameFor(String username) => '/u/$username';
   static const accountDeletionRecovery = '/account-deletion-recovery';
   static const announcementDetailBase = '/announcements';
   static const appLanguage = '/app-language';
@@ -39,6 +41,9 @@ abstract final class RoutePaths {
   /// Every series a creator made, behind "See all" on their profile's
   /// series shelf.
   static const creatorSeries = '/series/:pubkey';
+
+  /// Adds the signed-in creator's published videos to one of their series.
+  static const seriesAddEpisodes = '/series/:pubkey/:listId/add-episodes';
   static const crosspostingSettings = '/crossposting-settings';
   static const curatedListFeedBase = '/list';
   static const developerOptions = '/developer-options';
@@ -142,6 +147,7 @@ abstract final class RoutePaths {
   static const videoRecorder = '/video-recorder';
   static const videoRepliesBase = '/video-replies';
   static const videoReplies = '$videoRepliesBase/:videoId';
+  static const wallet = '/wallet';
   static const welcome = '/welcome';
   static const welcomeLoginOptions = '/welcome/login-options';
   static const welcomeResetPassword = '$welcomeLoginOptions/reset-password';
@@ -162,6 +168,9 @@ abstract final class RoutePaths {
   static String groupMembersForId(String id) =>
       '${conversationForId(id)}/members';
 
+  /// The screen that renames the group conversation [id].
+  static String renameGroupForId(String id) => '${conversationForId(id)}/name';
+
   /// A curated list at the web's address, `/list/{pubkey}/{listId}`. With
   /// [play], the list opens playing the video at that position in the list.
   static String curatedListByAuthorFor({
@@ -178,6 +187,15 @@ abstract final class RoutePaths {
   /// Every series by the creator with [pubkey], `/series/{pubkey}`.
   static String creatorSeriesFor(String pubkey) =>
       '/series/${Uri.encodeComponent(pubkey)}';
+
+  /// The picker that adds published videos to the series [listId] of the
+  /// signed-in creator [pubkey].
+  static String seriesAddEpisodesFor({
+    required String pubkey,
+    required String listId,
+  }) =>
+      '${creatorSeriesFor(pubkey)}/${Uri.encodeComponent(listId)}'
+      '/add-episodes';
 
   /// A people list at the web's address, `/people-lists/{pubkey}/{listId}`,
   /// beside [curatedListByAuthorFor]: the shape `divine.video` routes and the

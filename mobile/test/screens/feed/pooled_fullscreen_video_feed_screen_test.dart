@@ -10,6 +10,8 @@ import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController;
@@ -1266,6 +1268,80 @@ void main() {
       );
     }
 
+    group('a video the viewer chose to see past a filter', () {
+      final opened = createTestVideoEvent(
+        id: 'd' * 64,
+        pubkey: testPubkeyFromSeed(21),
+        videoUrl: 'https://videos.example.com/opened.mp4',
+      );
+      final recommended = createTestVideoEvent(
+        id: 'c' * 64,
+        pubkey: testPubkeyFromSeed(22),
+        videoUrl: 'https://videos.example.com/recommended.mp4',
+      );
+
+      // The viewer's source choices hide both videos, as the shared feed
+      // policy reports while the choice is on.
+      Future<List<VideoEvent>> playable(
+        WidgetTester tester, {
+        required bool chosen,
+        bool blocked = false,
+      }) async {
+        final videoService = createMockVideoEventService();
+        when(() => videoService.shouldHideVideo(any())).thenReturn(true);
+        final blocklist = _MockOverrideBlocklist();
+        when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(blocked);
+        when(
+          () => blocklist.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              additionalOverrides: [
+                pendingActionServiceProvider.overrideWithValue(null),
+                contentBlocklistRepositoryProvider.overrideWithValue(
+                  blocklist,
+                ),
+                videoEventServiceProvider.overrideWithValue(videoService),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: SingleVideoViewSource(opened),
+                feedRepository: StreamFeedRepository(
+                  videos: Stream.value([opened, recommended]),
+                ),
+                initialIndex: 0,
+                filterOverriddenVideoId: chosen ? opened.id : null,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final videos = tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state
+            .videos;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        return videos;
+      }
+
+      testWidgets('plays, while other hidden videos stay out', (tester) async {
+        expect(await playable(tester, chosen: true), [opened]);
+      });
+
+      testWidgets('stays out without that choice', (tester) async {
+        expect(await playable(tester, chosen: false), isEmpty);
+      });
+
+      testWidgets('stays out when its author is blocked', (tester) async {
+        expect(await playable(tester, chosen: true, blocked: true), isEmpty);
+      });
+    });
+
     group('ranked playback gates', () {
       final sources = <ViewSource>[
         const CategoryViewSource('animals'),
@@ -2002,6 +2078,9 @@ void main() {
         ).thenAnswer((_) => page.future);
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -2069,6 +2148,9 @@ void main() {
         ).thenAnswer((_) => page.future);
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -2130,6 +2212,9 @@ void main() {
         });
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -4905,3 +4990,6 @@ class _SessionedConsumptionAnalytics extends RecordingConsumptionAnalytics {
   @override
   String get productAnalyticsSessionId => sessionId;
 }
+
+class _MockOverrideBlocklist extends Mock
+    implements ContentBlocklistRepository {}

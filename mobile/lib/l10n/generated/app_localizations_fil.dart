@@ -294,7 +294,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Piliin kung anong usage data ang ibinabahagi mo';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALYTICS';
+  String get privacySettingsAnalyticsSection => 'Analytics';
 
   @override
   String get privacySettingsShareUsage => 'I-share ang usage data';
@@ -322,16 +322,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi namin ito na-save. Mananatili ang typing indicators sa dati.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'MGA INTEGRATION';
+  String get generalSettingsSectionIntegrations => 'Mga integration';
 
   @override
-  String get generalSettingsSectionViewing => 'PANONOOD';
+  String get generalSettingsSectionViewing => 'Panonood';
 
   @override
-  String get generalSettingsSectionCreating => 'PAGLIKHA';
+  String get generalSettingsSectionCreating => 'Paglikha';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'Hitsura';
@@ -483,20 +483,16 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'NILALAMAN PARA SA MATATANDA';
+  String get contentFiltersAdultContent => 'Nilalaman para sa matatanda';
 
   @override
   String get contentFiltersViolenceGore => 'KARAHASAN AT GORE';
 
   @override
-  String get contentFiltersSubstances => 'MGA SUBSTANSIYA';
+  String get contentFiltersSubstances => 'Mga substansiya';
 
   @override
-  String get contentFiltersOther => 'IBA PA';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'I-verify ang edad mo sa Safety & Privacy settings para i-unlock ang mga adult content filter';
+  String get contentFiltersOther => 'Iba pa';
 
   @override
   String get contentFiltersShow => 'Ipakita';
@@ -506,6 +502,28 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'I-filter Out';
+
+  @override
+  String get contentFiltersShowDescription => 'Nagpe-play gaya ng dati';
+
+  @override
+  String get contentFiltersWarnDescription => 'Magtatanong muna sa iyo';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Hindi kailanman lalabas';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Kumpirmahing 18 taong gulang ka na o mas matanda';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ia-unlock nito ang mga filter na may lock.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Buksan ang $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -2309,6 +2327,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesSheetPlaying => 'Nagpe-play';
 
   @override
+  String get seriesSheetNew => 'Bago';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Ipakita ang lahat ng episode';
 
   @override
@@ -2339,6 +2360,39 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get seriesShelfEmpty => 'Wala pang series';
+
+  @override
+  String get exploreTabSeries => 'Mga series';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Wala pang series';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Kapag nagsimulang mag-post ng episodes ang mga creator, lalabas dito ang series nila.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Hindi ma-load ang mga series';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'I-check ang connection mo at subukan ulit.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Subukan ulit';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Naglo-load ng mga series';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episode $episode, susunod';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
 
   @override
   String get videoSeriesNotCreated =>
@@ -2391,6 +2445,67 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoSeriesPickerNoSeries => 'Walang series';
+
+  @override
+  String get seriesAddEpisodesAction => 'Magdagdag ng episode';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'I-tap ang mga video ayon sa pagkakasunod na gusto mong i-play.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Magdagdag ng $count na episode',
+      one: 'Magdagdag ng $count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nadagdag ang $count na episode',
+      one: 'Nadagdag ang $count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hindi naidagdag ang $count na video. Subukan ulit.',
+      one: 'Hindi naidagdag ang $count video. Subukan ulit.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Wala nang ibang video na maidadagdag';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Ilipat sa series na ito?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Episode ng ibang series ang $count na video. Maaalis ang mga ito doon.',
+      one: 'Episode ng ibang series ang $count video. Maaalis ito doon.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Ilipat';
 
   @override
   String get videoSeriesNewSeries => 'Bagong series';
@@ -3335,6 +3450,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'I-reset sa default';
 
   @override
+  String get notificationSettingsDelivery => 'Paghahatid';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Agad';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Bawat notification, sa mismong sandaling mangyari';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Buod';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mas kaunting ping: pinagsasama namin ang mga like at repost at tahimik kami sa gabi';
+
+  @override
   String get notificationSettingsTypes => 'Mga Uri ng Notification';
 
   @override
@@ -3424,13 +3556,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itago ang mga video na galing sa ibang media host';
 
   @override
-  String get safetySettingsModeration => 'MODERASYON';
+  String get safetySettingsModeration => 'Moderasyon';
 
   @override
-  String get safetySettingsBlockedUsers => 'MGA NA-BLOCK NA USER';
+  String get safetySettingsBlockedUsers => 'Mga na-block na user';
 
   @override
-  String get safetySettingsAgeVerification => 'BERIPIKASYON NG EDAD';
+  String get safetySettingsAgeVerification => 'Beripikasyon ng edad';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -3441,7 +3573,25 @@ class AppLocalizationsFil extends AppLocalizations {
       'Kailangan para makita ang adult content';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Ina-unlock ang mga filter para sa alak, tabako, droga, mura, at sugal. Pinamamahalaan ang mga setting ng NSFW content sa divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Naka-lock para sa account mo';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Hindi pa kumpirmado ang account mo, kaya naka-hold muna ang setting na ito.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Subukan ulit';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Sinusuri...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Hindi ma-check ang account mo ngayon. Subukan ulit mamaya.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -4301,9 +4451,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'I-save na may Watermark';
 
   @override
-  String get dmAttachVideo => 'Maglakip ng video';
-
-  @override
   String get dmVideoUnavailable => 'Hindi mabuksan ang video';
 
   @override
@@ -4311,6 +4458,22 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Hindi maipadala ang video';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Naputol ang koneksyon mo habang nagpapadala. Subukan ulit.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Naputol ang koneksyon mo habang ipinapadala ang draft. Subukan ulit.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Nagkaproblema ang server namin. Subukan ulit mamaya.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Nagkaproblema ang server namin sa pagpapadala ng draft. Subukan ulit mamaya.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4322,6 +4485,41 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video mula sa gallery mo';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draft mula sa library mo';
+
+  @override
+  String get dmDraftPickerTitle => 'Magdagdag ng draft';
+
+  @override
+  String get dmComposerShowEmoji => 'Ipakita ang emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Ipakita ang keyboard';
+
+  @override
+  String get dmAttachRecordVideo => 'Mag-record ng video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draft';
+
+  @override
+  String get dmAttachSticker => 'Magdagdag ng sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Puwede nilang gamitin ang ipinadala mo';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4379,8 +4577,19 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Hindi naipadala ang video';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Hindi namin makumpirma na kinunan ang clip na ito gamit ang Divine camera, kaya hindi ito maipapadala bilang clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Hindi namin makumpirma na kinunan ang clip na ito gamit ang Divine camera, kaya hindi nila ito maidadagdag sa clips nila.';
+
+  @override
+  String get dmClipSendAnyway => 'Ipadala pa rin';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Hindi ma-verify ang isang clip. Buksan ang chat para ipadala pa rin ito.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Hindi pa naipapadala ang clip';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4478,6 +4687,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get shareSheetShareVia => 'I-share gamit ang';
+
+  @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
 
   @override
   String get shareSheetEventJson => 'Event JSON';
@@ -4620,6 +4832,12 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Sina-save ang naka-watermark na video sa iyong camera roll...';
+
+  @override
+  String get instagramStoryShareOpening => 'Binubuksan ang Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Hindi na-share sa Instagram';
 
   @override
   String get shareMenuBookmarks => 'Mga Bookmark';
@@ -5253,6 +5471,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Walang bago mula sa mga taong fino-follow mo.\nHumanap ng iba pang creators na gusto mo at i-follow sila.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Updated ka na.\nNapanood mo na ang lahat ng video mula sa mga taong fino-follow mo.';
+
+  @override
+  String get feedFollowingShowSeen => 'Panoorin ulit';
 
   @override
   String get feedLatestEmpty => 'Wala pang bagong video.\nBumalik mamaya.';
@@ -6829,9 +7054,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Walang nagbabasa ng usapang ito. Mag-message na lang sa Divine Moderation.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Hindi na-delete para sa lahat.';
@@ -9843,6 +10065,12 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi available habang may idinagdag na audio';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manual exposure';
 
@@ -10187,6 +10415,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Pixel Sort';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Pixel Stretch';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisheye';
 
   @override
@@ -10230,6 +10464,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'Aurora';
+
+  @override
+  String get videoEditorEffectFirelight => 'Liwanag ng apoy';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Black Light';
 
   @override
   String get videoEditorEffectSnow => 'Niyebe';
@@ -10289,6 +10529,15 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Mga paru-paro';
 
   @override
+  String get videoEditorEffectFlames => 'Liyab';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Mga bulalakaw';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'Mga eroplanong papel';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -10308,6 +10557,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Tibok ng Puso';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'Mabagal na Zoom';
 
   @override
   String get videoEditorEffectPlasma => 'Plasma';
@@ -10331,6 +10586,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Fluted Glass';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Frosted Glass';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunnel';
 
   @override
@@ -10343,6 +10601,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Basag na Salamin';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Maliit na Planeta';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override
@@ -10353,6 +10614,15 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectHandheld => 'Handheld Screen';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'Sunog na Film';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED Wall';
+
+  @override
+  String get videoEditorEffectCctv => 'CCTV Camera';
 
   @override
   String get videoEditorEffectRiso => 'Riso Print';
@@ -10397,6 +10667,15 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectXRay => 'X-Ray';
 
   @override
+  String get videoEditorEffectHologram => 'Hologram';
+
+  @override
+  String get videoEditorEffectEmboss => 'Emboss';
+
+  @override
+  String get videoEditorEffectBlueprint => 'Blueprint';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -10428,6 +10707,15 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Color Splash';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Ikot ng bahaghari';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Retro';
@@ -10522,6 +10810,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Laki ng pixel';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Dami ng blade';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'Dami ng slat';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -10571,6 +10865,18 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelate Out';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Shutter Open';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Shutter Close';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Blinds Open';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Blinds Close';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -10825,6 +11131,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Balangkas';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Lalim';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Antas';
 
   @override
@@ -10906,6 +11215,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectSettingFlicker => 'Kurap';
 
   @override
+  String get videoEditorEffectSettingGlow => 'Glow';
+
+  @override
   String get videoEditorEffectSettingVignette => 'Vignette';
 
   @override
@@ -10925,6 +11237,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Oras';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Mapusyaw na kulay';
@@ -11536,6 +11851,30 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Kulay ng anino';
 
   @override
+  String get videoEditorTextLook => 'Effect';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kinang';
+
+  @override
+  String get videoEditorTextLookHollow => 'Hungkag';
+
+  @override
+  String get videoEditorTextLookChrome => 'Chrome';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Hinga';
+
+  @override
+  String get videoEditorTextLookStrength => 'Tindi ng effect';
+
+  @override
+  String get videoEditorTextLookColor => 'Kulay ng effect';
+
+  @override
   String get videoEditorTextLineHeight => 'Taas ng linya';
 
   @override
@@ -11558,6 +11897,18 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Kurba';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Kapal';
+
+  @override
+  String get videoEditorTextStrength => 'Tindi';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Ginagamit';
 
   @override
   String get videoEditorTextFillSolid => 'Solid';
@@ -15961,7 +16312,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Maging supporter';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16033,6 +16384,17 @@ class AppLocalizationsFil extends AppLocalizations {
       'Sa bersyong ito ng Divine, dumadaan sa Google Play o App Store ang mga membership. Parating na ang iba pang paraan para suportahan ang Divine.';
 
   @override
+  String get supporterPricePerMonth => 'kada buwan';
+
+  @override
+  String get supporterPricePerYear => 'kada taon';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Makatipid ng $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'I-restore ang mga purchase';
 
   @override
@@ -16056,6 +16418,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Hindi natapos ang purchase. Hindi ka siningil.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Nagbago ang presyo o offer bago ka nagbayad. Hindi ka siningil. Tingnan ang mga plan at subukan ulit.';
 
   @override
   String get supporterErrorPurchasePending =>
@@ -17096,7 +17462,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'May bagong update. Tingnan ito →';
+  String get updateGentleTitle => 'Bagong update';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Narito na ang $version';
+  }
 
   @override
   String get updateModerateTitle => 'May update mula noong huli mong tingnan';
@@ -17321,9 +17692,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Bagong listahan ng video';
 
   @override
   String get peopleListsPublicNotice =>
@@ -17795,6 +18163,34 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Mga miyembro ng group';
+
+  @override
+  String get inboxRenameGroup => 'Palitan ang pangalan ng group';
+
+  @override
+  String get inboxGroupNameLabel => 'Pangalan ng group';
+
+  @override
+  String get inboxRenameGroupSave => 'I-save';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Hindi napalitan ang pangalan ng group. Subukan ulit.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Pinalitan mo ang pangalan ng group ng “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return 'Pinalitan ni $sender ang pangalan ng group ng “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Pinalitan ang pangalan ng group ng “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Umalis sa group?';
@@ -18895,4 +19291,498 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Walang toleransiya ang Divine sa hindi katanggap-tanggap na content o mapang-abusong user.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Mga tip na 6 segundo';
+
+  @override
+  String get cameraTipsSheetTitle => 'Mga Tip na 6 Segundo';
+
+  @override
+  String get cameraTipsAttribution => 'Mga tutorial mula kay @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Para sa tool na ito';
+
+  @override
+  String get cameraTipsMoreSection => 'Higit pang 6-segundong tip';
+
+  @override
+  String get cameraTipsAllSection => 'Manood ng 6-segundong tutorial';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Hindi ma-load ang mga video tutorial';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Subukan ulit';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Bumalik muli para sa mga bagong 6-segundong tutorial mula kay @howtodivine.';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'I-play ang tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'I-pause ang tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Isara ang tutorial player';
+
+  @override
+  String get cameraTipsFullscreenLabel =>
+      'Panoorin ang tutorial nang full screen';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Lumabas sa full screen';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Nilo-load ang mga tutorial';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musika: $work ni $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Gumawa';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author sa $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Lisensya';
+
+  @override
+  String get cameraTipsCreditEdited => 'Inedit para sa tutorial na ito';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Hindi available ang preview ngayon';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'I-tap o pindutin nang matagal ang shutter para mag-shoot ng clip hanggang 6 segundo, saka ayusin sa editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'I-tap ang shutter para kumuha ng isang frame bawat pindot at gumawa ng umiikot na animation.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Mag-imbita ng mga kaibigan para mag-film ng split-screen na 6-segundong loop nang sabay.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'I-tap at hawakan kahit saan sa parisukat na preview para sa mabilisang 6-segundong loop.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Kinukunan sa loob ng app ang bawat Divine video para manatiling gawa ng tao ang feed.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Mag-trim ng clip, magdagdag ng tunog, gumuhit, o maglagay ng sticker — ligtas ang draft mo habang nag-e-explore.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'I-style ang mga text overlay at i-drag ang mga ito kahit saan sa frame mo.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Gumuhit direkta sa video mo, mag-highlight ng eksena, o takpan ang mga bahaging gusto mong itago.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Magdagdag ng mention, prompt, o reply sticker para makisali ang iba sa loop mo.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Magpatong ng musika, sariling tunog, o voice-over at itugma ang tiyempo sa mga clip mo.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Ayusin ang mga clip sa split-screen layout o ihiwalay ang mga clip bilang lumulutang na overlay.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Pagsamahin ang mga visual effect, filter, o kulay para bigyan ng sariling istilo ang loop mo.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Multi-clip na pag-film na may tunog at effect';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Kumuha ng frame-by-frame na animation';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Mag-film ng split-screen loop kasama ang kaibigan';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Pindutin kahit saan para sa parisukat na 6s loop';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Bakit kinukunan sa app ang mga Divine video';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'I-tap o hawakan para mag-film';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'I-tap para kumuha ng frame';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'I-tap at hawakan kahit saan para mag-film';
+
+  @override
+  String get walletTitle => 'Wallet';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash at mga Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Hindi available ang wallet para sa account na ito.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Aprubahan ang setup ng wallet';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Kailangan ng pahintulot ng iyong signer para i-setup ang iyong Cashu wallet.';
+
+  @override
+  String get walletApprovalNeededAction => 'Subukan muli';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Sinusuri ang nakaraang bayad sa background. I-refresh kung mukhang kulang ang balanse mo.';
+
+  @override
+  String get walletRefreshTooltip => 'I-refresh ang wallet';
+
+  @override
+  String get walletDepositAction => 'Magdeposito';
+
+  @override
+  String get walletWithdrawAction => 'Mag-withdraw';
+
+  @override
+  String get walletReceiveTokenAction => 'Tumanggap ng token';
+
+  @override
+  String get walletSendTokenAction => 'Magpadala ng token';
+
+  @override
+  String get walletDepositTitle => 'Magdeposito sa Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Halaga (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Gumawa ng invoice';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning invoice';
+
+  @override
+  String get walletCopyInvoiceAction => 'Kopyahin ang invoice';
+
+  @override
+  String get walletInvoiceCopied => 'Nakopya ang invoice sa clipboard';
+
+  @override
+  String get walletCheckPaymentAction => 'Suriin ang bayad';
+
+  @override
+  String get walletDismissAction => 'Isara';
+
+  @override
+  String get walletWithdrawTitle => 'Magbayad ng Lightning invoice';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 invoice';
+
+  @override
+  String get walletPayInvoiceAction => 'Bayaran ang invoice';
+
+  @override
+  String get walletReceiveTokenTitle => 'I-redeem ang Cashu token';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'I-redeem';
+
+  @override
+  String get walletSendTokenTitle => 'Gumawa ng Cashu token';
+
+  @override
+  String get walletExportTokenAction => 'Gumawa ng token';
+
+  @override
+  String get walletExportedTokenTitle => 'Handa na ang Cashu token';
+
+  @override
+  String get walletCopyTokenAction => 'Kopyahin ang token';
+
+  @override
+  String get walletTokenCopied => 'Nakopya ang token sa clipboard';
+
+  @override
+  String get walletLightningAddressCopied => 'Nakopya ang Lightning address';
+
+  @override
+  String get walletMintsSectionTitle => 'Mga Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Wala pang naka-configure na mint.';
+
+  @override
+  String get walletAddMintAction => 'Magdagdag ng mint';
+
+  @override
+  String get walletAddMintTitle => 'Magdagdag ng Cashu mint';
+
+  @override
+  String get walletMintUrlLabel => 'URL ng mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Kamakailang aktibidad';
+
+  @override
+  String get walletHistoryEmpty => 'Wala pang aktibidad sa wallet.';
+
+  @override
+  String get walletHistoryReceived => 'Natanggap';
+
+  @override
+  String get walletHistorySent => 'Ipinadala';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nagdagdag ng $count sats sa iyong wallet',
+      one: 'Nagdagdag ng $count sat sa iyong wallet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Hindi pa nababayaran ang invoice. Bayaran ito at suriin muli.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Na-redeem ang $count sats',
+      one: 'Na-redeem ang $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nakagawa ng $count sats na token',
+      one: 'Nakagawa ng $count sat na token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nabayaran ang $count sats',
+      one: 'Nabayaran ang $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Naghihintay ng kumpirmasyon ang bayad.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Hindi tiyak ang status ng bayad — maaaring nasa proseso pa ang pondo. I-refresh muna ang wallet bago subukan muli.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Naidagdag ang mint';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Kulang ang sats para sa halaga at mga bayarin.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Hindi makakatanggap ng Zaps ang taong ito.';
+
+  @override
+  String get walletGenericError => 'Nabigo ang operasyon sa wallet';
+
+  @override
+  String get walletNotReadyError =>
+      'Hindi pa handa ang wallet. Buksan ang Wallet sa Mga Setting para tapusin ang setup.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Mag-Zap kay $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Magpadala ng Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Custom na halaga (sats)';
+
+  @override
+  String get zapCommentLabel => 'Tala (maaaring makita ng publiko)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mag-Zap ng $count sats',
+      one: 'Mag-Zap ng $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Kulang ang balanse. Magdeposito ng sats sa Lightning para magpatuloy.';
+
+  @override
+  String get zapAddSatsAction => 'Magdagdag ng sats sa Lightning';
+
+  @override
+  String get zapSendingLabel => 'Nagpapadala ng Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nag-Zap ng $count sats',
+      one: 'Nag-Zap ng $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Naghihintay ng kumpirmasyon ang Zap';
+
+  @override
+  String get zapUncertainTitle => 'Hindi tiyak ang status ng Zap';
+
+  @override
+  String get zapUncertainBody =>
+      'Maaaring nasa proseso pa ang bayad na ito. Huwag basta subukan muli — i-refresh muna ang iyong wallet.';
+
+  @override
+  String get zapFailedTitle => 'Nabigo ang Zap';
+
+  @override
+  String get zapDoneAction => 'Tapos na';
+
+  @override
+  String get zapRetryAction => 'Subukan muli';
+
+  @override
+  String get zapCancelAction => 'Kanselahin';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Naka-disable ang pagpapadala ng Zaps para sa account na ito.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Pakitingnan ang invoice o token at subukang muli.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Ilipat muna ang pondo ng iyong wallet';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'May natitira pang ecash sats sa iyong wallet. I-withdraw o i-export muna ang iyong balanse bago burahin ang account na ito — hindi na maibabalik ang naburang signing keys.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'May bayad sa wallet na tinatapos pa sa background. Buksan ang iyong wallet at i-refresh hanggang matapos bago burahin ang account na ito.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'May na-export kang Cashu token na hindi pa nakukuha. Tingnan ang status nito o bawiin muna bago burahin ang account na ito.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'May lokal na wallet file sa device na ito, ngunit hindi mabasa ang encryption key nito. Suriin muna ang iyong wallet bago burahin ang account na ito.';
+
+  @override
+  String get walletOpenWalletAction => 'Buksan ang Wallet';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ang mga balanse ng ecash ay hawak ng iyong Cashu mint, hindi ng Divine. Hindi maibabalik ng Divine ang pondo kung magsara o huminto ang isang mint sa pagtanggap ng mga token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Naka-disable ang pagpapadala ng Zaps at bagong deposito para sa account na ito. Maaari mo pa ring i-withdraw o i-export ang natitira mong balanse.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Bawiin';
+
+  @override
+  String get walletReviewPaymentAction => 'Suriin ang bayad';
+
+  @override
+  String get walletReviewTokenAction => 'Suriin ang token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Halaga';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max na reserbang bayarin';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'I-edit';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Ang token na ito ay mula sa hindi pamilyar na mint ($mintHost). Mag-redeem lamang ng mga token mula sa mga mint na pinagkakatiwalaan mo.';
+  }
 }

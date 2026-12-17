@@ -18,6 +18,7 @@ typedef SupporterAnalyticsSink = FutureOr<void> Function(String event);
 enum _SupporterPurchaseOutcome {
   succeeded('supporter_subscribe_succeeded'),
   cancelled('supporter_subscribe_cancelled'),
+  offerChanged('supporter_subscribe_offer_changed'),
   failed('supporter_subscribe_failed');
 
   const _SupporterPurchaseOutcome(this.eventName);
@@ -138,14 +139,31 @@ class SupporterCubit extends Cubit<SupporterState> {
   }
 
   /// Fetch the available supporter tiers from the store.
-  Future<void> loadTiers() async {
-    _emit(state.copyWith(status: SupporterStatus.loading, clearFailure: true));
+  Future<void> loadTiers() => _loadTiers();
+
+  /// Fetches the plans. After a checkout the store did not start, pass its
+  /// [checkoutFailure]: the stale plans are dropped first, and the failure is
+  /// reported once fresh ones arrive. With no plans to show, it only reports
+  /// that the purchase did not happen.
+  Future<void> _loadTiers({SupporterFailure? checkoutFailure}) async {
+    final afterCheckout = checkoutFailure != null;
+    _emit(
+      state.copyWith(
+        status: SupporterStatus.loading,
+        tiers: afterCheckout ? const [] : null,
+        awaitingPurchaseConfirmation: afterCheckout ? false : null,
+        clearFailure: true,
+      ),
+    );
     try {
       final tiers = await _repository.validator.fetchProducts();
       if (isClosed) return;
       _emit(
         state.copyWith(
           tiers: tiers,
+          failure: afterCheckout && tiers.isEmpty
+              ? SupporterFailure.purchaseFailed
+              : checkoutFailure,
           status: state.status == SupporterStatus.loading
               ? SupporterStatus.idle
               : state.status,
@@ -155,7 +173,9 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           status: SupporterStatus.error,
-          failure: SupporterFailure.fromMessage(e.message),
+          failure: afterCheckout
+              ? SupporterFailure.purchaseFailed
+              : SupporterFailure.fromMessage(e.message),
         ),
       );
     } on Object catch (error, stackTrace) {
@@ -166,14 +186,24 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           status: SupporterStatus.error,
-          failure: SupporterFailure.unknown,
+          failure: afterCheckout
+              ? SupporterFailure.purchaseFailed
+              : SupporterFailure.unknown,
         ),
       );
     }
   }
 
+  /// Picks the plan the purchase button buys.
+  void selectTier(String productId) =>
+      _emit(state.copyWith(selectedProductId: productId));
+
   /// Begin a purchase for [productId].
-  Future<void> subscribe(String productId) async {
+  ///
+  /// Pass [quotedTier], the plan on screen, so checkout buys it at that price
+  /// and offer. If either changed in the store since it was shown, or the
+  /// store does not return the plan, the plans reload and no purchase starts.
+  Future<void> subscribe(String productId, {SupporterTier? quotedTier}) async {
     if (state.isBusy) return;
     _foregroundOperationRevision++;
     _emit(
@@ -185,7 +215,10 @@ class SupporterCubit extends Cubit<SupporterState> {
     );
     _recordEvent('supporter_subscribe_tapped');
     try {
-      final entitlement = await _repository.purchase(productId);
+      final entitlement = await _repository.purchase(
+        productId,
+        quotedTier: quotedTier,
+      );
       if (isClosed) return;
       if (entitlement.isSupporter) {
         _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
@@ -204,6 +237,16 @@ class SupporterCubit extends Cubit<SupporterState> {
           clearFailure: true,
         ),
       );
+    } on StoreOfferChangedException {
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.offerChanged);
+      if (!isClosed) {
+        await _loadTiers(checkoutFailure: SupporterFailure.offerChanged);
+      }
+    } on StoreProductNotFoundException {
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
+      if (!isClosed) {
+        await _loadTiers(checkoutFailure: SupporterFailure.purchaseFailed);
+      }
     } on EntitlementException catch (e) {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(

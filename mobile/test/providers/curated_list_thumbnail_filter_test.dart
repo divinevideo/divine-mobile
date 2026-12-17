@@ -85,6 +85,7 @@ class _Fixture {
     });
     final prefs = await SharedPreferences.getInstance();
     final age = AgeVerificationService(
+      hasProtectedMinorClearance: () => true,
       preferences: prefs,
       currentPubkeyHex: () => _viewer,
       onAdultContentVerificationChanged: () {

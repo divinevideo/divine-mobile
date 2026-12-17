@@ -234,6 +234,34 @@ VideoEvent _makeVideo(String id, {String? videoUrl}) => VideoEvent(
   videoUrl: videoUrl ?? 'https://example.com/$id.m3u8',
 );
 
+VideoEvent _makeSizedVideo(
+  String id, {
+  required String dimensions,
+  bool isClassic = false,
+}) => VideoEvent(
+  id: id,
+  pubkey: 'pk',
+  createdAt: 0,
+  content: '',
+  timestamp: DateTime(2024),
+  videoUrl: 'https://example.com/$id.m3u8',
+  dimensions: dimensions,
+  rawTags: isClassic ? const {'platform': 'vine'} : const {},
+);
+
+/// Width / height of the box [VideoItemWidget] lays its player out in.
+double _laidOutAspectRatio(WidgetTester tester) {
+  final box = tester.widget<SizedBox>(
+    find
+        .descendant(
+          of: find.byType(FittedBox),
+          matching: find.byType(SizedBox),
+        )
+        .first,
+  );
+  return box.width! / box.height!;
+}
+
 Widget _wrapFeed(
   InfiniteVideoFeed feed, {
   TextDirection textDirection = TextDirection.ltr,
@@ -763,7 +791,10 @@ void main() {
         when(
           () => cache.getCachedFileSync('current'),
         ).thenReturn(File('/cache/canonical.mp4'));
-        Future<Set<String>> select(VideoEvent _) async => {hlsPath};
+        Future<Set<String>> select(
+          VideoEvent _, {
+          bool opensCachedBytes = false,
+        }) async => {hlsPath};
         Future<void> mount({required bool enabled}) async {
           await tester.pumpWidget(
             _wrapFeed(
@@ -807,7 +838,10 @@ void main() {
       await harness.install();
       final videos = [_makeVideo('current', videoUrl: raw)];
       final response = Completer<Set<String>>();
-      Future<Set<String>> select(VideoEvent _) => response.future;
+      Future<Set<String>> select(
+        VideoEvent _, {
+        bool opensCachedBytes = false,
+      }) => response.future;
       Future<void> mount({required bool enabled}) async {
         await tester.pumpWidget(
           _wrapFeed(
@@ -850,7 +884,10 @@ void main() {
         final key = GlobalKey<InfiniteVideoFeedState>();
         final videos = [_makeVideo('current', videoUrl: raw)];
         final response = Completer<Set<String>>();
-        Future<Set<String>> select(VideoEvent _) => response.future;
+        Future<Set<String>> select(
+          VideoEvent _, {
+          bool opensCachedBytes = false,
+        }) => response.future;
         Future<void> mount({required bool enabled}) async {
           await tester.pumpWidget(
             _wrapFeed(
@@ -891,14 +928,18 @@ void main() {
       },
     );
 
-    testWidgets('server selection suspends disk prefetch', (tester) async {
+    testWidgets('server selection suspends disk prefetch only for candidates', (
+      tester,
+    ) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
       final harness = _NativePlayerHarness(tester);
-      await harness.install();
-      final videos = List.generate(
-        4,
-        (i) => _makeVideo('v$i', videoUrl: 'https://example.com/v$i.mp4'),
-      );
+      await harness.install(playerIds: const [0]);
+      const externalUrl = 'https://example.com/external.mp4';
+      final videos = [
+        _makeVideo('current', videoUrl: raw),
+        _makeVideo('eligible', videoUrl: raw),
+        _makeVideo('external', videoUrl: externalUrl),
+      ];
 
       try {
         await tester.pumpWidget(
@@ -906,22 +947,112 @@ void main() {
             InfiniteVideoFeed(
               videos: videos,
               cache: cache,
-              bunnyPlaybackSelector: (_) async => const {},
+              bunnyPlaybackSelector: (_, {opensCachedBytes = false}) async =>
+                  const {},
+              keepNextAlive: false,
               preloadGracePeriod: Duration.zero,
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        verifyNever(
-          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
-        );
+        verifyNever(() => cache.cacheFileCancellable(any(), key: 'eligible'));
+        verify(
+          () => cache.cacheFileCancellable(externalUrl, key: 'external'),
+        ).called(1);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
         await harness.dispose();
       }
     });
+
+    testWidgets('a cached slot asks the selector not to skip its lookup', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      when(
+        () => cache.getCachedFileSync('cached'),
+      ).thenReturn(File('/cache/canonical.mp4'));
+      final opened = <String, bool>{};
+      try {
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              videos: [
+                _makeVideo('cached', videoUrl: raw),
+                _makeVideo(
+                  'uncached',
+                  videoUrl: 'https://media.divine.video/${'b' * 64}',
+                ),
+              ],
+              cache: cache,
+              bunnyPlaybackSelector: (video, {opensCachedBytes = false}) async {
+                opened[video.id] = opensCachedBytes;
+                return const {};
+              },
+              prefetchCount: 0,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(opened, {'cached': true, 'uncached': false});
+        verify(() => cache.getCachedFileSync('cached')).called(1);
+        verify(() => cache.getCachedFileSync('uncached')).called(1);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await harness.dispose();
+      }
+    });
+
+    testWidgets(
+      'a file cached while selection is in flight is not opened when '
+      'opensCachedBytes was false',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install();
+        final selection = Completer<Set<String>>();
+        bool? seenOpensCachedBytes;
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('late-cache', videoUrl: raw)],
+                cache: cache,
+                bunnyPlaybackSelector: (_, {opensCachedBytes = false}) {
+                  seenOpensCachedBytes = opensCachedBytes;
+                  return selection.future;
+                },
+                keepNextAlive: false,
+                prefetchCount: 0,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(seenOpensCachedBytes, isFalse);
+
+          // Disk cache becomes populated before selection resolves.
+          when(
+            () => cache.getCachedFileSync('late-cache'),
+          ).thenReturn(File('/cache/late.mp4'));
+          selection.complete(const {});
+          await tester.pump();
+          await tester.pump();
+
+          expect(harness.clipsHandedToPlayer.map((clip) => clip['uri']), [raw]);
+          verify(() => cache.getCachedFileSync('late-cache')).called(1);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      },
+    );
 
     testWidgets('server policy denial blocks cached playback', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
@@ -936,7 +1067,7 @@ void main() {
             InfiniteVideoFeed(
               videos: [_makeVideo('current', videoUrl: raw)],
               cache: cache,
-              bunnyPlaybackSelector: (_) async =>
+              bunnyPlaybackSelector: (_, {opensCachedBytes = false}) async =>
                   throw const BunnyPlaybackDenied(),
               errorBuilder: (_, _, _, _) => const Text('PLAYBACK_DENIED'),
               keepNextAlive: false,
@@ -1290,7 +1421,10 @@ void main() {
         _makeVideo('second', videoUrl: raw),
       ];
       var selectionCalls = 0;
-      Future<Set<String>> select(VideoEvent _) async {
+      Future<Set<String>> select(
+        VideoEvent _, {
+        bool opensCachedBytes = false,
+      }) async {
         selectionCalls++;
         return {path};
       }
@@ -1619,6 +1753,47 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'runtime canonical rendition HTTP 416 fails over to HLS on B2 ladder',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install(playerIds: const [0]);
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('range416', videoUrl: raw)],
+                cache: cache,
+                preferB2Original: true,
+                urlResolver: (_) => '$raw/720p.mp4',
+                prefetchCount: 0,
+                autoRetryMaxAttempts: 0,
+                preloadGracePeriod: Duration.zero,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await harness.sendEvent(0, {
+            'status': 'error',
+            'errorCode': 'http_client_error',
+            'errorMessage': 'HTTP 416',
+          });
+          await tester.pump();
+          await tester.pump();
+          expect(harness.clipsHandedToPlayer.map((clip) => clip['uri']), [
+            '$raw/720p.mp4',
+            '$raw/hls/master.m3u8',
+          ]);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      },
+    );
 
     for (final (code, fallsBack) in [
       ('not_found', false),
@@ -2345,6 +2520,163 @@ void main() {
           },
         );
       }
+
+      group('legacy stretched renditions', () {
+        late _NativePlayerHarness harness;
+
+        setUp(DivineVideoPlayerController.resetIdCounterForTesting);
+
+        Future<void> pumpFeed(WidgetTester tester, VideoEvent video) async {
+          harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const <int>[0]);
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [video],
+                cache: cache,
+                prefetchCount: 0,
+                preloadGracePeriod: Duration.zero,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+        }
+
+        Future<void> tearDownFeed(WidgetTester tester) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+          await harness.dispose();
+        }
+
+        testWidgets(
+          "lays a square classic's 1280x720 rendition out square",
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo(
+                'legacy_classic',
+                dimensions: '480x480',
+                isClassic: true,
+              ),
+            );
+
+            expect(_laidOutAspectRatio(tester), equals(1.0));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          "keeps a square classic's loading layer square from before the "
+          'decoder reports a size',
+          (tester) async {
+            harness = _NativePlayerHarness(tester)
+              ..createDelay = Completer<void>();
+            await harness.install(
+              playerIds: const <int>[0],
+              firstFrameRenderedOnListen: false,
+            );
+            final isSquareByBuild = <bool>[];
+
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [
+                    _makeSizedVideo(
+                      'legacy_classic_loading',
+                      dimensions: '480x480',
+                      isClassic: true,
+                    ),
+                  ],
+                  cache: cache,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  loadingBuilder:
+                      (_, _, {required isSquare, required hasSourceFailure}) {
+                        isSquareByBuild.add(isSquare);
+                        return const SizedBox.shrink();
+                      },
+                ),
+              ),
+            );
+            await tester.pump();
+
+            expect(isSquareByBuild, isNotEmpty);
+            // The video layer only mounts once the decoder reports a size.
+            expect(find.byType(VideoItemWidget), findsNothing);
+            final buildsBeforeDecode = isSquareByBuild.length;
+
+            harness.createDelay!.complete();
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(VideoItemWidget), findsOneWidget);
+            expect(isSquareByBuild.length, greaterThan(buildsBeforeDecode));
+            expect(isSquareByBuild, everyElement(isTrue));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'keeps a 1280x720 file at 16:9 when its dim is a stale portrait '
+          'size',
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo('stale_portrait_dim', dimensions: '1080x1920'),
+            );
+
+            expect(_laidOutAspectRatio(tester), closeTo(16 / 9, 1e-9));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'keeps a 1280x720 file at 16:9 when a non-classic declares a '
+          'square dim',
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo('square_dim_upload', dimensions: '480x480'),
+            );
+
+            expect(_laidOutAspectRatio(tester), closeTo(16 / 9, 1e-9));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'keeps a square classic at 16:9 when it decodes at a size the old '
+          'transcoder never wrote',
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo(
+                'classic_1080p',
+                dimensions: '480x480',
+                isClassic: true,
+              ),
+            );
+            await harness.sendEvent(0, <Object?, Object?>{
+              'status': 'ready',
+              'videoWidth': 1920,
+              'videoHeight': 1080,
+              'isFirstFrameRendered': true,
+            });
+            await tester.pump();
+            await tester.pump();
+
+            expect(_laidOutAspectRatio(tester), closeTo(16 / 9, 1e-9));
+
+            await tearDownFeed(tester);
+          },
+        );
+      });
 
       testWidgets(
         'hides loading when first frame becomes rendered after init',
@@ -8294,7 +8626,7 @@ class _DesktopReadinessBackend extends Fake
   Future<void> pause() async {}
 
   @override
-  Widget buildView() => const SizedBox.shrink();
+  Widget buildView({bool stretchToBox = false}) => const SizedBox.shrink();
 
   @override
   Future<void> dispose() async {}

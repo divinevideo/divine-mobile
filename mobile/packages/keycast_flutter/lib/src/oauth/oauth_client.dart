@@ -90,20 +90,22 @@ class KeycastOAuth {
   // Invalidates in-flight refresh saves after logout clears credential storage.
   int _storageEpoch = 0;
 
-  /// Get stored session from storage
-  /// Returns null if no session or session is expired
-  Future<KeycastSession?> getSession() =>
+  /// Get the stored session if it has not expired.
+  Future<KeycastSession?> getSession() async {
+    final session = await getStoredSession();
+    return session?.isExpired == true ? null : session;
+  }
+
+  /// Read the stored session, including expired sessions.
+  ///
+  /// An expired session still identifies the owner before a refresh.
+  Future<KeycastSession?> getStoredSession() =>
       runKeycastCredentialTransaction(_storage, () async {
         final json = await _storage.read(_storageKeySession);
         if (json == null) return null;
 
         try {
-          final data = jsonDecode(json) as Map<String, dynamic>;
-          final session = KeycastSession.fromJson(data);
-          if (session.isExpired) {
-            return null;
-          }
-          return session;
+          return KeycastSession.fromJson(_decodeJsonObject(json));
         } catch (_) {
           return null;
         }

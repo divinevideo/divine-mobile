@@ -17,6 +17,7 @@ import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/utils/byte_size_format.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 /// How much space downloaded feed videos may use.
 class VideoCacheSettingsPage extends ConsumerWidget {
@@ -68,42 +69,44 @@ class VideoCacheSettingsView extends StatelessWidget {
         onBackPressed: () =>
             context.safePop(fallback: StorageManagementPage.path),
       ),
-      backgroundColor: colors.background,
-      body: BlocListener<StorageCubit, StorageState>(
-        listenWhen: (prev, curr) => prev.cacheStatus != curr.cacheStatus,
-        listener: (context, state) => announceStorageStatus(
-          context,
-          state.cacheStatus == StorageCacheStatus.failure
-              ? context.l10n.settingsStorageError
-              : null,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SettingsSearchList(
-              padding: EdgeInsets.only(
-                bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    l10n.settingsStorageVideoCacheDescription,
-                    style: VineTheme.bodyMediumFont(color: colors.mutedText),
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: BlocListener<StorageCubit, StorageState>(
+          listenWhen: (prev, curr) => prev.cacheStatus != curr.cacheStatus,
+          listener: (context, state) => announceStorageStatus(
+            context,
+            state.cacheStatus == StorageCacheStatus.failure
+                ? context.l10n.settingsStorageError
+                : null,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SettingsSearchList(
+                padding: EdgeInsets.only(
+                  bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Text(
+                      l10n.settingsStorageVideoCacheDescription,
+                      style: VineTheme.bodyMediumFont(color: colors.mutedText),
+                    ),
                   ),
-                ),
-                SettingsSearchTarget(
-                  id: SettingsSearchItem.settingsStorageAutoCacheTitle.name,
-                  child: const _AutoCacheSwitch(),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: automatic
-                      ? const _AutoCacheSummary()
-                      : const _CacheLimitSlider(),
-                ),
-              ],
+                  SettingsSearchTarget(
+                    id: SettingsSearchItem.settingsStorageAutoCacheTitle.name,
+                    child: const _AutoCacheSwitch(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: automatic
+                        ? const _AutoCacheSummary()
+                        : const _CacheLimitSlider(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

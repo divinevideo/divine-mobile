@@ -30,7 +30,7 @@ void main() {
       VoidCallback? onTap,
       String? imageUrl,
       VideoEvent? firstEpisode,
-      bool hideFirstEpisodeThumbnail = false,
+      bool withholdCover = false,
     }) => MaterialApp(
       theme: VineTheme.theme,
       localizationsDelegates: appLocalizationsDelegates,
@@ -47,7 +47,7 @@ void main() {
               onTap: onTap,
               imageUrl: imageUrl,
               firstEpisode: firstEpisode,
-              hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
+              withholdCover: withholdCover,
             ),
           ),
         ),
@@ -141,15 +141,42 @@ void main() {
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 
-      testWidgets('withholds fallback art when hideFirstEpisodeThumbnail is '
+      testWidgets('withholds fallback art when withholdCover is '
           'set', (tester) async {
         await tester.pumpWidget(
           buildSubject(
             firstEpisode: _firstEpisode,
-            hideFirstEpisodeThumbnail: true,
+            withholdCover: true,
           ),
         );
 
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets("withholds the series' own image when the first episode "
+          'is warned', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            imageUrl: 'https://example.com/cover.jpg',
+            firstEpisode: _firstEpisode.copyWith(warnLabels: const ['nudity']),
+          ),
+        );
+
+        expect(find.byType(VineCachedImage), findsNothing);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets("withholds the series' own image when withholdCover is "
+          'set', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            imageUrl: 'https://example.com/cover.jpg',
+            firstEpisode: _firstEpisode,
+            withholdCover: true,
+          ),
+        );
+
+        expect(find.byType(VineCachedImage), findsNothing);
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 

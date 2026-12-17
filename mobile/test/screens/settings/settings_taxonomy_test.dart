@@ -56,7 +56,10 @@ class _MockLanguagePreferenceService extends Mock
 class _MockAccountLabelService extends Mock implements AccountLabelService {}
 
 class _MockAgeVerificationService extends Mock
-    implements AgeVerificationService {}
+    implements AgeVerificationService {
+  @override
+  bool get isAwaitingAccountStatus => false;
+}
 
 class _MockContentFilterService extends Mock implements ContentFilterService {}
 
@@ -129,7 +132,8 @@ void main() {
     when(() => accountLabelService.accountLabels).thenReturn(<ContentLabel>{});
     when(() => accountLabelService.initialized).thenAnswer((_) async {});
     when(() => ageVerificationService.initialize()).thenAnswer((_) async {});
-    when(() => ageVerificationService.isAdultContentVerified).thenReturn(false);
+    when(() => ageVerificationService.isMatureContentVerified)
+        .thenReturn(false);
     when(() => contentFilterService.initialize()).thenAnswer((_) async {});
     for (final label in ContentLabel.values) {
       when(() => contentFilterService.getPreference(label))

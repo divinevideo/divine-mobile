@@ -35,6 +35,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/share_sheet.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class _SettingsCategoryScaffold extends StatelessWidget {
@@ -53,12 +54,14 @@ class _SettingsCategoryScaffold extends StatelessWidget {
       showBackButton: true,
       onBackPressed: () => context.safePop(fallback: RoutePaths.settings),
     ),
-    backgroundColor: context.vineColors.background,
-    body: Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: SettingsSearchList(children: children),
+    backgroundColor: context.vineColors.nav,
+    body: RoundedContentPanel(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SettingsSearchList(children: children),
+        ),
       ),
     ),
   );

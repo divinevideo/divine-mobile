@@ -58,6 +58,7 @@ void main() {
       bool enableIdeas = false,
       bool publishingIdeasEnabled = false,
       bool videoSeriesEnabled = false,
+      bool seriesPlayerEnabled = true,
       VideoReplyContext? replyContext,
       String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
@@ -82,6 +83,9 @@ void main() {
           isFeatureEnabledProvider(
             FeatureFlag.videoSeries,
           ).overrideWithValue(videoSeriesEnabled),
+          isFeatureEnabledProvider(
+            FeatureFlag.seriesPlayer,
+          ).overrideWithValue(seriesPlayerEnabled),
           curatedListsStateProvider.overrideWith(_NoListsState.new),
           videoReplyContextProvider.overrideWith(
             () => _TestVideoReplyContextNotifier(replyContext),
@@ -293,6 +297,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.videoMetadataSeriesLabel), findsOneWidget);
+      });
+
+      testWidgets('stays hidden while series playback is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, seriesPlayerEnabled: false),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
       });
 
       testWidgets('hides when enableSeries is false', (tester) async {

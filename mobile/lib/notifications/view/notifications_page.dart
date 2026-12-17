@@ -18,7 +18,8 @@ import 'package:openvine/router/route_paths.dart';
 ///
 /// Reads dependencies from Riverpod, creates [NotificationFeedBloc], and
 /// provides it to [NotificationsView]. The bloc dispatches
-/// `NotificationFeedStarted` on mount, which triggers `repository.refresh()`.
+/// `NotificationFeedStarted` on mount, which triggers
+/// `repository.refreshFeed(filter)`.
 /// The resulting snapshot flows through the repository's snapshot stream and
 /// propagates to the badge cubit automatically. Opening the page advances the
 /// seen watermark; per-item taps still mark individual rows read when needed.

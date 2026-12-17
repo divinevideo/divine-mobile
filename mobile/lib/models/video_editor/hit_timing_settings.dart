@@ -1,5 +1,5 @@
 // ABOUTME: When and for how long the effects that hit (the shockwave, the
-// ABOUTME: subwoofer and the blasts) fire, when they do not follow the beat.
+// ABOUTME: subwoofer, the heartbeat and the blasts) fire, off the beat.
 
 import 'package:equatable/equatable.dart';
 

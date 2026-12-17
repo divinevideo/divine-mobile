@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
@@ -83,12 +84,15 @@ class ShareDeliveryHarness {
       ),
     ).thenAnswer((invocation) async {
       final wrap = invocation.positionalArguments.first as Event;
+      final targets = invocation.namedArguments[#targetRelays] as List<String>?;
+      // The sender's own copy waits for a relay's `OK` too (#11524).
+      if (_isOwnCopy(wrap)) {
+        selfPublishes.add(wrap);
+        return acceptedByTargets(wrap, targets);
+      }
       recipientPublishes.add(wrap);
       await holdRecipientPublish?.call();
-      return answerRecipient(
-        wrap,
-        invocation.namedArguments[#targetRelays] as List<String>?,
-      );
+      return answerRecipient(wrap, targets);
     });
     when(
       () => client.publishEvent(
@@ -102,6 +106,16 @@ class ShareDeliveryHarness {
       return PublishSuccess(event: wrap);
     });
   }
+
+  /// A gift wrap addressed to either account this harness sends as.
+  static bool _isOwnCopy(Event wrap) =>
+      wrap.kind == EventKind.giftWrap &&
+      wrap.tags.any(
+        (tag) =>
+            tag.length >= 2 &&
+            tag[0] == 'p' &&
+            (tag[1] == owner || tag[1] == otherOwner),
+      );
 
   static final String ownerKey = '11' * 32;
   static final String otherOwnerKey = '22' * 32;

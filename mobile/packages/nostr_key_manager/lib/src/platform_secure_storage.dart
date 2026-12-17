@@ -157,6 +157,18 @@ class PlatformSecureStorage {
       ? _isLinux
       : _platformOverride == TargetPlatform.linux;
 
+  /// Whether a legacy read can find a record the current read missed.
+  ///
+  /// The legacy store differs only in keychain accessibility, which Android
+  /// ignores. With equal [AndroidOptions] both instances read the same store,
+  /// so a second read only repeats the first (#11992).
+  bool get _legacyStorageIsSeparate =>
+      !_isStorageAndroid ||
+      !mapEquals(
+        _fallbackStorage.aOptions.toMap(),
+        _legacyStorage.aOptions.toMap(),
+      );
+
   static const MethodChannel _channel = MethodChannel(
     'openvine.secure_storage',
   );
@@ -416,7 +428,7 @@ class PlatformSecureStorage {
         var fromLegacy = false;
 
         // If not found, try legacy storage
-        if (keyDataString == null) {
+        if (keyDataString == null && _legacyStorageIsSeparate) {
           keyDataString = await _legacyStorage.read(key: keyId);
           fromLegacy = true;
         }
@@ -545,6 +557,7 @@ class PlatformSecureStorage {
         if (newValue != null) {
           return true;
         }
+        if (!_legacyStorageIsSeparate) return false;
 
         // Also check legacy storage (for keys that need migration)
         final legacyValue = await _legacyStorage.read(key: keyId);
@@ -565,9 +578,10 @@ class PlatformSecureStorage {
   ///
   /// Any stored bytes count as present, including malformed key records. This
   /// operation does not decode, migrate, cache, or mutate them. Absence needs
-  /// empty current and legacy reads for each selected fallback store, plus an
-  /// explicit `false` from any initialized native backend. Read failures and
-  /// uncertain native results are propagated.
+  /// an empty current read, and an empty legacy read where that is a separate
+  /// store, for each selected fallback store, plus an explicit `false` from
+  /// any initialized native backend. Read failures and uncertain native
+  /// results are propagated.
   Future<bool> hasKeyStrict(String keyId) async {
     await _ensureInitialized();
     _throwIfNativeInitializationFailed();
@@ -577,8 +591,10 @@ class PlatformSecureStorage {
       final currentValue = await _fallbackStorage.read(key: keyId);
       if (currentValue != null) return true;
 
-      final legacyValue = await _legacyStorage.read(key: keyId);
-      if (legacyValue != null) return true;
+      if (_legacyStorageIsSeparate) {
+        final legacyValue = await _legacyStorage.read(key: keyId);
+        if (legacyValue != null) return true;
+      }
     }
 
     if (_useFallbackStorage && !_nativeAndroidInitialized) return false;

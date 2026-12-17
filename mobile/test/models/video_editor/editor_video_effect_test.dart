@@ -846,6 +846,32 @@ void main() {
           }
         });
 
+        test('keeps heartbeat strikes at least 200 ms apart on the output and '
+            'the preview clock', () {
+          final heartbeat = EditorVideoEffect.of(
+            id: 'heartbeat',
+            type: EditorEffectType.heartbeat,
+            intensity: 1,
+            onBeat: true,
+          ).custom!;
+          final beats = [ms(1400), ms(1000), ms(1200), ms(1100), ms(1399)];
+
+          final output = customVideoEffectRenderParams(heartbeat, plain, beats);
+          final preview = customVideoEffectRenderParams(
+            heartbeat,
+            plain,
+            beats,
+            toPlayer: (editorTime) => editorTime ~/ 2,
+          );
+
+          expect(output?[EditorVideoEffect.strikesParam], [
+            1000000,
+            1200000,
+            1400000,
+          ]);
+          expect(preview?[EditorVideoEffect.strikesParam], [500000, 700000]);
+        });
+
         test('keeps the launches of the fireworks a quarter second apart, so '
             'the shader has room for every rocket', () {
           final fireworks = EditorVideoEffect.of(
@@ -1073,6 +1099,46 @@ void main() {
           1500000,
         ]);
         expect(defaults?[HitTimingSettings.hitParam], 500000);
+      });
+
+      test('beats the heartbeat at the start of its window and then every '
+          '0.7 s by default, about 86 beats a minute, with its length for '
+          'the renderer', () {
+        CustomVideoEffect heartbeat(Map<String, Object> settings) =>
+            EditorVideoEffect.of(
+              id: 'heartbeat',
+              type: EditorEffectType.heartbeat,
+              intensity: 0.7,
+              startTime: ms(1000),
+              endTime: ms(3000),
+              settings: settings,
+            ).custom!;
+
+        final defaults = customVideoEffectRenderParams(
+          heartbeat(const {}),
+          plain,
+          const [],
+        );
+        final once = customVideoEffectRenderParams(
+          heartbeat(
+            const HitTimingSettings(
+              duration: Duration(milliseconds: 900),
+              interval: Duration(milliseconds: 700),
+              repeats: false,
+            ).toParams(),
+          ),
+          plain,
+          const [],
+        );
+
+        expect(defaults?[EditorVideoEffect.strikesParam], [
+          0,
+          700000,
+          1400000,
+        ]);
+        expect(defaults?[HitTimingSettings.hitParam], 700000);
+        expect(once?[EditorVideoEffect.strikesParam], [0]);
+        expect(once?[HitTimingSettings.hitParam], 900000);
       });
 
       test('strikes a blast that does not repeat once, at the start of its '
@@ -1484,6 +1550,26 @@ void main() {
         );
       });
 
+      test('runs cyberpunk, vaporwave and the rainbow cycle with the looks, '
+          'after the other effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(rainbowCycleVideoEffectId),
+            effect(cyberpunkVideoEffectId),
+            effect(confettiVideoEffectId),
+            effect(vaporwaveVideoEffectId),
+            effect(echoVideoEffectId),
+          ]).map((effect) => effect.id),
+          [
+            echoVideoEffectId,
+            confettiVideoEffectId,
+            rainbowCycleVideoEffectId,
+            cyberpunkVideoEffectId,
+            vaporwaveVideoEffectId,
+          ],
+        );
+      });
+
       test('runs the colour splash with the looks, after the other '
           'effects', () {
         expect(
@@ -1691,7 +1777,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(108));
+      expect(custom, hasLength(132));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1706,15 +1792,16 @@ void main() {
     });
 
     test('only the zoom blur, the spin blur, the speed lines, the shockwave, '
-        'the subwoofer, the blasts, the time split, the stutter, the tunnels, '
-        'shattered glass, disco, laser, lightning, the police lights and the '
-        'fireworks of the custom effects '
+        'the subwoofer, the heartbeat, the blasts, the time split, the '
+        'stutter, the tunnels, shattered glass, disco, laser, lightning, the '
+        'police lights and the fireworks of the custom effects '
         'fire on the beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
         EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
+        EditorEffectType.heartbeat,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
@@ -1833,6 +1920,17 @@ void main() {
       expect(EditorEffectType.subwoofer.isFlashing, isFalse);
     });
 
+    test('does not require an effect-based flashing label for heartbeat', () {
+      expect(EditorEffectType.heartbeat.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(heartbeatVideoEffectId), isFalse);
+    });
+
+    test('does not count the slow zoom as flashing or firing on the beat', () {
+      expect(EditorEffectType.slowZoom.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(slowZoomVideoEffectId), isFalse);
+      expect(EditorEffectType.slowZoom.supportsOnBeat, isFalse);
+    });
+
     test('never counts as flashing', () {
       expect(EditorEffectType.echo.isFlashing, isFalse);
       expect(
@@ -1883,8 +1981,8 @@ void main() {
       );
     });
 
-    test('lists the datamosh and the pixel sort under glitch, after the '
-        'built-in glitches', () {
+    test('lists the datamosh, the pixel sort, deep fried and the pixel '
+        'stretch under glitch, after the built-in glitches', () {
       expect(EditorEffectCategory.glitch.types, [
         const EditorEffectType.builtIn(VideoEffectType.glitch),
         const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
@@ -1893,12 +1991,14 @@ void main() {
         const EditorEffectType.builtIn(VideoEffectType.blockGlitch),
         EditorEffectType.datamosh,
         EditorEffectType.pixelSort,
+        EditorEffectType.deepFried,
+        EditorEffectType.pixelStretch,
       ]);
     });
 
     test('lists the handheld sway, the zoom blur, the spin blur, the speed '
-        'lines, the bass hits and the blasts under motion, after the shake '
-        'and the zoom pulse', () {
+        'lines, the bass hits, the heartbeat, the slow zoom and the blasts '
+        'under motion, after the shake and the zoom pulse', () {
       expect(EditorEffectCategory.motion.types, [
         const EditorEffectType.builtIn(VideoEffectType.shake),
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
@@ -1908,6 +2008,8 @@ void main() {
         EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
+        EditorEffectType.heartbeat,
+        EditorEffectType.slowZoom,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
@@ -1915,8 +2017,8 @@ void main() {
     });
 
     test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
-        'glass, the tunnels, heat haze and shattered glass under distort, '
-        'after the tilt-shift', () {
+        'glass, frosted glass, the tunnels, heat haze, shattered glass and '
+        'the tiny planet under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
@@ -1929,16 +2031,18 @@ void main() {
         EditorEffectType.swirl,
         EditorEffectType.ripple,
         EditorEffectType.flutedGlass,
+        EditorEffectType.frostedGlass,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
         EditorEffectType.heatHaze,
         EditorEffectType.shatteredGlass,
+        EditorEffectType.tinyPlanet,
       ]);
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare, police lights and aurora under '
-        'light, after the light leak', () {
+        'disco, laser, lightning, lens flare, police lights, aurora, '
+        'firelight and black light under light, after the light leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -1956,11 +2060,14 @@ void main() {
         EditorEffectType.lensFlare,
         EditorEffectType.policeLights,
         EditorEffectType.aurora,
+        EditorEffectType.firelight,
+        EditorEffectType.blackLight,
       ]);
     });
 
     test('lists every colour-graded look under looks, each with its own '
-        'table, and the colour splash after them', () {
+        'table, and the colour splash, cyberpunk, vaporwave and the rainbow '
+        'cycle after them', () {
       final looks = EditorEffectCategory.looks.types;
       expect(looks, [
         EditorEffectType.tealOrange,
@@ -1974,10 +2081,11 @@ void main() {
         EditorEffectType.moonlight,
         EditorEffectType.silver,
         EditorEffectType.colorSplash,
+        EditorEffectType.cyberpunk,
+        EditorEffectType.vaporwave,
+        EditorEffectType.rainbowCycle,
       ]);
-      final graded = looks.where(
-        (type) => type != EditorEffectType.colorSplash,
-      );
+      final graded = looks.take(10);
       expect(
         lookTableAssets.keys,
         unorderedEquals(graded.map((type) => type.customId)),
@@ -2003,8 +2111,9 @@ void main() {
       }
     });
 
-    test('lists the tape, film, screen, game, 3D and home video looks under '
-        'retro, the ones Divine draws after the built-in ones', () {
+    test('lists the tape, film, screen, game, 3D, home video and security '
+        'camera looks under retro, the ones Divine draws after the built-in '
+        'ones', () {
       expect(EditorEffectCategory.retro.types, [
         const EditorEffectType.builtIn(VideoEffectType.vhs),
         const EditorEffectType.builtIn(VideoEffectType.tvStatic),
@@ -2016,6 +2125,9 @@ void main() {
         EditorEffectType.anaglyph,
         EditorEffectType.camcorder,
         EditorEffectType.handheld,
+        EditorEffectType.filmBurn,
+        EditorEffectType.ledWall,
+        EditorEffectType.cctv,
       ]);
     });
 
@@ -2028,6 +2140,7 @@ void main() {
         EditorEffectType.leaves,
         EditorEffectType.blossoms,
         EditorEffectType.butterflies,
+        EditorEffectType.paperPlanes,
         EditorEffectType.confetti,
         EditorEffectType.emojiRain,
         EditorEffectType.money,
@@ -2038,10 +2151,49 @@ void main() {
         EditorEffectType.notes,
         EditorEffectType.sparkles,
         EditorEffectType.fireworks,
+        EditorEffectType.shootingStars,
         EditorEffectType.bokeh,
         EditorEffectType.fireflies,
+        EditorEffectType.flames,
         EditorEffectType.embers,
       ]);
+    });
+
+    test('lets the flames flicker and the shooting stars streak by without '
+        'counting as flashing, all through their window', () {
+      for (final type in [
+        EditorEffectType.flames,
+        EditorEffectType.shootingStars,
+      ]) {
+        expect(
+          type.category,
+          EditorEffectCategory.particles,
+          reason: type.name,
+        );
+        expect(type.isFlashing, isFalse, reason: type.name);
+        expect(isFlashingCustomVideoEffect(type.customId!), isFalse);
+        expect(type.supportsOnBeat, isFalse, reason: type.name);
+        expect(type.exclusiveGroup, isNull, reason: type.name);
+        expect(
+          type.placement,
+          EditorEffectPlacement.wholeVideo,
+          reason: type.name,
+        );
+      }
+      expect(EditorEffectType.flames.customId, 'divine.flames');
+      expect(EditorEffectType.shootingStars.customId, 'divine.shootingStars');
+    });
+
+    test('lets the paper planes glide by as particles that never count as '
+        'flashing, all through their window', () {
+      const type = EditorEffectType.paperPlanes;
+      expect(type.customId, 'divine.paperPlanes');
+      expect(type.category, EditorEffectCategory.particles);
+      expect(type.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(paperPlanesVideoEffectId), isFalse);
+      expect(type.supportsOnBeat, isFalse);
+      expect(type.exclusiveGroup, isNull);
+      expect(type.placement, EditorEffectPlacement.wholeVideo);
     });
 
     test('lets the fireworks burst without counting as flashing, so they '
@@ -2051,11 +2203,148 @@ void main() {
       expect(isFlashingCustomVideoEffect(fireworksVideoEffectId), isFalse);
     });
 
-    test('plays the camcorder and the handheld screen all through their '
-        'window, fading as the others do, without flashing', () {
+    test('lets the firelight flicker without counting as flashing, so it '
+        'needs no content warning and plays all through its window', () {
+      const firelight = EditorEffectType.firelight;
+      expect(firelight.customId, 'divine.firelight');
+      expect(firelight.category, EditorEffectCategory.light);
+      expect(firelight.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: firelightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(firelight.supportsOnBeat, isFalse);
+      expect(firelight.exclusiveGroup, isNull);
+      expect(firelight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('holds the black light still, so it needs no content warning and '
+        'plays all through its window without being timed to it', () {
+      const blackLight = EditorEffectType.blackLight;
+      expect(blackLight.customId, 'divine.blackLight');
+      expect(blackLight.category, EditorEffectCategory.light);
+      expect(blackLight.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(blackLightVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: blackLightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(blackLight.supportsOnBeat, isFalse);
+      expect(blackLight.exclusiveGroup, isNull);
+      expect(blackLight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the pixel stretch drift its cut line without counting as '
+        'flashing, so it needs no content warning', () {
+      const stretch = EditorEffectType.pixelStretch;
+      expect(stretch.customId, 'divine.pixelStretch');
+      expect(stretch.category, EditorEffectCategory.glitch);
+      expect(stretch.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: pixelStretchVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(stretch.exclusiveGroup, isNull);
+      expect(stretch.placement, EditorEffectPlacement.wholeVideo);
+      expect(stretch.canFade, isTrue);
+    });
+
+    test('lets the rainbow cycle turn the hues without counting as '
+        'flashing, so it needs no content warning and plays all through its '
+        'window', () {
+      const rainbow = EditorEffectType.rainbowCycle;
+      expect(rainbow.customId, 'divine.rainbowCycle');
+      expect(rainbow.category, EditorEffectCategory.looks);
+      expect(rainbow.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(rainbowCycleVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: rainbowCycleVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(rainbow.supportsOnBeat, isFalse);
+      expect(rainbow.exclusiveGroup, isNull);
+      expect(rainbow.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the rainbow cycle fade but not follow the sound, whose pulses '
+        'on top of its turning could flash a red', () {
+      const rainbow = EditorEffectType.rainbowCycle;
+      expect(rainbow.canFade, isTrue);
+      expect(rainbow.canFollowSound, isFalse);
+      // Every other effect that fades can still follow the sound.
+      for (final type in EditorEffectType.values) {
+        if (type != rainbow) {
+          expect(type.canFollowSound, type.canFade, reason: '$type');
+        }
+      }
+      final effect = EditorVideoEffect.of(
+        id: 'rainbow',
+        type: rainbow,
+        intensity: 1,
+        soundBand: EffectSoundBand.bass,
+      );
+      expect(effect.soundBand, isNull);
+      expect(
+        effect.custom?.params,
+        isNot(contains(EditorVideoEffect.soundBandParam)),
+      );
+    });
+
+    test('names cyberpunk and vaporwave as the native looks register '
+        'them', () {
+      expect(EditorEffectType.cyberpunk.customId, 'divine.cyberpunk');
+      expect(EditorEffectType.vaporwave.customId, 'divine.vaporwave');
+      for (final type in [
+        EditorEffectType.cyberpunk,
+        EditorEffectType.vaporwave,
+      ]) {
+        expect(type.placement, EditorEffectPlacement.wholeVideo);
+        expect(type.canFade, isTrue, reason: type.name);
+        expect(lookTableAssets[type.customId], isNull, reason: type.name);
+      }
+    });
+
+    test('plays the camcorder, the handheld screen, the film burn, the LED '
+        'wall and the security cam all through their window, fading as the '
+        'others do, without flashing', () {
       for (final type in [
         EditorEffectType.camcorder,
         EditorEffectType.handheld,
+        EditorEffectType.filmBurn,
+        EditorEffectType.ledWall,
+        EditorEffectType.cctv,
       ]) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
         expect(type.isFlashing, isFalse, reason: type.name);
@@ -2065,13 +2354,13 @@ void main() {
       }
     });
 
-    test('ships the date stamp glyphs as the 192x16 strip the renderers read, '
+    test('ships the date stamp glyphs as the 228x16 strip the renderers read, '
         'each character inside its outline and clear of its border', () {
       final bytes = File(dateStampGlyphsAsset).readAsBytesSync();
       // The PNG's IHDR: width and height, 8-bit RGB.
       final header = ByteData.sublistView(bytes, 16, 26);
       const width = dateStampGlyphCount * 12;
-      expect(dateStampGlyphCount, 16);
+      expect(dateStampGlyphCount, 19);
       expect(header.getUint32(0), width);
       expect(header.getUint32(4), 16);
       expect(header.getUint8(8), 8);
@@ -2126,6 +2415,8 @@ void main() {
         EditorEffectType.introCountdown,
         EditorEffectType.introGlitch,
         EditorEffectType.introPixelate,
+        EditorEffectType.introShutter,
+        EditorEffectType.introBlinds,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2136,6 +2427,8 @@ void main() {
         EditorEffectType.outroTv,
         EditorEffectType.outroGlitch,
         EditorEffectType.outroPixelate,
+        EditorEffectType.outroShutter,
+        EditorEffectType.outroBlinds,
       ]);
       expect(
         EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
@@ -2179,8 +2472,9 @@ void main() {
       }
     });
 
-    test('lists the paintings, drawing, prints, crafts, neon, characters and '
-        'camera views under art, right after retro', () {
+    test('lists the paintings, drawing, prints, crafts, neon, characters, '
+        'camera views, the hologram, the emboss and the blueprint under art, '
+        'right after retro', () {
       expect(EditorEffectCategory.values.indexOf(EditorEffectCategory.art), 1);
       expect(EditorEffectCategory.art.types, [
         EditorEffectType.watercolor,
@@ -2198,6 +2492,9 @@ void main() {
         EditorEffectType.thermal,
         EditorEffectType.nightVision,
         EditorEffectType.xRay,
+        EditorEffectType.hologram,
+        EditorEffectType.emboss,
+        EditorEffectType.blueprint,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2313,6 +2610,100 @@ void main() {
     });
   });
 
+  group('cctvTimestampParams', () {
+    test('writes the stored day the stored way and starts the clock at the '
+        'stored time', () {
+      expect(
+        cctvTimestampParams({
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+          EffectSettingKeys.time: 51785,
+        }),
+        {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+          EditorVideoEffect.stampParam: [0, 2, 10, 1, 2, 10, 2, 0, 2, 6],
+          EffectSettingKeys.time: 51785,
+        },
+      );
+    });
+
+    test('starts the clock at midnight without a stored time', () {
+      final params = cctvTimestampParams({EffectSettingKeys.date: 20260305});
+
+      expect(params[EffectSettingKeys.time], 0);
+      expect(params[EditorVideoEffect.stampParam], hasLength(10));
+    });
+
+    test('leaves out the day and the clock while the timestamp is off', () {
+      final params = cctvTimestampParams({
+        EffectSettingKeys.stamp: false,
+        EffectSettingKeys.date: 20261202,
+        EffectSettingKeys.time: 51785,
+      });
+
+      expect(params[EditorVideoEffect.stampParam], isEmpty);
+      expect(params.containsKey(EffectSettingKeys.time), isFalse);
+    });
+
+    test('is what the security cam is rendered with', () {
+      final map = TransitionTimelineMap.fromClips([
+        DivineVideoClip(
+          id: 'a',
+          video: EditorVideo.file('${Directory.systemTemp.path}/a.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+        ),
+      ]);
+      final cctv = EditorVideoEffect.of(
+        id: 'c',
+        type: EditorEffectType.cctv,
+        intensity: 0.7,
+        settings: {
+          EffectSettingKeys.date: 19981224,
+          EffectSettingKeys.dateFormat:
+              DateStampLayout.monthDayYearSlashes.index,
+          EffectSettingKeys.time: 3600,
+        },
+      ).custom!;
+
+      final rendered = customVideoEffectsOnOutput([cctv], map).single;
+
+      expect(rendered.params[EditorVideoEffect.stampParam], [
+        1, 2, 11, 2, 4, 11, 1, 9, 9, 8, //
+      ]);
+      expect(rendered.params[EffectSettingKeys.time], 3600);
+      expect(rendered.params[EditorVideoEffect.intensityParam], 0.7);
+    });
+  });
+
+  group('cctvTimestampGlyphs', () {
+    test('writes the day, a space and the clock in glyphs of the atlas', () {
+      final glyphs = cctvTimestampGlyphs([0, 2, 10], 86399);
+
+      expect(glyphs, [0, 2, 10, -1, 2, 3, 18, 5, 9, 18, 5, 9]);
+      expect(glyphs.length, lessThanOrEqualTo(cctvTimestampSlots));
+    });
+
+    test('fits the longest day and the clock in the slots the renderers '
+        'draw', () {
+      final day = DateStampLayout.yearMonthDayDashes.glyphs(20261231);
+
+      expect(cctvTimestampGlyphs(day, 0), hasLength(19));
+      expect(cctvTimestampSlots, greaterThanOrEqualTo(19));
+    });
+
+    test('writes the clock alone without a day, and nothing without a '
+        'time', () {
+      expect(cctvTimestampGlyphs(const [], 3661), [0, 1, 18, 0, 1, 18, 0, 1]);
+      expect(cctvTimestampGlyphs(const [0, 2], null), isEmpty);
+    });
+  });
+
   group(EditorEffectPlacement, () {
     test('places the intros at the start and the outros at the end, and '
         'every other effect over the whole video', () {
@@ -2326,6 +2717,8 @@ void main() {
         EditorEffectType.introCountdown,
         EditorEffectType.introGlitch,
         EditorEffectType.introPixelate,
+        EditorEffectType.introShutter,
+        EditorEffectType.introBlinds,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2336,6 +2729,8 @@ void main() {
         EditorEffectType.outroTv,
         EditorEffectType.outroGlitch,
         EditorEffectType.outroPixelate,
+        EditorEffectType.outroShutter,
+        EditorEffectType.outroBlinds,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -2527,33 +2922,123 @@ void main() {
         EditorEffectType type, {
         Duration? end = const Duration(seconds: 4),
         bool onBeat = false,
+        int fadeInMs = 0,
         int fadeOutMs = 0,
       }) => CustomVideoEffect(
         id: type.customId!,
         params: {
           EditorVideoEffect.intensityParam: 0.7,
           if (onBeat) EditorVideoEffect.onBeatParam: true,
+          if (fadeInMs > 0) EditorVideoEffect.fadeInParam: fadeInMs * 1000,
           if (fadeOutMs > 0) EditorVideoEffect.fadeOutParam: fadeOutMs * 1000,
         },
         startTime: const Duration(seconds: 1),
         endTime: end,
       );
 
-      test('hands the handheld sway and the speed lines how long their '
-          'window lasts, which they repeat over', () {
-        for (final type in [
-          EditorEffectType.handheldSway,
-          EditorEffectType.speedLines,
-        ]) {
-          expect(
-            customVideoEffectRenderParams(looping(type), plain, const []),
-            {
-              EditorVideoEffect.intensityParam: 0.7,
-              EditorVideoEffect.durationParam: 3000000,
-            },
-            reason: type.name,
-          );
-        }
+      test(
+        'hands the handheld sway, the speed lines, the hologram, the '
+        'film burn, the firelight, the pixel stretch, the rainbow cycle and '
+        'the slow zoom how long their window lasts, which they repeat, burn '
+        'through, blend their flicker or drift back over, fit whole turns '
+        'into or zoom over',
+        () {
+          for (final type in [
+            EditorEffectType.handheldSway,
+            EditorEffectType.speedLines,
+            EditorEffectType.hologram,
+            EditorEffectType.filmBurn,
+            EditorEffectType.firelight,
+            EditorEffectType.pixelStretch,
+            EditorEffectType.rainbowCycle,
+            EditorEffectType.slowZoom,
+          ]) {
+            expect(
+              customVideoEffectRenderParams(looping(type), plain, const []),
+              {
+                EditorVideoEffect.intensityParam: 0.7,
+                EditorVideoEffect.durationParam: 3000000,
+              },
+              reason: type.name,
+            );
+          }
+        },
+      );
+
+      test('hands the tiny planet how long its window lasts, which its spin '
+          'turns whole times over, and keeps its settings', () {
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 2,
+            EffectSettingKeys.direction: -1,
+          },
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 4),
+        );
+
+        expect(customVideoEffectRenderParams(planet, plain, const []), {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.spin: 2,
+          EffectSettingKeys.direction: -1,
+          EditorVideoEffect.durationParam: 3000000,
+        });
+      });
+
+      test('keeps tiny planet fades and spin duration aligned with exportEnd '
+          'when previewing throughAllClips past the export limit', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+        );
+
+        expect(
+          customVideoEffectRenderParams(planet, long.throughAllClips, const []),
+          customVideoEffectRenderParams(planet, long, const []),
+        );
+      });
+
+      test('keeps fades mapped on throughAllClips when a looping effect starts '
+          'past exportEnd', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+          startTime: Duration(seconds: 7),
+          endTime: Duration(seconds: 10),
+        );
+
+        expect(
+          customVideoEffectRenderParams(
+            planet,
+            long.throughAllClips,
+            const [],
+            toPlayer: slowed,
+          ),
+          {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 2000000,
+            EditorVideoEffect.fadeOutParam: 2000000,
+            EditorVideoEffect.durationParam: 6000000,
+          },
+        );
       });
 
       test('ends a window without an end where the video loops, so one '
@@ -2608,6 +3093,81 @@ void main() {
 
         expect(params?[EditorVideoEffect.durationParam], 3000000);
         expect(params?[EditorVideoEffect.fadeOutParam], 500000);
+      });
+
+      test('ends the window of one that fades where the export stops on a '
+          'map through all clips, so the preview moves and fades as the '
+          'export does', () {
+        final exported = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        for (final type in [
+          EditorEffectType.handheldSway,
+          EditorEffectType.speedLines,
+          EditorEffectType.hologram,
+          EditorEffectType.filmBurn,
+          EditorEffectType.firelight,
+          EditorEffectType.slowZoom,
+        ]) {
+          final effect = looping(
+            type,
+            end: null,
+            fadeInMs: 500,
+            fadeOutMs: 500,
+          );
+          final onExport = customVideoEffectRenderParams(
+            effect,
+            exported,
+            const [],
+          );
+
+          // From 1 s to where the export stops at 6.3 s.
+          expect(
+            onExport?[EditorVideoEffect.durationParam],
+            5300000,
+            reason: type.name,
+          );
+          expect(
+            customVideoEffectRenderParams(
+              effect,
+              exported.throughAllClips,
+              const [],
+            ),
+            onExport,
+            reason: type.name,
+          );
+        }
+      });
+
+      test('caps a faded looping effect at the export cutoff on a map through '
+          'all clips so preview and export agree', () {
+        final exportMap = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        final previewMap = exportMap.throughAllClips;
+        const fadedRainbow = CustomVideoEffect(
+          id: rainbowCycleVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 1.0,
+            EditorVideoEffect.fadeInParam: 100000,
+          },
+          startTime: Duration(seconds: 5),
+        );
+
+        final previewParams = customVideoEffectRenderParams(
+          fadedRainbow,
+          previewMap,
+          const [],
+        );
+        final exportParams = customVideoEffectRenderParams(
+          fadedRainbow,
+          exportMap,
+          const [],
+        );
+
+        expect(previewParams, exportParams);
+        expect(previewParams?[EditorVideoEffect.durationParam], 1300000);
+        expect(previewParams?[EditorVideoEffect.fadeInParam], 100000);
       });
 
       test('hands speed lines on the beat their beats instead', () {

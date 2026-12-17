@@ -2675,9 +2675,14 @@ void main() {
         await service.subscribeToLabeler(service.divineModerationPubkeyHex);
         expect(service.getContentWarnings('live_target'), isEmpty);
 
+        var labelChanges = 0;
+        service.labelChanges.listen((_) => labelChanges++);
+
         // A moderator labels a video mid-session.
         tail.add(liveLabel('live_evt_1', 'live_target'));
         await pumpEventQueue();
+
+        expect(labelChanges, 1);
 
         final warnings = service.getContentWarnings('live_target');
         expect(warnings, hasLength(1));
@@ -2859,7 +2864,9 @@ void main() {
         await pumpEventQueue();
         expect(service.getContentWarnings('before_target'), hasLength(1));
 
+        final labelsDropped = expectLater(service.labelChanges, emits(null));
         await service.removeLabeler(custom);
+        await labelsDropped;
 
         // A label published after removal must not reach the maps.
         tail.add(liveLabelFrom(custom, 'after_evt', 'after_target'));

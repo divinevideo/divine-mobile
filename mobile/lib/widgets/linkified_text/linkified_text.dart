@@ -254,6 +254,8 @@ class _LinkifiedTextState extends ConsumerState<LinkifiedText> {
   Future<void> _handleUrlTap(String rawUrl) async {
     await LinkifiedTextNavigation.handleUrlTap(
       rawUrl,
+      context: context,
+      dismissModalBeforeNavigation: widget.dismissModalBeforeNavigation,
       beforeNavigate: widget.onVideoStateChange,
       customHandler: widget.onUrlTap,
     );

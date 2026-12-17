@@ -3,10 +3,15 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 
 /// Splits the existing lazy delegate at the requested row. Flutter lays out the
 /// row at scroll offset zero and grows the two halves in opposite directions.
 /// A taller preceding row or a newer insertion cannot invalidate that origin.
+///
+/// When something is sent through the [DmSendFlightScope] above, the list
+/// jumps back to its newest message at once, so what is sent flies to where it
+/// shows up on screen. A focused message is let go then.
 class ConversationFocusList extends StatefulWidget {
   const ConversationFocusList({
     required this.messageId,
@@ -45,11 +50,31 @@ class _ConversationFocusListState extends State<ConversationFocusList> {
   Timer? _timer;
   bool _settled = false;
   bool _unavailable = false;
+  DmSendFlightScopeState? _sendScope;
+
+  /// Set once something was sent, which lets go of the focused message.
+  bool _followsNewest = false;
 
   @override
   void initState() {
     super.initState();
     DmMessageVisibility.attach(_isVisible);
+    _sendScope = DmSendFlightScope.maybeOf(context)
+      ?..sends.addListener(_onSend);
+  }
+
+  void _onSend() {
+    if (!mounted) return;
+    if (_focusIndex() != null) {
+      // The plain list below opens at the newest message.
+      setState(() => _followsNewest = true);
+      return;
+    }
+    final position = _listPosition();
+    if (position == null) return;
+    if (position.pixels != position.minScrollExtent) {
+      position.jumpTo(position.minScrollExtent);
+    }
   }
 
   bool _isVisible(String owner, String conversation, String id) {
@@ -91,19 +116,45 @@ class _ConversationFocusListState extends State<ConversationFocusList> {
       _timer = null;
       _settled = false;
       _unavailable = false;
+      _followsNewest = false;
     }
   }
 
   @override
   void dispose() {
     DmMessageVisibility.detach(_isVisible);
+    _sendScope?.sends.removeListener(_onSend);
     _timer?.cancel();
     super.dispose();
   }
 
+  /// The plain list's scroll position, found below this widget: the list
+  /// keeps the route's primary scroll controller, which the keyboard scrolls.
+  ScrollPosition? _listPosition() {
+    ScrollPosition? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element case StatefulElement(:final ScrollableState state)) {
+        found = state.position;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  /// The row the list opens at, while it shows a focused message.
+  int? _focusIndex() {
+    final id = widget.messageId;
+    if (id == null || _followsNewest || _unavailable) return null;
+    return widget.findChildIndexCallback(ValueKey(id));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final id = widget.messageId;
+    final id = _followsNewest ? null : widget.messageId;
     final target = id == null
         ? null
         : widget.findChildIndexCallback(ValueKey(id));

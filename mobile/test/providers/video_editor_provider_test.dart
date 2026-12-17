@@ -6544,8 +6544,8 @@ void main() {
         () => clipsDao.referencedFilenames(any()),
       ).thenAnswer((_) async => const {});
       when(
-        () => draftsDao.isDraftFileReferenced(any()),
-      ).thenAnswer((_) async => false);
+        () => draftsDao.referencedDraftFilenames(any()),
+      ).thenAnswer((_) async => const {});
       container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -6807,25 +6807,25 @@ void main() {
       expect(orphan.existsSync(), isTrue);
     });
 
-    test('partial failure retains only the unprocessed path', () async {
+    test('a failed draft lookup keeps the whole batch queued', () async {
       useMockCleanupDatabase();
-      final failing = File(p.join(tempDir.path, 'failing.mp4'))
+      final first = File(p.join(tempDir.path, 'first.mp4'))
         ..writeAsBytesSync(const [0, 1, 2, 3]);
-      final deletable = File(p.join(tempDir.path, 'deletable.mp4'))
+      final second = File(p.join(tempDir.path, 'second.mp4'))
         ..writeAsBytesSync(const [0, 1, 2, 3]);
       final notifier = container.read(videoEditorProvider.notifier);
-      notifier.deferFileCleanup([failing.path, deletable.path]);
+      notifier.deferFileCleanup([first.path, second.path]);
       expect(notifier.deferredFileCleanupForTest, isNotEmpty);
       when(
-        () => draftsDao.isDraftFileReferenced('failing.mp4'),
+        () => draftsDao.referencedDraftFilenames(any()),
       ).thenThrow(StateError('database closed'));
 
       await notifier.reset(keepAutosavedDraft: true);
       await settleBackgroundWork();
 
-      expect(notifier.deferredFileCleanupForTest, {failing.path});
-      expect(failing.existsSync(), isTrue);
-      expect(deletable.existsSync(), isFalse);
+      expect(notifier.deferredFileCleanupForTest, {first.path, second.path});
+      expect(first.existsSync(), isTrue);
+      expect(second.existsSync(), isTrue);
     });
 
     test('a retained cleanup path is retried successfully', () async {

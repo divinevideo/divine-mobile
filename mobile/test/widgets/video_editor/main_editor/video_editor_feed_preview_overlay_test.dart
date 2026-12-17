@@ -51,10 +51,39 @@ void main() {
       ).thenReturn(const TimelineOverlayState());
     });
 
+    Widget buildOverlay({
+      NostrSessionReadiness? nostrSession,
+      bool isFeedPreviewVisible = true,
+    }) => testProviderScope(
+      nostrSession: nostrSession,
+      mockProfileRepository: createMockProfileRepository(),
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => AdaptiveLayoutScope(child: child!),
+        home: Scaffold(
+          body: BlocProvider<TimelineOverlayBloc>.value(
+            value: timelineOverlayBloc,
+            // The editor canvas: a 9:16 video.
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: 9 / 16,
+                child: VideoEditorFeedPreviewOverlay(
+                  targetAspectRatio: 9 / 16,
+                  isFeedPreviewVisible: isFeedPreviewVisible,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     Future<void> pumpOverlay(
       WidgetTester tester, {
       Size screenSize = _screenSize,
       NostrSessionReadiness? nostrSession,
+      bool isFeedPreviewVisible = true,
     }) async {
       tester.view
         ..devicePixelRatio = _devicePixelRatio
@@ -65,33 +94,56 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        testProviderScope(
+        buildOverlay(
           nostrSession: nostrSession,
-          mockProfileRepository: createMockProfileRepository(),
-          child: MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            builder: (context, child) => AdaptiveLayoutScope(child: child!),
-            home: Scaffold(
-              body: BlocProvider<TimelineOverlayBloc>.value(
-                value: timelineOverlayBloc,
-                // The editor canvas: a 9:16 video.
-                child: const Center(
-                  child: AspectRatio(
-                    aspectRatio: 9 / 16,
-                    child: VideoEditorFeedPreviewOverlay(
-                      targetAspectRatio: 9 / 16,
-                      isFeedPreviewVisible: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          isFeedPreviewVisible: isFeedPreviewVisible,
         ),
       );
       await tester.pump();
     }
+
+    group('visibility', () {
+      testWidgets('builds no feed while the preview is hidden', (tester) async {
+        await pumpOverlay(tester, isFeedPreviewVisible: false);
+
+        expect(find.byType(VideoOverlayActions), findsNothing);
+      });
+
+      testWidgets('shows the feed once a layer is moved', (tester) async {
+        await pumpOverlay(tester, isFeedPreviewVisible: false);
+
+        await tester.pumpWidget(buildOverlay());
+        await tester.pump();
+
+        expect(find.byType(VideoOverlayActions), findsOneWidget);
+      });
+
+      testWidgets('keeps the feed while it fades out and drops it after', (
+        tester,
+      ) async {
+        await pumpOverlay(tester);
+
+        await tester.pumpWidget(buildOverlay(isFeedPreviewVisible: false));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(VideoOverlayActions), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoOverlayActions), findsNothing);
+      });
+
+      testWidgets('keeps the feed when a layer is moved again mid fade', (
+        tester,
+      ) async {
+        await pumpOverlay(tester);
+
+        await tester.pumpWidget(buildOverlay(isFeedPreviewVisible: false));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpWidget(buildOverlay());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoOverlayActions), findsOneWidget);
+      });
+    });
 
     testWidgets('uses the session owner for the feed preview as soon as '
         'the identity is known', (tester) async {

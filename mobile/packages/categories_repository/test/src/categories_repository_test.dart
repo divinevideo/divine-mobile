@@ -9,7 +9,7 @@ import 'package:categories_repository/categories_repository.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart'
-    show RecommendationsResponse, VideoCategory, VideoStats;
+    show RecommendationsResponse, VideoCategory, VideoEvent, VideoStats;
 import 'package:test/test.dart';
 
 import '../../../cache_sync/test/fake_cache_dao.dart';
@@ -756,6 +756,130 @@ void main() {
           () =>
               apiClient.getRecommendations(pubkey: 'viewer_pubkey', limit: 50),
         ).called(1);
+      });
+    });
+
+    group('contentFilter', () {
+      const viewer =
+          '1111111111111111111111111111111111111111111111111111111111111111';
+
+      VideoEvent? viewerPreferences(VideoEvent video) => switch (video.id) {
+        'hidden-id' => null,
+        'warned-id' => video.copyWith(warnLabels: const ['nudity']),
+        _ => video,
+      };
+
+      final page = [
+        _videoStats(id: 'hidden-id', pubkey: allowedPubkey),
+        _videoStats(id: 'warned-id', pubkey: allowedPubkey),
+        _videoStats(id: 'plain-id', pubkey: allowedPubkey),
+        _videoStats(id: 'blocked-id', pubkey: blockedPubkey),
+      ];
+
+      late CategoriesRepository filtered;
+
+      setUp(() {
+        filtered = CategoriesRepository(
+          funnelcakeApiClient: apiClient,
+          blockFilter: (pubkey) => pubkey == blockedPubkey,
+          contentFilter: viewerPreferences,
+        );
+      });
+
+      void expectViewerPage(List<VideoEvent> videos) {
+        expect(videos.map((video) => video.id), ['warned-id', 'plain-id']);
+        expect(videos.first.warnLabels, ['nudity']);
+        expect(videos.last.warnLabels, isEmpty);
+      }
+
+      test('applies to a category page without changing hasMore', () async {
+        when(
+          () => apiClient.getVideosByCategory(
+            category: 'music',
+            before: any(named: 'before'),
+            sort: any(named: 'sort'),
+            platform: any(named: 'platform'),
+          ),
+        ).thenAnswer(
+          (_) async => [
+            ...page,
+            for (var i = 0; i < 46; i++)
+              _videoStats(id: 'filler-$i', pubkey: blockedPubkey),
+          ],
+        );
+
+        final result = await filtered.getVideosForCategory(category: 'music');
+
+        expectViewerPage(result.videos);
+        expect(result.hasMore, isTrue);
+      });
+
+      test('applies to recommendations', () async {
+        when(
+          () => apiClient.getRecommendations(
+            pubkey: 'viewer_pubkey',
+            limit: 50,
+            category: 'music',
+          ),
+        ).thenAnswer(
+          (_) async =>
+              RecommendationsResponse(videos: page, source: 'personalized'),
+        );
+
+        final result = await filtered.getRecommendedVideos(
+          pubkey: 'viewer_pubkey',
+          category: 'music',
+        );
+
+        expectViewerPage(result.videos);
+      });
+
+      test('applyViewerFilters re-filters videos already served', () {
+        final videos = [for (final stats in page) stats.toVideoEvent()];
+
+        expectViewerPage(filtered.applyViewerFilters(videos));
+      });
+
+      test('reapplies current preferences to stored and live pages', () async {
+        await CacheSync.init(dao: FakeCacheDao());
+        when(
+          () => apiClient.getVideosByCategory(
+            category: any(named: 'category'),
+            sort: any(named: 'sort'),
+            platform: any(named: 'platform'),
+          ),
+        ).thenAnswer((_) async => page);
+        var hideAll = false;
+        final scoped = CategoriesRepository(
+          funnelcakeApiClient: apiClient,
+          contentFilter: (video) => hideAll ? null : video,
+        );
+        await scoped
+            .watchVideosForCategoryCached(
+              category: 'music',
+              viewerPubkey: viewer,
+            )
+            .toList();
+
+        hideAll = true;
+        final results = await scoped
+            .watchVideosForCategoryCached(
+              category: 'music',
+              viewerPubkey: viewer,
+            )
+            .toList();
+
+        expect(results, hasLength(2));
+        expect(
+          results,
+          everyElement(
+            isA<CacheResult<CategoryVideosPage>>().having(
+              (result) => result.data.videos,
+              'videos',
+              isEmpty,
+            ),
+          ),
+        );
       });
     });
 

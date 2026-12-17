@@ -13,6 +13,8 @@ import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
+import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
@@ -344,7 +346,10 @@ void main() {
 
     for (final (type, label) in [
       (EditorEffectType.tiltShift, l10n.videoEditorEffectTiltShift),
-      (EditorEffectType.sparkles, l10n.videoEditorEffectSparkles),
+      // The picker opens at the start of the effect's section, and the
+      // particles' section is taller than the grid: an effect from its first
+      // rows.
+      (EditorEffectType.butterflies, l10n.videoEditorEffectButterflies),
     ]) {
       testWidgets('opening on a timeline "$label" effect starts at its '
           'section', (tester) async {
@@ -528,19 +533,28 @@ void main() {
           .ancestor(of: tile(label), matching: find.byType(GestureDetector))
           .first;
 
-      /// The name of the first effect whose tile the navigation bar cuts.
-      String tileUnderNavigationBar(WidgetTester tester) {
+      /// The name of the first effect whose tile the navigation bar cuts,
+      /// once the grid is scrolled a little where a section's title or the
+      /// gap between two rows lies under the bar's edge instead.
+      Future<String> tileUnderNavigationBar(WidgetTester tester) async {
         final context = tester.element(
           find.byType(VideoEditorEffectsBottomBar),
         );
-        return EditorEffectType.values
-            .map((type) => videoEffectLabel(context, type))
-            .firstWhere((label) {
-              if (!tester.any(tile(label))) return false;
-              final rect = tester.getRect(wholeTile(label));
-              return rect.top < navigationBarTop &&
-                  rect.bottom > navigationBarTop;
-            });
+        final labels = [
+          for (final type in EditorEffectType.values)
+            videoEffectLabel(context, type),
+        ];
+        for (var nudge = 0; nudge < 4; nudge++) {
+          for (final label in labels) {
+            if (!tester.any(tile(label))) continue;
+            final rect = tester.getRect(wholeTile(label));
+            if (rect.top < navigationBarTop && rect.bottom > navigationBarTop) {
+              return label;
+            }
+          }
+          await scrollGridBy(tester, -24);
+        }
+        fail('No tile lies under the navigation bar');
       }
 
       testWidgets('scrolls fully clear of the system navigation bar', (
@@ -550,7 +564,7 @@ void main() {
         await tester.pumpWidget(
           buildWidget(navigationBarHeight: navigationBarHeight),
         );
-        final label = tileUnderNavigationBar(tester);
+        final label = await tileUnderNavigationBar(tester);
         final before = tester.getRect(wholeTile(label));
 
         await tester.tapAt(
@@ -831,10 +845,15 @@ void main() {
           l10n.videoEditorEffectTapeRewind,
           l10n.videoEditorEffectDatamosh,
           l10n.videoEditorEffectPixelSort,
+          l10n.videoEditorEffectDeepFried,
+          l10n.videoEditorEffectPixelStretch,
           l10n.videoEditorEffectEightBit,
           l10n.videoEditorEffectAnaglyph,
           l10n.videoEditorEffectCamcorder,
           l10n.videoEditorEffectHandheld,
+          l10n.videoEditorEffectFilmBurn,
+          l10n.videoEditorEffectLedWall,
+          l10n.videoEditorEffectCctv,
           l10n.videoEditorEffectRiso,
           l10n.videoEditorEffectWatercolor,
           l10n.videoEditorEffectOilPaint,
@@ -845,13 +864,18 @@ void main() {
           l10n.videoEditorEffectThermal,
           l10n.videoEditorEffectNightVision,
           l10n.videoEditorEffectXRay,
+          l10n.videoEditorEffectHologram,
+          l10n.videoEditorEffectEmboss,
+          l10n.videoEditorEffectBlueprint,
           l10n.videoEditorEffectPopArt,
           l10n.videoEditorEffectPaperCut,
           l10n.videoEditorEffectCrossStitch,
           l10n.videoEditorEffectBricks,
           l10n.videoEditorEffectPinch,
+          l10n.videoEditorEffectFrostedGlass,
           l10n.videoEditorEffectHeatHaze,
           l10n.videoEditorEffectShatteredGlass,
+          l10n.videoEditorEffectTinyPlanet,
           l10n.videoEditorEffectHandheldSway,
           l10n.videoEditorEffectSpeedLines,
           l10n.videoEditorEffectLightRays,
@@ -865,8 +889,12 @@ void main() {
           l10n.videoEditorEffectLensFlare,
           l10n.videoEditorEffectPoliceLights,
           l10n.videoEditorEffectAurora,
+          l10n.videoEditorEffectFirelight,
+          l10n.videoEditorEffectBlackLight,
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
+          l10n.videoEditorEffectHeartbeat,
+          l10n.videoEditorEffectSlowZoom,
           l10n.videoEditorEffectPlasma,
           l10n.videoEditorEffectEnergyWave,
           l10n.videoEditorEffectSmokeBurst,
@@ -874,6 +902,9 @@ void main() {
           l10n.videoEditorEffectBleachBypass,
           l10n.videoEditorEffectSilver,
           l10n.videoEditorEffectColorSplash,
+          l10n.videoEditorEffectCyberpunk,
+          l10n.videoEditorEffectVaporwave,
+          l10n.videoEditorEffectRainbowCycle,
           l10n.videoEditorEffectFadeIn,
           l10n.videoEditorEffectFadeOut,
           l10n.videoEditorEffectCircleOpen,
@@ -884,6 +915,10 @@ void main() {
           l10n.videoEditorEffectCurtainClose,
           l10n.videoEditorEffectFocusIn,
           l10n.videoEditorEffectFocusOut,
+          l10n.videoEditorEffectShutterOpen,
+          l10n.videoEditorEffectShutterClose,
+          l10n.videoEditorEffectBlindsOpen,
+          l10n.videoEditorEffectBlindsClose,
         ]),
       );
     });
@@ -922,9 +957,17 @@ void main() {
           EditorEffectType.fireworks,
           EditorEffectType.fog,
           EditorEffectType.butterflies,
+          EditorEffectType.flames,
+          EditorEffectType.shootingStars,
+          EditorEffectType.paperPlanes,
         ].map((type) => shaderTileOf(type)!.values[2]),
-        [for (var style = 0; style < 18; style++) style],
+        [for (var style = 0; style < 21; style++) style],
       );
+      // The shooting stars' tile is half a second later than the others, when
+      // two meteors are on their way across.
+      expect(shaderTileOf(EditorEffectType.shootingStars)!.values[1], 3.5);
+      expect(shaderTileOf(EditorEffectType.flames)!.values[1], 3.0);
+      expect(shaderTileOf(EditorEffectType.paperPlanes)!.values[1], 3.0);
       // After the size, speed, wind and fade come the fireworks' twelve
       // bursts, each an age and a seed: none for the other particles, and two
       // bursts and a rising rocket for the fireworks.
@@ -959,9 +1002,10 @@ void main() {
       expect(shaderTileOf(EditorEffectType.watercolor)!.values[1], 0);
       expect(shaderTileOf(EditorEffectType.oilPaint)!.values[1], 1);
       // One shader draws every look, from the look's own table; the colour
-      // splash listed with them has its own.
+      // splash, the stylized looks and the rainbow cycle listed with them
+      // have their own.
       for (final type in EditorEffectCategory.looks.types.where(
-        (type) => type != EditorEffectType.colorSplash,
+        (type) => lookTableAssets.containsKey(type.customId),
       )) {
         expect(
           shaderTileOf(type)?.asset,
@@ -974,16 +1018,18 @@ void main() {
           reason: type.name,
         );
       }
-      // The ASCII and camcorder tiles read the glyphs their native effects
-      // draw from; no other effect reads a second texture.
+      // The ASCII, camcorder and security cam tiles read the glyphs their
+      // native effects draw from; no other effect reads a second texture.
       expect(shaderTileTextureOf(EditorEffectType.ascii), asciiGlyphsAsset);
       expect(
         shaderTileTextureOf(EditorEffectType.camcorder),
         dateStampGlyphsAsset,
       );
+      expect(shaderTileTextureOf(EditorEffectType.cctv), dateStampGlyphsAsset);
       for (final type in EditorEffectType.values) {
         if (type == EditorEffectType.ascii ||
             type == EditorEffectType.camcorder ||
+            type == EditorEffectType.cctv ||
             lookTableAssets.containsKey(type.customId)) {
           continue;
         }
@@ -1018,6 +1064,41 @@ void main() {
         155 / 255, 188 / 255, 15 / 255, //
         15 / 255, 56 / 255, 15 / 255, //
       ]);
+      // The film burn halfway through its window, its first spots open and
+      // its default arrangement; the LED wall at its default light size.
+      expect(shaderTileOf(EditorEffectType.filmBurn)!.values, [
+        1.0,
+        filmBurnTileProgress,
+        0.0,
+        0.0,
+      ]);
+      expect(shaderTileOf(EditorEffectType.ledWall)!.values, [1.0, 1.0]);
+      // The security cam tile at full strength, with its first noise
+      // pattern, its default noise and tint, the timestamp's length, and the
+      // day, a space and the clock at the time the video was recorded, -1
+      // after its last glyph.
+      expect(
+        shaderTileOf(
+          EditorEffectType.cctv,
+          dateStamp: const DateStampDefaults(
+            day: 19981224,
+            layout: DateStampLayout.monthDayYearSlashes,
+            secondOfDay: 51785,
+          ),
+        )!.values,
+        [
+          1.0, 0.0, 1.0, 0.35, 19.0, //
+          1.0, 2.0, 11.0, 2.0, 4.0, 11.0, 1.0, 9.0, 9.0, 8.0, -1.0, //
+          1.0, 4.0, 18.0, 2.0, 3.0, 18.0, 0.0, 5.0, -1.0, //
+        ],
+      );
+      // Before the editor knows when the video was recorded, the clock
+      // stands alone at midnight.
+      expect(cctvTileValues(null).skip(4), [
+        8.0,
+        0.0, 0.0, 18.0, 0.0, 0.0, 18.0, 0.0, 0.0, //
+        ...List.filled(12, -1.0),
+      ]);
       // The colour splash at full strength, keeping its default red, 2.2°
       // below 0° on the colour wheel, within 15° and fading over 10° more.
       final splash = shaderTileOf(EditorEffectType.colorSplash)!;
@@ -1028,6 +1109,19 @@ void main() {
         15.0,
         10.0,
       ]);
+      // One shader draws cyberpunk and vaporwave, told apart by its second
+      // value, at full strength.
+      final cyberpunk = shaderTileOf(EditorEffectType.cyberpunk)!;
+      expect(cyberpunk.asset, 'shaders/stylized_look.frag');
+      expect(cyberpunk.values, [1.0, 0.0]);
+      final vaporwave = shaderTileOf(EditorEffectType.vaporwave)!;
+      expect(vaporwave.asset, 'shaders/stylized_look.frag');
+      expect(vaporwave.values, [1.0, 1.0]);
+      // The rainbow cycle's still stands a third of the way round, at full
+      // strength.
+      final rainbow = shaderTileOf(EditorEffectType.rainbowCycle)!;
+      expect(rainbow.asset, 'shaders/rainbow_cycle.frag');
+      expect(rainbow.values, [1.0, closeTo(2 * pi / 3, 1e-12)]);
       // One shader draws both tunnels, the spiral one told apart by its last
       // value.
       final tunnels = [EditorEffectType.tunnel, EditorEffectType.spiralTunnel];
@@ -1052,6 +1146,20 @@ void main() {
         isA<ShaderTile>()
             .having((tile) => tile.asset, 'asset', 'shaders/fisheye.frag')
             .having((tile) => tile.values, 'values', [-0.8, 0.5, 0.5, 0.5]),
+      );
+      // Frosted glass at full strength, frosted as much as by default.
+      expect(
+        shaderTileOf(EditorEffectType.frostedGlass),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/frosted_glass.frag')
+            .having((tile) => tile.values, 'values', [1.0, 1.0]),
+      );
+      // A whole tiny planet at full strength, its default size, upright.
+      expect(
+        shaderTileOf(EditorEffectType.tinyPlanet),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/tiny_planet.frag')
+            .having((tile) => tile.values, 'values', [1.0, 1.0, 1.0, 0.0]),
       );
       // The heat haze before its waves rise, at their default size.
       expect(shaderTileOf(EditorEffectType.heatHaze)!.values, [
@@ -1086,10 +1194,32 @@ void main() {
         0.185,
         0.0,
       ]);
+      // The hologram at full strength, in its default cyan-blue, scanlines
+      // and fringe, its band two fifths of the way up at its default
+      // strength, and no flicker.
+      final hologram = shaderTileOf(EditorEffectType.hologram)!;
+      expect(hologram.asset, 'shaders/hologram.frag');
+      expect(hologram.values, [
+        1.0, 64 / 255, 208 / 255, 1.0, 1.0, 1.0, //
+        0.0, 0.4, 1.0, //
+        1.0, 0.0, 0.0, 0.0, //
+      ]);
+      // The emboss at full strength and its default depth.
+      final emboss = shaderTileOf(EditorEffectType.emboss)!;
+      expect(emboss.asset, 'shaders/emboss.frag');
+      expect(emboss.values, [1.0, 1.0]);
+      // The blueprint at full strength, its default sensitivity and grid.
+      final blueprint = shaderTileOf(EditorEffectType.blueprint)!;
+      expect(blueprint.asset, 'shaders/blueprint.frag');
+      expect(blueprint.values, [1.0, 0.5, 1.0]);
       // The handheld sway stands where its tile does with reduced motion.
       final still = handheldSwayTileOf(handheldSwayTileStill);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.asset, still.asset);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.values, still.values);
+      // So does the slow zoom.
+      final zoomed = slowZoomTileOf(slowZoomTileStill);
+      expect(shaderTileOf(EditorEffectType.slowZoom)!.asset, zoomed.asset);
+      expect(shaderTileOf(EditorEffectType.slowZoom)!.values, zoomed.values);
       // One shader draws both bass hits, the subwoofer told apart by its third
       // value: the shockwave with its ring on the way out, the subwoofer
       // bulged out right as it hits.
@@ -1116,6 +1246,21 @@ void main() {
         0.0,
         1.0,
       ]);
+      // The heartbeat at full strength on its lub, at the default punch: the
+      // picture pumped almost all the way in and the vignette swollen.
+      expect(
+        shaderTileOf(EditorEffectType.heartbeat)!.asset,
+        'shaders/heartbeat.frag',
+      );
+      expect(shaderTileOf(EditorEffectType.heartbeat)!.values, [
+        1.0,
+        HeartbeatPulse.pumpAt(HeartbeatPulse.tileSeconds),
+        HeartbeatPulse.swellAt(HeartbeatPulse.tileSeconds),
+      ]);
+      expect(
+        heartbeatTileValues(EditorEffectType.heartbeat)[1],
+        closeTo(0.99, 0.01),
+      );
       // One shader draws every blast, told apart by its third value.
       final blasts = [
         EditorEffectType.plasma,
@@ -1295,6 +1440,26 @@ void main() {
       );
     });
 
+    // The native DeepFriedVideoEffect reads its cast as red, green and blue,
+    // then the block size and the grain, after the intensity.
+    test('fries the deep fried tile in its red-orange cast, at the default '
+        'block size and grain', () {
+      final tile = shaderTileOf(EditorEffectType.deepFried)!;
+
+      expect(tile.asset, 'shaders/deep_fried.frag');
+      expect(tile.values, [1.0, 1.0, 89 / 255, 20 / 255, 1.0, 1.0]);
+    });
+
+    // The native PixelStretchVideoEffect reads the time and the window after
+    // the intensity, then the reach, the speed and the streaks' axis.
+    test('holds the cut line of the pixel stretch tile halfway down, its '
+        'streaks running down from it', () {
+      final tile = shaderTileOf(EditorEffectType.pixelStretch)!;
+
+      expect(tile.asset, 'shaders/pixel_stretch.frag');
+      expect(tile.values, [1.0, 0.0, 0.0, 0.5, 1.0, 0.0, -1.0, 1.0]);
+    });
+
     // The clone trail tile's subject stands at 72% of the width, and its
     // oldest clone six times the default five frames behind it.
     test('walks six clones of the clone trail tile across the thumbnail, '
@@ -1372,6 +1537,80 @@ void main() {
         expect(still[2].abs(), greaterThan(0.9 * still[5]));
       });
     });
+
+    group('slowZoomTileOf', () {
+      test('zooms in as the effect does at full strength and its default '
+          "settings, through the effect's shader", () {
+        final tile = slowZoomTileOf(0.3);
+        final at = const SlowZoom().at(0.3);
+
+        expect(tile.asset, 'shaders/slow_zoom.frag');
+        expect(tile.values, [at.zoom, at.x, at.y]);
+        expect(
+          effectSettingValuesOf(EditorEffectType.slowZoom, const {}),
+          {
+            EffectSettingKeys.direction: 1,
+            EffectSettingKeys.centerX: const SlowZoom().centerX,
+            EffectSettingKeys.centerY: const SlowZoom().centerY,
+          },
+        );
+      });
+
+      test('starts on the whole thumbnail and stands still zoomed in as far '
+          'as it goes', () {
+        expect(slowZoomTileOf(0).values, [1.0, 0.5, 0.5]);
+        expect(
+          slowZoomTileOf(slowZoomTileStill).values.first,
+          closeTo(1 + SlowZoom.reach, 1e-12),
+        );
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'zooms the slow zoom tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const SlowZoomTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
+
+    group('rainbowCycleTileOf', () {
+      test('turns the hues once round the wheel over the loop, through the '
+          "effect's shader at full strength", () {
+        expect(rainbowCycleTileOf(0).values, [1.0, 0.0]);
+        expect(rainbowCycleTileOf(0.25).values, [1.0, closeTo(pi / 2, 1e-12)]);
+        expect(rainbowCycleTileOf(1).values, [1.0, closeTo(2 * pi, 1e-12)]);
+        expect(rainbowCycleTileOf(0.5).asset, 'shaders/rainbow_cycle.frag');
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'turns the rainbow cycle tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const RainbowCycleTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
 
     for (final reduceMotion in [false, true]) {
       testWidgets(

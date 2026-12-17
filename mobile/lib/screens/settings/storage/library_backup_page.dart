@@ -15,6 +15,7 @@ import 'package:openvine/providers/library_backup_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/byte_size_format.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -152,8 +153,8 @@ class _BackupScaffold extends StatelessWidget {
           onBackPressed: () =>
               context.safePop(fallback: RoutePaths.storageManagement),
         ),
-        backgroundColor: context.vineColors.background,
-        body: body,
+        backgroundColor: context.vineColors.nav,
+        body: RoundedContentPanel(child: body),
       ),
     );
   }

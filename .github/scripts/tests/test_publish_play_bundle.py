@@ -6,12 +6,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "mobile" / "scripts"))
 
 import publish_play_bundle
-from release_train.providers import DeferredReview, ProviderError
+from release_train.providers import ConsoleReviewRequired, DeferredReview, Play, ProviderError
 from release_train_fakes import TRANSLATED_SEARCH_NOTES, MemoryLedgerStore
 
 SOURCE = 'a' * 40
@@ -32,7 +32,7 @@ class RecordingPlay:
         self.calls = []
         self.deferred = False
 
-    def upload(self, path, number, digest, *, notes=None):
+    def upload(self, path, number, digest, *, notes=None, allow_console_review=False):
         self.calls.append((path, number, digest, notes))
         if self.deferred:
             raise DeferredReview('Review in progress')
@@ -62,8 +62,45 @@ class PublishBundleTest(unittest.TestCase):
     def publish(self):
         publish_play_bundle.publish_bundle(self.env, ledger=self.ledger, play=self.play)
 
+    def play_requiring_console_submission(self):
+        request = Mock(side_effect=[
+            {"id": "edit-1"},
+            {"versionCode": 123},
+            {},
+            ConsoleReviewRequired("Google Play requires submission from Play Console"),
+            {"id": "edit-1"},
+        ])
+        self.play = Play("synthetic", request=request)
+        return request
+
+    def test_manual_upload_commits_without_sending_for_review(self):
+        request = self.play_requiring_console_submission()
+        with self.assertLogs("release_train.providers", level="WARNING") as logs:
+            self.publish()
+        commit_urls = [call.args[1] for call in request.call_args_list
+                       if ":commit" in call.args[1]]
+        self.assertEqual(len(commit_urls), 2)
+        self.assertIn("changesNotSentForReview=true", commit_urls[1])
+        self.assertIn("submit it for review in Play Console", logs.output[0])
+        self.assertEqual(self.ledger.files["uploads/android/123.json"]["status"], "uploaded")
+
+    def test_scheduled_upload_records_console_submission_error_without_retrying(self):
+        apk_root = Path('build/app/outputs/apk/release')
+        apk_root.mkdir(parents=True)
+        for name in ('app-arm64-v8a-release.apk', 'app-armeabi-v7a-release.apk'):
+            (apk_root / name).write_bytes(name.encode())
+        self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
+        request = self.play_requiring_console_submission()
+        with self.assertRaises(ConsoleReviewRequired):
+            self.publish()
+        commit_urls = [call.args[1] for call in request.call_args_list
+                       if ":commit" in call.args[1]]
+        self.assertEqual(len(commit_urls), 1)
+        self.assertNotIn("changesNotSentForReview", commit_urls[0])
+        self.assertEqual(self.ledger.files["uploads/android/123.json"]["status"], "failed")
+        self.assertIn("artifacts/android-downloads/123.json", self.ledger.files)
+
     def test_provider_failure_retains_private_diagnostic_with_original_artifact(self):
-        from unittest.mock import Mock
         self.play.upload = Mock(side_effect=ProviderError(
             'Google Play internal track failed: HTTP 400',
             diagnostic={'code': 400, 'message': 'private provider detail'}))

@@ -123,6 +123,7 @@ class OutgoingDm {
     this.unconfirmedRecipientWrapJson,
     this.skipNip04Fallback = false,
     this.isVideoShare = false,
+    this.unconfirmedSelfWrapJson,
   }) : rumorId = _rumorIdFromJson(rumorEventJson) ?? id;
 
   /// Opaque durable queue-row handle.
@@ -181,6 +182,10 @@ class OutgoingDm {
   /// the recipient.
   final bool isVideoShare;
 
+  /// The signed own copy of an attempt that no relay accepted; see
+  /// `OutgoingDms.unconfirmedSelfWrapJson`.
+  final String? unconfirmedSelfWrapJson;
+
   /// The kind-14/15 wire rumor id, stable across retries and recipients.
   ///
   /// Legacy and malformed fixtures fall back to [id]. Production rows always
@@ -225,6 +230,7 @@ class OutgoingDm {
     String? unconfirmedRecipientWrapJson,
     bool? skipNip04Fallback,
     bool? isVideoShare,
+    String? unconfirmedSelfWrapJson,
   }) => OutgoingDm(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -251,6 +257,8 @@ class OutgoingDm {
     isVideoShare: isVideoShare ?? this.isVideoShare,
     unconfirmedRecipientWrapJson:
         unconfirmedRecipientWrapJson ?? this.unconfirmedRecipientWrapJson,
+    unconfirmedSelfWrapJson:
+        unconfirmedSelfWrapJson ?? this.unconfirmedSelfWrapJson,
   );
 
   // Full value equality. `id` alone is NOT sufficient: bloc states carry
@@ -285,7 +293,8 @@ class OutgoingDm {
           environment == other.environment &&
           skipNip04Fallback == other.skipNip04Fallback &&
           isVideoShare == other.isVideoShare &&
-          unconfirmedRecipientWrapJson == other.unconfirmedRecipientWrapJson;
+          unconfirmedRecipientWrapJson == other.unconfirmedRecipientWrapJson &&
+          unconfirmedSelfWrapJson == other.unconfirmedSelfWrapJson;
 
   @override
   int get hashCode => Object.hashAll([
@@ -312,6 +321,7 @@ class OutgoingDm {
     skipNip04Fallback,
     isVideoShare,
     unconfirmedRecipientWrapJson,
+    unconfirmedSelfWrapJson,
   ]);
 
   @override
@@ -355,6 +365,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
       skipNip04Fallback: Value(dm.skipNip04Fallback),
       isVideoShare: Value(dm.isVideoShare),
       unconfirmedRecipientWrapJson: Value(dm.unconfirmedRecipientWrapJson),
+      unconfirmedSelfWrapJson: Value(dm.unconfirmedSelfWrapJson),
     );
   }
 
@@ -383,6 +394,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
       skipNip04Fallback: row.skipNip04Fallback,
       isVideoShare: row.isVideoShare,
       unconfirmedRecipientWrapJson: row.unconfirmedRecipientWrapJson,
+      unconfirmedSelfWrapJson: row.unconfirmedSelfWrapJson,
     );
   }
 
@@ -692,6 +704,41 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
           const OutgoingDmsCompanion(
             unconfirmedRecipientWrapJson: Value(null),
           ),
+        );
+    return rows > 0;
+  }
+
+  /// Keeps [wrapJson], the signed own copy of an attempt that no relay
+  /// accepted, so the next attempt re-sends that event rather than a new one
+  /// (#11524).
+  ///
+  /// Applies only while the own copy is still `pending` or `failed`; returns
+  /// `false` otherwise, and for a missing row.
+  Future<bool> recordUnconfirmedSelfWrap({
+    required String id,
+    required String wrapJson,
+  }) async {
+    final rows =
+        await (update(outgoingDms)..where(
+              (t) =>
+                  t.id.equals(id) &
+                  t.selfWrapStatus.isIn([
+                    OutgoingWrapStatus.pending.name,
+                    OutgoingWrapStatus.failed.name,
+                  ]),
+            ))
+            .write(
+              OutgoingDmsCompanion(unconfirmedSelfWrapJson: Value(wrapJson)),
+            );
+    return rows > 0;
+  }
+
+  /// Forgets the own copy [recordUnconfirmedSelfWrap] kept for [id], so the
+  /// next attempt builds a new one. Returns `false` for a missing row.
+  Future<bool> clearUnconfirmedSelfWrap(String id) async {
+    final rows = await (update(outgoingDms)..where((t) => t.id.equals(id)))
+        .write(
+          const OutgoingDmsCompanion(unconfirmedSelfWrapJson: Value(null)),
         );
     return rows > 0;
   }

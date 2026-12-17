@@ -9,4 +9,5 @@
     <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
     <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
     <exclude domain="file" path="openvine/database" />
+    <exclude domain="file" path="wallet" />
 </full-backup-content>

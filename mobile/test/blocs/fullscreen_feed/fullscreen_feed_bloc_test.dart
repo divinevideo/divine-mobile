@@ -517,6 +517,21 @@ void main() {
         expect(baseState, isNot(updatedState));
       });
 
+      test('videoUpdateSignature changes when a content warning '
+          'arrives', () {
+        final video = createTestVideo('video1');
+        final state = FullscreenFeedState(videos: [video]);
+
+        expect(
+          FullscreenFeedState(
+            videos: [
+              video.copyWith(warnLabels: const ['nudity']),
+            ],
+          ),
+          isNot(state),
+        );
+      });
+
       test('videoUpdateSignature is memoized and immutable', () {
         final state = FullscreenFeedState(
           videos: [createTestVideo('video1')],

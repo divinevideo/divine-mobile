@@ -169,15 +169,19 @@ enum BassHits {
 
   /// Seconds into an animation of `animationUs` that the last of `hitsUs` at
   /// or before `effectTimeUs` has reached, with each hit lasting `hitUs`;
-  /// `nil` before the first hit and once that one is over.
-  static func age(hitsUs: [Int64], hitUs: Int64, animationUs: Int64, effectTimeUs: Int64)
-    -> Double?
-  {
+  /// `nil` before the first hit and once that one is over. With `fitToNextHit`,
+  /// a closer hit shortens the animation so it finishes before the next starts.
+  static func age(
+    hitsUs: [Int64], hitUs: Int64, animationUs: Int64, effectTimeUs: Int64,
+    fitToNextHit: Bool = false
+  ) -> Double? {
     guard let index = LightningStrikes.index(strikesUs: hitsUs, effectTimeUs: effectTimeUs)
     else { return nil }
     let sinceUs = effectTimeUs - hitsUs[index]
-    guard sinceUs < hitUs else { return nil }
-    return Double(sinceUs) / Double(hitUs) * Double(animationUs) / 1_000_000
+    let durationUs =
+      fitToNextHit && index + 1 < hitsUs.count ? min(hitUs, hitsUs[index + 1] - hitsUs[index]) : hitUs
+    guard sinceUs < durationUs else { return nil }
+    return Double(sinceUs) / Double(durationUs) * Double(animationUs) / 1_000_000
   }
 }
 

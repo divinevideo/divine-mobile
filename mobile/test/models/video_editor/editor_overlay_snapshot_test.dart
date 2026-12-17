@@ -112,6 +112,33 @@ void main() {
         expect(result.capturedLayers.single.layer.endTime, equals(_s2));
       });
 
+      test('keeps the frames of a text effect, playing from the clip', () {
+        final frames = [
+          Uint8List.fromList([4]),
+          Uint8List.fromList([5]),
+        ];
+        final result = EditorOverlaySnapshot(
+          capturedLayers: [
+            ExportedLayer(
+              layer: TextLayer(
+                text: 'Glitch',
+                startTime: _s4,
+                endTime: _s5,
+                effect: const TextLayerEffect(type: TextLayerEffectType.glitch),
+              ),
+              bytes: Uint8List.fromList([1, 2, 3]),
+              logicalSize: const Size(10, 10),
+              effectFrames: frames,
+            ),
+          ],
+        ).windowedTo(start: _s3, end: _s6);
+
+        final windowed = result.capturedLayers.single;
+        expect(windowed.effectFrames, frames);
+        expect(windowed.effectFrameDuration, isNot(Duration.zero));
+        expect(windowed.layer.startTime, _s1);
+      });
+
       test('drops a layer that ends before the window', () {
         final result = EditorOverlaySnapshot(
           capturedLayers: [_layer(start: _s1, end: _s2)],

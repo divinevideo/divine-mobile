@@ -329,7 +329,7 @@ class AppLocalizationsBg extends AppLocalizations {
       'Избери какви данни за ползване споделяш';
 
   @override
-  String get privacySettingsAnalyticsSection => 'АНАЛИТИКА';
+  String get privacySettingsAnalyticsSection => 'Аналитика';
 
   @override
   String get privacySettingsShareUsage => 'Споделяй данни за ползване';
@@ -357,16 +357,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да запазим това. Индикаторите за писане остават както бяха.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'ИНТЕГРАЦИИ';
+  String get generalSettingsSectionIntegrations => 'Интеграции';
 
   @override
-  String get generalSettingsSectionViewing => 'ГЛЕДАНЕ';
+  String get generalSettingsSectionViewing => 'Гледане';
 
   @override
-  String get generalSettingsSectionCreating => 'СЪЗДАВАНЕ';
+  String get generalSettingsSectionCreating => 'Създаване';
 
   @override
-  String get generalSettingsSectionApp => 'ПРИЛОЖЕНИЕ';
+  String get generalSettingsSectionApp => 'Приложение';
 
   @override
   String get appearanceSettingsTitle => 'Външен вид';
@@ -518,20 +518,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'СЪДЪРЖАНИЕ ЗА ВЪЗРАСТНИ';
+  String get contentFiltersAdultContent => 'Съдържание за възрастни';
 
   @override
   String get contentFiltersViolenceGore => 'НАСИЛИЕ И КРЪВ';
 
   @override
-  String get contentFiltersSubstances => 'ВЕЩЕСТВА';
+  String get contentFiltersSubstances => 'Вещества';
 
   @override
-  String get contentFiltersOther => 'ДРУГО';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Потвърди възрастта си в „Безопасност и поверителност“, за да отключиш филтрите за съдържание за възрастни';
+  String get contentFiltersOther => 'Друго';
 
   @override
   String get contentFiltersShow => 'Показвай';
@@ -541,6 +537,28 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Филтрирай';
+
+  @override
+  String get contentFiltersShowDescription => 'Пуска се както обикновено';
+
+  @override
+  String get contentFiltersWarnDescription => 'Първо те пита';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Никога не се показва';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Потвърди, че си на 18 или повече години';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Това отключва филтрите, отбелязани с катинар.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Отвори „$settingsPage“';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Този акаунт не е наличен';
@@ -2341,6 +2359,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesSheetPlaying => 'Възпроизвежда се';
 
   @override
+  String get seriesSheetNew => 'Нов';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
 
   @override
@@ -2371,6 +2392,38 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get seriesShelfEmpty => 'Още няма поредици';
+
+  @override
+  String get exploreTabSeries => 'Поредици';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Още няма поредици';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Когато авторите започнат да публикуват епизоди, поредиците им ще се появят тук.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Поредиците не можаха да се заредят';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Провери връзката си и опитай пак.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Опитай пак';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Зареждане на поредици';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Епизод $episode, следващ';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
 
   @override
   String get videoSeriesNotCreated =>
@@ -2423,6 +2476,67 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoSeriesPickerNoSeries => 'Без поредица';
+
+  @override
+  String get seriesAddEpisodesAction => 'Добави епизоди';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Докосвай видеата в реда, в който искаш да се пускат.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добави $count епизода',
+      one: 'Добави $count епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавени $count епизода',
+      one: 'Добавен $count епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count видеа не можаха да се добавят. Опитай пак.',
+      one: '$count видео не можа да се добави. Опитай пак.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Няма други видеа за добавяне';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Преместване в тази поредица?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count видеа са епизоди от друга поредица. Ще бъдат махнати от нея.',
+      one: '$count видео е епизод от друга поредица. Ще бъде махнато от нея.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Премести';
 
   @override
   String get videoSeriesNewSeries => 'Нова поредица';
@@ -3373,6 +3487,23 @@ class AppLocalizationsBg extends AppLocalizations {
       'Възстановяване на настройките по подразбиране';
 
   @override
+  String get notificationSettingsDelivery => 'Доставяне';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Веднага';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Всяко известие в момента, в който се случи';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Обобщено';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'По-малко сигнали: групираме харесванията и репостовете и мълчим нощем';
+
+  @override
   String get notificationSettingsTypes => 'Видове известия';
 
   @override
@@ -3461,13 +3592,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Скривай видеа, обслужвани от други медийни хостове';
 
   @override
-  String get safetySettingsModeration => 'УМЕРЕНОСТ';
+  String get safetySettingsModeration => 'Умереност';
 
   @override
-  String get safetySettingsBlockedUsers => 'БЛОКИРАНИ ПОТРЕБИТЕЛИ';
+  String get safetySettingsBlockedUsers => 'Блокирани потребители';
 
   @override
-  String get safetySettingsAgeVerification => 'ПРОВЕРКА НА ВЪЗРАСТТА';
+  String get safetySettingsAgeVerification => 'Проверка на възрастта';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -3478,7 +3609,25 @@ class AppLocalizationsBg extends AppLocalizations {
       'Изисква се за гледане на съдържание за възрастни';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Отключва филтрите за алкохол, тютюн, наркотици, ругатни и хазарт. Настройките за NSFW съдържание се управляват на divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Заключено за твоя акаунт';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Профилът ти още не е потвърден, затова тази настройка е на изчакване.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Опитай пак';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Проверяваме...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Не можем да проверим профила ти в момента. Опитай пак след малко.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -4332,9 +4481,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Запази с воден знак';
 
   @override
-  String get dmAttachVideo => 'Прикачи видео';
-
-  @override
   String get dmVideoUnavailable => 'Видеото не можа да се отвори';
 
   @override
@@ -4342,6 +4488,22 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Видеото не можа да се изпрати';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Връзката ти прекъсна по време на изпращането. Опитай пак.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Връзката ти прекъсна по време на изпращането на черновата. Опитай пак.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Сървърът ни се спъна. Опитай пак след малко.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Сървърът ни се спъна при изпращането на черновата. Опитай пак след малко.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4353,6 +4515,41 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Видео от галерията ти';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Чернова от библиотеката ти';
+
+  @override
+  String get dmDraftPickerTitle => 'Добави чернова';
+
+  @override
+  String get dmComposerShowEmoji => 'Покажи емоджита';
+
+  @override
+  String get dmComposerShowKeyboard => 'Покажи клавиатурата';
+
+  @override
+  String get dmAttachRecordVideo => 'Запиши видео';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Видео';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Чернова';
+
+  @override
+  String get dmAttachSticker => 'Добави стикер';
+
+  @override
+  String get dmSticker => 'Стикер';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Стикер: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Могат да използват това, което изпращаш';
 
   @override
   String get dmClipBadge => 'Клип';
@@ -4409,8 +4606,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Видеото не беше изпратено';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Не успяхме да потвърдим, че клипът е заснет с камерата на Divine, затова не може да се изпрати като клип.';
+  String get dmClipNotVerifiedWarning =>
+      'Не успяхме да потвърдим, че клипът е заснет с камерата на Divine, затова няма да могат да го добавят към клиповете си.';
+
+  @override
+  String get dmClipSendAnyway => 'Изпрати въпреки това';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Един клип не можа да бъде потвърден. Отвори чата, за да го изпратиш въпреки това.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Клипът още не е изпратен';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4508,6 +4715,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get shareSheetShareVia => 'Сподели чрез';
+
+  @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
 
   @override
   String get shareSheetEventJson => 'Събитие JSON';
@@ -4650,6 +4860,12 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Видеото с воден знак се запазва в галерията...';
+
+  @override
+  String get instagramStoryShareOpening => 'Отваряне на Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Споделянето в Instagram не мина';
 
   @override
   String get shareMenuBookmarks => 'Отметки';
@@ -5276,6 +5492,13 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Няма нищо ново от хората, които следваш.\nНамери още творци, които ти допадат, и ги последвай.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Всичко е видяно.\nВече видя всички видеа от хората, които следваш.';
+
+  @override
+  String get feedFollowingShowSeen => 'Гледай ги отново';
 
   @override
   String get feedLatestEmpty => 'Още няма нови видеа.\nПровери пак скоро.';
@@ -6852,9 +7075,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Никой не чете този разговор. Вместо това пишете на Divine Moderation.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => 'Изтриването за всички не се получи.';
@@ -9856,6 +10076,12 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не е налично, докато има добавено аудио';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Авто';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Ръчно';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Ръчна експозиция';
 
@@ -10204,6 +10430,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Сортиране на пиксели';
 
   @override
+  String get videoEditorEffectDeepFried => 'Дийп фрайд';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Разтягане на пиксели';
+
+  @override
   String get videoEditorEffectFisheye => 'Рибешко око';
 
   @override
@@ -10247,6 +10479,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'Северно сияние';
+
+  @override
+  String get videoEditorEffectFirelight => 'Светлина от огън';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Черна светлина';
 
   @override
   String get videoEditorEffectSnow => 'Сняг';
@@ -10306,6 +10544,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Пеперуди';
 
   @override
+  String get videoEditorEffectFlames => 'Пламъци';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Падащи звезди';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'Хартиени самолетчета';
+
+  @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
 
   @override
@@ -10325,6 +10572,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Субуфер';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Сърцебиене';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'Бавен зум';
 
   @override
   String get videoEditorEffectPlasma => 'Плазма';
@@ -10348,6 +10601,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Оребрено стъкло';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Матово стъкло';
+
+  @override
   String get videoEditorEffectTunnel => 'Тунел';
 
   @override
@@ -10360,6 +10616,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Счупено стъкло';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Малка планета';
+
+  @override
   String get videoEditorEffectEightBit => '8-битов';
 
   @override
@@ -10370,6 +10629,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectHandheld => 'Екран на джобна конзола';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'Изгоряла лента';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED стена';
+
+  @override
+  String get videoEditorEffectCctv => 'Охранителна камера';
 
   @override
   String get videoEditorEffectRiso => 'Ризограф';
@@ -10414,6 +10682,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectXRay => 'Рентген';
 
   @override
+  String get videoEditorEffectHologram => 'Холограма';
+
+  @override
+  String get videoEditorEffectEmboss => 'Релеф';
+
+  @override
+  String get videoEditorEffectBlueprint => 'Чертеж';
+
+  @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';
 
   @override
@@ -10445,6 +10722,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'Цветен акцент';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Киберпънк';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Вейпъруейв';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Цикъл на дъгата';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Ретро';
@@ -10539,6 +10825,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Размер на пикселите';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Брой ламели';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'Брой ламели';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10588,6 +10880,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Пикселизация в края';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Отваряне на блендата';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Затваряне на блендата';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Отваряне на щорите';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Затваряне на щорите';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -10841,6 +11145,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Контур';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Дълбочина';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Нива';
 
   @override
@@ -10922,6 +11229,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectSettingFlicker => 'Трептене';
 
   @override
+  String get videoEditorEffectSettingGlow => 'Сияние';
+
+  @override
   String get videoEditorEffectSettingVignette => 'Винетка';
 
   @override
@@ -10941,6 +11251,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Формат';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Час';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Светъл нюанс';
@@ -11547,6 +11860,30 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Цвят на сянката';
 
   @override
+  String get videoEditorTextLook => 'Ефект';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Блясък';
+
+  @override
+  String get videoEditorTextLookHollow => 'Кухо';
+
+  @override
+  String get videoEditorTextLookChrome => 'Хром';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Дишане';
+
+  @override
+  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
+
+  @override
+  String get videoEditorTextLookColor => 'Цвят на ефекта';
+
+  @override
   String get videoEditorTextLineHeight => 'Височина на реда';
 
   @override
@@ -11569,6 +11906,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Извиване';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Формат';
+
+  @override
+  String get videoEditorTextThickness => 'Дебелина';
+
+  @override
+  String get videoEditorTextStrength => 'Интензивност';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Използва се';
 
   @override
   String get videoEditorTextFillSolid => 'Плътен';
@@ -15965,7 +16314,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Подкрепи Divine';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16036,6 +16385,17 @@ class AppLocalizationsBg extends AppLocalizations {
       'Членствата в тази версия на Divine минават през Google Play или App Store. Идват и други начини да подкрепиш Divine.';
 
   @override
+  String get supporterPricePerMonth => 'на месец';
+
+  @override
+  String get supporterPricePerYear => 'на година';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Спести $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Възстанови покупките';
 
   @override
@@ -16059,6 +16419,10 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Покупката не завърши. Не ти е начислено нищо.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Цената или офертата се промени, преди да платиш. Не ти е начислено нищо. Прегледай плановете и опитай пак.';
 
   @override
   String get supporterErrorPurchasePending => 'Покупката ти чака одобрение.';
@@ -17095,7 +17459,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'Излезе нова актуализация. Виж я →';
+  String get updateGentleTitle => 'Нова версия';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Излезе $version';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17321,9 +17690,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => 'Нов списък с видеа';
 
   @override
   String get peopleListsPublicNotice =>
@@ -17796,6 +18162,34 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Членове на групата';
+
+  @override
+  String get inboxRenameGroup => 'Преименувай групата';
+
+  @override
+  String get inboxGroupNameLabel => 'Име на групата';
+
+  @override
+  String get inboxRenameGroupSave => 'Запази';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Групата не можа да се преименува. Опитай пак.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Ти преименува групата на „$name“';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender преименува групата на „$name“';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Групата е преименувана на „$name“';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Да напуснеш групата?';
@@ -18892,4 +19286,497 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine има нулева толерантност към неприемливо съдържание и злоупотребяващи потребители.';
+
+  @override
+  String get cameraTipsOpenLabel => '6-секундни съвети';
+
+  @override
+  String get cameraTipsSheetTitle => '6-секундни съвети';
+
+  @override
+  String get cameraTipsAttribution => 'Уроци от @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'За този инструмент';
+
+  @override
+  String get cameraTipsMoreSection => 'Още 6-секундни съвети';
+
+  @override
+  String get cameraTipsAllSection => 'Гледай 6-секундни уроци';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Видео уроците не успяха да се заредят';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Опитай отново';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Провери отново скоро за нови 6-секундни уроци от @howtodivine.';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Пусни урока';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Паузирай урока';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Затвори плейъра на урока';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'Гледай урока на цял екран';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Изход от цял екран';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Зареждане на уроците';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Музика: $work от $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Автор';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author в $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Лиценз';
+
+  @override
+  String get cameraTipsCreditEdited => 'Редактирана за този урок';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Прегледът не е наличен в момента';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Докосни или задръж бутона, за да заснемеш клипове до 6 секунди, после ги довърши в редактора.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Докосни бутона, за да снимаш кадър по кадър и да създадеш повтаряща се анимация.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Покани приятели да заснемете заедно 6-секунден цикъл на разделен екран.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Докосни и задръж някъде върху квадратния преглед за мигновени 6-секундни цикли.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Всяко видео в Divine се заснема в приложението, за да остане емисията създадена от хора.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Режи клипове, добавяй звуци, рисувай или слагай стикери — черновата ти остава защитена.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Оформяй текстови слоеве и ги влачи навсякъде в кадъра.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Рисувай директно върху видеото, подчертавай моменти или скривай избрани зони.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Добавяй споменавания, подкани или стикери за отговор, за да се включат и други.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Наслагвай музика, свои звуци или глас зад кадър и ги синхронизирай с клиповете.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Подреждай клипове на разделен екран или ги отделяй като плаващи наслагвания.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Комбинирай визуални ефекти, филтри и цветови настройки за уникална визия.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Заснемане на клипове със звуци и ефекти';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Снимай анимация кадър по кадър';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Заснеми цикъл на разделен екран с приятели';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Задръж някъде за квадратни 6-сек. цикли';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Защо видеата в Divine се снимат в приложението';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Докосни или задръж за запис';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Докосни за да заснемеш кадър';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Докосни и задръж някъде за запис';
+
+  @override
+  String get walletTitle => 'Портфейл';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash и Zap-ове';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Портфейлът не е наличен за този акаунт.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Одобрете настройката на портфейла';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Вашият подписващ клиент се нуждае от разрешение, за да настрои вашия Cashu портфейл.';
+
+  @override
+  String get walletApprovalNeededAction => 'Опитайте отново';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Проверява се предишно плащане във фонов режим. Обновете, ако балансът изглежда непълен.';
+
+  @override
+  String get walletRefreshTooltip => 'Обновяване на портфейла';
+
+  @override
+  String get walletDepositAction => 'Депозит';
+
+  @override
+  String get walletWithdrawAction => 'Теглене';
+
+  @override
+  String get walletReceiveTokenAction => 'Получи токен';
+
+  @override
+  String get walletSendTokenAction => 'Изпрати токен';
+
+  @override
+  String get walletDepositTitle => 'Депозит чрез Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Сума (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Създай фактура';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning фактура';
+
+  @override
+  String get walletCopyInvoiceAction => 'Копирай фактурата';
+
+  @override
+  String get walletInvoiceCopied => 'Фактурата е копирана в клипборда';
+
+  @override
+  String get walletCheckPaymentAction => 'Провери плащането';
+
+  @override
+  String get walletDismissAction => 'Затвори';
+
+  @override
+  String get walletWithdrawTitle => 'Плати Lightning фактура';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 фактура';
+
+  @override
+  String get walletPayInvoiceAction => 'Плати фактурата';
+
+  @override
+  String get walletReceiveTokenTitle => 'Осребри Cashu токен';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu токен (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Осребри';
+
+  @override
+  String get walletSendTokenTitle => 'Създай Cashu токен';
+
+  @override
+  String get walletExportTokenAction => 'Създай токен';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu токенът е готов';
+
+  @override
+  String get walletCopyTokenAction => 'Копирай токена';
+
+  @override
+  String get walletTokenCopied => 'Токенът е копиран в клипборда';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning адресът е копиран';
+
+  @override
+  String get walletMintsSectionTitle => 'Минтове';
+
+  @override
+  String get walletNoMintsConfigured => 'Все още няма настроени минтове.';
+
+  @override
+  String get walletAddMintAction => 'Добави минт';
+
+  @override
+  String get walletAddMintTitle => 'Добави Cashu минт';
+
+  @override
+  String get walletMintUrlLabel => 'URL на минта';
+
+  @override
+  String get walletHistorySectionTitle => 'Скорошна активност';
+
+  @override
+  String get walletHistoryEmpty => 'Все още няма активност в портфейла.';
+
+  @override
+  String get walletHistoryReceived => 'Получено';
+
+  @override
+  String get walletHistorySent => 'Изпратено';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавени са $count sats към портфейла ви',
+      one: 'Добавен е $count sat към портфейла ви',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Фактурата все още не е платена. Платете я и проверете отново.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осребрени са $count sats',
+      one: 'Осребрен е $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Създаден е токен за $count sats',
+      one: 'Създаден е токен за $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Платени са $count sats',
+      one: 'Платен е $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Плащането очаква потвърждение.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Статусът на плащането е несигурен — средствата може все още да се обработват. Обновете портфейла преди нов опит.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Минтът е добавен';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Няма достатъчно сатошита за сумата и таксите.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Получателят не може да приема Zaps.';
+
+  @override
+  String get walletGenericError => 'Операцията с портфейла не бе успешна';
+
+  @override
+  String get walletNotReadyError =>
+      'Портфейлът все още не е готов. Отворете Портфейл в Настройки, за да завършите настройката.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Изпрати Zap на $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Изпрати Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Персонализирана сума (sats)';
+
+  @override
+  String get zapCommentLabel => 'Бележка (може да е публична)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Изпрати $count sats',
+      one: 'Изпрати $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Недостатъчен баланс. Депозирайте sats чрез Lightning, за да продължите.';
+
+  @override
+  String get zapAddSatsAction => 'Добави sats чрез Lightning';
+
+  @override
+  String get zapSendingLabel => 'Изпращане на Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Изпратени са $count sats',
+      one: 'Изпратен е $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap очаква потвърждение';
+
+  @override
+  String get zapUncertainTitle => 'Несигурен статус на Zap';
+
+  @override
+  String get zapUncertainBody =>
+      'Това плащане може все още да се обработва. Не опитвайте отново на сляпо — обновете портфейла си първо.';
+
+  @override
+  String get zapFailedTitle => 'Zap не бе успешен';
+
+  @override
+  String get zapDoneAction => 'Готово';
+
+  @override
+  String get zapRetryAction => 'Опитайте отново';
+
+  @override
+  String get zapCancelAction => 'Отказ';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Изпращането на Zaps е деактивирано за този акаунт.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Моля, проверете фактурата или токена и опитайте отново.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Първо преместете средствата от портфейла';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Портфейлът ви все още съдържа ecash сатоши. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Плащане от портфейла все още се обработва във фонов режим. Отворете портфейла си и опреснете, докато приключи, преди да изтриете този акаунт.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Имате експортиран Cashu токен, който все още не е осребрен. Проверете статуса му или го върнете обратно, преди да изтриете този акаунт.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'На това устройство има локален файл на портфейла, но ключът му за шифроване не можа да бъде прочетен. Проверете портфейла си, преди да изтриете този акаунт.';
+
+  @override
+  String get walletOpenWalletAction => 'Отвори портфейла';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Балансите в ecash се съхраняват от вашия Cashu mint, а не от Divine. Divine не може да възстанови средства, ако даден mint спре работа или престане да приема токени.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Изпращането на Zaps и новите депозити са деактивирани за този акаунт. Все още можете да изтеглите или експортирате оставащия си баланс.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Върни обратно';
+
+  @override
+  String get walletReviewPaymentAction => 'Преглед на плащането';
+
+  @override
+  String get walletReviewTokenAction => 'Преглед на токена';
+
+  @override
+  String get walletPreviewAmountLabel => 'Сума';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Макс. резерв за такса';
+
+  @override
+  String get walletPreviewMintLabel => 'Минт';
+
+  @override
+  String get walletEditInputAction => 'Редактирай';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Този токен е от непознат mint ($mintHost). Осребрявайте токени само от mint-ове, на които имате доверие.';
+  }
 }

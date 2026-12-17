@@ -13,6 +13,9 @@ Future<String> getSharedDatabasePath() async {
   throw UnsupportedError('No database implementation found for this platform');
 }
 
+/// The fresh Android database startup path is native-only.
+Future<bool> hasAndroidDatabaseDirectory() async => false;
+
 /// Stub implementation - will be replaced by conditional imports
 QueryExecutor openEncryptedConnection({
   required String rawKeyHex,

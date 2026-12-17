@@ -9,6 +9,7 @@ environment:
 
 dependencies:
   account_state_repository:
+  characters: ^1.4.1
   crypto: ^3.0.7
   db_client:
     path: ../db_client

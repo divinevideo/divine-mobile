@@ -439,10 +439,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get contentFiltersOther => 'その他';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'アダルトコンテンツのフィルターを使うには、[安全とプライバシー] 設定で年齢を確認してね';
-
-  @override
   String get contentFiltersShow => '表示';
 
   @override
@@ -450,6 +446,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'フィルターで除外';
+
+  @override
+  String get contentFiltersShowDescription => 'いつもどおり再生';
+
+  @override
+  String get contentFiltersWarnDescription => '先に確認';
+
+  @override
+  String get contentFiltersFilterOutDescription => '表示されません';
+
+  @override
+  String get contentFiltersAgeGateTitle => '18歳以上であることを確認してください';
+
+  @override
+  String get contentFiltersAgeGateBody => '鍵マークの付いたフィルターを使えるようになります。';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '「$settingsPage」を開く';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'このアカウントは見れないよ';
@@ -2139,6 +2155,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesSheetPlaying => '再生中';
 
   @override
+  String get seriesSheetNew => '新着';
+
+  @override
   String get seriesStripShowAllEpisodes => 'すべてのエピソードを表示';
 
   @override
@@ -2169,6 +2188,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get seriesShelfEmpty => 'まだシリーズはありません';
+
+  @override
+  String get exploreTabSeries => 'シリーズ';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'まだシリーズはありません';
+
+  @override
+  String get seriesDiscoveryEmptyBody => 'クリエイターがエピソードを投稿し始めると、ここにシリーズが表示されます。';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'シリーズを読み込めませんでした';
+
+  @override
+  String get seriesDiscoveryErrorBody => '接続を確認して、もう一度お試しください。';
+
+  @override
+  String get seriesDiscoveryRetry => 'もう一回';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'シリーズを読み込み中';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '第$episode話、次に見る';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status：$title';
+  }
 
   @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
@@ -2219,6 +2269,61 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoSeriesPickerNoSeries => 'シリーズなし';
+
+  @override
+  String get seriesAddEpisodesAction => 'エピソードを追加';
+
+  @override
+  String get seriesAddEpisodesHint => '再生したい順に動画をタップしてください。';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count話を追加',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count話を追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count本の動画を追加できませんでした。もう一度お試しください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => '追加できる動画はほかにありません';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'このシリーズに移動しますか？';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count本の動画は別のシリーズのエピソードです。移動すると、そのシリーズから外れます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => '移動';
 
   @override
   String get videoSeriesNewSeries => '新しいシリーズ';
@@ -3118,6 +3223,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notificationSettingsResetTooltip => '既定値にリセット';
 
   @override
+  String get notificationSettingsDelivery => '配信方法';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'すぐに届ける';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle => '通知をその瞬間にお届けします';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'まとめて届ける';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '通知を控えめに：いいねとリポストをまとめ、夜間は静かにします';
+
+  @override
   String get notificationSettingsTypes => '通知の種類';
 
   @override
@@ -3210,7 +3331,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get safetySettingsAgeRequired => 'アダルトコンテンツの閲覧に必要だよ';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'アルコール、タバコ、薬物、不適切な言葉、ギャンブルのフィルターを使えるようになります。NSFWコンテンツ設定はdivine.videoで管理されます。';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'あなたのアカウントではロックされてるよ';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'アカウントがまだ確認されていないため、この設定は保留中です。';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => '再試行';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '確認中...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      '今はアカウントを確認できません。少し経ってからもう一度お試しください。';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -4017,9 +4156,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'ウォーターマーク付きで保存';
 
   @override
-  String get dmAttachVideo => '動画を添付';
-
-  @override
   String get dmVideoUnavailable => '動画を開けませんでした';
 
   @override
@@ -4027,6 +4163,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => '動画を送信できませんでした';
+
+  @override
+  String get dmVideoSendConnectionLost => '送信中に接続が切れました。もう一度お試しください。';
+
+  @override
+  String get dmDraftSendConnectionLost => '下書きの送信中に接続が切れました。もう一度お試しください。';
+
+  @override
+  String get dmVideoSendServerError => 'サーバーで問題が発生しました。少し時間をおいてもう一度お試しください。';
+
+  @override
+  String get dmDraftSendServerError =>
+      '下書きの送信中にサーバーで問題が発生しました。少し時間をおいてもう一度お試しください。';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4038,6 +4187,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ギャラリーの動画';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ライブラリの下書き';
+
+  @override
+  String get dmDraftPickerTitle => '下書きを追加';
+
+  @override
+  String get dmComposerShowEmoji => '絵文字を表示';
+
+  @override
+  String get dmComposerShowKeyboard => 'キーボードを表示';
+
+  @override
+  String get dmAttachRecordVideo => '動画を撮影';
+
+  @override
+  String get dmComposerAttachmentVideo => '動画';
+
+  @override
+  String get dmComposerAttachmentDraft => '下書き';
+
+  @override
+  String get dmAttachSticker => 'ステッカーを追加';
+
+  @override
+  String get dmSticker => 'ステッカー';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ステッカー：$name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '送ったものは相手が使えます';
 
   @override
   String get dmClipBadge => 'クリップ';
@@ -4093,8 +4277,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '動画を送信できませんでした';
 
   @override
-  String get dmClipSendNotVerified =>
-      'このクリップがDivineのカメラで撮影されたことを確認できなかったため、クリップとして送信できません';
+  String get dmClipNotVerifiedWarning =>
+      'このクリップがDivineのカメラで撮影されたことを確認できなかったため、相手は自分のクリップに追加できません';
+
+  @override
+  String get dmClipSendAnyway => 'このまま送信';
+
+  @override
+  String get dmClipNotVerifiedOutcome => 'クリップを確認できませんでした。チャットを開いて、このまま送信できます';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'クリップはまだ送信されていません';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4185,6 +4378,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get shareSheetShareVia => '他のアプリで共有';
+
+  @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
 
   @override
   String get shareSheetEventJson => 'イベント JSON';
@@ -4318,6 +4514,12 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'ウォーターマーク付き動画をカメラロールに保存してるよ...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagramを開いています';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagramへの共有がうまくいかなかった';
 
   @override
   String get shareMenuBookmarks => 'ブックマーク';
@@ -4915,6 +5117,12 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'フォロー中の人の新しい動画はありません。\n気に入ったクリエイターをもっと見つけてフォローしましょう。';
+
+  @override
+  String get feedFollowingAllSeen => 'すべて見終わりました。\nフォロー中の人の動画はすべて視聴済みです。';
+
+  @override
+  String get feedFollowingShowSeen => 'もう一度見る';
 
   @override
   String get feedLatestEmpty => '新しい動画はまだありません。\nしばらくしてからもう一度確認してください。';
@@ -6428,9 +6636,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'このスレッドは誰も読んでいません。Divine Moderation にメッセージを送ってください。';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => '全員から削除できませんでした。';
@@ -9295,6 +9500,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'オーディオを追加している間は使えません';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => '自動';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '手動';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'マニュアル露出';
 
   @override
@@ -9632,6 +9843,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'ピクセルソート';
 
   @override
+  String get videoEditorEffectDeepFried => 'ディープフライド';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'ピクセルストレッチ';
+
+  @override
   String get videoEditorEffectFisheye => '魚眼';
 
   @override
@@ -9675,6 +9892,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'オーロラ';
+
+  @override
+  String get videoEditorEffectFirelight => '焚き火の明かり';
+
+  @override
+  String get videoEditorEffectBlackLight => 'ブラックライト';
 
   @override
   String get videoEditorEffectSnow => '雪';
@@ -9734,6 +9957,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectButterflies => '蝶';
 
   @override
+  String get videoEditorEffectFlames => '炎';
+
+  @override
+  String get videoEditorEffectShootingStars => '流れ星';
+
+  @override
+  String get videoEditorEffectPaperPlanes => '紙飛行機';
+
+  @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
 
   @override
@@ -9753,6 +9985,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'サブウーファー';
+
+  @override
+  String get videoEditorEffectHeartbeat => '鼓動';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'スローズーム';
 
   @override
   String get videoEditorEffectPlasma => 'プラズマ';
@@ -9776,6 +10014,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'モールガラス';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'すりガラス';
+
+  @override
   String get videoEditorEffectTunnel => 'トンネル';
 
   @override
@@ -9788,6 +10029,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '割れたガラス';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'リトルプラネット';
+
+  @override
   String get videoEditorEffectEightBit => '8ビット';
 
   @override
@@ -9798,6 +10042,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectHandheld => '携帯ゲーム機の画面';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'フィルム焼け';
+
+  @override
+  String get videoEditorEffectLedWall => 'LEDビジョン';
+
+  @override
+  String get videoEditorEffectCctv => '防犯カメラ';
 
   @override
   String get videoEditorEffectRiso => 'リソグラフ';
@@ -9842,6 +10095,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectXRay => 'X線';
 
   @override
+  String get videoEditorEffectHologram => 'ホログラム';
+
+  @override
+  String get videoEditorEffectEmboss => 'エンボス';
+
+  @override
+  String get videoEditorEffectBlueprint => '青写真';
+
+  @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';
 
   @override
@@ -9873,6 +10135,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectColorSplash => 'パートカラー';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'サイバーパンク';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ヴェイパーウェイヴ';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '虹色サイクル';
 
   @override
   String get videoEditorEffectCategoryRetro => 'レトロ';
@@ -9964,6 +10235,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'ピクセルの大きさ';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '羽根の数';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => '羽根の数';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10013,6 +10290,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'モザイクアウト';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'シャッターオープン';
+
+  @override
+  String get videoEditorEffectShutterClose => 'シャッタークローズ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ブラインドオープン';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ブラインドクローズ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -10261,6 +10550,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectSettingOutline => '輪郭';
 
   @override
+  String get videoEditorEffectSettingDepth => '深さ';
+
+  @override
   String get videoEditorEffectSettingLevels => '階調';
 
   @override
@@ -10342,6 +10634,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectSettingFlicker => 'ちらつき';
 
   @override
+  String get videoEditorEffectSettingGlow => 'グロー';
+
+  @override
   String get videoEditorEffectSettingVignette => '周辺減光';
 
   @override
@@ -10361,6 +10656,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '表示形式';
+
+  @override
+  String get videoEditorEffectSettingTime => '時刻';
 
   @override
   String get videoEditorEffectSettingLightShade => '明るい色';
@@ -10952,6 +11250,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextShadowColor => '影の色';
 
   @override
+  String get videoEditorTextLook => 'エフェクト';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'シャイン';
+
+  @override
+  String get videoEditorTextLookHollow => '中抜き';
+
+  @override
+  String get videoEditorTextLookChrome => 'クローム';
+
+  @override
+  String get videoEditorTextLookBreathe => '呼吸';
+
+  @override
+  String get videoEditorTextLookStrength => 'エフェクトの強さ';
+
+  @override
+  String get videoEditorTextLookColor => 'エフェクトの色';
+
+  @override
   String get videoEditorTextLineHeight => '行の高さ';
 
   @override
@@ -10974,6 +11296,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'カーブ';
+
+  @override
+  String get videoEditorTextStyleFormat => '書式';
+
+  @override
+  String get videoEditorTextThickness => '太さ';
+
+  @override
+  String get videoEditorTextStrength => '強さ';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
 
   @override
   String get videoEditorTextFillSolid => '単色';
@@ -15084,7 +15418,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'サポーターになる';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15149,6 +15483,17 @@ class AppLocalizationsJa extends AppLocalizations {
       'このバージョンのDivineでは、メンバーシップはGoogle PlayかApp Store経由だよ。Divineを応援するほかの方法も準備中。';
 
   @override
+  String get supporterPricePerMonth => '月額';
+
+  @override
+  String get supporterPricePerYear => '年額';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percentお得';
+  }
+
+  @override
   String get supporterRestorePurchases => '購入を復元';
 
   @override
@@ -15170,6 +15515,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get supporterErrorPurchaseFailed => '購入が完了しなかったよ。課金はされていないよ。';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      '支払いの前に価格か特典が変わったよ。課金はされていないよ。プランを確認して、もう一回試してみて。';
 
   @override
   String get supporterErrorPurchasePending => '購入は承認待ちだよ。';
@@ -16171,7 +16520,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => '新しいアップデートが公開されました。チェックする →';
+  String get updateGentleTitle => '新しいアップデート';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'バージョン $version が公開されました';
+  }
 
   @override
   String get updateModerateTitle => '前回の確認後にアップデートが公開されました';
@@ -16380,9 +16734,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
-
-  @override
-  String get listNewVideoList => '新しい動画リスト';
 
   @override
   String get peopleListsPublicNotice =>
@@ -16835,6 +17186,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'グループのメンバー';
+
+  @override
+  String get inboxRenameGroup => 'グループ名を変更';
+
+  @override
+  String get inboxGroupNameLabel => 'グループ名';
+
+  @override
+  String get inboxRenameGroupSave => '保存';
+
+  @override
+  String get inboxRenameGroupFailed => 'グループ名を変更できませんでした。もう一度お試しください。';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'グループ名を「$name」に変更しました';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$senderさんがグループ名を「$name」に変更しました';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'グループ名が「$name」に変更されました';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'グループから退出しますか？';
@@ -17882,4 +18260,473 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divineは不適切なコンテンツや悪質なユーザーを一切容認しません。';
+
+  @override
+  String get cameraTipsOpenLabel => '6秒ヒント';
+
+  @override
+  String get cameraTipsSheetTitle => '6秒ヒント';
+
+  @override
+  String get cameraTipsAttribution => 'チュートリアル：@howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'このツールのヒント';
+
+  @override
+  String get cameraTipsMoreSection => 'その他の6秒ヒント';
+
+  @override
+  String get cameraTipsAllSection => '6秒チュートリアルを見る';
+
+  @override
+  String get cameraTipsLoadErrorTitle => '動画チュートリアルを読み込めませんでした';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'もう一度試す';
+
+  @override
+  String get cameraTipsEmptyMessage => '@howtodivine の新しい6秒チュートリアルを近日公開予定です。';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'チュートリアルを再生';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'チュートリアルを一時停止';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'チュートリアル再生を閉じる';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'チュートリアルを全画面で見る';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => '全画面表示を終了';
+
+  @override
+  String get cameraTipsLoadingLabel => 'チュートリアルを読み込み中';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return '音楽：$authorの$work';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'クリエイター';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$sourceの$author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'ライセンス';
+
+  @override
+  String get cameraTipsCreditEdited => 'このチュートリアル用に編集しています';
+
+  @override
+  String get cameraTipsVideoUnavailable => '現在プレビューを再生できません';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'シャッターをタップまたは長押しして最大6秒のクリップを撮影し、エディタで仕上げられます。';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'シャッターをタップして1コマずつ撮影し、ループアニメーションを作れます。';
+
+  @override
+  String get cameraTipsQuickTipTogether => '友だちを招待して、分割画面の6秒ループを一緒に撮影できます。';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      '正方形プレビューのどこでも長押しすると、その場で6秒ループを撮影できます。';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Divineの動画はすべてアプリ内で撮影され、人による本物のフィードを保っています。';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'クリップのトリミング、サウンド追加、描画、ステッカー配置を試しても下書きは安全に保たれます。';
+
+  @override
+  String get cameraTipsQuickTipEditorText => 'テキストのスタイルを整え、画面内の好きな場所へドラッグできます。';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      '動画に直接描き込んだり、注目部分を強調したり、隠したい箇所を覆ったりできます。';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'メンション、お題、返信ステッカーを追加して、他の人をループに巻き込めます。';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      '音楽やカスタム音声、ボイスオーバーを重ねてクリップに合わせてタイミング調整できます。';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'クリップを分割レイアウトに並べたり、浮かぶオーバーレイとして切り離したりできます。';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'エフェクト、フィルター、色調整を組み合わせてループに独自の雰囲気を出せます。';
+
+  @override
+  String get videoRecorderModeHintCapture => 'サウンドやエフェクト付きのマルチクリップ撮影';
+
+  @override
+  String get videoRecorderModeHintStopMotion => '1コマずつ撮影してアニメを作成';
+
+  @override
+  String get videoRecorderModeHintTogether => '友だちと分割画面のループを撮影';
+
+  @override
+  String get videoRecorderModeHintClassic => '画面のどこでも長押しで正方形の6秒ループ';
+
+  @override
+  String get videoRecorderModeHintUpload => 'Divineの動画がアプリ内撮影のみの理由';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'タップまたは長押しで撮影';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'タップして1コマ撮影';
+
+  @override
+  String get videoRecorderShutterHintClassic => '画面のどこでも長押しして撮影';
+
+  @override
+  String get walletTitle => 'ウォレット';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash と Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'このアカウントではウォレットを利用できません。';
+
+  @override
+  String get walletApprovalNeededTitle => 'ウォレット設定を承認';
+
+  @override
+  String get walletApprovalNeededBody => 'Cashuウォレットを設定するには署名アプリの許可が必要です。';
+
+  @override
+  String get walletApprovalNeededAction => '再試行';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      '以前の支払いをバックグラウンドで確認しています。残高が不足している場合は更新してください。';
+
+  @override
+  String get walletRefreshTooltip => 'ウォレットを更新';
+
+  @override
+  String get walletDepositAction => '入金';
+
+  @override
+  String get walletWithdrawAction => '出金';
+
+  @override
+  String get walletReceiveTokenAction => 'トークン受取';
+
+  @override
+  String get walletSendTokenAction => 'トークン送信';
+
+  @override
+  String get walletDepositTitle => 'Lightningで入金';
+
+  @override
+  String get walletAmountSatsLabel => '金額 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'インボイス作成';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightningインボイス';
+
+  @override
+  String get walletCopyInvoiceAction => 'インボイスをコピー';
+
+  @override
+  String get walletInvoiceCopied => 'インボイスをコピーしました';
+
+  @override
+  String get walletCheckPaymentAction => '支払いを確認';
+
+  @override
+  String get walletDismissAction => '閉じる';
+
+  @override
+  String get walletWithdrawTitle => 'Lightningインボイスを支払う';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11インボイス';
+
+  @override
+  String get walletPayInvoiceAction => '支払う';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashuトークンを受け取る';
+
+  @override
+  String get walletTokenInputLabel => 'Cashuトークン (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '受け取る';
+
+  @override
+  String get walletSendTokenTitle => 'Cashuトークンを作成';
+
+  @override
+  String get walletExportTokenAction => 'トークン作成';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashuトークンの準備完了';
+
+  @override
+  String get walletCopyTokenAction => 'トークンをコピー';
+
+  @override
+  String get walletTokenCopied => 'トークンをコピーしました';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightningアドレスをコピーしました';
+
+  @override
+  String get walletMintsSectionTitle => 'ミント';
+
+  @override
+  String get walletNoMintsConfigured => 'ミントがまだ設定されていません。';
+
+  @override
+  String get walletAddMintAction => 'ミントを追加';
+
+  @override
+  String get walletAddMintTitle => 'Cashuミントを追加';
+
+  @override
+  String get walletMintUrlLabel => 'ミントURL';
+
+  @override
+  String get walletHistorySectionTitle => '最近の履歴';
+
+  @override
+  String get walletHistoryEmpty => 'ウォレットの履歴はまだありません。';
+
+  @override
+  String get walletHistoryReceived => '受取';
+
+  @override
+  String get walletHistorySent => '送金';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ウォレットに $count sats を追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'インボイスはまだ支払われていません。支払い後に再確認してください。';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats を受け取りました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats のトークンを作成しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats を支払いました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '支払いの確認待ちです。';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      '支払い状況が不明です。処理中の可能性があるため、再試行する前にウォレットを更新してください。';
+
+  @override
+  String get walletFeedbackMintAdded => 'ミントを追加しました';
+
+  @override
+  String get walletPaymentInsufficientBalance => '金額と手数料を支払うための sats が足りません。';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'この相手は Zap を受け取れません。';
+
+  @override
+  String get walletGenericError => 'ウォレット操作に失敗しました';
+
+  @override
+  String get walletNotReadyError =>
+      'ウォレットの準備が完了していません。設定からウォレットを開いてセットアップを完了してください。';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient にZap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zapを送る';
+
+  @override
+  String get zapCustomAmountLabel => 'カスタム金額 (sats)';
+
+  @override
+  String get zapCommentLabel => 'メモ（公開される場合があります）';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats をZap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      '残高が不足しています。続けるにはLightningでsatsを入金してください。';
+
+  @override
+  String get zapAddSatsAction => 'Lightningでsatsを追加';
+
+  @override
+  String get zapSendingLabel => 'Zapを送信中...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats をZapしました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap確認待ち';
+
+  @override
+  String get zapUncertainTitle => 'Zapの状況が不明です';
+
+  @override
+  String get zapUncertainBody =>
+      'この支払いはまだ処理中の可能性があります。すぐに再送せず、ウォレットを更新して確認してください。';
+
+  @override
+  String get zapFailedTitle => 'Zapに失敗しました';
+
+  @override
+  String get zapDoneAction => '完了';
+
+  @override
+  String get zapRetryAction => '再試行';
+
+  @override
+  String get zapCancelAction => 'キャンセル';
+
+  @override
+  String get walletPaymentSendingDisabled => 'このアカウントではZapの送信が無効になっています。';
+
+  @override
+  String get walletPaymentInvalidInput => 'インボイスまたはトークンを確認して、もう一度お試しください。';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '先にウォレットの残高を移動してください';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'ウォレットにecashのsatが残っています。アカウントを削除する前に残高を出金またはエクスポートしてください — 削除した署名鍵は復元できません。';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'ウォレットの支払いがバックグラウンドで処理中です。アカウントを削除する前に、ウォレットを開いて完了するまで更新してください。';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'まだ受け取られていないエクスポート済みのCashuトークンがあります。アカウントを削除する前に状態を確認するか取り戻してください。';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'この端末にローカルウォレットファイルが存在しますが、暗号化キーを読み取れませんでした。アカウントを削除する前にウォレットを確認してください。';
+
+  @override
+  String get walletOpenWalletAction => 'ウォレットを開く';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash残高はDivineではなくお使いのCashuミントによって保管されます。ミントが停止したりトークンの換金を中止した場合、Divineは資金を復旧できません。';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'このアカウントではZapの送信と新規入金が無効です。残っている残高の出金とエクスポートは引き続き行えます。';
+
+  @override
+  String get walletTakeBackTokenAction => '取り戻す';
+
+  @override
+  String get walletReviewPaymentAction => '支払いを確認';
+
+  @override
+  String get walletReviewTokenAction => 'トークンを確認';
+
+  @override
+  String get walletPreviewAmountLabel => '金額';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '最大手数料リザーブ';
+
+  @override
+  String get walletPreviewMintLabel => 'ミント';
+
+  @override
+  String get walletEditInputAction => '編集';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'このトークンは未登録のミント（$mintHost）から発行されています。信頼できるミントのトークンのみ受け取ってください。';
+  }
 }

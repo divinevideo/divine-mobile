@@ -22,6 +22,10 @@ class ContentFiltersState extends Equatable {
   });
 
   final ContentFiltersStatus status;
+
+  /// Whether the viewer may change the age-restricted categories this screen
+  /// lets them change: `AgeVerificationService.isMatureContentVerified`. Apple
+  /// storefronts do not show the adult categories here at all.
   final bool isAgeVerified;
   final Map<ContentLabel, ContentFilterPreference> preferences;
 

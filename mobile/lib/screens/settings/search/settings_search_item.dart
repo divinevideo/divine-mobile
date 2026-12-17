@@ -20,7 +20,7 @@ enum SettingsSearchRequirement {
   credentials,
   directMessages,
   newPosts,
-  inAppAdultControls,
+  deliveryChoice,
   typingIndicators,
 }
 
@@ -73,12 +73,13 @@ enum SettingsSearchItem {
   privacySettingsShareUsage(SettingsSearchRequirement.always),
   privacySettingsTypingIndicators(SettingsSearchRequirement.typingIndicators),
   settingsContentSafetyTitle(SettingsSearchRequirement.always),
-  safetySettingsAgeConfirmation(SettingsSearchRequirement.inAppAdultControls),
+  safetySettingsAgeConfirmation(SettingsSearchRequirement.always),
   safetySettingsShowDivineHostedOnly(SettingsSearchRequirement.always),
   safetySettingsShowVerifiedOnly(SettingsSearchRequirement.always),
   safetySettingsPeopleIFollow(SettingsSearchRequirement.always),
   safetySettingsBlurDmVideoPreviews(SettingsSearchRequirement.always),
   safetySettingsBlockedUsers(SettingsSearchRequirement.always),
+  notificationSettingsDelivery(SettingsSearchRequirement.deliveryChoice),
   notificationSettingsLikes(SettingsSearchRequirement.always),
   notificationSettingsComments(SettingsSearchRequirement.always),
   notificationSettingsFollows(SettingsSearchRequirement.always),
@@ -186,6 +187,7 @@ enum SettingsSearchItem {
     safetySettingsPeopleIFollow => l10n.safetySettingsPeopleIFollow,
     safetySettingsBlurDmVideoPreviews => l10n.safetySettingsBlurDmVideoPreviews,
     safetySettingsBlockedUsers => l10n.safetySettingsBlockedUsers,
+    notificationSettingsDelivery => l10n.notificationSettingsDelivery,
     notificationSettingsLikes => l10n.notificationSettingsLikes,
     notificationSettingsComments => l10n.notificationSettingsComments,
     notificationSettingsFollows => l10n.notificationSettingsFollows,
@@ -290,6 +292,7 @@ enum SettingsSearchItem {
       '${l10n.settingsPrivacySafetyTitle} · ${l10n.settingsContentSafetyTitle}',
     safetySettingsBlockedUsers =>
       '${l10n.settingsPrivacySafetyTitle} · ${l10n.settingsContentSafetyTitle}',
+    notificationSettingsDelivery => l10n.settingsNotifications,
     notificationSettingsLikes => l10n.settingsNotifications,
     notificationSettingsComments => l10n.settingsNotifications,
     notificationSettingsFollows => l10n.settingsNotifications,
@@ -437,6 +440,9 @@ enum SettingsSearchItem {
     safetySettingsBlockedUsers => SafetySettingsRouteData(
       setting: name,
     ).location,
+    notificationSettingsDelivery => NotificationSettingsRouteData(
+      setting: name,
+    ).location,
     notificationSettingsLikes => NotificationSettingsRouteData(
       setting: name,
     ).location,
@@ -497,6 +503,8 @@ enum SettingsSearchItem {
       appearanceSettingsTitle =>
         '${l10n.settingsSearchAppearanceKeywords} ${l10n.appearanceSettingsSystem} ${l10n.appearanceSettingsLight} ${l10n.appearanceSettingsDark}',
       remixSettingAllowTitle => l10n.remixSettingAllowSubtitle,
+      notificationSettingsDelivery =>
+        '${l10n.notificationSettingsDeliveryInstant} ${l10n.notificationSettingsDeliverySummarized}',
       contentPreferencesAudioSharing =>
         l10n.contentPreferencesAudioSharingSubtitle,
       _ => '',

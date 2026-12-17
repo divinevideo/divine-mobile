@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/email_verification/email_verification_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
@@ -114,6 +115,7 @@ void main() {
           create: (_) => EmailVerificationCubit(
             oauthClient: mockOAuth,
             authService: mockAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           ),
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,

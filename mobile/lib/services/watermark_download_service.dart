@@ -1,5 +1,5 @@
-// ABOUTME: Orchestrates downloading a video, applying a watermark overlay, and saving to gallery
-// ABOUTME: Emits progress updates for UI feedback during the multi-step process
+// ABOUTME: Downloads a video and renders a watermark onto it, then saves it to
+// ABOUTME: the gallery or leaves a temporary copy for another app, with progress
 
 import 'dart:io';
 
@@ -43,7 +43,8 @@ sealed class WatermarkDownloadResult {
   const WatermarkDownloadResult();
 }
 
-/// Watermarked video was successfully saved to the gallery.
+/// The watermarked video is ready: saved to the gallery, or rendered to a
+/// temporary copy by [WatermarkDownloadService.renderWatermarkedCopy].
 class WatermarkDownloadSuccess extends WatermarkDownloadResult {
   /// Creates a [WatermarkDownloadSuccess] with the output [filePath].
   const WatermarkDownloadSuccess(this.filePath);
@@ -87,8 +88,8 @@ const _maxWatermarkFrameRate = 60;
 String _redownloadCacheKey(String videoId) =>
     '$videoId-redownload-${DateTime.now().microsecondsSinceEpoch}';
 
-/// Service that downloads a video, applies a Divine watermark, and saves
-/// the result to the device gallery.
+/// Service that downloads a video and applies a Divine watermark, saving the
+/// result to the device gallery or rendering a temporary copy to hand on.
 class WatermarkDownloadService {
   /// Creates a [WatermarkDownloadService] with required dependencies.
   ///
@@ -119,97 +120,28 @@ class WatermarkDownloadService {
     required VideoEvent video,
     required String watermarkText,
     required ValueChanged<WatermarkDownloadStage> onProgress,
-  }) async {
-    Log.info(
-      'downloadWithWatermark started: videoId=${video.id}',
-      name: _logName,
-      category: LogCategory.video,
-    );
-
-    String? tempOutputPath;
-
-    try {
-      // Stage 1: Download / cache the video file
-      onProgress(WatermarkDownloadStage.downloading);
-
-      final videoFile = await _getVideoFile(video);
-      if (videoFile == null) {
-        Log.warning(
-          'downloadWithWatermark failed at stage=downloading: '
-          '_getVideoFile returned null for videoId=${video.id}',
-          name: _logName,
-          category: LogCategory.video,
-        );
-        return const WatermarkDownloadFailure('Could not download video file');
-      }
-      Log.info(
-        'downloadWithWatermark stage=downloading complete: '
-        'path=${videoFile.path}',
-        name: _logName,
-        category: LogCategory.video,
-      );
-
-      // Stage 2: Generate watermark and render onto video
-      onProgress(WatermarkDownloadStage.watermarking);
-
-      // Read actual video dimensions from the file (not from Nostr metadata,
-      // which may be missing or wrong — e.g. a square video defaults to
-      // 1080x1920 and causes black letterboxing).
-      final metadata = await ProVideoEditor.instance.getMetadata(
-        EditorVideo.file(videoFile.path),
-      );
-      final videoWidth = metadata.resolution.width.round();
-      final videoHeight = metadata.resolution.height.round();
-
-      Log.debug(
-        'Video dimensions from file: ${videoWidth}x$videoHeight',
-        name: _logName,
-        category: LogCategory.video,
-      );
-
-      final watermarkBytes = await WatermarkImageGenerator.generateWatermark(
-        videoWidth: videoWidth,
-        videoHeight: videoHeight,
+  }) {
+    const operation = 'downloadWithWatermark';
+    return _reportingFailures(operation, () async {
+      final rendered = await _renderWatermarked(
+        operation: operation,
+        renderTaskId: '${video.id}_watermark',
+        video: video,
         watermarkText: watermarkText,
+        onProgress: onProgress,
       );
-
-      tempOutputPath = await _renderWithWatermark(
-        videoFile: videoFile,
-        watermarkBytes: watermarkBytes,
-        videoId: video.id,
-      );
-
-      if (tempOutputPath == null) {
-        Log.warning(
-          'downloadWithWatermark failed at stage=watermarking: '
-          '_renderWithWatermark returned null for videoId=${video.id}',
-          name: _logName,
-          category: LogCategory.video,
-        );
-        return const WatermarkDownloadFailure(
-          'Failed to render watermarked video',
-        );
-      }
-
-      // The watermark render re-encodes and strips any embedded C2PA manifest.
-      // Carry the source's manifest forward onto the watermarked file — a
-      // no-op when the source (e.g. a third-party download) was never signed.
-      await _c2paSigningService.resignDerived(
-        outputPath: tempOutputPath,
-        sourcePath: videoFile.path,
-        action: C2paEditActions.edited,
-      );
+      if (rendered is! WatermarkDownloadSuccess) return rendered;
 
       // Stage 3: Save to gallery
       onProgress(WatermarkDownloadStage.saving);
 
       final saveResult = await _gallerySaveService.saveVideoToGallery(
-        EditorVideo.file(tempOutputPath),
+        EditorVideo.file(rendered.filePath),
       );
 
       if (saveResult is GallerySavePermissionDenied) {
         Log.warning(
-          'downloadWithWatermark stopped at stage=saving: permission denied',
+          '$operation stopped at stage=saving: permission denied',
           name: _logName,
           category: LogCategory.video,
         );
@@ -217,8 +149,7 @@ class WatermarkDownloadService {
       }
       if (saveResult is GallerySaveFailure) {
         Log.warning(
-          'downloadWithWatermark failed at stage=saving: '
-          'reason=${saveResult.reason}',
+          '$operation failed at stage=saving: reason=${saveResult.reason}',
           name: _logName,
           category: LogCategory.video,
         );
@@ -233,22 +164,192 @@ class WatermarkDownloadService {
         category: LogCategory.video,
       );
 
-      return WatermarkDownloadSuccess(tempOutputPath);
-    } on WatermarkGenerationException catch (e) {
+      return rendered;
+    });
+  }
+
+  /// Downloads the video and renders the watermark onto a temporary copy,
+  /// for handing to another app.
+  ///
+  /// Nothing is saved to the gallery, so this needs no Photos permission and
+  /// never returns [WatermarkDownloadPermissionDenied], and [onProgress]
+  /// never reports [WatermarkDownloadStage.saving]. The copy is swept from
+  /// the temporary directory by a later render, like every watermark render.
+  /// It is named by [TempRenderPatterns.watermarkedVideo] and sits directly in
+  /// that directory: the only file the native Instagram share accepts.
+  ///
+  /// When [isCancelled] answers true once the video is downloaded, the copy is
+  /// not rendered and a [WatermarkDownloadFailure] is returned. A copy already
+  /// rendering is stopped by [cancelWatermarkedCopy].
+  Future<WatermarkDownloadResult> renderWatermarkedCopy({
+    required VideoEvent video,
+    required String watermarkText,
+    required ValueChanged<WatermarkDownloadStage> onProgress,
+    bool Function()? isCancelled,
+  }) => _reportingFailures(
+    'renderWatermarkedCopy',
+    () => _renderWatermarked(
+      operation: 'renderWatermarkedCopy',
+      renderTaskId: _watermarkedCopyTaskId(video),
+      video: video,
+      watermarkText: watermarkText,
+      onProgress: onProgress,
+      isCancelled: isCancelled,
+    ),
+  );
+
+  /// Stops a [renderWatermarkedCopy] of [video] that is rendering; it then
+  /// returns a [WatermarkDownloadFailure].
+  ///
+  /// A [downloadWithWatermark] of the same video renders under another task
+  /// id and keeps running.
+  Future<void> cancelWatermarkedCopy(VideoEvent video) =>
+      VideoEditorRenderService.cancelTask(_watermarkedCopyTaskId(video));
+
+  static String _watermarkedCopyTaskId(VideoEvent video) =>
+      '${video.id}_watermarked_copy';
+
+  Future<WatermarkDownloadResult> _reportingFailures(
+    String operation,
+    Future<WatermarkDownloadResult> Function() run,
+  ) async {
+    try {
+      return await run();
+    } on WatermarkGenerationException catch (e, stackTrace) {
       Log.warning(
-        'Watermark generation failed: ${e.message}',
+        '$operation: watermark generation failed: ${e.message}',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return WatermarkDownloadFailure('Watermark error: ${e.message}');
-    } catch (e) {
+    } catch (e, stackTrace) {
       Log.warning(
-        'Watermark download failed: $e',
+        '$operation failed: $e',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return WatermarkDownloadFailure('Unexpected error: $e');
     }
+  }
+
+  /// Downloads the video and renders the watermark onto a temporary file.
+  ///
+  /// A render cancels any other still running under its [renderTaskId], so
+  /// each caller brings its own: sharing a video must not stop a save of it
+  /// that is still rendering after its sheet was dismissed.
+  ///
+  /// Returns a [WatermarkDownloadSuccess] naming that file, or the
+  /// [WatermarkDownloadFailure] of the stage that failed.
+  Future<WatermarkDownloadResult> _renderWatermarked({
+    required String operation,
+    required String renderTaskId,
+    required VideoEvent video,
+    required String watermarkText,
+    required ValueChanged<WatermarkDownloadStage> onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    Log.info(
+      '$operation started: videoId=${video.id}',
+      name: _logName,
+      category: LogCategory.video,
+    );
+
+    // Stage 1: Download / cache the video file
+    onProgress(WatermarkDownloadStage.downloading);
+
+    final videoFile = await _getVideoFile(video);
+    if (videoFile == null) {
+      Log.warning(
+        '$operation failed at stage=downloading: '
+        '_getVideoFile returned null for videoId=${video.id}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const WatermarkDownloadFailure('Could not download video file');
+    }
+    Log.info(
+      '$operation stage=downloading complete: path=${videoFile.path}',
+      name: _logName,
+      category: LogCategory.video,
+    );
+
+    // Stage 2: Generate watermark and render onto video
+    onProgress(WatermarkDownloadStage.watermarking);
+
+    // Read actual video dimensions from the file (not from Nostr metadata,
+    // which may be missing or wrong — e.g. a square video defaults to
+    // 1080x1920 and causes black letterboxing).
+    final metadata = await ProVideoEditor.instance.getMetadata(
+      EditorVideo.file(videoFile.path),
+    );
+    final videoWidth = metadata.resolution.width.round();
+    final videoHeight = metadata.resolution.height.round();
+
+    Log.debug(
+      'Video dimensions from file: ${videoWidth}x$videoHeight',
+      name: _logName,
+      category: LogCategory.video,
+    );
+
+    final watermarkBytes = await WatermarkImageGenerator.generateWatermark(
+      videoWidth: videoWidth,
+      videoHeight: videoHeight,
+      watermarkText: watermarkText,
+    );
+
+    final tempDir = await getTemporaryDirectory();
+    // Check after the last await before registering the render. Cancelling
+    // before registration has no native task to stop.
+    if (isCancelled?.call() ?? false) {
+      Log.info(
+        '$operation cancelled before rendering: videoId=${video.id}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const WatermarkDownloadFailure('Cancelled before rendering');
+    }
+
+    final outputPath = await _renderWithWatermark(
+      tempDir: tempDir,
+      videoFile: videoFile,
+      watermarkBytes: watermarkBytes,
+      taskId: renderTaskId,
+    );
+
+    if (outputPath == null) {
+      if (isCancelled?.call() ?? false) {
+        Log.info(
+          '$operation cancelled while rendering: videoId=${video.id}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return const WatermarkDownloadFailure('Cancelled while rendering');
+      }
+      Log.warning(
+        '$operation failed at stage=watermarking: '
+        '_renderWithWatermark returned null for videoId=${video.id}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const WatermarkDownloadFailure(
+        'Failed to render watermarked video',
+      );
+    }
+
+    // The watermark render re-encodes and strips any embedded C2PA manifest.
+    // Carry the source's manifest forward onto the watermarked file — a
+    // no-op when the source (e.g. a third-party download) was never signed.
+    await _c2paSigningService.resignDerived(
+      outputPath: outputPath,
+      sourcePath: videoFile.path,
+      action: C2paEditActions.edited,
+    );
+
+    return WatermarkDownloadSuccess(outputPath);
   }
 
   /// Downloads the original video (no watermark) and saves to gallery.
@@ -404,18 +505,20 @@ class WatermarkDownloadService {
 
   /// Renders the video with the watermark overlay.
   Future<String?> _renderWithWatermark({
+    required Directory tempDir,
     required File videoFile,
     required Uint8List watermarkBytes,
-    required String videoId,
+    required String taskId,
   }) async {
     try {
-      final tempDir = await getTemporaryDirectory();
       deleteStaleWatermarkRenders(tempDir);
+      const pattern = TempRenderPatterns.watermarkedVideo;
       final outputPath =
-          '${tempDir.path}/watermarked_${DateTime.now().microsecondsSinceEpoch}.mp4';
+          '${tempDir.path}/${pattern.prefix}'
+          '${DateTime.now().microsecondsSinceEpoch}${pattern.extension}';
 
       final task = VideoRenderData(
-        id: '${videoId}_watermark',
+        id: taskId,
         videoSegments: [VideoSegment(video: EditorVideo.file(videoFile))],
         shouldOptimizeForNetworkUse: true,
         maxFrameRate: _maxWatermarkFrameRate,
@@ -433,20 +536,29 @@ class WatermarkDownloadService {
       );
 
       return outputPath;
-    } catch (e) {
+    } on RenderCanceledException {
+      Log.info(
+        'Watermark render stopped: taskId=$taskId',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return null;
+    } catch (e, stackTrace) {
       Log.error(
         'Failed to render watermarked video: $e',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return null;
     }
   }
 
   /// Deletes leftover `watermarked_*.mp4` renders in [tempDir] from previous
-  /// saves that are older than [TempRenderJanitor.staleRenderAge]. Called before each new
-  /// render so the temp directory stays bounded to roughly the last hour of
-  /// renders instead of leaking one full-size video per save.
+  /// saves and shares that are older than [TempRenderJanitor.staleRenderAge].
+  /// Called before each new render so the temp directory stays bounded by
+  /// that age instead of leaking one full-size video per save or share.
   /// Best-effort: never throws.
   @visibleForTesting
   void deleteStaleWatermarkRenders(Directory tempDir) =>

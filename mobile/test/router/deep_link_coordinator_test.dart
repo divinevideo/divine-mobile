@@ -32,6 +32,7 @@ void main() {
             '/video/:id',
             '/profile/:npub',
             '/l/:code',
+            '/u/:username',
             '/profile/:npub/:i',
             '/hashtag/:tag',
             '/search/:term',
@@ -67,6 +68,27 @@ void main() {
             const DeepLink(type: DeepLinkType.shortLink, shortCode: 'Other123'),
           ),
           equals('/l/Other123'),
+        );
+      });
+
+      test('routes username profile links through the guarded receiver', () {
+        expect(
+          handleAndReadLocation(
+            const DeepLink(
+              type: DeepLinkType.profileUsername,
+              username: 'alice',
+            ),
+          ),
+          equals('/u/alice'),
+        );
+        expect(
+          handleAndReadLocation(
+            const DeepLink(
+              type: DeepLinkType.profileUsername,
+              username: 'bob',
+            ),
+          ),
+          equals('/u/bob'),
         );
       });
 

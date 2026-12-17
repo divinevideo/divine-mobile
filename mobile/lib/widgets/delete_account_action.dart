@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/owned_divine_username_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/repositories/account_deletion_recovery_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/widgets/delete_account_confirmation.dart';
@@ -90,6 +92,18 @@ Future<void> startAccountDeletionFlow({
               )
             : null,
       ),
+    );
+    return;
+  }
+
+  final walletBlockReason = await ref.read(walletAccountDeletionGuardProvider)(
+    pubkey,
+  );
+  if (!context.mounted) return;
+  if (walletBlockReason != null) {
+    await _showWalletDeletionBlockedSheet(
+      context: context,
+      reason: walletBlockReason,
     );
     return;
   }
@@ -181,5 +195,61 @@ Future<void> startAccountDeletionFlow({
       );
       container.invalidate(currentAccountDeletionAttemptProvider);
     },
+  );
+}
+
+Future<void> _showWalletDeletionBlockedSheet({
+  required BuildContext context,
+  required WalletAccountDeletionBlockReason reason,
+}) async {
+  final l10n = context.l10n;
+  final colors = context.vineColors;
+  final message = switch (reason) {
+    WalletAccountDeletionBlockReason.hasBalance =>
+      l10n.walletDeleteAccountBlockedBalance,
+    WalletAccountDeletionBlockReason.hasPendingRecovery =>
+      l10n.walletDeleteAccountBlockedPending,
+    WalletAccountDeletionBlockReason.hasPendingExport =>
+      l10n.walletDeleteAccountBlockedExport,
+    WalletAccountDeletionBlockReason.unreadableLocalWallet =>
+      l10n.walletDeleteAccountBlockedUnreadable,
+  };
+  await VineBottomSheet.show<void>(
+    context: context,
+    contentTitle: l10n.walletDeleteAccountBlockedTitle,
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            Text(
+              message,
+              style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
+            ),
+            DivineButton(
+              label: l10n.walletOpenWalletAction,
+              expanded: true,
+              onPressed: () {
+                final router = GoRouter.maybeOf(context);
+                Navigator.of(context).pop();
+                if (router != null) {
+                  unawaited(router.push(RoutePaths.wallet));
+                } else if (context.mounted) {
+                  unawaited(context.push(RoutePaths.wallet));
+                }
+              },
+            ),
+            DivineButton(
+              label: l10n.zapCancelAction,
+              type: DivineButtonType.ghost,
+              expanded: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }

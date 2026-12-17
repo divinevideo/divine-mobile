@@ -5,8 +5,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -164,6 +166,11 @@ void main() {
     when(
       () => funnelcakeApiClient.getVideoStats(any()),
     ).thenThrow(const FunnelcakeException('no stats'));
+    // Default: the bulk endpoint has no rows for any id, so multi-id pages
+    // fall back to the per-id getVideoStats stubs, as production does.
+    when(
+      () => funnelcakeApiClient.getVideosByIds(any()),
+    ).thenAnswer((_) async => const <VideoStats>[]);
     when(
       () =>
           profileRepository.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
@@ -8895,6 +8902,1061 @@ void main() {
           expect(merged.timestamp, equals(DateTime(2025, 6)));
         },
       );
+    });
+
+    group('refresh coalescing, cancellation, and video metadata', () {
+      test(
+        'refreshFeed joins an in-flight background refreshApplied without '
+        'issuing a duplicate REST request',
+        () async {
+          final completer = Completer<NotificationResponse>();
+          var calls = 0;
+          when(
+            () => funnelcakeApiClient.getNotifications(
+              pubkey: any(named: 'pubkey'),
+              cursor: any(named: 'cursor'),
+              cursorId: any(named: 'cursorId'),
+              types: any(named: 'types'),
+              requestUri: any(named: 'requestUri'),
+              authHeaders: any(named: 'authHeaders'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) {
+            calls++;
+            return completer.future;
+          });
+
+          final backgroundFuture = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(calls, equals(1));
+
+          final foregroundFuture = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(
+            calls,
+            equals(1),
+            reason:
+                'Foreground tab open must join the in-flight background '
+                'refresh instead of issuing a second overlapping request.',
+          );
+
+          completer.complete(
+            NotificationResponse(
+              notifications: [makeNotification(id: 'n_coalesced')],
+              unreadCount: 1,
+              hasMore: false,
+            ),
+          );
+
+          final (applied, page) = await (
+            backgroundFuture,
+            foregroundFuture,
+          ).wait;
+          expect(applied, isTrue);
+          expect(page.items, hasLength(1));
+          expect(calls, equals(1));
+        },
+      );
+
+      test(
+        'superseded first-page fetch does not retry after a transient failure',
+        () async {
+          final firstAttempt = Completer<NotificationResponse>();
+          var calls = 0;
+          when(
+            () => funnelcakeApiClient.getNotifications(
+              pubkey: any(named: 'pubkey'),
+              cursor: any(named: 'cursor'),
+              cursorId: any(named: 'cursorId'),
+              types: any(named: 'types'),
+              requestUri: any(named: 'requestUri'),
+              authHeaders: any(named: 'authHeaders'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) {
+            calls++;
+            if (calls == 1) return firstAttempt.future;
+            return Future.value(
+              NotificationResponse(
+                notifications: [makeNotification(id: 'n_newer')],
+                unreadCount: 1,
+                hasMore: false,
+              ),
+            );
+          });
+
+          final olderRefresh = repository.refresh();
+          await pumpEventQueue();
+          expect(calls, equals(1));
+
+          // A newer refresh supersedes the first request's fetchGeneration.
+          final newerPage = await repository.refresh();
+          expect(newerPage.items, hasLength(1));
+          expect(calls, equals(2));
+
+          // When the superseded first request fails with a transient error,
+          // it must reject immediately without scheduling retry attempts.
+          firstAttempt.completeError(
+            const FunnelcakeTimeoutException(),
+          );
+          await expectLater(
+            olderRefresh,
+            throwsA(isA<FunnelcakeTimeoutException>()),
+          );
+          expect(calls, equals(2));
+        },
+      );
+
+      test(
+        'skips video metadata network lookup when recipient-owned payload '
+        'already includes complete metadata',
+        () async {
+          final eventId = 'a' * 64;
+          stubNotifications([
+            makeNotification(
+              id: 'n_complete',
+              referencedEventId: eventId,
+              rootEventId: eventId,
+              rootEventPubkey: userPubkey,
+              referencedDTag: 'd_complete',
+              referencedVideoThumbnail: 'https://cdn.example.com/thumb.jpg',
+              referencedVideoTitle: 'Complete Title',
+            ),
+          ]);
+
+          final page = await repository.refresh();
+
+          expect(page.items, hasLength(1));
+          final item = page.items.single as VideoNotification;
+          expect(item.videoThumbnailUrl, 'https://cdn.example.com/thumb.jpg');
+          expect(item.videoTitle, 'Complete Title');
+          expect(item.videoAddressableId, '34236:$userPubkey:d_complete');
+          verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+          verifyNever(() => funnelcakeApiClient.getVideosByIds(any()));
+        },
+      );
+
+      test(
+        'caches resolved video metadata and confirmed 404s across refreshes',
+        () async {
+          final okId = 'b' * 64;
+          final missingId = 'c' * 64;
+          var bulkCalls = 0;
+          var statsCalls = 0;
+
+          when(
+            () => funnelcakeApiClient.getVideosByIds(any()),
+          ).thenAnswer((_) async {
+            bulkCalls++;
+            return [
+              makeVideoStats(
+                id: okId,
+                title: 'Cached Title',
+                thumbnail: 'https://cdn.example.com/cached.jpg',
+              ),
+            ];
+          });
+          when(
+            () => funnelcakeApiClient.getVideoStats(missingId),
+          ).thenAnswer((_) async {
+            statsCalls++;
+            return null;
+          });
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_ok',
+              sourceEventId: 'src_ok',
+              referencedEventId: okId,
+            ),
+            makeNotification(
+              id: 'n_missing',
+              sourceEventId: 'src_missing',
+              referencedEventId: missingId,
+            ),
+          ]);
+
+          final firstPage = await repository.refresh();
+          expect(bulkCalls, equals(1));
+          expect(statsCalls, equals(1));
+          expect(
+            firstPage.items
+                .whereType<VideoNotification>()
+                .singleWhere((n) => n.videoEventId == okId)
+                .videoTitle,
+            equals('Cached Title'),
+          );
+
+          // Second refresh must reuse both the cached VideoStats and the
+          // cached confirmed 404 without issuing any additional HTTP lookups.
+          final secondPage = await repository.refresh();
+          expect(bulkCalls, equals(1));
+          expect(statsCalls, equals(1));
+          expect(
+            secondPage.items
+                .whereType<VideoNotification>()
+                .singleWhere((n) => n.videoEventId == okId)
+                .videoTitle,
+            equals('Cached Title'),
+          );
+        },
+      );
+
+      test(
+        'batches multi-video metadata misses via getVideosByIds and falls '
+        'back to getVideoStats only for omitted IDs',
+        () async {
+          final bulkHitId = 'd' * 64;
+          final omittedId = 'e' * 64;
+
+          when(
+            () => funnelcakeApiClient.getVideosByIds(any()),
+          ).thenAnswer((_) async {
+            return [
+              makeVideoStats(
+                id: bulkHitId,
+                title: 'Bulk Hit',
+                thumbnail: 'https://cdn.example.com/bulk.jpg',
+              ),
+            ];
+          });
+          when(
+            () => funnelcakeApiClient.getVideoStats(omittedId),
+          ).thenAnswer(
+            (_) async => makeVideoStats(
+              id: omittedId,
+              title: 'Fallback Hit',
+              thumbnail: 'https://cdn.example.com/fallback.jpg',
+            ),
+          );
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_bulk',
+              sourceEventId: 'src_bulk',
+              referencedEventId: bulkHitId,
+            ),
+            makeNotification(
+              id: 'n_fallback',
+              sourceEventId: 'src_fallback',
+              referencedEventId: omittedId,
+            ),
+          ]);
+
+          final page = await repository.refresh();
+          final byVideo = {
+            for (final n in page.items.whereType<VideoNotification>())
+              n.videoEventId: n,
+          };
+          expect(byVideo[bulkHitId]?.videoTitle, equals('Bulk Hit'));
+          expect(byVideo[omittedId]?.videoTitle, equals('Fallback Hit'));
+          final bulkCall = verify(
+            () => funnelcakeApiClient.getVideosByIds(captureAny()),
+          )..called(1);
+          expect(
+            bulkCall.captured.single,
+            unorderedEquals([bulkHitId, omittedId]),
+          );
+          verify(() => funnelcakeApiClient.getVideoStats(omittedId)).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(bulkHitId));
+        },
+      );
+
+      test(
+        'routes video metadata lookups to videoMetadataApiClient when provided',
+        () async {
+          final videoId = 'f' * 64;
+          final videoMetadataApiClient = _MockFunnelcakeApiClient();
+          when(
+            () => videoMetadataApiClient.getVideoStats(videoId),
+          ).thenAnswer(
+            (_) async => makeVideoStats(
+              id: videoId,
+              title: 'Edge Cached Title',
+              thumbnail: 'https://cdn.example.com/edge.jpg',
+            ),
+          );
+
+          final repo = NotificationRepository(
+            funnelcakeApiClient: funnelcakeApiClient,
+            videoMetadataApiClient: videoMetadataApiClient,
+            profileRepository: profileRepository,
+            notificationsDao: notificationsDao,
+            userPubkey: userPubkey,
+            hydrateOnStart: false,
+          );
+          addTearDown(repo.close);
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_edge',
+              referencedEventId: videoId,
+            ),
+          ]);
+
+          final page = await repo.refresh();
+          final item = page.items.single as VideoNotification;
+          expect(item.videoTitle, equals('Edge Cached Title'));
+          verify(() => videoMetadataApiClient.getVideoStats(videoId)).called(1);
+          verifyNever(() => videoMetadataApiClient.getVideosByIds(any()));
+          verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+        },
+      );
+
+      test(
+        'skips per-id getVideoStats fallback when bulk lookup times out',
+        () async {
+          final firstId = '1' * 64;
+          final secondId = '2' * 64;
+          when(
+            () => funnelcakeApiClient.getVideosByIds(any()),
+          ).thenThrow(const FunnelcakeTimeoutException());
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_timeout_1',
+              sourceEventId: 'src_t1',
+              referencedEventId: firstId,
+            ),
+            makeNotification(
+              id: 'n_timeout_2',
+              sourceEventId: 'src_t2',
+              referencedEventId: secondId,
+            ),
+          ]);
+
+          final page = await repository.refresh();
+          expect(page.items, hasLength(2));
+          verify(() => funnelcakeApiClient.getVideosByIds(any())).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+        },
+      );
+
+      test(
+        'skips per-id getVideoStats fallback when repository closes during '
+        'bulk lookup',
+        () async {
+          final firstId = '3' * 64;
+          final secondId = '4' * 64;
+          final bulkGate = Completer<List<VideoStats>>();
+          when(
+            () => funnelcakeApiClient.getVideosByIds(any()),
+          ).thenAnswer((_) => bulkGate.future);
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_close_1',
+              sourceEventId: 'src_c1',
+              referencedEventId: firstId,
+            ),
+            makeNotification(
+              id: 'n_close_2',
+              sourceEventId: 'src_c2',
+              referencedEventId: secondId,
+            ),
+          ]);
+
+          final refreshFuture = repository.refresh();
+          await pumpEventQueue();
+          await repository.close();
+          bulkGate.complete(const []);
+          await refreshFuture;
+
+          verify(() => funnelcakeApiClient.getVideosByIds(any())).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+        },
+      );
+    });
+
+    group('refreshFeed joining a background refresh', () {
+      late List<Completer<NotificationResponse>> responses;
+
+      NotificationResponse responseWith(String id) => NotificationResponse(
+        notifications: [makeNotification(id: id)],
+        unreadCount: 0,
+        hasMore: false,
+      );
+
+      setUp(() async {
+        // A loaded inbox puts the unfiltered feed in the live-feed loop, the
+        // path refreshApplied takes in production.
+        stubNotifications([makeNotification(id: 'n_loaded')]);
+        await repository.getNotifications();
+        responses = [];
+        when(
+          () => funnelcakeApiClient.getNotifications(
+            pubkey: any(named: 'pubkey'),
+            cursor: any(named: 'cursor'),
+            cursorId: any(named: 'cursorId'),
+            types: any(named: 'types'),
+            requestUri: any(named: 'requestUri'),
+            authHeaders: any(named: 'authHeaders'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) {
+          final response = Completer<NotificationResponse>();
+          responses.add(response);
+          return response.future;
+        });
+      });
+
+      test(
+        'joins the refresh refreshApplied started for a loaded inbox',
+        () async {
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(responses, hasLength(1));
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(1));
+
+          responses.single.complete(responseWith('n_resumed'));
+          final (applied, page) = await (background, foreground).wait;
+          expect(applied, isTrue);
+          expect(page.items, hasLength(1));
+        },
+      );
+
+      test(
+        'makes its own request once the background refresh has finished',
+        () async {
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          responses.single.complete(responseWith('n_resumed'));
+          expect(await background, isTrue);
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+
+          responses.last.complete(responseWith('n_opened'));
+          expect((await foreground).items, hasLength(1));
+        },
+      );
+
+      test(
+        'stops joining a background refresh that refresh() replaced',
+        () async {
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          final replacing = repository.refresh();
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+          responses[1].complete(responseWith('n_replacing'));
+          await replacing;
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(3));
+
+          responses[2].complete(responseWith('n_opened'));
+          responses[0].complete(responseWith('n_stale'));
+          await foreground;
+          expect(await background, isFalse);
+        },
+      );
+
+      test(
+        'keeps the newer background refresh joinable when an older one '
+        'finishes first',
+        () async {
+          final older = repository.refreshApplied();
+          await pumpEventQueue();
+          final newer = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+
+          responses[0].complete(responseWith('n_older'));
+          expect(await older, isFalse);
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+
+          responses[1].complete(responseWith('n_newer'));
+          final (applied, page) = await (newer, foreground).wait;
+          expect(applied, isTrue);
+          expect(page.items, hasLength(1));
+        },
+      );
+
+      test(
+        'refreshApplied joins an in-flight foreground refreshFeed instead of '
+        'superseding it',
+        () async {
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(1));
+
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(
+            responses,
+            hasLength(1),
+            reason:
+                'Background push/resume must join an active foreground inbox '
+                'refresh instead of superseding it.',
+          );
+
+          responses.single.complete(responseWith('n_shared'));
+          final (page, applied) = await (foreground, background).wait;
+          expect(page.items, hasLength(1));
+          expect(applied, isTrue);
+        },
+      );
+
+      test(
+        'starts a fresh foreground request once a background refresh enters '
+        'retry backoff',
+        () {
+          fakeAsync((async) {
+            final background = repository.refreshApplied();
+            async.flushMicrotasks();
+            expect(responses, hasLength(1));
+
+            // Attempt 0 fails transiently and enters retry backoff.
+            Object? backgroundError;
+            unawaited(
+              background.then<void>(
+                (_) {},
+                onError: (Object error) => backgroundError = error,
+              ),
+            );
+            responses[0].completeError(const FunnelcakeTimeoutException());
+            async.flushMicrotasks();
+
+            // Opening the inbox must not inherit the dead-connection backoff;
+            // it starts a fresh request and supersedes the retrying background
+            // fetch so no retry fires after backoff elapses.
+            final foreground = repository.refreshFeed(null);
+            async.flushMicrotasks();
+            expect(responses, hasLength(2));
+
+            NotificationPage? landedPage;
+            unawaited(foreground.then((page) => landedPage = page));
+            responses[1].complete(responseWith('n_fresh'));
+            async.elapse(const Duration(seconds: 5));
+
+            expect(responses, hasLength(2));
+            expect(landedPage?.items, hasLength(1));
+            expect(backgroundError, isA<FunnelcakeTimeoutException>());
+          });
+        },
+      );
+
+      test(
+        'starts its own request when a background refresh it joined enters '
+        'retry backoff',
+        () {
+          fakeAsync((async) {
+            final background = repository.refreshApplied();
+            async.flushMicrotasks();
+            Object? backgroundError;
+            unawaited(
+              background.then<void>(
+                (_) {},
+                onError: (Object error) => backgroundError = error,
+              ),
+            );
+
+            // The inbox opens while attempt 0 is still hanging, so it joins.
+            NotificationPage? landedPage;
+            Object? foregroundError;
+            unawaited(
+              repository
+                  .refreshFeed(null)
+                  .then<void>(
+                    (page) => landedPage = page,
+                    onError: (Object error) => foregroundError = error,
+                  ),
+            );
+            async.flushMicrotasks();
+            expect(responses, hasLength(1));
+
+            responses[0].completeError(const FunnelcakeTimeoutException());
+            async.flushMicrotasks();
+            expect(responses, hasLength(2));
+
+            responses[1].complete(responseWith('n_fresh'));
+            async.elapse(const Duration(seconds: 5));
+
+            expect(foregroundError, isNull);
+            expect(landedPage?.items, hasLength(1));
+            expect(responses, hasLength(2));
+            expect(backgroundError, isA<FunnelcakeTimeoutException>());
+          });
+        },
+      );
+    });
+
+    group('video metadata lookup skip', () {
+      final videoId = 'a' * 64;
+      const thumbnail = 'https://cdn.example.com/thumb.jpg';
+
+      RelayNotification likeWithPayload({
+        String rootEventPubkey = userPubkey,
+        String? rootEventId,
+        String? referencedDTag = 'd_complete',
+        String? referencedVideoThumbnail = thumbnail,
+        String? referencedVideoTitle = 'Complete Title',
+      }) => makeNotification(
+        id: 'n_like',
+        referencedEventId: videoId,
+        rootEventId: rootEventId ?? videoId,
+        rootEventPubkey: rootEventPubkey,
+        referencedDTag: referencedDTag,
+        referencedVideoThumbnail: referencedVideoThumbnail,
+        referencedVideoTitle: referencedVideoTitle,
+      );
+
+      final incompletePayloads = <String, RelayNotification Function()>{
+        'the root author is someone else': () =>
+            likeWithPayload(rootEventPubkey: 'other_creator'),
+        'the thread root is another event': () =>
+            likeWithPayload(rootEventId: 'b' * 64),
+        'the payload has no d-tag': () => likeWithPayload(referencedDTag: null),
+        'the payload has no thumbnail': () =>
+            likeWithPayload(referencedVideoThumbnail: null),
+        'the payload has no title': () =>
+            likeWithPayload(referencedVideoTitle: null),
+      };
+
+      for (final MapEntry(key: reason, value: build)
+          in incompletePayloads.entries) {
+        test('looks the video up when $reason', () async {
+          stubNotifications([build()]);
+
+          await repository.refresh();
+
+          verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
+        });
+      }
+
+      test('looks the source video up for a video-sourced mention', () async {
+        stubNotifications([
+          makeNotification(
+            id: 'n_mention',
+            notificationType: 'mention',
+            sourceKind: 34236,
+            sourceEventId: videoId,
+            referencedEventId: null,
+            rootEventId: videoId,
+            rootEventPubkey: userPubkey,
+            referencedDTag: 'd_complete',
+            referencedVideoThumbnail: thumbnail,
+            referencedVideoTitle: 'Complete Title',
+          ),
+        ]);
+
+        await repository.refresh();
+
+        verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
+      });
+
+      test(
+        'relabels a like once metadata names another creator as the owner',
+        () async {
+          stubVideoStats(
+            videoId,
+            makeVideoStats(id: videoId, pubkey: 'other_creator'),
+          );
+          stubNotifications([
+            likeWithPayload(rootEventPubkey: 'other_creator'),
+          ]);
+
+          final page = await repository.refresh();
+
+          expect(
+            page.items.single,
+            isA<ActorNotification>().having(
+              (n) => n.isTaggedVideo,
+              'isTaggedVideo',
+              isTrue,
+            ),
+          );
+        },
+      );
+    });
+
+    group('video metadata ids', () {
+      test(
+        'looks up only video anchors, not the parent comment of a reply',
+        () async {
+          final videoId = 'd' * 64;
+          final parentCommentId = 'c' * 64;
+          stubVideoStats(videoId, makeVideoStats(id: videoId));
+          stubNotifications([
+            makeNotification(
+              id: 'n_like',
+              sourceEventId: 'src_like',
+              referencedEventId: videoId,
+            ),
+            makeNotification(
+              id: 'n_reply',
+              sourceEventId: 'src_reply',
+              notificationType: 'comment',
+              sourceKind: 1111,
+              referencedEventId: parentCommentId,
+              isReferencedVideo: false,
+              rootEventId: videoId,
+            ),
+          ]);
+
+          await repository.refresh();
+
+          verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(parentCommentId));
+          verifyNever(() => funnelcakeApiClient.getVideosByIds(any()));
+        },
+      );
+
+      test('leaves the coordinate of a cached list add out of the bulk '
+          'lookup', () async {
+        final firstId = '5' * 64;
+        final secondId = '6' * 64;
+        NotificationRow cachedRow(String type, String targetEventId) =>
+            NotificationRow(
+              id: 'cached_$targetEventId',
+              type: type,
+              fromPubkey: 'actor_pub',
+              timestamp: 1700000000,
+              targetEventId: targetEventId,
+              hasCommentTarget: false,
+              isRead: false,
+              cachedAt: DateTime(2026),
+            );
+        when(
+          () => notificationsDao.getAllNotifications(
+            limit: any(named: 'limit'),
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        ).thenAnswer(
+          (_) async => [
+            cachedRow('like', firstId),
+            cachedRow('listAdd', '34236:$userPubkey:listed-vine'),
+            cachedRow('listAdd', secondId),
+          ],
+        );
+        when(() => funnelcakeApiClient.getVideosByIds(any())).thenAnswer(
+          (_) async => [
+            makeVideoStats(id: firstId, title: 'First'),
+            makeVideoStats(id: secondId, title: 'Second'),
+          ],
+        );
+
+        final hydrated = NotificationRepository(
+          funnelcakeApiClient: funnelcakeApiClient,
+          profileRepository: profileRepository,
+          notificationsDao: notificationsDao,
+          userPubkey: userPubkey,
+        );
+        addTearDown(hydrated.close);
+
+        final page = await hydrated.watchSnapshot().firstWhere(
+          (p) => p.items.whereType<VideoNotification>().any(
+            (n) => n.videoTitle != null,
+          ),
+        );
+
+        final byId = {for (final item in page.items) item.id: item};
+        expect(
+          byId['cached_34236:$userPubkey:listed-vine'],
+          isA<VideoNotification>()
+              .having(
+                (n) => n.videoEventId,
+                'videoEventId',
+                equals('34236:$userPubkey:listed-vine'),
+              )
+              .having((n) => n.videoTitle, 'videoTitle', isNull),
+        );
+        expect(
+          byId['cached_$secondId'],
+          isA<VideoNotification>().having(
+            (n) => n.videoTitle,
+            'videoTitle',
+            equals('Second'),
+          ),
+        );
+        final requested = verify(
+          () => funnelcakeApiClient.getVideosByIds(captureAny()),
+        ).captured;
+        expect(
+          requested,
+          equals([
+            [firstId, secondId],
+          ]),
+        );
+        verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+      });
+    });
+
+    group('video metadata cache', () {
+      final videoId = 'e' * 64;
+
+      setUp(() {
+        stubNotifications([
+          makeNotification(id: 'n_like', referencedEventId: videoId),
+        ]);
+      });
+
+      test('looks a not-found video up again after 45 seconds', () async {
+        var lookups = 0;
+        when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
+          _,
+        ) async {
+          lookups++;
+          return null;
+        });
+        var now = DateTime(2026);
+
+        await withClock(Clock(() => now), () async {
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(seconds: 44));
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(seconds: 1));
+          await repository.refresh();
+          expect(lookups, equals(2));
+        });
+      });
+
+      test('looks resolved metadata up again after two minutes', () async {
+        var lookups = 0;
+        when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
+          _,
+        ) async {
+          lookups++;
+          return makeVideoStats(id: videoId);
+        });
+        var now = DateTime(2026);
+
+        await withClock(Clock(() => now), () async {
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(minutes: 1, seconds: 59));
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(seconds: 1));
+          await repository.refresh();
+          expect(lookups, equals(2));
+        });
+      });
+
+      test('does not cache a lookup that failed', () async {
+        var lookups = 0;
+        when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
+          _,
+        ) async {
+          lookups++;
+          if (lookups == 1) {
+            throw const FunnelcakeApiException(
+              message: 'unavailable',
+              statusCode: 503,
+            );
+          }
+          return makeVideoStats(
+            id: videoId,
+            thumbnail: 'https://cdn.example.com/second.jpg',
+          );
+        });
+
+        await repository.refresh();
+        final page = await repository.refresh();
+
+        expect(lookups, equals(2));
+        expect(
+          (page.items.single as VideoNotification).videoThumbnailUrl,
+          equals('https://cdn.example.com/second.jpg'),
+        );
+      });
+
+      test(
+        'evicts the oldest entry past 256 and fetches it again by itself',
+        () async {
+          final ids = [
+            for (var i = 0; i < 257; i++) i.toRadixString(16).padLeft(64, '0'),
+          ];
+          final bulkChunkSizes = <int>[];
+          when(() => funnelcakeApiClient.getVideosByIds(any())).thenAnswer((
+            invocation,
+          ) async {
+            final chunk = invocation.positionalArguments.first as List<String>;
+            bulkChunkSizes.add(chunk.length);
+            return [for (final id in chunk) makeVideoStats(id: id)];
+          });
+          stubNotifications([
+            for (final id in ids)
+              makeNotification(
+                id: 'n_$id',
+                sourceEventId: 'src_$id',
+                referencedEventId: id,
+              ),
+          ]);
+
+          await repository.refresh();
+          expect(bulkChunkSizes, equals([100, 100, 57]));
+
+          await repository.refresh();
+          expect(bulkChunkSizes, hasLength(3));
+          verify(() => funnelcakeApiClient.getVideoStats(ids.first)).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(ids.last));
+        },
+      );
+    });
+
+    group('first-page retries', () {
+      test('stops retrying when a newer refresh lands during the backoff', () {
+        fakeAsync((async) {
+          final newer = Completer<NotificationResponse>();
+          var calls = 0;
+          when(
+            () => funnelcakeApiClient.getNotifications(
+              pubkey: any(named: 'pubkey'),
+              cursor: any(named: 'cursor'),
+              cursorId: any(named: 'cursorId'),
+              types: any(named: 'types'),
+              requestUri: any(named: 'requestUri'),
+              authHeaders: any(named: 'authHeaders'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) {
+            calls++;
+            if (calls == 1) {
+              return Future.error(const FunnelcakeTimeoutException());
+            }
+            if (calls == 2) return newer.future;
+            return Completer<NotificationResponse>().future;
+          });
+
+          Object? olderError;
+          unawaited(
+            repository.refresh().then<void>(
+              (_) {},
+              onError: (Object error) => olderError = error,
+            ),
+          );
+          async.flushMicrotasks();
+          expect(calls, equals(1));
+
+          unawaited(repository.refresh());
+          async.flushMicrotasks();
+          expect(calls, equals(2));
+          newer.complete(
+            const NotificationResponse(
+              notifications: [],
+              unreadCount: 0,
+              hasMore: false,
+            ),
+          );
+          async.elapse(const Duration(seconds: 5));
+
+          expect(calls, equals(2));
+          expect(olderError, isA<FunnelcakeTimeoutException>());
+        });
+      });
+
+      test(
+        'sends nothing for a refresh superseded while read state loads',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final dao = _HeldReadStateDao(database)..readGate = Completer<void>();
+          final repo = NotificationRepository(
+            funnelcakeApiClient: funnelcakeApiClient,
+            profileRepository: profileRepository,
+            notificationsDao: notificationsDao,
+            userPubkey: userPubkey,
+            readStateDao: dao,
+            hydrateOnStart: false,
+          );
+          addTearDown(repo.close);
+          var calls = 0;
+          when(
+            () => funnelcakeApiClient.getNotifications(
+              pubkey: any(named: 'pubkey'),
+              cursor: any(named: 'cursor'),
+              cursorId: any(named: 'cursorId'),
+              types: any(named: 'types'),
+              requestUri: any(named: 'requestUri'),
+              authHeaders: any(named: 'authHeaders'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async {
+            calls++;
+            return const NotificationResponse(
+              notifications: [],
+              unreadCount: 0,
+              hasMore: false,
+            );
+          });
+
+          final older = repo.refresh();
+          final newer = repo.refresh();
+          await pumpEventQueue();
+          expect(calls, equals(0));
+
+          dao.readGate!.complete();
+          await (older, newer).wait;
+
+          expect(calls, equals(1));
+        },
+      );
+    });
+
+    group('bulk video metadata failures', () {
+      final firstId = '5' * 64;
+      final secondId = '6' * 64;
+
+      setUp(() {
+        stubNotifications([
+          makeNotification(
+            id: 'n_first',
+            sourceEventId: 'src_first',
+            referencedEventId: firstId,
+          ),
+          makeNotification(
+            id: 'n_second',
+            sourceEventId: 'src_second',
+            referencedEventId: secondId,
+          ),
+        ]);
+      });
+
+      test('falls back to per-id lookups after an HTTP error', () async {
+        when(() => funnelcakeApiClient.getVideosByIds(any())).thenThrow(
+          const FunnelcakeApiException(message: 'not allowed', statusCode: 405),
+        );
+        stubVideoStats(firstId, makeVideoStats(id: firstId, title: 'First'));
+        stubVideoStats(
+          secondId,
+          makeVideoStats(id: secondId, title: 'Second'),
+        );
+
+        final page = await repository.refresh();
+
+        final titles = {
+          for (final n in page.items.whereType<VideoNotification>())
+            n.videoEventId: n.videoTitle,
+        };
+        expect(titles, equals({firstId: 'First', secondId: 'Second'}));
+      });
+
+      test('skips per-id lookups when the API is not configured', () async {
+        when(
+          () => funnelcakeApiClient.getVideosByIds(any()),
+        ).thenThrow(const FunnelcakeNotConfiguredException());
+
+        final page = await repository.refresh();
+
+        expect(page.items, hasLength(2));
+        verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+      });
     });
   });
 }

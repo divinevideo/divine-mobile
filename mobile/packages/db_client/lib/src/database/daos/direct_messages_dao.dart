@@ -243,6 +243,17 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     deletionUnconfirmed,
   ];
 
+  /// Own retractions whose message still previews its conversation: the ones
+  /// that did not reach every recipient and wait on the sender's Try again.
+  ///
+  /// A [deletionPending] one is left out. The conversation screen shows it as
+  /// gone already and brings it back only when it ends in one of these, so the
+  /// conversation list follows suit.
+  static const List<String> retractionsPreviewedToSender = [
+    deletionBlocked,
+    deletionUnconfirmed,
+  ];
+
   /// Build a filter expression that returns rows owned by [ownerPubkey]
   /// **or** legacy rows with no owner.
   ///
@@ -283,21 +294,37 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
 
   /// Rows the sender must still be able to recognize in the conversation.
   ///
-  /// An own retraction in [retractionsShownToSender] is deliberately visible
-  /// even though `is_deleted` is already true. The message disappears only
-  /// after every recipient confirms the deletion.
+  /// An own retraction in [retractionsShownToSender] is deliberately kept
+  /// even though `is_deleted` is already true, until every recipient confirms
+  /// the deletion. The conversation screen collapses a pending one and shows
+  /// it again only if the retraction fails, so the row has to stay until then.
   ///
   /// Never NULL, so [isRetracted] can negate it: a status that is NULL makes
   /// `IN` NULL, and NOT NULL is NULL too.
   Expression<bool> _visibleInThread(
     $DirectMessagesTable t,
     String? ownerPubkey,
+  ) => _keptForSender(t, ownerPubkey, retractionsShownToSender);
+
+  /// Rows that may preview the conversation: as [_visibleInThread], without
+  /// the sender's own pending retraction ([retractionsPreviewedToSender]).
+  Expression<bool> _previewedInConversation(
+    $DirectMessagesTable t,
+    String? ownerPubkey,
+  ) => _keptForSender(t, ownerPubkey, retractionsPreviewedToSender);
+
+  /// Rows not deleted, or [ownerPubkey]'s own retraction in one of
+  /// [retractions]. Never NULL.
+  Expression<bool> _keptForSender(
+    $DirectMessagesTable t,
+    String? ownerPubkey,
+    List<String> retractions,
   ) {
     final uncertainOwnRetraction = ownerPubkey == null
         ? const Constant(false)
         : t.senderPubkey.equals(ownerPubkey) &
               t.deletionPublishStatus.isNotNull() &
-              t.deletionPublishStatus.isIn(retractionsShownToSender);
+              t.deletionPublishStatus.isIn(retractions);
     return t.isDeleted.equals(false) | uncertainOwnRetraction;
   }
 
@@ -491,6 +518,29 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  /// The message that previews [conversationId] in the conversation list:
+  /// the newest one [getMessagesForConversation] returns, other than the
+  /// sender's own pending retraction ([retractionsPreviewedToSender]). Null
+  /// when there is none.
+  Future<DirectMessageRow?> latestPreviewedMessage(
+    String conversationId, {
+    String? ownerPubkey,
+  }) {
+    return (select(directMessages)
+          ..where(
+            (t) =>
+                t.conversationId.equals(conversationId) &
+                _previewedInConversation(t, ownerPubkey) &
+                _visibleToOwner(t, ownerPubkey),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   /// Watch messages for a conversation (reactive stream), newest first.
   ///
   /// Excludes confirmed soft-deleted messages while retaining own messages
@@ -569,7 +619,7 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// One write, so a crash between recording the user's intent and storing
   /// the rumor cannot lose the retraction. The sender's conversation query
-  /// keeps the row visible with pending styling, while
+  /// keeps the row, which the conversation screen collapses, while
   /// `deletion_publish_status = 'deletion_pending'` keeps it on the retry
   /// worklist until every recipient confirms the wrap. Mirrors
   /// `DmReactionsDao.markOwnDeletionPending`.
@@ -1104,6 +1154,47 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     final result = await query.getSingleOrNull();
     return result != null;
   }
+
+  /// The subject of [conversationId]'s newest message that carries one, for
+  /// [ownerPubkey], trimmed, or null when no message does.
+  ///
+  /// NIP-17: the newest `subject` in a room is the room's name. Messages
+  /// arrive out of order, so the newest by `created_at` decides, not the one
+  /// stored last. A name is eligible while its message is visible in the
+  /// thread, including during the sender's unconfirmed retraction. Legacy
+  /// whitespace-only subjects do not count. Ties on `created_at` go to the
+  /// larger id.
+  Future<String?> newestSubject({
+    required String conversationId,
+    required String ownerPubkey,
+  }) async {
+    final query = selectOnly(directMessages)
+      ..where(
+        directMessages.conversationId.equals(conversationId) &
+            directMessages.ownerPubkey.equals(ownerPubkey) &
+            _visibleInThread(directMessages, ownerPubkey) &
+            // SQLite's one-argument TRIM strips spaces only.
+            FunctionCallExpression<String>('TRIM', [
+              directMessages.subject,
+              const Variable(_subjectWhitespace),
+            ]).equals('').not(),
+      )
+      ..addColumns([directMessages.subject])
+      ..orderBy([
+        OrderingTerm.desc(directMessages.createdAt),
+        OrderingTerm.desc(directMessages.id),
+      ])
+      ..limit(1);
+    final result = await query.getSingleOrNull();
+    final subject = result?.read(directMessages.subject)?.trim();
+    return subject == null || subject.isEmpty ? null : subject;
+  }
+
+  /// The characters [String.trim] removes, so [newestSubject] skips every
+  /// subject it would otherwise return empty.
+  static const _subjectWhitespace =
+      '\t\n\v\f\r\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005 '
+      '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
 
   /// Ids of every message, deleted ones included, that
   /// [deleteConversationMessages] would remove from [conversationIds] for

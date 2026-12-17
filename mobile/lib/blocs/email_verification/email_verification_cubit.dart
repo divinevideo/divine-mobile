@@ -58,7 +58,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
   EmailVerificationCubit({
     required KeycastOAuth oauthClient,
     required AuthService authService,
-    AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
+    required AuthAnalyticsTracker analyticsTracker,
   }) : _oauthClient = oauthClient,
        _authService = authService,
        _analyticsTracker = analyticsTracker,
@@ -1111,7 +1111,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
             newlyRegistered: newlyRegistered,
           );
         } on UserDataCleanupException {
-          recordRegistrationResult(EmailVerificationError.signInFailed);
+          recordRegistrationResult(AuthFailureReason.accountCleanupFailed);
           // The code is already redeemed and `_cleanup()` made this exchange
           // stale, so the generic handler below would drop the failure.
           Log.error(
@@ -1128,13 +1128,11 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           return;
         }
 
-        if (newlyRegistered) {
-          recordRegistrationResult(
-            _authService.isAuthenticated
-                ? null
-                : AuthAnalyticsFailureReason.sessionActivationFailed,
-          );
-        }
+        recordRegistrationResult(
+          _authService.isAuthenticated
+              ? null
+              : AuthAnalyticsFailureReason.sessionActivationFailed,
+        );
 
         // Verify sign-in actually succeeded (signInWithDivineOAuth catches
         // errors internally and sets state to unauthenticated without throwing)
@@ -1158,7 +1156,9 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           return;
         }
         // OAuth errors are not retryable (e.g., invalid code, expired code)
-        recordRegistrationResult(EmailVerificationError.oauthExchange);
+        recordRegistrationResult(
+          AuthAnalyticsFailureReason.oauthExchangeFailed,
+        );
         Log.error(
           'OAuth exchange failed: ${e.message}',
           name: 'EmailVerificationCubit',

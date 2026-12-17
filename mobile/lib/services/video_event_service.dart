@@ -52,6 +52,7 @@ import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/log_tag_sanitizer.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:video_event_cache/video_event_cache.dart';
@@ -658,10 +659,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       contentFilterService: service,
       isOwner: contentOwnerMatches(video.pubkey, _currentUserPubkey()),
     );
-    if (decision.preference == ContentFilterPreference.hide) return null;
-    return _listEquals(video.warnLabels, decision.warnLabels)
-        ? video
-        : video.copyWith(warnLabels: decision.warnLabels);
+    return applyContentFilterDecision(video, decision);
   }
 
   VideoEvent? _prepareSubscriptionVideo(Event event) {
@@ -673,40 +671,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         : _applyVideoContentPreferences(video, service);
   }
 
-  /// Check if a VideoEvent contains adult content based on hashtags and tags
-  bool _isAdultContent(VideoEvent video) {
-    // Check for NSFW or adult hashtags
-    for (final hashtag in video.hashtags) {
-      final lowerHashtag = hashtag.toLowerCase();
-      if (lowerHashtag == 'nsfw' || lowerHashtag == 'adult') {
-        return true;
-      }
-    }
-
-    // Check for content-warning in rawTags
-    if (video.rawTags.containsKey('content-warning')) {
-      return true;
-    }
-
-    // Check for NIP-32 content-warning namespace tag
-    if (video.rawTags['L'] == 'content-warning') {
-      return true;
-    }
-
-    // Check isFlaggedContent flag
-    if (video.isFlaggedContent) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /// Filter adult content from all existing video lists
-  /// Call this when user changes preference to "Never show"
-  /// Returns the count of removed videos
+  /// Reapplies the age-restricted content filters to existing video lists
+  /// after the viewer withdraws their age confirmation.
   int filterAdultContentFromExistingVideos() {
-    // If not hiding adult content, don't filter anything
-    if (!shouldFilterAdultContent) {
+    final service = _contentFilterService;
+    // On Apple, withdrawing the in-app confirmation only changes the mature
+    // categories. The generic NSFW playback policy cannot tell which videos
+    // their labels hide.
+    final useCategoryFilters = usesWebOnlyNsfwControls && service != null;
+    if (!useCategoryFilters && !shouldFilterAdultContent) {
       return 0;
     }
 
@@ -718,7 +691,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       if (eventList == null || eventList.isEmpty) continue;
 
       final beforeCount = eventList.length;
-      eventList.removeWhere(_isAdultContent);
+      if (useCategoryFilters) {
+        eventList.removeWhere(
+          (video) => _applyVideoContentPreferences(video, service) == null,
+        );
+      } else {
+        eventList.removeWhere(hasLegacyAdultContentWarning);
+      }
       final removedFromList = beforeCount - eventList.length;
 
       if (removedFromList > 0) {

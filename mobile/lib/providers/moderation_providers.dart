@@ -138,7 +138,8 @@ class AdultMediaAccessRevocationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
-/// Increments after persisted 18+ verification loads or changes.
+/// Increments after 18+ verification loads or is saved, and whenever it changes
+/// because the synced settings or the account's protected-minor status did.
 final adultContentVerificationVersionProvider =
     NotifierProvider<AdultContentVerificationVersion, int>(
       AdultContentVerificationVersion.new,
@@ -151,9 +152,14 @@ class AdultContentVerificationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
+/// Clears cached images for both access revocation and account cleanup.
+final openVineImageCacheClearProvider = Provider<Future<void> Function()>(
+  (ref) => clearOpenVineImageCache,
+);
+
 Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
   try {
-    await clearOpenVineImageCache();
+    await ref.read(openVineImageCacheClearProvider)();
   } finally {
     if (ref.mounted) {
       ref.read(adultMediaAccessRevocationVersionProvider.notifier).increment();
@@ -167,10 +173,15 @@ Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
 @Riverpod(keepAlive: true)
 AgeVerificationService ageVerificationService(Ref ref) {
   final authService = ref.read(authServiceProvider);
+  // An 18+ confirmation waits on the account's status, which this asks for
+  // again while it is unknown, and on demand.
+  final statusRetry = ref.watch(protectedMinorStatusRetryProvider);
   final service = AgeVerificationService(
     preferences: ref.watch(sharedPreferencesProvider),
     accountPreferences: ref.watch(accountPreferenceStoreProvider),
     isProtectedMinor: () => ref.read(isProtectedMinorProvider),
+    hasProtectedMinorClearance: () => ref.read(protectedMinorClearanceProvider),
+    askForAccountStatus: statusRetry.askNow,
     currentPubkeyHex: () => authService.currentPublicKeyHex,
     onAdultMediaAccessRevoked: () => _clearAdultMediaAccessCaches(ref),
     onAdultContentVerificationChanged: () {
@@ -184,8 +195,27 @@ AgeVerificationService ageVerificationService(Ref ref) {
     'initialize age verification',
     logName: 'AgeVerificationService',
   );
+  _listenForAccountStatus(ref, service.refreshEffectiveVerification);
   ref.onDispose(service.dispose);
   return service;
+}
+
+/// Calls [onChanged] when what is known about the account's protected-minor
+/// status changes.
+///
+/// Uses the container's listener because these services are mostly read, not
+/// watched, and a provider nobody watches does not drive its own `ref.listen`.
+void _listenForAccountStatus(Ref ref, void Function() onChanged) {
+  for (final provider in [
+    isProtectedMinorProvider,
+    protectedMinorClearanceProvider,
+  ]) {
+    final subscription = ref.container.listen<bool>(
+      provider,
+      (_, _) => onChanged(),
+    );
+    ref.onDispose(subscription.close);
+  }
 }
 
 /// Content filter service for per-category Show/Warn/Hide preferences.
@@ -203,6 +233,7 @@ ContentFilterService contentFilterService(Ref ref) {
     'initialize content filters',
     logName: 'ContentFilterService',
   );
+  _listenForAccountStatus(ref, service.refreshAccountStatus);
   ref.onDispose(service.dispose);
   return service;
 }

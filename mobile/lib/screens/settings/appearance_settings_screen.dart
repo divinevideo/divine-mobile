@@ -8,6 +8,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class AppearanceSettingsScreen extends StatelessWidget {
   static const routeName = 'appearance-settings';
@@ -18,54 +19,57 @@ class AppearanceSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.vineColors.nav,
       appBar: DiVineAppBar(
         title: context.l10n.appearanceSettingsTitle,
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      body: BlocBuilder<AppearanceCubit, AppearanceMode>(
-        builder: (context, mode) => SettingsSearchList(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              child: Text(
-                context.l10n.appearanceSettingsSubtitle,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.secondaryText,
+      body: RoundedContentPanel(
+        child: BlocBuilder<AppearanceCubit, AppearanceMode>(
+          builder: (context, mode) => SettingsSearchList(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                child: Text(
+                  context.l10n.appearanceSettingsSubtitle,
+                  style: VineTheme.bodyMediumFont(
+                    color: context.vineColors.secondaryText,
+                  ),
                 ),
               ),
-            ),
-            SettingsSearchTarget(
-              id: SettingsSearchItem.appearanceSettingsSystem.name,
-              child: _ModeTile(
-                title: SettingsSearchItem.appearanceSettingsSystem.title(
-                  context.l10n,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.appearanceSettingsSystem.name,
+                child: _ModeTile(
+                  title: SettingsSearchItem.appearanceSettingsSystem.title(
+                    context.l10n,
+                  ),
+                  value: AppearanceMode.system,
+                  selected: mode,
                 ),
-                value: AppearanceMode.system,
-                selected: mode,
               ),
-            ),
-            SettingsSearchTarget(
-              id: SettingsSearchItem.appearanceSettingsLight.name,
-              child: _ModeTile(
-                title: SettingsSearchItem.appearanceSettingsLight.title(
-                  context.l10n,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.appearanceSettingsLight.name,
+                child: _ModeTile(
+                  title: SettingsSearchItem.appearanceSettingsLight.title(
+                    context.l10n,
+                  ),
+                  value: AppearanceMode.light,
+                  selected: mode,
                 ),
-                value: AppearanceMode.light,
-                selected: mode,
               ),
-            ),
-            SettingsSearchTarget(
-              id: SettingsSearchItem.appearanceSettingsDark.name,
-              child: _ModeTile(
-                title: SettingsSearchItem.appearanceSettingsDark.title(
-                  context.l10n,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.appearanceSettingsDark.name,
+                child: _ModeTile(
+                  title: SettingsSearchItem.appearanceSettingsDark.title(
+                    context.l10n,
+                  ),
+                  value: AppearanceMode.dark,
+                  selected: mode,
                 ),
-                value: AppearanceMode.dark,
-                selected: mode,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

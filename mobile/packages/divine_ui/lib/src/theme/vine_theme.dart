@@ -54,6 +54,7 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
     required this.surface,
     required this.surfaceContainer,
     required this.surfaceContainerHigh,
+    required this.groupedCard,
     required this.containerLow,
     required this.primaryContainer,
     required this.nav,
@@ -139,6 +140,13 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
 
   /// High-emphasis surface container.
   final Color surfaceContainerHigh;
+
+  /// Card grouping rows or controls on a [surfaceContainerHigh] panel, as the
+  /// settings screens do.
+  ///
+  /// Dark matches [surfaceContainer]. Light is white: [surfaceContainer]
+  /// there is 1.03:1 on the panel, so the cards would disappear.
+  final Color groupedCard;
 
   /// Low-emphasis container background for inset rows and chips.
   final Color containerLow;
@@ -357,6 +365,7 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
     Color? surface,
     Color? surfaceContainer,
     Color? surfaceContainerHigh,
+    Color? groupedCard,
     Color? containerLow,
     Color? primaryContainer,
     Color? nav,
@@ -407,6 +416,7 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
     surface: surface ?? this.surface,
     surfaceContainer: surfaceContainer ?? this.surfaceContainer,
     surfaceContainerHigh: surfaceContainerHigh ?? this.surfaceContainerHigh,
+    groupedCard: groupedCard ?? this.groupedCard,
     containerLow: containerLow ?? this.containerLow,
     primaryContainer: primaryContainer ?? this.primaryContainer,
     nav: nav ?? this.nav,
@@ -467,6 +477,7 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
         other.surfaceContainerHigh,
         t,
       ),
+      groupedCard: Color.lerp(groupedCard, other.groupedCard, t),
       containerLow: Color.lerp(containerLow, other.containerLow, t),
       primaryContainer: Color.lerp(primaryContainer, other.primaryContainer, t),
       nav: Color.lerp(nav, other.nav, t),
@@ -547,6 +558,7 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
           surface == other.surface &&
           surfaceContainer == other.surfaceContainer &&
           surfaceContainerHigh == other.surfaceContainerHigh &&
+          groupedCard == other.groupedCard &&
           containerLow == other.containerLow &&
           primaryContainer == other.primaryContainer &&
           nav == other.nav &&
@@ -599,6 +611,7 @@ class VineThemeColors extends ThemeExtension<VineThemeColors> {
     surface,
     surfaceContainer,
     surfaceContainerHigh,
+    groupedCard,
     containerLow,
     primaryContainer,
     nav,
@@ -1072,6 +1085,10 @@ class VineTheme {
   /// Primary accessible color for high-contrast use on dark backgrounds.
   static const Color primaryAccessible = Color(0xFF00A572);
 
+  /// Figma `primary/primary-bubble`: the fill of a message the user sent,
+  /// the same in both appearances. White text on it measures 4.54:1.
+  static const Color primaryBubble = Color(0xFF00875E);
+
   /// Navigation bar green background.
   static const Color navGreen = Color(0xFF00150D);
 
@@ -1454,6 +1471,7 @@ class VineTheme {
     surface: surfaceBackground,
     surfaceContainer: surfaceContainer,
     surfaceContainerHigh: surfaceContainerHigh,
+    groupedCard: surfaceContainer,
     containerLow: containerLow,
     primaryContainer: primaryDarkGreen,
     nav: navGreen,
@@ -1532,6 +1550,7 @@ class VineTheme {
     surface: Color(0xFFFFFFFF),
     surfaceContainer: Color(0xFFF0EEEC),
     surfaceContainerHigh: Color(0xFFF4F1EF),
+    groupedCard: Color(0xFFFFFFFF),
     containerLow: Color(0xFFF5F2F0),
     primaryContainer: Color(0xFFE7F5EE),
     nav: Color(0xFFFFFFFF),

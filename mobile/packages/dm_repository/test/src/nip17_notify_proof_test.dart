@@ -179,10 +179,6 @@ void main() {
       watched = [];
       publishedWhenWatched = [];
       when(() => client.connectedRelayCount).thenReturn(1);
-      when(() => client.publishEvent(any())).thenAnswer(
-        (inv) async =>
-            PublishSuccess(event: inv.positionalArguments[0] as Event),
-      );
       when(
         () => client.watchRelayAcceptance(
           any(),
@@ -195,6 +191,15 @@ void main() {
         return true;
       });
     });
+
+    bool isOwnCopy(Event wrap) =>
+        wrap.kind == EventKind.giftWrap &&
+        wrap.tags.any(
+          (tag) =>
+              tag.length >= 2 &&
+              tag[0] == 'p' &&
+              tag[1] == getPublicKey(senderKey),
+        );
 
     void answerRecipient({
       List<String> accepted = const [],
@@ -226,6 +231,25 @@ void main() {
           acceptedBy: accepted,
           rejectedBy: const {},
           noResponseFrom: noResponse,
+        );
+      });
+      // The sender's own copy waits for an `OK` too (#11524). A relay takes
+      // it whatever the recipient's wrap hears, and it is not that wrap.
+      when(
+        () => client.publishEventAwaitOk(
+          any(that: predicate<Event>(isOwnCopy, 'the own copy')),
+          targetRelays: any(named: 'targetRelays'),
+          timeout: any(named: 'timeout'),
+          diagnosticTag: any(named: 'diagnosticTag'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((inv) async {
+        final wrap = inv.positionalArguments[0] as Event;
+        return PublishOutcome(
+          eventId: wrap.id,
+          acceptedBy: const [_divineRelay],
+          rejectedBy: const {},
+          noResponseFrom: const [],
         );
       });
     }
