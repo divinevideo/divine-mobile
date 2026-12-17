@@ -413,4 +413,158 @@ void main() {
       expect(requests, 1);
     });
   });
+
+  group('FunnelcakeApiClient.getUserBadges', () {
+    final holder = 'a' * 64;
+    final award = 'b' * 64;
+
+    Map<String, dynamic> badge({
+      Map<String, dynamic> definition = const {},
+      Map<String, dynamic> fields = const {},
+    }) => {
+      'definition': {
+        'coordinate': '30009:$_issuer:daily',
+        'creator_pubkey': _issuer,
+        'd_tag': 'daily',
+        'name': 'Daily',
+        'description': 'Every day',
+        'image': 'https://example.com/badge.png',
+        'thumb': 'https://example.com/thumb.png',
+        ...definition,
+      },
+      'award_event_id': award,
+      'awarded_by': _issuer,
+      ...fields,
+    };
+
+    FunnelcakeApiClient clientAnswering(
+      Object? body, {
+      int status = 200,
+      void Function(http.Request request)? onRequest,
+    }) {
+      final transport = MockClient((request) async {
+        onRequest?.call(request);
+        return http.Response(jsonEncode(body), status);
+      });
+      final client = FunnelcakeApiClient(
+        baseUrl: 'https://api.example.com',
+        httpClient: transport,
+        retryBaseDelay: Duration.zero,
+      );
+      addTearDown(transport.close);
+      addTearDown(client.dispose);
+      return client;
+    }
+
+    test('reads the badges someone accepted', () async {
+      final paths = <String>[];
+      final client = clientAnswering({
+        'badges': [badge()],
+      }, onRequest: (request) => paths.add(request.url.path));
+
+      final result = (await client.getUserBadges(holder)).single;
+
+      expect(paths, ['/api/users/$holder/badges']);
+      expect(result.coordinate, '30009:$_issuer:daily');
+      expect(result.creatorPubkey, _issuer);
+      expect(result.awardedBy, _issuer);
+      expect(result.awardEventId, award);
+      expect(result.name, 'Daily');
+      expect(result.description, 'Every day');
+      expect(result.image, 'https://example.com/badge.png');
+      expect(result.thumb, 'https://example.com/thumb.png');
+    });
+
+    test('reads a text the badge lacks as absent', () async {
+      final client = clientAnswering({
+        'badges': [
+          badge(
+            definition: {
+              'name': '',
+              'description': '',
+              'image': '',
+              'thumb': null,
+            },
+          ),
+        ],
+      });
+
+      final result = (await client.getUserBadges(holder)).single;
+
+      expect(
+        [result.name, result.description, result.image, result.thumb],
+        everyElement(isNull),
+      );
+    });
+
+    for (final (problem, body) in [
+      ('no badges', <String, dynamic>{}),
+      (
+        'a badge without a definition',
+        {
+          'badges': [
+            badge(fields: {'definition': null}),
+          ],
+        },
+      ),
+      (
+        'a badge without an award',
+        {
+          'badges': [
+            badge(fields: {'award_event_id': ''}),
+          ],
+        },
+      ),
+    ]) {
+      test('refuses a response with $problem', () async {
+        await expectLater(
+          clientAnswering(body).getUserBadges(holder),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+    }
+
+    test('reports an HTTP failure', () async {
+      await expectLater(
+        clientAnswering(
+          const {'error': 'bad'},
+          status: 400,
+        ).getUserBadges(holder),
+        throwsA(
+          isA<FunnelcakeApiException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            400,
+          ),
+        ),
+      );
+    });
+
+    test('reports an unanswered request as a timeout', () async {
+      final transport = MockClient((_) => Completer<http.Response>().future);
+      final client = FunnelcakeApiClient(
+        baseUrl: 'https://api.example.com',
+        httpClient: transport,
+        timeout: const Duration(milliseconds: 20),
+        retryBaseDelay: Duration.zero,
+      );
+      addTearDown(transport.close);
+      addTearDown(client.dispose);
+
+      await expectLater(
+        client.getUserBadges(holder),
+        throwsA(isA<FunnelcakeTimeoutException>()),
+      );
+    });
+
+    test('needs a configured API', () async {
+      final client = FunnelcakeApiClient(baseUrl: '');
+      addTearDown(client.dispose);
+
+      await expectLater(
+        client.getUserBadges(holder),
+        throwsA(isA<FunnelcakeNotConfiguredException>()),
+      );
+    });
+  });
 }

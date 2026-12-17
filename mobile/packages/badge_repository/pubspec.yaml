@@ -13,6 +13,7 @@ environment:
 dependencies:
   account_state_repository:
     path: ../account_state_repository
+  collection: ^1.19.1
   funnelcake_api_client:
     path: ../funnelcake_api_client
   meta: ^1.17.0

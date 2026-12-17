@@ -2592,6 +2592,42 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Badges [pubkey] accepted onto their profile, newest award first.
+  ///
+  /// A badge awarded more than once comes back once per award, and an award
+  /// may be signed by someone other than the badge's creator. Throws a
+  /// [FunnelcakeException] on an HTTP failure or a malformed response.
+  Future<List<UserBadge>> getUserBadges(String pubkey) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    final uri = Uri.parse(
+      '$_baseUrl/api/users/${Uri.encodeComponent(pubkey)}/badges',
+    );
+    try {
+      final response = await _get(uri);
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch user badges',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return [
+        for (final badge in data['badges'] as List<dynamic>)
+          UserBadge.fromJson(badge as Map<String, dynamic>),
+      ];
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (error) {
+      throw FunnelcakeException(
+        'Failed to fetch user badges: $error',
+        cause: error,
+      );
+    }
+  }
+
   /// Fetches a page of raw badge definition events published by [issuer].
   ///
   /// [limit] is the page size (the API accepts 1 through 100). [cursor] is
