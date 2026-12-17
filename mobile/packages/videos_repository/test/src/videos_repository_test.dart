@@ -990,6 +990,367 @@ void main() {
           },
         );
 
+        test(
+          'refresh does not resurrect a cached video that the current API '
+          'page hid via updated moderation labels',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiStage = 0;
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer((_) async {
+              if (apiStage == 0) {
+                return _recentPage([
+                  _createVideoStats(
+                    id: 'api-older',
+                    pubkey: 'api-pubkey',
+                    dTag: 'api-older',
+                    videoUrl: 'https://example.com/api-older.mp4',
+                    createdAt: 2000,
+                    publishedAt: 2000,
+                  ),
+                ]);
+              }
+              if (apiStage == 1) {
+                // Server now includes `relay-moderated` with a hidden label
+                // alongside `api-older`.
+                return _recentPage([
+                  _createVideoStats(
+                    id: 'relay-moderated',
+                    pubkey: 'mod-pubkey',
+                    dTag: 'relay-moderated',
+                    videoUrl: 'https://example.com/mod.mp4',
+                    createdAt: 2500,
+                    publishedAt: 2500,
+                    moderationLabels: const ['nudity'],
+                  ),
+                  _createVideoStats(
+                    id: 'api-older',
+                    pubkey: 'api-pubkey',
+                    dTag: 'api-older',
+                    videoUrl: 'https://example.com/api-older.mp4',
+                    createdAt: 2000,
+                    publishedAt: 2000,
+                  ),
+                ]);
+              }
+              // Server returns ONLY the newly hidden video, leaving zero
+              // visible API rows.
+              return _recentPage([
+                _createVideoStats(
+                  id: 'relay-moderated',
+                  pubkey: 'mod-pubkey',
+                  dTag: 'relay-moderated',
+                  videoUrl: 'https://example.com/mod.mp4',
+                  createdAt: 2500,
+                  publishedAt: 2500,
+                  moderationLabels: const ['nudity'],
+                ),
+              ]);
+            });
+
+            var relayCall = 0;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer((
+              _,
+            ) async {
+              relayCall++;
+              if (relayCall == 1 || relayCall == 3) {
+                return [
+                  _createVideoEvent(
+                    id: 'relay-moderated',
+                    pubkey: 'mod-pubkey',
+                    videoUrl: 'https://example.com/mod.mp4',
+                    createdAt: 2500,
+                  ),
+                ];
+              }
+              return [];
+            });
+
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (video) =>
+                  video.moderationLabels.contains('nudity'),
+            );
+
+            // Initial refresh caches `relay-moderated` (no label yet).
+            final first = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              first.videos.map((v) => v.id),
+              equals(['relay-moderated', 'api-older']),
+            );
+
+            // Stage 1: API returns `relay-moderated` with a hidden label plus
+            // `api-older`, while relay returns empty. Must NOT resurrect it.
+            apiStage = 1;
+            final second = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(second.videos.map((v) => v.id), equals(['api-older']));
+            final cachedAfterSecond = await repositoryWithApi.getNewVideos(
+              limit: 5,
+            );
+            expect(
+              cachedAfterSecond.videos.map((v) => v.id),
+              equals(['api-older']),
+            );
+
+            // Re-seed cache with `relay-moderated` (stage 0 + relay call 3),
+            // then run stage 2 where ALL API rows are filtered out.
+            apiStage = 0;
+            final reseeded = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              reseeded.videos.map((v) => v.id),
+              equals(['relay-moderated', 'api-older']),
+            );
+
+            apiStage = 2;
+            final third = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(third.videos, isEmpty);
+            // Empty page is not replayed; next ordinary read hits API again
+            // and still keeps `relay-moderated` out.
+            final nextRead = await repositoryWithApi.getNewVideos(limit: 5);
+            expect(nextRead.videos, isEmpty);
+          },
+        );
+
+        test(
+          'refresh bounds unconfirmed retention lifetime without renewing it '
+          'on fallback',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiEmpty = false;
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage(
+                apiEmpty
+                    ? const []
+                    : [
+                        _createVideoStats(
+                          id: 'api-older',
+                          pubkey: 'api-pubkey',
+                          dTag: 'api-older',
+                          videoUrl: 'https://example.com/api-older.mp4',
+                          createdAt: 2000,
+                          publishedAt: 2000,
+                        ),
+                      ],
+              ),
+            );
+
+            var relayCall = 0;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer((
+              _,
+            ) async {
+              relayCall++;
+              if (relayCall == 1) {
+                return [
+                  _createVideoEvent(
+                    id: 'relay-new',
+                    pubkey: 'relay-pubkey',
+                    videoUrl: 'https://example.com/relay-new.mp4',
+                    createdAt: 2500,
+                  ),
+                ];
+              }
+              return [];
+            });
+
+            var clock = DateTime.utc(2026, 12, 17, 10);
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              now: () => clock,
+            );
+
+            // t = 0m: `relay-new` confirmed by live relay, `api-older` by API.
+            final first = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              first.videos.map((v) => v.id),
+              equals(['relay-new', 'api-older']),
+            );
+
+            // t = 6m: relay returns empty; `relay-new` is retained (6m <= 10m),
+            // but its confirmation timestamp must NOT be renewed.
+            clock = clock.add(const Duration(minutes: 6));
+            apiEmpty = true;
+            final atSixMinutes = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              atSixMinutes.videos.map((v) => v.id),
+              equals(['relay-new', 'api-older']),
+            );
+
+            // t = 11m: 11m since original confirmation (even though retained at
+            // 6m); both unconfirmed videos expire when API & relay are empty.
+            clock = clock.add(const Duration(minutes: 5));
+            final atElevenMinutes = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(atElevenMinutes.videos, isEmpty);
+          },
+        );
+
+        test(
+          'stale refresh timing out after a newer refresh or cache clear does '
+          'not repopulate Latest',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiVideoId = 'api-initial';
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                _createVideoStats(
+                  id: apiVideoId,
+                  pubkey: 'api-pubkey',
+                  dTag: apiVideoId,
+                  videoUrl: 'https://example.com/$apiVideoId.mp4',
+                  createdAt: 2000,
+                  publishedAt: 2000,
+                ),
+              ]),
+            );
+
+            var relayCall = 0;
+            final slowRelayFirst = Completer<List<Event>>();
+            final slowRelayLogout = Completer<List<Event>>();
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer((_) {
+              relayCall++;
+              if (relayCall == 1) {
+                return Future.value([
+                  _createVideoEvent(
+                    id: 'relay-old',
+                    pubkey: 'relay-pubkey',
+                    videoUrl: 'https://example.com/relay-old.mp4',
+                    createdAt: 2500,
+                  ),
+                ]);
+              }
+              if (relayCall == 2) {
+                return slowRelayFirst.future;
+              }
+              if (relayCall == 3) {
+                return Future.value([
+                  _createVideoEvent(
+                    id: 'relay-fresh',
+                    pubkey: 'relay-pubkey-fresh',
+                    videoUrl: 'https://example.com/relay-fresh.mp4',
+                    createdAt: 2600,
+                  ),
+                ]);
+              }
+              return slowRelayLogout.future;
+            });
+
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              recentRelayRefreshTimeout: const Duration(milliseconds: 50),
+            );
+
+            // Seed cache with `relay-old` + `api-initial`.
+            final seeded = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              seeded.videos.map((v) => v.id),
+              equals(['relay-old', 'api-initial']),
+            );
+
+            // Start a slow refresh that will time out, then complete a newer
+            // refresh while the first is still awaiting relays.
+            final staleRefreshFuture = repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+
+            apiVideoId = 'api-fresh';
+            final newerRefresh = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              newerRefresh.videos.map((v) => v.id),
+              equals(['relay-fresh', 'api-fresh']),
+            );
+
+            // Wait for the stale refresh to finish timing out.
+            final staleResult = await staleRefreshFuture;
+            expect(
+              staleResult.videos.map((v) => v.id),
+              equals(['api-initial']),
+            );
+
+            // Ordinary cache read must still see the newer refresh, not the
+            // stale timed-out refresh.
+            final cachedAfterRace = await repositoryWithApi.getNewVideos(
+              limit: 5,
+            );
+            expect(
+              cachedAfterRace.videos.map((v) => v.id),
+              equals(['relay-fresh', 'api-fresh']),
+            );
+
+            // Now start another slow refresh, clear the cache (simulating
+            // logout), and verify the timed-out refresh neither retains
+            // pre-logout cached items nor repopulates the cache.
+            final preLogoutRefreshFuture = repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+            repositoryWithApi.clearInMemoryFeedCache();
+
+            final preLogoutResult = await preLogoutRefreshFuture;
+            expect(
+              preLogoutResult.videos.map((v) => v.id),
+              equals(['api-fresh']),
+            );
+
+            apiVideoId = 'api-after-logout';
+            final afterLogoutRead = await repositoryWithApi.getNewVideos(
+              limit: 5,
+            );
+            expect(
+              afterLogoutRead.videos.map((v) => v.id),
+              equals(['api-after-logout']),
+            );
+          },
+        );
+
         test('passes limit and before to Funnelcake API', () async {
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
           when(
