@@ -727,6 +727,70 @@ void main() {
         },
       );
 
+      testWidgets(
+        'scrolls with the sheet instead of overflowing a short slot with '
+        'large text',
+        (tester) async {
+          when(() => bloc.state).thenReturn(_stateWith(lists: const []));
+          final scrollController = ScrollController();
+          addTearDown(scrollController.dispose);
+          const slotKey = Key('sheet-slot');
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: getStandardTestOverrides(),
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: const TextScaler.linear(1.5)),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      key: slotKey,
+                      width: 320,
+                      height: 120,
+                      child: BlocProvider<PeopleListsBloc>.value(
+                        value: bloc,
+                        child: BlocProvider<PeopleListPicksCubit>.value(
+                          value: picks,
+                          child: AddToPeopleListsSheet(
+                            pubkey: _targetPubkey,
+                            entryPoint: PeopleListEntryPoint.shareMenu,
+                            scrollController: scrollController,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+          // Attached, so dragging the body drags the sheet too.
+          expect(scrollController.hasClients, isTrue);
+
+          final explainer = find.text(l10n.peopleListsExplainer);
+          await tester.dragUntilVisible(
+            explainer,
+            find.byType(Scrollable),
+            const Offset(0, -40),
+          );
+          await tester.pump();
+          expect(
+            tester.getBottomLeft(explainer).dy,
+            lessThanOrEqualTo(tester.getBottomLeft(find.byKey(slotKey)).dy),
+          );
+        },
+      );
+
       testWidgetsWithSurfaceSize(
         'ignores read-only lists when deciding whether the empty state is '
         'shown',

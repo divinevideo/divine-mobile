@@ -267,7 +267,9 @@ class _PeopleListRows extends StatelessWidget {
       }
       return const Center(child: DivineCircularProgressIndicator());
     }
-    if (editableLists.isEmpty) return const _EmptyListRows();
+    if (editableLists.isEmpty) {
+      return _EmptyListRows(scrollController: scrollController);
+    }
     return Material(
       type: MaterialType.transparency,
       child: CustomScrollView(
@@ -420,12 +422,18 @@ class _CreateNewListButton extends StatelessWidget {
 
 /// Shown when there are no editable lists yet: what a list does, text only.
 /// The create button is always visible in the pinned bottom slot.
+///
+/// Scrolls on the sheet's [scrollController], so large text never overflows
+/// a short sheet and dragging the body still drags the sheet.
 class _EmptyListRows extends StatelessWidget {
-  const _EmptyListRows();
+  const _EmptyListRows({required this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
+      controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
