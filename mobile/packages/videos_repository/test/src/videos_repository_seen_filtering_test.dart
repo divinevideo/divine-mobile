@@ -340,12 +340,18 @@ void main() {
 
     test('New relay fallback keeps watched posts by both authors', () async {
       when(() => mockFunnelcake.isAvailable).thenReturn(false);
-      when(() => mockNostr.queryEvents(any())).thenAnswer(
-        (_) async => [
-          _event(ownId, pubkey: ownPubkey, createdAt: 1000),
-          _event(otherId, pubkey: otherPubkey, createdAt: 900),
-          _event(freshId, pubkey: otherPubkey, createdAt: 800),
-        ],
+      when(
+        () => mockNostr.readEvents(any(), preserveAllPageEvents: true),
+      ).thenAnswer(
+        (_) async => QueryResult(
+          events: [
+            _event(ownId, pubkey: ownPubkey, createdAt: 1000),
+            _event(otherId, pubkey: otherPubkey, createdAt: 900),
+            _event(freshId, pubkey: otherPubkey, createdAt: 800),
+          ],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
       );
       final result = await repository.getNewVideos();
       expect(result.videos.map((video) => video.id), [ownId, otherId, freshId]);
@@ -1088,8 +1094,14 @@ void main() {
         () => mockFunnelcake.getBulkVideoStats(any()),
       ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
       when(
-        () => mockNostr.queryEvents(any()),
-      ).thenAnswer((_) async => [middle, oldest, newestSeen]);
+        () => mockNostr.readEvents(any(), preserveAllPageEvents: true),
+      ).thenAnswer(
+        (_) async => QueryResult(
+          events: [middle, oldest, newestSeen],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
 
       final repo = VideosRepository(
         nostrClient: mockNostr,
