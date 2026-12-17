@@ -212,7 +212,10 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
   Future<void> _unblock() async {
     final l10n = context.l10n;
     // The publish can outlast this screen, so once the user has left the
-    // receipt goes to [lastingMessenger] rather than being dropped.
+    // receipt goes to [lastingMessenger] rather than being dropped. The
+    // messenger is read before the await: this widget can be rebuilt under
+    // a surface that is still open.
+    final here = ScaffoldMessenger.of(context);
     final lasting = lastingMessenger;
     final profile = ref.read(userProfileReactiveProvider(actionsPubkey)).value;
     final displayName =
@@ -220,7 +223,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
         actionsDisplayNameHint ??
         l10n.profileUserFallback;
     final confirmed = await context.read<OtherProfileBloc>().unblock();
-    final messenger = mounted ? ScaffoldMessenger.of(context) : lasting;
+    final messenger = here.mounted ? here : lasting;
     if (!messenger.mounted) return;
 
     messenger.showSnackBar(
