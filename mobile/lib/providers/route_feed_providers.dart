@@ -5,48 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
-import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/video_events_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/state/video_feed_state.dart';
-import 'package:videos_repository/videos_repository.dart'
-    show isNewerVideoRevision, mergeRepublishedVideo;
-
-/// Provider to hold the explore tab's current video list.
-/// Set by ExploreScreen when entering feed mode and consumed by
-/// activeVideoIdProvider for deep-link-aware active video resolution.
-final exploreTabVideosProvider = StateProvider<List<VideoEvent>?>(
-  (ref) => null,
-);
-
-/// Provider that registers a callback to auto-update exploreTabVideosProvider
-/// when a video is updated. Must be watched by a widget to activate.
-final exploreTabVideoUpdateListenerProvider = Provider<void>((ref) {
-  final videoEventService = ref.watch(videoEventServiceProvider);
-
-  final unregister = videoEventService.addVideoUpdateListener((updated) {
-    final address = updated.addressableId;
-    final currentVideos = ref.read(exploreTabVideosProvider);
-    if (address == null || currentVideos == null) return;
-
-    List<VideoEvent>? updatedList;
-    for (final (index, video) in currentVideos.indexed) {
-      if (video.addressableId == address &&
-          isNewerVideoRevision(updated, video)) {
-        (updatedList ??= [...currentVideos])[index] = mergeRepublishedVideo(
-          video,
-          updated,
-        );
-      }
-    }
-    if (updatedList != null) {
-      ref.read(exploreTabVideosProvider.notifier).state = updatedList;
-    }
-  });
-
-  ref.onDispose(unregister);
-});
 
 /// Provider to persist the current Explore tab by stable name across widget
 /// recreation and feed-mode chrome updates.
@@ -68,9 +30,8 @@ final exploreTabNameProvider = StateProvider<String>(
 final activeBranchIndexProvider = StateProvider<int>((ref) => 0);
 
 /// Explore feed state (discovery/all videos)
-/// Returns `AsyncValue<VideoFeedState>` for route-aware explore screen
-/// Uses tab-specific list when in feed mode, otherwise sorted by loop count
-/// Filters out broken videos to match grid UI behavior
+/// Returns `AsyncValue<VideoFeedState>` for route-aware explore screen,
+/// sorted by loop count with broken videos filtered out to match grid UI.
 final videosForExploreRouteProvider = Provider<AsyncValue<VideoFeedState>>((
   ref,
 ) {
@@ -84,34 +45,6 @@ final videosForExploreRouteProvider = Provider<AsyncValue<VideoFeedState>>((
       }
 
       final brokenTrackerAsync = ref.watch(brokenVideoTrackerProvider);
-
-      // Check if we have a tab-specific list (set when user enters feed mode)
-      final tabVideos = ref.watch(exploreTabVideosProvider);
-      if (tabVideos != null && tabVideos.isNotEmpty) {
-        ref.watch(divineHostFilterVersionProvider);
-        ref.watch(contentFilterVersionProvider);
-        final videoEventService = ref.read(videoEventServiceProvider);
-        final visibleTabVideos = videoEventService.filterVideoList(tabVideos);
-
-        // Filter broken videos to match the pooled feed's video list.
-        // Both must use the same filtered list so URL indices align with
-        // the videos actually shown on screen.
-        final filteredTabVideos = brokenTrackerAsync.maybeWhen(
-          data: (tracker) => visibleTabVideos
-              .where((video) => !tracker.isVideoBroken(video.id))
-              .toList(),
-          orElse: () => visibleTabVideos,
-        );
-        return AsyncValue.data(
-          VideoFeedState(
-            videos: filteredTabVideos,
-            hasMoreContent: true,
-            lastUpdated: DateTime.now(),
-          ),
-        );
-      }
-
-      // No tab list - use default behavior (loop-count sorted)
       final eventsAsync = ref.watch(videoEventsProvider);
 
       return eventsAsync.when(

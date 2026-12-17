@@ -311,7 +311,9 @@ void main() {
       await unmount(tester, c);
     });
 
-    testWidgets('navigating to /explore/5 selects Explore tab', (tester) async {
+    testWidgets('navigating to /explore/5 redirects to Explore grid tab', (
+      tester,
+    ) async {
       final c = container();
 
       await pumpShell(tester, c);
@@ -322,8 +324,8 @@ void main() {
       await tester.pump(); // Process the navigation
       await tester.pump(); // Process the post-frame callback
 
-      // Should be at explore route
-      expect(currentLocation(c), ExploreScreen.pathForIndex(5));
+      // Should redirect to explore grid route
+      expect(currentLocation(c), ExploreScreen.path);
 
       // Bottom nav should show Explore tab (index 1) as selected
       expect(selectedTab(tester), equals(1));
@@ -383,11 +385,11 @@ void main() {
       expect(currentLocation(c), VideoFeedPage.pathForIndex(3));
 
       // Switch to Explore tab
-      c.read(goRouterProvider).go(ExploreScreen.pathForIndex(0));
+      c.read(goRouterProvider).go(ExploreScreen.pathForTab('popular'));
       await tester.pump();
       await tester.pump();
 
-      expect(currentLocation(c), ExploreScreen.pathForIndex(0));
+      expect(currentLocation(c), ExploreScreen.pathForTab('popular'));
 
       // Switch back to Home tab via bottom nav
       await tester.tap(find.bySemanticsIdentifier('home_tab'));
@@ -410,12 +412,12 @@ void main() {
 
         c.read(routeNormalizationProvider);
 
-        // Navigate to /explore/7
-        c.read(goRouterProvider).go(ExploreScreen.pathForIndex(7));
+        // Navigate to /explore/tab/popular
+        c.read(goRouterProvider).go(ExploreScreen.pathForTab('popular'));
         await tester.pump();
         await tester.pump();
 
-        expect(currentLocation(c), ExploreScreen.pathForIndex(7));
+        expect(currentLocation(c), ExploreScreen.pathForTab('popular'));
 
         // Switch to Profile tab
         c.read(goRouterProvider).go(ProfileScreenRouter.pathForIndex('me', 5));
@@ -435,12 +437,12 @@ void main() {
         );
 
         // Navigate directly back to explore (not via bottom nav tap)
-        c.read(goRouterProvider).go(ExploreScreen.pathForIndex(7));
+        c.read(goRouterProvider).go(ExploreScreen.pathForTab('popular'));
         await tester.pump();
         await tester.pump();
 
-        // Should be back at /explore/7
-        expect(currentLocation(c), ExploreScreen.pathForIndex(7));
+        // Should be back at /explore/tab/popular
+        expect(currentLocation(c), ExploreScreen.pathForTab('popular'));
 
         await unmount(tester, c);
       },

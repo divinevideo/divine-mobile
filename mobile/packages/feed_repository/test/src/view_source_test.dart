@@ -137,7 +137,6 @@ void main() {
         HashtagViewSource() => 'hashtag',
         CuratedListViewSource() => 'curated',
         UserListViewSource() => 'user-list',
-        ExploreViewSource() => 'explore',
         CategoryViewSource() => 'category',
         SearchViewSource() => 'search',
         SingleVideoViewSource() => 'single',
