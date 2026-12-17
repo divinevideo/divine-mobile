@@ -1,5 +1,5 @@
-// ABOUTME: The body of the list info sheet: name and description inputs, a
-// ABOUTME: series' cover and the visibility switch.
+// ABOUTME: The list info sheet includes the name, description and visibility.
+// ABOUTME: Series also offer a cover and default episode tags.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,6 +58,9 @@ class _ListInfoFormState extends State<ListInfoForm> {
 
   @override
   Widget build(BuildContext context) {
+    final isSeries = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.isSeries,
+    );
     return BlocListener<CuratedListInfoCubit, CuratedListInfoState>(
       listenWhen: (previous, current) =>
           (!previous.canClose && current.canClose) ||
@@ -105,6 +108,7 @@ class _ListInfoFormState extends State<ListInfoForm> {
                           _DescriptionField(
                             controller: _descriptionController,
                           ),
+                          if (isSeries) const _EpisodeTagsField(),
                         ],
                       ),
                     ),
@@ -288,6 +292,25 @@ class _DescriptionField extends StatelessWidget {
       controller: controller,
       enabled: !isSaving,
       onChanged: context.read<CuratedListInfoCubit>().descriptionChanged,
+    );
+  }
+}
+
+class _EpisodeTagsField extends StatelessWidget {
+  const _EpisodeTagsField();
+
+  @override
+  Widget build(BuildContext context) {
+    final tags = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.episodeTags,
+    );
+    final isSaving = context.select(
+      (CuratedListInfoCubit cubit) => !cubit.state.canEdit,
+    );
+    return ListEpisodeTagsField(
+      tags: tags,
+      enabled: !isSaving,
+      onChanged: context.read<CuratedListInfoCubit>().episodeTagsChanged,
     );
   }
 }

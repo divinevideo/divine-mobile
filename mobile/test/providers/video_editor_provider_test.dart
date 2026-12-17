@@ -719,6 +719,97 @@ void main() {
       });
     });
 
+    group('pickSeries', () {
+      final kitchen = ExistingVideoSeries(
+        '30005:${testPubkeyFromSeed(1)}:kitchen',
+      );
+      final travel = ExistingVideoSeries(
+        '30005:${testPubkeyFromSeed(1)}:travel',
+      );
+      final tagsBySeries = {
+        kitchen.coordinate: ['cooking', 'mine'],
+        travel.coordinate: ['travel'],
+      };
+      late SeriesTagsForPost readTags;
+
+      setUp(() async {
+        readTags = (series) async =>
+            tagsBySeries[series.coordinate] ?? const [];
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(
+              await SharedPreferences.getInstance(),
+            ),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+            performanceMonitoringServiceProvider.overrideWithValue(
+              performanceMonitor,
+            ),
+            seriesTagsForPostProvider.overrideWithValue(
+              (series) => readTags(series),
+            ),
+          ],
+        );
+      });
+
+      test(
+        "fills in the series' tags beside the creator's own",
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..updateMetadata(tags: {'mine'});
+
+          await notifier.pickSeries(kitchen);
+
+          expect(container.read(videoEditorProvider).seriesSelection, kitchen);
+          expect(container.read(videoEditorProvider).tags, {'mine', 'cooking'});
+          expect(
+            notifier.getActiveDraft().hashtags,
+            containsAll(['mine', 'cooking']),
+          );
+        },
+      );
+
+      test(
+        "takes the previous series' tags off when another is picked",
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..updateMetadata(tags: {'mine'});
+
+          await notifier.pickSeries(kitchen);
+          await notifier.pickSeries(travel);
+
+          expect(container.read(videoEditorProvider).tags, {'mine', 'travel'});
+
+          await notifier.pickSeries(null);
+
+          expect(container.read(videoEditorProvider).tags, {'mine'});
+        },
+      );
+
+      test('fills in the tags a new series gives its episodes', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+
+        await notifier.pickSeries(
+          const NewVideoSeries(name: 'Road trip', tags: ['travel']),
+        );
+
+        expect(container.read(videoEditorProvider).tags, {'travel'});
+      });
+
+      test('drops tags that arrive after another pick', () async {
+        final slowRead = Completer<List<String>>();
+        readTags = (_) => slowRead.future;
+        final notifier = container.read(videoEditorProvider.notifier);
+
+        final picking = notifier.pickSeries(kitchen);
+        await notifier.pickSeries(null);
+        slowRead.complete(['cooking']);
+        await picking;
+
+        expect(container.read(videoEditorProvider).tags, isEmpty);
+      });
+    });
+
     group('setDraftId', () {
       test('should set the draft ID', () {
         const id = 'test-draft-id';

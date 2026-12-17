@@ -43,6 +43,7 @@ class CuratedListInfoState extends Equatable {
     this.status = CuratedListInfoStatus.editing,
     this.name = '',
     this.description = '',
+    this.episodeTags = const [],
     this.isPublic = true,
     this.collaboratorPubkeys = const [],
     this.wasPublic,
@@ -74,6 +75,9 @@ class CuratedListInfoState extends Equatable {
 
   /// The description as typed, untrimmed.
   final String description;
+
+  /// The tags a series' new episodes start with, as picked.
+  final List<String> episodeTags;
 
   /// Whether the list is, or is about to be, public.
   final bool isPublic;
@@ -199,6 +203,7 @@ class CuratedListInfoState extends Equatable {
     CuratedListInfoStatus? status,
     String? name,
     String? description,
+    List<String>? episodeTags,
     bool? isPublic,
     List<String>? collaboratorPubkeys,
     bool? wasPublic,
@@ -226,6 +231,7 @@ class CuratedListInfoState extends Equatable {
       status: status ?? this.status,
       name: name ?? this.name,
       description: description ?? this.description,
+      episodeTags: episodeTags ?? this.episodeTags,
       isPublic: isPublic ?? this.isPublic,
       collaboratorPubkeys: collaboratorPubkeys ?? this.collaboratorPubkeys,
       wasPublic: wasPublic ?? this.wasPublic,
@@ -260,6 +266,7 @@ class CuratedListInfoState extends Equatable {
     status,
     name,
     description,
+    episodeTags,
     isPublic,
     collaboratorPubkeys,
     wasPublic,

@@ -32,6 +32,9 @@ final class VideoSeriesPicked {
 /// [current]. Returns the pick once a page's check is tapped (the form's
 /// check needs a name), and null when the sheet is closed without one.
 ///
+/// A new series named on the sheet gives its episodes [postTags], the post's
+/// own tags, until the creator changes them.
+///
 /// The sheet has two pages: the creator's series, and the form that names a
 /// new one. Both share the sheet, so New series does not stack a second
 /// sheet on top of the first. The form grows the sheet to its largest size,
@@ -40,9 +43,10 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   BuildContext context, {
   required VideoSeriesPickerCubit cubit,
   required VideoSeriesSelection? current,
+  List<String> postTags = const [],
 }) async {
   cubit.sheetOpened(current);
-  final form = NewVideoSeriesFormCubit();
+  final form = NewVideoSeriesFormCubit(tags: postTags);
   final sheetSize = DraggableScrollableController();
   try {
     return await context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(

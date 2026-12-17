@@ -1,10 +1,11 @@
-// ABOUTME: The filled name and description inputs shared by the list info
-// ABOUTME: sheets, styled to the design's input cards.
+// ABOUTME: The filled name, description and episode tags inputs shared by
+// ABOUTME: the list info sheets, styled to the design's input cards.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
 
 /// Corner radius of the form's input cards.
 const double _fieldRadius = 24;
@@ -99,6 +100,96 @@ class ListDescriptionField extends StatelessWidget {
       minLines: 1,
       maxLines: _descriptionMaxLines,
       onChanged: onChanged,
+    );
+  }
+}
+
+/// The tags every new episode of a series starts with. Tapping it opens the
+/// tags picker.
+class ListEpisodeTagsField extends StatefulWidget {
+  /// Creates the episode tags input.
+  const ListEpisodeTagsField({
+    required this.tags,
+    required this.onChanged,
+    this.enabled = true,
+    super.key,
+  });
+
+  /// The tags new episodes start with.
+  final List<String> tags;
+
+  /// Called with the tags picked.
+  final ValueChanged<List<String>> onChanged;
+
+  /// Whether the field takes input.
+  final bool enabled;
+
+  @override
+  State<ListEpisodeTagsField> createState() => _ListEpisodeTagsFieldState();
+}
+
+class _ListEpisodeTagsFieldState extends State<ListEpisodeTagsField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.tags.join(', '),
+  );
+
+  @override
+  void didUpdateWidget(ListEpisodeTagsField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.text = widget.tags.join(', ');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await showVideoMetadataTagsSelector(
+      context,
+      initialTags: widget.tags.toSet(),
+    );
+    if (picked == null || !mounted) return;
+    widget.onChanged(picked.toList());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Semantics(
+      button: true,
+      enabled: widget.enabled,
+      label: l10n.videoSeriesEpisodeTagsLabel,
+      value: _controller.text,
+      hint: l10n.videoSeriesEpisodeTagsHelper,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.enabled ? _pick : null,
+        child: ExcludeSemantics(
+          child: IgnorePointer(
+            child: DivineTextField(
+              controller: _controller,
+              labelText: l10n.videoSeriesEpisodeTagsLabel,
+              helperText: l10n.videoSeriesEpisodeTagsHelper,
+              helperMaxLines: 3,
+              readOnly: true,
+              canRequestFocus: false,
+              primaryWhenFilled: true,
+              filled: true,
+              fillColor: context.vineColors.surfaceContainer,
+              fillBorderRadius: _fieldRadius,
+              contentPadding: _fieldPadding,
+              enabled: widget.enabled,
+              suffixIcon: DivineIcon(
+                icon: DivineIconName.caretDown,
+                color: context.vineColors.accentPositive,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

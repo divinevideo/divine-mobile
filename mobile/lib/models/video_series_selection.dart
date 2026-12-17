@@ -1,6 +1,7 @@
 // ABOUTME: The series a video is published into: one of its creator's series,
 // ABOUTME: or a new one that is created just before the video goes out.
 
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 /// The series a video in the editor is published into (#8105).
@@ -29,11 +30,13 @@ sealed class VideoSeriesSelection {
     final name = json[_nameKey];
     if (name is! String || name.trim().isEmpty) return null;
     final description = json[_descriptionKey];
+    final tags = json[_tagsKey];
     return NewVideoSeries(
       name: name,
       description: description is String && description.trim().isNotEmpty
           ? description
           : null,
+      tags: tags is List ? [...tags.whereType<String>()] : const [],
       continuous: json[_continuousKey] == true,
     );
   }
@@ -42,6 +45,7 @@ sealed class VideoSeriesSelection {
   static const _seriesNameKey = 'name';
   static const _nameKey = 'newName';
   static const _descriptionKey = 'newDescription';
+  static const _tagsKey = 'newTags';
   static const _continuousKey = 'newContinuous';
 
   /// A series address, `30005:<64 hex pubkey>:<d-tag>`, as a video's series
@@ -99,6 +103,7 @@ final class NewVideoSeries extends VideoSeriesSelection {
   const NewVideoSeries({
     required this.name,
     this.description,
+    this.tags = const [],
     this.continuous = false,
   });
 
@@ -106,6 +111,9 @@ final class NewVideoSeries extends VideoSeriesSelection {
 
   /// What the series is about, or null when the creator wrote nothing.
   final String? description;
+
+  /// The tags every new episode of the series starts with.
+  final List<String> tags;
 
   /// Whether the series plays as one video, its episodes running on into
   /// each other, rather than one episode at a time.
@@ -115,6 +123,7 @@ final class NewVideoSeries extends VideoSeriesSelection {
   Map<String, dynamic> toJson() => {
     VideoSeriesSelection._nameKey: name,
     if (description != null) VideoSeriesSelection._descriptionKey: description,
+    if (tags.isNotEmpty) VideoSeriesSelection._tagsKey: tags,
     if (continuous) VideoSeriesSelection._continuousKey: true,
   };
 
@@ -123,10 +132,16 @@ final class NewVideoSeries extends VideoSeriesSelection {
       other is NewVideoSeries &&
       other.name == name &&
       other.description == description &&
+      const ListEquality<String>().equals(other.tags, tags) &&
       other.continuous == continuous;
 
   @override
-  int get hashCode => Object.hash(name, description, continuous);
+  int get hashCode => Object.hash(
+    name,
+    description,
+    const ListEquality<String>().hash(tags),
+    continuous,
+  );
 
   @override
   String toString() => 'NewVideoSeries($name)';

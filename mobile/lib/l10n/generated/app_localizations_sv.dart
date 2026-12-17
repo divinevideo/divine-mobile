@@ -2584,6 +2584,13 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ett avsnitt i taget, svep för nästa';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Avsnittstaggar';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Nya avsnitt börjar med de här taggarna. Du kan fortfarande ändra dem i varje inlägg.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

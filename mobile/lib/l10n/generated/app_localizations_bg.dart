@@ -2619,6 +2619,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'По един епизод, плъзни за следващия';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Етикети на епизодите';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Новите епизоди започват с тези етикети. Можеш да ги промениш при всяка публикация.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

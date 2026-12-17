@@ -2619,6 +2619,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un episodio a la vez, deslizá para el siguiente';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Etiquetas de episodio';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Los episodios nuevos empiezan con estas etiquetas. Igual podés cambiarlas en cada publicación.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

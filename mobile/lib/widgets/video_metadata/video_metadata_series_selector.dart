@@ -14,7 +14,8 @@ import 'package:openvine/widgets/video_metadata/series_picker/show_video_series_
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 
 /// The Series field of a new post. Tapping it opens the sheet that picks one
-/// of the creator's series, "No series", or a new one.
+/// of the creator's series, "No series", or a new one. Picking a series
+/// fills in the tags it gives every new episode.
 class VideoMetadataSeriesSelector extends ConsumerWidget {
   /// Creates the Series field.
   const VideoMetadataSeriesSelector({super.key});
@@ -51,13 +52,16 @@ class _SeriesTile extends ConsumerWidget {
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final notifier = ref.read(videoEditorProvider.notifier);
+    final editor = ref.read(videoEditorProvider);
     final picked = await showVideoSeriesPickerSheet(
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
-      current: ref.read(videoEditorProvider).seriesSelection,
+      current: editor.seriesSelection,
+      // Not the tags another series filled in: those are that series' own.
+      postTags: [...editor.tags.difference(editor.seriesTags)],
     );
     if (picked == null || !context.mounted) return;
-    notifier.setSeriesSelection(picked.selection);
+    await notifier.pickSeries(picked.selection);
   }
 
   @override

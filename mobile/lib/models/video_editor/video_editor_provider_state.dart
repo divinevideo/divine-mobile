@@ -46,6 +46,7 @@ class VideoEditorProviderState {
     this.tags = const {},
     this.publishedTags = const {},
     this.captionTags = const {},
+    this.seriesTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
     this.seriesSelection,
@@ -151,6 +152,11 @@ class VideoEditorProviderState {
   /// loses its hashtag. Every other tag was there on its own, so typing
   /// through its hashtag leaves it alone.
   final Set<String> captionTags;
+
+  /// The part of [tags] the picked series filled in, which goes again when
+  /// another series is picked. A tag the creator removes or had already is
+  /// not part of it.
+  final Set<String> seriesTags;
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -453,6 +459,7 @@ class VideoEditorProviderState {
     String? description,
     Set<String>? tags,
     Set<String>? captionTags,
+    Set<String>? seriesTags,
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
@@ -539,6 +546,7 @@ class VideoEditorProviderState {
       tags: nextTags,
       publishedTags: publishedTags,
       captionTags: captionTags ?? this.captionTags,
+      seriesTags: seriesTags ?? this.seriesTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       seriesSelection: clearSeriesSelection

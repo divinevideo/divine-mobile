@@ -466,7 +466,8 @@ class CuratedListService extends ChangeNotifier {
   }
 
   /// Creates an empty public series named [name] and described by
-  /// [description] (#8105), which plays as one video when [continuous].
+  /// [description] (#8105), which plays as one video when [continuous]. Its
+  /// [tags] are the ones every new episode starts with.
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
@@ -474,7 +475,13 @@ class CuratedListService extends ChangeNotifier {
     String name, {
     String? description,
     bool continuous = false,
-  }) => _queueSeriesCreation(name, description, continuous: continuous);
+    List<String> tags = const [],
+  }) => _queueSeriesCreation(
+    name,
+    description,
+    tags,
+    continuous: continuous,
+  );
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]

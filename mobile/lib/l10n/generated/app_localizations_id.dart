@@ -2515,6 +2515,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Satu episode tiap kali, geser untuk lanjut';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Tag episode';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Episode baru dimulai dengan tag ini. Kamu tetap bisa mengubahnya di setiap postingan.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

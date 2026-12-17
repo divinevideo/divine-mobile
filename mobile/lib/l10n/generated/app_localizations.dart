@@ -4244,6 +4244,18 @@ abstract class AppLocalizations {
   /// **'One episode at a time, swipe for the next'**
   String get videoSeriesContinuousOffSubtitle;
 
+  /// Label of the field, in the New series form and when editing a series, for the tags every new episode of the series starts with. Episode: one video of a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode tags'**
+  String get videoSeriesEpisodeTagsLabel;
+
+  /// Hint under the Episode tags field: picking the series for a new post fills in these tags, and the creator can still add or remove tags on that post.
+  ///
+  /// In en, this message translates to:
+  /// **'New episodes start with these tags. You can still change them on each post.'**
+  String get videoSeriesEpisodeTagsHelper;
+
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
   /// In en, this message translates to:

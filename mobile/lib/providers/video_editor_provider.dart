@@ -658,6 +658,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       description: resolved.description,
       tags: resolved.tags,
       captionTags: resolved.captionTags,
+      seriesTags: state.seriesTags.intersection(resolved.tags),
       metadataLimitReached: limitReached,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
@@ -701,6 +702,38 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clearSeriesSelection: selection == null,
     );
     triggerAutosave();
+  }
+
+  /// Posts into [selection], as picked on the Series field, and fills in the
+  /// tags its creator set on the series for every new episode. The creator
+  /// can still add or remove any of them.
+  ///
+  /// The tags the previous pick filled in go first, so switching series does
+  /// not leave the other series' tags behind. The creator's own tags stay.
+  Future<void> pickSeries(VideoSeriesSelection? selection) async {
+    if (state.seriesSelection == selection) return;
+    final filled = state.seriesTags;
+    setSeriesSelection(selection);
+    if (filled.isNotEmpty) {
+      updateMetadata(tags: state.tags.difference(filled));
+    }
+
+    final readTags = ref.read(seriesTagsForPostProvider);
+    final seriesTags = switch (selection) {
+      null => const <String>[],
+      NewVideoSeries(:final tags) => tags,
+      final ExistingVideoSeries series =>
+        await readTags?.call(series) ?? const <String>[],
+    };
+    // Another pick, or a closed editor, wins over a slow read.
+    if (!ref.mounted ||
+        state.seriesSelection != selection ||
+        seriesTags.isEmpty) {
+      return;
+    }
+    final before = state.tags;
+    updateMetadata(tags: {...before, ...seriesTags});
+    state = state.copyWith(seriesTags: state.tags.difference(before));
   }
 
   /// Set NIP-32 content warning labels for the current video.
@@ -1591,6 +1624,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionTags: restoredTags.intersection(
         captionHashtags(title: draft.title, description: draft.description),
       ),
+      // Nor which tags its series filled in; they stay as the creator's own.
+      seriesTags: const {},
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,

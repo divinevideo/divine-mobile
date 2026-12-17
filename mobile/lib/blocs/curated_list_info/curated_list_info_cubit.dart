@@ -42,6 +42,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
        _writesDescription =
            existingList?.localEditDraft?.desired.description !=
            existingList?.localEditDraft?.baseline.description,
+       _savedEpisodeTags = existingList?.tags ?? const [],
        _video = videoEventId == null
            ? null
            : CuratedListVideo(eventId: videoEventId, address: videoAddress),
@@ -49,6 +50,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
          CuratedListInfoState(
            name: _initialName(existingList),
            description: _initialDescription(existingList),
+           episodeTags: _initialEpisodeTags(existingList),
            isPublic:
                (existingList?.localEditDraft?.desired ??
                        existingList?.publicationTarget)
@@ -72,6 +74,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            savedCoverEpisode: _coverOf(existingList),
            hasSavedChosenCover: _hasChosenCover(existingList),
            isSeries: existingList?.isSeries ?? false,
+
            playsContinuously:
                (existingList?.localEditDraft?.desired ?? existingList)
                    ?.playsContinuously ??
@@ -107,6 +110,17 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         : list?.description ?? '';
   }
 
+  static List<String> _initialEpisodeTags(CuratedList? list) {
+    final draft = list?.localEditDraft;
+    return draft != null &&
+            !const ListEquality<String>().equals(
+              draft.desired.tags,
+              draft.baseline.tags,
+            )
+        ? draft.desired.tags
+        : list?.tags ?? const [];
+  }
+
   final CuratedListService? Function() _resolveService;
   final String? Function() _currentOwnerPubkey;
   final String? _openingOwnerPubkey;
@@ -116,6 +130,10 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
   /// The author-scoped id of the list being edited, or null for a new one.
   String? get listId => _listId;
+
+  /// The series' tags when the sheet opened. Only tags picked since are
+  /// saved, so a rename does not undo tags set on another device.
+  final List<String> _savedEpisodeTags;
 
   bool get isSessionCurrent =>
       _openingOwnerPubkey != null &&
@@ -248,6 +266,15 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     );
   }
 
+  /// Records the tags a series' new episodes start with.
+  void episodeTagsChanged(List<String> tags) {
+    _refreshRecoveryHold();
+    if (!state.canEdit || !state.isSeries) return;
+    emitIfOpen(
+      state.copyWith(episodeTags: tags, status: CuratedListInfoStatus.editing),
+    );
+  }
+
   /// Records whether the list should be public.
   void visibilityChanged({required bool isPublic}) {
     _refreshRecoveryHold();
@@ -370,6 +397,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       ).copyWith(
         name: list.name,
         description: list.description ?? '',
+        episodeTags: list.tags,
         isPublic: list.publicationTarget.isPublic,
         collaboratorPubkeys: list.publicationTarget.allowedCollaborators,
         playsContinuously: list.playsContinuously,
@@ -451,6 +479,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
     final name = state.name.trim();
     final description = state.description.trim();
+    final episodeTags = state.episodeTags;
     final isPublic = state.isPublic;
     final collaborators = state.savedCollaboratorPubkeys;
     final visibilityWillChange = state.visibilityWillChange;
@@ -553,6 +582,15 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         // empty one clears any image the series published before.
         imageUrl: cover == null ? null : '',
         thumbnailEventId: cover,
+
+        tags:
+            state.isSeries &&
+                !const ListEquality<String>().equals(
+                  episodeTags,
+                  _savedEpisodeTags,
+                )
+            ? episodeTags
+            : null,
         isPublic: visibilityWillChange ? isPublic : null,
         isCollaborative: writesCollaborators ? collaborators.isNotEmpty : null,
         allowedCollaborators: writesCollaborators ? collaborators : null,

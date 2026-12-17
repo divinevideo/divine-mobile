@@ -2156,6 +2156,14 @@
   "@videoSeriesContinuousOffSubtitle": {
     "description": "Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next."
   },
+  "videoSeriesEpisodeTagsLabel": "Episode tags",
+  "@videoSeriesEpisodeTagsLabel": {
+    "description": "Label of the field, in the New series form and when editing a series, for the tags every new episode of the series starts with. Episode: one video of a series."
+  },
+  "videoSeriesEpisodeTagsHelper": "New episodes start with these tags. You can still change them on each post.",
+  "@videoSeriesEpisodeTagsHelper": {
+    "description": "Hint under the Episode tags field: picking the series for a new post fills in these tags, and the creator can still add or remove tags on that post."
+  },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
     "description": "On an Add yours sticker in the player: how many people answered its prompt with a video.",

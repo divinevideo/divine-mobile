@@ -539,6 +539,31 @@ void main() {
         expect(saveButton(editing: true), findsOneWidget);
       });
 
+      testWidgets("a series' episode tags, which other lists do not have", (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          existingList: list().copyWith(
+            tags: const ['cooking', 'recipes'],
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        );
+
+        expect(find.text('cooking, recipes'), findsOneWidget);
+        expect(find.text(l10n.videoSeriesEpisodeTagsHelper), findsOneWidget);
+      });
+
+      testWidgets('no episode tags on a list that is not a series', (
+        tester,
+      ) async {
+        await openSheet(tester, existingList: list());
+
+        expect(find.text(l10n.videoSeriesEpisodeTagsLabel), findsNothing);
+      });
+
       testWidgets('reads its copy from the app localizations', (tester) async {
         final german = lookupAppLocalizations(const Locale('de'));
         // Copy that reads the same in both languages could not tell them

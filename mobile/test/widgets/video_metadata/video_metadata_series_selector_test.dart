@@ -17,6 +17,7 @@ import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
@@ -45,20 +46,27 @@ class _ListsState extends CuratedListsState {
   }
 }
 
-/// Keeps the editor's series as the field sets it.
+/// Keeps the editor's series and tags as the field sets them, and saves no
+/// draft.
 class _EditorNotifier extends VideoEditorNotifier {
-  _EditorNotifier(this._initial);
+  _EditorNotifier(this._initial, {this.tags = const {}});
 
   final VideoSeriesSelection? _initial;
+  final Set<String> tags;
 
   @override
   VideoEditorProviderState build() =>
-      VideoEditorProviderState(seriesSelection: _initial);
+      VideoEditorProviderState(seriesSelection: _initial, tags: tags);
 
   @override
   void setSeriesSelection(VideoSeriesSelection? selection) => state = state
       .copyWith(seriesSelection: selection, clearSeriesSelection: true)
       .copyWith(seriesSelection: selection);
+
+  @override
+  void triggerAutosave() {
+    // Intentional no-op: these tests read the editor's state, not its drafts.
+  }
 }
 
 void main() {
@@ -102,6 +110,8 @@ void main() {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
+    Map<String, List<String>> seriesTags = const {},
+    Set<String> postTags = const {},
     bool continuousOffered = false,
   }) async {
     await tester.binding.setSurfaceSize(size);
@@ -118,7 +128,12 @@ void main() {
           myListsWithThumbnailsProvider.overrideWith(
             (ref) async => const <CuratedList>[],
           ),
-          videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+          videoEditorProvider.overrideWith(
+            () => _EditorNotifier(current, tags: postTags),
+          ),
+          seriesTagsForPostProvider.overrideWithValue(
+            (series) async => seriesTags[series.coordinate] ?? const [],
+          ),
           isFeatureEnabledProvider(
             FeatureFlag.seriesContinuousPlayback,
           ).overrideWithValue(continuousOffered),
@@ -260,6 +275,28 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Shower thoughts', '32')),
           findsOneWidget,
+        );
+      });
+
+      testWidgets('fills in the tags the series gives its episodes', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          seriesTags: {
+            '30005:$owner:thoughts': ['showerthoughts', 'comedy'],
+          },
+        );
+        await openSheet(tester);
+
+        await tester.tap(find.text('Shower thoughts'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          container.read(videoEditorProvider).tags,
+          {'showerthoughts', 'comedy'},
         );
       });
 
@@ -529,6 +566,27 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
+        );
+      });
+
+      testWidgets("starts a new series' episode tags with the post's own", (
+        tester,
+      ) async {
+        final container = await pumpField(tester, postTags: {'travel'});
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(field(l10n.videoSeriesEpisodeTagsLabel), findsOneWidget);
+        expect(find.text('travel'), findsOneWidget);
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Road trip', tags: ['travel']),
         );
       });
 

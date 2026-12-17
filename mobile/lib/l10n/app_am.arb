@@ -126,6 +126,8 @@
   "videoSeriesContinuousLabel": "እንደ አንድ ቪዲዮ ማጫወት",
   "videoSeriesContinuousOnSubtitle": "ክፍሎቹ ያለ ክፍተት ተያይዘው ይጫወታሉ",
   "videoSeriesContinuousOffSubtitle": "አንድ ክፍል በአንድ ጊዜ፣ ለቀጣዩ ያንሸራትቱ",
+  "videoSeriesEpisodeTagsLabel": "የክፍሎች መለያዎች",
+  "videoSeriesEpisodeTagsHelper": "አዲስ ክፍሎች በእነዚህ መለያዎች ይጀምራሉ። በእያንዳንዱ ልጥፍ ላይ አሁንም መቀየር ይችላሉ።",
   "videoStickerAddYoursJoined": "{count, plural, =0{ቀድመው ይጀምሩ} =1{{count} ተሳታፊ} other{{count} ተሳታፊዎች}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} ተሳታፊዎች",
   "videoStickerAddYoursOpenSemanticLabel": "ተሳታፊዎችን ይመልከቱ",

@@ -126,6 +126,8 @@
   "videoSeriesContinuousLabel": "Пускане като едно видео",
   "videoSeriesContinuousOnSubtitle": "Епизодите преминават един в друг без пауза",
   "videoSeriesContinuousOffSubtitle": "По един епизод, плъзни за следващия",
+  "videoSeriesEpisodeTagsLabel": "Етикети на епизодите",
+  "videoSeriesEpisodeTagsHelper": "Новите епизоди започват с тези етикети. Можеш да ги промениш при всяка публикация.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Започни ти} =1{{count} се включи} other{{count} се включиха}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} се включиха",
   "videoStickerAddYoursOpenSemanticLabel": "Виж кой се включи",

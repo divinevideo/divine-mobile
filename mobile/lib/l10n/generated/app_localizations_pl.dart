@@ -2663,6 +2663,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Jeden odcinek naraz, przesuń, by obejrzeć następny';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Tagi odcinków';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Nowe odcinki zaczynają się z tymi tagami. Możesz je jeszcze zmienić przy każdym poście.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
