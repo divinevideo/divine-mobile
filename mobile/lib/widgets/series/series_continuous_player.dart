@@ -154,6 +154,10 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
   final _heartTrigger = ValueNotifier<HeartTrigger?>(null);
   var _heartTriggerId = 0;
 
+  /// Whether the "…" menu is open. It covers the player like a sheet would,
+  /// so the series waits on the episode its edit and delete act on.
+  bool _menuOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -216,7 +220,7 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
   @override
   Widget build(BuildContext context) {
     final playback = context.read<SeriesContinuousPlaybackCubit>();
-    final exposed = _isExposed();
+    final exposed = _isExposed() && !_menuOpen;
     if (exposed != playback.state.exposed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) playback.exposureChanged(exposed: exposed);
@@ -296,7 +300,12 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
           expandLeadingHitArea: true,
           // Mute, captions, and edit and delete for the creator's own
           // episodes, as over any other video.
-          customActions: [FeedSettingsMenu(video: episode)],
+          customActions: [
+            FeedSettingsMenu(
+              video: episode,
+              onOpenChanged: (open) => setState(() => _menuOpen = open),
+            ),
+          ],
           style: DiVineAppBarStyle.overMediaStyle.copyWith(
             horizontalPadding: 12,
             leadingWidth: 72,

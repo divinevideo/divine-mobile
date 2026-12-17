@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_continuous_playback/series_continuous_playback_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -512,6 +513,41 @@ void main() {
             ?.id,
         'part-2',
       );
+      await unmount(tester);
+    });
+
+    testWidgets('waits on the episode playing while its menu is open', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final events = _PlayerEvents();
+      installSeriesPlayerChannels(tester, events: events);
+      bool? playing() => tester
+          .element(find.byType(FeedSettingsMenu))
+          .read<SeriesContinuousPlaybackCubit>()
+          .state
+          .playing;
+
+      await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
+      await tester.pump();
+      await tester.pump();
+      events.playing(0, clipPositionMs: 200);
+      await tester.pump();
+      await tester.pump();
+      expect(playing(), isTrue);
+
+      // Edit and delete act on the episode the menu shows, so the next one
+      // must not start under it.
+      await tester.tap(find.bySemanticsLabel(l10n.videoSettingsMenuOpen));
+      await tester.pump();
+      await tester.pump();
+      expect(playing(), isFalse);
+
+      // The popover's backdrop covers the button that opened it.
+      await tester.tapAt(const Offset(10, 300));
+      await tester.pump();
+      await tester.pump();
+      expect(playing(), isTrue);
       await unmount(tester);
     });
 

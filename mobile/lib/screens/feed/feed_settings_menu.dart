@@ -32,12 +32,20 @@ import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart
 /// The popover content is the shared [FeedPlaybackTogglesPill] widget.
 /// Pass [video] only on surfaces that should expose owner edit/delete actions.
 class FeedSettingsMenu extends ConsumerStatefulWidget {
-  const FeedSettingsMenu({super.key, this.video, this.onInteraction});
+  const FeedSettingsMenu({
+    super.key,
+    this.video,
+    this.onInteraction,
+    this.onOpenChanged,
+  });
 
   final VideoEvent? video;
 
   /// Reports activation of the trigger or a control in its popover.
   final VoidCallback? onInteraction;
+
+  /// Called with true when the popover opens and false when it closes.
+  final ValueChanged<bool>? onOpenChanged;
 
   @override
   ConsumerState<FeedSettingsMenu> createState() => _FeedSettingsMenuState();
@@ -82,12 +90,14 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
       _controller.show();
       _isShowing.value = true;
     }
+    widget.onOpenChanged?.call(_isShowing.value);
   }
 
   void _close() {
     if (!_controller.isShowing) return;
     _controller.hide();
     _isShowing.value = false;
+    widget.onOpenChanged?.call(false);
   }
 
   bool get _isOwnVideo {
