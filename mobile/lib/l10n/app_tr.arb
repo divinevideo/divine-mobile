@@ -449,6 +449,8 @@
     }
   },
   "profileReportDisplayName": "{displayName} adlı kullanıcıyı bildir",
+  "profileCardAwardBadge": "Rozet ver",
+  "profileCardSinceLastVisit": "{days, plural, =0{Son ziyaretinden beri, bugün} =1{Son ziyaretinden beri, dün} other{Son ziyaretinden beri, {days} gün önce}}",
   "profileAwardBadgeDisplayName": "{displayName} adlı kullanıcıya rozet ver",
   "profileAddToListDisplayName": "{displayName} kişisini listeye ekle",
   "profileNoCollabsTitle": "Henüz İşbirliği Yok",

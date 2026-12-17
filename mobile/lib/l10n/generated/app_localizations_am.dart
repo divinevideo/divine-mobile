@@ -757,6 +757,21 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'ባጅ ስጥ';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ከ$days ቀናት በፊት',
+      one: 'ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ትናንት',
+      zero: 'ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ዛሬ',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return 'ለ$displayName ባጅ ስጥ';
   }

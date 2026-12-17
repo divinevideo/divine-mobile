@@ -778,6 +778,21 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'Ein Badge vergeben';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Seit deinem letzten Besuch vor $days Tagen',
+      one: 'Seit deinem letzten Besuch gestern',
+      zero: 'Seit deinem letzten Besuch heute',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return '$displayName ein Badge vergeben';
   }

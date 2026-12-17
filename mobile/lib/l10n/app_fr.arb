@@ -449,6 +449,8 @@
     }
   },
   "profileReportDisplayName": "Signaler {displayName}",
+  "profileCardAwardBadge": "Décerner un badge",
+  "profileCardSinceLastVisit": "{days, plural, =0{Depuis ta dernière visite, plus tôt aujourd’hui} =1{Depuis ta dernière visite, hier} many{Depuis ta dernière visite, il y a {days} de jours} other{Depuis ta dernière visite, il y a {days} jours}}",
   "profileAwardBadgeDisplayName": "Décerner un badge à {displayName}",
   "profileAddToListDisplayName": "Ajouter {displayName} à une liste",
   "profileNoCollabsTitle": "Pas encore de collabs",

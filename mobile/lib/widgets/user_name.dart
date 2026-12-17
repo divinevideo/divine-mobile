@@ -146,7 +146,7 @@ class UserName extends ConsumerWidget {
     }
 
     // Note: Strikethrough for failed NIP-05 verification is now shown on the
-    // NIP-05 identifier itself (in _UniqueIdentifier), not on the display name.
+    // NIP-05 identifier itself (in ProfileUniqueIdentifier), not on the display name.
     // The display name is the user's chosen name and should not be crossed out.
 
     final textStyle =

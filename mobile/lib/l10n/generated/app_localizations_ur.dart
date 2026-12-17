@@ -771,6 +771,21 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'بیج دیں';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'آپ کے آخری وزٹ کے بعد سے، $days دن پہلے',
+      one: 'آپ کے آخری وزٹ کے بعد سے، کل',
+      zero: 'آپ کے آخری وزٹ کے بعد سے، آج',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return '$displayName کو بیج دیں';
   }

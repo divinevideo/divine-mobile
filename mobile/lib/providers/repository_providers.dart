@@ -231,14 +231,14 @@ final StreamProviderFamily<int, String> commentModerationRevisionProvider =
           .watchModeration(rootAddressableId: coordinate),
     );
 
-final FutureProviderFamily<List<ProfileBadgeViewData>, String>
-profileAcceptedBadgesProvider = FutureProvider.autoDispose
-    .family<List<ProfileBadgeViewData>, String>((ref, pubkey) {
-      if (pubkey.isEmpty) return const [];
-      return ref
+/// The badges someone shows on their profile, saved ones first.
+final StreamProviderFamily<List<ProfileBadgeViewData>, String>
+profileAcceptedBadgesProvider = StreamProvider.autoDispose
+    .family<List<ProfileBadgeViewData>, String>(
+      (ref, pubkey) => ref
           .watch(badgeRepositoryProvider)
-          .loadAcceptedBadgesForProfile(pubkey);
-    });
+          .watchAcceptedBadgesForProfile(pubkey),
+    );
 
 /// Cached following list loaded directly from SharedPreferences.
 ///

@@ -40,6 +40,7 @@ import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/profile_card.dart';
 import 'package:openvine/widgets/profile_badge_explanation_sheet.dart';
 import 'package:openvine/widgets/special_profile_checkmark.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -577,7 +578,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                 .value ??
                             false);
 
-                    void navigateToProfile() {
+                    void openAuthor() {
                       onInteracted?.call();
                       Log.info(
                         '👤 User tapped profile: videoId=${video?.id ?? "preview"}, authorPubkey=${pubkeyForLogs(authorPubkey)}',
@@ -585,16 +586,29 @@ class VideoOverlayActions extends ConsumerWidget {
                         category: LogCategory.ui,
                       );
                       final npub = normalizeToNpub(authorPubkey);
-                      if (npub != null) {
-                        runDetached(
-                          OtherProfileRouteData(
-                            npub: npub,
-                          ).push<void>(context),
-                          'open author profile',
-                          logName: 'VideoOverlayActions',
-                          category: LogCategory.ui,
-                        );
-                      }
+                      if (npub == null) return;
+                      final route = OtherProfileRouteData(npub: npub);
+                      // Your own profile is a tab, and a profile that cannot
+                      // be shown explains itself on its own screen.
+                      final opensCard =
+                          video != null &&
+                          !isPreviewMode &&
+                          !route.namesSignedInAccount(context) &&
+                          ref.read(canTargetUserProvider(authorPubkey));
+                      runDetached(
+                        opensCard
+                            ? showProfileCard(
+                                context,
+                                pubkey: authorPubkey,
+                                displayNameHint: video.displayAuthorName,
+                                avatarUrlHint: avatarUrl,
+                                playingVideoId: video.id,
+                              )
+                            : route.push<void>(context),
+                        'open author profile',
+                        logName: 'VideoOverlayActions',
+                        category: LogCategory.ui,
+                      );
                     }
 
                     return Stack(
@@ -614,7 +628,7 @@ class VideoOverlayActions extends ConsumerWidget {
                             // avatar would detach from it.
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Avatar (tappable to go to profile). Its box is
+                              // Avatar (tappable for the author). Its box is
                               // its tap target; nothing pads it.
                               UserAvatar(
                                 imageUrl: avatarUrl,
@@ -627,10 +641,10 @@ class VideoOverlayActions extends ConsumerWidget {
                                 size: _authorAvatarSize,
                                 semanticLabel:
                                     context.l10n.videoAuthorAvatarSemanticLabel,
-                                onTap: navigateToProfile,
+                                onTap: openAuthor,
                               ),
                               const SizedBox(width: _authorNameGap),
-                              // User name and loop count (tappable to go to profile)
+                              // User name and loop count (tappable for the author)
                               Expanded(
                                 child: Align(
                                   // Aligned OUTSIDE the detector so the target hugs
@@ -651,7 +665,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                     // action, so the tap target is never rendered
                                     // as an unlabelled node.
                                     excludeFromSemantics: true,
-                                    onTap: navigateToProfile,
+                                    onTap: openAuthor,
                                     child: Semantics(
                                       identifier: 'video_author_name',
                                       container: true,
@@ -661,7 +675,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                           .videoAuthorSemanticLabel(
                                             displayName,
                                           ),
-                                      onTap: navigateToProfile,
+                                      onTap: openAuthor,
                                       // Constrained to the avatar's height and
                                       // centred, so the name and meta line sit
                                       // vertically aligned with the avatar; that

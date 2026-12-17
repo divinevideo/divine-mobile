@@ -169,7 +169,7 @@ void main() {
         overrides: [
           profileAcceptedBadgesProvider(
             _ownerHex,
-          ).overrideWith((ref) async => [_badge(badgeName)]),
+          ).overrideWith((ref) => Stream.value([_badge(badgeName)])),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,

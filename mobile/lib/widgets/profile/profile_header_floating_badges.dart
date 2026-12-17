@@ -122,10 +122,13 @@ class _FloatingBadgesState extends State<_FloatingBadges> {
           delegate: _FloatingBadgesDelegate(clock: _seconds, field: _field),
           children: [
             for (var slot = 0; slot < _field.slotCount; slot++)
-              _ProfileBadgeChip(
+              ProfileBadgeChip(
                 badge: items[slot % items.length],
                 compact: true,
-                depthLayer: FloatingBadgeField.layerOf(slot),
+                backgroundColor: _depthTintedBackground(
+                  context.vineColors.surface,
+                  FloatingBadgeField.layerOf(slot),
+                ),
               ),
           ],
         ),

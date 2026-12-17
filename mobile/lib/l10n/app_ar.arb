@@ -449,6 +449,8 @@
     }
   },
   "profileReportDisplayName": "أبلغ عن {displayName}",
+  "profileCardAwardBadge": "منح شارة",
+  "profileCardSinceLastVisit": "{days, plural, =0{منذ آخر زيارة، اليوم} =1{منذ آخر زيارة، أمس} two{منذ آخر زيارة، قبل يومين} few{منذ آخر زيارة، قبل {days} أيام} many{منذ آخر زيارة، قبل {days} يومًا} other{منذ آخر زيارة، قبل {days} يوم}}",
   "profileAwardBadgeDisplayName": "امنح {displayName} شارة",
   "profileAddToListDisplayName": "أضف {displayName} إلى قائمة",
   "profileNoCollabsTitle": "لا توجد تعاونات بعد",

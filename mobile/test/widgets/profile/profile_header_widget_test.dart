@@ -68,6 +68,7 @@ import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
+import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
 import 'package:openvine/widgets/profile/supporter_halo_wings.dart';
 import 'package:openvine/widgets/profile/verified_accounts_row.dart';
@@ -527,8 +528,8 @@ void main() {
       );
       final badgeRepository = _MockBadgeRepository();
       when(
-        () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-      ).thenAnswer((_) async => acceptedProfileBadges);
+        () => badgeRepository.watchAcceptedBadgesForProfile(any()),
+      ).thenAnswer((_) => Stream.value(acceptedProfileBadges));
 
       // renderHeader: false keeps the surrounding tree (and any route already
       // pushed on the navigator) intact while the header itself unmounts.
@@ -1748,11 +1749,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Diviner of the Day'), findsOneWidget);
+      final picture = tester.widget<VineCachedImage>(
+        find.byType(VineCachedImage).first,
+      );
       expect(
-        tester
-            .widget<VineCachedImage>(find.byType(VineCachedImage).first)
-            .imageUrl,
+        picture.imageUrl,
         'https://example.com/daily-diviner-thumb.png',
+      );
+      // Decoded for its 20 pt circle, not at the size it was uploaded.
+      expect(
+        picture.memCacheWidth,
+        (picture.width! * tester.view.devicePixelRatio).ceil(),
       );
 
       await tester.tap(find.text('Diviner of the Day'));
@@ -4671,8 +4678,8 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-          ).thenAnswer((_) async => const []);
+            () => badgeRepository.watchAcceptedBadgesForProfile(any()),
+          ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
             MockGoRouterProvider(
@@ -4787,8 +4794,8 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-          ).thenAnswer((_) async => const []);
+            () => badgeRepository.watchAcceptedBadgesForProfile(any()),
+          ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
             MockGoRouterProvider(

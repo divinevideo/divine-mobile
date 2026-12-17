@@ -379,6 +379,7 @@ class ProfileRepository implements ProfileReader {
   /// Synchronous so callers can gate a render without an await. Backed by the
   /// durable `vanished_profiles` table via [loadVanishedPubkeys], so a cold
   /// start on a deleted account resolves without a network round trip.
+  @override
   bool isVanished(String pubkey) => _vanished.contains(pubkey);
 
   /// Pre-loads the in-memory vanished set from the durable table.

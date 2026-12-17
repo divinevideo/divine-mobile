@@ -682,14 +682,14 @@ void main() {
           ),
           additionalOverrides: [
             profileAcceptedBadgesProvider(userIdHex).overrideWith(
-              (ref) async => [
+              (ref) => Stream.value([
                 ProfileBadgeViewData(
                   badge: Nip58ProfileBadgeRef(
                     definitionCoordinate: '30009:$userIdHex:synthetic',
                     awardEventId: 'd' * 64,
                   ),
                 ),
-              ],
+              ]),
             ),
           ],
         ),
