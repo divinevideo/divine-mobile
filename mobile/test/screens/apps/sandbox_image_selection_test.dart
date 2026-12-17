@@ -224,6 +224,31 @@ void main() {
       expect(picked.existsSync(), isFalse);
     });
 
+    test('keeps a picked file that is outside the picker cache', () async {
+      final userFile = File(pickedFile('user-photo.jpg'));
+      final otherCache = await Directory.systemTemp.createTemp(
+        'sandbox_picker_cache_',
+      );
+      addTearDown(() => otherCache.delete(recursive: true));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(userFile.path));
+      final selection = SandboxImageSelection(
+        picker,
+        pickerCacheDirectory: () async => otherCache,
+        metadataStripper: (copy) => copy.writeAsString('stripped image'),
+      );
+      addTearDown(selection.close);
+
+      final paths = await selection.pick(multiple: false, fromCamera: false);
+
+      expect(await File(paths.single).readAsString(), 'stripped image');
+      expect(userFile.existsSync(), isTrue);
+    });
+
     test('copies nothing when the sandbox closes during a pick', () async {
       final pick = Completer<XFile?>();
       when(
