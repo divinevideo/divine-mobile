@@ -68,7 +68,7 @@ The usage descriptions are `NSCameraUsageDescription` and `NSMicrophoneUsageDesc
 
 A change to the music mode or mirror setting therefore applies the next time the recorder opens.
 
-A Mac records only with its built-in camera ("front") or an iPhone through Continuity Camera ("back"). [`MacCameras.swift`](../packages/divine_camera/darwin/divine_camera/Sources/divine_camera/MacCameras.swift) is the one place that picks them. It refuses USB webcams, capture cards and virtual cameras, because they can feed any picture to the app as if it were filmed there. With neither camera available, the recorder fails with `CameraInitializationError.noAllowedCamera`.
+A Mac records only with its built-in camera or an iPhone through Continuity Camera. [`MacCameras.swift`](../packages/divine_camera/darwin/divine_camera/Sources/divine_camera/MacCameras.swift) orders the built-in camera before the iPhones. The first available camera occupies the `front` slot, and a second camera occupies `back`. The filter refuses USB webcams, capture cards and virtual cameras, because they can feed any picture to the app as if it were filmed there. Opening the recorder with no eligible camera shows `CameraInitializationError.noAllowedCamera`. Reopen the recorder to refresh the camera list after the available devices change.
 
 Startup is measured by the `camera_startup` performance trace, tagged with lens, quality and outcome. A failed start sets `initializationError` to a `CameraInitializationError` code rather than a message; `VideoRecorderCameraPreview` localizes it and shows it in `VideoRecorderCameraPlaceholder`. Once the camera runs, the bloc enables remote record control so the volume buttons and Bluetooth clickers start and stop recording.
 
