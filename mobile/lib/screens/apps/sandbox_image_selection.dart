@@ -205,8 +205,9 @@ class SandboxOpenPanelRequest {
 /// Answers WebKit's open panel for a sandboxed app with stripped library
 /// images, matching the Android chooser's rule (#9074).
 ///
-/// A directory input is refused. Every other input gets the photo library,
-/// because the panel cannot say whether the page wanted an image or a camera.
+/// A directory input is refused. Other inputs open the iOS photo library or
+/// the macOS image file picker because the panel cannot report accept types or
+/// camera capture.
 /// Returns file paths for the native side to hand back to WebKit.
 Future<List<String>> sandboxAppleFileSelector(
   SandboxOpenPanelRequest request,
