@@ -94,8 +94,8 @@ void main() {
               builder: (context, isShown, _) => isShown
                   ? CreateListAction(
                       onCreate: onCreate,
-                      builder: (context, onCreate) => TextButton(
-                        onPressed: onCreate,
+                      builder: (context, startCreate) => TextButton(
+                        onPressed: startCreate,
                         child: const Text('create'),
                       ),
                     )

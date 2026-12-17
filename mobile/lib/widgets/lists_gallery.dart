@@ -485,12 +485,12 @@ class _GalleryHeader extends StatelessWidget {
         ),
         CreateListAction(
           onCreate: onCreate,
-          builder: (context, onCreate) => DivineIconButton(
+          builder: (context, startCreate) => DivineIconButton(
             icon: DivineIconName.plus,
             type: DivineIconButtonType.secondary,
             size: DivineIconButtonSize.small,
             semanticLabel: context.l10n.listCreateNewList,
-            onPressed: onCreate,
+            onPressed: startCreate,
           ),
         ),
       ],
