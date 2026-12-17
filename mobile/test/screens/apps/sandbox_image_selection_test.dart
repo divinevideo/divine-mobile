@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -199,6 +200,57 @@ void main() {
       await selection.close();
 
       expect(upload.existsSync(), isFalse);
+      expect(original.existsSync(), isTrue);
+    });
+
+    test('copies nothing when the sandbox closes during a pick', () async {
+      final pick = Completer<XFile?>();
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) => pick.future);
+      var stripCalls = 0;
+      final selection = SandboxImageSelection(
+        picker,
+        metadataStripper: (copy) async {
+          stripCalls++;
+          return copy;
+        },
+      );
+
+      final paths = selection.pick(multiple: false, fromCamera: false);
+      await selection.close();
+      pick.complete(XFile(pickedFile('late.jpg')));
+
+      expect(await paths, isEmpty);
+      expect(stripCalls, 0);
+    });
+
+    test('removes the copy when the sandbox closes during stripping', () async {
+      final original = File(pickedFile('original.jpg'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(original.path));
+      final copies = <File>[];
+      late final SandboxImageSelection selection;
+      selection = SandboxImageSelection(
+        picker,
+        metadataStripper: (copy) async {
+          copies.add(copy);
+          await selection.close();
+          return copy.writeAsString('stripped image');
+        },
+      );
+
+      final paths = await selection.pick(multiple: false, fromCamera: false);
+
+      expect(paths, isEmpty);
+      expect(copies.single.existsSync(), isFalse);
       expect(original.existsSync(), isTrue);
     });
 
