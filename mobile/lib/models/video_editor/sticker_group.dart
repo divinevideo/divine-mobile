@@ -16,6 +16,10 @@ bool isStickerLayerMeta(Map<String, dynamic>? meta) =>
     meta?['networkUrl'] is String ||
     meta?['assetPath'] is String;
 
+/// Whether [meta] belongs to a single sticker that moves.
+bool isAnimatedStickerMeta(Map<String, dynamic>? meta) =>
+    meta?['animation'] is Map;
+
 /// Several stickers combined into one `WidgetLayer`.
 ///
 /// Stored in the layer's `exportConfigs.meta` (and `Layer.meta`) as

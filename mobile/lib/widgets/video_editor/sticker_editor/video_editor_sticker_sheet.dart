@@ -16,6 +16,7 @@ import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_kind_row
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_kind_row.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 /// A bottom sheet that displays the info, social and interactive stickers
 /// and a searchable grid of stickers.
@@ -163,17 +164,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
             ),
           ),
 
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const .all(16),
-              child: Text(
-                context.l10n.videoEditorStickersDivineOriginals,
-                style: VineTheme.titleSmallFont(
-                  color: context.vineColors.onSurfaceMuted,
-                ),
-              ),
-            ),
-          ),
+          const SliverToBoxAdapter(child: _DivineOriginalsHeader()),
           // Grid with Sticker Icons
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
@@ -207,6 +198,58 @@ class VideoEditorStickerSheet extends StatelessWidget {
   }
 }
 
+/// The title of the sticker grid, with the choice between the still and the
+/// animated stickers beside it when there is one.
+class _DivineOriginalsHeader extends StatelessWidget {
+  const _DivineOriginalsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.select(
+      (VideoEditorStickerBloc bloc) => switch (bloc.state) {
+        VideoEditorStickerLoaded(offersAnimated: true, :final mode) => mode,
+        _ => null,
+      },
+    );
+    final title = Text(
+      context.l10n.videoEditorStickersDivineOriginals,
+      style: VineTheme.titleSmallFont(color: context.vineColors.onSurfaceMuted),
+    );
+    if (mode == null) return Padding(padding: const .all(16), child: title);
+
+    return Padding(
+      padding: const .symmetric(horizontal: 16, vertical: 4),
+      // Puts the choice below the title where they do not fit side by side.
+      child: Wrap(
+        alignment: .spaceBetween,
+        crossAxisAlignment: .center,
+        spacing: 12,
+        children: [
+          title,
+          DivineSegmentedControl<VideoEditorStickerMode>(
+            semanticLabel: context.l10n.videoEditorStickersModeSemanticLabel,
+            size: .small,
+            segments: [
+              DivineSegment(
+                value: .still,
+                label: context.l10n.videoEditorStickersStill,
+              ),
+              DivineSegment(
+                value: .animated,
+                label: context.l10n.videoEditorStickersAnimated,
+              ),
+            ],
+            selected: mode,
+            onChanged: (mode) => context.read<VideoEditorStickerBloc>().add(
+              VideoEditorStickerModeChanged(mode),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A responsive grid displaying stickers with tap-to-select functionality.
 class _StickerGrid extends StatelessWidget {
   const _StickerGrid({required this.stickers});
@@ -224,11 +267,52 @@ class _StickerGrid extends StatelessWidget {
       ),
       delegate: SliverChildBuilderDelegate((context, index) {
         final sticker = stickers[index];
-        return VideoEditorSticker(
+        final cell = VideoEditorSticker(
           onTap: () => context.pop(sticker),
           sticker: sticker,
         );
+        return sticker.animation == null
+            ? cell
+            : _MovesOnScreen(key: ValueKey(sticker.assetPath), child: cell);
       }, childCount: stickers.length),
+    );
+  }
+}
+
+/// Holds the animated sticker in [child] still while it is scrolled out of
+/// sight.
+///
+/// Cells are built a screen ahead, and decoding the frames of dozens
+/// of stickers nobody sees keeps a processor core busy.
+class _MovesOnScreen extends StatefulWidget {
+  const _MovesOnScreen({required this.child, required super.key});
+
+  final Widget child;
+
+  @override
+  State<_MovesOnScreen> createState() => _MovesOnScreenState();
+}
+
+class _MovesOnScreenState extends State<_MovesOnScreen> {
+  /// Starts out hidden: the detector reports a cell built out of sight only
+  /// once it is scrolled into view.
+  bool _isOnScreen = false;
+
+  /// The detector's own for this state: it remembers the last visibility per
+  /// key, even of a cell that is gone, and would not report to one built again
+  /// at the same place.
+  final _detectorKey = UniqueKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return VisibilityDetector(
+      key: _detectorKey,
+      onVisibilityChanged: (info) {
+        final isOnScreen = info.visibleFraction > 0;
+        if (!mounted || isOnScreen == _isOnScreen) return;
+        setState(() => _isOnScreen = isOnScreen);
+      },
+      child: TickerMode(enabled: _isOnScreen, child: widget.child),
     );
   }
 }

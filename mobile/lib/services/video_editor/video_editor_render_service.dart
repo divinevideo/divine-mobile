@@ -193,10 +193,9 @@ class VideoEditorRenderService {
   ///
   /// Throws:
   ///
-  /// * [VideoRenderFailedException] if the render produced no video — the
-  ///   reason distinguishes an empty clip list, a failed stop-motion assembly,
-  ///   a native render failure, a device out of storage, a sound that could
-  ///   not be fetched, a cancellation, and a timed-out export.
+  /// * [VideoRenderFailedException] if the render produced no video. Its
+  ///   reason says why, and a [StickersUnavailableException] names the animated
+  ///   stickers that did not download.
   static Future<(DivineVideoClip, String? proofManifestJson)>
   renderVideoToClip({
     required List<DivineVideoClip> clips,
@@ -281,6 +280,7 @@ class VideoEditorRenderService {
     final intermediateStopMotionPaths = <String>[];
 
     try {
+      await prepareAnimatedStickersForRender(parameters, renderToken);
       final renderClips = await StopMotionRenderService.materializeForRender(
         clips,
         taskId: effectiveTaskId,

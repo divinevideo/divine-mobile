@@ -47,6 +47,7 @@ import 'package:openvine/startup/app_composition_root.dart';
 import 'package:openvine/startup/app_side_effects.dart';
 import 'package:openvine/startup/divine_material_app.dart';
 import 'package:openvine/startup/startup_splash_release_controller.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -206,6 +207,9 @@ class _DivineAppState extends ConsumerState<DivineApp>
     )) {
       openVineMediaCache.cancelInFlightDownloads();
       openVineImageCache.cancelInFlightDownloads();
+      if (offersAnimatedStickers) {
+        openVineStickerCache.cancelInFlightDownloads();
+      }
     }
     _memoryPressureHandler = MemoryPressureHandler(
       onPressureObserved: (eventCount) {
@@ -371,9 +375,13 @@ class _DivineAppState extends ConsumerState<DivineApp>
         state == AppLifecycleState.detached) {
       openVineMediaCache.cancelInFlightDownloads();
       openVineImageCache.cancelInFlightDownloads();
+      if (offersAnimatedStickers) {
+        openVineStickerCache.cancelInFlightDownloads();
+      }
     } else if (state == AppLifecycleState.resumed) {
       openVineMediaCache.resumeDownloads();
       openVineImageCache.resumeDownloads();
+      if (offersAnimatedStickers) openVineStickerCache.resumeDownloads();
     }
     resizeMediaCachesOnResume(
       state,

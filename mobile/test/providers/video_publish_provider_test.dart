@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dm_repository/dm_repository.dart'
@@ -48,15 +49,24 @@ import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/upload_manager.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show LayerRasterizer, TextLayer;
+    show
+        ExportedLayer,
+        Layer,
+        LayerRasterizer,
+        ProImageEditorConfigs,
+        TextLayer,
+        WidgetLayer,
+        WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/animated_sticker_fixture.dart';
 import '../helpers/test_pubkeys.dart';
 
 class MockProfileRepository extends Mock implements ProfileRepository {}
@@ -141,6 +151,31 @@ DivineVideoDraft _renderedDraft() {
       ).toJson(),
     ),
   );
+}
+
+/// Bakes every layer as the same still image.
+class _StillRasterizer extends Fake implements LayerRasterizer {
+  @override
+  bool get hasHost => true;
+
+  @override
+  Future<List<ExportedLayer>> capture({
+    required List<Layer> layers,
+    required Size editorBodySize,
+    ProImageEditorConfigs configs = const ProImageEditorConfigs(),
+    double? pixelRatio,
+    double? basePixelRatio,
+    bool applyTransforms = true,
+    ui.ImageByteFormat format = ui.ImageByteFormat.png,
+    Future<void> Function()? awaitContentReady,
+  }) async => [
+    for (final layer in layers)
+      ExportedLayer(
+        layer: layer,
+        bytes: stillTestStickerBytes,
+        logicalSize: const Size(200, 100),
+      ),
+  ];
 }
 
 void main() {
@@ -1416,6 +1451,131 @@ void main() {
               'a retry walks into the same full disk; the copy has to say '
               'what actually helps',
         );
+      });
+
+      group('when an animated sticker could not be downloaded', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        DivineVideoDraft animatedStickerDraft() => draft().copyWith(
+          editorEditingParameters: const {
+            'bodySize': {'width': 300.0, 'height': 500.0},
+          },
+          editorStateHistory: {
+            'position': 0,
+            'history': [
+              {
+                'layers': [
+                  WidgetLayer(
+                    id: 'sticker-1',
+                    widget: const SizedBox(),
+                    meta: animatedTestSticker.toJson(),
+                    exportConfigs: WidgetLayerExportConfigs(
+                      id: 'sticker-1',
+                      meta: animatedTestSticker.toJson(),
+                    ),
+                  ).toMap(),
+                ],
+              },
+            ],
+          },
+        );
+
+        /// Starts a publish whose first render misses the sticker, and waits
+        /// for the question. [renders] collects the sticker layer each render
+        /// was given.
+        Future<ProviderContainer> publish(
+          WidgetTester tester,
+          List<ExportedLayer> renders,
+        ) async {
+          serveAnimatedStickers();
+          addTearDown(stopServingAnimatedStickers);
+          final container = await pumpHarness(
+            tester,
+            rasterizer: _StillRasterizer(),
+          );
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renders.add(parameters!.capturedLayers.single);
+                // Stop the publish at the second one; what it was given is
+                // the assertion.
+                throw renders.length == 1
+                    ? const StickersUnavailableException([animatedTestSticker])
+                    : const VideoRenderFailedException(
+                        VideoRenderFailureReason.nativeRender,
+                      );
+              };
+          final context = tester.element(find.byType(SizedBox).first);
+          unawaited(
+            container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(context, animatedStickerDraft()),
+          );
+          await tester.pumpAndSettle();
+          return container;
+        }
+
+        testWidgets('names it and renders again on Retry', (tester) async {
+          final renders = <ExportedLayer>[];
+          await publish(tester, renders);
+          expect(
+            find.text(l10n.videoMetadataAnimatedStickersMissingBody('Heart')),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.text(l10n.commonRetry));
+          await tester.pumpAndSettle();
+
+          expect(renders, hasLength(2));
+          expect(renders.last, isNot(isA<StillStickerExportedLayer>()));
+        });
+
+        testWidgets('goes on with the still version when asked to', (
+          tester,
+        ) async {
+          final renders = <ExportedLayer>[];
+          await publish(tester, renders);
+
+          await tester.tap(
+            find.text(l10n.videoMetadataAnimatedStickersMissingUseStill),
+          );
+          // Painting the still image happens outside the test's own clock.
+          for (var i = 0; i < 100 && renders.length < 2; i++) {
+            await tester.pump(const Duration(milliseconds: 50));
+            await tester.runAsync(pumpEventQueue);
+          }
+          await tester.pumpAndSettle();
+
+          expect(renders, hasLength(2));
+          expect(renders.last, isA<StillStickerExportedLayer>());
+        });
+
+        testWidgets('ends the publish and says why once dismissed', (
+          tester,
+        ) async {
+          final renders = <ExportedLayer>[];
+          final container = await publish(tester, renders);
+
+          NavigatorKeys.root.currentState!.pop();
+          await tester.pumpAndSettle();
+
+          expect(renders, hasLength(1));
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              l10n.videoMetadataAnimatedStickersMissingTitle,
+            ),
+            findsOneWidget,
+          );
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.error,
+          );
+        });
       });
 
       testWidgets('tells the user to put detached clips back when the device '

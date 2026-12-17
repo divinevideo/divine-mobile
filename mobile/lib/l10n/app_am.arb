@@ -4366,6 +4366,10 @@
   "videoEditorHideTimelineSemanticLabel": "የጊዜ መስመርን ደብቅ",
   "videoEditorFeedPreviewContent": "ከእነዚህ አካባቢዎች በስተጀርባ ይዘትን ከማስቀመጥ ተቆጠብ።",
   "videoEditorStickersDivineOriginals": "Divine ኦሪጅናል",
+  "videoEditorAnimatedStickerDownloadFailed": "የ{names} እንቅስቃሴን ማውረድ አልቻልንም።",
+  "videoEditorStickersStill": "የማይንቀሳቀሱ",
+  "videoEditorStickersAnimated": "የሚንቀሳቀሱ",
+  "videoEditorStickersModeSemanticLabel": "የማይንቀሳቀሱ ወይም የሚንቀሳቀሱ ተለጣፊዎች",
   "videoEditorStickerSearchHint": "ተለጣፊዎችን ፈልግ...",
   "videoEditorInfoStickersTitle": "መረጃ",
   "videoEditorSocialStickersTitle": "ማኅበራዊ",
@@ -4935,6 +4939,9 @@
   "videoMetadataC2paUnavailableBody": "ይህ የDivine ስሪት በቪዲዮዎችዎ ውስጥ የይዘት መታወቂያዎችን ማካተት አይችልም። አሁንም እንደተለመደው መለጠፍ ይችላሉ።",
   "videoMetadataC2paUnavailableNoteAndroid": "የይዘት መታወቂያዎችን ለማከል Divineን ከZapstore ወይም ከGoogle Play ይጫኑ።",
   "videoMetadataC2paUnavailableNoteIos": "የይዘት መታወቂያዎችን ለማከል Divineን ከApp Store ይጫኑ።",
+  "videoMetadataAnimatedStickersMissingTitle": "እንቅስቃሴው አልወረደም",
+  "videoMetadataAnimatedStickersMissingBody": "የ{names} እንቅስቃሴን ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም በማይንቀሳቀሰው ስሪት ይቀጥሉ።",
+  "videoMetadataAnimatedStickersMissingUseStill": "የማይንቀሳቀሰውን ተጠቀም",
   "videoMetadataGenerationFailed": "ማመንጨት አልተሳካም",
   "@videoMetadataEditCoverSuccessAnnouncement": {
     "description": "Screen-reader announcement spoken after the user confirms a new cover thumbnail and the screen is about to close. Visual users get the screen pop as feedback; this is the audio equivalent."

@@ -54,6 +54,48 @@ void main() {
       });
     });
 
+    group('animation', () {
+      const animation = StickerAnimation(width: 450, height: 512);
+      const moving = StickerData(
+        description: description,
+        tags: tags,
+        assetPath: assetPath,
+        animation: animation,
+        packData: StickerPackData.fallback,
+      );
+
+      test('survives the JSON round trip', () {
+        expect(StickerData.fromJson(moving.toJson()), equals(moving));
+      });
+
+      test('uses the still image when imported dimensions are invalid', () {
+        final metadata = {
+          ...moving.toJson(),
+          'animation': {'width': 0, 'height': 512},
+        };
+
+        expect(StickerData.fromJson(metadata), equals(moving.still));
+      });
+
+      test('rejects an oversized animation in a catalog entry', () {
+        expect(
+          () => StickerAnimation.fromJson(const {'width': 513, 'height': 256}),
+          throwsFormatException,
+        );
+      });
+
+      test('is kept by copyWith and can be set by it', () {
+        expect(moving.copyWith(tags: const []).animation, animation);
+        expect(moving.still.copyWith(animation: animation), equals(moving));
+      });
+
+      test('still leaves it out and keeps the rest', () {
+        expect(moving.still.animation, isNull);
+        expect(moving.still, isNot(equals(moving)));
+        expect(moving.still.assetPath, assetPath);
+      });
+    });
+
     group('StickerData.network', () {
       test('creates instance with networkUrl', () {
         const stickerData = StickerData.network(

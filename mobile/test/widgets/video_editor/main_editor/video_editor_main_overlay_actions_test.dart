@@ -66,8 +66,11 @@ class _FakeVideoEditorNotifier extends VideoEditorNotifier {
   VideoEditorProviderState build() => initialState;
 
   @override
-  DivineVideoDraft getActiveDraft({bool isAutosave = false, String? draftId}) =>
-      activeDraft;
+  DivineVideoDraft getActiveDraft({
+    bool isAutosave = false,
+    bool forPublish = false,
+    String? draftId,
+  }) => activeDraft;
 
   @override
   Future<DraftSaveOutcome> saveAsDraft({

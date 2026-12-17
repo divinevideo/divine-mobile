@@ -5710,6 +5710,19 @@
   "@videoMetadataC2paUnavailableNoteIos": {
     "description": "Note under the no-content-credential bottom sheet on iOS. Points to the official App Store build, which can embed content credentials. Must not mention Google Play: App Review rejects iOS copy that names another store. App Store is a store name; keep it untranslated."
   },
+  "videoMetadataAnimatedStickersMissingTitle": "Animation didn't download",
+  "@videoMetadataAnimatedStickersMissingTitle": {
+    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because the moving version of one or more animated stickers did not download."
+  },
+  "videoMetadataAnimatedStickersMissingBody": "We couldn't download the animation for {names}. Try again, or continue with the still version.",
+  "@videoMetadataAnimatedStickersMissingBody": {
+    "description": "Body of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle. {names} lists the names of the stickers, separated by commas. Its buttons are commonRetry and videoMetadataAnimatedStickersMissingUseStill.",
+    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+  },
+  "videoMetadataAnimatedStickersMissingUseStill": "Use still version",
+  "@videoMetadataAnimatedStickersMissingUseStill": {
+    "description": "Secondary button of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle: generates the video with the still image of those stickers instead of the moving one."
+  },
   "videoMetadataGenerationFailed": "Generation failed",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -11199,6 +11212,23 @@
   "videoEditorHideTimelineSemanticLabel": "Hide timeline",
   "videoEditorFeedPreviewContent": "Avoid placing content behind these areas.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
+  "videoEditorAnimatedStickerDownloadFailed": "We couldn't download the animation for {names}.",
+  "@videoEditorAnimatedStickerDownloadFailed": {
+    "description": "Snackbar in the video editor, with a Retry action, when the moving version of one or more animated stickers on the video could not be downloaded. {names} lists their names, separated by commas.",
+    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+  },
+  "videoEditorStickersStill": "Still",
+  "@videoEditorStickersStill": {
+    "description": "Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated."
+  },
+  "videoEditorStickersAnimated": "Animated",
+  "@videoEditorStickersAnimated": {
+    "description": "Beside the Divine Originals heading of the sticker picker, the option that shows the moving versions of the stickers. Paired with videoEditorStickersStill."
+  },
+  "videoEditorStickersModeSemanticLabel": "Still or animated stickers",
+  "@videoEditorStickersModeSemanticLabel": {
+    "description": "What screen readers announce for the Still/Animated choice in the sticker picker as a whole."
+  },
   "videoEditorStickerSearchHint": "Search stickers...",
   "videoEditorInfoStickersTitle": "Info",
   "@videoEditorInfoStickersTitle": {

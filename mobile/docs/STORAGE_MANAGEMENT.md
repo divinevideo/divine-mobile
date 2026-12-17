@@ -11,7 +11,7 @@ as important — what each one deliberately leaves alone. The screen is
 
 | Root | What sits there | Who reclaims it |
 |---|---|---|
-| Temporary (`getTemporaryDirectory`) | Feed video cache, image cache, the working renders Clear cache matches by name (`TempRenderPatterns`: `trimmed_*`, `cropped_*`, `normalized_*`, `speed_*`, `merged_*`, `merged_audio_*`, `watermarked_*`, `extracted_audio_*`, `strip_*`), the `speed_clips/` cache, the `divine_player_*` scratch directories and unfinished `sound_recordings/`. Split-screen speed intermediates (`split_layout_<clipId>_*.mp4`) and the `voice_effect_audition/` directory are normally cleaned up by their owners, but an interrupted operation can leave them behind; Clear cache does not match them | Clear cache (the named files and directories); Reset app data |
+| Temporary (`getTemporaryDirectory`) | Feed video cache, image cache, animated sticker cache, the working renders Clear cache matches by name (`TempRenderPatterns`: `trimmed_*`, `cropped_*`, `normalized_*`, `speed_*`, `merged_*`, `merged_audio_*`, `watermarked_*`, `extracted_audio_*`, `strip_*`), the `speed_clips/` cache, the `divine_player_*` scratch directories and unfinished `sound_recordings/`. Split-screen speed intermediates (`split_layout_<clipId>_*.mp4`) and the `voice_effect_audition/` directory are normally cleaned up by their owners, but an interrupted operation can leave them behind; Clear cache does not match them | Clear cache (the named files and directories); Reset app data |
 | Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), plus the regenerable `transition_seams/` and `transition_frames/` previews | Remove leftover files (unreferenced media other than recordings); Delete unclaimed recordings; Clear cache (the two preview directories); deleting clips and drafts |
 | Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes | Reset app data (everything except the durable database and boxes) |
 | Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android the same directory as Temporary | Reset app data |
@@ -50,9 +50,10 @@ first half of *Free up space*.
 
 Removes:
 
-- the feed video download cache (`temp/openvine_video_cache`) and the image
-  cache (`temp/openvine_image_cache`), including files the cache database lost
-  track of;
+- the feed video download cache (`temp/openvine_video_cache`), the image cache
+  (`temp/openvine_image_cache`) and the animated sticker cache
+  (`temp/openvine_sticker_cache`, which the screen counts as images), including
+  files the cache database lost track of;
 - every temp render matching `TempRenderPatterns.all` directly under the
   temporary directory, and the whole of each `TempRenderDirectories.all`
   subtree (`speed_clips/`, `divine_player_assets/`, `divine_player_memory/`,
@@ -91,7 +92,9 @@ A file is removed when **all** of these hold:
    `ClipsDao.referencedFilenames`, which also reads the stills, ghost frames,
    reverse caches and chroma-key sources stored inside the clip JSON.
 4. No draft row references its basename — `DraftsDao.referencedDraftFilenames`
-   covers the rendered file, both thumbnails and the layer manifest.
+   covers the rendered file, both thumbnails and the layer manifest (the
+   media of detached clips and the full-size animated stickers,
+   `animated_sticker_*.webp`).
 5. No pending upload names it as its video or thumbnail (matched by basename,
    because iOS moves the container on update and the upload stored the old
    absolute path).
@@ -200,7 +203,8 @@ Independent of the screen, these sweeps run on their own:
   as clips with or without their draft row; trashed rows are left to the trash
   purge.
 - The media caches enforce their own byte budgets (`kSeamCacheLimitBytes` for
-  the seams). The video, image and Android player caches are sized to the
+  the seams, `kStickerCacheMaxSizeBytes` for the animated stickers, whatever
+  the disk). The video, image and Android player caches are sized to the
   disk by `automaticMediaCacheBudget` (`media_cache_budget.dart`):
   `MediaCacheBudgetService` applies it to the video and image caches, and
   `startupPlayerCacheBudgetBytes` to the Android player cache at launch, the

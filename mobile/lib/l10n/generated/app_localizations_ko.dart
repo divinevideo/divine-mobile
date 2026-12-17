@@ -7009,6 +7009,17 @@ class AppLocalizationsKo extends AppLocalizations {
       '콘텐츠 자격 증명을 추가하려면 App Store에서 Divine을 설치하세요.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle => '애니메이션을 다운로드하지 못했어요';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return '$names 애니메이션을 다운로드하지 못했어요. 다시 시도하거나 정지 버전으로 계속하세요.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => '정지 버전 사용';
+
+  @override
   String get videoMetadataGenerationFailed => '생성 실패';
 
   @override
@@ -12610,6 +12621,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine 오리지널';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return '$names 애니메이션을 다운로드하지 못했어요.';
+  }
+
+  @override
+  String get videoEditorStickersStill => '정지';
+
+  @override
+  String get videoEditorStickersAnimated => '움직임';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => '정지 또는 움직이는 스티커';
 
   @override
   String get videoEditorStickerSearchHint => '스티커 검색...';

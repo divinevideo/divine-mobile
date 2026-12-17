@@ -21,6 +21,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_render_prompt.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Wires the editor's render and a [CollabRoomPartCubit] for [roomId].
@@ -115,16 +116,18 @@ class _CollabRoomPartPageState extends ConsumerState<CollabRoomPartPage> {
               category: LogCategory.video,
             );
           },
-          child: _UploadsAhead(
-            videoPath: shown?.video?.file?.path,
-            child: CollabRoomPartView(
-              renderedClip: shown,
-              renderFailed: !_leaving && failed,
-              onRetryRender: () => runDetached(
-                ref.read(videoEditorProvider.notifier).startRenderVideo(),
-                'render the collab room part again',
-                logName: 'CollabRoomPartPage',
-                category: LogCategory.video,
+          child: AnimatedStickerRenderPrompt(
+            child: _UploadsAhead(
+              videoPath: shown?.video?.file?.path,
+              child: CollabRoomPartView(
+                renderedClip: shown,
+                renderFailed: !_leaving && failed,
+                onRetryRender: () => runDetached(
+                  ref.read(videoEditorProvider.notifier).startRenderVideo(),
+                  'render the collab room part again',
+                  logName: 'CollabRoomPartPage',
+                  category: LogCategory.video,
+                ),
               ),
             ),
           ),

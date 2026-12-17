@@ -44,6 +44,7 @@ import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/library/library.dart';
 import 'package:openvine/widgets/library/library_reaction_progress_host.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Whether the library is stacked above an active creation screen.
@@ -300,7 +301,7 @@ class LibraryScreen extends ConsumerWidget {
         ),
         BlocProvider<DraftClipConversionCubit>(
           key: ValueKey((draftStorageService, clipLibraryService)),
-          create: (_) {
+          create: (context) {
             // Read now: the render outlives this screen when the user leaves
             // mid-conversion, and `ref` is unusable once it unmounts.
             final renderParameters = DraftRenderParametersService(
@@ -318,6 +319,13 @@ class LibraryScreen extends ConsumerWidget {
                     renderParameters: renderParameters,
                     renderId: '${draft.id}_clip_library_convert',
                     bakeCapturedChromaKey: bakeCapturedChromaKey,
+                    chooseMissingStickers: (missing) async {
+                      if (!context.mounted ||
+                          ModalRoute.isCurrentOf(context) == false) {
+                        return null;
+                      }
+                      return showAnimatedStickersMissingSheet(context, missing);
+                    },
                   ),
               saveClip: clipLibraryService.saveClip,
               discardClip:

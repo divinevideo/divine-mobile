@@ -7319,6 +7319,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cài Divine từ App Store để thêm chứng nhận nội dung.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Chưa tải được ảnh động';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Không tải được ảnh động cho $names. Hãy thử lại hoặc tiếp tục với phiên bản tĩnh.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Dùng phiên bản tĩnh';
+
+  @override
   String get videoMetadataGenerationFailed => 'Tạo thất bại';
 
   @override
@@ -13131,6 +13144,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Không tải được ảnh động cho $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Tĩnh';
+
+  @override
+  String get videoEditorStickersAnimated => 'Động';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'Nhãn dán tĩnh hoặc động';
 
   @override
   String get videoEditorStickerSearchHint => 'Tìm nhãn dán...';

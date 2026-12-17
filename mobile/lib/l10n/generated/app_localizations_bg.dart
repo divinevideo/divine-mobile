@@ -7429,6 +7429,19 @@ class AppLocalizationsBg extends AppLocalizations {
       'Инсталирай Divine от App Store, за да добавяш удостоверения за съдържанието.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Анимацията не се изтегли';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Не успяхме да изтеглим анимацията за $names. Опитай пак или продължи със статичната версия.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Използвай статичната версия';
+
+  @override
   String get videoMetadataGenerationFailed => 'Генерирането е неуспешно';
 
   @override
@@ -13299,6 +13312,21 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Оригинали';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Не успяхме да изтеглим анимацията за $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Статични';
+
+  @override
+  String get videoEditorStickersAnimated => 'Анимирани';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Статични или анимирани стикери';
 
   @override
   String get videoEditorStickerSearchHint => 'Търсене на стикери...';

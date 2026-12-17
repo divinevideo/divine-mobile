@@ -57,6 +57,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
@@ -453,6 +454,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final audioSharingEnabled = ref
         .read(audioSharingPreferenceServiceProvider)
         .isAudioSharingEnabled;
+    final stillStickerRender = state.stillStickers.isEmpty
+        ? null
+        : state.finalRenderedClip;
     state = VideoEditorProviderState(allowAudioReuse: audioSharingEnabled);
     _finalRenderAwaited = false;
     // A render still running belongs to the session this ends; its result
@@ -469,6 +473,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _challengeContext = null;
     if (!keepAutosavedDraft) {
       await removeAutosavedDraft();
+    }
+    // The editor keeps this render only for the current export. The usual
+    // reference check also protects it if an upload has taken ownership.
+    if (stillStickerRender != null) {
+      _deleteRenderedClipFiles(stillStickerRender);
     }
     // Started last, not first: the cleanup reference-checks each path against
     // the drafts table, so it has to run against the state this reset leaves
@@ -876,7 +885,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// [DivineVideoDraft.inspiredByVideo] from the sound's
   /// [AudioEvent.sourceVideoReference] if not already set, falling back to a
   /// single imported clip source when every provenance-bearing clip agrees.
-  DivineVideoDraft getActiveDraft({bool isAutosave = false, String? draftId}) {
+  ///
+  /// [forPublish] carries the render approved for the current post, including
+  /// any still sticker fallback. A draft saved for later renders its
+  /// animations again.
+  DivineVideoDraft getActiveDraft({
+    bool isAutosave = false,
+    bool forPublish = false,
+    String? draftId,
+  }) {
     // Read selected sound from local state. The recorder flow sets
     // [selectedSound]; the editor's "add music" flow instead appends reused
     // sounds as timeline tracks, so fall back to the first attributable track
@@ -898,6 +915,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       );
     }
     inspiredByVideo ??= _attributionSourceFromClips();
+    final keepRender = forPublish || state.stillStickers.isEmpty;
 
     return DivineVideoDraft.create(
       id:
@@ -929,8 +947,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clipSourceCredits: clipSourceCredits,
       selectedSound: selectedSound,
       contentWarning: ContentLabel.toCsv(state.contentWarnings),
-      finalRenderedClip: state.finalRenderedClip,
-      proofManifestJson: state.proofManifestJson,
+      finalRenderedClip: keepRender ? state.finalRenderedClip : null,
+      proofManifestJson: keepRender ? state.proofManifestJson : null,
       // Prefer the persisted cover so the selection survives a re-render that
       // resets finalRenderedClip's thumbnail to its default frame. When no
       // cover was picked, fall back to the rendered clip's own cover so the
@@ -972,6 +990,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// This stores the serialized editing parameters from ProImageEditor,
   /// enabling restoration of all applied effects when reopening a draft.
   void updateEditorEditingParameters(CompleteParameters editingParameters) {
+    // The editor shows these stickers moving, so a visit to it takes back the
+    // choice to render them still.
+    if (state.stillStickers.isNotEmpty) {
+      state = state.copyWith(stillStickers: const {});
+      invalidateFinalRenderedClip();
+    }
     final old = state.editorEditingParameters;
     if (old != null) {
       final diffs = old.diff(editingParameters);
@@ -1871,6 +1895,18 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     return renderFuture;
   }
 
+  /// Renders the video again with the still image of the animated stickers
+  /// that did not download, as the user chose.
+  Future<void> renderWithStillStickers() {
+    state = state.copyWith(
+      stillStickers: {
+        ...state.stillStickers,
+        for (final sticker in state.unavailableStickers) ?sticker.assetPath,
+      },
+    );
+    return startRenderVideo();
+  }
+
   Future<void> _runRenderVideo(int generation) async {
     // Capture the monitor and render inputs up front: a final render can settle
     // well after the user backs out (dispose cancels via cancelRenderVideo, but
@@ -1889,6 +1925,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       aspectRatio: clips.isEmpty ? null : clips.first.targetAspectRatio.name,
     );
     final editRevision = _editRevision;
+    final stillStickers = state.stillStickers;
+    final editorStateHistory = state.editorStateHistory;
+    final renderDraftId = draftId;
+    // Take the cover at the same moment as the other export inputs.
+    final coverTimestamp = state.customThumbnailPath == null
+        ? state.thumbnailTimestamp
+        : null;
 
     try {
       final renderParameters = _buildRenderParameters();
@@ -1899,27 +1942,31 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         ),
       );
 
+      // Only wait for preparation when there is a pending key or a still
+      // fallback to paint. Other renders are dispatched synchronously.
+      final renderClips = clips.any((clip) => clip.hasPendingCaptureChromaKey)
+          ? await trace.time(
+              .chromaBake,
+              () => bakePendingCapturedChromaKeys(
+                clips,
+                clipManager.bakeCapturedChromaKey,
+              ),
+            )
+          : clips;
+      final parameters = stillStickers.isEmpty
+          ? renderParameters
+          : await withStillStickerParameters(renderParameters, stillStickers);
+      // Back during preparation can cancel before there is a native task.
+      if (generation != _renderGeneration || !ref.mounted) {
+        trace.tagOutcome(.incomplete);
+        return;
+      }
       final result = await VideoEditorRenderService.renderVideoToClip(
-        // A take whose recorded key failed to bake is keyed now, never
-        // exported raw. Awaited only then: without one, the render must still
-        // be dispatched synchronously.
-        clips: clips.any((clip) => clip.hasPendingCaptureChromaKey)
-            ? await trace.time(
-                .chromaBake,
-                () => bakePendingCapturedChromaKeys(
-                  clips,
-                  clipManager.bakeCapturedChromaKey,
-                ),
-              )
-            : clips,
-        parameters: renderParameters,
-        editorStateHistory: state.editorStateHistory,
-        taskId: draftId,
-        // A picked cover whose image was dropped, as a switch between square
-        // and 9:16 does, is taken again at the same moment.
-        coverTimestamp: state.customThumbnailPath == null
-            ? state.thumbnailTimestamp
-            : null,
+        clips: renderClips,
+        parameters: parameters,
+        editorStateHistory: editorStateHistory,
+        taskId: renderDraftId,
+        coverTimestamp: coverTimestamp,
         recorder: trace,
       );
 
@@ -2013,6 +2060,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         isProcessing: false,
         renderFailed: true,
         renderFailureReason: error.reason,
+        unavailableStickers: error is StickersUnavailableException
+            ? error.stickers
+            : const [],
       );
     } catch (error, stackTrace) {
       // A newer render owns the processing flag now — leave it alone.
@@ -2329,7 +2379,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
     await ref
         .read(videoPublishProvider.notifier)
-        .publishVideo(context, getActiveDraft());
+        .publishVideo(context, getActiveDraft(forPublish: true));
   }
 
   /// Creates the new series the post asks for, if any, then points the post

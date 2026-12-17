@@ -7383,6 +7383,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'لإضافة بيانات اعتماد المحتوى، يلزم تثبيت Divine من App Store.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'لم يتم تنزيل الرسوم المتحركة';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'تعذّر تنزيل الرسوم المتحركة للملصق: $names. حاول مرّة أخرى، أو تابع بالنسخة الثابتة.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'استخدام النسخة الثابتة';
+
+  @override
   String get videoMetadataGenerationFailed => 'فشل الإنشاء';
 
   @override
@@ -13209,6 +13222,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine الأصلية';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'تعذّر تنزيل الرسوم المتحركة للملصق: $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'ثابتة';
+
+  @override
+  String get videoEditorStickersAnimated => 'متحركة';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'ملصقات ثابتة أو متحركة';
 
   @override
   String get videoEditorStickerSearchHint => 'البحث في الملصقات...';

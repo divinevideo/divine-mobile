@@ -24,6 +24,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_li
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_download_listener.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_repair_listener.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
@@ -62,7 +63,9 @@ class VideoEditorScaffold extends StatelessWidget {
                 resizeToAvoidBottomInset: false,
                 body: LayerTrackingResultListener(
                   child: ClipEditorResultListeners(
-                    child: _ScaffoldBody(isLoading: isLoading),
+                    child: AnimatedStickerDownloadListener(
+                      child: _ScaffoldBody(isLoading: isLoading),
+                    ),
                   ),
                 ),
               ),

@@ -6985,6 +6985,18 @@ class AppLocalizationsJa extends AppLocalizations {
       'コンテンツ認証情報を追加するには、App StoreからDivineをインストールしてください。';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'アニメーションをダウンロードできなかったよ';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return '$namesのアニメーションをダウンロードできなかったよ。もう一回試すか、静止版で続けてね。';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => '静止版を使う';
+
+  @override
   String get videoMetadataGenerationFailed => '生成に失敗しました';
 
   @override
@@ -12589,6 +12601,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine オリジナル';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return '$namesのアニメーションをダウンロードできなかったよ。';
+  }
+
+  @override
+  String get videoEditorStickersStill => '静止';
+
+  @override
+  String get videoEditorStickersAnimated => 'アニメ';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => '静止またはアニメーションのステッカー';
 
   @override
   String get videoEditorStickerSearchHint => 'ステッカーを検索...';

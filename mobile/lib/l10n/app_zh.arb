@@ -3520,6 +3520,9 @@
   "videoMetadataC2paUnavailableBody": "这个版本的 Divine 无法在你的视频中嵌入内容凭证。你仍然可以照常发布。",
   "videoMetadataC2paUnavailableNoteAndroid": "从 Zapstore 或 Google Play 安装 Divine，即可添加内容凭证。",
   "videoMetadataC2paUnavailableNoteIos": "从 App Store 安装 Divine，即可添加内容凭证。",
+  "videoMetadataAnimatedStickersMissingTitle": "动画未下载成功",
+  "videoMetadataAnimatedStickersMissingBody": "无法下载{names}的动画。请重试，或继续使用静态版本。",
+  "videoMetadataAnimatedStickersMissingUseStill": "使用静态版本",
   "videoMetadataGenerationFailed": "生成失败",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6152,6 +6155,10 @@
   "videoEditorHideTimelineSemanticLabel": "隐藏时间线",
   "videoEditorFeedPreviewContent": "避免把内容放在这些区域后面。",
   "videoEditorStickersDivineOriginals": "Divine 原创",
+  "videoEditorAnimatedStickerDownloadFailed": "无法下载{names}的动画。",
+  "videoEditorStickersStill": "静态",
+  "videoEditorStickersAnimated": "动态",
+  "videoEditorStickersModeSemanticLabel": "静态或动态贴纸",
   "videoEditorStickerSearchHint": "搜索贴纸...",
   "videoEditorInfoStickersTitle": "信息",
   "videoEditorSocialStickersTitle": "社交",

@@ -7452,6 +7452,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Install Divine from the App Store to add content credentials.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animation didn\'t download';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'We couldn\'t download the animation for $names. Try again, or continue with the still version.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Use still version';
+
+  @override
   String get videoMetadataGenerationFailed => 'Generation failed';
 
   @override
@@ -13275,6 +13288,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'We couldn\'t download the animation for $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Still';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animated';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Still or animated stickers';
 
   @override
   String get videoEditorStickerSearchHint => 'Search stickers...';

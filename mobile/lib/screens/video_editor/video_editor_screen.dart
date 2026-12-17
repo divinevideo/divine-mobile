@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
@@ -1644,6 +1645,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => LayerTrackingCubit()),
         BlocProvider(create: (_) => StyleClipboardCubit()),
         BlocProvider(create: (_) => TextWrapHintCubit()),
+        BlocProvider(create: (_) => AnimatedStickersCubit()),
         BlocProvider(
           create: (_) =>
               LoopSuggestionCubit(repository: createLoopAlignmentRepository()),

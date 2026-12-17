@@ -2539,6 +2539,50 @@ void main() {
         );
       });
 
+      test('keeps the file of an animated sticker while a draft shows it, '
+          'and deletes it with the last one', () async {
+        final kept = writeVideo('animated_sticker_heart.webp');
+        DivineVideoDraft draft(String id) => DivineVideoDraft.create(
+          id: id,
+          clips: [
+            DivineVideoClip(
+              id: 'clip_$id',
+              video: EditorVideo.file(writeVideo('$id.mp4').path),
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 1,
+            ),
+          ],
+          title: 'Animated sticker',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          editorStateHistory: {
+            'history': [
+              {
+                'layers': [
+                  {
+                    'assetPath': 'assets/divine_stickers/heart.webp',
+                    'animation': {'width': 512, 'height': 256},
+                  },
+                ],
+              },
+            ],
+          },
+        );
+        await service.saveDraft(draft('first'));
+        await service.saveDraft(draft('second'));
+
+        await service.saveDraft(
+          draft('first').copyWith(editorStateHistory: const {}),
+        );
+        expect(kept.existsSync(), isTrue, reason: 'the second one shows it');
+
+        await service.deleteDraft('second');
+        expect(kept.existsSync(), isFalse);
+      });
+
       test('reclaims a reverse cache the clip stopped pointing at', () async {
         // A transform clears both reverse caches. Until this sweep read
         // [DivineVideoClip.ownedFilePaths] it enumerated only the video, the

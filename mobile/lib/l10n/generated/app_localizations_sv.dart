@@ -7365,6 +7365,19 @@ class AppLocalizationsSv extends AppLocalizations {
       'Installera Divine från App Store för att lägga till innehållsuppgifter.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animationen laddades inte ner';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Vi kunde inte ladda ner animationen för $names. Försök igen eller fortsätt med den stilla versionen.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Använd stilla version';
+
+  @override
   String get videoMetadataGenerationFailed => 'Genereringen misslyckades';
 
   @override
@@ -13200,6 +13213,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Original';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Vi kunde inte ladda ner animationen för $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Stilla';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animerade';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Stilla eller animerade klistermärken';
 
   @override
   String get videoEditorStickerSearchHint => 'Sök stickers...';

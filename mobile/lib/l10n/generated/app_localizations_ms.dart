@@ -7365,6 +7365,19 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pasang Divine dari App Store untuk menambah kelayakan kandungan.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animasi tidak dimuat turun';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Kami tidak dapat memuat turun animasi untuk $names. Cuba lagi, atau teruskan dengan versi statik.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Guna versi statik';
+
+  @override
   String get videoMetadataGenerationFailed => 'Penjanaan gagal';
 
   @override
@@ -13189,6 +13202,21 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Kami tidak dapat memuat turun animasi untuk $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Statik';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animasi';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel =>
+      'Pelekat statik atau animasi';
 
   @override
   String get videoEditorStickerSearchHint => 'Cari pelekat...';

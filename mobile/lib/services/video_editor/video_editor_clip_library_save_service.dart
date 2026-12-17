@@ -5,15 +5,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:models/models.dart' show AudioEvent, NativeProofData;
+import 'package:models/models.dart'
+    show AudioEvent, NativeProofData, StickerData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/animated_stickers_missing_choice.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
@@ -165,6 +168,8 @@ class VideoEditorClipLibrarySaveService {
   ///
   /// [renderId] keys the native progress/cancel stream. Pending recorded
   /// chroma keys are baked through [bakeCapturedChromaKey] first.
+  /// [chooseMissingStickers] can retry or produce the new clip with stills
+  /// if an animation is unavailable.
   ///
   /// Throws:
   ///
@@ -181,6 +186,8 @@ class VideoEditorClipLibrarySaveService {
     required String renderId,
     Future<DivineVideoClip> Function(DivineVideoClip clip)?
     bakeCapturedChromaKey,
+    Future<AnimatedStickersMissingChoice?> Function(List<StickerData> missing)?
+    chooseMissingStickers,
   }) async {
     Log.info(
       '💾 Rendering draft ${draft.id} (${draft.clips.length} clip(s)) '
@@ -199,15 +206,21 @@ class VideoEditorClipLibrarySaveService {
             ),
     );
 
-    final (
-      rendered,
-      proofJson,
-    ) = await VideoEditorRenderService.renderVideoToClip(
-      clips: clips,
-      parameters: parameters,
-      editorStateHistory: draft.editorStateHistory,
-      taskId: renderId,
-    );
+    Future<(DivineVideoClip, String?)> render(CompleteParameters? parameters) =>
+        VideoEditorRenderService.renderVideoToClip(
+          clips: clips,
+          parameters: parameters,
+          editorStateHistory: draft.editorStateHistory,
+          taskId: renderId,
+        );
+
+    final (rendered, proofJson) = chooseMissingStickers == null
+        ? await render(parameters)
+        : await renderWithStickerFallback(
+            parameters: parameters,
+            render: render,
+            choose: chooseMissingStickers,
+          );
 
     final proof = proofJson == null
         ? null
