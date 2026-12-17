@@ -40,9 +40,24 @@ Future<List<String>> pickStrippedSandboxImages(
       picked = [?file];
     }
 
+    if (picked.isEmpty) {
+      return const <String>[];
+    }
+
+    // Strip a copy: on macOS the picker hands back the user's own file, and
+    // stripping it in place would rewrite their photo.
+    final uploadDirectory = await Directory.systemTemp.createTemp(
+      'sandbox_upload_',
+    );
     final strippedPaths = <String>[];
-    for (final file in picked) {
-      final stripped = await stripMetadata(File(file.path));
+    for (final (index, file) in picked.indexed) {
+      final copyDirectory = await Directory(
+        '${uploadDirectory.path}/$index',
+      ).create();
+      final copy = await File(
+        file.path,
+      ).copy('${copyDirectory.path}/${file.name}');
+      final stripped = await stripMetadata(copy);
       strippedPaths.add(stripped.path);
     }
     return strippedPaths;

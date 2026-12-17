@@ -13,8 +13,23 @@ void main() {
   group('sandboxAppleFileSelector', () {
     late _MockImagePicker picker;
 
-    setUp(() {
+    late Directory pickedDirectory;
+
+    String pickedFile(String name) {
+      final file = File('${pickedDirectory.path}/$name')
+        ..writeAsStringSync('image bytes');
+      return file.path;
+    }
+
+    Matcher isUploadCopy(String name) =>
+        allOf(endsWith('/$name'), isNot(contains(pickedDirectory.path)));
+
+    setUp(() async {
       picker = _MockImagePicker();
+      pickedDirectory = await Directory.systemTemp.createTemp(
+        'sandbox_picked_',
+      );
+      addTearDown(() => pickedDirectory.delete(recursive: true));
     });
 
     Future<File> renameToStripped(File imageFile) async =>
@@ -26,7 +41,7 @@ void main() {
           source: ImageSource.gallery,
           requestFullMetadata: false,
         ),
-      ).thenAnswer((_) async => XFile('/tmp/picked.heic'));
+      ).thenAnswer((_) async => XFile(pickedFile('picked.heic')));
 
       final result = await sandboxAppleFileSelector(
         const SandboxOpenPanelRequest(
@@ -37,12 +52,15 @@ void main() {
         metadataStripper: renameToStripped,
       );
 
-      expect(result, equals(['/tmp/picked.heic.stripped.jpg']));
+      expect(result, [isUploadCopy('picked.heic.stripped.jpg')]);
     });
 
     test('strips every image of a multiple-selection pick', () async {
       when(() => picker.pickMultiImage(requestFullMetadata: false)).thenAnswer(
-        (_) async => [XFile('/tmp/one.jpg'), XFile('/tmp/two.png')],
+        (_) async => [
+          XFile(pickedFile('one.jpg')),
+          XFile(pickedFile('two.png')),
+        ],
       );
 
       final result = await sandboxAppleFileSelector(
@@ -56,7 +74,10 @@ void main() {
 
       expect(
         result,
-        equals(['/tmp/one.jpg.stripped.jpg', '/tmp/two.png.stripped.jpg']),
+        [
+          isUploadCopy('one.jpg.stripped.jpg'),
+          isUploadCopy('two.png.stripped.jpg'),
+        ],
       );
     });
 
@@ -66,7 +87,7 @@ void main() {
           source: ImageSource.gallery,
           requestFullMetadata: false,
         ),
-      ).thenAnswer((_) async => XFile('/tmp/picked.jpg'));
+      ).thenAnswer((_) async => XFile(pickedFile('picked.jpg')));
 
       await sandboxAppleFileSelector(
         const SandboxOpenPanelRequest(
@@ -117,6 +138,38 @@ void main() {
       );
 
       expect(result, isEmpty);
+    });
+
+    test('strips a copy and leaves the picked original untouched', () async {
+      // macOS's picker returns the user's own file, not a temporary copy.
+      final directory = await Directory.systemTemp.createTemp(
+        'sandbox_apple_original_',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final original = File('${directory.path}/holiday.jpg');
+      await original.writeAsString('original bytes with GPS');
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(original.path));
+      Future<File> stripInPlace(File imageFile) async =>
+          imageFile.writeAsString('stripped bytes');
+
+      final result = await sandboxAppleFileSelector(
+        const SandboxOpenPanelRequest(
+          allowsMultipleSelection: false,
+          allowsDirectories: false,
+        ),
+        picker,
+        metadataStripper: stripInPlace,
+      );
+
+      expect(await original.readAsString(), 'original bytes with GPS');
+      expect(result, hasLength(1));
+      expect(result.single, isNot(original.path));
+      expect(await File(result.single).readAsString(), 'stripped bytes');
     });
 
     test('returns no file when native stripping fails', () async {

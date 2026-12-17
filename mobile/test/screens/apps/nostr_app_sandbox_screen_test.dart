@@ -1064,8 +1064,23 @@ void main() {
   group('sandboxAndroidFileSelector', () {
     late _MockImagePicker picker;
 
-    setUp(() {
+    late Directory pickedDirectory;
+
+    String pickedFile(String name) {
+      final file = File('${pickedDirectory.path}/$name')
+        ..writeAsStringSync('image bytes');
+      return file.path;
+    }
+
+    Matcher isUploadCopy(String name) =>
+        allOf(endsWith('/$name'), isNot(contains(pickedDirectory.path)));
+
+    setUp(() async {
       picker = _MockImagePicker();
+      pickedDirectory = await Directory.systemTemp.createTemp(
+        'sandbox_picked_',
+      );
+      addTearDown(() => pickedDirectory.delete(recursive: true));
     });
 
     FileSelectorParams params({
@@ -1131,7 +1146,7 @@ void main() {
           source: ImageSource.gallery,
           requestFullMetadata: false,
         ),
-      ).thenAnswer((_) async => XFile('/tmp/badge.png'));
+      ).thenAnswer((_) async => XFile(pickedFile('badge.png')));
 
       final result = await sandboxAndroidFileSelector(
         params(),
@@ -1139,7 +1154,7 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/badge.png']));
+      expect(result, [isUploadCopy('badge.png')]);
     });
 
     test('strips image metadata before returning the file URI', () async {
@@ -1149,7 +1164,7 @@ void main() {
           source: ImageSource.gallery,
           requestFullMetadata: false,
         ),
-      ).thenAnswer((_) async => XFile('/tmp/badge.png'));
+      ).thenAnswer((_) async => XFile(pickedFile('badge.png')));
 
       final result = await sandboxAndroidFileSelector(
         params(),
@@ -1160,7 +1175,7 @@ void main() {
         },
       );
 
-      expect(strippedPaths, equals(['/tmp/badge.png']));
+      expect(strippedPaths, [isUploadCopy('badge.png')]);
       expect(result, equals(['file:///tmp/badge-stripped.jpg']));
     });
 
@@ -1170,7 +1185,7 @@ void main() {
           source: ImageSource.camera,
           requestFullMetadata: false,
         ),
-      ).thenAnswer((_) async => XFile('/tmp/shot.jpg'));
+      ).thenAnswer((_) async => XFile(pickedFile('shot.jpg')));
 
       final result = await sandboxAndroidFileSelector(
         params(isCaptureEnabled: true),
@@ -1178,7 +1193,7 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/shot.jpg']));
+      expect(result, [isUploadCopy('shot.jpg')]);
       verifyNever(
         () => picker.pickImage(
           source: ImageSource.gallery,
@@ -1205,8 +1220,9 @@ void main() {
     });
 
     test('picks multiple images in openMultiple mode', () async {
-      when(() => picker.pickMultiImage(requestFullMetadata: false))
-          .thenAnswer((_) async => [XFile('/tmp/a.png'), XFile('/tmp/b.png')]);
+      when(() => picker.pickMultiImage(requestFullMetadata: false)).thenAnswer(
+        (_) async => [XFile(pickedFile('a.png')), XFile(pickedFile('b.png'))],
+      );
 
       final result = await sandboxAndroidFileSelector(
         params(mode: FileSelectorMode.openMultiple),
@@ -1214,7 +1230,7 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/a.png', 'file:///tmp/b.png']));
+      expect(result, [isUploadCopy('a.png'), isUploadCopy('b.png')]);
     });
 
     test(
@@ -1225,7 +1241,7 @@ void main() {
             source: ImageSource.camera,
             requestFullMetadata: false,
           ),
-        ).thenAnswer((_) async => XFile('/tmp/capture.jpg'));
+        ).thenAnswer((_) async => XFile(pickedFile('capture.jpg')));
 
         final result = await sandboxAndroidFileSelector(
           params(mode: FileSelectorMode.openMultiple, isCaptureEnabled: true),
@@ -1233,7 +1249,7 @@ void main() {
           metadataStripper: passthroughStripper,
         );
 
-        expect(result, equals(['file:///tmp/capture.jpg']));
+        expect(result, [isUploadCopy('capture.jpg')]);
         verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
         verifyNever(
           () => picker.pickImage(
@@ -1295,7 +1311,7 @@ void main() {
           source: ImageSource.gallery,
           requestFullMetadata: false,
         ),
-      ).thenAnswer((_) async => XFile('/tmp/any.webp'));
+      ).thenAnswer((_) async => XFile(pickedFile('any.webp')));
 
       final result = await sandboxAndroidFileSelector(
         params(acceptTypes: const []),
@@ -1303,7 +1319,7 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, equals(['file:///tmp/any.webp']));
+      expect(result, [isUploadCopy('any.webp')]);
     });
 
     // Android hands a plain `<input type="file">` (no accept attr) to the
@@ -1317,7 +1333,7 @@ void main() {
             source: ImageSource.gallery,
             requestFullMetadata: false,
           ),
-        ).thenAnswer((_) async => XFile('/tmp/any.png'));
+        ).thenAnswer((_) async => XFile(pickedFile('any.png')));
 
         final result = await sandboxAndroidFileSelector(
           params(acceptTypes: [anyToken]),
@@ -1325,7 +1341,7 @@ void main() {
           metadataStripper: passthroughStripper,
         );
 
-        expect(result, equals(['file:///tmp/any.png']));
+        expect(result, [isUploadCopy('any.png')]);
       });
     }
 
@@ -1338,7 +1354,7 @@ void main() {
               source: ImageSource.gallery,
               requestFullMetadata: false,
             ),
-          ).thenAnswer((_) async => XFile('/tmp/extension-image'));
+          ).thenAnswer((_) async => XFile(pickedFile('extension-image')));
 
           final result = await sandboxAndroidFileSelector(
             params(acceptTypes: [extension]),
@@ -1346,7 +1362,7 @@ void main() {
             metadataStripper: passthroughStripper,
           );
 
-          expect(result, equals(['file:///tmp/extension-image']));
+          expect(result, [isUploadCopy('extension-image')]);
         },
       );
     }
