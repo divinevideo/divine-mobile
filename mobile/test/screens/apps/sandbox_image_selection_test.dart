@@ -32,6 +32,18 @@ void main() {
       addTearDown(() => pickedDirectory.delete(recursive: true));
     });
 
+    Future<List<String>> selectFiles(
+      SandboxOpenPanelRequest request, {
+      SandboxImageMetadataStripper? metadataStripper,
+    }) {
+      final selection = SandboxImageSelection(
+        picker,
+        metadataStripper: metadataStripper,
+      );
+      addTearDown(selection.close);
+      return sandboxAppleFileSelector(request, selection);
+    }
+
     Future<File> renameToStripped(File imageFile) async =>
         File('${imageFile.path}.stripped.jpg');
 
@@ -43,12 +55,11 @@ void main() {
         ),
       ).thenAnswer((_) async => XFile(pickedFile('picked.heic')));
 
-      final result = await sandboxAppleFileSelector(
+      final result = await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: false,
           allowsDirectories: false,
         ),
-        picker,
         metadataStripper: renameToStripped,
       );
 
@@ -63,12 +74,11 @@ void main() {
         ],
       );
 
-      final result = await sandboxAppleFileSelector(
+      final result = await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: true,
           allowsDirectories: false,
         ),
-        picker,
         metadataStripper: renameToStripped,
       );
 
@@ -89,12 +99,11 @@ void main() {
         ),
       ).thenAnswer((_) async => XFile(pickedFile('picked.jpg')));
 
-      await sandboxAppleFileSelector(
+      await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: false,
           allowsDirectories: false,
         ),
-        picker,
         metadataStripper: renameToStripped,
       );
 
@@ -107,12 +116,11 @@ void main() {
     });
 
     test('refuses a directory input without opening the picker', () async {
-      final result = await sandboxAppleFileSelector(
+      final result = await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: true,
           allowsDirectories: true,
         ),
-        picker,
         metadataStripper: renameToStripped,
       );
 
@@ -128,12 +136,11 @@ void main() {
         ),
       ).thenAnswer((_) async => null);
 
-      final result = await sandboxAppleFileSelector(
+      final result = await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: false,
           allowsDirectories: false,
         ),
-        picker,
         metadataStripper: renameToStripped,
       );
 
@@ -157,12 +164,11 @@ void main() {
       Future<File> stripInPlace(File imageFile) async =>
           imageFile.writeAsString('stripped bytes');
 
-      final result = await sandboxAppleFileSelector(
+      final result = await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: false,
           allowsDirectories: false,
         ),
-        picker,
         metadataStripper: stripInPlace,
       );
 
@@ -170,6 +176,65 @@ void main() {
       expect(result, hasLength(1));
       expect(result.single, isNot(original.path));
       expect(await File(result.single).readAsString(), 'stripped bytes');
+    });
+
+    test('keeps a ready upload until the sandbox closes', () async {
+      final original = File(pickedFile('original.jpg'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile(original.path));
+      final selection = SandboxImageSelection(
+        picker,
+        metadataStripper: (copy) => copy.writeAsString('stripped image'),
+      );
+      addTearDown(selection.close);
+
+      final paths = await selection.pick(multiple: false, fromCamera: false);
+      final upload = File(paths.single);
+      expect(await upload.readAsString(), 'stripped image');
+
+      await selection.close();
+
+      expect(upload.existsSync(), isFalse);
+      expect(original.existsSync(), isTrue);
+    });
+
+    test('removes all working copies when a batch fails midway', () async {
+      final first = File(pickedFile('first.jpg'));
+      final second = File(pickedFile('second.jpg'));
+      when(() => picker.pickMultiImage(requestFullMetadata: false)).thenAnswer(
+        (_) async => [XFile(first.path), XFile(second.path)],
+      );
+      final copies = <File>[];
+
+      final paths = await selectFiles(
+        const SandboxOpenPanelRequest(
+          allowsMultipleSelection: true,
+          allowsDirectories: false,
+        ),
+        metadataStripper: (copy) async {
+          copies.add(copy);
+          if (copies.length == 2) throw const FormatException('Invalid image');
+          return copy.writeAsString('stripped image');
+        },
+      );
+
+      expect(paths, isEmpty);
+      expect(copies, hasLength(2));
+      addTearDown(() {
+        final uploadDirectory = copies.first.parent.parent;
+        if (uploadDirectory.existsSync()) {
+          uploadDirectory.deleteSync(recursive: true);
+        }
+      });
+      for (final copy in copies) {
+        expect(copy.existsSync(), isFalse);
+      }
+      expect(first.existsSync(), isTrue);
+      expect(second.existsSync(), isTrue);
     });
 
     test('returns no file when native stripping fails', () async {
@@ -198,12 +263,11 @@ void main() {
             throw PlatformException(code: 'STRIP_FAILED');
           });
 
-      final result = await sandboxAppleFileSelector(
+      final result = await selectFiles(
         const SandboxOpenPanelRequest(
           allowsMultipleSelection: false,
           allowsDirectories: false,
         ),
-        picker,
       );
 
       expect(nativeCalls, 1);

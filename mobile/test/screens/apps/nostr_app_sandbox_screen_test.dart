@@ -20,6 +20,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_bridge.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_screen.dart';
 import 'package:openvine/screens/apps/sandbox_file_panel.dart';
+import 'package:openvine/screens/apps/sandbox_image_selection.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -1116,6 +1117,18 @@ void main() {
       return file.path;
     }
 
+    Future<List<String>> selectFiles(
+      FileSelectorParams params, {
+      SandboxImageMetadataStripper? metadataStripper,
+    }) {
+      final selection = SandboxImageSelection(
+        picker,
+        metadataStripper: metadataStripper,
+      );
+      addTearDown(selection.close);
+      return sandboxAndroidFileSelector(params, selection);
+    }
+
     Matcher isUploadCopy(String name) =>
         allOf(endsWith('/$name'), isNot(contains(pickedDirectory.path)));
 
@@ -1172,9 +1185,8 @@ void main() {
                 throw PlatformException(code: 'STRIP_FAILED');
               });
 
-          final result = await sandboxAndroidFileSelector(
+          final result = await selectFiles(
             params(mode: mode),
-            picker,
           );
 
           expect(nativeCalls, 1);
@@ -1192,13 +1204,12 @@ void main() {
         ),
       ).thenAnswer((_) async => XFile(pickedFile('badge.png')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, [isUploadCopy('badge.png')]);
+      expect(result, [allOf(startsWith('file://'), isUploadCopy('badge.png'))]);
     });
 
     test('strips image metadata before returning the file URI', () async {
@@ -1210,9 +1221,8 @@ void main() {
         ),
       ).thenAnswer((_) async => XFile(pickedFile('badge.png')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: (imageFile) async {
           strippedPaths.add(imageFile.path);
           return File('/tmp/badge-stripped.jpg');
@@ -1231,9 +1241,8 @@ void main() {
         ),
       ).thenAnswer((_) async => XFile(pickedFile('shot.jpg')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(isCaptureEnabled: true),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1254,9 +1263,8 @@ void main() {
         ),
       ).thenAnswer((_) async => null);
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1268,9 +1276,8 @@ void main() {
         (_) async => [XFile(pickedFile('a.png')), XFile(pickedFile('b.png'))],
       );
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(mode: FileSelectorMode.openMultiple),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1287,9 +1294,8 @@ void main() {
           ),
         ).thenAnswer((_) async => XFile(pickedFile('capture.jpg')));
 
-        final result = await sandboxAndroidFileSelector(
+        final result = await selectFiles(
           params(mode: FileSelectorMode.openMultiple, isCaptureEnabled: true),
-          picker,
           metadataStripper: passthroughStripper,
         );
 
@@ -1305,9 +1311,8 @@ void main() {
     );
 
     test('does not open the picker for save mode', () async {
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(mode: FileSelectorMode.save),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1328,9 +1333,8 @@ void main() {
     });
 
     test('does not open the picker for a non-image accept type', () async {
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(acceptTypes: const ['application/pdf']),
-        picker,
       );
 
       expect(result, isEmpty);
@@ -1357,9 +1361,8 @@ void main() {
         ),
       ).thenAnswer((_) async => XFile(pickedFile('any.webp')));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(acceptTypes: const []),
-        picker,
         metadataStripper: passthroughStripper,
       );
 
@@ -1379,9 +1382,8 @@ void main() {
           ),
         ).thenAnswer((_) async => XFile(pickedFile('any.png')));
 
-        final result = await sandboxAndroidFileSelector(
+        final result = await selectFiles(
           params(acceptTypes: [anyToken]),
-          picker,
           metadataStripper: passthroughStripper,
         );
 
@@ -1400,9 +1402,8 @@ void main() {
             ),
           ).thenAnswer((_) async => XFile(pickedFile('extension-image')));
 
-          final result = await sandboxAndroidFileSelector(
+          final result = await selectFiles(
             params(acceptTypes: [extension]),
-            picker,
             metadataStripper: passthroughStripper,
           );
 
@@ -1419,9 +1420,8 @@ void main() {
         ),
       ).thenThrow(Exception('picker exploded'));
 
-      final result = await sandboxAndroidFileSelector(
+      final result = await selectFiles(
         params(),
-        picker,
         metadataStripper: passthroughStripper,
       );
 

@@ -11,68 +11,104 @@ import 'package:unified_logger/unified_logger.dart';
 /// Removes metadata from a picked image, returning the cleaned file.
 typedef SandboxImageMetadataStripper = Future<File> Function(File imageFile);
 
-/// Picks images for a sandboxed app and strips their metadata, so the app
-/// never receives GPS or device EXIF (#6260, #9074).
-///
-/// Picks one image from the camera when [fromCamera] is set, several from the
-/// library when [multiple] is set, and one from the library otherwise. Returns
-/// the paths of the stripped copies, or an empty list when the user cancels,
-/// picking fails, or any image cannot be stripped: an image whose metadata
-/// could not be removed never reaches the app.
-Future<List<String>> pickStrippedSandboxImages(
-  ImagePicker picker, {
-  required bool multiple,
-  required bool fromCamera,
-  SandboxImageMetadataStripper? metadataStripper,
-}) async {
-  final stripMetadata =
-      metadataStripper ?? ImageMetadataStripper.stripMetadataInPlaceOrThrow;
+/// Picks and strips images for one sandbox, keeping the resulting files
+/// available until the sandbox closes.
+class SandboxImageSelection {
+  /// Uses [picker] to select photos and optionally overrides the stripper.
+  SandboxImageSelection(
+    this._picker, {
+    SandboxImageMetadataStripper? metadataStripper,
+  }) : _stripMetadata =
+           metadataStripper ??
+           ImageMetadataStripper.stripMetadataInPlaceOrThrow;
 
-  try {
-    final List<XFile> picked;
-    if (multiple && !fromCamera) {
-      picked = await picker.pickMultiImage(requestFullMetadata: false);
-    } else {
-      final file = await picker.pickImage(
-        source: fromCamera ? ImageSource.camera : ImageSource.gallery,
-        requestFullMetadata: false,
+  final ImagePicker _picker;
+  final SandboxImageMetadataStripper _stripMetadata;
+  final _readyUploads = <Directory>[];
+  bool _closed = false;
+
+  /// Picks one image from the camera when [fromCamera] is set, several from
+  /// the library when [multiple] is set, and one from the library otherwise.
+  /// Returns no files if picking or stripping any image fails.
+  Future<List<String>> pick({
+    required bool multiple,
+    required bool fromCamera,
+  }) async {
+    if (_closed) return const <String>[];
+
+    Directory? workingDirectory;
+    try {
+      final List<XFile> picked;
+      if (multiple && !fromCamera) {
+        picked = await _picker.pickMultiImage(requestFullMetadata: false);
+      } else {
+        final file = await _picker.pickImage(
+          source: fromCamera ? ImageSource.camera : ImageSource.gallery,
+          requestFullMetadata: false,
+        );
+        picked = [?file];
+      }
+
+      if (_closed || picked.isEmpty) return const <String>[];
+
+      // On macOS the picker returns the user's own file, so strip a copy.
+      final uploadDirectory = await Directory.systemTemp.createTemp(
+        'sandbox_upload_',
       );
-      picked = [?file];
-    }
+      workingDirectory = uploadDirectory;
+      final strippedPaths = <String>[];
+      for (final (index, file) in picked.indexed) {
+        final copyDirectory = await Directory(
+          '${uploadDirectory.path}/$index',
+        ).create();
+        final copy = await File(
+          file.path,
+        ).copy('${copyDirectory.path}/${file.name}');
+        final stripped = await _stripMetadata(copy);
+        strippedPaths.add(stripped.path);
+      }
+      if (_closed) return const <String>[];
 
-    if (picked.isEmpty) {
+      _readyUploads.add(uploadDirectory);
+      workingDirectory = null;
+      return strippedPaths;
+    } catch (error, stackTrace) {
+      // Denied camera permission is an expected picker failure.
+      Log.warning(
+        'Sandbox WebView file selection failed',
+        name: 'SandboxImageSelection',
+        category: LogCategory.ui,
+        error: error,
+        stackTrace: stackTrace,
+      );
       return const <String>[];
+    } finally {
+      if (workingDirectory != null) await _deleteUpload(workingDirectory);
     }
+  }
 
-    // Strip a copy: on macOS the picker hands back the user's own file, and
-    // stripping it in place would rewrite their photo.
-    final uploadDirectory = await Directory.systemTemp.createTemp(
-      'sandbox_upload_',
-    );
-    final strippedPaths = <String>[];
-    for (final (index, file) in picked.indexed) {
-      final copyDirectory = await Directory(
-        '${uploadDirectory.path}/$index',
-      ).create();
-      final copy = await File(
-        file.path,
-      ).copy('${copyDirectory.path}/${file.name}');
-      final stripped = await stripMetadata(copy);
-      strippedPaths.add(stripped.path);
+  /// Removes completed uploads and cancels delivery of pending selections.
+  Future<void> close() async {
+    _closed = true;
+    final uploads = _readyUploads.toList();
+    _readyUploads.clear();
+    await Future.wait(uploads.map(_deleteUpload));
+  }
+
+  Future<void> _deleteUpload(Directory directory) async {
+    try {
+      await directory.delete(recursive: true);
+    } on PathNotFoundException {
+      // The OS may already have removed the temporary directory.
+    } on FileSystemException catch (error, stackTrace) {
+      Log.warning(
+        'Could not remove sandbox upload copies',
+        name: 'SandboxImageSelection',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
-    return strippedPaths;
-  } catch (error, stackTrace) {
-    // Expected, user-driven paths land here too (e.g. denying the camera
-    // permission throws PlatformException), so log at warning, not error.
-    Log.log(
-      'Sandbox WebView file selection failed: $error',
-      name: 'SandboxImageSelection',
-      category: LogCategory.ui,
-      level: LogLevel.warning,
-      error: error,
-      stackTrace: stackTrace,
-    );
-    return const <String>[];
   }
 }
 
@@ -114,16 +150,13 @@ class SandboxOpenPanelRequest {
 /// Returns file paths for the native side to hand back to WebKit.
 Future<List<String>> sandboxAppleFileSelector(
   SandboxOpenPanelRequest request,
-  ImagePicker picker, {
-  SandboxImageMetadataStripper? metadataStripper,
-}) async {
+  SandboxImageSelection selection,
+) async {
   if (request.allowsDirectories) {
     return const <String>[];
   }
-  return pickStrippedSandboxImages(
-    picker,
+  return selection.pick(
     multiple: request.allowsMultipleSelection,
     fromCamera: false,
-    metadataStripper: metadataStripper,
   );
 }

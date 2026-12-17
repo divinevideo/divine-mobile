@@ -98,6 +98,7 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
   late final String _bridgeNonce;
   bool _isNativeAttestationActive = false;
   SandboxFilePanel? _filePanel;
+  final _imageSelection = SandboxImageSelection(ImagePicker());
   bool _filePanelUnavailable = false;
   StreamSubscription<dynamic>? _attestedMessageSubscription;
 
@@ -155,6 +156,12 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
         category: LogCategory.ui,
       );
     }
+    runDetached(
+      _imageSelection.close(),
+      'remove sandbox upload copies',
+      logName: 'NostrAppSandboxScreen',
+      category: LogCategory.storage,
+    );
     _ownedBootstrapHttpClient?.close();
     super.dispose();
   }
@@ -301,9 +308,8 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
     // Android, so image uploads inside sandboxed apps (e.g. badges) do nothing.
     final platformController = controller.platform;
     if (platformController is AndroidWebViewController) {
-      final imagePicker = ImagePicker();
       await platformController.setOnShowFileSelector(
-        (params) => sandboxAndroidFileSelector(params, imagePicker),
+        (params) => sandboxAndroidFileSelector(params, _imageSelection),
       );
       // The picker hands back a file:// URI; the WebView can only read it with
       // file access enabled, which defaults to false on Android 11+. Without
@@ -345,10 +351,10 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
   }
 
   Future<SandboxFilePanelMode> _attachFilePanel(int webViewId) async {
-    final imagePicker = ImagePicker();
     final filePanel = SandboxFilePanel(
       webViewId: webViewId,
-      selectFiles: (request) => sandboxAppleFileSelector(request, imagePicker),
+      selectFiles: (request) =>
+          sandboxAppleFileSelector(request, _imageSelection),
     );
     _filePanel = filePanel;
     final mode = await filePanel.attach();
@@ -834,16 +840,15 @@ class _BootstrappedSandboxPage {
 ///
 /// This intentionally narrows Android sandbox uploads to images for now:
 /// camera when the input requests capture, gallery otherwise. Picked files are
-/// stripped of metadata by [pickStrippedSandboxImages] before being exposed to
+/// stripped of metadata by [SandboxImageSelection.pick] before being exposed to
 /// the sandbox. Returns an empty list when the input wants a non-image type,
 /// save mode, or the user cancels, which the WebView treats as "no file
 /// selected".
 @visibleForTesting
 Future<List<String>> sandboxAndroidFileSelector(
   FileSelectorParams params,
-  ImagePicker picker, {
-  SandboxImageMetadataStripper? metadataStripper,
-}) async {
+  SandboxImageSelection selection,
+) async {
   if (!_acceptsImages(params.acceptTypes)) {
     return const <String>[];
   }
@@ -852,11 +857,9 @@ Future<List<String>> sandboxAndroidFileSelector(
     return const <String>[];
   }
 
-  final paths = await pickStrippedSandboxImages(
-    picker,
+  final paths = await selection.pick(
     multiple: params.mode == FileSelectorMode.openMultiple,
     fromCamera: params.isCaptureEnabled,
-    metadataStripper: metadataStripper,
   );
   return [for (final path in paths) Uri.file(path).toString()];
 }
