@@ -1714,19 +1714,17 @@ class VideosRepository {
       // cannot resurrect a video that the current API page just hid via
       // updated moderation/content labels or keep rows older than a filtered
       // page head.
-      for (final stats in page.videos) {
-        if (stats.id.isNotEmpty) {
-          seenApiKeys.add(stats.id.toLowerCase());
-        }
-        final video = stats.toVideoEvent();
-        seenApiKeys.add(video.feedDedupKey);
-        if (newestRawApiPublication == null ||
-            video.createdAt > newestRawApiPublication) {
-          newestRawApiPublication = video.createdAt;
-        }
-      }
-
-      final videos = _transformVideoStats(page.videos);
+      final videos = _transformVideoStats(
+        page.videos,
+        onParsed: (video) {
+          if (video.id.isNotEmpty) seenApiKeys.add(video.id.toLowerCase());
+          seenApiKeys.add(video.feedDedupKey);
+          newestRawApiPublication = max(
+            newestRawApiPublication ?? video.createdAt,
+            video.createdAt,
+          );
+        },
+      );
       _appendUniqueVideos(visible, videos, seenVideoKeys: seenVideoKeys);
 
       // Compare the server's row count, not the surviving videos: dropping one
@@ -1812,11 +1810,21 @@ class VideosRepository {
                 .reduce(
                   (oldest, current) => current < oldest ? current : oldest,
                 );
-      final relayRefresh = oldestApiPublication == null
-          ? relayVideos
-          : relayVideos
-                .where((video) => video.createdAt >= oldestApiPublication)
-                .toList();
+      final visibleApiKeys = {
+        for (final video in apiVideos) ...{
+          video.id.toLowerCase(),
+          video.feedDedupKey,
+        },
+      };
+      // Relay copies can lack the metadata that hid an API row.
+      final hiddenApiKeys = excludedVideoKeys.difference(visibleApiKeys);
+      final relayRefresh = relayVideos.where(
+        (video) =>
+            (oldestApiPublication == null ||
+                video.createdAt >= oldestApiPublication) &&
+            !hiddenApiKeys.contains(video.id.toLowerCase()) &&
+            !hiddenApiKeys.contains(video.feedDedupKey),
+      );
 
       final candidates = [...relayRefresh, ...apiVideos]
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -3300,16 +3308,17 @@ class VideosRepository {
     List<VideoStats> videoStatsList, {
     bool sortByCreatedAt = true,
     bool includeFeedShape = true,
+    void Function(VideoEvent video)? onParsed,
     void Function(VideoStats stats, VideoEvent video)? onUnplayable,
     void Function(VideoEvent video)? onContentFiltered,
   }) {
     final videos = <VideoEvent>[];
 
     for (final stats in videoStatsList) {
-      if (_isReplyOnlyVideoStats(stats)) continue;
-
       final video = stats.toVideoEvent();
+      onParsed?.call(video);
 
+      if (_isReplyOnlyVideoStats(stats)) continue;
       if (_isBlockedOrDeleted(video)) continue;
 
       // Skip videos without a playable URL. List reads can still repair

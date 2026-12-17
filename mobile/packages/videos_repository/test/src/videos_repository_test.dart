@@ -1057,7 +1057,7 @@ void main() {
               _,
             ) async {
               relayCall++;
-              if (relayCall == 1 || relayCall == 3) {
+              if (relayCall == 1 || relayCall == 3 || relayCall == 5) {
                 return [
                   _createVideoEvent(
                     id: 'relay-moderated',
@@ -1126,6 +1126,12 @@ void main() {
             // and still keeps `relay-moderated` out.
             final nextRead = await repositoryWithApi.getNewVideos(limit: 5);
             expect(nextRead.videos, isEmpty);
+
+            final liveRefresh = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(liveRefresh.videos, isEmpty);
           },
         );
 
