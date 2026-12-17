@@ -117,9 +117,9 @@ const Duration _latestRevisionFunnelcakeTimeout = Duration(seconds: 3);
 /// Bounds the relay freshness check used by manual New-feed refreshes.
 ///
 /// The REST recent feed can lag briefly behind relays due to ingestion and edge
-/// caching. Pull-to-refresh asks relays for just the first page too, but should
-/// still complete quickly when a relay is slow.
-const Duration _recentRelayRefreshTimeout = Duration(seconds: 3);
+/// caching. Pull-to-refresh asks relays for just the first page too, allowing
+/// enough time for a typical relay pool EOSE without hanging indefinitely.
+const Duration _defaultRecentRelayRefreshTimeout = Duration(seconds: 6);
 
 /// Per-call timeout for relay queries inside the route-lookup orchestrator.
 ///
@@ -328,6 +328,7 @@ class VideosRepository {
     String? Function()? classicViewerPubkey,
     Object? Function()? classicContextKey,
     Random? random,
+    Duration recentRelayRefreshTimeout = _defaultRecentRelayRefreshTimeout,
   }) : _nostrClient = nostrClient,
        _localStorage = localStorage,
        _blockFilter = blockFilter,
@@ -343,7 +344,8 @@ class VideosRepository {
        _classicRecommendationsAllowed = classicRecommendationsAllowed,
        _classicViewerPubkey = classicViewerPubkey,
        _classicContextKey = classicContextKey,
-       _random = random ?? Random();
+       _random = random ?? Random(),
+       _recentRelayRefreshTimeout = recentRelayRefreshTimeout;
 
   final NostrClient _nostrClient;
   final VideoLocalStorage? _localStorage;
@@ -362,6 +364,7 @@ class VideosRepository {
   final VideoWarningLabelsResolver? _warningLabelsResolver;
   final FunnelcakeApiClient? _funnelcakeApiClient;
   final InMemoryFeedCache? _inMemoryFeedCache;
+  final Duration _recentRelayRefreshTimeout;
   // Bound variable hashtag keys to at most 1,000 videos (20 first pages).
   final _cachedHashtagKeys = <String>{};
   final SeenVideoLookup? _seenVideoLookup;
@@ -1465,6 +1468,13 @@ class VideosRepository {
     bool skipCache = false,
     bool revalidate = false,
   }) async {
+    // Capture the previously cached first page before refreshing so a transient
+    // relay refresh timeout/empty response on pull-to-refresh does not drop
+    // newly uploaded videos that are newer than the API snapshot page.
+    final previouslyCachedVideos = until == null && cursor == null
+        ? _inMemoryFeedCache?.get('latest')?.videos ?? const <VideoEvent>[]
+        : const <VideoEvent>[];
+
     // Replay the cached first page even if all of it was watched; an empty
     // one is fetched again rather than replayed.
     if (!skipCache && !revalidate && until == null && cursor == null) {
@@ -1495,6 +1505,7 @@ class VideosRepository {
                 limit: limit,
                 trimToLimit:
                     page.serverHasMore == null && page.nextCursor == null,
+                previouslyCachedVideos: previouslyCachedVideos,
               )
             : page.videos;
         // Hydrate views/loops — list endpoint omits them for some rows.
@@ -1680,13 +1691,21 @@ class VideosRepository {
     List<VideoEvent> apiVideos, {
     required int limit,
     bool trimToLimit = true,
+    List<VideoEvent> previouslyCachedVideos = const <VideoEvent>[],
   }) async {
     try {
       final relayPage = await _fetchVisibleRecentVideosFromRelays(
         limit: limit,
       ).timeout(_recentRelayRefreshTimeout);
       final relayVideos = relayPage.videos;
-      if (relayVideos.isEmpty) return apiVideos;
+      if (relayVideos.isEmpty) {
+        return _retainNewerCachedHeadVideos(
+          apiVideos,
+          previouslyCachedVideos,
+          limit: limit,
+          trimToLimit: trimToLimit,
+        );
+      }
 
       final oldestApiPublication = apiVideos.isEmpty
           ? null
@@ -1715,8 +1734,61 @@ class VideosRepository {
         name: 'VideosRepository',
         category: LogCategory.video,
       );
-      return apiVideos;
+      return _retainNewerCachedHeadVideos(
+        apiVideos,
+        previouslyCachedVideos,
+        limit: limit,
+        trimToLimit: trimToLimit,
+      );
     }
+  }
+
+  /// Preserves previously cached Latest-feed head videos that are strictly
+  /// newer than [apiVideos] when a pull-to-refresh relay query times out,
+  /// fails, or returns empty.
+  ///
+  /// Re-applies current block, deletion, expiry, transport, and content
+  /// preference filters so newly blocked, deleted, or expired items still
+  /// disappear immediately. When the relay refresh succeeds with non-empty
+  /// results, this fallback is not used and the live relay window stays
+  /// authoritative.
+  List<VideoEvent> _retainNewerCachedHeadVideos(
+    List<VideoEvent> apiVideos,
+    List<VideoEvent> previouslyCachedVideos, {
+    required int limit,
+    required bool trimToLimit,
+  }) {
+    if (previouslyCachedVideos.isEmpty) return apiVideos;
+
+    final newestApiPublication = apiVideos.isEmpty
+        ? null
+        : apiVideos
+              .map((video) => video.createdAt)
+              .reduce(
+                (newest, current) => current > newest ? current : newest,
+              );
+
+    final retained = <VideoEvent>[];
+    for (final video in previouslyCachedVideos) {
+      if (newestApiPublication != null &&
+          video.createdAt <= newestApiPublication) {
+        continue;
+      }
+      if (_isBlockedOrDeleted(video)) continue;
+      if (!video.hasVideo || !_hasAllowedTransportScheme(video)) continue;
+      if (video.isExpired) continue;
+      final permitted = _applyContentPreferences(video);
+      if (permitted == null) continue;
+      retained.add(permitted);
+    }
+
+    if (retained.isEmpty) return apiVideos;
+
+    final candidates = [...retained, ...apiVideos]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final merged = <VideoEvent>[];
+    _appendUniqueVideos(merged, candidates, seenVideoKeys: <String>{});
+    return trimToLimit ? merged.take(limit).toList() : merged;
   }
 
   Future<({List<VideoEvent> videos, int? nextBefore})>

@@ -777,6 +777,219 @@ void main() {
           },
         );
 
+        test(
+          'refresh retains newer cached videos when a subsequent relay '
+          'refresh times out',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage(
+                [
+                  _createVideoStats(
+                    id: 'api-video',
+                    pubkey: 'api-pubkey',
+                    dTag: 'api-dtag',
+                    videoUrl: 'https://example.com/api.mp4',
+                    createdAt: 2000,
+                    publishedAt: 2000,
+                  ),
+                ],
+                hasMore: true,
+                nextCursor: 'p:page-two',
+              ),
+            );
+
+            var relayCall = 0;
+            final slowRelay = Completer<List<Event>>();
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer((_) {
+              relayCall++;
+              if (relayCall == 1) {
+                return Future.value([
+                  _createVideoEvent(
+                    id: 'relay-new',
+                    pubkey: 'relay-pubkey',
+                    videoUrl: 'https://example.com/relay-new.mp4',
+                    createdAt: 2500,
+                  ),
+                ]);
+              }
+              return slowRelay.future;
+            });
+
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              recentRelayRefreshTimeout: const Duration(milliseconds: 20),
+            );
+
+            final firstRefresh = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 1,
+            );
+            expect(
+              firstRefresh.videos.map((video) => video.id),
+              equals(['relay-new', 'api-video']),
+            );
+
+            // Second pull-to-refresh times out talking to relays while the API
+            // still serves the older snapshot page: `relay-new` must stay.
+            final secondRefresh = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 1,
+            );
+            expect(
+              secondRefresh.videos.map((video) => video.id),
+              equals(['relay-new', 'api-video']),
+            );
+            expect(secondRefresh.paginationCursor, equals('p:page-two'));
+          },
+        );
+
+        test(
+          'refresh retains newer cached videos when relay returns empty, '
+          'but drops them if newly blocked or superseded by relay/API',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiReturnsCaughtUp = false;
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer(
+              (_) async => _recentPage(
+                apiReturnsCaughtUp
+                    ? [
+                        _createVideoStats(
+                          id: 'relay-new-a',
+                          pubkey: 'relay-pubkey-a',
+                          dTag: 'relay-new-a',
+                          videoUrl: 'https://example.com/relay-new-a.mp4',
+                          createdAt: 2500,
+                          publishedAt: 2500,
+                          reactions: 7,
+                        ),
+                        _createVideoStats(
+                          id: 'api-video',
+                          pubkey: 'api-pubkey',
+                          dTag: 'api-dtag',
+                          videoUrl: 'https://example.com/api.mp4',
+                          createdAt: 2000,
+                          publishedAt: 2000,
+                        ),
+                      ]
+                    : [
+                        _createVideoStats(
+                          id: 'api-video',
+                          pubkey: 'api-pubkey',
+                          dTag: 'api-dtag',
+                          videoUrl: 'https://example.com/api.mp4',
+                          createdAt: 2000,
+                          publishedAt: 2000,
+                        ),
+                      ],
+              ),
+            );
+
+            final blockedPubkeys = <String>{};
+            var relayCall = 0;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer((
+              _,
+            ) async {
+              relayCall++;
+              if (relayCall == 1) {
+                return [
+                  _createVideoEvent(
+                    id: 'relay-new-a',
+                    pubkey: 'relay-pubkey-a',
+                    videoUrl: 'https://example.com/relay-new-a.mp4',
+                    createdAt: 2500,
+                  ),
+                  _createVideoEvent(
+                    id: 'relay-new-b',
+                    pubkey: 'relay-pubkey-b',
+                    videoUrl: 'https://example.com/relay-new-b.mp4',
+                    createdAt: 2400,
+                  ),
+                ];
+              }
+              if (relayCall == 2 || relayCall == 3) {
+                // Transient empty relay response (e.g. reconnecting socket).
+                return [];
+              }
+              // Successful live relay response without `relay-new-a`
+              // (e.g. author deleted it).
+              return [
+                _createVideoEvent(
+                  id: 'relay-live-c',
+                  pubkey: 'relay-pubkey-c',
+                  videoUrl: 'https://example.com/relay-live-c.mp4',
+                  createdAt: 2600,
+                ),
+              ];
+            });
+
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              blockFilter: blockedPubkeys.contains,
+            );
+
+            final first = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              first.videos.map((v) => v.id),
+              equals(['relay-new-a', 'relay-new-b', 'api-video']),
+            );
+
+            // Block relay-pubkey-b, then refresh while relay returns empty:
+            // relay-new-a is retained, relay-new-b is filtered out.
+            blockedPubkeys.add('relay-pubkey-b');
+            final second = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              second.videos.map((v) => v.id),
+              equals(['relay-new-a', 'api-video']),
+            );
+
+            // Once API catches up to t=2500, even on an empty relay response
+            // the API row supersedes the cached copy with fresh stats.
+            apiReturnsCaughtUp = true;
+            final third = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              third.videos.map((v) => v.id),
+              equals(['relay-new-a', 'api-video']),
+            );
+            expect(third.videos.first.nostrLikeCount, equals(7));
+
+            // When API is older again and relay succeeds with a fresh live
+            // window omitting `relay-new-a`, the live relay wins.
+            apiReturnsCaughtUp = false;
+            final fourth = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+              limit: 5,
+            );
+            expect(
+              fourth.videos.map((v) => v.id),
+              equals(['relay-live-c', 'api-video']),
+            );
+          },
+        );
+
         test('passes limit and before to Funnelcake API', () async {
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
           when(
