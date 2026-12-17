@@ -17,12 +17,15 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart'
     show isAnimatedStickerMeta;
 import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/disk_full_error.dart';
 import 'package:openvine/utils/rec_timer_paint.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show RenderCanceledException;
 import 'package:unified_logger/unified_logger.dart';
 
 /// How often an exported moving sticker changes, per second: every frame of
@@ -152,6 +155,25 @@ Future<List<ExportedLayer>> withStickerFrames(
       else
         item,
   ];
+}
+
+/// Gets the sticker files needed for the render, honoring [token] while
+/// leaving downloads available to the editor canvas.
+Future<void> prepareAnimatedStickersForRender(
+  CompleteParameters? parameters,
+  RenderCancellationToken token,
+) async {
+  final layers = parameters?.capturedLayers;
+  if (layers == null || layers.isEmpty) return;
+
+  try {
+    await token.waitFor(keepAnimatedStickersOf(layers));
+  } on RenderCanceledException catch (error) {
+    throw VideoRenderFailedException(
+      VideoRenderFailureReason.canceled,
+      cause: error,
+    );
+  }
 }
 
 /// Keeps the file of every animated sticker among [layers], so the render

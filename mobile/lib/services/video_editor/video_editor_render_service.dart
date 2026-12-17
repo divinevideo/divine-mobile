@@ -280,10 +280,7 @@ class VideoEditorRenderService {
     final intermediateStopMotionPaths = <String>[];
 
     try {
-      if (parameters?.capturedLayers case final layers?
-          when layers.isNotEmpty) {
-        await renderToken.waitFor(keepAnimatedStickersOf(layers));
-      }
+      await prepareAnimatedStickersForRender(parameters, renderToken);
       final renderClips = await StopMotionRenderService.materializeForRender(
         clips,
         taskId: effectiveTaskId,
@@ -404,11 +401,6 @@ class VideoEditorRenderService {
       );
 
       return (clip, proofManifestJson);
-    } on RenderCanceledException catch (error) {
-      throw VideoRenderFailedException(
-        VideoRenderFailureReason.canceled,
-        cause: error,
-      );
     } finally {
       RenderCancellationRegistry.finish(effectiveTaskId, renderToken);
       await progressTracker.dispose();
