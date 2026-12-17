@@ -108,6 +108,7 @@ extension _CuratedListSeriesArrange on CuratedListService {
           if (await _commitListMutation(
             current.copyWith(videoEventIds: items, updatedAt: clock.now()),
             confirmed: true,
+            rollbackOnStorageError: true,
           )) {
             return true;
           }
@@ -119,10 +120,10 @@ extension _CuratedListSeriesArrange on CuratedListService {
             error: error,
             stackTrace: stackTrace,
           );
-          return false;
+          // The initial save may already have succeeded before a later
+          // publish or pending-republish write threw.
         }
-        // No relay took it.
-        return savedLocally = isStored();
+        return savedLocally = _isCurrent(owner) && isStored();
       },
       allowOfflineDraft: true,
       cancelled: false,

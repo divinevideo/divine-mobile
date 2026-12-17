@@ -923,6 +923,28 @@ void main() {
         expect(forgotten, equals(['30005:$_owner:${series.id}']));
       });
 
+      test(
+        'keeps a durable draft when sending it throws',
+        () async {
+          final (service, series) = await seriesOf([_episode1, _episode2]);
+          answerPublishes((_) => throw StateError('publish failed'));
+
+          final saved = await service.arrangeSeries(
+            series.authorScopedId,
+            before: [_episode1, _episode2],
+            after: [_episode2, _episode1],
+          );
+
+          expect(saved, isTrue);
+          expect(sent, hasLength(1));
+          final stored = (await savedLists()).singleWhere(
+            (row) => row.id == series.id,
+          );
+          expect(stored.seriesEpisodes, [_episode2, _episode1]);
+          expect(stored.localEditDraft, isNotNull);
+        },
+      );
+
       test('reports a save that throws as not saved', () async {
         final (service, series) = await seriesOf([_episode1, _episode2]);
         storage.throwOnWriteHolding = '"$_episode2","$_episode1"';
@@ -934,6 +956,15 @@ void main() {
         );
 
         expect(saved, isFalse);
+        final restored = service.getListById(series.authorScopedId)!;
+        expect(restored.seriesEpisodes, [_episode1, _episode2]);
+        expect(restored.localEditDraft, isNull);
+        await service.fetchUserListsFromRelays(force: true);
+        expect(service.getListById(series.authorScopedId)!.seriesEpisodes, [
+          _episode1,
+          _episode2,
+        ]);
+        expect(sent, isEmpty);
       });
 
       test('stores the order on an offline retry after a save that '
