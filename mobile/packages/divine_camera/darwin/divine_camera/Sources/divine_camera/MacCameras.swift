@@ -14,8 +14,7 @@ import IOKit.audio
 /// built-in camera cannot, and iOS sends an iPhone's picture straight from
 /// its lens, so a Mac records with these two and no other.
 enum MacCameras {
-    /// Bundle identifier prefix of Apple's camera providers. macOS runs no
-    /// third-party camera extension under it: the signature has to match.
+    /// Bundle identifier prefix used by Apple's camera providers.
     private static let systemProviderPrefix = "com.apple."
 
     /// The cameras to record with, the built-in one first. Empty on a Mac
@@ -48,7 +47,8 @@ enum MacCameras {
     ///
     /// A camera extension declares its own transport type and identifier, so
     /// a virtual camera can call itself built-in, or copy the identifier of
-    /// one that is. Who provides a camera comes from macOS, and settles it.
+    /// one that is. Core Media I/O reports the provider's bundle identifier
+    /// separately from the camera's own properties.
     private static func isProvidedBySystem(uniqueID: String) -> Bool {
         let providers = deviceIDs()
             .filter { string(kCMIODevicePropertyDeviceUID, of: $0) == uniqueID }
