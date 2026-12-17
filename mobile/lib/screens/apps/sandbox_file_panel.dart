@@ -11,8 +11,9 @@ enum SandboxFilePanelMode {
   /// (iOS 18.4+ and macOS).
   picker,
 
-  /// The document-start fallback was installed on iOS before 18.4.
-  refused,
+  /// iOS before 18.4 has no open-panel hook, so WebKit's own panel would
+  /// run. The sandbox must not load its page.
+  unsupported,
 
   /// Nothing was installed. The sandbox must not load its page.
   unavailable,
@@ -60,7 +61,7 @@ class SandboxFilePanel {
       });
       return switch (mode) {
         'picker' => SandboxFilePanelMode.picker,
-        'refused' => SandboxFilePanelMode.refused,
+        'unsupported' => SandboxFilePanelMode.unsupported,
         _ => SandboxFilePanelMode.unavailable,
       };
     } on PlatformException catch (error, stackTrace) {

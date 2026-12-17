@@ -113,6 +113,50 @@ void main() {
       variant: const TargetPlatformVariant({TargetPlatform.macOS}),
     );
 
+    testWidgets(
+      'does not load the page on iOS without the open-panel hook',
+      (tester) async {
+        final platform = _FilePanelWebViewPlatform(
+          acceptsBackgroundColor: true,
+        );
+        WebViewPlatform.instance = platform;
+        const channel = MethodChannel(SandboxFilePanel.channelName);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async => call.method == 'attach' ? 'unsupported' : null,
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NostrAppSandboxScreen(
+              app: _fixtureApp(),
+              currentUserPubkeyOverride: 'f' * 64,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(platform.controller.loadRequestCallCount, 0);
+        expect(
+          find.text(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).appsSandboxUnavailableTitle,
+          ),
+          findsOneWidget,
+        );
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
+
     testWidgets('back button uses browser history before leaving the app', (
       tester,
     ) async {
@@ -1502,20 +1546,37 @@ class _ThrowOnBackgroundColorWebViewPlatform extends WebViewPlatform {
 }
 
 class _FilePanelWebViewPlatform extends _ThrowOnBackgroundColorWebViewPlatform {
+  /// iOS sets the sandbox background; macOS never does, so only an iOS test
+  /// opts in.
+  _FilePanelWebViewPlatform({this.acceptsBackgroundColor = false});
+
+  final bool acceptsBackgroundColor;
   late final _FilePanelWebViewController controller;
 
   @override
   PlatformWebViewController createPlatformWebViewController(
     PlatformWebViewControllerCreationParams params,
-  ) => controller = _FilePanelWebViewController(params);
+  ) => controller = _FilePanelWebViewController(
+    params,
+    acceptsBackgroundColor: acceptsBackgroundColor,
+  );
 }
 
 class _FilePanelWebViewController
     extends _ThrowOnBackgroundColorWebViewController
     implements WebKitWebViewController {
-  _FilePanelWebViewController(super.params);
+  _FilePanelWebViewController(
+    super.params, {
+    required this.acceptsBackgroundColor,
+  });
 
+  final bool acceptsBackgroundColor;
   int loadRequestCallCount = 0;
+
+  @override
+  Future<void> setBackgroundColor(Color color) async {
+    if (!acceptsBackgroundColor) await super.setBackgroundColor(color);
+  }
 
   @override
   int get webViewIdentifier => 7;

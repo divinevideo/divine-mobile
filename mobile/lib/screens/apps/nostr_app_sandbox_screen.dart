@@ -324,12 +324,13 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
 
     // WebKit's own file panel hands the page the original photo, GPS and
     // device EXIF included (#9074). Route it through the same stripping
-    // picker as Android, or install the document-start fallback on older iOS.
+    // picker as Android. Where that hook is missing (iOS before 18.4, or a
+    // failed setup) the page does not load at all.
     if (!mounted) return;
     if (platformController is WebKitWebViewController) {
       final mode = await _attachFilePanel(platformController.webViewIdentifier);
       if (!mounted) return;
-      if (mode == SandboxFilePanelMode.unavailable) {
+      if (mode != SandboxFilePanelMode.picker) {
         setState(() {
           _filePanelUnavailable = true;
           _webViewController = null;
@@ -358,9 +359,9 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
     );
     _filePanel = filePanel;
     final mode = await filePanel.attach();
-    if (mode == SandboxFilePanelMode.refused) {
+    if (mode == SandboxFilePanelMode.unsupported) {
       Log.info(
-        'Sandbox file input fallback active: iOS has no open-panel hook',
+        'Sandbox unavailable: this iOS version has no open-panel hook',
         name: 'NostrAppSandboxScreen',
         category: LogCategory.ui,
       );

@@ -62,10 +62,10 @@ void main() {
         expect(nativeCalls.single.arguments, {'webViewId': webViewId});
       });
 
-      test('reports refused when native can only block file inputs', () async {
-        nativeReply = (_) => 'refused';
+      test('reports unsupported when iOS has no open-panel hook', () async {
+        nativeReply = (_) => 'unsupported';
 
-        expect(await panel().attach(), SandboxFilePanelMode.refused);
+        expect(await panel().attach(), SandboxFilePanelMode.unsupported);
       });
 
       test('reports unavailable when native finds no web view', () async {

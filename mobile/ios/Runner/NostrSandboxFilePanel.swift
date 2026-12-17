@@ -14,8 +14,9 @@ import webview_flutter_wkwebview
 /// every file input as cancelled. `webview_flutter_wkwebview` exposes no hook,
 /// so `attach` wraps the plugin's own `WKUIDelegate` in a
 /// `NostrSandboxFilePanelDelegate`. iOS before 18.4 has no open-panel
-/// callback in the public API, so the sandbox suppresses ordinary file-input
-/// activation with a document-start script on those versions.
+/// callback in the public API and no other way to keep WebKit's own panel
+/// from handing over the original file, so there `attach` installs nothing
+/// and the sandbox does not load.
 ///
 /// Shared with the macOS Runner, which compiles this file from here.
 final class NostrSandboxFilePanelPlugin: NSObject {
@@ -29,47 +30,6 @@ final class NostrSandboxFilePanelPlugin: NSObject {
     _ allowsDirectories: Bool,
     _ completion: @escaping ([URL]?) -> Void
   ) -> Void
-
-  /// Suppresses clicks and picker calls for ordinary file inputs on systems
-  /// without the open-panel callback. WebKit still owns the picker on those
-  /// systems.
-  static let refuseFileInputsScript = """
-    (function () {
-      if (window.__divineFileInputsRefused) { return; }
-      Object.defineProperty(window, '__divineFileInputsRefused', { value: true });
-      var proto = HTMLInputElement.prototype;
-      function isFileInput(element) {
-        return element instanceof HTMLInputElement &&
-          String(element.type).toLowerCase() === 'file';
-      }
-      function fileInputFor(target) {
-        if (isFileInput(target)) { return target; }
-        var label = target && target.closest ? target.closest('label') : null;
-        return label && isFileInput(label.control) ? label.control : null;
-      }
-      window.addEventListener('click', function (event) {
-        if (fileInputFor(event.target)) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        }
-      }, true);
-      var click = proto.click;
-      proto.click = function () {
-        if (isFileInput(this)) { return; }
-        return click.apply(this, arguments);
-      };
-      var showPicker = proto.showPicker;
-      if (showPicker) {
-        proto.showPicker = function () {
-          if (isFileInput(this)) {
-            throw new DOMException(
-              'File inputs are unavailable in this app', 'NotAllowedError');
-          }
-          return showPicker.apply(this, arguments);
-        };
-      }
-    })();
-    """
 
   /// Whether this OS calls `webView(_:runOpenPanelWith:...)`: iOS 18.4 and
   /// later, and every supported macOS.
@@ -169,21 +129,13 @@ final class NostrSandboxFilePanelPlugin: NSObject {
   }
 
   /// Takes over the web view's file inputs. Returns `"picker"` when its open
-  /// panel now asks Dart for files, `"refused"` when the document-start
-  /// fallback was installed, and `nil` when there is no such web view.
+  /// panel now asks Dart for files, `"unsupported"` when the OS has no
+  /// open-panel callback (nothing is installed, and the sandbox must not
+  /// load), and `nil` when there is no such web view.
   func attach(webViewId: Int64) -> String? {
     guard let webView = resolveWebView(webViewId) else { return nil }
 
-    guard openPanelHookAvailable else {
-      webView.configuration.userContentController.addUserScript(
-        WKUserScript(
-          source: Self.refuseFileInputsScript,
-          injectionTime: .atDocumentStart,
-          forMainFrameOnly: false
-        )
-      )
-      return "refused"
-    }
+    guard openPanelHookAvailable else { return "unsupported" }
 
     if delegates[webViewId] == nil {
       let requestFiles = self.requestFiles
@@ -197,8 +149,7 @@ final class NostrSandboxFilePanelPlugin: NSObject {
     return "picker"
   }
 
-  /// Gives the web view its own delegate back. The refusal script, where one
-  /// was installed, stays until the web view is torn down.
+  /// Gives the web view its own delegate back.
   func detach(webViewId: Int64) {
     guard let delegate = delegates.removeValue(forKey: webViewId) else { return }
     // The web view may already be gone by the time Dart tears down.
