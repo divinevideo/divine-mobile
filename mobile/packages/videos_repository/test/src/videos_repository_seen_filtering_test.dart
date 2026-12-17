@@ -1138,7 +1138,13 @@ void main() {
           when(
             () => mockFunnelcake.getBulkVideoStats(any()),
           ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
-          when(() => mockNostr.readEvents(any(), useCache: false)).thenAnswer(
+          when(
+            () => mockNostr.readEvents(
+              any(),
+              useCache: false,
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer(
             (_) async => QueryResult(
               events: [_event(relayId, pubkey: author, createdAt: 1100)],
               endedBy: QueryEnd.complete,
