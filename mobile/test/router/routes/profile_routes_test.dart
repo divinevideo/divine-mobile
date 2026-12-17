@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -21,16 +22,21 @@ import 'package:openvine/screens/verify/verify_confirmation_screen.dart';
 import 'package:openvine/screens/verify/verify_connect_screen.dart';
 import 'package:openvine/screens/verify/verify_screen.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 
 class _FakeGoRouterState extends Fake implements GoRouterState {
   _FakeGoRouterState({
     required String location,
     this.pathParameters = const {},
     this.extra,
+    this.name,
   }) : uri = Uri.parse(location),
        matchedLocation = Uri.parse(location).path,
        fullPath = Uri.parse(location).path,
        pageKey = ValueKey<String>(location);
+
+  @override
+  final String? name;
 
   @override
   final Uri uri;
@@ -382,6 +388,59 @@ void main() {
                 'avatarUrlHint',
                 'https://example.com/a.png',
               ),
+        );
+      });
+
+      testWidgets('an other profile opened from its card grows out of it', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        final expansion = ProfileCardExpansion(
+          displayNameHint: 'Alice',
+          avatarUrlHint: 'https://example.com/a.png',
+        );
+        final route = routeNamed(OtherProfileScreen.routeName);
+        final state = _FakeGoRouterState(
+          location: OtherProfileScreen.pathForNpub(npub),
+          pathParameters: {'npub': npub},
+          extra: expansion,
+          name: OtherProfileScreen.routeName,
+        );
+
+        expect(
+          route.pageBuilder!(context, state),
+          isA<ProfileCardExpansionPage>()
+              .having((p) => p.key, 'key', state.pageKey)
+              .having((p) => p.name, 'name', OtherProfileScreen.routeName)
+              .having((p) => p.expansion, 'expansion', same(expansion)),
+        );
+        expect(
+          route.builder!(context, state),
+          isA<OtherProfileScreenRouter>()
+              .having((s) => s.displayNameHint, 'displayNameHint', 'Alice')
+              .having(
+                (s) => s.avatarUrlHint,
+                'avatarUrlHint',
+                'https://example.com/a.png',
+              ),
+        );
+      });
+
+      testWidgets('an other profile opened any other way is a usual page', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        expect(
+          routeNamed(OtherProfileScreen.routeName).pageBuilder!(
+            context,
+            _FakeGoRouterState(
+              location: OtherProfileScreen.pathForNpub(npub),
+              pathParameters: {'npub': npub},
+              extra: const <String, dynamic>{'displayName': 'Alice'},
+            ),
+          ),
+          isNot(isA<ProfileCardExpansionPage>()),
         );
       });
 

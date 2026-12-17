@@ -4,6 +4,7 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:feed_repository/feed_repository.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/profile_visits_repository_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
+import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
@@ -28,6 +30,7 @@ import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
 import 'package:openvine/widgets/profile/profile_badge_chip.dart';
 import 'package:openvine/widgets/profile/profile_card.dart';
+import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -169,6 +172,7 @@ void main() {
       WidgetTester tester, {
       bool isVanished = false,
       bool isConnecting = false,
+      bool reducesMotion = false,
     }) async {
       router = GoRouter(
         routes: [
@@ -191,7 +195,16 @@ void main() {
           ),
           GoRoute(
             path: '/profile-view/:npub',
-            builder: (_, _) => const Scaffold(body: Text('full profile')),
+            pageBuilder: (_, state) => ProfileCardExpansionPage(
+              key: state.pageKey,
+              expansion: state.extra! as ProfileCardExpansion,
+              child: const Scaffold(
+                body: Align(
+                  alignment: Alignment.topCenter,
+                  child: Text('full profile'),
+                ),
+              ),
+            ),
           ),
           GoRoute(
             path: RoutePaths.pooledFullscreenVideoFeed,
@@ -249,6 +262,12 @@ void main() {
             routerConfig: router,
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reducesMotion),
+              child: child!,
+            ),
           ),
         ),
       );
@@ -494,6 +513,165 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('full profile'), findsOneWidget);
+      });
+
+      testWidgets('the card follows the finger up', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        final name = find.text('Valentina');
+        final restingTop = tester.getTopLeft(name).dy;
+
+        final finger = await tester.startGesture(tester.getCenter(name));
+        await finger.moveBy(const Offset(0, -kTouchSlop - 1));
+        await finger.moveBy(const Offset(0, -50));
+        await tester.pump();
+
+        expect(tester.getTopLeft(name).dy, closeTo(restingTop - 50, 1));
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('letting go early puts the card back', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        final name = find.text('Valentina');
+        final restingTop = tester.getTopLeft(name).dy;
+
+        await tester.timedDrag(
+          name,
+          const Offset(0, -60),
+          const Duration(seconds: 1),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsNothing);
+        expect(tester.getTopLeft(name).dy, restingTop);
+      });
+
+      testWidgets('a slow drag far enough opens the full profile', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+
+        await tester.timedDrag(
+          find.text('Valentina'),
+          const Offset(0, -140),
+          const Duration(seconds: 1),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsOneWidget);
+        expect(find.byType(ProfileCard), findsNothing);
+      });
+
+      testWidgets('the profile fades in without moving', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        final profile = find.text('full profile');
+        double opacity() => tester
+            .widget<Opacity>(
+              find.ancestor(of: profile, matching: find.byType(Opacity)).first,
+            )
+            .opacity;
+
+        await tester.tap(find.text(_l10n.inboxConversationViewProfileButton));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(opacity(), lessThan(0.1));
+        final early = tester.getTopLeft(profile);
+
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(opacity(), inExclusiveRange(0.1, 1));
+        final halfway = tester.getTopLeft(profile);
+
+        await tester.pumpAndSettle();
+        final landed = tester.getTopLeft(profile);
+        expect(early.dy, moreOrLessEquals(landed.dy, epsilon: 0.01));
+        expect(halfway.dy, moreOrLessEquals(landed.dy, epsilon: 0.01));
+      });
+
+      testWidgets('following the finger does not lay the card out again', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        final name = find.text('Valentina');
+        final card = tester.renderObject<RenderBox>(find.byType(ProfileCard));
+        final restingConstraints = card.constraints;
+        final restingTop = tester.getTopLeft(name).dy;
+
+        final finger = await tester.startGesture(tester.getCenter(name));
+        await finger.moveBy(const Offset(0, -kTouchSlop - 1));
+        await finger.moveBy(const Offset(0, -50));
+        await tester.pump();
+
+        expect(tester.getTopLeft(name).dy, lessThan(restingTop));
+        expect(card.constraints, restingConstraints);
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('going back before it has grown gives the card back', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+        final restingTop = tester.getTopLeft(find.text('Valentina')).dy;
+
+        await tester.timedDrag(
+          find.text('Valentina'),
+          const Offset(0, -140),
+          const Duration(seconds: 1),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('full profile'), findsOneWidget);
+        router.pop();
+        await tester.pumpAndSettle();
+
+        expect(find.text('full profile'), findsNothing);
+        expect(find.byType(ProfileCard), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Valentina')).dy, restingTop);
+
+        await tester.tap(find.text(_l10n.inboxConversationViewProfileButton));
+        await tester.pumpAndSettle();
+        expect(find.text('full profile'), findsOneWidget);
+      });
+
+      testWidgets('with reduced motion nothing grows', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester, reducesMotion: true);
+
+        await tester.tap(find.text(_l10n.inboxConversationViewProfileButton));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getTopLeft(find.text('full profile')).dy, lessThan(100));
+        expect(tester.getTopLeft(find.byType(Scaffold).last), Offset.zero);
+
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileCard), findsNothing);
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('player'), findsOneWidget);
+        expect(find.text('full profile'), findsNothing);
       });
 
       testWidgets('swiping down only closes the card', (tester) async {

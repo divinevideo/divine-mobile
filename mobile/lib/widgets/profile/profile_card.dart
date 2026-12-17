@@ -1,6 +1,8 @@
 // ABOUTME: Short profile card over the player: who made this video, with
 // ABOUTME: follow, badges and the way into the full profile.
 
+import 'dart:math' as math;
+
 import 'package:badge_repository/badge_repository.dart';
 import 'package:clock/clock.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -37,6 +39,7 @@ import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
 import 'package:openvine/widgets/profile/other_profile_actions.dart';
 import 'package:openvine/widgets/profile/profile_about_text.dart';
 import 'package:openvine/widgets/profile/profile_badge_chip.dart';
+import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_link_scope.dart';
 import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
@@ -56,7 +59,7 @@ sealed class ProfileCardResult {
   const ProfileCardResult();
 }
 
-/// The full profile, by its button or by swiping the card up.
+/// The full profile, with no card to grow from: reduced motion is on.
 final class ProfileCardViewProfile extends ProfileCardResult {
   /// Creates the result.
   const ProfileCardViewProfile();
@@ -94,26 +97,69 @@ Future<void> showProfileCard(
   String? playingVideoId,
 }) async {
   final hostMessenger = ScaffoldMessenger.of(context);
+  final npub = NostrKeyUtils.encodePubKey(pubkey);
+  final expansion = ProfileCardExpansion(
+    displayNameHint: displayNameHint,
+    avatarUrlHint: avatarUrlHint,
+  );
+  Future<void>? profile;
+
+  void viewProfile(BuildContext sheetContext) {
+    if (MediaQuery.disableAnimationsOf(sheetContext)) {
+      Navigator.of(sheetContext).pop(const ProfileCardViewProfile());
+      return;
+    }
+    // After the frame, when the pressed button or the dragged card is painted.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        // Already growing, or closed meanwhile.
+        if (expansion.cardRect != null || !context.mounted) return;
+        if (!expansion.capture()) return;
+        final sheet = ModalRoute.of(expansion.cardKey.currentContext!);
+        expansion.onCovered = () {
+          if (sheet != null && sheet.isActive) {
+            sheet.navigator?.removeRoute(sheet);
+          }
+        };
+        profile = OtherProfileRouteData(
+          npub: npub,
+          $extra: expansion,
+        ).push<void>(context);
+      })
+      ..scheduleFrame();
+  }
+
   final result = await context
       .showVideoPausingVineBottomSheet<ProfileCardResult>(
         scrollable: false,
         showHeader: false,
         showHeaderDivider: false,
-        contentWrapper: (_, sheet) => _ProfileCardFrame(child: sheet),
-        body: ProfileCard(
-          pubkey: pubkey,
-          displayNameHint: displayNameHint,
-          avatarUrlHint: avatarUrlHint,
-          playingVideoId: playingVideoId,
-          hostMessenger: hostMessenger,
+        contentWrapper: (sheetContext, sheet) => _ProfileCardFrame(
+          expansion: expansion,
+          onViewProfile: () => viewProfile(sheetContext),
+          child: sheet,
+        ),
+        body: Builder(
+          builder: (context) => ProfileCard(
+            pubkey: pubkey,
+            displayNameHint: displayNameHint,
+            avatarUrlHint: avatarUrlHint,
+            playingVideoId: playingVideoId,
+            hostMessenger: hostMessenger,
+            onViewProfile: () => viewProfile(context),
+          ),
         ),
       );
+  // The sheet was removed from under the profile, which is still open.
+  if (expansion.hasCovered) return profile;
   if (result == null || !context.mounted) return;
 
-  final npub = NostrKeyUtils.encodePubKey(pubkey);
   switch (result) {
     case ProfileCardViewProfile():
-      await OtherProfileRouteData(npub: npub).push<void>(context);
+      await OtherProfileRouteData(
+        npub: npub,
+        $extra: expansion,
+      ).push<void>(context);
     case ProfileCardAwardBadge():
       await ProfileBadgeAwardRouteData(npub: npub).push<void>(context);
     case ProfileCardPlayNewVideos(:final videos, :final title):
@@ -134,11 +180,95 @@ Future<void> showProfileCard(
   }
 }
 
-/// Gives the card its own snackbars and its swipe up to the full profile.
-class _ProfileCardFrame extends StatelessWidget {
-  const _ProfileCardFrame({required this.child});
+/// Gives the card its own snackbars, and grows it under a finger that swipes
+/// it up to the full profile.
+class _ProfileCardFrame extends StatefulWidget {
+  const _ProfileCardFrame({
+    required this.expansion,
+    required this.onViewProfile,
+    required this.child,
+  });
 
+  final ProfileCardExpansion expansion;
+  final VoidCallback onViewProfile;
   final Widget child;
+
+  @override
+  State<_ProfileCardFrame> createState() => _ProfileCardFrameState();
+}
+
+class _ProfileCardFrameState extends State<_ProfileCardFrame>
+    with SingleTickerProviderStateMixin {
+  /// Let go past this, or faster than [_openVelocity], the profile opens.
+  static const double _openDistance = 80;
+  static const double _openVelocity = 300;
+  static const _settleDuration = Duration(milliseconds: 260);
+
+  /// How much taller the drag has made the card.
+  late final AnimationController _growth = AnimationController.unbounded(
+    vsync: this,
+  );
+
+  /// How far up the card can go, to the bottom of the status bar.
+  double _room = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.expansion.onReturned = _settle;
+  }
+
+  @override
+  void dispose() {
+    widget.expansion.onReturned = null;
+    _growth.dispose();
+    super.dispose();
+  }
+
+  void _start(DragStartDetails details) {
+    final card = widget.expansion.cardKey.currentContext?.findRenderObject();
+    if (card is! RenderBox) return;
+    _growth.stop();
+    final restingTop = card.localToGlobal(Offset.zero).dy + _growth.value;
+    // The sheet's own MediaQuery has this padding removed.
+    final view = MediaQueryData.fromView(View.of(context));
+    _room = math.max(0, restingTop - view.viewPadding.top);
+  }
+
+  void _update(DragUpdateDetails details) {
+    _growth.value = (_growth.value - details.delta.dy).clamp(0, _room);
+  }
+
+  void _end(DragEndDetails details) {
+    final velocity = -(details.primaryVelocity ?? 0);
+    // Dragged up and then back down is a change of mind.
+    final opens =
+        velocity > _openVelocity ||
+        (velocity >= 0 && _growth.value > math.min(_openDistance, _room / 2));
+    if (opens) {
+      widget.onViewProfile();
+    } else {
+      _settle();
+    }
+  }
+
+  void _settle() {
+    if (!mounted || _growth.value == 0) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _growth.value = 0;
+      return;
+    }
+    runDetached(
+      _growth
+          .animateTo(0, duration: _settleDuration, curve: Curves.easeOutCubic)
+          .orCancel
+          // A new drag, or the card closing, cuts it short.
+          .catchError((_) {}, test: (error) => error is TickerCanceled),
+      'settle the profile card',
+      logName: 'ProfileCard',
+      category: LogCategory.ui,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,11 +279,11 @@ class _ProfileCardFrame extends StatelessWidget {
         _SwipeUpRecognizer:
             GestureRecognizerFactoryWithHandlers<_SwipeUpRecognizer>(
               _SwipeUpRecognizer.new,
-              (recognizer) => recognizer.onEnd = (details) {
-                // Dragged up and then back down is a change of mind.
-                if ((details.primaryVelocity ?? 0) > 0) return;
-                Navigator.of(context).pop(const ProfileCardViewProfile());
-              },
+              (recognizer) => recognizer
+                ..onStart = _start
+                ..onUpdate = _update
+                ..onEnd = _end
+                ..onCancel = _settle,
             ),
       },
       // The page's own messenger would draw underneath the sheet. This one
@@ -162,7 +292,13 @@ class _ProfileCardFrame extends StatelessWidget {
       child: ScaffoldMessenger(
         child: Stack(
           children: [
-            child,
+            _DraggedCard(
+              growth: _growth,
+              child: RepaintBoundary(
+                key: widget.expansion.cardKey,
+                child: widget.child,
+              ),
+            ),
             const Positioned.fill(
               child: IgnorePointer(
                 child: Scaffold(
@@ -175,6 +311,38 @@ class _ProfileCardFrame extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Raises [child] by [growth] and fills in the card below it.
+///
+/// Moves the card as it was last painted, so following the finger costs no
+/// layout.
+class _DraggedCard extends AnimatedWidget {
+  const _DraggedCard({
+    required Animation<double> growth,
+    required this.child,
+  }) : super(listenable: growth);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final growth = (listenable as Animation<double>).value;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          // Tucked under the card, so no seam shows between both.
+          height: growth == 0 ? 0 : growth + 1,
+          child: ColoredBox(color: context.vineColors.surface),
+        ),
+        Transform.translate(offset: Offset(0, -growth), child: child),
+      ],
     );
   }
 }
@@ -200,6 +368,7 @@ class ProfileCard extends ConsumerWidget {
   const ProfileCard({
     required this.pubkey,
     required this.hostMessenger,
+    required this.onViewProfile,
     this.displayNameHint,
     this.avatarUrlHint,
     this.playingVideoId,
@@ -220,6 +389,9 @@ class ProfileCard extends ConsumerWidget {
 
   /// Messenger of the page under the card, for a message that outlives it.
   final ScaffoldMessengerState hostMessenger;
+
+  /// Opens the full profile.
+  final VoidCallback onViewProfile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -317,6 +489,7 @@ class ProfileCard extends ConsumerWidget {
         displayNameHint: displayNameHint,
         avatarUrlHint: avatarUrlHint,
         hostMessenger: hostMessenger,
+        onViewProfile: onViewProfile,
         viewerPubkey: viewerPubkey,
       ),
     );
@@ -330,6 +503,7 @@ class ProfileCardView extends ConsumerStatefulWidget {
   const ProfileCardView({
     required this.pubkey,
     required this.hostMessenger,
+    required this.onViewProfile,
     required this.viewerPubkey,
     this.displayNameHint,
     this.avatarUrlHint,
@@ -347,6 +521,9 @@ class ProfileCardView extends ConsumerStatefulWidget {
 
   /// Messenger of the page under the card, for a message that outlives it.
   final ScaffoldMessengerState hostMessenger;
+
+  /// Opens the full profile.
+  final VoidCallback onViewProfile;
 
   /// The signed-in viewer, or null when signed out.
   final String? viewerPubkey;
@@ -519,9 +696,7 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
                   expanded: true,
                   size: .small,
                   label: context.l10n.inboxConversationViewProfileButton,
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pop(const ProfileCardViewProfile()),
+                  onPressed: widget.onViewProfile,
                 ),
               ),
               if (canTarget && !isVanished)

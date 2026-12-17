@@ -309,7 +309,12 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
               final headerProfile = isVanished
                   ? null
                   : switch (state) {
-                      OtherProfileInitial() => null,
+                      // What the profile card or the player already shows, so
+                      // the first frame is not a skeleton of a known person.
+                      OtherProfileInitial() =>
+                        ref
+                            .watch(userProfileReactiveProvider(widget.pubkey))
+                            .value,
                       OtherProfileLoading(:final profile) => profile,
                       OtherProfileLoaded(:final profile) => profile,
                       OtherProfileError(:final profile) => profile,

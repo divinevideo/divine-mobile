@@ -8,6 +8,8 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/go_router_page_name.dart';
+import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/router/routes/shell.dart';
@@ -20,6 +22,7 @@ import 'package:openvine/screens/verify/verify_confirmation_screen.dart';
 import 'package:openvine/screens/verify/verify_connect_screen.dart';
 import 'package:openvine/screens/verify/verify_screen.dart';
 import 'package:openvine/utils/npub_hex.dart';
+import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'profile_routes.g.dart';
@@ -201,7 +204,9 @@ class OtherProfileRouteData extends GoRouteData with $OtherProfileRouteData {
   final String npub;
 
   /// A map with optional `displayName` and `avatarUrl` hints, for users with
-  /// no kind 0 profile; read through [extraValue], absent after a deep link.
+  /// no kind 0 profile, read through [extraValue]; or the
+  /// [ProfileCardExpansion] of the profile card this page grows from. Absent
+  /// after a deep link.
   final Object? $extra;
 
   /// Whether [npub] is the signed-in account, decided as the router's
@@ -236,10 +241,29 @@ class OtherProfileRouteData extends GoRouteData with $OtherProfileRouteData {
     if (npub.isEmpty) {
       return RouteErrorScreen(message: context.l10n.routeInvalidProfileId);
     }
+    final expansion = extraAs<ProfileCardExpansion>($extra);
     return OtherProfileScreenRouter(
       npub: npub,
-      displayNameHint: extraValue<String>($extra, 'displayName'),
-      avatarUrlHint: extraValue<String>($extra, 'avatarUrl'),
+      displayNameHint:
+          expansion?.displayNameHint ??
+          extraValue<String>($extra, 'displayName'),
+      avatarUrlHint:
+          expansion?.avatarUrlHint ?? extraValue<String>($extra, 'avatarUrl'),
+    );
+  }
+
+  /// Grows out of the profile card it was opened from, if any.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    final expansion = extraAs<ProfileCardExpansion>($extra);
+    if (expansion == null) return super.buildPage(context, state);
+    return ProfileCardExpansionPage(
+      key: state.pageKey,
+      name: goRouterPageName(state),
+      arguments: state.pathParameters,
+      restorationId: state.pageKey.value,
+      expansion: expansion,
+      child: Builder(builder: (context) => build(context, state)),
     );
   }
 }
