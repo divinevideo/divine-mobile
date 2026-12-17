@@ -1,11 +1,10 @@
 // ABOUTME: Widget tests for the owned-lists surface on the profile Lists tab
-// ABOUTME: Covers the mixed newest-first gallery and the list-type chooser
+// ABOUTME: Covers both kinds of list, their states and the create button
 
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
+import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -22,7 +22,7 @@ import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
-import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/collapsing_toggle.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 import 'package:openvine/widgets/profile/profile_lists_grid.dart';
@@ -183,95 +183,118 @@ void main() {
       lists: lists,
     );
 
-    Finder createButton() =>
-        find.widgetWithText(DivineButton, l10n.listCreateNewList);
+    final createButton = find.byWidgetPredicate(
+      (widget) =>
+          widget is DivineIconButton && widget.icon == DivineIconName.plus,
+    );
+
+    Finder kindIcon(DivineIconName icon) => find.descendant(
+      of: find.byType(CollapsingToggle<ListsGalleryKind>),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == icon,
+      ),
+    );
+
+    /// Waits for the cards to slide across. The loading silhouettes shimmer
+    /// for ever, so this cannot settle.
+    Future<void> tapKind(WidgetTester tester, DivineIconName icon) async {
+      await tester.tap(kindIcon(icon));
+      await tester.pump();
+      await tester.pump(kTabScrollDuration * 2);
+    }
+
+    /// The tab opens on people lists.
+    Future<void> showVideos(WidgetTester tester) =>
+        tapKind(tester, DivineIconName.play);
+
+    ListsGalleryKind shownKind(WidgetTester tester) => tester
+        .widget<CollapsingToggle<ListsGalleryKind>>(
+          find.byType(CollapsingToggle<ListsGalleryKind>),
+        )
+        .selected;
 
     group('renders', () {
-      testWidgets('one create button and the empty message with no lists', (
+      testWidgets('one create button, and how to start with no lists', (
         tester,
       ) async {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        expect(createButton(), findsOneWidget);
-        expect(find.byType(DivineButton), findsOneWidget);
+        expect(createButton, findsOneWidget);
+        expect(find.text(l10n.listCreateNewList), findsNothing);
+        expect(find.text(l10n.peopleListsEmptySubtitle), findsOneWidget);
+        expect(find.text(l10n.profileListsEmpty), findsNothing);
+
+        await showVideos(tester);
+        expect(createButton, findsOneWidget);
         expect(find.text(l10n.profileListsEmpty), findsOneWidget);
-        expect(find.text(l10n.listNewPeopleList), findsNothing);
-        expect(find.text(l10n.shareMenuBookmarks), findsNothing);
+        expect(find.text(l10n.peopleListsEmptySubtitle), findsNothing);
       });
 
-      for (final width in [360.0, 393.0, 430.0]) {
-        testWidgets('create button spans the $width phone width', (
-          tester,
-        ) async {
-          await tester.binding.setSurfaceSize(Size(width, 1000));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
-          await tester.pumpWidget(buildSubject());
-          await tester.pumpAndSettle();
-
-          expect(tester.getSize(createButton()).width, width - 24);
-          final paragraph = tester.renderObject<RenderParagraph>(
-            find.descendant(
-              of: find.text(l10n.listCreateNewList),
-              matching: find.byType(RichText),
-            ),
-          );
-          expect(paragraph.didExceedMaxLines, isFalse);
-        });
-      }
-
-      testWidgets('uses the outline create button', (tester) async {
+      testWidgets('the create button says what it does', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        final button = tester.widget<DivineButton>(createButton());
-        expect(button.type, equals(DivineButtonType.secondary));
+        expect(
+          tester.widget<DivineIconButton>(createButton).semanticLabel,
+          l10n.listCreateNewList,
+        );
       });
 
-      testWidgets('mixes both kinds newest first in two columns', (
+      testWidgets('one kind at a time, newest first in two columns', (
         tester,
       ) async {
-        await tester.binding.setSurfaceSize(const Size(393, 1600));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+        setTestWindowSize(tester, 393);
         when(() => mockListService.myLists).thenReturn([
-          _videoList('old', createdAt: DateTime(2026)),
-          _videoList('new', createdAt: DateTime(2026, 3)),
+          for (final month in [1, 3, 2])
+            _videoList('$month', createdAt: DateTime(2026, month)),
         ]);
         when(() => peopleBloc.state).thenReturn(
-          readyPeople([_peopleList('mid', createdAt: DateTime(2026, 2))]),
+          readyPeople([
+            for (final month in [2, 1, 3])
+              _peopleList('$month', createdAt: DateTime(2026, month)),
+          ]),
         );
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        final newest = tester.getTopLeft(find.text('Video new'));
-        final middle = tester.getTopLeft(find.text('People mid'));
-        final oldest = tester.getTopLeft(find.text('Video old'));
-        expect(newest.dy, middle.dy);
-        expect(newest.dx, lessThan(middle.dx));
-        expect(oldest.dx, newest.dx);
-        expect(oldest.dy, greaterThan(newest.dy));
-        expect(find.text(l10n.profileListsEmpty), findsNothing);
+        void expectGrid(String kind) {
+          final newest = tester.getTopLeft(find.text('$kind 3'));
+          final middle = tester.getTopLeft(find.text('$kind 2'));
+          final oldest = tester.getTopLeft(find.text('$kind 1'));
+          expect(newest.dy, middle.dy);
+          expect(newest.dx, lessThan(middle.dx));
+          expect(oldest.dx, newest.dx);
+          expect(oldest.dy, greaterThan(newest.dy));
+        }
+
+        expectGrid('People');
+        expect(find.text('Video 3'), findsNothing);
+
+        await showVideos(tester);
+        expectGrid('Video');
+        expect(find.text('People 3'), findsNothing);
       });
 
       testWidgets('fits more cards in a row on a wide window', (tester) async {
         setTestWindowSize(tester, 1000);
-        when(() => mockListService.myLists).thenReturn([
-          _videoList('old', createdAt: DateTime(2026)),
-          _videoList('new', createdAt: DateTime(2026, 3)),
-        ]);
         when(() => peopleBloc.state).thenReturn(
-          readyPeople([_peopleList('mid', createdAt: DateTime(2026, 2))]),
+          readyPeople([
+            for (final month in [3, 2, 1])
+              _peopleList('$month', createdAt: DateTime(2026, month)),
+          ]),
         );
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        // 968 pt between the padding crosses two breakpoints: 4 columns.
-        final newest = tester.getTopLeft(find.text('Video new'));
-        final middle = tester.getTopLeft(find.text('People mid'));
-        final oldest = tester.getTopLeft(find.text('Video old'));
-        expect([middle.dy, oldest.dy], everyElement(equals(newest.dy)));
-        expect(newest.dx, lessThan(middle.dx));
-        expect(middle.dx, lessThan(oldest.dx));
+        // 968 pt between the margins crosses two breakpoints: 4 columns.
+        final lefts = [
+          for (final month in [3, 2, 1])
+            tester.getTopLeft(find.text('People $month')),
+        ];
+        expect(lefts.map((left) => left.dy).toSet(), hasLength(1));
+        expect(lefts[0].dx, lessThan(lefts[1].dx));
+        expect(lefts[1].dx, lessThan(lefts[2].dx));
       });
 
       testWidgets('keeps an owned list visible before it has any videos', (
@@ -283,6 +306,7 @@ void main() {
 
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
+        await showVideos(tester);
 
         expect(find.text('Video empty'), findsOneWidget);
         expect(find.byType(DivineListThumbnail), findsOneWidget);
@@ -319,6 +343,7 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.text('Friends'), findsOneWidget);
+            await showVideos(tester);
             expect(find.text('Video a'), findsOneWidget);
             expect(tester.takeException(), isNull);
           },
@@ -327,7 +352,7 @@ void main() {
     });
 
     group('loading and failure', () {
-      testWidgets('video loading shows people cards with a loader', (
+      testWidgets('video lists load under their own silhouettes', (
         tester,
       ) async {
         _videoLoad = Completer();
@@ -336,14 +361,19 @@ void main() {
         await tester.pump();
 
         expect(find.text('Friends'), findsOneWidget);
-        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+        expect(find.byType(DivineListThumbnailSkeleton), findsNothing);
+
+        await showVideos(tester);
+        expect(find.byType(DivineListThumbnailSkeleton), findsWidgets);
         expect(find.text(l10n.profileListsEmpty), findsNothing);
+
         _videoLoad!.complete([]);
         await tester.pumpAndSettle();
-        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+        expect(find.byType(DivineListThumbnailSkeleton), findsNothing);
+        expect(find.text(l10n.profileListsEmpty), findsOneWidget);
       });
 
-      testWidgets('people loading shows video cards with a loader', (
+      testWidgets('people lists load under their own silhouettes', (
         tester,
       ) async {
         when(() => mockListService.myLists).thenReturn([_videoList('a')]);
@@ -358,17 +388,19 @@ void main() {
         await tester.pump();
         await tester.pump();
 
+        expect(find.byType(DivineListThumbnailSkeleton), findsWidgets);
+        expect(find.text(l10n.peopleListsEmptySubtitle), findsNothing);
+
+        await showVideos(tester);
         expect(find.text('Video a'), findsOneWidget);
-        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
-        expect(find.text(l10n.profileListsEmpty), findsNothing);
+        expect(find.byType(DivineListThumbnailSkeleton), findsNothing);
       });
 
       testWidgets('people read failure stays hidden behind loaded lists', (
         tester,
       ) async {
         // A slow relay fails the strict owner read even though the lists
-        // came back; the gallery shows them without an error under them.
-        when(() => mockListService.myLists).thenReturn([_videoList('a')]);
+        // came back; the gallery shows them without an error.
         when(() => peopleBloc.state).thenReturn(
           PeopleListsState(
             status: PeopleListsStatus.ready,
@@ -380,10 +412,8 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
         expect(find.text('Friends'), findsOneWidget);
-        expect(find.text('Video a'), findsOneWidget);
         expect(find.text(l10n.listErrorLoading), findsNothing);
-        expect(find.text(l10n.peopleListsAddPeopleRetry), findsNothing);
-        expect(find.text(l10n.profileListsEmpty), findsNothing);
+        expect(find.text(l10n.searchTryAgain), findsNothing);
       });
 
       testWidgets('people read failure with no lists offers retry', (
@@ -399,39 +429,14 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
         expect(find.text(l10n.listErrorLoading), findsOneWidget);
-        expect(find.text(l10n.profileListsEmpty), findsNothing);
-        await tester.tap(find.text(l10n.peopleListsAddPeopleRetry));
+        expect(find.text(l10n.peopleListsEmptySubtitle), findsNothing);
+        await tester.tap(find.text(l10n.searchTryAgain));
         verify(
           () => peopleBloc.add(const PeopleListsOwnerSyncRequested()),
         ).called(1);
       });
 
-      testWidgets('people read failure waits for the video lists', (
-        tester,
-      ) async {
-        // Until the video lists load there may still be something to show,
-        // so the people error must not flash under the loader and vanish.
-        _videoLoad = Completer();
-        when(() => mockListService.myLists).thenReturn([_videoList('a')]);
-        when(() => peopleBloc.state).thenReturn(
-          const PeopleListsState(
-            status: PeopleListsStatus.ready,
-            ownerPubkey: owner,
-            ownerReadStatus: PeopleListsOwnerReadStatus.failed,
-          ),
-        );
-        await tester.pumpWidget(buildSubject());
-        await tester.pump();
-        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
-        expect(find.text(l10n.listErrorLoading), findsNothing);
-
-        _videoLoad!.complete([_videoList('a')]);
-        await tester.pumpAndSettle();
-        expect(find.text('Video a'), findsOneWidget);
-        expect(find.text(l10n.listErrorLoading), findsNothing);
-      });
-
-      testWidgets('video failure keeps people list accessible', (
+      testWidgets('video failure leaves the people lists alone', (
         tester,
       ) async {
         _videoLoad = Completer();
@@ -439,8 +444,13 @@ void main() {
         await tester.pumpWidget(buildSubject());
         _videoLoad!.completeError(StateError('unavailable'));
         await tester.pumpAndSettle();
+        expect(find.text(l10n.searchTryAgain), findsNothing);
+
+        await showVideos(tester);
         expect(find.text(l10n.searchTryAgain), findsOneWidget);
         expect(find.text(l10n.profileListsEmpty), findsNothing);
+
+        await tapKind(tester, DivineIconName.users);
         await tester.tap(find.text('Friends'));
         await tester.pumpAndSettle();
         expect(pushedRoute, '/people-lists/friends');
@@ -455,17 +465,16 @@ void main() {
         when(() => peopleBloc.state).thenReturn(readyPeople([personList]));
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
+        await showVideos(tester);
         expect(find.text(l10n.listErrorLoading), findsOneWidget);
         expect(find.text('Video retry-list'), findsNothing);
-        expect(createButton(), findsOneWidget);
-        expect(find.text('Friends'), findsOneWidget);
+        expect(createButton, findsOneWidget);
 
         await tester.tap(find.text(l10n.searchTryAgain));
         await tester.pumpAndSettle();
         expect(_initializationAttempts, 2);
         expect(find.text(l10n.listErrorLoading), findsNothing);
         expect(find.text('Video retry-list'), findsOneWidget);
-        expect(find.text('Friends'), findsOneWidget);
       });
     });
 
@@ -476,7 +485,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        await tester.tap(createButton());
+        await tester.tap(createButton);
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.listTypeSheetTitle), findsOneWidget);
@@ -495,7 +504,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        await tester.tap(createButton());
+        await tester.tap(createButton);
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.listTypeVideoList));
         await tester.pumpAndSettle();
@@ -504,11 +513,26 @@ void main() {
         expect(pushedRoute, isEmpty);
       });
 
+      testWidgets('shows the kind of list being created', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+        expect(shownKind(tester), ListsGalleryKind.people);
+
+        await tester.tap(createButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.listTypeVideoList));
+        await tester.pumpAndSettle();
+
+        expect(shownKind(tester), ListsGalleryKind.videos);
+      });
+
       testWidgets('people list opens the create page', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        await tester.tap(createButton());
+        await tester.tap(createButton);
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.listTypePeopleList));
         await tester.pumpAndSettle();
@@ -526,7 +550,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        await tester.tap(createButton());
+        await tester.tap(createButton);
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.listTypeSheetTitle), findsNothing);
@@ -539,9 +563,13 @@ void main() {
         mockListService.recoveryNeedsRepair = true;
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
-        expect(find.text(l10n.listRecoveryReadOnly), findsOneWidget);
+        final notice = find.text(l10n.listRecoveryReadOnly).hitTestable();
+        expect(notice, findsOneWidget);
+        await showVideos(tester);
+        await tester.pumpAndSettle();
+        expect(notice, findsOneWidget);
 
-        await tester.tap(createButton());
+        await tester.tap(createButton);
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.listTypeSheetTitle), findsNothing);
@@ -557,7 +585,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        expect(tester.widget<DivineButton>(createButton()).onPressed, isNull);
+        expect(tester.widget<DivineIconButton>(createButton).onPressed, isNull);
       });
 
       testWidgets('refreshes the recovery notice after service changes', (
@@ -565,6 +593,7 @@ void main() {
       ) async {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
+        await showVideos(tester);
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ProfileListsGrid)),
         );
@@ -578,7 +607,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l10n.listRecoveryReadOnly), findsNothing);
 
-        await tester.tap(createButton());
+        await tester.tap(createButton);
         await tester.pumpAndSettle();
         expect(find.text(l10n.listTypeVideoList), findsOneWidget);
       });
@@ -592,6 +621,7 @@ void main() {
 
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
+        await showVideos(tester);
 
         await tester.tap(find.text('Video skate'));
         await tester.pumpAndSettle();
@@ -614,6 +644,7 @@ void main() {
         when(() => mockListService.myLists).thenReturn([_videoList('skate')]);
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
+        await showVideos(tester);
 
         await tester.tap(find.text('Video skate'));
         await tester.pumpAndSettle();
@@ -663,6 +694,7 @@ void main() {
         );
         await tester.pumpWidget(buildSubject(seriesShelf: shelf));
         await tester.pumpAndSettle();
+        await showVideos(tester);
 
         expect(find.text('Video plain'), findsOneWidget);
         expect(find.text('Road trip'), findsNothing);
@@ -678,6 +710,7 @@ void main() {
         ).thenReturn(const SeriesShelfState(status: SeriesShelfStatus.failure));
         await tester.pumpWidget(buildSubject(seriesShelf: shelf));
         await tester.pumpAndSettle();
+        await showVideos(tester);
 
         expect(find.text('Video plain'), findsOneWidget);
         expect(find.text('Road trip'), findsOneWidget);
@@ -708,6 +741,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        await showVideos(tester);
         for (final (name, url) in [
           ('First owner', 'https://example.com/first.jpg'),
           ('Second owner', 'https://example.com/second.jpg'),
@@ -755,6 +789,7 @@ void main() {
           );
           await tester.pump();
           await tester.pump();
+          await showVideos(tester);
           expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
           ProviderScope.containerOf(
             tester.element(find.byType(ProfileListsGrid)),
@@ -800,6 +835,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        await showVideos(tester);
         expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ProfileListsGrid)),
@@ -846,6 +882,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        await showVideos(tester);
         expect(find.text('Video list'), findsOneWidget);
         expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
         expect(
@@ -885,6 +922,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        await showVideos(tester);
 
         final card = tester.widget<DivineListThumbnail>(
           find.byType(DivineListThumbnail),
@@ -929,6 +967,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await showVideos(tester);
         expect(find.text('Video a'), findsOneWidget);
 
         // The user creates a list: the service gains it and notifies, so

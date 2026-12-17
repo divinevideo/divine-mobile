@@ -26,6 +26,7 @@ import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/profile_lists_kind_provider.dart';
 import 'package:openvine/providers/profile_tab_index_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -380,6 +381,21 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     });
   }
 
+  /// Gives the kind of list just chosen the same treatment as a tab: brings the
+  /// header down when that list is short, or when its first cards would be
+  /// behind the pinned tab bar.
+  void _onListsKindChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollMeasurements = _measureScrollInputs();
+      final inner = _nestedScrollKey.currentState?.innerController.positions;
+      final startsAtTop = inner?.every((list) => list.pixels <= 0) ?? false;
+      _settleOuterScrollToLimit(
+        furthest: startsAtTop ? _scrollMeasurements?.header : null,
+      );
+    });
+  }
+
   _ProfileScrollMeasurements? _measureScrollInputs() {
     final tabContext = _activeTabContext;
     final content = profileTabContentExtent(tabContext);
@@ -467,7 +483,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// the offset the header is scrolled to: after a switch from a longer tab,
   /// or when a tab's content shrinks. A tab that is still loading is left
   /// alone until its content arrives.
-  void _settleOuterScrollToLimit() {
+  ///
+  /// With [furthest], the header also comes down to that offset.
+  void _settleOuterScrollToLimit({double? furthest}) {
     final controller = widget.scrollController;
     if (controller == null || !controller.hasClients) return;
     final position = controller.position;
@@ -477,7 +495,10 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     if (!position.hasViewportDimension || position.isScrollingNotifier.value) {
       return;
     }
-    final limit = _outerScrollLimit(position.viewportDimension);
+    final tabLimit = _outerScrollLimit(position.viewportDimension);
+    final limit = furthest == null
+        ? tabLimit
+        : math.min(furthest, tabLimit ?? furthest);
     if (limit == null || position.pixels <= limit) return;
     if (_activeTabIsLoading()) return;
     final duration = kThemeAnimationDuration.autoReduceMotion(context);
@@ -778,6 +799,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(profileListsKindProvider, (_, _) => _onListsKindChanged());
     _safeAreaTop = MediaQuery.paddingOf(context).top;
     _safeAreaBottom = MediaQuery.viewPaddingOf(context).bottom;
     _adaptiveLayout = context.adaptiveLayout;

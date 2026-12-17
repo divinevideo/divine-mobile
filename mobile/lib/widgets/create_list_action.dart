@@ -5,6 +5,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/lists_discovery/cubit/lists_gallery_kind_cubit.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -14,17 +15,18 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-enum _NewListType { video, people }
-
 /// Gives the button [builder] makes the action of creating a list.
 ///
 /// The action asks for the type of list first, unless only one can be created.
 class CreateListAction extends ConsumerWidget {
   /// Creates the action for the button [builder] makes.
-  const CreateListAction({required this.builder, super.key});
+  const CreateListAction({required this.builder, this.onCreate, super.key});
 
   /// Builds the button. Its callback is null while no list can be created.
   final Widget Function(BuildContext context, VoidCallback? onCreate) builder;
+
+  /// Called with the kind of list to create, just before its form opens.
+  final ValueChanged<ListsGalleryKind>? onCreate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,8 +37,8 @@ class CreateListAction extends ConsumerWidget {
       (PeopleListsBloc bloc) => bloc.state.activeOwnerPubkey != null,
     );
     final types = [
-      if (!(service?.recoveryNeedsRepair ?? false)) _NewListType.video,
-      if (peopleAvailable) _NewListType.people,
+      if (!(service?.recoveryNeedsRepair ?? false)) ListsGalleryKind.videos,
+      if (peopleAvailable) ListsGalleryKind.people,
     ];
     return builder(
       context,
@@ -53,7 +55,7 @@ class CreateListAction extends ConsumerWidget {
 
   Future<void> _createList(
     BuildContext context,
-    List<_NewListType> types,
+    List<ListsGalleryKind> types,
   ) async {
     // The button can be gone by the time a type is picked: Explore rebuilds its
     // gallery whenever a block or an account changes.
@@ -61,31 +63,32 @@ class CreateListAction extends ConsumerWidget {
     final type = types.length == 1 ? types.single : await _pickType(context);
     if (type == null || !outlasting.mounted) return;
     final opener = context.mounted ? context : outlasting;
+    onCreate?.call(type);
     switch (type) {
-      case _NewListType.video:
+      case ListsGalleryKind.videos:
         await showListInfoSheet(opener);
-      case _NewListType.people:
+      case ListsGalleryKind.people:
         await const CreatePeopleListRouteData().push<void>(opener);
     }
   }
 
-  Future<_NewListType?> _pickType(BuildContext context) async {
+  Future<ListsGalleryKind?> _pickType(BuildContext context) async {
     final l10n = context.l10n;
     final picked = await context.showVideoPausingSelectionMenu(
       title: Text(l10n.listTypeSheetTitle),
       options: [
         VineBottomSheetSelectionOptionData(
           label: l10n.listTypeVideoList,
-          value: _NewListType.video.name,
+          value: ListsGalleryKind.videos.name,
           leadingIcon: DivineIconName.play,
         ),
         VineBottomSheetSelectionOptionData(
           label: l10n.listTypePeopleList,
-          value: _NewListType.people.name,
+          value: ListsGalleryKind.people.name,
           leadingIcon: DivineIconName.users,
         ),
       ],
     );
-    return _NewListType.values.asNameMap()[picked];
+    return ListsGalleryKind.values.asNameMap()[picked];
   }
 }

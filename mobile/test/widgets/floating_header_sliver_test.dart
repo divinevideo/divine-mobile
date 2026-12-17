@@ -1,0 +1,214 @@
+// ABOUTME: Tests for FloatingHeaderSliver: hiding, coming back, finishing a
+// ABOUTME: slide, and staying below a nested scroll view's pinned bar.
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/widgets/floating_header_sliver.dart';
+
+void main() {
+  group(FloatingHeaderSliver, () {
+    const headerHeight = 70.0;
+    const pinnedHeight = 100.0;
+    final header = find.byKey(const ValueKey('header'));
+
+    Widget content({Duration duration = const Duration(milliseconds: 200)}) =>
+        CustomScrollView(
+          slivers: [
+            FloatingHeaderSliver(
+              duration: duration,
+              child: const SizedBox(
+                key: ValueKey('header'),
+                height: headerHeight,
+              ),
+            ),
+            SliverFixedExtentList.builder(
+              itemExtent: 100,
+              itemCount: 100,
+              itemBuilder: (_, index) => Text('$index'),
+            ),
+          ],
+        );
+
+    Widget app(Widget child) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(),
+        child: child,
+      ),
+    );
+
+    double top(WidgetTester tester) => tester.getTopLeft(header).dy;
+
+    Future<void> scroll(WidgetTester tester, double by) async {
+      await tester.drag(
+        find.byType(CustomScrollView).last,
+        Offset(0, -by),
+        touchSlopY: 0,
+        warnIfMissed: false,
+      );
+      await tester.pump();
+    }
+
+    group('interactions', () {
+      testWidgets('scrolls away and comes back as far as the scroll goes', (
+        tester,
+      ) async {
+        await tester.pumpWidget(app(content()));
+        final start = top(tester);
+        await scroll(tester, 500);
+        await tester.pumpAndSettle();
+        expect(header.hitTestable(), findsNothing);
+
+        final gesture = await tester.startGesture(const Offset(400, 300));
+        await gesture.moveBy(const Offset(0, 20));
+        await gesture.moveBy(const Offset(0, 30));
+        await tester.pump();
+        expect(
+          top(tester),
+          allOf(greaterThan(start - headerHeight), lessThan(start)),
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(top(tester), start);
+      });
+
+      testWidgets('finishes hiding when a scroll down leaves it halfway', (
+        tester,
+      ) async {
+        await tester.pumpWidget(app(content()));
+        await scroll(tester, 500);
+        await scroll(tester, -200);
+        await tester.pumpAndSettle();
+        expect(top(tester), 0);
+
+        await scroll(tester, 30);
+        await tester.pumpAndSettle();
+        expect(header, findsNothing);
+      });
+
+      testWidgets('comes back at once when the slide takes no time', (
+        tester,
+      ) async {
+        await tester.pumpWidget(app(content(duration: Duration.zero)));
+        await scroll(tester, 500);
+        await scroll(tester, -20);
+
+        expect(top(tester), 0);
+      });
+
+      testWidgets('waits for the layout that ends a scroll', (tester) async {
+        VoidCallback? duringLayout;
+        await tester.pumpWidget(
+          app(
+            Stack(
+              children: [
+                content(),
+                _DuringLayout(callback: () => duringLayout?.call()),
+              ],
+            ),
+          ),
+        );
+        await scroll(tester, 500);
+        await scroll(tester, -200);
+        expect(top(tester), 0);
+        final gesture = await tester.startGesture(const Offset(400, 300));
+        await gesture.moveBy(const Offset(0, -20));
+        await gesture.moveBy(const Offset(0, -30));
+        await tester.pump();
+        expect(top(tester), lessThan(0));
+
+        // As a nested scroll view does on a resize.
+        final position =
+            tester.state<ScrollableState>(find.byType(Scrollable)).position
+                as ScrollActivityDelegate;
+        duringLayout = position.goIdle;
+        tester.view.physicalSize += const Offset(0, -10);
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+        expect(header, findsNothing);
+        await gesture.up();
+      });
+    });
+
+    group('in a nested scroll view', () {
+      testWidgets('comes back below the pinned bar, not behind it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          app(
+            NestedScrollView(
+              headerSliverBuilder: (_, _) => const [
+                SliverToBoxAdapter(child: SizedBox(height: 300)),
+                SliverPersistentHeader(pinned: true, delegate: _PinnedBar()),
+              ],
+              body: content(),
+            ),
+          ),
+        );
+        expect(top(tester), 300 + pinnedHeight);
+        await scroll(tester, 1000);
+        await tester.pumpAndSettle();
+        expect(header.hitTestable(), findsNothing);
+
+        await scroll(tester, -40);
+        await tester.pumpAndSettle();
+
+        expect(top(tester), pinnedHeight);
+
+        // All the way up it is back in its own place, above the content.
+        for (var i = 0; i < 4; i++) {
+          await scroll(tester, -500);
+          await tester.pumpAndSettle();
+        }
+        expect(top(tester), 300 + pinnedHeight);
+        expect(
+          tester.getTopLeft(find.text('0')).dy,
+          top(tester) + headerHeight,
+        );
+      });
+    });
+  });
+}
+
+class _PinnedBar extends SliverPersistentHeaderDelegate {
+  const _PinnedBar();
+
+  @override
+  double get minExtent => 100;
+
+  @override
+  double get maxExtent => 100;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      const SizedBox.expand();
+
+  @override
+  bool shouldRebuild(_PinnedBar oldDelegate) => false;
+}
+
+/// Calls [callback] whenever it is laid out.
+class _DuringLayout extends LeafRenderObjectWidget {
+  const _DuringLayout({required this.callback});
+
+  final VoidCallback callback;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderDuringLayout(callback);
+}
+
+class _RenderDuringLayout extends RenderBox {
+  _RenderDuringLayout(this.callback);
+
+  final VoidCallback callback;
+
+  @override
+  void performLayout() {
+    size = constraints.smallest;
+    callback();
+  }
+}
