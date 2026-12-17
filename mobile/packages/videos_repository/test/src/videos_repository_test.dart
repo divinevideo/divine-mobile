@@ -1130,6 +1130,54 @@ void main() {
         );
 
         test(
+          'an empty relay refresh does not restore a dropped API video',
+          () async {
+            final older = _createVideoStats(
+              id: 'api-older',
+              pubkey: 'older-author',
+              dTag: 'api-older',
+              videoUrl: 'https://example.com/older.mp4',
+              createdAt: 2000,
+            );
+            final removed = _createVideoStats(
+              id: 'api-removed',
+              pubkey: 'removed-author',
+              dTag: 'api-removed',
+              videoUrl: 'https://example.com/removed.mp4',
+              createdAt: 2500,
+            );
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            var apiVideos = [removed, older];
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenAnswer((_) async => _recentPage(apiVideos));
+            when(
+              () => mockNostrClient.queryEvents(any()),
+            ).thenAnswer((_) async => []);
+            final repositoryWithApi = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+            );
+
+            final first = await repositoryWithApi.getNewVideos(skipCache: true);
+            expect(first.videos.map((video) => video.id), [
+              'api-removed',
+              'api-older',
+            ]);
+
+            apiVideos = [older];
+            final second = await repositoryWithApi.getNewVideos(
+              skipCache: true,
+            );
+            expect(second.videos.map((video) => video.id), ['api-older']);
+          },
+        );
+
+        test(
           'refresh bounds unconfirmed retention lifetime without renewing it '
           'on fallback',
           () async {
@@ -1193,8 +1241,7 @@ void main() {
               equals(['relay-new', 'api-older']),
             );
 
-            // t = 6m: relay returns empty; `relay-new` is retained (6m <= 10m),
-            // but its confirmation timestamp must NOT be renewed.
+            // Retaining a relay discovery does not renew its expiry.
             clock = clock.add(const Duration(minutes: 6));
             apiEmpty = true;
             final atSixMinutes = await repositoryWithApi.getNewVideos(
@@ -1203,11 +1250,10 @@ void main() {
             );
             expect(
               atSixMinutes.videos.map((v) => v.id),
-              equals(['relay-new', 'api-older']),
+              equals(['relay-new']),
             );
 
-            // t = 11m: 11m since original confirmation (even though retained at
-            // 6m); both unconfirmed videos expire when API & relay are empty.
+            // The discovery expires 10 minutes after the relay last saw it.
             clock = clock.add(const Duration(minutes: 5));
             final atElevenMinutes = await repositoryWithApi.getNewVideos(
               skipCache: true,

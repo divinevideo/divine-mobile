@@ -123,8 +123,8 @@ const Duration _defaultRecentRelayRefreshTimeout = Duration(seconds: 6);
 
 /// Maximum time an unconfirmed Latest-feed head video may be retained from the
 /// in-memory cache when subsequent pull-to-refresh relay checks fail or return
-/// empty. The clock starts when a video is last confirmed directly by the API
-/// or a non-empty relay response and is never renewed by fallback retention.
+/// empty. The clock starts with the most recent relay observation and is never
+/// renewed by fallback retention.
 const Duration _maxUnconfirmedRecentRetention = Duration(minutes: 10);
 
 /// Per-call timeout for relay queries inside the route-lookup orchestrator.
@@ -374,9 +374,7 @@ class VideosRepository {
   final InMemoryFeedCache? _inMemoryFeedCache;
   final Duration _recentRelayRefreshTimeout;
   final DateTime Function() _now;
-  // Confirmation timestamps for videos currently in the `'latest'` cache entry,
-  // keyed by `VideoEvent.feedDedupKey`. Updated only when a source (API or
-  // non-empty relay) directly returns the video; never renewed on fallback.
+  // Last relay observation for videos in Latest that the API has yet to return.
   final _recentConfirmedAtByKey = <String, DateTime>{};
   // Monotonic generation incremented on every first-page Latest fetch and on
   // cache clear so an in-flight stale refresh cannot retain pre-clear items or
@@ -1538,9 +1536,7 @@ class VideosRepository {
               )
             : (
                 videos: page.videos,
-                confirmedVideoKeys: {
-                  for (final video in page.videos) video.feedDedupKey,
-                },
+                confirmedVideoKeys: const <String>{},
               );
         // Hydrate views/loops — list endpoint omits them for some rows.
         final hydrated = await _hydrateVideosWithBulkStats(videos);
@@ -1551,6 +1547,7 @@ class VideosRepository {
           paginationCursor: page.nextCursor,
           cacheResult: isFirstPage && fetchGeneration == _latestCacheGeneration,
           confirmedVideoKeys: confirmedVideoKeys,
+          seenApiKeys: page.seenApiKeys,
         );
       } on FunnelcakeException {
         // An opaque Funnelcake cursor cannot be translated into a relay time
@@ -1637,6 +1634,7 @@ class VideosRepository {
     String? paginationCursor,
     bool cacheResult = false,
     Set<String> confirmedVideoKeys = const <String>{},
+    Set<String> seenApiKeys = const <String>{},
   }) {
     final result = HomeFeedResult(
       videos: videos,
@@ -1649,6 +1647,10 @@ class VideosRepository {
       final nextConfirmed = <String, DateTime>{};
       for (final video in videos) {
         final key = video.feedDedupKey;
+        if (seenApiKeys.contains(key) ||
+            seenApiKeys.contains(video.id.toLowerCase())) {
+          continue;
+        }
         if (confirmedVideoKeys.contains(key)) {
           nextConfirmed[key] = now;
         } else {
@@ -1781,9 +1783,6 @@ class VideosRepository {
     int? newestRawApiPublication,
     bool Function()? canRetainCachedHead,
   }) async {
-    final apiConfirmedKeys = {
-      for (final video in apiVideos) video.feedDedupKey,
-    };
     try {
       final relayPage = await _fetchVisibleRecentVideosFromRelays(
         limit: limit,
@@ -1791,7 +1790,7 @@ class VideosRepository {
       final relayVideos = relayPage.videos;
       if (relayVideos.isEmpty) {
         if (canRetainCachedHead != null && !canRetainCachedHead()) {
-          return (videos: apiVideos, confirmedVideoKeys: apiConfirmedKeys);
+          return (videos: apiVideos, confirmedVideoKeys: const <String>{});
         }
         return (
           videos: _retainNewerCachedHeadVideos(
@@ -1802,7 +1801,7 @@ class VideosRepository {
             excludedVideoKeys: excludedVideoKeys,
             newestRawApiPublication: newestRawApiPublication,
           ),
-          confirmedVideoKeys: apiConfirmedKeys,
+          confirmedVideoKeys: const <String>{},
         );
       }
 
@@ -1830,7 +1829,6 @@ class VideosRepository {
       return (
         videos: result,
         confirmedVideoKeys: {
-          ...apiConfirmedKeys,
           for (final video in relayRefresh) video.feedDedupKey,
         },
       );
@@ -1841,7 +1839,7 @@ class VideosRepository {
         category: LogCategory.video,
       );
       if (canRetainCachedHead != null && !canRetainCachedHead()) {
-        return (videos: apiVideos, confirmedVideoKeys: apiConfirmedKeys);
+        return (videos: apiVideos, confirmedVideoKeys: const <String>{});
       }
       return (
         videos: _retainNewerCachedHeadVideos(
@@ -1852,7 +1850,7 @@ class VideosRepository {
           excludedVideoKeys: excludedVideoKeys,
           newestRawApiPublication: newestRawApiPublication,
         ),
-        confirmedVideoKeys: apiConfirmedKeys,
+        confirmedVideoKeys: const <String>{},
       );
     }
   }
