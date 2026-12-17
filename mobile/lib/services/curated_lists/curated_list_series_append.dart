@@ -96,11 +96,12 @@ extension _CuratedListSeriesAppend on CuratedListService {
       cancelled: const SeriesAppendFailed(),
     );
     switch (result) {
-      case SeriesEpisodeAppended() || SeriesEpisodeAppendedLocally():
+      case SeriesEpisodeAppendedLocally():
         await _forgetSeriesLookup('30005:$owner:${series.id}');
       case SeriesAppendFailed():
         _logAppendFailed(series.authorScopedId, episodeCoordinates);
-      case SeriesEpisodeAlreadyInSeries() ||
+      case SeriesEpisodeAppended() ||
+          SeriesEpisodeAlreadyInSeries() ||
           SeriesAppendSeriesUnavailable() ||
           SeriesAppendInvalidEpisode() ||
           SeriesAppendUnauthenticated():
@@ -211,6 +212,20 @@ extension _CuratedListSeriesAppend on CuratedListService {
         series != null &&
         _isSeriesOwnedBy(owner, series) &&
         _canCommitTo(series);
+  }
+
+  /// The series [_saveLists] is about to remove or give another relay revision,
+  /// published here or read from a relay. A lookup can hold the revision that
+  /// goes, also when the new one is an ordinary list.
+  List<String> _replacedSeriesRevisions() {
+    final current = {for (final list in _lists) list.authorScopedId: list};
+    return [
+      for (final saved in _cacheStore.acknowledgedLists)
+        if (current[saved.authorScopedId] case final list
+            when (saved.isSeries || (list?.isSeries ?? false)) &&
+                (list == null || list.nostrEventId != saved.nostrEventId))
+          '30005:${saved.authorScopedId}',
+    ];
   }
 
   Future<void> _forgetSeriesLookup(String seriesCoordinate) async {

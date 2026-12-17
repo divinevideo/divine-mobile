@@ -615,13 +615,25 @@ class CuratedListService extends ChangeNotifier {
     String listId,
     String videoEventId, {
     bool allowSeries = true,
-  }) => _serializeListOperation(
-    listId,
-    () => _removeVideoFromList(listId, videoEventId),
-    allowOfflineDraft: true,
-    allowSeries: allowSeries,
-    cancelled: false,
-  );
+  }) async {
+    final removed = await _serializeListOperation(
+      listId,
+      () => _removeVideoFromList(listId, videoEventId),
+      allowOfflineDraft: true,
+      allowSeries: allowSeries,
+      cancelled: false,
+    );
+    // A removal saved to send later returns false and leaves the revision as it
+    // was, so saving it did not forget the lookup.
+    final list = getListById(listId);
+    if (!removed &&
+        list != null &&
+        list.isSeries &&
+        !list.videoEventIds.contains(videoEventId)) {
+      await _forgetSeriesLookup('30005:${list.pubkey}:${list.id}');
+    }
+    return removed;
+  }
 
   /// Takes the video at [episodeCoordinate] out of the series [seriesId].
   ///
@@ -632,22 +644,18 @@ class CuratedListService extends ChangeNotifier {
   Future<bool> removeEpisodeFromSeries(
     String seriesId,
     String episodeCoordinate,
-  ) async {
-    final removed = await _serializeListOperation(
-      seriesId,
-      () async {
-        final series = getListById(seriesId);
-        if (series != null && !series.isSeries) return true;
-        return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
-      },
-      cancelled: false,
-    );
-    final series = getListById(seriesId);
-    if (removed && series != null) {
-      await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
-    }
-    return removed;
-  }
+  ) => _serializeListOperation(
+    seriesId,
+    () async {
+      final series = getListById(seriesId);
+      if (series != null && !series.isSeries) {
+        await _forgetSeriesLookup('30005:${series.pubkey}:${series.id}');
+        return true;
+      }
+      return _removeVideoFromList(seriesId, episodeCoordinate, queued: false);
+    },
+    cancelled: false,
+  );
 
   Future<bool> _removeVideoFromList(
     String listId,
@@ -1020,6 +1028,10 @@ class CuratedListService extends ChangeNotifier {
       return const CuratedListUpdateResult.failed();
     }
   }
+
+  /// Whether this device deleted the owned list at [authorScopedId].
+  bool wasListDeleted(String authorScopedId) =>
+      _cacheStore.wasScopedListDeleted(authorScopedId);
 
   /// Deletes the captured owned coordinate after confirming any relay deletion.
   Future<bool> deleteOwnedList(String listId) {
@@ -1414,11 +1426,13 @@ class CuratedListService extends ChangeNotifier {
         return false;
       }
       enteredCacheWrite = true;
+      final replacedSeries = _replacedSeriesRevisions();
       await _cacheStore.saveListsOrThrow(
         _lists,
         isCurrent: () => _isCurrent(owner),
         ownershipClaims: claims,
       );
+      await replacedSeries.map(_forgetSeriesLookup).wait;
       return true;
     } on Exception catch (error, stackTrace) {
       Log.error(

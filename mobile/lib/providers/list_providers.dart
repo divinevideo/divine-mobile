@@ -83,6 +83,11 @@ class _LiveDeps {
 
   VideosRepository? get videosRepository =>
       _torndown ? null : _ref.read(videosRepositoryProvider);
+
+  void settleVideoEventsByIds(List<String> videoIds) {
+    if (_torndown) return;
+    _ref.read(videoEventsByIdsSettledProvider(videoIds).notifier).settle();
+  }
 }
 
 /// Riverpod's default retries a failed provider ten times with backoff, and
@@ -346,12 +351,37 @@ Stream<List<VideoEvent>> videoEventsByIds(Ref ref, List<String> videoIds) {
   // Re-run (and therefore re-filter) when the blocklist changes — broad changes
   // bump this version but emit no granular removed-id signal (#5104).
   ref.watch(blocklistVersionProvider);
+  // Lives as long as this read, so a screen that asks after it ended knows.
+  ref.listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
 
-  return _listVideos(
+  return _videoEventsByIds(videoIds, _LiveDeps(ref));
+}
+
+Stream<List<VideoEvent>> _videoEventsByIds(
+  List<String> videoIds,
+  _LiveDeps live,
+) async* {
+  yield* _listVideos(
     videoRefs: videoIds,
-    live: _LiveDeps(ref),
+    live: live,
     logName: 'VideoEventsByIds',
   );
+  live.settleVideoEventsByIds(videoIds);
+}
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+@riverpod
+class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
+  @override
+  bool build(List<String> videoIds) {
+    // The read starts over when this changes, so it is unsettled again.
+    ref.watch(blocklistVersionProvider);
+    return false;
+  }
+
+  void settle() => state = true;
 }
 
 /// The videos [videoRefs] names (64-hex event ids and `kind:pubkey:d-tag`

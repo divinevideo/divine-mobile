@@ -927,7 +927,7 @@ class CuratedListsState extends _$CuratedListsState {
       cacheWriteCoordinator: ref.watch(
         curatedListCacheWriteCoordinatorProvider,
       ),
-      // Read when an append needs it, not watched: the repository listens to
+      // Read when a save needs it, not watched: the repository listens to
       // this provider, so watching it here would be a cycle.
       forgetCachedSeries: (seriesCoordinate) async {
         if (!providerRef.mounted) return;

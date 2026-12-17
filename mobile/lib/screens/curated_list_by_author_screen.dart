@@ -72,8 +72,12 @@ class CuratedListByAuthorScreen extends ConsumerWidget {
     if (initial != null &&
         initial.pubkey == authorPubkey &&
         initial.id == listId) {
+      final position = initialListIndex;
+      final reference = position != null && position >= 0
+          ? initial.videoEventIds.elementAtOrNull(position)
+          : null;
       return CuratedListFeedScreen(
-        key: feedKey,
+        key: ValueKey((feedKey, reference)),
         listId: initial.id,
         listName: initial.name,
         videoIds: initial.videoEventIds,

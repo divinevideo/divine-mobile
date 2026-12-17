@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_series/video_series_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
@@ -68,24 +69,103 @@ class SeriesChip extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final repository = ref.watch(curatedListRepositoryProvider);
+    final viewer = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    final isOwnVideo = viewer == video.pubkey;
+    CuratedList? currentOwnedSeries() {
+      if (!context.mounted) return null;
+      final list = _seriesFrom(
+        ref.read(curatedListsStateProvider),
+        seriesCoordinate,
+      );
+      return list != null && _isLocallyOwned(ref, list) ? list : null;
+    }
+
+    bool wasSeriesDeleted() =>
+        context.mounted &&
+        currentOwnedSeries() == null &&
+        _wasDeletedHere(ref, seriesCoordinate);
+
     return BlocProvider<VideoSeriesCubit>(
-      key: ValueKey((repository, seriesCoordinate, episodeCoordinate)),
+      key: ValueKey((
+        repository,
+        seriesCoordinate,
+        episodeCoordinate,
+        isOwnVideo,
+      )),
       create: (_) {
         final cubit = VideoSeriesCubit(
           repository: repository,
           seriesCoordinate: seriesCoordinate,
           episodeCoordinate: episodeCoordinate,
+          wasSeriesDeleted: isOwnVideo ? wasSeriesDeleted : null,
         );
         runDetached(
-          cubit.load(),
+          cubit.load(
+            currentOwnedSeries: isOwnVideo ? currentOwnedSeries : null,
+          ),
           'load video series',
           logName: 'SeriesChip',
           category: LogCategory.ui,
         );
         return cubit;
       },
-      child: const SeriesChipView(),
+      child: isOwnVideo
+          ? _OwnedSeriesChipView(seriesCoordinate: seriesCoordinate)
+          : const SeriesChipView(),
     );
+  }
+}
+
+CuratedList? _seriesFrom(
+  AsyncValue<List<CuratedList>> snapshot,
+  String coordinate,
+) {
+  for (final list in snapshot.asData?.value ?? const <CuratedList>[]) {
+    if ('$_curatedListKind:${list.authorScopedId}' == coordinate) return list;
+  }
+  return null;
+}
+
+bool _isLocallyOwned(WidgetRef ref, CuratedList list) {
+  final service = ref.read(curatedListsStateProvider.notifier).service;
+  return service != null &&
+      service.isCurrentSession &&
+      service.isOwnedList(list.authorScopedId);
+}
+
+bool _wasDeletedHere(WidgetRef ref, String seriesCoordinate) {
+  final service = ref.read(curatedListsStateProvider.notifier).service;
+  return service != null &&
+      service.isCurrentSession &&
+      service.wasListDeleted(
+        seriesCoordinate.substring('$_curatedListKind:'.length),
+      );
+}
+
+/// Applies edits from Manage to a chip that stays mounted behind the list.
+class _OwnedSeriesChipView extends ConsumerWidget {
+  const _OwnedSeriesChipView({required this.seriesCoordinate});
+
+  final String seriesCoordinate;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(
+      curatedListsStateProvider.select(
+        (snapshot) => _seriesFrom(snapshot, seriesCoordinate),
+      ),
+      (_, list) {
+        // Lists also go missing while the service restarts, which says nothing
+        // about this series.
+        if (list == null && !_wasDeletedHere(ref, seriesCoordinate)) return;
+        context.read<VideoSeriesCubit>().applyLocalRevision(
+          list != null && _isLocallyOwned(ref, list) ? list : null,
+        );
+      },
+    );
+    return const SeriesChipView();
   }
 }
 
