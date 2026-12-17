@@ -19,10 +19,12 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_bridge.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_screen.dart';
+import 'package:openvine/screens/apps/sandbox_file_panel.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../../helpers/test_provider_overrides.dart' show MockAuthService;
 
@@ -66,6 +68,48 @@ void main() {
 
         expect(tester.takeException(), isNull);
       },
+    );
+
+    testWidgets(
+      'does not load the page when the Apple file panel is unavailable',
+      (
+        tester,
+      ) async {
+        final platform = _FilePanelWebViewPlatform();
+        WebViewPlatform.instance = platform;
+        const channel = MethodChannel(SandboxFilePanel.channelName);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            if (call.method == 'attach') {
+              throw PlatformException(code: 'WEBVIEW_NOT_FOUND');
+            }
+            return null;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NostrAppSandboxScreen(
+              app: _fixtureApp(),
+              currentUserPubkeyOverride: 'f' * 64,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(platform.controller.loadRequestCallCount, 0);
+        expect(find.text('Integration unavailable'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.macOS}),
     );
 
     testWidgets('back button uses browser history before leaving the app', (
@@ -1455,6 +1499,34 @@ class _ThrowOnBackgroundColorWebViewPlatform extends WebViewPlatform {
   ) {
     return _FakeNavigationDelegate(params);
   }
+}
+
+class _FilePanelWebViewPlatform extends _ThrowOnBackgroundColorWebViewPlatform {
+  late final _FilePanelWebViewController controller;
+
+  @override
+  PlatformWebViewController createPlatformWebViewController(
+    PlatformWebViewControllerCreationParams params,
+  ) => controller = _FilePanelWebViewController(params);
+}
+
+class _FilePanelWebViewController
+    extends _ThrowOnBackgroundColorWebViewController
+    implements WebKitWebViewController {
+  _FilePanelWebViewController(super.params);
+
+  int loadRequestCallCount = 0;
+
+  @override
+  int get webViewIdentifier => 7;
+
+  @override
+  Future<void> loadRequest(LoadRequestParams params) async {
+    loadRequestCallCount++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _HistoryAwareWebViewPlatform extends WebViewPlatform {

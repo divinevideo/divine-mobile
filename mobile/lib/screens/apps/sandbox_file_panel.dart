@@ -14,7 +14,7 @@ enum SandboxFilePanelMode {
   /// File inputs are blocked: the OS has no open-panel hook (iOS before 18.4).
   refused,
 
-  /// Nothing was installed, so WebKit's own panel still runs.
+  /// Nothing was installed. The sandbox must not load its page.
   unavailable,
 }
 
@@ -93,8 +93,7 @@ class SandboxFilePanel {
 
   void _logUnavailable(Object error, StackTrace stackTrace) {
     Log.warning(
-      'Sandbox file panel hook unavailable for web view $webViewId; '
-      "WebKit's own file panel stays in place",
+      'Sandbox file panel hook unavailable for web view $webViewId',
       name: 'SandboxFilePanel',
       category: LogCategory.ui,
       error: error,

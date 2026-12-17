@@ -98,6 +98,7 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
   late final String _bridgeNonce;
   bool _isNativeAttestationActive = false;
   SandboxFilePanel? _filePanel;
+  bool _filePanelUnavailable = false;
   StreamSubscription<dynamic>? _attestedMessageSubscription;
 
   String? get _currentUserPubkey =>
@@ -318,8 +319,17 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
     // WebKit's own file panel hands the page the original photo, GPS and
     // device EXIF included (#9074). Route it through the same stripping
     // picker as Android, or refuse file inputs where iOS has no hook.
+    if (!mounted) return;
     if (platformController is WebKitWebViewController) {
-      await _attachFilePanel(platformController.webViewIdentifier);
+      final mode = await _attachFilePanel(platformController.webViewIdentifier);
+      if (!mounted) return;
+      if (mode == SandboxFilePanelMode.unavailable) {
+        setState(() {
+          _filePanelUnavailable = true;
+          _webViewController = null;
+        });
+        return;
+      }
     }
 
     // Replace the pigeon message channel with the native frame-attesting one
@@ -331,10 +341,10 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
       await _activateNativeAttestation(controller);
     }
 
-    await _loadSandboxPage(launchUri);
+    if (mounted) await _loadSandboxPage(launchUri);
   }
 
-  Future<void> _attachFilePanel(int webViewId) async {
+  Future<SandboxFilePanelMode> _attachFilePanel(int webViewId) async {
     final imagePicker = ImagePicker();
     final filePanel = SandboxFilePanel(
       webViewId: webViewId,
@@ -349,6 +359,7 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
         category: LogCategory.ui,
       );
     }
+    return mode;
   }
 
   bool _shouldBootstrapNavigation(NavigationRequest request, Uri uri) {
@@ -700,7 +711,13 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
       body: Stack(
         children: [
           Positioned.fill(child: _buildSandboxBody()),
-          if (_blockedUri != null)
+          if (_filePanelUnavailable)
+            Positioned.fill(
+              child: _SandboxStatusCard(
+                title: context.l10n.appsSandboxUnavailableTitle,
+              ),
+            )
+          else if (_blockedUri != null)
             Positioned.fill(
               child: _SandboxStatusCard(
                 title: context.l10n.appsSandboxBlockedTitle,
@@ -739,12 +756,12 @@ class _NostrAppSandboxScreenState extends ConsumerState<NostrAppSandboxScreen> {
 class _SandboxStatusCard extends StatelessWidget {
   const _SandboxStatusCard({
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.showSpinner = false,
   });
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool showSpinner;
 
   @override
@@ -786,14 +803,16 @@ class _SandboxStatusCard extends StatelessWidget {
                     color: context.vineColors.onSurface,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: VineTheme.bodyLargeFont(
-                    color: context.vineColors.onSurfaceVariant,
+                if (subtitle case final subtitle?) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: VineTheme.bodyLargeFont(
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
