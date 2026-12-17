@@ -182,9 +182,14 @@ class _ListEpisodeTagsFieldState extends State<ListEpisodeTagsField> {
               fillBorderRadius: _fieldRadius,
               contentPadding: _fieldPadding,
               enabled: widget.enabled,
-              suffixIcon: DivineIcon(
-                icon: DivineIconName.caretDown,
-                color: context.vineColors.accentPositive,
+              // Centered, or the decorator's 48 dp slot stretches the icon.
+              suffixIcon: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: DivineIcon(
+                  icon: DivineIconName.caretDown,
+                  color: context.vineColors.accentPositive,
+                ),
               ),
             ),
           ),
