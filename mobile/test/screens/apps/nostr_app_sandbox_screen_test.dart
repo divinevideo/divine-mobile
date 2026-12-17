@@ -1099,9 +1099,12 @@ void main() {
           final original = img.encodeJpg(img.Image(width: 2, height: 2));
           await file.writeAsBytes(original);
           when(
-            () => picker.pickImage(source: ImageSource.gallery),
+            () => picker.pickImage(
+              source: ImageSource.gallery,
+              requestFullMetadata: false,
+            ),
           ).thenAnswer((_) async => XFile(file.path));
-          when(picker.pickMultiImage)
+          when(() => picker.pickMultiImage(requestFullMetadata: false))
               .thenAnswer((_) async => [XFile(file.path)]);
           var nativeCalls = 0;
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -1123,8 +1126,12 @@ void main() {
     }
 
     test('returns a file:// URI picked from the gallery', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => XFile('/tmp/badge.png'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile('/tmp/badge.png'));
 
       final result = await sandboxAndroidFileSelector(
         params(),
@@ -1137,8 +1144,12 @@ void main() {
 
     test('strips image metadata before returning the file URI', () async {
       final strippedPaths = <String>[];
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => XFile('/tmp/badge.png'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile('/tmp/badge.png'));
 
       final result = await sandboxAndroidFileSelector(
         params(),
@@ -1154,8 +1165,12 @@ void main() {
     });
 
     test('uses the camera when the input requests capture', () async {
-      when(() => picker.pickImage(source: ImageSource.camera))
-          .thenAnswer((_) async => XFile('/tmp/shot.jpg'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.camera,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile('/tmp/shot.jpg'));
 
       final result = await sandboxAndroidFileSelector(
         params(isCaptureEnabled: true),
@@ -1164,12 +1179,21 @@ void main() {
       );
 
       expect(result, equals(['file:///tmp/shot.jpg']));
-      verifyNever(() => picker.pickImage(source: ImageSource.gallery));
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      );
     });
 
     test('returns empty when the user cancels the picker', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => null);
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => null);
 
       final result = await sandboxAndroidFileSelector(
         params(),
@@ -1181,7 +1205,7 @@ void main() {
     });
 
     test('picks multiple images in openMultiple mode', () async {
-      when(() => picker.pickMultiImage())
+      when(() => picker.pickMultiImage(requestFullMetadata: false))
           .thenAnswer((_) async => [XFile('/tmp/a.png'), XFile('/tmp/b.png')]);
 
       final result = await sandboxAndroidFileSelector(
@@ -1196,8 +1220,12 @@ void main() {
     test(
       'uses the camera for openMultiple when capture is requested',
       () async {
-        when(() => picker.pickImage(source: ImageSource.camera))
-            .thenAnswer((_) async => XFile('/tmp/capture.jpg'));
+        when(
+          () => picker.pickImage(
+            source: ImageSource.camera,
+            requestFullMetadata: false,
+          ),
+        ).thenAnswer((_) async => XFile('/tmp/capture.jpg'));
 
         final result = await sandboxAndroidFileSelector(
           params(mode: FileSelectorMode.openMultiple, isCaptureEnabled: true),
@@ -1206,8 +1234,13 @@ void main() {
         );
 
         expect(result, equals(['file:///tmp/capture.jpg']));
-        verifyNever(() => picker.pickMultiImage());
-        verifyNever(() => picker.pickImage(source: ImageSource.gallery));
+        verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
+        verifyNever(
+          () => picker.pickImage(
+            source: ImageSource.gallery,
+            requestFullMetadata: false,
+          ),
+        );
       },
     );
 
@@ -1219,9 +1252,19 @@ void main() {
       );
 
       expect(result, isEmpty);
-      verifyNever(() => picker.pickImage(source: ImageSource.gallery));
-      verifyNever(() => picker.pickImage(source: ImageSource.camera));
-      verifyNever(() => picker.pickMultiImage());
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.camera,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
     });
 
     test('does not open the picker for a non-image accept type', () async {
@@ -1231,14 +1274,28 @@ void main() {
       );
 
       expect(result, isEmpty);
-      verifyNever(() => picker.pickImage(source: ImageSource.gallery));
-      verifyNever(() => picker.pickImage(source: ImageSource.camera));
-      verifyNever(() => picker.pickMultiImage());
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(
+        () => picker.pickImage(
+          source: ImageSource.camera,
+          requestFullMetadata: false,
+        ),
+      );
+      verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
     });
 
     test('falls back to gallery images when no accept type is set', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenAnswer((_) async => XFile('/tmp/any.webp'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenAnswer((_) async => XFile('/tmp/any.webp'));
 
       final result = await sandboxAndroidFileSelector(
         params(acceptTypes: const []),
@@ -1255,8 +1312,12 @@ void main() {
     for (final anyToken in const ['', '*', '*/*']) {
       test('opens the gallery for the accept-anything token '
           '"$anyToken"', () async {
-        when(() => picker.pickImage(source: ImageSource.gallery))
-            .thenAnswer((_) async => XFile('/tmp/any.png'));
+        when(
+          () => picker.pickImage(
+            source: ImageSource.gallery,
+            requestFullMetadata: false,
+          ),
+        ).thenAnswer((_) async => XFile('/tmp/any.png'));
 
         final result = await sandboxAndroidFileSelector(
           params(acceptTypes: [anyToken]),
@@ -1272,8 +1333,12 @@ void main() {
       test(
         'opens the gallery for image extension token "$extension"',
         () async {
-          when(() => picker.pickImage(source: ImageSource.gallery))
-              .thenAnswer((_) async => XFile('/tmp/extension-image'));
+          when(
+            () => picker.pickImage(
+              source: ImageSource.gallery,
+              requestFullMetadata: false,
+            ),
+          ).thenAnswer((_) async => XFile('/tmp/extension-image'));
 
           final result = await sandboxAndroidFileSelector(
             params(acceptTypes: [extension]),
@@ -1287,8 +1352,12 @@ void main() {
     }
 
     test('returns empty when picking throws', () async {
-      when(() => picker.pickImage(source: ImageSource.gallery))
-          .thenThrow(Exception('picker exploded'));
+      when(
+        () => picker.pickImage(
+          source: ImageSource.gallery,
+          requestFullMetadata: false,
+        ),
+      ).thenThrow(Exception('picker exploded'));
 
       final result = await sandboxAndroidFileSelector(
         params(),

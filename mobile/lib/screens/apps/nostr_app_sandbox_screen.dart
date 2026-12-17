@@ -3,7 +3,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -12,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
-import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_app_bridge_repository/nostr_app_bridge_repository.dart';
@@ -20,6 +18,7 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/apps/nostr_app_sandbox_bridge.dart';
+import 'package:openvine/screens/apps/sandbox_image_selection.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/apps/nostr_app_permission_prompt_sheet.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -32,7 +31,6 @@ typedef SandboxViewBuilder = Widget Function(
   void Function(Uri uri) onNavigationAttempt,
 );
 typedef SandboxJavaScriptRunner = Future<void> Function(String script);
-typedef SandboxImageMetadataStripper = Future<File> Function(File imageFile);
 
 const _bridgePayloadObjectMessage = 'Bridge payload must be a JSON object';
 const _bridgeMethodRequiredMessage = 'Bridge method is required';
@@ -782,10 +780,10 @@ class _BootstrappedSandboxPage {
 ///
 /// This intentionally narrows Android sandbox uploads to images for now:
 /// camera when the input requests capture, gallery otherwise. Picked files are
-/// stripped of metadata before being exposed to the sandbox so third-party apps
-/// do not receive GPS or device EXIF. Returns an empty list when the input wants
-/// a non-image type, save mode, or the user cancels, which the WebView treats as
-/// "no file selected".
+/// stripped of metadata by [pickStrippedSandboxImages] before being exposed to
+/// the sandbox. Returns an empty list when the input wants a non-image type,
+/// save mode, or the user cancels, which the WebView treats as "no file
+/// selected".
 @visibleForTesting
 Future<List<String>> sandboxAndroidFileSelector(
   FileSelectorParams params,
@@ -800,55 +798,13 @@ Future<List<String>> sandboxAndroidFileSelector(
     return const <String>[];
   }
 
-  final stripMetadata =
-      metadataStripper ?? ImageMetadataStripper.stripMetadataInPlaceOrThrow;
-
-  try {
-    if (params.mode == FileSelectorMode.openMultiple) {
-      if (params.isCaptureEnabled) {
-        final file = await picker.pickImage(source: ImageSource.camera);
-        if (file == null) {
-          return const <String>[];
-        }
-        return await _strippedFileUris([file], stripMetadata);
-      }
-      final files = await picker.pickMultiImage();
-      return await _strippedFileUris(files, stripMetadata);
-    }
-
-    final source = params.isCaptureEnabled
-        ? ImageSource.camera
-        : ImageSource.gallery;
-    final file = await picker.pickImage(source: source);
-    if (file == null) {
-      return const <String>[];
-    }
-    return await _strippedFileUris([file], stripMetadata);
-  } catch (error, stackTrace) {
-    // Expected, user-driven paths land here too (e.g. denying the camera
-    // permission throws PlatformException), so log at warning, not error.
-    Log.log(
-      'Sandbox WebView file selection failed: $error',
-      name: 'NostrAppSandboxScreen',
-      category: LogCategory.ui,
-      level: LogLevel.warning,
-      error: error,
-      stackTrace: stackTrace,
-    );
-    return const <String>[];
-  }
-}
-
-Future<List<String>> _strippedFileUris(
-  List<XFile> files,
-  SandboxImageMetadataStripper stripMetadata,
-) async {
-  final strippedFiles = <String>[];
-  for (final file in files) {
-    final strippedFile = await stripMetadata(File(file.path));
-    strippedFiles.add(Uri.file(strippedFile.path).toString());
-  }
-  return strippedFiles;
+  final paths = await pickStrippedSandboxImages(
+    picker,
+    multiple: params.mode == FileSelectorMode.openMultiple,
+    fromCamera: params.isCaptureEnabled,
+    metadataStripper: metadataStripper,
+  );
+  return [for (final path in paths) Uri.file(path).toString()];
 }
 
 /// Whether the `<input accept="…">` tokens permit an image.
