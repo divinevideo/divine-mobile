@@ -9635,7 +9635,7 @@ void main() {
           (_) async => [
             cachedRow('like', firstId),
             cachedRow('listAdd', '34236:$userPubkey:listed-vine'),
-            cachedRow('like', secondId),
+            cachedRow('listAdd', secondId),
           ],
         );
         when(() => funnelcakeApiClient.getVideosByIds(any())).thenAnswer(
