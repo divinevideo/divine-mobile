@@ -21,11 +21,6 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "28.2.13676358"
 
-    // Keep the engine, Dart code and native plugins together in Play's base
-    // APK. A missing ABI split otherwise leaves no Flutter runtime to start.
-    // This does not affect flutter build apk --split-per-abi for direct installs.
-    bundle.abi.enableSplit = false
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
