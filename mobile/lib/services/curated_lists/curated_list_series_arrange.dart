@@ -6,10 +6,11 @@ part of '../curated_list_service.dart';
 /// The items of [series] once its episodes are arranged as [after].
 ///
 /// [before] is the order the creator started from, so anything missing from
-/// [after] is one they took out. An episode another device added since then
-/// goes last, and one it took out stays out. [removedAliases] are other names
-/// the list may hold a removed episode by. Items that are not episodes keep
-/// their place.
+/// [after] is one they took out. When they moved none, the rest keep the order
+/// the series has now; otherwise an episode another device added since then
+/// goes last. One another device took out stays out. [removedAliases] are
+/// other names the list may hold a removed episode by. Items that are not
+/// episodes keep their place.
 @visibleForTesting
 List<String> arrangedSeriesItems(
   CuratedList series, {
@@ -18,10 +19,14 @@ List<String> arrangedSeriesItems(
   Set<String> removedAliases = const {},
 }) {
   final episodes = series.seriesEpisodes.toSet();
-  final known = before.toSet();
+  final removed = before.toSet().difference(after.toSet());
+  final moved = !const ListEquality<String>().equals([
+    for (final episode in before)
+      if (!removed.contains(episode)) episode,
+  ], after);
   final arranged = {
-    ...after.where(episodes.contains),
-    ...episodes.where((episode) => !known.contains(episode)),
+    if (moved) ...after.where(episodes.contains),
+    ...episodes.where((episode) => !removed.contains(episode)),
   }.iterator;
   return [
     for (final item in series.videoEventIds)
@@ -59,7 +64,14 @@ extension _CuratedListSeriesArrange on CuratedListService {
           after: after,
           removedAliases: removedAliases,
         );
-        if (const ListEquality<String>().equals(items, current.videoEventIds)) {
+        // What this device durably saved is sent by the next sync, so it
+        // counts; a save that threw may be in memory alone.
+        bool isStored() => const ListEquality<String>().equals(
+          items,
+          _cacheStore.acknowledgedList(current.authorScopedId)?.videoEventIds,
+        );
+        if (const ListEquality<String>().equals(items, current.videoEventIds) &&
+            isStored()) {
           return true;
         }
         try {
@@ -79,12 +91,8 @@ extension _CuratedListSeriesArrange on CuratedListService {
           );
           return false;
         }
-        // No relay took it. What this device durably saved is sent by the
-        // next sync, so it counts; a save that threw may be in memory alone.
-        return savedLocally = const ListEquality<String>().equals(
-          items,
-          _cacheStore.acknowledgedList(current.authorScopedId)?.videoEventIds,
-        );
+        // No relay took it.
+        return savedLocally = isStored();
       },
       allowOfflineDraft: true,
       cancelled: false,

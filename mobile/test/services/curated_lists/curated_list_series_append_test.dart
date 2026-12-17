@@ -861,6 +861,28 @@ void main() {
         expect(saved, isFalse);
       });
 
+      test('stores the order on an offline retry after a save that '
+          'threw', () async {
+        final (service, series) = await seriesOf([_episode1, _episode2]);
+        storage.throwOnWriteHolding = '"$_episode2","$_episode1"';
+        Future<bool> save() => service.arrangeSeries(
+          series.authorScopedId,
+          before: [_episode1, _episode2],
+          after: [_episode2, _episode1],
+        );
+        Future<List<String>> stored() async => (await savedLists())
+            .singleWhere((list) => list.id == series.id)
+            .seriesEpisodes;
+        expect(await save(), isFalse);
+        expect(await stored(), equals([_episode1, _episode2]));
+        failCurrentVersionReads();
+
+        expect(await save(), isTrue);
+
+        expect(await stored(), equals([_episode2, _episode1]));
+        expect(sent, isEmpty);
+      });
+
       test('sends nothing when the series is already arranged so', () async {
         final (service, series) = await seriesOf([_episode1, _episode2]);
 

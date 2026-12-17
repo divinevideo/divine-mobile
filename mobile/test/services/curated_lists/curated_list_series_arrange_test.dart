@@ -48,6 +48,17 @@ void main() {
       );
     });
 
+    test("takes an episode out of another device's newer order", () {
+      expect(
+        arrangedSeriesItems(
+          _series([_episode(4), _episode(3), _episode(2), _episode(1)]),
+          before: [_episode(1), _episode(2), _episode(3)],
+          after: [_episode(1), _episode(3)],
+        ),
+        equals([_episode(4), _episode(3), _episode(1)]),
+      );
+    });
+
     test('does not bring back an episode another device removed', () {
       expect(
         arrangedSeriesItems(
