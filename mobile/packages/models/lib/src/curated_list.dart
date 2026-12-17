@@ -308,6 +308,13 @@ class CuratedList extends Equatable {
     );
   }
 
+  /// The preserved tags with [continuous] playback set, for a series and a
+  /// non-null [continuous]; otherwise the preserved tags as they are.
+  List<List<String>> tagsWithPlayback({required bool? continuous}) =>
+      continuous == null || !isSeries
+      ? preservedTags
+      : withContinuousPlayback(continuous: continuous).preservedTags;
+
   static bool _isPlaybackTag(List<String> tag) =>
       tag.isNotEmpty && tag[0] == continuousPlaybackTag[0];
 

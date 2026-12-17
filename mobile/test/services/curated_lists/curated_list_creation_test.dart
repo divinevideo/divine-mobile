@@ -229,20 +229,18 @@ void main() {
           final created = await service.createSeries('Song');
           final series = (created as SeriesCreated).series;
 
-          expect(
-            await service.updateList(
-              listId: series.authorScopedId,
-              continuousPlayback: true,
-            ),
-            isTrue,
+          final switched = await service.updateListWithResult(
+            listId: series.authorScopedId,
+            continuousPlayback: true,
           );
+          expect(switched.succeeded, isTrue);
 
           expect(service.getListById(series.id)!.playsContinuously, isTrue);
           final switchedOn = CuratedListConverter.fromEvent(sent.last)!;
           expect(switchedOn.isSeries, isTrue);
           expect(switchedOn.playsContinuously, isTrue);
 
-          await service.updateList(
+          await service.updateListWithResult(
             listId: series.authorScopedId,
             continuousPlayback: false,
           );
@@ -259,7 +257,7 @@ void main() {
           final service = await buildService();
           final list = (await service.createList(name: 'Favorites'))!;
 
-          await service.updateList(
+          await service.updateListWithResult(
             listId: list.authorScopedId,
             continuousPlayback: true,
           );

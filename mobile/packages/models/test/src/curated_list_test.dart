@@ -542,6 +542,29 @@ void main() {
         );
       });
 
+      test('tagsWithPlayback sets playback only on a series asked to', () {
+        final list = createSubject().copyWith(
+          preservedTags: const [
+            ['L', 'genre'],
+          ],
+        );
+        final series = list.copyWith(
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+
+        expect(
+          series.tagsWithPlayback(continuous: true),
+          equals(const [
+            ['series', 'true'],
+            ['playback', 'continuous'],
+          ]),
+        );
+        expect(series.tagsWithPlayback(continuous: null), series.preservedTags);
+        expect(list.tagsWithPlayback(continuous: true), list.preservedTags);
+      });
+
       test('seriesEpisodes keeps the author short videos in order', () {
         final author = 'a' * 64;
         final first = '34236:$author:first';

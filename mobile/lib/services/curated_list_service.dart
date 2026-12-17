@@ -781,7 +781,6 @@ class CuratedListService extends ChangeNotifier {
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
-    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) => updateListWithResult(
@@ -795,16 +794,12 @@ class CuratedListService extends ChangeNotifier {
     allowedCollaborators: allowedCollaborators,
     thumbnailEventId: thumbnailEventId,
     playOrder: playOrder,
-    continuousPlayback: continuousPlayback,
     onLocalSaved: onLocalSaved,
     onPublicationUnconfirmed: onPublicationUnconfirmed,
   ).then((result) => result.succeeded);
 
   /// Updates metadata while identifying an impossible new private target.
   /// Other updates preserve the existing local-save and relay-ACK milestones.
-  ///
-  /// A non-null [continuousPlayback] sets whether a series plays as one
-  /// video; it changes nothing on a list that is not a series.
   Future<CuratedListUpdateResult> updateListWithResult({
     required String listId,
     String? name,
@@ -929,7 +924,7 @@ class CuratedListService extends ChangeNotifier {
           ? collaborators.isNotEmpty
           : isCollaborative ?? list.isCollaborative;
 
-      final edited = list.copyWith(
+      final updatedList = list.copyWith(
         pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
         name: name ?? list.name,
         description: description ?? list.description,
@@ -942,11 +937,9 @@ class CuratedListService extends ChangeNotifier {
         allowedCollaborators: collaborators,
         thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
         playOrder: playOrder ?? list.playOrder,
+        preservedTags: list.tagsWithPlayback(continuous: continuousPlayback),
         updatedAt: clock.now(),
       );
-      final updatedList = continuousPlayback == null || !list.isSeries
-          ? edited
-          : edited.withContinuousPlayback(continuous: continuousPlayback);
       if (!hasValidCuratedListVisibility(
         updatedList.isPublic,
         updatedList.isCollaborative,
