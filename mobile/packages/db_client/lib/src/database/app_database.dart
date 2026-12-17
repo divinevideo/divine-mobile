@@ -135,6 +135,7 @@ const _v34Columns = <(String, String)>[
     DmPushTicketRevocations,
     DmPushTicketHandoffs,
     DmNotifyRequests,
+    ProfileVisits,
   ],
   daos: [
     UserProfilesDao,
@@ -178,6 +179,7 @@ const _v34Columns = <(String, String)>[
     ChallengeRecordsDao,
     DmPushTicketsDao,
     DmNotifyRequestsDao,
+    ProfileVisitsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -188,7 +190,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 44;
+  int get schemaVersion => 45;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -502,6 +504,11 @@ class AppDatabase extends _$AppDatabase {
         // `createTable` does not emit `@TableIndex.sql` indexes; see the
         // `from < 13` step above.
         await _createSavedEffectStyleIndexes();
+      }
+      if (from < 45 && to >= 45) {
+        // Composite primary key, no `@TableIndex.sql`, so `createTable` is
+        // the whole job; see the `from < 13` step.
+        await m.createTable(profileVisits);
       }
     },
     beforeOpen: (details) async {
@@ -2535,6 +2542,12 @@ class AppDatabase extends _$AppDatabase {
       await dmNotifyRequestsDao.deleteExpired(
         DateTime.now().millisecondsSinceEpoch ~/ 1000,
       );
+    }
+
+    // Profile visits a year old say nothing useful about what is new. Guarded
+    // for the same reason as the table above.
+    if (await _tableExists('profile_visits')) {
+      await profileVisitsDao.deleteExpired(DateTime.now());
     }
 
     return CleanupResult(

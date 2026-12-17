@@ -2591,6 +2591,24 @@ void main() {
         },
       );
 
+      test('sweeps profile visits with the same accounts kept', () async {
+        final visitSweeps = <Set<String>>[];
+        service
+          ..onConversationSweep = null
+          ..onProfileVisitSweep = (keep) async {
+            visitSweeps.add(keep);
+            return 0;
+          };
+        await rememberAccounts([knownPubkey]);
+        await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+        await service.sweepRowsOfUnknownAccounts();
+
+        expect(visitSweeps, [
+          {knownPubkey, activePubkey},
+        ]);
+      });
+
       test('removes the DM push-ticket flags of accounts the device no '
           'longer knows, keeping known and active ones', () async {
         const unknownPubkey =

@@ -2787,3 +2787,29 @@ class DmNotifyRequests extends Table {
   @override
   Set<Column> get primaryKey => {ownerPubkey, wrapId};
 }
+
+/// When each account last visited other people's profiles, so the profile card
+/// can show what someone posted since.
+///
+/// Local only: nothing is published about a visit. Rows are kept across an
+/// account switch, since every read names its owner, and are deleted when the
+/// account leaves the device. They expire after a
+/// year (`ProfileVisitsDao.deleteExpired`, called from
+/// `AppDatabase.runStartupCleanup`).
+@DataClassName('ProfileVisitRow')
+class ProfileVisits extends Table {
+  @override
+  String get tableName => 'profile_visits';
+
+  /// Hex public key of the account that made the visit.
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+
+  /// Hex public key of the person visited.
+  TextColumn get profilePubkey => text().named('profile_pubkey')();
+
+  /// Unix milliseconds of the latest visit.
+  IntColumn get visitedAt => integer().named('visited_at')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, profilePubkey};
+}

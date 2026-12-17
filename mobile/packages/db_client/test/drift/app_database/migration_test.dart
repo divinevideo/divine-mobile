@@ -597,8 +597,36 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 44', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 44);
+    test('current schema version is 45', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 45);
+    });
+
+    test('v45 adds profile_visits and keeps the watch history', () async {
+      final schema = await verifier.schemaAt(44);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO seen_videos (video_id, first_seen_at, last_seen_at) '
+        "VALUES ('kept-across-v45', 1, 4102444800000)",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 45);
+
+      expect(await db.seenVideosDao.getAllSeenIds(), {'kept-across-v45'});
+      final visitedAt = DateTime(2026, 12, 16);
+      await db.profileVisitsDao.recordVisit(
+        ownerPubkey: 'a',
+        profilePubkey: 'b',
+        visitedAt: visitedAt,
+      );
+      expect(
+        await db.profileVisitsDao.lastVisit(
+          ownerPubkey: 'a',
+          profilePubkey: 'b',
+        ),
+        visitedAt,
+      );
     });
 
     test('v43 adds saved_effect_styles with its owner index and keeps the '

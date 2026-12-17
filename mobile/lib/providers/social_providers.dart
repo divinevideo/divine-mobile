@@ -965,6 +965,12 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             'dmPushTickets',
             () => db.dmPushTicketsDao.clearAllForUser(userPubkey),
           );
+          // Whose profiles the account visited. Same reasoning: kept across a
+          // switch, swept at launch if this fails.
+          await safeCleanup(
+            'profileVisits',
+            () => db.profileVisitsDao.deleteAllForOwner(userPubkey),
+          );
         }
         // Received video DMs stay on the device across a switch, like the
         // conversations they belong to, and go with the account. Not
@@ -1282,7 +1288,8 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
     ..onDirectMessageSweep = db.directMessagesDao.deleteForOwnersNotIn
     ..onQueuedViewSweep = db.pendingViewEventsDao.deleteForUsersNotIn
     ..onKeptDmVideoSweep = DmVideoStore.sweepOwners
-    ..onDmPushTicketSweep = db.dmPushTicketsDao.deleteForOwnersNotIn;
+    ..onDmPushTicketSweep = db.dmPushTicketsDao.deleteForOwnersNotIn
+    ..onProfileVisitSweep = db.profileVisitsDao.deleteForOwnersNotIn;
   // Kept conversations, retractions and queued views outlive their account
   // when it leaves the known-accounts list without its own cleanup; collect
   // those once per launch as well as after every account cleanup (#10276,

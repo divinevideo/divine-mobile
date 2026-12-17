@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 44** (see `app_database.dart`).
+**Version: 45** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -784,3 +784,13 @@ version. The upgrade to v44 also runs the guarded repair, as every upgrade from
 v42 on now does: a v43 database ran it on every open, and an upgrade skips
 `beforeOpen`, so a v43 database that had lost a table would otherwise open its
 first v44 session without it.
+
+## Version 45: profile visits
+
+Version 45 adds `profile_visits`: when each account last visited other people's
+profiles, one row per account and person, so the profile card opened from the
+player can show what someone posted since. It is local only and never
+published. Rows expire after a year in the startup cleanup, stay across an
+account switch, and are deleted when the account leaves the device. Salvage
+drops the table beside `seen_videos`, which it is read with: the next visit
+writes the row again.
