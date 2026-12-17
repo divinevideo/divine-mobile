@@ -4393,27 +4393,29 @@ void main() {
         verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
       });
 
-      test('revokes the verifier OAuth cache for an oauth link', () async {
-        stubIdentityEvents([
-          _event(
-            id: _eventId(10),
-            kind: 10011,
-            tags: [
-              ['i', 'twitter:jack', 'oauth'],
-            ],
-          ),
-        ]);
-        when(
-          () => client.oauthRevokeUrl,
-        ).thenReturn('https://verifier.example/auth/oauth/revoke');
+      void stubRevoke(Future<void> Function() answer) {
         when(
           () => client.revokeOAuth(
             platform: any(named: 'platform'),
             identity: any(named: 'identity'),
             pubkey: any(named: 'pubkey'),
-            nip98Event: any(named: 'nip98Event'),
+            list: any(named: 'list'),
           ),
-        ).thenAnswer((_) async {});
+        ).thenAnswer((_) => answer());
+      }
+
+      test('sends the list it published as the unlink proof', () async {
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            tags: [
+              ['i', 'github:octocat', 'abc'],
+              ['i', 'twitter:jack', 'oauth'],
+            ],
+          ),
+        ]);
+        stubRevoke(() async {});
 
         await repo.removeClaim(
           const IdentityClaim(
@@ -4424,20 +4426,82 @@ void main() {
           ),
         );
 
-        expect(signedKind, equals(27235));
+        final published =
+            verify(
+                  () => nostrClient.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.kind, equals(10011));
         expect(
-          signedTags,
+          published.tags,
           equals([
-            ['u', 'https://verifier.example/auth/oauth/revoke'],
-            ['method', 'POST'],
+            ['i', 'github:octocat', 'abc'],
           ]),
         );
-        verify(
-          () => client.revokeOAuth(
+        final sent =
+            verify(
+                  () => client.revokeOAuth(
+                    platform: 'twitter',
+                    identity: 'jack',
+                    pubkey: _pubkey,
+                    list: captureAny(named: 'list'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(sent, equals(published.toJson()));
+      });
+
+      // The only test that catches signing a second list and sending that one:
+      // the default sign stub gives every event the same id.
+      test('signs only the list, no NIP-98 event', () async {
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            tags: [
+              ['i', 'twitter:jack', 'oauth'],
+            ],
+          ),
+        ]);
+        stubRevoke(() async {});
+        final signedKinds = <int>[];
+        repo = IdentityClaimsRepository(
+          verifierClient: client,
+          nostrClient: nostrClient,
+          identityEventsDao: identityEventsDao,
+          signEvent:
+              ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) async {
+                signedKinds.add(kind);
+                return _event(
+                  id: _eventId(2),
+                  kind: kind,
+                  tags: tags,
+                  createdAt: createdAt ?? 1000,
+                );
+              },
+        );
+
+        await repo.removeClaim(
+          const IdentityClaim(
+            pubkey: _pubkey,
             platform: 'twitter',
             identity: 'jack',
-            pubkey: _pubkey,
-            nip98Event: any(named: 'nip98Event'),
+            proof: IdentityClaim.oauthProof,
+          ),
+        );
+
+        expect(signedKinds, equals([10011]));
+        verify(
+          () => client.revokeOAuth(
+            platform: any(named: 'platform'),
+            identity: any(named: 'identity'),
+            pubkey: any(named: 'pubkey'),
+            list: any(named: 'list'),
           ),
         ).called(1);
       });
@@ -4452,17 +4516,36 @@ void main() {
             ],
           ),
         ]);
-        when(
-          () => client.oauthRevokeUrl,
-        ).thenReturn('https://verifier.example/auth/oauth/revoke');
-        when(
-          () => client.revokeOAuth(
-            platform: any(named: 'platform'),
-            identity: any(named: 'identity'),
-            pubkey: any(named: 'pubkey'),
-            nip98Event: any(named: 'nip98Event'),
+        stubRevoke(
+          () async => throw const VerifierApiException(409, 'still listed'),
+        );
+
+        final tags = await repo.removeClaim(
+          const IdentityClaim(
+            pubkey: _pubkey,
+            platform: 'twitter',
+            identity: 'jack',
+            proof: IdentityClaim.oauthProof,
           ),
-        ).thenThrow(const VerifierApiException(401, 'nope'));
+        );
+
+        expect(tags, isEmpty);
+        verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
+      });
+
+      test('keeps the unlink when the verifier is unreachable', () async {
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            tags: [
+              ['i', 'twitter:jack', 'oauth'],
+            ],
+          ),
+        ]);
+        stubRevoke(
+          () async => throw const VerifierNetworkException('offline'),
+        );
 
         final tags = await repo.removeClaim(
           const IdentityClaim(
@@ -4476,65 +4559,51 @@ void main() {
         expect(tags, isEmpty);
       });
 
-      test(
-        'skips the revoke when the signer refuses the NIP-98 event',
-        () async {
-          stubIdentityEvents([
-            _event(
-              id: _eventId(10),
-              kind: 10011,
-              tags: [
-                ['i', 'twitter:jack', 'oauth'],
-              ],
-            ),
-          ]);
-          when(
-            () => client.oauthRevokeUrl,
-          ).thenReturn('https://verifier.example/auth/oauth/revoke');
-          var signCalls = 0;
-          repo = IdentityClaimsRepository(
-            verifierClient: client,
-            nostrClient: nostrClient,
-            identityEventsDao: identityEventsDao,
-            signEvent:
-                ({
-                  required kind,
-                  required content,
-                  required tags,
-                  createdAt,
-                }) async {
-                  signCalls++;
-                  // Refuse only the NIP-98 event, so the unlink still lands.
-                  if (kind == 27235) return null;
-                  return _event(
-                    id: _eventId(2),
-                    kind: kind,
-                    tags: tags,
-                    createdAt: createdAt ?? 1000,
-                  );
-                },
+      // The list is only proof once it is the owner's published list: one no
+      // relay took would clear the sign-in while the claim stays listed.
+      test('does not revoke when no relay takes the list', () async {
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            tags: [
+              ['i', 'twitter:jack', 'oauth'],
+            ],
+          ),
+        ]);
+        stubRevoke(() async {});
+        when(() => nostrClient.publishEventAwaitOk(any())).thenAnswer((
+          invocation,
+        ) async {
+          final event = invocation.positionalArguments.single as Event;
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const [],
+            rejectedBy: const {'wss://relay.divine.video': 'blocked'},
+            noResponseFrom: const [],
           );
+        });
 
-          await repo.removeClaim(
+        await expectLater(
+          () => repo.removeClaim(
             const IdentityClaim(
               pubkey: _pubkey,
               platform: 'twitter',
               identity: 'jack',
               proof: IdentityClaim.oauthProof,
             ),
-          );
-
-          expect(signCalls, equals(2));
-          verifyNever(
-            () => client.revokeOAuth(
-              platform: any(named: 'platform'),
-              identity: any(named: 'identity'),
-              pubkey: any(named: 'pubkey'),
-              nip98Event: any(named: 'nip98Event'),
-            ),
-          );
-        },
-      );
+          ),
+          throwsA(isA<IdentityClaimPublishException>()),
+        );
+        verifyNever(
+          () => client.revokeOAuth(
+            platform: any(named: 'platform'),
+            identity: any(named: 'identity'),
+            pubkey: any(named: 'pubkey'),
+            list: any(named: 'list'),
+          ),
+        );
+      });
 
       test('does not revoke for a proof-post link', () async {
         stubIdentityEvents([
@@ -4561,7 +4630,7 @@ void main() {
             platform: any(named: 'platform'),
             identity: any(named: 'identity'),
             pubkey: any(named: 'pubkey'),
-            nip98Event: any(named: 'nip98Event'),
+            list: any(named: 'list'),
           ),
         );
       });
@@ -4591,7 +4660,7 @@ void main() {
             platform: any(named: 'platform'),
             identity: any(named: 'identity'),
             pubkey: any(named: 'pubkey'),
-            nip98Event: any(named: 'nip98Event'),
+            list: any(named: 'list'),
           ),
         );
       });
