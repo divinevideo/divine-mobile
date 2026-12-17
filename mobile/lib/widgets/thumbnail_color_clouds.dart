@@ -1,5 +1,5 @@
 // ABOUTME: Soft colour clouds that stand in for a video's missing picture
-// ABOUTME: Shared by feed thumbnails and the library's clips and drafts
+// ABOUTME: Shared by feed thumbnails, list fans, and library clips and drafts
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';

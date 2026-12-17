@@ -489,6 +489,29 @@ void main() {
           findsNothing,
           reason: 'the picture must have failed, not be loading still',
         );
+        // The clouds sit under the picture, so a failed picture that paints
+        // anything opaque would hide them and bring the flat slot back.
+        expect(
+          find.descendant(
+            of: find.byType(PassiveAuthThumbnailImage),
+            matching: find.byWidgetPredicate(
+              (widget) => switch (widget) {
+                ColoredBox(:final color) => color.a > 0,
+                DecoratedBox(decoration: BoxDecoration(:final color?)) =>
+                  color.a > 0,
+                DecoratedBox(
+                  decoration: BoxDecoration(:final gradient?),
+                ) =>
+                  gradient.colors.isNotEmpty,
+                _ => false,
+              },
+            ),
+          ),
+          findsNothing,
+          reason:
+              'nothing the failed picture leaves behind may cover the '
+              'colour clouds',
+        );
       });
 
       testWidgets('gives neighbouring clouds different colours, the same on '
@@ -966,8 +989,9 @@ void main() {
           buildSubject(
             userList: createUserList(pubkeys: [ghost]),
             profileOverrides: [
-              userProfileReactiveProvider(ghost)
-                  .overrideWith((ref) => Stream<UserProfile?>.value(null)),
+              userProfileReactiveProvider(
+                ghost,
+              ).overrideWith((ref) => Stream<UserProfile?>.value(null)),
             ],
           ),
         );
