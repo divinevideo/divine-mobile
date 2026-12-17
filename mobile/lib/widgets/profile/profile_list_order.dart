@@ -11,7 +11,7 @@ import 'package:models/models.dart';
 /// [seriesOnShelf] are left out, because the profile's series shelf shows them
 /// instead. Every other series stays, so one the shelf has not read, or could
 /// not, is never missing from both.
-List<CuratedList> newestVideoLists(
+List<CuratedList> newestVideoListsOffShelf(
   List<CuratedList> lists, {
   Set<String> seriesOnShelf = const {},
 }) => _newestFirst(

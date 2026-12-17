@@ -153,7 +153,7 @@ class _VideoListsGallery extends ConsumerWidget {
         .select<SeriesShelfCubit?, List<SeriesShelfSeries>>(
           (cubit) => cubit?.state.series ?? const [],
         );
-    final lists = newestVideoLists(
+    final lists = newestVideoListsOffShelf(
       videoLists,
       seriesOnShelf: {for (final entry in shelfSeries) entry.list.id},
     );

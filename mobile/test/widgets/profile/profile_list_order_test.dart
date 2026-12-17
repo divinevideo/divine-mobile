@@ -61,9 +61,9 @@ void main() {
     });
   });
 
-  group('newestVideoLists', () {
+  group('newestVideoListsOffShelf', () {
     test('puts the newest list first', () {
-      final lists = newestVideoLists([
+      final lists = newestVideoListsOffShelf([
         _video('oldest', DateTime(2026)),
         _video('newest', DateTime(2026, 4)),
       ]);
@@ -78,7 +78,7 @@ void main() {
       final ids = [for (var i = 0; i < 40; i++) 'v$i'];
 
       expect(
-        newestVideoLists([for (final id in ids) _video(id, at)]).map(
+        newestVideoListsOffShelf([for (final id in ids) _video(id, at)]).map(
           (list) => list.id,
         ),
         ids,
@@ -93,14 +93,14 @@ void main() {
       ];
 
       test('keeps series by default', () {
-        expect(newestVideoLists(videoLists).map((list) => list.id), [
+        expect(newestVideoListsOffShelf(videoLists).map((list) => list.id), [
           'plain',
           'story',
         ]);
       });
 
       test('leaves out the series the shelf shows and keeps every other', () {
-        final lists = newestVideoLists(
+        final lists = newestVideoListsOffShelf(
           [
             ...videoLists,
             _video('new-story', at, series: true, withEpisode: true),
@@ -113,7 +113,7 @@ void main() {
 
       test('keeps a list no longer marked a series while the shelf still '
           'shows it', () {
-        final lists = newestVideoLists(
+        final lists = newestVideoListsOffShelf(
           [_video('plain', at)],
           seriesOnShelf: {'plain'},
         );
