@@ -1577,10 +1577,9 @@ class VideosRepository {
       paginationCursor: page.nextBefore == null
           ? null
           : '$_recentRelayCursorPrefix${page.nextBefore}',
+      // The outage fallback can return disk-cached events. Only a live
+      // refresh can renew the retention window.
       cacheResult: isFirstPage && fetchGeneration == _latestCacheGeneration,
-      confirmedVideoKeys: {
-        for (final video in hydrated) video.feedDedupKey,
-      },
     );
   }
 

@@ -1520,6 +1520,54 @@ void main() {
           },
         );
 
+        test(
+          'a disk-cache fallback does not confirm a new relay discovery',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+              (_) async => [
+                _createVideoEvent(
+                  id: 'from-disk',
+                  pubkey: 'relay-author',
+                  videoUrl: 'https://example.com/cached.mp4',
+                  createdAt: 2500,
+                ),
+              ],
+            );
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+            );
+
+            final offline = await repo.getNewVideos(limit: 5);
+            expect(offline.videos.map((video) => video.id), ['from-disk']);
+
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(limit: 5),
+            ).thenAnswer(
+              (_) async => _recentPage([
+                _createVideoStats(
+                  id: 'api-video',
+                  pubkey: 'api-author',
+                  dTag: 'api-video',
+                  videoUrl: 'https://example.com/api.mp4',
+                  createdAt: 2000,
+                ),
+              ]),
+            );
+            when(
+              () => mockNostrClient.readEvents(any(), useCache: false),
+            ).thenAnswer(
+              (_) async =>
+                  const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+            );
+            final online = await repo.getNewVideos(limit: 5, skipCache: true);
+            expect(online.videos.map((video) => video.id), ['api-video']);
+          },
+        );
+
         test('passes limit and before to Funnelcake API', () async {
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
           when(
