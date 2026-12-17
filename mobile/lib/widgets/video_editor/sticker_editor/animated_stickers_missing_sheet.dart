@@ -5,10 +5,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show StickerData;
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/services/video_editor/video_render_failures.dart';
-
-export 'package:openvine/services/video_editor/video_render_failures.dart'
-    show AnimatedStickersMissingChoice;
+import 'package:openvine/models/video_editor/animated_stickers_missing_choice.dart';
 
 /// The names of [stickers] in the creator's language, as one list.
 String stickerNames(BuildContext context, Iterable<StickerData> stickers) {

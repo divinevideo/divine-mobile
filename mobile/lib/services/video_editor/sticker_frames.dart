@@ -11,6 +11,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:models/models.dart' show StickerData;
+import 'package:openvine/models/video_editor/animated_stickers_missing_choice.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart'
