@@ -157,6 +157,47 @@ void main() {
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
 
+    testWidgets(
+      'loads the page once the Apple file panel hook is attached',
+      (tester) async {
+        final platform = _FilePanelWebViewPlatform();
+        WebViewPlatform.instance = platform;
+        final attachedWebViewIds = <Object?>[];
+        const channel = MethodChannel(SandboxFilePanel.channelName);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            if (call.method != 'attach') return null;
+            attachedWebViewIds.add((call.arguments as Map)['webViewId']);
+            return 'picker';
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NostrAppSandboxScreen(
+              app: _fixtureApp(),
+              currentUserPubkeyOverride: 'f' * 64,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(attachedWebViewIds, [7]);
+        expect(platform.controller.loadRequestCallCount, 1);
+        expect(find.text('Integration unavailable'), findsNothing);
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+    );
+
     testWidgets('back button uses browser history before leaving the app', (
       tester,
     ) async {
