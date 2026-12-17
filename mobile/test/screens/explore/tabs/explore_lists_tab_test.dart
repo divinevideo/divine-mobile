@@ -1367,12 +1367,18 @@ void main() {
         tester,
       ) async {
         await pumpLongLists(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final focusedSegment = FocusManager.instance.primaryFocus;
         final atTop = tester.getRect(kindSwitch);
         await scrollBy(tester, 600);
         await scrollBy(tester, -24);
         expect(tester.getRect(kindSwitch), atTop);
-        await scrollBy(tester, 200);
-        expect(kindSwitch.hitTestable(), findsNothing);
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        final offset = position.pixels;
+        expect(offset, greaterThan(0));
 
         tester.platformDispatcher.accessibilityFeaturesTestValue =
             const FakeAccessibilityFeatures(disableAnimations: true);
@@ -1380,6 +1386,12 @@ void main() {
           tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
         );
         await tester.pumpAndSettle();
+        expect(kindSwitch.hitTestable(), findsOneWidget);
+        expect(FocusManager.instance.primaryFocus, same(focusedSegment));
+        expect(position.pixels, offset);
+
+        await scrollBy(tester, 200);
+        expect(kindSwitch.hitTestable(), findsNothing);
         await tester.drag(
           find.byType(CustomScrollView),
           const Offset(0, 24),

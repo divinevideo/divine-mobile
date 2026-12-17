@@ -436,20 +436,48 @@ class _GalleryScrollView extends StatefulWidget {
 
 class _GalleryScrollViewState extends State<_GalleryScrollView>
     with TickerProviderStateMixin {
+  GlobalKey _floatingHeaderKey = GlobalKey();
+  bool _reduceMotion = false;
+
+  RenderSliverFloatingPersistentHeader? get _floatingHeader {
+    final renderObject = _floatingHeaderKey.currentContext?.findRenderObject();
+    return renderObject is RenderSliverFloatingPersistentHeader
+        ? renderObject
+        : null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion == _reduceMotion) return;
+
+    // Flutter caches the duration of the first snap. Recreate the header and
+    // restore its visibility if it was floating over the scrolled cards.
+    final wasVisible = _floatingHeader?.geometry?.visible ?? false;
+    final newKey = GlobalKey();
+    _floatingHeaderKey = newKey;
+    _reduceMotion = reduceMotion;
+    if (wasVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _floatingHeaderKey != newKey) return;
+        _floatingHeader?.maybeStartSnapAnimation(ScrollDirection.forward);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final position = _PagePosition.of(context);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverPersistentHeader(
-          // Flutter's snap controller keeps the duration from its first snap.
-          key: ValueKey(reduceMotion),
+          key: _floatingHeaderKey,
           floating: true,
           delegate: _FloatingGalleryHeader(
             vsync: this,
-            duration: reduceMotion
+            duration: _reduceMotion
                 ? Duration.zero
                 : CollapsingToggle.transitionDuration,
             child: _GalleryGround(
