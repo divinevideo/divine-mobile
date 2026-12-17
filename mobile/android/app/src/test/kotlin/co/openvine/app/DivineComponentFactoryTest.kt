@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-class FlutterEngineInstallTest {
+class DivineComponentFactoryTest {
     @get:Rule val temp = TemporaryFolder()
 
     private fun apk(vararg entries: String): String {
@@ -43,12 +43,12 @@ class FlutterEngineInstallTest {
     }
 
     @Test
-    fun `standalone APK with a recoverable engine still reaches Flutter`() {
+    fun `a standalone APK with a matching engine is not missing`() {
         assertFalse(missingOnDualAbiPhone(apk("lib/arm64-v8a/libflutter.so"), null))
     }
 
     @Test
-    fun `a 32-bit process can recover a matching engine from a later compressed split`() {
+    fun `a 32-bit process finds a matching engine in a later split`() {
         val splits = arrayOf(apk("resources.arsc"), apk("lib/armeabi-v7a/libflutter.so"))
         assertFalse(missingOnDualAbiPhone(apk("classes.dex"), splits, is64Bit = false))
     }
