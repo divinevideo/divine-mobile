@@ -79,7 +79,7 @@ void main() {
 
       test('rejects an oversized animation in a catalog entry', () {
         expect(
-          () => StickerAnimation.fromJson({'width': 513, 'height': 256}),
+          () => StickerAnimation.fromJson(const {'width': 513, 'height': 256}),
           throwsFormatException,
         );
       });
