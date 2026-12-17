@@ -209,6 +209,7 @@ class _ListRow extends StatelessWidget {
       children: [
         ListPickerRow(
           media: DivineListMedia.videos(
+            placeholderSeed: list.id,
             thumbnailUrls: thumbnailUrls,
             videoCount: list.videoEventIds.length,
             pending: thumbnailsPending,
