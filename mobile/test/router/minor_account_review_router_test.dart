@@ -358,7 +358,7 @@ void main() {
           allowedResolution: resolution,
           instructions: const MinorReviewInstructions(
             title: 'Account review required',
-            body: 'We need parental consent information.',
+            body: 'Contact support about your account.',
           ),
           supportEmail: 'support@divine.video',
           moderationConversationPubkey: 'moderation-pubkey',
@@ -505,6 +505,38 @@ void main() {
         router.routeInformationProvider.value.uri.toString(),
         SupportCenterScreen.path,
       );
+    });
+
+    testWidgets('retired Greenlight paths redirect restricted accounts', (
+      tester,
+    ) async {
+      final container = ProviderContainer(
+        overrides: [
+          ...routerOverrides(),
+          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
+          currentMinorAccountReviewStatusProvider.overrideWith(
+            (ref) async => restrictedStatus(),
+          ),
+        ],
+      );
+      registerContainerTearDown(tester, container);
+      await container.read(currentMinorAccountReviewStatusProvider.future);
+      await pumpRouter(tester, container);
+
+      final router = container.read(goRouterProvider);
+      for (final path in [
+        '/account-review/parent-consent',
+        '/account-review/parent-consent/record',
+        '/account-review/parent-contact',
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          MinorAccountReviewScreen.path,
+          reason: path,
+        );
+      }
     });
 
     testWidgets('allows support center route while restricted', (tester) async {
