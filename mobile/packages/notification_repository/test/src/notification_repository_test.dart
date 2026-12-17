@@ -9681,9 +9681,12 @@ void main() {
         final requested = verify(
           () => funnelcakeApiClient.getVideosByIds(captureAny()),
         ).captured;
-        expect(requested, [
-          [firstId, secondId],
-        ]);
+        expect(
+          requested,
+          equals([
+            [firstId, secondId],
+          ]),
+        );
         verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
       });
     });
