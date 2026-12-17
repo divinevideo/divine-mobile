@@ -258,6 +258,7 @@ Future<void> sweepC2paDebris() async {
   directories.forEach(C2paDebrisJanitor.deleteStaleDebris);
 }
 
+// TODO(#12209): Remove once builds that wrote divine-parent-consent have aged out.
 /// Removes private recordings and upload snapshots abandoned by older builds.
 Future<void> sweepRetiredGreenlightFiles() async {
   try {
@@ -266,11 +267,13 @@ Future<void> sweepRetiredGreenlightFiles() async {
     if (legacy.existsSync()) {
       await legacy.delete(recursive: true);
     }
-  } catch (_) {
+  } catch (e, stackTrace) {
     Log.warning(
       'Could not remove retired Greenlight temporary files',
       name: 'AppBootstrap',
       category: LogCategory.storage,
+      error: e,
+      stackTrace: stackTrace,
     );
   }
 }

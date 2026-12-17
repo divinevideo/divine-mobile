@@ -189,7 +189,12 @@ Future<void> startOpenVineApp({
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   await WindowsSecureStorage.initialize();
   if (!kIsWeb) {
-    unawaited(sweepRetiredGreenlightFiles());
+    runDetached(
+      sweepRetiredGreenlightFiles(),
+      'remove retired Greenlight temporary files',
+      logName: 'AppBootstrap',
+      category: LogCategory.storage,
+    );
   }
   // Fail the launch on a malformed C2PA signing endpoint rather than letting it
   // surface mid-capture as an opaque "Signature: internal error", which reads
