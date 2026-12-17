@@ -1294,7 +1294,9 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, [allOf(startsWith('file://'), isUploadCopy('badge.png'))]);
+      expect(result, [
+        allOf(startsWith('file://'), isUploadCopy('image-1.png')),
+      ]);
     });
 
     test('strips image metadata before returning the file URI', () async {
@@ -1314,7 +1316,7 @@ void main() {
         },
       );
 
-      expect(strippedPaths, [isUploadCopy('badge.png')]);
+      expect(strippedPaths, [isUploadCopy('image-1.png')]);
       expect(result, equals(['file:///tmp/badge-stripped.jpg']));
     });
 
@@ -1331,7 +1333,7 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, [isUploadCopy('shot.jpg')]);
+      expect(result, [isUploadCopy('image-1.jpg')]);
       verifyNever(
         () => picker.pickImage(
           source: ImageSource.gallery,
@@ -1366,7 +1368,10 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, [isUploadCopy('a.png'), isUploadCopy('b.png')]);
+      expect(result, [
+        isUploadCopy('image-1.png'),
+        isUploadCopy('image-2.png'),
+      ]);
     });
 
     test(
@@ -1384,7 +1389,7 @@ void main() {
           metadataStripper: passthroughStripper,
         );
 
-        expect(result, [isUploadCopy('capture.jpg')]);
+        expect(result, [isUploadCopy('image-1.jpg')]);
         verifyNever(() => picker.pickMultiImage(requestFullMetadata: false));
         verifyNever(
           () => picker.pickImage(
@@ -1451,7 +1456,7 @@ void main() {
         metadataStripper: passthroughStripper,
       );
 
-      expect(result, [isUploadCopy('any.webp')]);
+      expect(result, [isUploadCopy('image-1.webp')]);
     });
 
     // Android hands a plain `<input type="file">` (no accept attr) to the
@@ -1472,7 +1477,7 @@ void main() {
           metadataStripper: passthroughStripper,
         );
 
-        expect(result, [isUploadCopy('any.png')]);
+        expect(result, [isUploadCopy('image-1.png')]);
       });
     }
 
@@ -1492,7 +1497,7 @@ void main() {
             metadataStripper: passthroughStripper,
           );
 
-          expect(result, [isUploadCopy('extension-image')]);
+          expect(result, [isUploadCopy('image-1')]);
         },
       );
     }

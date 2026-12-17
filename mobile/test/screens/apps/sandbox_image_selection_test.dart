@@ -64,7 +64,29 @@ void main() {
         metadataStripper: renameToStripped,
       );
 
-      expect(result, [isUploadCopy('picked.heic.stripped.jpg')]);
+      expect(result, [isUploadCopy('image-1.heic.stripped.jpg')]);
+    });
+
+    test("never hands the page the picked file's own name", () async {
+      when(() => picker.pickMultiImage(requestFullMetadata: false)).thenAnswer(
+        (_) async => [
+          XFile(pickedFile('PXL_20261201_101112345.jpg')),
+          XFile(pickedFile('Jane Example passport.PNG')),
+        ],
+      );
+
+      final result = await selectFiles(
+        const SandboxOpenPanelRequest(
+          allowsMultipleSelection: true,
+          allowsDirectories: false,
+        ),
+        metadataStripper: (copy) async => copy,
+      );
+
+      expect(result, [
+        isUploadCopy('image-1.jpg'),
+        isUploadCopy('image-2.png'),
+      ]);
     });
 
     test('strips every image of a multiple-selection pick', () async {
@@ -86,8 +108,8 @@ void main() {
       expect(
         result,
         [
-          isUploadCopy('one.jpg.stripped.jpg'),
-          isUploadCopy('two.png.stripped.jpg'),
+          isUploadCopy('image-1.jpg.stripped.jpg'),
+          isUploadCopy('image-2.png.stripped.jpg'),
         ],
       );
     });

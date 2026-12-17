@@ -70,9 +70,13 @@ class SandboxImageSelection {
           final copyDirectory = await Directory(
             '${uploadDirectory.path}/$index',
           ).create();
+          // The page reads the file's name too. A picked name can be the
+          // user's own filename on macOS or a camera name with the capture
+          // time on Android, so hand over a generic one.
+          final extension = path.extension(file.name).toLowerCase();
           final copy = await File(
             file.path,
-          ).copy('${copyDirectory.path}/${file.name}');
+          ).copy('${copyDirectory.path}/image-${index + 1}$extension');
           final stripped = await _stripMetadata(copy);
           strippedPaths.add(stripped.path);
         }
