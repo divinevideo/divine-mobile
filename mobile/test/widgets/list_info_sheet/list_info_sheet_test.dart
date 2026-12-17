@@ -14,6 +14,8 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/container_swap_host.dart';
@@ -1039,6 +1041,12 @@ void main() {
     }
 
     group('editing', () {
+      final continuousOffered = [
+        isFeatureEnabledProvider(
+          FeatureFlag.seriesContinuousPlayback,
+        ).overrideWithValue(true),
+      ];
+
       CuratedList series({bool continuous = false}) => list()
           .copyWith(
             preservedTags: const [
@@ -1052,14 +1060,30 @@ void main() {
         (
           tester,
         ) async {
-          await openSheet(tester, existingList: list());
+          await openSheet(
+            tester,
+            existingList: list(),
+            overrides: continuousOffered,
+          );
 
           expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
         },
       );
 
-      testWidgets('shows how a series plays', (tester) async {
+      testWidgets('offers no one-video playback while it is off', (
+        tester,
+      ) async {
         await openSheet(tester, existingList: series(continuous: true));
+
+        expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
+      });
+
+      testWidgets('shows how a series plays', (tester) async {
+        await openSheet(
+          tester,
+          existingList: series(continuous: true),
+          overrides: continuousOffered,
+        );
 
         expect(find.text(l10n.videoSeriesContinuousLabel), findsOneWidget);
         expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
@@ -1069,7 +1093,11 @@ void main() {
         tester,
       ) async {
         stubUpdate(() async => true);
-        await openSheet(tester, existingList: series());
+        await openSheet(
+          tester,
+          existingList: series(),
+          overrides: continuousOffered,
+        );
         expect(
           find.text(l10n.videoSeriesContinuousOffSubtitle),
           findsOneWidget,

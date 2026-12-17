@@ -3,9 +3,12 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/curated_list_info/curated_list_info_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
@@ -280,16 +283,21 @@ class _DescriptionField extends StatelessWidget {
   }
 }
 
-/// A series' choice to play as one video, and nothing for any other list.
-class _SeriesPlaybackRow extends StatelessWidget {
+/// A series' choice to play as one video, while
+/// [FeatureFlag.seriesContinuousPlayback] is on, and nothing for any other
+/// list.
+class _SeriesPlaybackRow extends ConsumerWidget {
   const _SeriesPlaybackRow();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isSeries = context.select(
       (CuratedListInfoCubit cubit) => cubit.state.isSeries,
     );
-    if (!isSeries) return const SizedBox.shrink();
+    final offered = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
+    );
+    if (!isSeries || !offered) return const SizedBox.shrink();
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [_ContinuousPlaybackTile(), _RowDivider()],

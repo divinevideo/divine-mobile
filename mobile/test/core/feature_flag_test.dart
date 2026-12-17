@@ -190,6 +190,25 @@ void main() {
       );
     });
 
+    test('seriesContinuousPlayback is internal and off by default', () {
+      expect(
+        FeatureFlag.seriesContinuousPlayback.audience,
+        FeatureFlagAudience.internal,
+      );
+      expect(
+        const BuildConfiguration().getDefault(
+          FeatureFlag.seriesContinuousPlayback,
+        ),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.seriesContinuousPlayback,
+        ),
+        'FF_SERIES_CONTINUOUS_PLAYBACK',
+      );
+    });
+
     test('should leave user-facing flags visible to users', () {
       expect(FeatureFlag.blueskyPublishing.audience, FeatureFlagAudience.user);
       // Parents opt in to Greenlight recording from the user-facing list;

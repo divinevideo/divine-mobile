@@ -935,6 +935,9 @@ class _ListBody extends ConsumerWidget {
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
             contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
                 ContentFilterPreference.show,
+        continuousPlaybackEnabled: ref.watch(
+          isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
+        ),
       );
     }
 

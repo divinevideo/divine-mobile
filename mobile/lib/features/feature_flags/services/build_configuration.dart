@@ -98,6 +98,10 @@ class BuildConfiguration {
         // Off until watching and finding series are ready, so creating series
         // never ships without them (#11402).
         return const bool.fromEnvironment('FF_SERIES_PLAYER');
+      case FeatureFlag.seriesContinuousPlayback:
+        // Default OFF until a series playing as one video has been watched on
+        // every platform (#8105).
+        return const bool.fromEnvironment('FF_SERIES_CONTINUOUS_PLAYBACK');
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -173,6 +177,8 @@ class BuildConfiguration {
         return 'FF_CONFIRMATION_SIGN_IN';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
+      case FeatureFlag.seriesContinuousPlayback:
+        return 'FF_SERIES_CONTINUOUS_PLAYBACK';
       case FeatureFlag.dmPushNotify:
         return 'FF_DM_PUSH_NOTIFY';
       case FeatureFlag.dmPushTicketIssuance:

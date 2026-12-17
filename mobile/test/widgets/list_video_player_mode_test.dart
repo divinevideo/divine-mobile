@@ -80,6 +80,7 @@ void main() {
           id: 'part-1-event',
           pubkey: author,
           rawTags: const {'d': 'part-1'},
+          dimensions: '720x1280',
         );
         final series = CuratedList(
           id: 'road-trip',
@@ -106,6 +107,7 @@ void main() {
           List<VideoEvent>? videos,
           bool Function(VideoEvent video)? isThumbnailWarned,
           bool followListUpdates = false,
+          bool continuousPlaybackEnabled = true,
         }) {
           final volume = _MockVideoVolumeCubit();
           when(() => volume.state).thenReturn(const VideoVolumeState());
@@ -123,6 +125,7 @@ void main() {
                 lastSeenAt: (_) => null,
                 isThumbnailWarned: isThumbnailWarned,
                 followListUpdates: followListUpdates,
+                continuousPlaybackEnabled: continuousPlaybackEnabled,
               ),
             ),
           );
@@ -148,6 +151,23 @@ void main() {
             expect(find.byType(SeriesContinuousPlayer), findsOneWidget);
             expect(find.byType(PooledFullscreenVideoFeedScreen), findsNothing);
             expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
+            await unmount(tester);
+          });
+
+          testWidgets('plays one episode at a time while one-video playback '
+              'is off', (tester) async {
+            _answerNativePlayers(tester);
+
+            await tester.pumpWidget(
+              buildSubject(series: oneVideo, continuousPlaybackEnabled: false),
+            );
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            expect(
+              find.byType(PooledFullscreenVideoFeedScreen),
+              findsOneWidget,
+            );
             await unmount(tester);
           });
 
@@ -198,6 +218,7 @@ void main() {
                   id: 'part-$part-event',
                   pubkey: author,
                   rawTags: {'d': 'part-$part'},
+                  dimensions: '720x1280',
                 ),
             ];
 
@@ -237,6 +258,7 @@ void main() {
                   id: 'part-$part-event',
                   pubkey: author,
                   rawTags: {'d': 'part-$part'},
+                  dimensions: '720x1280',
                 ),
             ];
 

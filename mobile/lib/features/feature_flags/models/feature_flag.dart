@@ -129,6 +129,13 @@ enum FeatureFlag {
         'to it. Off until watching and finding series are ready (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesContinuousPlayback(
+    'Series as One Video',
+    'Let a creator set a series to play as one video, its episodes running '
+        'into each other, and play such a series that way. Needs the series '
+        'flags on too (#8105).',
+    audience: FeatureFlagAudience.internal,
+  ),
   dmPushNotify(
     'DM Alerts For Contacts',
     'After a Divine relay stores a message to someone who gave you a push '
