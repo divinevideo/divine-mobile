@@ -1343,7 +1343,7 @@ void main() {
           await container.read(provider.future);
 
           final loadMoreFuture = container.read(provider.notifier).loadMore();
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
 
           // Skipped page 2 has already removed `head-0` while page 3 is pending.
           await container.read(provider.notifier).refresh();
@@ -1360,56 +1360,52 @@ void main() {
       test(
         'filters exact-ID WebM replacements on iOS during loadMore',
         () async {
-          final previousPlatform = debugDefaultTargetPlatformOverride;
           debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-          try {
-            final mp4Video = VideoEvent(
-              id: 'vid-1',
-              pubkey: 'a' * 64,
-              createdAt: 2000,
-              content: 'MP4 video',
-              timestamp: DateTime.fromMillisecondsSinceEpoch(2000 * 1000),
-              videoUrl: 'https://example.com/vid-1.mp4',
-              thumbnailUrl: 'https://example.com/vid-1.jpg',
-            );
-            final webmReplacement = mp4Video.copyWith(
-              videoUrl: 'https://example.com/vid-1.webm',
-            );
-            final secondVideo = _videos(1, idPrefix: 'next').single;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final mp4Video = VideoEvent(
+            id: 'vid-1',
+            pubkey: 'a' * 64,
+            createdAt: 2000,
+            content: 'MP4 video',
+            timestamp: DateTime.fromMillisecondsSinceEpoch(2000 * 1000),
+            videoUrl: 'https://example.com/vid-1.mp4',
+            thumbnailUrl: 'https://example.com/vid-1.jpg',
+          );
+          final webmReplacement = mp4Video.copyWith(
+            videoUrl: 'https://example.com/vid-1.webm',
+          );
+          final secondVideo = _videos(1, idPrefix: 'next').single;
 
-            when(
-              () => videosRepository.getNewVideos(
-                limit: any(named: 'limit'),
-                until: any(named: 'until'),
-                cursor: any(named: 'cursor'),
-                skipCache: any(named: 'skipCache'),
-              ),
-            ).thenAnswer((invocation) async {
-              final cursor = invocation.namedArguments[#cursor] as String?;
-              if (cursor == null) {
-                return HomeFeedResult(
-                  videos: [mp4Video],
-                  hasMore: true,
-                  paginationCursor: 'c1',
-                );
-              }
+          when(
+            () => videosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor] as String?;
+            if (cursor == null) {
               return HomeFeedResult(
-                videos: [webmReplacement, secondVideo],
-                hasMore: false,
+                videos: [mp4Video],
+                hasMore: true,
+                paginationCursor: 'c1',
               );
-            });
+            }
+            return HomeFeedResult(
+              videos: [webmReplacement, secondVideo],
+              hasMore: false,
+            );
+          });
 
-            final container = createContainer();
-            final provider = newVideosFeedProvider(PublicationFeed.latest);
-            await container.read(provider.future);
+          final container = createContainer();
+          final provider = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(provider.future);
 
-            await container.read(provider.notifier).loadMore();
-            final after = container.read(provider).requireValue;
-            expect(after.videos.any((v) => v.isWebM), isFalse);
-            expect(after.videos.map((v) => v.id), ['next-0']);
-          } finally {
-            debugDefaultTargetPlatformOverride = previousPlatform;
-          }
+          await container.read(provider.notifier).loadMore();
+          final after = container.read(provider).requireValue;
+          expect(after.videos.any((v) => v.isWebM), isFalse);
+          expect(after.videos.map((v) => v.id), ['next-0']);
         },
       );
 

@@ -4879,7 +4879,7 @@ void main() {
         ),
         act: (bloc) async {
           bloc.add(const VideoFeedLoadMoreRequested());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           bloc.add(const VideoFeedLoadMoreRequested());
         },
         verify: (bloc) {
@@ -4925,12 +4925,82 @@ void main() {
         ),
         act: (bloc) async {
           bloc.add(const VideoFeedLoadMoreRequested());
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue();
           bloc.add(const VideoFeedLoadMoreRequested());
         },
         verify: (bloc) {
           expect(bloc.state.videos.map((v) => v.id), ['after-stall-0']);
           expect(bloc.state.hasMore, isFalse);
+        },
+      );
+
+      feedBlocTest(
+        'filters retained unsupported WebM videos on iOS during newVideos '
+        'refresh before applying creator limit',
+        setUp: () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          const sharedPubkey =
+              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+          final retainedWebm = VideoEvent(
+            id: 'retained-webm',
+            pubkey: sharedPubkey,
+            createdAt: 2000,
+            content: '',
+            timestamp: DateTime.fromMillisecondsSinceEpoch(2000 * 1000),
+            videoUrl: 'https://example.com/retained.webm',
+            mimeType: 'video/webm',
+          );
+          final validMp4A = VideoEvent(
+            id: 'valid-mp4-a',
+            pubkey: sharedPubkey,
+            createdAt: 1900,
+            content: '',
+            timestamp: DateTime.fromMillisecondsSinceEpoch(1900 * 1000),
+            videoUrl: 'https://example.com/a.mp4',
+            mimeType: 'video/mp4',
+          );
+          final validMp4B = VideoEvent(
+            id: 'valid-mp4-b',
+            pubkey: sharedPubkey,
+            createdAt: 1800,
+            content: '',
+            timestamp: DateTime.fromMillisecondsSinceEpoch(1800 * 1000),
+            videoUrl: 'https://example.com/b.mp4',
+            mimeType: 'video/mp4',
+          );
+          when(
+            () => mockVideosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: [retainedWebm, validMp4A, validMp4B],
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.newVideos(),
+          videos: createTestVideos(1),
+        ),
+        act: (bloc) async {
+          bloc.add(const VideoFeedRefreshRequested());
+          await pumpEventQueue();
+          bloc.add(const VideoFeedRefreshRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.any((v) => v.isWebM), isFalse);
+          expect(
+            bloc.state.videos.map((v) => v.id),
+            ['valid-mp4-a', 'valid-mp4-b'],
+          );
         },
       );
 

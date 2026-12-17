@@ -8676,6 +8676,254 @@ void main() {
         );
 
         test(
+          'second concurrent API reader receives displaced older relay ID on '
+          'nonterminal page 2',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(any()),
+            ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+
+            final oldRelay = Event(
+              'd' * 64,
+              EventKind.videoVertical,
+              const [
+                ['d', 'nonterm-coord'],
+                ['url', 'https://example.com/relay-200.mp4'],
+                ['published_at', '200'],
+              ],
+              '',
+              createdAt: 200,
+            )..id = 'relay-200';
+            final otherApi = _createVideoStats(
+              id: 'other-100',
+              pubkey: 'e' * 64,
+              dTag: 'other-d',
+              videoUrl: 'https://example.com/other.mp4',
+              createdAt: 100,
+            );
+            final newerApiEdit = _createVideoStats(
+              id: 'api-300',
+              pubkey: 'd' * 64,
+              dTag: 'nonterm-coord',
+              videoUrl: 'https://example.com/api-300.mp4',
+              createdAt: 300,
+            );
+            final olderApi = _createVideoStats(
+              id: 'older-50',
+              pubkey: 'f' * 64,
+              dTag: 'older-d',
+              videoUrl: 'https://example.com/older.mp4',
+              createdAt: 50,
+            );
+
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: false,
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer((_) async => _completedRelayRead([oldRelay]));
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((invocation) async {
+              final cursor = invocation.namedArguments[#cursor] as String?;
+              if (cursor == null) {
+                return _recentPage([otherApi], hasMore: true, nextCursor: 'p2');
+              }
+              if (cursor == 'p2') {
+                return _recentPage(
+                  [newerApiEdit],
+                  hasMore: true,
+                  nextCursor: 'p3',
+                );
+              }
+              return _recentPage([olderApi], hasMore: false);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+            );
+
+            final page1 = await repo.getNewVideos(limit: 1, skipCache: true);
+            expect(page1.videos.map((v) => v.id), ['relay-200', 'other-100']);
+
+            final readerAPage2 = await repo.getNewVideos(
+              limit: 1,
+              cursor: page1.paginationCursor,
+            );
+            expect(readerAPage2.videos.map((v) => v.id), ['api-300']);
+            expect(readerAPage2.removedKeys, contains('relay-200'));
+            expect(readerAPage2.paginationCursor, isNotNull);
+
+            // Second reader holding the same page-1 cursor still receives the
+            // displaced older relay ID in removedKeys even though Reader A
+            // updated the shared API window for page 3.
+            final readerBPage2 = await repo.getNewVideos(
+              limit: 1,
+              cursor: page1.paginationCursor,
+            );
+            expect(readerBPage2.videos.map((v) => v.id), ['api-300']);
+            expect(readerBPage2.removedKeys, contains('relay-200'));
+
+            // Page 3 (unrelated video) does not spuriously re-emit relay-200.
+            final readerAPage3 = await repo.getNewVideos(
+              limit: 1,
+              cursor: readerAPage2.paginationCursor,
+            );
+            expect(readerAPage3.videos.map((v) => v.id), ['older-50']);
+            expect(readerAPage3.removedKeys, isNot(contains('relay-200')));
+          },
+        );
+
+        test(
+          'cached relay cursor keeps root hidden revision after replacement '
+          'and window eviction',
+          () async {
+            when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+
+            final oldCoordA = Event(
+              'a' * 64,
+              EventKind.videoVertical,
+              const [
+                ['d', 'coord-a'],
+                ['url', 'https://example.com/a-200.mp4'],
+                ['published_at', '200'],
+              ],
+              '',
+              createdAt: 200,
+            )..id = 'a-200';
+            final newCoordA = Event(
+              'a' * 64,
+              EventKind.videoVertical,
+              const [
+                ['d', 'coord-a'],
+                ['url', 'https://example.com/a-300.mp4'],
+                ['published_at', '300'],
+              ],
+              '',
+              createdAt: 300,
+            )..id = 'a-300';
+            final hiddenCoordB = Event(
+              'b' * 64,
+              EventKind.videoVertical,
+              const [
+                ['d', 'coord-b'],
+                ['url', 'https://example.com/b-250.mp4'],
+                ['content-warning', 'graphic'],
+                ['published_at', '250'],
+              ],
+              '',
+              createdAt: 250,
+            )..id = 'b-250';
+            final olderCoordB = Event(
+              'b' * 64,
+              EventKind.videoVertical,
+              const [
+                ['d', 'coord-b'],
+                ['url', 'https://example.com/b-180.mp4'],
+                ['published_at', '180'],
+              ],
+              '',
+              createdAt: 180,
+            )..id = 'b-180';
+
+            var pageCall = 0;
+            var returnOlderCoordB = false;
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+                preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
+              ),
+            ).thenAnswer((invocation) async {
+              if (returnOlderCoordB) {
+                return _completedRelayRead([olderCoordB]);
+              }
+              pageCall++;
+              if (pageCall == 1) {
+                return _completedRelayRead([oldCoordA]);
+              }
+              if (pageCall == 2) {
+                // Page 2 delivers visible replacement a-300 AND hidden edit
+                // b-250 on the same page.
+                return _completedRelayRead([newCoordA, hiddenCoordB]);
+              }
+              final ts = 190 - (pageCall - 3) * 2;
+              final filler1 = Event(
+                'c' * 64,
+                EventKind.videoVertical,
+                [
+                  ['d', 'filler-$pageCall-a'],
+                  ['url', 'https://example.com/filler-$pageCall-a.mp4'],
+                  ['published_at', '$ts'],
+                ],
+                '',
+                createdAt: ts,
+              )..id = 'filler-$pageCall-a';
+              final filler2 = Event(
+                'd' * 64,
+                EventKind.videoVertical,
+                [
+                  ['d', 'filler-$pageCall-b'],
+                  ['url', 'https://example.com/filler-$pageCall-b.mp4'],
+                  ['published_at', '${ts - 1}'],
+                ],
+                '',
+                createdAt: ts - 1,
+              )..id = 'filler-$pageCall-b';
+              return _completedRelayRead([filler1, filler2]);
+            });
+
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              inMemoryFeedCache: InMemoryFeedCache(),
+              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+            );
+
+            final page1 = await repo.getNewVideos(limit: 1, skipCache: true);
+            expect(page1.videos.map((v) => v.id), ['a-200']);
+
+            // Page 2 replaces cached head a-200 -> a-300 and discovers hidden
+            // b-250 on the same page.
+            final page2 = await repo.getNewVideos(
+              limit: 1,
+              cursor: page1.paginationCursor,
+            );
+            expect(page2.videos.map((v) => v.id), ['a-300']);
+
+            // Advance 17 continuations to evict older non-pinned windows.
+            var nextCursor = page2.paginationCursor;
+            for (var i = 0; i < 17; i++) {
+              expect(nextCursor, isNotNull);
+              final next = await repo.getNewVideos(
+                limit: 1,
+                cursor: nextCursor,
+              );
+              nextCursor = next.paginationCursor;
+            }
+
+            // Reopen from cache and page from the cached replacement cursor:
+            // hidden b-250 must still suppress older b-180 even after eviction.
+            returnOlderCoordB = true;
+            final reopened = await repo.getNewVideos(limit: 1);
+            expect(reopened.videos.map((v) => v.id), ['a-300']);
+            final afterEviction = await repo.getNewVideos(
+              limit: 1,
+              cursor: reopened.paginationCursor,
+            );
+            expect(afterEviction.videos, isEmpty);
+          },
+        );
+
+        test(
           'foreign API cursor from another VideosRepository instance cannot '
           'prune the current repository cached head',
           () async {

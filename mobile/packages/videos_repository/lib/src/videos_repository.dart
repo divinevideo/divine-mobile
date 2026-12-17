@@ -51,6 +51,7 @@ typedef _RecentApiCursorState = ({
   int generation,
   Map<String, _RelayRevisionRecord> revisions,
   Set<String> issuedCursors,
+  Map<String, Set<String>> displacedByWinnerId,
 });
 
 class _RecentRelayFallbackWindow {
@@ -1690,13 +1691,23 @@ class VideosRepository {
             ),
         };
         final displacedApiIds = <String>{};
+        final newlyDisplacedByWinnerId = <String, Set<String>>{};
         if (!isFirstPage) {
+          final priorDisplacedByWinnerId =
+              parsedApiCursor?.state?.displacedByWinnerId ??
+              const <String, Set<String>>{};
           for (final entry in deliveredApiRevisions.entries) {
+            final winnerId = entry.value.id;
+            final previouslyDisplaced = priorDisplacedByWinnerId[winnerId];
+            if (previouslyDisplaced != null) {
+              displacedApiIds.addAll(previouslyDisplaced);
+            }
             final prior = priorApiRevisions[entry.key];
             if (prior != null &&
-                prior.id != entry.value.id &&
+                prior.id != winnerId &&
                 _isNewerRevisionRecord(entry.value, prior)) {
               displacedApiIds.add(prior.id);
+              (newlyDisplacedByWinnerId[winnerId] ??= <String>{}).add(prior.id);
             }
           }
           if (canMutateSessionState) {
@@ -1713,6 +1724,9 @@ class VideosRepository {
                       visible: true,
                     ))) {
                   displacedApiIds.add(cachedId);
+                  (newlyDisplacedByWinnerId[incoming.id] ??= <String>{}).add(
+                    cachedId,
+                  );
                 }
               }
             }
@@ -1739,6 +1753,7 @@ class VideosRepository {
               generation: originGeneration,
               revisions: mergedApiRevisions,
               issuedCursor: page.nextCursor!,
+              displacedByWinnerId: newlyDisplacedByWinnerId,
             );
             nextApiCursor =
                 '$_recentApiCursorPrefix$apiWindowId:${page.nextCursor!}';
@@ -1878,29 +1893,27 @@ class VideosRepository {
         }
       }
     }
-    // Apply cached head replacements/removals BEFORE marking newer revisions
-    // seen on shared/root windows or throwing on a stalled retry, so cache
-    // replay keeps visible winning edits and drops hidden ones immediately.
-    if (!isFirstPage && canMutateFallbackSession) {
-      _updateCachedLatestFromContinuation(
-        videos: resultVideos,
-        removedKeys: relayRemovedKeys,
-        updateRelayCursorDeliveredIds: true,
-      );
-    }
     final existingWindowId = relayCursor?.windowId;
     if (canStoreSuccessor &&
         existingWindowId != null &&
         (effectivePageRevisions.isNotEmpty || newlyDisplacedIds.isNotEmpty)) {
       // Merge newly observed winning revisions monotonically back into the
-      // shared window (and its root window) on both stalls and successful
-      // pages, including terminal pages, so cache replay and concurrent
-      // readers see newer hidden or visible edits immediately.
+      // shared window (and its root window) BEFORE updating the cached head
+      // cursor or throwing on a stalled retry, so both the updated cached
+      // cursor and concurrent readers inherit every hidden/superseding winner
+      // and displaced ID immediately.
       _mergeRelayFallbackWindowRevisions(
         existingWindowId,
         effectivePageRevisions,
         displacedIds: newlyDisplacedIds,
         minBoundaryCount: isStalledRetry ? page.nextBoundaryCount : null,
+      );
+    }
+    if (!isFirstPage && canMutateFallbackSession) {
+      _updateCachedLatestFromContinuation(
+        videos: resultVideos,
+        removedKeys: relayRemovedKeys,
+        updateRelayCursorDeliveredIds: true,
       );
     }
     if (isStalledRetry) {
@@ -2402,8 +2415,11 @@ class VideosRepository {
       final pinnedWindowId = _relayWindowIdFromCursor(
         _inMemoryFeedCache?.get('latest')?.paginationCursor,
       );
+      final pinnedRootWindowId = pinnedWindowId == null
+          ? null
+          : _recentRelayFallbackWindows[pinnedWindowId]?.rootWindowId;
       final evictKey = _recentRelayFallbackWindows.keys.firstWhere(
-        (key) => key != pinnedWindowId,
+        (key) => key != pinnedWindowId && key != pinnedRootWindowId,
       );
       _recentRelayFallbackWindows.remove(evictKey);
     }
@@ -2470,7 +2486,10 @@ class VideosRepository {
         cached.paginationCursor != null &&
         cached.paginationCursor!.startsWith(_recentRelayCursorPrefix)) {
       final parsed = _parseRecentRelayCursor(cached.paginationCursor!);
-      final existing = parsed.window;
+      final existing = _reconciledRelayWindow(
+        parsed.windowId,
+        fallback: parsed.window,
+      );
       if (existing != null) {
         final cachedWindowId = _storeRecentRelayFallbackWindow(
           _RecentRelayFallbackWindow(
@@ -2627,6 +2646,8 @@ class VideosRepository {
     required int generation,
     required Map<String, _RelayRevisionRecord> revisions,
     required String issuedCursor,
+    Map<String, Set<String>> displacedByWinnerId =
+        const <String, Set<String>>{},
   }) {
     final existing = _recentApiWindows.remove(windowId);
     if (_recentApiWindows.length >= _maxRecentRelayFallbackWindows) {
@@ -2638,6 +2659,14 @@ class VideosRepository {
       );
       _recentApiWindows.remove(evictKey);
     }
+    final mergedDisplaced = <String, Set<String>>{
+      if (existing != null)
+        for (final entry in existing.displacedByWinnerId.entries)
+          entry.key: Set<String>.of(entry.value),
+    };
+    for (final entry in displacedByWinnerId.entries) {
+      (mergedDisplaced[entry.key] ??= <String>{}).addAll(entry.value);
+    }
     _recentApiWindows[windowId] = (
       generation: generation,
       revisions: _mergeRevisionMaps(
@@ -2645,6 +2674,7 @@ class VideosRepository {
         revisions,
       ),
       issuedCursors: {...?existing?.issuedCursors, issuedCursor},
+      displacedByWinnerId: mergedDisplaced,
     );
   }
 

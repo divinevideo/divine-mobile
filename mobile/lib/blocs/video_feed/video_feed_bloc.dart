@@ -2436,9 +2436,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         if (!canEmit()) return;
       }
 
-      final validVideos = _withoutRemovedVideos(
-        result.videos,
-      ).where((v) => v.videoUrl != null).toList();
+      final validVideos = _withoutRemovedVideos(result.videos)
+          .where((v) => v.videoUrl != null && v.isSupportedOnCurrentPlatform)
+          .toList();
 
       _lastRefreshedAt = DateTime.now();
 
