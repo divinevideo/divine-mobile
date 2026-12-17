@@ -36,6 +36,8 @@ class ProfileListsGrid extends ConsumerWidget {
     final kinds = ref.read(profileListsKindProvider.notifier);
     void select(ListsGalleryKind kind) {
       final currentKinds = kinds.state;
+      // A new map notifies even for the same kind, and the profile moves its
+      // header on every notification.
       if (kind == (currentKinds[viewer] ?? ListsGalleryKind.people)) return;
       kinds.state = {...currentKinds, viewer: kind};
     }
@@ -146,8 +148,8 @@ class _VideoListsGallery extends ConsumerWidget {
       thumbnailsPending = hydration.isLoading;
     }
 
-    // The series shelf on the Videos tab shows these, so they are left out
-    // here; any other series stays.
+    // The series shelf on the profile's Videos tab shows these, so they are
+    // left out here; any other series stays.
     final shelfSeries = context
         .select<SeriesShelfCubit?, List<SeriesShelfSeries>>(
           (cubit) => cubit?.state.series ?? const [],

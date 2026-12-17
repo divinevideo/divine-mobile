@@ -502,7 +502,8 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     // position has no viewport yet. The tabs' first layout reports metrics
     // to _onTabScrollNotification, which schedules this again.
     if (!position.hasViewportDimension) return;
-    // Only a settle to the tab's own limit may be taken further.
+    // A scroll in progress is left alone, unless it is this method's own
+    // settle and [furthest] asks for more.
     final canRedirect = furthest != null && _settling != null;
     if (position.isScrollingNotifier.value && !canRedirect) return;
     final tabLimit = _outerScrollLimit(position.viewportDimension);

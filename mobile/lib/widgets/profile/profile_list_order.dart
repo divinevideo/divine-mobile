@@ -19,7 +19,8 @@ List<CuratedList> newestVideoLists(
   (list) => list.createdAt,
 );
 
-/// [lists], newest `createdAt` first, in the same stable order.
+/// [lists], newest `createdAt` first, keeping source order for equal
+/// timestamps.
 List<UserList> newestPeopleLists(List<UserList> lists) =>
     _newestFirst(lists, (list) => list.createdAt);
 

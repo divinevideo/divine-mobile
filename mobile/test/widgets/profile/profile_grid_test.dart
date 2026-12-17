@@ -2154,8 +2154,9 @@ void main() {
       expect(tester.getRect(kindSwitch), shown);
     });
 
-    /// The own profile with [count] lists of each kind. Returns the controller that
-    /// scrolls the profile header.
+    /// The own profile with [count] lists of each kind.
+    ///
+    /// Returns the controller that scrolls the profile header.
     Future<ScrollController> pumpLists(
       WidgetTester tester, {
       int count = 30,

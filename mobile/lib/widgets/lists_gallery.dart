@@ -34,8 +34,9 @@ const double _columnGap = 16;
 /// Vertical gap between the rows of cards.
 const double _cardGap = 20;
 
-/// Lists one kind at a time, with a People / Videos switch and a create button
-/// on top. Explore and the viewer's own profile show their lists in it.
+/// A People / Videos switch and a create button over the lists of one kind.
+///
+/// Explore and the viewer's own profile show their lists in it.
 ///
 /// Shows the gallery of the chosen kind and keeps the other one as it was
 /// left, so going back to it finds the same scroll position. On a change the
@@ -59,7 +60,7 @@ class ListsGallery extends StatefulWidget {
   /// The kind on screen.
   final ListsGalleryKind selected;
 
-  /// Called with the kind the viewer switches to.
+  /// Called with the kind of a tapped segment, the one on screen included.
   final ValueChanged<ListsGalleryKind> onSelected;
 
   /// The people lists.
@@ -310,8 +311,8 @@ class _KindLayer extends StatelessWidget {
   }
 }
 
-/// Tells one gallery where it is, how many columns fit, and what goes above its
-/// cards.
+/// Tells one gallery of a [ListsGallery] where it is, how many columns fit,
+/// its ground, physics and scroll controller, and what goes above its cards.
 class _GalleryScope extends InheritedWidget {
   const _GalleryScope({
     required this.page,
