@@ -7,25 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../helpers/finders.dart';
 
 class _MockAppUpdateBloc extends MockBloc<AppUpdateEvent, AppUpdateState>
     implements AppUpdateBloc {}
-
-class _FakeUrlLauncher extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  final launched = <String>[];
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    launched.add(url);
-    return true;
-  }
-}
 
 Finder _divineIcon(DivineIconName name) =>
     find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
@@ -158,13 +144,9 @@ void main() {
       );
     });
 
-    testWidgets('opens the store from the button and from the card', (
+    testWidgets('starts the update from the button and from the card', (
       tester,
     ) async {
-      final launcher = _FakeUrlLauncher();
-      final original = UrlLauncherPlatform.instance;
-      UrlLauncherPlatform.instance = launcher;
-      addTearDown(() => UrlLauncherPlatform.instance = original);
       when(() => bloc.state).thenReturn(gentleUpdate);
 
       await tester.pumpWidget(buildSubject());
@@ -172,7 +154,7 @@ void main() {
       await tester.tap(find.text(l10n.updateGentleTitle));
       await tester.pump();
 
-      expect(launcher.launched, [DownloadUrls.github, DownloadUrls.github]);
+      verify(() => bloc.add(const AppUpdateStartRequested())).called(2);
     });
 
     testWidgets('shows the still sticker under reduced motion', (tester) async {

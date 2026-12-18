@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// A dismissible card that floats above the bottom navigation when a gentle
 /// update is available.
@@ -14,32 +13,23 @@ class UpdateBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<
-      AppUpdateBloc,
-      AppUpdateState,
-      ({String downloadUrl, String version})?
-    >(
+    return BlocSelector<AppUpdateBloc, AppUpdateState, String?>(
       selector: (state) {
         if (state.status != AppUpdateStatus.resolved) return null;
         if (state.urgency != UpdateUrgency.gentle) return null;
-        final downloadUrl = state.downloadUrl;
-        final version = state.latestVersion;
-        if (downloadUrl == null || version == null) return null;
-        return (downloadUrl: downloadUrl, version: version);
+        if (state.downloadUrl == null) return null;
+        return state.latestVersion;
       },
-      builder: (context, update) {
-        if (update == null) return const SizedBox.shrink();
-        return _UpdateCard(
-          downloadUrl: update.downloadUrl,
-          version: update.version,
-        );
+      builder: (context, version) {
+        if (version == null) return const SizedBox.shrink();
+        return _UpdateCard(version: version);
       },
     );
   }
 }
 
 class _UpdateCard extends StatelessWidget {
-  const _UpdateCard({required this.downloadUrl, required this.version});
+  const _UpdateCard({required this.version});
 
   static const double _maxWidth = 480;
   static const double _minHeight = 68;
@@ -48,7 +38,6 @@ class _UpdateCard extends StatelessWidget {
   static const double _inlineActionMinWidth = 300;
   static const double _actionFontSize = 14;
 
-  final String downloadUrl;
   final String version;
 
   @override
@@ -70,12 +59,12 @@ class _UpdateCard extends StatelessWidget {
               borderRadius: BorderRadius.all(Radius.circular(_radius)),
               boxShadow: VineTheme.depth1,
             ),
-            // The whole card opens the store. The button names the action for
+            // The whole card starts the update. The button names the action for
             // screen readers, so this larger target stays out of semantics.
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
-              onTap: () => _launchUpdate(downloadUrl),
+              onTap: () => _startUpdate(context),
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 8),
                 child: LayoutBuilder(
@@ -94,7 +83,7 @@ class _UpdateCard extends StatelessWidget {
                       type: DivineButtonType.tertiary,
                       size: DivineButtonSize.tiny,
                       maxLines: inlineAction ? 1 : 3,
-                      onPressed: () => _launchUpdate(downloadUrl),
+                      onPressed: () => _startUpdate(context),
                     );
                     return Column(
                       mainAxisSize: MainAxisSize.min,
@@ -132,12 +121,8 @@ class _UpdateCard extends StatelessWidget {
     );
   }
 
-  Future<void> _launchUpdate(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  void _startUpdate(BuildContext context) =>
+      context.read<AppUpdateBloc>().add(const AppUpdateStartRequested());
 }
 
 class _UpdateMessage extends StatelessWidget {

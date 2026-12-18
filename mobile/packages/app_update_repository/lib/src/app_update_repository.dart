@@ -44,20 +44,29 @@ const _moderateThreshold = Duration(days: 14);
 /// manages caching, dismissal, and determines the update urgency.
 class AppUpdateRepository {
   /// Creates an [AppUpdateRepository].
+  ///
+  /// [inAppUpdater] updates Google Play installs from inside the app; without
+  /// it, every install opens its store listing through [openStoreLink].
   AppUpdateRepository({
     required AppVersionClient appVersionClient,
     required SharedPreferences sharedPreferences,
     required String currentVersion,
     required InstallSource installSource,
+    required StoreLinkOpener openStoreLink,
+    InAppUpdater? inAppUpdater,
   }) : _client = appVersionClient,
        _prefs = sharedPreferences,
        _currentVersion = currentVersion,
-       _installSource = installSource;
+       _installSource = installSource,
+       _openStoreLink = openStoreLink,
+       _inAppUpdater = inAppUpdater;
 
   final AppVersionClient _client;
   final SharedPreferences _prefs;
   final String _currentVersion;
   final InstallSource _installSource;
+  final StoreLinkOpener _openStoreLink;
+  final InAppUpdater? _inAppUpdater;
 
   bool get _usesAppStore =>
       _installSource == InstallSource.appStore ||
@@ -72,7 +81,8 @@ class AppUpdateRepository {
   /// Checks for updates, respecting the 24h cache TTL.
   ///
   /// Returns `null` when the check is skipped and no update is known:
-  /// first install, or inside the 24h TTL window with nothing cached.
+  /// first install, or inside the 24h TTL window with nothing cached or with
+  /// a cached update the store no longer offers.
   ///
   /// Inside the TTL window, and when the network fetch fails, a previously
   /// found update comes back with [UpdateUrgency.none] so Settings keeps
@@ -112,7 +122,8 @@ class AppUpdateRepository {
       DateTime.now().toIso8601String(),
     );
 
-    if (!isOlderThan(_currentVersion, info.latestVersion)) {
+    if (!isOlderThan(_currentVersion, info.latestVersion) ||
+        !await _storeHasUpdate()) {
       await _clearCachedUpdate();
       return const UpdateCheckResult.none();
     }
@@ -161,7 +172,10 @@ class AppUpdateRepository {
     final latestVersion = _prefs.getString(_latestVersionKey);
     final cachedDownloadUrl = _prefs.getString(UpdatePrefsKeys.downloadUrl);
     if (latestVersion == null || cachedDownloadUrl == null) return null;
-    if (!isOlderThan(_currentVersion, latestVersion)) {
+    // Play may have just installed the newest version it offers, which can
+    // still be older than the cached GitHub release.
+    if (!isOlderThan(_currentVersion, latestVersion) ||
+        !await _storeHasUpdate()) {
       await _clearCachedUpdate();
       return null;
     }
@@ -190,6 +204,43 @@ class AppUpdateRepository {
       UpdatePrefsKeys.dismissedAt,
       DateTime.now().toIso8601String(),
     );
+  }
+
+  /// Starts the update the user asked for.
+  ///
+  /// A Google Play install updates inside the app, through Play's full-screen
+  /// update. Every other install, and a Play install whose in-app update
+  /// cannot start or fails, opens its store listing instead.
+  Future<void> startUpdate() async {
+    final updater = _inAppUpdater;
+    if (_installSource == InstallSource.playStore && updater != null) {
+      switch (await updater.startImmediateUpdate()) {
+        case InAppUpdateOutcome.accepted || InAppUpdateOutcome.canceled:
+          return;
+        case InAppUpdateOutcome.unavailable || InAppUpdateOutcome.failed:
+          break;
+      }
+    }
+    await _openStoreLink(Uri.parse(DownloadUrls.forSource(_installSource)));
+  }
+
+  /// Whether the store this install updates from has a newer version yet.
+  ///
+  /// Google Play trails GitHub while a release is in review or rolling out in
+  /// stages, so a Play install is only told about an update once Play has one
+  /// for it. Play reports only that it has an update, not which version, so
+  /// the GitHub release still names it. When Play cannot be asked, the GitHub
+  /// release decides, as it does for every other install.
+  Future<bool> _storeHasUpdate() async {
+    final updater = _inAppUpdater;
+    if (_installSource != InstallSource.playStore || updater == null) {
+      return true;
+    }
+    try {
+      return await updater.isUpdateAvailable();
+    } on InAppUpdaterException {
+      return true;
+    }
   }
 
   UpdateUrgency _determineUrgency(AppVersionInfo info, Duration age) {

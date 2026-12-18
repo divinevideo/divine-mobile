@@ -122,6 +122,27 @@ void main() {
       verify(() => bloc.add(const AppUpdateDismissed())).called(1);
     });
 
+    testWidgets('Update button starts the update', (tester) async {
+      whenListen(
+        bloc,
+        Stream.value(
+          const AppUpdateState(
+            status: AppUpdateStatus.resolved,
+            urgency: UpdateUrgency.urgent,
+            latestVersion: '1.0.8',
+            downloadUrl: DownloadUrls.playStore,
+          ),
+        ),
+        initialState: const AppUpdateState(status: AppUpdateStatus.resolved),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.updateAction));
+
+      verify(() => bloc.add(const AppUpdateStartRequested())).called(1);
+    });
+
     testWidgets('defers the dialog until a Navigator exists', (tester) async {
       final states = StreamController<AppUpdateState>();
       addTearDown(states.close);

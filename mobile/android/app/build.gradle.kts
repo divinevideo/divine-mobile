@@ -156,6 +156,9 @@ dependencies {
     // to app code without declaring it here. Pinned to match the plugin's version.
     implementation("androidx.webkit:webkit:1.15.0")
 
+    // Play's in-app updates: installs an update from Play without leaving the app.
+    implementation("com.google.android.play:app-update:2.1.0")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.13")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
