@@ -342,15 +342,27 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
 
   Set<String> _otherSeriesOf(VideoEvent video) {
     final owner = _series?.pubkey;
+    if (owner == null) return const {};
+    return seriesContaining(video, _otherSeries(owner));
+  }
+
+  /// The current sources to confirm before creating a new destination.
+  /// A pending local edit can still leave an episode in its public series.
+  static Set<String> seriesContaining(
+    VideoEvent video,
+    Iterable<CuratedList> lists,
+  ) {
     final coordinate = video.addressableId;
-    if (owner == null || coordinate == null) return const {};
+    if (coordinate == null) return const {};
     return {
-      for (final list in _otherSeries(owner))
-        if (list.seriesEpisodes.contains(coordinate) ||
-            (list.localEditDraft?.baseline.seriesEpisodes.contains(
-                  coordinate,
-                ) ??
-                false))
+      for (final list in lists)
+        if (list.isSeries &&
+            list.pubkey == video.pubkey &&
+            (list.seriesEpisodes.contains(coordinate) ||
+                (list.localEditDraft?.baseline.seriesEpisodes.contains(
+                      coordinate,
+                    ) ??
+                    false)))
           list.authorScopedId,
     };
   }

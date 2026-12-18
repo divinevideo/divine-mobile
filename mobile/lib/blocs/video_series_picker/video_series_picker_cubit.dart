@@ -22,6 +22,7 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
   VideoSeriesPickerCubit({
     required CuratedListService? service,
     required String? ownerPubkey,
+    this.publishedEpisode,
   }) : _service = service,
        _owner = ownerPubkey,
        super(
@@ -34,6 +35,10 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
        ) {
     service?.addListener(_listsChanged);
   }
+
+  /// Address of an already published episode. Only a new post can pick
+  /// "No series"; removing an existing episode belongs in the series editor.
+  final String? publishedEpisode;
 
   final CuratedListService? _service;
   final String? _owner;
