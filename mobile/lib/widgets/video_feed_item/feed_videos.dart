@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/codec_heavy_surface/codec_heavy_surface_cubit.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_state.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
@@ -459,10 +460,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
     // When pagination settles (hasMore / isLoadingMore changed), flush any
     // pending auto-advance that was waiting on more content, or drop it while
-    // reactions mode holds the viewer on the video.
+    // something holds the viewer on the video.
     if (widget.hasMore != oldWidget.hasMore ||
         widget.isLoadingMore != oldWidget.isLoadingMore) {
-      if (context.read<FeedReactionsCubit?>()?.state ?? false) {
+      if (_holdsViewerOnVideo) {
         _autoAdvanceCubit.clearPendingPaginationAdvance();
         return;
       }
@@ -623,6 +624,14 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     return false;
   }
 
+  /// Whether something holds the viewer on the current video, so Auto does
+  /// not advance: Reactions mode, on every video, and the comments beside
+  /// the desktop stage, which the next video would replace with its own,
+  /// dropping a comment being written.
+  bool get _holdsViewerOnVideo =>
+      (context.read<FeedReactionsCubit?>()?.state ?? false) ||
+      context.read<DesktopStageCubit?>()?.state.tab == DesktopStageTab.comments;
+
   void _handleVideoLoopCompleted(int currentIndex) {
     if (_playbackBudget.isPaused) return;
     _loopCompletions.add(currentIndex);
@@ -635,10 +644,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       return;
     }
 
-    // Reactions mode holds the viewer on every video, so Auto never advances.
-    final reactionsEnabled =
-        context.read<FeedReactionsCubit?>()?.state ?? false;
-    if (reactionsEnabled) return;
+    if (_holdsViewerOnVideo) return;
     handleFeedAutoAdvanceCompleted(
       cubit: _autoAdvanceCubit,
       snapshot: FeedAutoAdvanceSnapshot(
@@ -721,6 +727,17 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           BlocListener<FeedReactionsCubit, bool>(
             bloc: reactionsCubit,
             listenWhen: (previous, current) => !previous && current,
+            listener: (_, _) =>
+                _autoAdvanceCubit.clearPendingPaginationAdvance(),
+          ),
+        // The comments beside the desktop stage hold the viewer the same
+        // way, so an advance queued before they opened is dropped too.
+        if (context.read<DesktopStageCubit?>() case final stageCubit?)
+          BlocListener<DesktopStageCubit, DesktopStageState>(
+            bloc: stageCubit,
+            listenWhen: (previous, current) =>
+                previous.tab != DesktopStageTab.comments &&
+                current.tab == DesktopStageTab.comments,
             listener: (_, _) =>
                 _autoAdvanceCubit.clearPendingPaginationAdvance(),
           ),

@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
@@ -20,6 +21,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/codec_heavy_surface/codec_heavy_surface_cubit.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_cubit.dart';
 import 'package:openvine/blocs/feed_loading_moderation/feed_loading_moderation_state.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
@@ -99,6 +101,8 @@ class _MockVideoPlaybackStatusCubit extends MockCubit<VideoPlaybackStatusState>
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
+
+class _MockBookmarksRepository extends Mock implements BookmarksRepository {}
 
 class _MockFeedAutoAdvanceCubit extends MockCubit<FeedAutoAdvanceState>
     implements FeedAutoAdvanceCubit {}
@@ -4122,6 +4126,109 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
       },
     );
+  });
+
+  group('Auto beside the desktop stage', () {
+    final video = _makeVideo();
+    final nextVideo = _makeVideo(
+      id: '7777777777777777777777777777777777777777777777777777777777777777',
+    );
+
+    /// Pumps a two-video feed with Auto on, under a desktop stage whose
+    /// panel shows [tab], and returns it after the first video looped once.
+    Future<InfiniteVideoFeedState> pumpLoopedStageFeed(
+      WidgetTester tester, {
+      required DesktopStageTab tab,
+    }) async {
+      final auto = FeedAutoAdvanceCubit()..setEnabled(enabled: true);
+      final stage = DesktopStageCubit()..showTab(tab);
+      addTearDown(auto.close);
+      addTearDown(stage.close);
+      final bookmarks = _MockBookmarksRepository();
+      when(() => bookmarks.hasUnreadablePrivateItems).thenReturn(false);
+      when(
+        () => bookmarks.isVideoBookmarkedGlobally(
+          any(),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenReturn(false);
+      when(
+        bookmarks.watchGlobalBookmarks,
+      ).thenAnswer((_) => const Stream.empty());
+      final container = ProviderContainer(
+        overrides: [
+          ..._buildOverrides().cast(),
+          bookmarksRepositoryProvider.overrideWith((ref) => bookmarks),
+        ],
+      );
+      addTearDown(container.dispose);
+      final playback = _MockVideoPlaybackStatusCubit()
+        ..stub(PlaybackStatus.ready, video.id);
+      final volume = _MockVideoVolumeCubit()..stub();
+      addTearDown(playback.close);
+      addTearDown(volume.close);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider<FeedAutoAdvanceCubit>.value(value: auto),
+                BlocProvider<DesktopStageCubit>.value(value: stage),
+                BlocProvider<VideoPlaybackStatusCubit>.value(value: playback),
+                BlocProvider<VideoVolumeCubit>.value(value: volume),
+              ],
+              child: Scaffold(
+                body: FeedVideos(
+                  videos: [video, nextVideo],
+                  onNearEnd: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 4));
+      final feed = tester.state<InfiniteVideoFeedState>(
+        find.byType(InfiniteVideoFeed),
+      );
+      expect(feed.currentIndex, 0);
+
+      tester
+          .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+          .onVideoLoopCompleted!(0);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      return feed;
+    }
+
+    testWidgets('a loop moves on to the next video while About shows', (
+      tester,
+    ) async {
+      final feed = await pumpLoopedStageFeed(
+        tester,
+        tab: DesktopStageTab.about,
+      );
+
+      expect(feed.currentIndex, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a loop stays on the video while its comments show, so a '
+        'comment being written is not dropped', (tester) async {
+      final feed = await pumpLoopedStageFeed(
+        tester,
+        tab: DesktopStageTab.comments,
+      );
+
+      expect(feed.currentIndex, 0);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
+    });
   });
 
   // -------------------------------------------------------------------------
