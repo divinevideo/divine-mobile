@@ -106,7 +106,7 @@ void main() {
         expect(opacity(tester), 1);
       });
 
-      testWidgets('nothing for a filter picked on the settings page', (
+      testWidgets('nothing for a filter change while settings are open', (
         tester,
       ) async {
         await pumpSubject(tester);

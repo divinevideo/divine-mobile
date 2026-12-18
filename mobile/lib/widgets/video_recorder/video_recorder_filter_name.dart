@@ -14,9 +14,8 @@ import 'package:openvine/utils/semantics_announcement.dart';
 /// Shows the name of the look's filter over the viewfinder for
 /// [displayDuration] whenever it changes there, and announces it.
 ///
-/// Stays quiet for a change made on the camera settings page, which names
-/// the picked filter itself and covers the viewfinder meanwhile, and for a
-/// mode that offers no look.
+/// Stays quiet while the camera settings page is open, which covers the
+/// viewfinder, and for a mode that offers no look.
 class VideoRecorderFilterName extends StatefulWidget {
   const VideoRecorderFilterName({
     this.displayDuration = const Duration(milliseconds: 1200),
