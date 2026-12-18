@@ -22,7 +22,11 @@ class _UndeletableDirectory extends Fake implements Directory {
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) async =>
-      throw FileSystemException('Operation not permitted', path);
+      throw FileSystemException(
+        'Operation not permitted',
+        path,
+        const OSError('Operation not permitted', 1),
+      );
 }
 
 void main() {
@@ -83,7 +87,8 @@ void main() {
 
         final warning = sweepWarning();
         expect(warning.level, LogLevel.warning);
-        expect(warning.error, contains('Operation not permitted'));
+        expect(warning.error, 'FileSystemException (OS error 1)');
+        expect(warning.error, isNot(contains(legacyPath)));
         expect(warning.stackTrace, isNotNull);
       },
     );

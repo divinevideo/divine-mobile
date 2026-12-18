@@ -272,7 +272,10 @@ Future<void> sweepRetiredGreenlightFiles() async {
       'Could not remove retired Greenlight temporary files',
       name: 'AppBootstrap',
       category: LogCategory.storage,
-      error: e,
+      // Filesystem exceptions can include private recording paths.
+      error: e is FileSystemException
+          ? 'FileSystemException (OS error ${e.osError?.errorCode ?? 'unknown'})'
+          : e.runtimeType,
       stackTrace: stackTrace,
     );
   }
