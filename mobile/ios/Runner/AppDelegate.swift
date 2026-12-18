@@ -155,6 +155,13 @@ extension FlutterError: @retroactive Error {}
       pluginRegistry: engineBridge.pluginRegistry
     )
 
+    // Route sandboxed apps' file inputs through the metadata-stripping
+    // picker (#9074). Same ordering requirement as the attestation channel.
+    NostrSandboxFilePanelPlugin.setup(
+      messenger: engineBridge.applicationRegistrar.messenger(),
+      pluginRegistry: engineBridge.pluginRegistry
+    )
+
     // Set up ProofMode platform channel
     setupProofModeChannel(with: engineBridge)
 

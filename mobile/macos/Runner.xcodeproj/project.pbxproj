@@ -33,6 +33,7 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		5B8E0C1A2F6D4E7A9C3B1D21 /* EchoVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B8E0C1A2F6D4E7A9C3B1D20 /* EchoVideoEffect.swift */; };
+		A689C378AEE6CEBB474CEE65 /* NostrSandboxFilePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2027D0707E8FB682E618537 /* NostrSandboxFilePanel.swift */; };
 		F15E7E0E1A2B3C4D5E6F7B02 /* FisheyeVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F15E7E0E1A2B3C4D5E6F7B01 /* FisheyeVideoEffect.swift */; };
 		7C2D66F1C8E35A4FAB9D3C23 /* DropsVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2D66F1C8E35A4FAB9D3C22 /* DropsVideoEffect.swift */; };
 		EFC3BCB122779C56A7BD3E40 /* ShaderVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E54447562392C21FFB34B44F /* ShaderVideoEffect.swift */; };
@@ -164,6 +165,7 @@
 		33E5194F232828860026EE4D /* AppInfo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppInfo.xcconfig; sourceTree = "<group>"; };
 		53BB07D4E155845E5F56D875 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5B8E0C1A2F6D4E7A9C3B1D20 /* EchoVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EchoVideoEffect.swift; path = ../ios/Runner/EchoVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		A2027D0707E8FB682E618537 /* NostrSandboxFilePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NostrSandboxFilePanel.swift; path = ../ios/Runner/NostrSandboxFilePanel.swift; sourceTree = SOURCE_ROOT; };
 		F15E7E0E1A2B3C4D5E6F7B01 /* FisheyeVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FisheyeVideoEffect.swift; path = ../ios/Runner/FisheyeVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		7C2D66F1C8E35A4FAB9D3C22 /* DropsVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DropsVideoEffect.swift; path = ../ios/Runner/DropsVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		E54447562392C21FFB34B44F /* ShaderVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShaderVideoEffect.swift; path = ../ios/Runner/ShaderVideoEffect.swift; sourceTree = SOURCE_ROOT; };
@@ -343,6 +345,7 @@
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				5B8E0C1A2F6D4E7A9C3B1D20 /* EchoVideoEffect.swift */,
+				A2027D0707E8FB682E618537 /* NostrSandboxFilePanel.swift */,
 				F15E7E0E1A2B3C4D5E6F7B01 /* FisheyeVideoEffect.swift */,
 				7C2D66F1C8E35A4FAB9D3C22 /* DropsVideoEffect.swift */,
 				E54447562392C21FFB34B44F /* ShaderVideoEffect.swift */,
@@ -706,6 +709,7 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				5B8E0C1A2F6D4E7A9C3B1D21 /* EchoVideoEffect.swift in Sources */,
+				A689C378AEE6CEBB474CEE65 /* NostrSandboxFilePanel.swift in Sources */,
 				F15E7E0E1A2B3C4D5E6F7B02 /* FisheyeVideoEffect.swift in Sources */,
 				7C2D66F1C8E35A4FAB9D3C23 /* DropsVideoEffect.swift in Sources */,
 				EFC3BCB122779C56A7BD3E40 /* ShaderVideoEffect.swift in Sources */,
