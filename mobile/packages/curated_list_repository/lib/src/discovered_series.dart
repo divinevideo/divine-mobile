@@ -3,7 +3,8 @@ import 'package:models/models.dart';
 
 /// The order series discovery returns series in.
 enum SeriesDiscoveryOrder {
-  /// The series with the newest episode first.
+  /// The most recently updated series first: the newest revision of its
+  /// list, which any edit to the series makes, not only a new episode.
   newest,
 
   /// The series whose own episodes were watched the most this week first.
