@@ -713,6 +713,17 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(state["resolved_android_uploads"], [9])
         self.assertNotIn("deferred_android", state)
 
+        # A backup taken before the rejection can still show an in-flight retry.
+        snapshot = {"android": production | {"lifecycle_complete": True}}
+        for status in ("started", "ambiguous"):
+            operation = {"action": action, "status": status}
+            restored = {"operations": {runner.operation_key(action): operation}}
+            for _ in range(2):
+                runner.reconcile_operations(restored, snapshot)
+                runner.reconcile_android_uploads(restored, snapshot, ledger)
+                self.assertNotIn("android", restored["holds"])
+                self.assertEqual(operation["status"], "superseded")
+
     def test_retiring_an_older_upload_hold_keeps_a_newer_rejection_on_hold(self):
         ledger = release_train_fakes.MemoryLedgerStore({
             "uploads/android/98.json": {"number": 98, "status": "failed"},

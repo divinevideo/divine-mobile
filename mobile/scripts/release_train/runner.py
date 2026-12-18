@@ -388,17 +388,19 @@ def reconcile_android_uploads(state, snapshot, ledger):
             or record.get("reason") != "invalid-bundle"
         ):
             raise LedgerError(f"Inconsistent bundle rejection in {path}")
-        if healthy and (number in uploaded or number <= highest_published):
-            resolve_android_upload(state, number)
-        elif rejected:
-            # A legacy state may retain only the rejected operation. A healthy
-            # observation supersedes it permanently, even if Play later rolls forward.
+        if rejected:
+            # Repair a restored pre-rejection journal before retiring the
+            # upload, so its retry hold cannot survive a newer Play release.
             key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
             if (number not in state.get("resolved_android_uploads", [])
                     or number in state.get("invalid_android_uploads", [])
-                    or state.get("operations", {}).get(key, {}).get("status") == "invalid-bundle"):
+                    or state.get("operations", {}).get(key, {}).get("status") in {
+                        "started", "ambiguous", "invalid-bundle",
+                    }):
                 reject_android_upload(state, number)
                 finish_android_rejection(state, number)
+        if healthy and (number in uploaded or number <= highest_published):
+            resolve_android_upload(state, number)
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
 
