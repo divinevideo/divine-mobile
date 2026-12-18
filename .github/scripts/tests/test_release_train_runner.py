@@ -4,6 +4,7 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -952,6 +953,18 @@ class HistoricalBuildTest(unittest.TestCase):
 
 
 class MissingRetainedArtifactTest(unittest.TestCase):
+    def test_missing_or_expired_artifact_still_stops_the_queue(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        url = "https://storage.googleapis.com/fixture/app.aab"
+        for status in (404, 410):
+            with self.subTest(status=status), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.side_effect = urllib.error.HTTPError(
+                    url, status, "missing", {}, None,
+                )
+                with self.assertRaisesRegex(ProviderError, "queue stopped") as caught:
+                    runtime.download(url, Path("unused"), authenticated=False)
+                self.assertNotIsInstance(caught.exception, runner.BeforeStoreMutationError)
+
     def test_missing_retained_artifact_stops_queue_without_rebuild(self):
         from release_train.runner import Runtime
 
@@ -1373,10 +1386,13 @@ class NotesPreparationJournalTest(unittest.TestCase):
         }
         retry = record | {"kind": "retry-android-upload", "platform": "android"}
         direct = {"kind": "android-distribution", "platform": "android", "build": {"number": 11}}
-        for fault in ("first read", "second read", "missing artifacts", "temporary directory", "short response"):
-            with self.subTest(fault=fault):
+        for fault in (
+            "first read", "second read", "missing artifacts", "temporary directory",
+            "short response", "download timeout", "metadata timeout",
+        ):
+            with self.subTest(fault=fault), patch("urllib.request.build_opener") as opener:
                 runtime = runner.Runtime.__new__(runner.Runtime)
-                runtime.env = {}
+                runtime.env = {"CODEMAGIC_API_TOKEN": "fixture"}
                 runtime.ledger = Mock()
                 reads = 1 if fault == "first read" else 2
                 if fault.endswith("read"):
@@ -1385,12 +1401,16 @@ class NotesPreparationJournalTest(unittest.TestCase):
                     )
                 else:
                     runtime.ledger.read_json.return_value = record
-                    runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
-                    if fault == "short response":
+                    if fault != "metadata timeout":
+                        runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
+                    if fault in {"short response", "download timeout"}:
                         runtime.cm.return_value["data"]["artifacts"] = [
-                            {"name": record["artifact_name"], "url": "private"},
+                            {"name": record["artifact_name"], "url": "https://codemagic.io/artifacts/123"},
                         ]
-                        runtime.download = Mock(side_effect=http.client.IncompleteRead(b"private diagnostic"))
+                    opener.return_value.open.side_effect = (
+                        http.client.IncompleteRead(b"private diagnostic")
+                        if fault == "short response" else TimeoutError("private diagnostic")
+                    )
                 runtime.refresh_store_authorization = Mock()
                 runtime.play = Mock()
                 sign = Mock(return_value={})
@@ -1413,8 +1433,8 @@ class NotesPreparationJournalTest(unittest.TestCase):
                 else:
                     execute_plan(plan, state, {}, Store(), ProviderWithSigning())
                 sign.assert_called_once_with(11)
-                if fault == "short response":
-                    runtime.download.assert_called_once()
+                if fault in {"short response", "download timeout", "metadata timeout"}:
+                    opener.return_value.open.assert_called_once()
                 self.assertEqual(runtime.ledger.read_json.call_count, reads)
                 self.assertNotIn(runner.operation_key(retry), state["operations"])
                 self.assertFalse(state.get("holds"))

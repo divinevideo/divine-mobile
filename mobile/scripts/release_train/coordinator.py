@@ -471,10 +471,7 @@ def plan_tick(snapshot, state, levels):
                     attempt=attempt.get("count", 0) + 1,
                     skip_play_upload=True,
                 )
-                reasons.append(
-                    "android: building direct-distribution candidate "
-                    "(skipping Google Play upload while Play is blocked)"
-                )
+                reasons.append("android: skipping Google Play upload while Play is blocked")
             else:
                 why = _build_skip_reasons(
                     platform="android",

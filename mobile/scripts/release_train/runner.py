@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import time
 import traceback
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -2201,7 +2202,14 @@ class Runtime:
         raise ProviderError("Unknown release operation")
 
     def download_retry_bundle(self, record, path):
-        provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
+        try:
+            provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
+        except NotFound:
+            raise
+        except ProviderError:
+            raise BeforeStoreMutationError(
+                "Cannot retrieve Android build metadata. Google Play was not contacted"
+            ) from None
         if (provider.get("commit") or {}).get("hash") != record["sha"]:
             raise ProviderError("Deferred Codemagic source differs")
         matches = [
@@ -2248,7 +2256,11 @@ class Runtime:
                 path.open("wb") as stream,
             ):
                 shutil.copyfileobj(response, stream)
-        except OSError:
+        except urllib.error.HTTPError as error:
+            # Keep the hold for a missing artifact. Transport failures reach
+            # the caller's pre-upload handler and retry the original build.
+            if error.code not in {404, 410}:
+                raise
             raise ProviderError(
                 "Retained signed artifact unavailable; queue stopped, never rebuild this identity"
             ) from None
