@@ -475,6 +475,33 @@ void main() {
         expect(find.byType(ThumbnailColorClouds), findsNWidgets(3));
       });
 
+      testWidgets('keeps the place of a video without a picture', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['', 'https://example.com/thumb2.jpg'],
+              videoEventIds: [videoIdFor(1), videoIdFor(2)],
+            ),
+          ),
+        );
+
+        final pictureSlot = tester.widget<Positioned>(
+          find
+              .ancestor(
+                of: find.byType(PassiveAuthThumbnailImage),
+                matching: find.byType(Positioned),
+              )
+              .first,
+        );
+        expect(
+          pictureSlot.left,
+          greaterThan(0),
+          reason: "the second video's picture belongs in the second slot",
+        );
+      });
+
       testWidgets('draws a video picture over its colour clouds', (
         tester,
       ) async {
