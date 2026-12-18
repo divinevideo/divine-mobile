@@ -74,8 +74,8 @@ class FlashDetector {
   FlashDetector({
     this.thresholds = const FlashThresholds(),
     this.classifier,
-    this.minFlashScore = 0.5,
-    this.minRejudgeScore = 0.7,
+    this.minFlashScore = 0.7,
+    this.minRejudgeScore = 0.9,
     this.maxClassifications = 12,
   });
 

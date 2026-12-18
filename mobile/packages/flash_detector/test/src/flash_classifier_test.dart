@@ -33,15 +33,15 @@ void main() {
       // The scores PyTorch gives the trained networks for the same frames,
       // printed by tool/classifier/export.py.
       test('judges a strobe flashing', () {
-        expect(classifier.score(_frames('strobe')), closeTo(0.998070, 1e-4));
+        expect(classifier.score(_frames('strobe')), closeTo(0.992990, 1e-4));
       });
 
       test('judges a still picture not flashing', () {
-        expect(classifier.score(_frames('still')), closeTo(0.003725, 1e-4));
+        expect(classifier.score(_frames('still')), closeTo(0.006167, 1e-4));
       });
 
       test('judges a sliding picture not flashing', () {
-        expect(classifier.score(_frames('moving')), closeTo(0.000867, 1e-4));
+        expect(classifier.score(_frames('moving')), closeTo(0.002112, 1e-4));
       });
 
       test('throws for a second of the wrong length', () {

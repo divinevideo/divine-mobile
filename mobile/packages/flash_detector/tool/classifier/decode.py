@@ -1,9 +1,10 @@
-"""Decode every collected video to 32x32 RGB at 30 fps as uint8 npy (T,32,32,3)."""
+"""Decode every collected video to 32x32 RGB at 30 fps as uint8 npy (T,32,32,3), the scenes that synthetic
+flashes and cuts are drawn on."""
 import os, subprocess, sys, numpy as np
 from concurrent.futures import ThreadPoolExecutor
-FLASH = os.environ.get('FLASH_VIDEOS', 'videos')  # one folder per set of downloaded .mp4 files
+FLASH = os.environ.get('FLASH_VIDEOS', 'videos')  # one folder per set of downloaded .mp4 files, such as new/N
 OUT = os.environ.get('FLASH_CACHE', 'cache')
-SETS = sorted(d for d in os.listdir(FLASH) if os.path.isdir(os.path.join(FLASH, d)))
+SETS = sorted(os.path.relpath(d, FLASH) for d, _, files in os.walk(FLASH) if any(f.endswith('.mp4') for f in files))
 S = 32
 os.makedirs(OUT, exist_ok=True)
 def job(path):

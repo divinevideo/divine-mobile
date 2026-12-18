@@ -1,7 +1,8 @@
-"""Windows, hard-negative sampling and synthetic flashes for the flash/no-flash classifier."""
-import os, re, numpy as np
+"""Recorded seconds, the app's asking rule, and synthetic flashes for the flash/no-flash classifier."""
+import json, os, numpy as np
 CACHE = os.environ.get('FLASH_CACHE', 'cache')  # decode.py's 32x32 frames, one .npy per video
-FLASH = os.environ.get('FLASH_DATA', 'data')  # all_labels.tsv, *.epi and all_labels_m10.txt
+FLASH = os.environ.get('FLASH_DATA', 'data')  # all_labels.tsv
+RECORDINGS = os.environ.get('FLASH_RECORDINGS', 'recordings')  # record.dart's output, one .json (and .npy) per video
 # Variant "a" lets synthetic cuts return to an earlier picture and adds no
 # frame inserts; "b" is the newer one. The shipped classifier averages one of each.
 VARIANT = os.environ.get('FLASH_VARIANT', 'b')
@@ -26,20 +27,25 @@ def labels():
         k, c, p, n = l.rstrip('\n').split('\t'); out[k] = (c, n)
     return out
 
-def flag_times(fn='all_labels_m10.txt'):
-    out = {}
-    for l in open(os.path.join(FLASH, fn)):
-        k, v = l.split()[:2]
-        m = re.search(r'@0:00:([\d.]+)', v)
-        out[k] = float(m.group(1)) if m else None
-    return out
+def recorded():
+    """The videos record.dart has recorded."""
+    return sorted(f[:-5] for f in os.listdir(RECORDINGS) if f.endswith('.json'))
 
-def window_at(a, t):
-    """The 31 frames ending at time t; past the end it wraps into the start like the loop."""
-    n = len(a)
-    end = int(round(t * 30))
-    idx = [(end - T + 1 + i) % n for i in range(T)] if end >= n or end - T + 1 < 0 else list(range(end - T + 1, end + 1))
-    return a[idx]
+def recording(k):
+    """What record.dart wrote for video k: the seconds the app's detector asks about, as uint8
+    (asks, 31, 32, 32, 3) in the order it asks, the score each needs, and the time a flicker too
+    fast for the classifier flags the video, or None."""
+    d = json.load(open(os.path.join(RECORDINGS, k + '.json')))
+    p = os.path.join(RECORDINGS, k + '.npy')
+    w = np.load(p) if os.path.exists(p) else np.zeros((0, T, 32, 32, 3), np.uint8)
+    return w, np.array([a['needs'] for a in d['asks']], np.float32), d['too_fast_at_us']
+
+def app_flags(scores, needs, too_fast, max_asks=12):
+    """Whether the app flags a video whose asks score `scores`: it asks them in order, up to
+    `max_asks` (FlashDetector.maxClassifications), until one scores above what it needs; with
+    none, only a flicker too fast for the classifier flags it."""
+    s, n = np.asarray(scores)[:max_asks], np.asarray(needs)[:max_asks]
+    return bool((s > n).any()) or too_fast is not None
 
 def busy_scores(a):
     """Per window start: how many frame pairs change >10 % luminance over >25 % of the centre."""
