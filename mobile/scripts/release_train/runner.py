@@ -278,6 +278,19 @@ def reconcile_operations(state, snapshot):
             elif operation["status"] in {"started", "ambiguous"}:
                 state.setdefault("holds", {})[platform] = key
 
+    restore_invalid_android_hold(state)
+
+
+def restore_invalid_android_hold(state):
+    """A direct build's dispatch hold may temporarily mask a rejected AAB."""
+    if state.get("holds", {}).get("android") is not None:
+        return
+    for number in state.get("invalid_android_uploads", []):
+        hold = f"android-upload:{number}"
+        if hold not in state.get("acknowledged", []):
+            state.setdefault("holds", {})["android"] = hold
+            return
+
 
 def resolve_android_upload(state, number):
     resolved = state.setdefault("resolved_android_uploads", [])
@@ -359,7 +372,7 @@ def execute_plan(plan, state, snapshot, store, provider):
             # rollback rediscovers the immutable deferred record forever.
             resolve_android_upload(state, number)
             operation.update(status="invalid-bundle", error=str(error))
-            state.setdefault("holds", {})["android"] = f"android-upload:{number}"
+            restore_invalid_android_hold(state)
             plan.setdefault("errors", []).append(f"android: build {number}: {error}")
             plan["actions"].remove(raw)
         except BeforeStoreMutationError as error:
@@ -443,6 +456,7 @@ def acknowledge(state, item, snapshot):
                 .setdefault(action["sha"], {"count": action["attempt"]})
             )
             attempt["status"] = "failed"
+    restore_invalid_android_hold(state)
 
 
 REJECTION_ISSUE_LABEL = "release-train-rejection"
@@ -1819,22 +1833,24 @@ class Runtime:
         if action["platform"] == "android":
             # Codemagic runs the publisher from the CI-verified candidate tag,
             # which can predate the coordinator while a rollout awaits CI.
-            if action.get("skip_play_upload"):
-                pattern = '^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$'
-                capability = "skipping Play uploads"
-            else:
-                pattern = "^[[:space:]]*verify_flutter_libraries(path)$"
-                capability = "Flutter library validation"
-            check = subprocess.run(
-                ["git", "grep", "-q", "-e", pattern,
-                 action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
-                capture_output=True,
-                check=False,
-            )
-            if check.returncode:
-                raise ProviderError(
-                    f"Waiting until the CI-verified Android candidate supports {capability}"
+            def require_publisher(pattern, capability):
+                check = subprocess.run(
+                    ["git", "grep", "-G", "-q", "-e", pattern,
+                     action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
+                    capture_output=True,
+                    check=False,
                 )
+                if check.returncode:
+                    raise ProviderError(
+                        f"Waiting until the CI-verified Android candidate supports {capability}"
+                    )
+
+            if action.get("skip_play_upload"):
+                require_publisher('^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
+                                  "skipping Play uploads")
+            # A direct build can later be offered to Play, even after rollback.
+            require_publisher("^[[:space:]]*verify_flutter_libraries(path)$",
+                              "Flutter library validation")
 
         # Generation is fallible and must finish before recording a native attempt.
         action["release_notes"] = self.release_bundle(

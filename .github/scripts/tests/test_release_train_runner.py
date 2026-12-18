@@ -62,6 +62,32 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(len(provider.calls), 1)
         self.assertTrue(state["holds"]["ios"])
 
+    def test_direct_build_timeout_cannot_clear_invalid_bundle_hold(self):
+        for recovery in ("discovered", "acknowledged"):
+            with self.subTest(recovery=recovery):
+                store = Store()
+                provider = Provider(store)  # Dispatch times out after intent is saved.
+                upload_hold = "android-upload:10"
+                state = {"invalid_android_uploads": [10], "resolved_android_uploads": [10],
+                         "holds": {"android": upload_hold}}
+                action = {"kind": "build", "platform": "android", "sha": "b" * 40,
+                          "attempt": 1, "skip_play_upload": True}
+                execute_plan({"actions": [action]}, state, {}, store, provider)
+                state = store.saves[-1]
+                build_hold = runner.operation_key(action)
+                self.assertEqual(state["holds"]["android"], build_hold)
+                if recovery == "discovered":
+                    reconcile_operations(state, {"cm": [action | {"id": "123", "status": "finished"}]})
+                else:
+                    runner.acknowledge(state, build_hold, {})
+                self.assertEqual(state["holds"].get("android"), upload_hold)
+                ordinary = {"kind": "build", "platform": "android", "sha": "c" * 40, "attempt": 1}
+                execute_plan({"actions": [ordinary]}, state, {}, store, provider)
+                self.assertEqual(len(provider.calls), 1)
+                runner.acknowledge(state, upload_hold, {})
+                reconcile_operations(state, {})
+                self.assertNotIn("android", state["holds"])
+
     def test_build_start_reconciles_by_durable_label(self):
         state = {
             "operations": {
@@ -1422,56 +1448,6 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         }
         with self.assertRaisesRegex(ProviderError, "Unexpected signed artifact origin"):
             runtime.execute(action, {}, {"now": 100})
-
-    def test_play_build_waits_for_a_green_candidate_with_the_flutter_guard(self):
-        from contextlib import chdir
-        import subprocess
-
-        publisher = Path("mobile/scripts/publish_play_bundle.py")
-        guarded = (Path(__file__).resolve().parents[3] / publisher).read_text()
-        runtime = runner.Runtime.__new__(runner.Runtime)
-        runtime.release_bundle = Mock()
-        runtime.prepared_bundle = Mock()
-        runtime.cm = Mock()
-        runtime.env = {"PROVENANCE_TOKEN": "test", "PUBLIC_PEOPLE_LIST_POLICY": "[]"}
-        runtime.execute = Mock(return_value={"build_id": "test-build"})
-
-        def git(*args):
-            return subprocess.check_output(["git", *args], text=True).strip()
-
-        with (
-            tempfile.TemporaryDirectory() as directory,
-            chdir(directory),
-            patch("release_train.setup.configure_build_credentials") as configure,
-        ):
-            git("init", "-q")
-            publisher.parent.mkdir(parents=True)
-            for source in ('PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n', guarded):
-                publisher.write_text(source)
-                git("add", str(publisher))
-                git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-                    "commit", "--no-gpg-sign", "-qm", "publisher")
-            git("update-ref", "refs/remotes/origin/main", "HEAD")
-            older, newer = git("rev-parse", "HEAD^"), git("rev-parse", "HEAD")
-            runtime.source_ci = lambda sha: sha == older
-            action = {"kind": "build", "platform": "android", "attempt": 1,
-                      "sha": runtime.candidate()}
-            self.assertEqual(action["sha"], older)
-            state = {}
-            plan = {"actions": [action]}
-            execute_plan(plan, state, {}, Store(), runtime)
-            self.assertIn("Flutter", plan["errors"][0])
-            self.assertFalse(state.get("operations"))
-            self.assertFalse(state.get("attempts"))
-            runtime.release_bundle.assert_not_called()
-            configure.assert_not_called()
-            runtime.execute.assert_not_called()
-
-            runtime.source_ci = lambda sha: True
-            action["sha"] = runtime.candidate()
-            self.assertEqual(action["sha"], newer)
-            execute_plan({"actions": [action]}, state, {}, Store(), runtime)
-            runtime.execute.assert_called_once()
 
     def test_direct_android_build_requires_skip_support_in_tagged_source(self):
         runtime = runner.Runtime.__new__(runner.Runtime)

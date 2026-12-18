@@ -20,7 +20,7 @@ def write_android_bundle(path, *, omit=None, replace=None):
             for library in ("libflutter.so", "libapp.so"):
                 name = f"base/lib/{abi}/{library}"
                 if name != omit:
-                    bundle.writestr(name, (replace or {}).get(name, header + bytes(44)))
+                    bundle.writestr(name, (replace or {}).get(name, header + bytes(32 if width == 1 else 44)))
 
 
 def android_bundle_bytes(**kwargs):

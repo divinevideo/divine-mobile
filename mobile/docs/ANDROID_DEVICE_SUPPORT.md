@@ -40,7 +40,7 @@ The third lives in the Python suite because that job runs on every pull
 request, while the `Guards` job skips a change that touches only
 `codemagic.yaml`.
 
-For a scheduled Play build, the release train waits for a CI-passing source
+For every scheduled Android build, the train waits for a CI-passing source
 revision whose publisher calls `verify_flutter_libraries`. Codemagic runs
 the publisher from that revision, which can lag behind the coordinator.
 
@@ -59,6 +59,8 @@ On retry the train verifies the retained digest and repeats the library check
 before refreshing upload authorization. An invalid build is permanently
 excluded from retries, including after rollback. The Android hold blocks
 uploads, promotions and ordinary builds. Scheduled direct builds can continue.
+If a direct build times out during dispatch, resolving that separate build
+hold restores the outstanding upload hold until it is acknowledged.
 
 Inspect the failed library and dispatch the Store release train with
 `acknowledge` set to `android-upload:<build number>` and `dry_run` off.
