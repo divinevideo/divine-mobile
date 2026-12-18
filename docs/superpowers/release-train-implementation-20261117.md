@@ -103,15 +103,17 @@ time or guarantee completion before expiry. Native operations fail when their
 scoped token expires; use the partial-result recovery procedure below before
 any new dispatch. Token refresh does not repair a previous external mutation.
 
-Start manual builds through `iOS TestFlight Release` or `Android Store Release`
-on GitHub Actions `main`. Both retain `default_env`, `release_channel`, and
-`publish_to_github` inputs; production publication requires the production
-backend. The scheduled coordinator remains the Android production-promotion
-entrypoint. Direct Codemagic UI/API native starts are retired: the first source
-step requires the exact expected SHA supplied by a controlled GitHub dispatch,
-and stops with the replacement workflow names when it is absent. Do not copy
-an expected SHA into a direct start to evade this check. Other manual workflows
-(including publishing an existing release) retain their existing credentials.
+Start a [manual release](../../mobile/docs/SHOREBIRD_CODE_PUSH.md#cutting-a-release)
+on `main` from GitHub Actions or a Codemagic **Start** workflow. Each launcher
+uses the existing `github_credentials` group for GitHub repository dispatch
+(contents write permission). Only the request build ID travels in the payload.
+The GitHub driver reads that build from Codemagic and verifies the app,
+platform workflow, main commit and selected inputs. Repeated deliveries of the
+same request use the same build label. A new launcher run is a new request.
+
+Only GitHub starts signing workers. Do not supply an expected SHA manually or
+retry workers from Codemagic. The scheduled coordinator remains the Android
+production-promotion entry point.
 
 Repository variables:
 

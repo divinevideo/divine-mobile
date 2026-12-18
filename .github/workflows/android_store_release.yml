@@ -1,6 +1,8 @@
 name: Android Store Release
 
 on:
+  repository_dispatch:
+    types: [codemagic-android-release]
   workflow_dispatch:
     inputs:
       source_sha:
@@ -67,6 +69,7 @@ jobs:
           PROVENANCE_TOKEN: ${{ steps.provenance.outputs.token }}
           PUBLIC_PEOPLE_LIST_POLICY: ${{ vars.DIVINE_PUBLIC_PEOPLE_LIST_EXCLUDED_D_TAGS }}
           RELEASE_PLATFORM: android
+          CODEMAGIC_REQUEST_ID: ${{ github.event.client_payload.build_id }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           NATIVE_DEFAULT_ENV: ${{ inputs.default_env }}
           NATIVE_RELEASE_CHANNEL: ${{ inputs.release_channel }}

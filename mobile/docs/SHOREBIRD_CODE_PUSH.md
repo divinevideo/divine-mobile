@@ -175,11 +175,21 @@ until removed from the workflow environment.
 
 ## Cutting a release
 
-Start `iOS TestFlight Release` or `Android Store Release` from GitHub Actions
-on `main`. These refresh the native build's private-ledger credential before
-starting Codemagic's `ios-build` or `android-build`. Direct native starts in
-Codemagic are unsupported and fail at the first source check. Both GitHub
-entrypoints retain backend, release channel, and GitHub publication inputs.
+Use `main` in either service. In Codemagic, choose **Start new build** and
+pick the request workflow in the middle column. In GitHub Actions, run the
+workflow in the last column directly.
+
+| Platform | Codemagic | GitHub Actions |
+| --- | --- | --- |
+| iOS | Start iOS TestFlight Release | [iOS TestFlight Release](https://github.com/divinevideo/divine-mobile/actions/workflows/ios_testflight_release.yml) |
+| Android | Start Android Store Release | [Android Store Release](https://github.com/divinevideo/divine-mobile/actions/workflows/android_store_release.yml) |
+| macOS | Start macOS TestFlight Release | [macOS TestFlight Release](https://github.com/divinevideo/divine-mobile/actions/workflows/macos_testflight_release.yml) |
+
+A green request means GitHub accepted the handoff. Open the linked Actions
+workflow and follow its run for the actual build and upload. GitHub checks the source and Mobile CI,
+refreshes scoped credentials, and starts a separate Codemagic job marked
+**Automated only**. Never restart that job from its play button. If a request
+times out, check Actions and Codemagic for a matching build before trying again.
 See [store operations](../../docs/superpowers/release-train-implementation-20261117.md)
 for token lifetime and partial-result recovery limits.
 

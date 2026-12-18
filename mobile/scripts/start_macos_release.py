@@ -25,6 +25,7 @@ from start_ios_release import (
     APIError,
     ReleaseError,
     build_id,
+    native_request,
     record,
     request_json,
     sha,
@@ -33,7 +34,6 @@ from start_ios_release import (
 WORKFLOW_FILE = 'macos_testflight_release.yml'
 WORKFLOW_ID = 'macos-build'
 MACOS_WORKFLOWS = {'macos-build', 'macos-scheduled-build'}
-ALLOWED_ENVS = {'PRODUCTION', 'STAGING', 'POC'}
 
 
 def validate_macos_build(build, expected_sha, *, require_main=True):
@@ -70,11 +70,6 @@ def run_release(
     monotonic=time.monotonic,
     timeout=4800,
 ):
-    default_env = env.get('NATIVE_DEFAULT_ENV') or 'PRODUCTION'
-    if default_env not in ALLOWED_ENVS:
-        raise ReleaseError('Invalid DEFAULT_ENV; no build started.')
-    inputs = {'DEFAULT_ENV': default_env}
-
     for name in [
         'CODEMAGIC_API_TOKEN',
         'GH_TOKEN',
@@ -106,6 +101,7 @@ def run_release(
     ):
         raise ReleaseError('Checked-out script and workflow must be the dispatched main commit.')
 
+    inputs, identity = native_request(env, 'macos', checked_out_sha, request)
     requested = env.get('SOURCE_SHA', '')
     if requested and not sha(requested):
         raise ReleaseError('source_sha must be a full 40-character lowercase hexadecimal commit SHA.')
@@ -155,7 +151,7 @@ def run_release(
     def cm(method, path, payload=None):
         return request(method, 'https://codemagic.io/api/v3' + path, env['CODEMAGIC_API_TOKEN'], payload)
 
-    label = f'github:{repo}:{env["GITHUB_RUN_ID"]}:macos-testflight:{source}'
+    label = f'github:{repo}:{identity}:macos-testflight:{source}'
     cursor = None
     seen_cursors = set()
     matches = []
