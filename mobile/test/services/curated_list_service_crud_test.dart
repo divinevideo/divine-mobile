@@ -1298,6 +1298,7 @@ void main() {
         expect(list, isNotNull);
         expect(list!.isPublic, isTrue);
         expect(list.videoEventIds, ['legacy_video_id']);
+        expect(list.description, isNull);
       });
 
       test(

@@ -12,16 +12,20 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 const signedListFixtureOwner =
     '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
 
+/// Signs [list] as this app publishes it. With [olderBuildContent], a public
+/// list without a description gets the filler older builds wrote instead.
 Future<Event> signedCuratedListFixture(
   CuratedList list,
-  LocalNostrSigner signer,
-) async {
+  LocalNostrSigner signer, {
+  bool olderBuildContent = false,
+}) async {
   final owner = await signer.getPublicKey();
   if (owner == null || owner != list.pubkey) {
     throw StateError('The fixture signer must own its relay revision');
   }
   final content = list.isPublic
-      ? list.description ?? ''
+      ? list.description ??
+            (olderBuildContent ? 'Curated video list: ${list.name}' : '')
       : await signer.nip44Encrypt(
           owner,
           jsonEncode(CuratedListConverter.toSealedTags(list)),

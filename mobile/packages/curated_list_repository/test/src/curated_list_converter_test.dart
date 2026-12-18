@@ -225,6 +225,25 @@ void main() {
         expect(list.description, isNull);
       });
 
+      test(
+        'reads no description from a filler tag carrying an older name',
+        () {
+          final event = _makeEvent(
+            tags: [
+              ['d', 'my-list'],
+              ['title', 'New name'],
+              ['description', 'Curated video list: Old name'],
+            ],
+            content: 'Curated video list: Old name',
+          );
+
+          final list = CuratedListConverter.fromEvent(event)!;
+
+          expect(list.name, equals('New name'));
+          expect(list.description, isNull);
+        },
+      );
+
       test('does not expose sealed content as name or description', () {
         final event = _makeEvent(
           tags: [

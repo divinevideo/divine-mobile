@@ -682,26 +682,39 @@ void main() {
       },
     );
 
-    test('offline description edits accept the original relay echo', () async {
-      remote = await signedCuratedListFixture(
-        cached,
-        LocalNostrSigner('1'.padLeft(64, '0')),
+    for (final olderBuildContent in [false, true]) {
+      test(
+        'offline description edits accept the original relay echo (older build: $olderBuildContent)',
+        () async {
+          remote = await signedCuratedListFixture(
+            cached,
+            LocalNostrSigner('1'.padLeft(64, '0')),
+            olderBuildContent: olderBuildContent,
+          );
+          cached = cached.copyWith(nostrEventId: remote.id);
+          await reopen(cached);
+          answer(
+            () async => (events: <Event>[], timedOut: true, noRelays: false),
+          );
+          expect(
+            await service.updateList(
+              listId: cached.id,
+              description: 'Owner description',
+            ),
+            isFalse,
+          );
+          restart();
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+          expect(await service.retryListSync(cached.id), isTrue);
+          expect(
+            service.getListById(cached.id)!.description,
+            'Owner description',
+          );
+        },
       );
-      cached = cached.copyWith(nostrEventId: remote.id);
-      await reopen(cached);
-      answer(() async => (events: <Event>[], timedOut: true, noRelays: false));
-      expect(
-        await service.updateList(
-          listId: cached.id,
-          description: 'Owner description',
-        ),
-        isFalse,
-      );
-      restart();
-      answer(() async => (events: [remote], timedOut: false, noRelays: false));
-      expect(await service.retryListSync(cached.id), isTrue);
-      expect(service.getListById(cached.id)!.description, 'Owner description');
-    });
+    }
 
     for (final initiallyPublic in [true, false]) {
       test(

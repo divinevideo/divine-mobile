@@ -619,30 +619,36 @@ void main() {
         expect(h.service.getDefaultList()!.videoEventIds, [_video]);
       },
     );
-    test(
-      'a public default without a description stays editable once its own relay revision is read back',
-      () async {
-        final row = _cached(owner, items: [_video]).copyWith(isPublic: true);
-        final revision = await signedCuratedListFixture(row, signer);
-        h.close();
-        SharedPreferences.setMockInitialValues({
-          CuratedListService.listsStorageKey: jsonEncode([
-            row.copyWith(nostrEventId: revision.id).toJson(),
-          ]),
-        });
-        h = await _makeHarness(
-          await SharedPreferences.getInstance(),
-          owner,
-          signer,
-          relayTimeout: const Duration(seconds: 1),
-        );
-        h.relay = (invocation) =>
-            completedOwnedListSnapshot(invocation, [revision]);
-        await h.settle();
-        expect(h.service.getDefaultList()!.description, isNull);
-        expect(await h.service.addVideoToList(_defaultId, 'c' * 64), isTrue);
-      },
-    );
+    for (final olderBuildContent in [false, true]) {
+      test(
+        'a public default without a description stays editable once its own relay revision is read back (older build: $olderBuildContent)',
+        () async {
+          final row = _cached(owner, items: [_video]).copyWith(isPublic: true);
+          final revision = await signedCuratedListFixture(
+            row,
+            signer,
+            olderBuildContent: olderBuildContent,
+          );
+          h.close();
+          SharedPreferences.setMockInitialValues({
+            CuratedListService.listsStorageKey: jsonEncode([
+              row.copyWith(nostrEventId: revision.id).toJson(),
+            ]),
+          });
+          h = await _makeHarness(
+            await SharedPreferences.getInstance(),
+            owner,
+            signer,
+            relayTimeout: const Duration(seconds: 1),
+          );
+          h.relay = (invocation) =>
+              completedOwnedListSnapshot(invocation, [revision]);
+          await h.settle();
+          expect(h.service.getDefaultList()!.description, isNull);
+          expect(await h.service.addVideoToList(_defaultId, 'c' * 64), isTrue);
+        },
+      );
+    }
     test(
       'a public default cached with an empty description stays editable once its relay revision is read back',
       () async {
