@@ -1917,8 +1917,11 @@ class BadgeRepository {
       final seen = <String>{};
       return [
         for (final badge in await api.getUserBadges(pubkey))
-          // Anyone can sign an award for someone else's badge.
+          // Anyone can sign an award for someone else's badge, and the
+          // badge's owner is the one named in its coordinate.
           if (badge.awardedBy == badge.creatorPubkey &&
+              BadgeCoordinate.parse(badge.coordinate)?.pubkey ==
+                  badge.awardedBy &&
               seen.add(badge.coordinate))
             ProfileBadgeViewData(
               badge: Nip58ProfileBadgeRef(
@@ -1953,9 +1956,7 @@ class BadgeRepository {
     String pubkey,
   ) async {
     try {
-      // Relays only: the cache would hand back the saved copy, already
-      // shown, as if the relays had answered.
-      return await _acceptedBadges(pubkey, _queryRelaysOnly);
+      return await _acceptedBadges(pubkey, _queryRelaysThenSaved);
     } on Exception catch (error, stackTrace) {
       Log.warning(
         'Could not read profile badges from the relays',
@@ -1999,8 +2000,33 @@ class BadgeRepository {
     }
   }
 
-  Future<List<Event>> _queryRelaysOnly(Filter filter) =>
-      _nostrClient.queryEvents([filter], useCache: false);
+  /// The relays' answer, with what is saved here added to it only when a
+  /// relay did answer.
+  ///
+  /// An unanswered read must stay empty: the saved copy, already shown,
+  /// would otherwise come back as if the relays had answered. An answered
+  /// one keeps the saved events beside it, so a slow relay's older version
+  /// of a list or definition loses to a newer one saved here.
+  Future<List<Event>> _queryRelaysThenSaved(Filter filter) async {
+    final fromRelays = await _nostrClient.queryEvents([
+      filter,
+    ], useCache: false);
+    if (fromRelays.isEmpty) return fromRelays;
+    List<Event> saved;
+    try {
+      saved = await _nostrClient.readCachedEvents(filter);
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not read saved badge events',
+        name: 'BadgeRepository',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      saved = const [];
+    }
+    return [...fromRelays, ...saved];
+  }
 
   Future<List<Event>> _queryRelays(Filter filter) =>
       _nostrClient.queryEvents([filter]);

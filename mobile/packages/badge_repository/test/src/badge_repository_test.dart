@@ -3779,6 +3779,57 @@ void main() {
       });
 
       test(
+        "a slow relay's older list loses to a newer one saved here",
+        () async {
+          final newer = _profileBadgesEvent(
+            id: _eventId(40),
+            pubkey: _pubkey(2),
+            createdAt: 2000,
+            tags: [
+              ['a', coordinate('daily')],
+              ['e', _eventId(15)],
+            ],
+          );
+          final older = _profileBadgesEvent(
+            id: _eventId(41),
+            pubkey: _pubkey(2),
+            tags: [
+              ['a', coordinate('weekly')],
+              ['e', _eventId(16)],
+            ],
+          );
+          nostrClient.saved = [newer, definition('daily')];
+          when(() => api.getUserBadges(_pubkey(2))).thenAnswer((_) async => []);
+          answerFromRelays([older, definition('weekly')]);
+
+          final answers = await names();
+
+          expect(answers.last, ['Signed daily']);
+        },
+      );
+
+      test('leaves out a Funnelcake badge its coordinate does not tie to its '
+          'issuer', () async {
+        when(() => api.getUserBadges(_pubkey(2))).thenAnswer(
+          (_) async => [
+            UserBadge(
+              coordinate: '30009:${_pubkey(4)}:daily',
+              creatorPubkey: _pubkey(3),
+              awardEventId: _eventId(15),
+              awardedBy: _pubkey(3),
+              name: 'Borrowed',
+            ),
+            indexed('weekly'),
+          ],
+        );
+        answerFromRelays(const []);
+
+        final answers = await names();
+
+        expect(answers.last, ['Indexed weekly']);
+      });
+
+      test(
         'keeps its badges when no relay answers, whatever is saved',
         () async {
           // Saved from an earlier visit, before the person accepted "weekly".
