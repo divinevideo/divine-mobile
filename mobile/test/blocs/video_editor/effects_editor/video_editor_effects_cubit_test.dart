@@ -596,8 +596,9 @@ void main() {
 
         test('stops following it when asked, the centre staying where it '
             'was marked', () {
+          final marked = swirl.withCenter(const Offset(0.3, 0.7));
           final cubit = buildCubit()
-            ..syncApplied([swirl, vignette])
+            ..syncApplied([marked, vignette])
             ..startEditing(effectId: 'swirl')
             ..stopFollowing();
           addTearDown(cubit.close);
@@ -605,7 +606,23 @@ void main() {
           expect(cubit.state.selectionCenterPath, isNull);
           final edited = cubit.confirm().effects.first;
           expect(edited.centerPath, isNull);
-          expect(edited.centerAt(Duration.zero), const Offset(0.5, 0.5));
+          expect(edited.centerAt(Duration.zero), const Offset(0.3, 0.7));
+        });
+
+        test('keeps where the object was marked across a switch to another '
+            'effect with a centre', () {
+          final marked = swirl.withCenter(const Offset(0.3, 0.7));
+          final cubit = buildCubit()
+            ..syncApplied([marked, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..selectType(EditorEffectType.rainbowCycle)
+            ..selectType(EditorEffectType.ripple)
+            ..stopFollowing();
+          addTearDown(cubit.close);
+
+          final edited = cubit.confirm().effects.first;
+          expect(edited.type, EditorEffectType.ripple);
+          expect(edited.centerAt(Duration.zero), const Offset(0.3, 0.7));
         });
 
         test('keeps where the object was marked when its look is reset', () {

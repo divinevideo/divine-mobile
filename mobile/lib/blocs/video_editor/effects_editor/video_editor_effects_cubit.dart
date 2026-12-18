@@ -189,14 +189,16 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// part of the sound the effect follows stays, as it says what the video
   /// does rather than how one effect looks; one that cannot follow the sound
   /// ignores it. So does the object an edited effect's centre follows (see
-  /// [VideoEditorEffectsState.selectionCenterPath]).
+  /// [VideoEditorEffectsState.selectionCenterPath]), and with it where the
+  /// object was marked, which is where the centre stays should it stop
+  /// following (see [stopFollowing]).
   void selectType(EditorEffectType type) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
     final sameLook = look != null && previous?.introOutroLook == look;
     final another = previous != null && previous != type && !sameLook;
     final EffectSettingValues settingValues = another
-        ? const {}
+        ? _markedCenterFor(type)
         : state.settingValues;
     final onBeat = !another && state.onBeat;
     if (previous != null && previous.introOutroLook == look) {
@@ -223,6 +225,25 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       );
     }
     unawaited(_refreshBeats());
+  }
+
+  /// The `centerX` and `centerY` settings that put the centre where the
+  /// object the edited effect follows was marked, for [type] to start with;
+  /// empty when it follows nothing or [type] cannot follow it.
+  EffectSettingValues _markedCenterFor(EditorEffectType type) {
+    if (!type.canFollowObject || state.stopsFollowing) return const {};
+    final edited = state.applied
+        .where((e) => e.id == state.editingId)
+        .firstOrNull;
+    if (edited == null || edited.centerPath == null) return const {};
+    final stored = _storedSettingsOf(edited);
+    return Map.unmodifiable({
+      for (final key in const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+      ])
+        key: ?stored[key],
+    });
   }
 
   /// Makes the picked effect fire on the beat, or play all through its window.
