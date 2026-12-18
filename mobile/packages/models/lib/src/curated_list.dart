@@ -72,7 +72,7 @@ class CuratedList extends Equatable {
   /// well-formed UTF-16.
   ///
   /// A [description] that is only the filler older app versions published for
-  /// a list without one (see [isGeneratedDescription]) is dropped, so it never
+  /// a list without one (see [_isGeneratedDescription]) is dropped, so it never
   /// shows as if the owner had written it.
   ///
   /// Both come from a kind-30005 event that anyone may author — a
@@ -151,18 +151,18 @@ class CuratedList extends Equatable {
 
   /// The start of the content older app versions published for a public list
   /// that had no description, followed by the list's name at the time.
-  static const generatedDescriptionPrefix = 'Curated video list: ';
+  static const _generatedDescriptionPrefix = 'Curated video list: ';
 
   /// Whether [description] is that generated filler rather than the owner's
   /// own text. The name it carries can be stale, so any single line counts.
-  static bool isGeneratedDescription(String description) =>
-      description.startsWith(generatedDescriptionPrefix) &&
+  static bool _isGeneratedDescription(String description) =>
+      description.startsWith(_generatedDescriptionPrefix) &&
       !description.contains('\n');
 
   static String? _ownDescription(String? description) =>
       description == null ||
           description.isEmpty ||
-          isGeneratedDescription(description)
+          _isGeneratedDescription(description)
       ? null
       : description;
 
