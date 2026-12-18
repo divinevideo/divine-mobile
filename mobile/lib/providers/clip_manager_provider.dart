@@ -1384,7 +1384,8 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   /// Remove all clips without resetting peer providers or deleting autosave.
   ///
   /// Used by higher-level teardown coordinators that own the rest of the
-  /// session cleanup.
+  /// session cleanup. The session ends with them, so the next one is a single
+  /// video until the recorder's mode or a restored draft says otherwise.
   Future<void> clearSessionClips() async {
     _cancelPendingDeletionTimer();
     if (state.pendingDeletion != null) {
@@ -1403,8 +1404,9 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       category: .video,
     );
     state = ClipManagerState(
-      durationLimit: state.durationLimit,
-      maxOutputDuration: state.maxOutputDuration,
+      durationLimit:
+          _partDurationLimit(ref.read(collabRoomPartProvider)) ??
+          VideoEditorConstants.maxDuration,
     );
   }
 
