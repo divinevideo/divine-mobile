@@ -141,14 +141,14 @@ class _CameraTipsVideoPlayerState extends State<CameraTipsVideoPlayer> {
       }
       await controller.setLooping(looping: true);
       await controller.setVolume(1);
-      await controller.play();
+      await controller.playAutomatically();
       if (!mounted || _disposed || _controller != controller) {
         await controller.dispose();
         return;
       }
       setState(() {
         _isReady = true;
-        _isPlaying = true;
+        _isPlaying = !controller.requiresExplicitPlayback;
       });
       _updateDecodedAspectRatio(controller.state);
     } on Object catch (error, stackTrace) {

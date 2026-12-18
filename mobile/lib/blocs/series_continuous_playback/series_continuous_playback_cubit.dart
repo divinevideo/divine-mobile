@@ -66,6 +66,9 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
       _initializing = player.initialize();
       await _initializing;
       if (isClosed) return;
+      if (player.requiresExplicitPlayback && !state.pausedByViewer) {
+        emitIfOpen(state.copyWith(pausedByViewer: true));
+      }
       _playerStates = player.stateStream.listen(_onPlayerState);
       await player.setVolume(state.volume);
       if (isClosed) return;
@@ -103,7 +106,14 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   /// Plays while [exposed] and the viewer has not paused it.
   void exposureChanged({required bool exposed}) {
     if (exposed == state.exposed) return;
-    emitIfOpen(state.copyWith(exposed: exposed));
+    emitIfOpen(
+      state.copyWith(
+        exposed: exposed,
+        pausedByViewer: !exposed && player.requiresExplicitPlayback
+            ? true
+            : null,
+      ),
+    );
     _syncPlayback();
   }
 
@@ -112,7 +122,7 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   /// The player decides which: one that is not running resumes, also when
   /// something other than the viewer paused it.
   void togglePlayback() {
-    if (!state.isReady) return;
+    if (!state.isReady || !state.exposed) return;
     final running = player.state.isPlaying || player.state.isBuffering;
     emitIfOpen(
       state.copyWith(

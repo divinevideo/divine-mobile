@@ -27,6 +27,8 @@ class _FakePlayer extends Fake implements DivineVideoPlayerController {
 
   bool _initialized = false;
   bool _disposed = false;
+  @override
+  bool requiresExplicitPlayback = false;
 
   /// What the player last said of itself.
   DivineVideoPlayerState _state = const DivineVideoPlayerState();
@@ -557,6 +559,35 @@ void main() {
 
         expect(player.calls.last, 'setVolume 0.0');
         expect(cubit.state.volume, 0);
+        await cubit.close();
+      });
+    });
+
+    group('explicit playback host policy', () {
+      test('waits for viewer tap on load and after refocus', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        await cubit.start();
+        cubit.exposureChanged(exposed: true);
+
+        expect(player.calls, isNot(contains('play')));
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        cubit.togglePlayback();
+        expect(player.calls.last, 'play');
+        expect(cubit.state.pausedByViewer, isFalse);
+
+        cubit.exposureChanged(exposed: false);
+        expect(player.calls.last, 'pause');
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        player.calls.clear();
+        cubit.exposureChanged(exposed: true);
+        expect(player.calls, isEmpty);
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        cubit.togglePlayback();
+        expect(player.calls, ['play']);
         await cubit.close();
       });
     });
