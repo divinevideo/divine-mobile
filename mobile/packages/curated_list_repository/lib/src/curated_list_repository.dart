@@ -498,11 +498,11 @@ class CuratedListRepository {
   /// For the first page only, when the index is unconfigured, fails or takes
   /// longer than [kCuratedListSearchIndexTimeout], the newest
   /// [kPublicListsRelayWindow] list events on relays stand in: their public
-  /// lists with videos, newest first, then the same lists with thumbnails
-  /// resolved, with no next page. That read throws
-  /// [PublicCuratedListReadUnavailableException] when no relay answered and
-  /// nothing arrived. The relays have no cursor to continue from, so a later
-  /// page comes from the index alone.
+  /// lists with videos, newest first, up to [relayLimit] (or [limit] when
+  /// omitted), then the same lists with thumbnails resolved, with no next
+  /// page. That read throws [PublicCuratedListReadUnavailableException] when
+  /// no relay answered and nothing arrived. The relays have no cursor to
+  /// continue from, so a later page comes from the index alone.
   ///
   /// Either way, empty lists and lists by blocked authors or by
   /// [excludeAuthor] are left out, and each list gets up to [maxThumbnails]
@@ -516,6 +516,7 @@ class CuratedListRepository {
   /// configured and a [FunnelcakeException] when the index read fails.
   Stream<CuratedListDiscoveryPage> discoverLists({
     required int limit,
+    int? relayLimit,
     String? cursor,
     String? excludeAuthor,
     int maxThumbnails = 5,
@@ -549,7 +550,7 @@ class CuratedListRepository {
     final lists = (await _discoverListsFromRelays())
         .where((list) => list.pubkey != excludeAuthor)
         .where((list) => !excludeSeries || !list.isSeries)
-        .take(limit)
+        .take(relayLimit ?? limit)
         .toList();
     yield CuratedListDiscoveryPage(
       lists: List.unmodifiable(lists.map(CuratedListSearchResult.new)),

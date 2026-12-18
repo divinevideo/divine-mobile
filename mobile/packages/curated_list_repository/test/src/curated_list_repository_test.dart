@@ -2889,6 +2889,33 @@ void main() {
         );
       });
 
+      test('preserves a larger relay fallback than the index page', () async {
+        when(
+          () => funnelcakeApiClient.discoverLists(
+            kind: PublicListKind.videos,
+            limit: 30,
+          ),
+        ).thenThrow(
+          const FunnelcakeApiException(message: 'down', statusCode: 503),
+        );
+        answerRelayWindow([
+          for (var i = 0; i < 51; i++) listEvent('list-$i'),
+        ]);
+
+        final page = await repository
+            .discoverLists(limit: 30, relayLimit: 50)
+            .first;
+
+        expect(page.lists, hasLength(50));
+        expect(page.hasMore, isFalse);
+        verify(
+          () => funnelcakeApiClient.discoverLists(
+            kind: PublicListKind.videos,
+            limit: 30,
+          ),
+        ).called(1);
+      });
+
       test('has no next page when the relays stand in', () async {
         when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
         answerRelayWindow([listEvent('dance-list')]);

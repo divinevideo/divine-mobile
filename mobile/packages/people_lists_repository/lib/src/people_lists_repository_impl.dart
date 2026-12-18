@@ -723,6 +723,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   @override
   Future<PeopleListDiscoveryPage> discoverPublicLists({
     int limit = 50,
+    int? relayLimit,
     String? cursor,
     String? excludeAuthor,
   }) async {
@@ -748,7 +749,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     if (indexed != null) return indexed;
 
     final results = await _queryPublicLists(
-      limit: limit,
+      limit: relayLimit ?? limit,
       logContext: 'for discovery',
       discovery: true,
       excludeAuthor: excludeAuthor,

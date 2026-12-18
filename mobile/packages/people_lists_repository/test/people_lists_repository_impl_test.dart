@@ -2674,6 +2674,41 @@ void main() {
         ).called(1);
       });
 
+      test('scans past own lists using the larger relay window', () async {
+        final client = _MockNostrClient();
+        final events = [
+          for (var i = 0; i < 30; i++)
+            peopleEvent(
+              pubkey: _ownerPubkey,
+              dTag: 'mine-$i',
+              title: 'Mine',
+              pubkeys: const [_memberA],
+            ),
+          peopleEvent(
+            pubkey: secondOwner,
+            dTag: 'crew',
+            title: 'Crew',
+            pubkeys: const [_memberA],
+          ),
+        ];
+        when(
+          () => client.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((invocation) async {
+          final filters = invocation.positionalArguments.single as List<Filter>;
+          return events.take(filters.single.limit!).toList();
+        });
+        final repository = buildRepository(nostrClient: client);
+
+        final page = await repository.discoverPublicLists(
+          limit: 30,
+          relayLimit: 500,
+          excludeAuthor: _ownerPubkey,
+        );
+
+        expect(page.lists.single.list.id, 'crew');
+        expect(page.hasMore, isFalse);
+      });
+
       test('reads the whole pool when no discovery relay is set', () async {
         final client = _MockNostrClient();
         final repository = buildRepository(nostrClient: client);

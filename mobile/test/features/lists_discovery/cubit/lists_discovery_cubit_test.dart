@@ -92,6 +92,7 @@ void main() {
       when(
         () => curatedRepository.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
@@ -110,6 +111,7 @@ void main() {
       when(
         () => curatedRepository.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
@@ -127,6 +129,7 @@ void main() {
       when(
         () => peopleRepository.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
@@ -143,6 +146,7 @@ void main() {
       when(
         () => peopleRepository.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
@@ -154,6 +158,7 @@ void main() {
     void verifyNoVideoDiscovery() => verifyNever(
       () => curatedRepository.discoverLists(
         limit: any(named: 'limit'),
+        relayLimit: any(named: 'relayLimit'),
         excludeAuthor: any(named: 'excludeAuthor'),
         maxThumbnails: any(named: 'maxThumbnails'),
       ),
@@ -172,6 +177,7 @@ void main() {
         verify(
           () => curatedRepository.discoverLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
             maxThumbnails: any(named: 'maxThumbnails'),
             excludeSeries: true,
@@ -186,6 +192,7 @@ void main() {
         verify(
           () => curatedRepository.discoverLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
             maxThumbnails: any(named: 'maxThumbnails'),
           ),
@@ -454,12 +461,14 @@ void main() {
           verify(
             () => curatedRepository.discoverLists(
               limit: kListsDiscoveryPageSize,
+              relayLimit: kListsDiscoveryRelayFallbackLimit,
               excludeAuthor: _viewer,
             ),
           ).called(1);
           verify(
             () => peopleRepository.discoverPublicLists(
               limit: kListsDiscoveryPageSize,
+              relayLimit: kPublicListsRelayWindow,
               excludeAuthor: _viewer,
             ),
           ).called(1);
@@ -705,6 +714,7 @@ void main() {
           verify(
             () => curatedRepository.discoverLists(
               limit: kListsDiscoveryPageSize,
+              relayLimit: kListsDiscoveryRelayFallbackLimit,
               cursor: 'p2',
               excludeAuthor: _viewer,
             ),
@@ -712,6 +722,7 @@ void main() {
           verify(
             () => curatedRepository.discoverLists(
               limit: kListsDiscoveryPageSize,
+              relayLimit: kListsDiscoveryRelayFallbackLimit,
               cursor: 'p3',
               excludeAuthor: _viewer,
             ),
@@ -743,12 +754,30 @@ void main() {
           verify(
             () => peopleRepository.discoverPublicLists(
               limit: kListsDiscoveryPageSize,
+              relayLimit: kPublicListsRelayWindow,
               cursor: 'p2',
               excludeAuthor: _viewer,
             ),
           ).called(1);
         },
       );
+
+      test('keeps the previous cap for relay fallback people lists', () async {
+        answerVideos(Stream.empty);
+        answerPeople(
+          () async => [
+            for (var i = 0; i < 60; i++) _peopleList('list-$i'),
+          ],
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(peopleIds(cubit.state), [
+          for (var i = 0; i < 50; i++) 'list-$i',
+        ]);
+        expect(cubit.state.hasMorePeopleLists, isFalse);
+      });
 
       test('asks for a page only once while it loads', () async {
         final second = Completer<PeopleListDiscoveryPage>();
@@ -771,6 +800,7 @@ void main() {
         verify(
           () => peopleRepository.discoverPublicLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             cursor: 'p2',
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
@@ -884,6 +914,7 @@ void main() {
         verify(
           () => peopleRepository.discoverPublicLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             cursor: any(named: 'cursor'),
             excludeAuthor: any(named: 'excludeAuthor'),
           ),

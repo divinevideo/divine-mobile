@@ -108,6 +108,7 @@ void _answerDiscovery(
   when(
     () => repository.discoverLists(
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
       maxThumbnails: any(named: 'maxThumbnails'),
       excludeSeries: any(named: 'excludeSeries'),
@@ -245,6 +246,7 @@ void main() {
       when(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).thenAnswer(
@@ -279,6 +281,7 @@ void main() {
       verify(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).called(1);
@@ -292,6 +295,7 @@ void main() {
       when(
         () => videos.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: any(named: 'excludeSeries'),
@@ -304,6 +308,7 @@ void main() {
       when(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
@@ -333,6 +338,7 @@ void main() {
       verify(
         () => videos.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: true,
@@ -349,6 +355,7 @@ void main() {
       when(
         () => videos.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: any(named: 'excludeSeries'),
@@ -361,6 +368,7 @@ void main() {
       when(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
@@ -390,6 +398,7 @@ void main() {
       verify(
         () => videos.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
         ),
@@ -442,6 +451,7 @@ void main() {
             when(
               () => people.discoverPublicLists(
                 limit: any(named: 'limit'),
+                relayLimit: any(named: 'relayLimit'),
                 excludeAuthor: any(named: 'excludeAuthor'),
               ),
             ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
@@ -554,6 +564,7 @@ void main() {
       when(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).thenAnswer(
@@ -617,6 +628,7 @@ void main() {
         when(
           () => people.discoverPublicLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
         ).thenAnswer(
@@ -673,12 +685,14 @@ void main() {
         verify(
           () => people.discoverPublicLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
         ).called(2);
         verify(
           () => videos.discoverLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
             maxThumbnails: any(named: 'maxThumbnails'),
             excludeSeries: any(named: 'excludeSeries'),
@@ -696,6 +710,7 @@ void main() {
         when(
           () => people.discoverPublicLists(
             limit: any(named: 'limit'),
+            relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
         ).thenAnswer(
@@ -748,6 +763,7 @@ void main() {
       when(
         () => peopleRepository.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
@@ -801,6 +817,7 @@ void main() {
       verify(
         () => videos.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: any(named: 'excludeSeries'),
@@ -809,6 +826,7 @@ void main() {
       verify(
         () => peopleRepository.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).called(1);
@@ -817,6 +835,7 @@ void main() {
       verify(
         () => videos.discoverLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: any(named: 'excludeSeries'),
@@ -825,6 +844,7 @@ void main() {
       verify(
         () => peopleRepository.discoverPublicLists(
           limit: any(named: 'limit'),
+          relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
       ).called(1);

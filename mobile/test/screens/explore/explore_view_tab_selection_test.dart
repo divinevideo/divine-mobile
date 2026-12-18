@@ -118,6 +118,7 @@ CuratedListRepository _stubbedCuratedListRepository() {
   when(
     () => repository.discoverLists(
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
       excludeSeries: any(named: 'excludeSeries'),
     ),
@@ -132,6 +133,7 @@ PeopleListsRepository _stubbedPeopleRepository() {
   when(
     () => repository.discoverPublicLists(
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
     ),
   ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));

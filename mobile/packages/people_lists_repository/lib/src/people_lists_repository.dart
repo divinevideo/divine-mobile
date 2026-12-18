@@ -161,6 +161,8 @@ abstract interface class PeopleListsRepository {
   /// relays stand in, with the same relay query, decoding, filtering, author
   /// check, and addressable-coordinate dedup as [searchPublicLists], without
   /// the text match, newest first by `updatedAt`, and with no next page.
+  /// [relayLimit] sets the relay event window independently of the index page
+  /// size and defaults to [limit].
   ///
   /// Lists authored by [excludeAuthor] are dropped, so a discovery surface
   /// can keep the viewer's own lists on their profile instead. A page can
@@ -172,6 +174,7 @@ abstract interface class PeopleListsRepository {
   /// configured, and rethrows the index's read failure.
   Future<PeopleListDiscoveryPage> discoverPublicLists({
     int limit = 50,
+    int? relayLimit,
     String? cursor,
     String? excludeAuthor,
   });

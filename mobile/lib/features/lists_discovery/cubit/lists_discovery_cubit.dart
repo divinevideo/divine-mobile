@@ -15,6 +15,10 @@ export 'package:openvine/features/lists_discovery/cubit/lists_discovery_state.da
 /// How many lists of each kind one page asks for.
 const kListsDiscoveryPageSize = 30;
 
+/// How many lists are shown when relays stand in for the index, without a
+/// cursor to continue from. Keep the original discovery fallback capacity.
+const kListsDiscoveryRelayFallbackLimit = 50;
+
 /// How many thumbnails each video-list card fan needs.
 const kListsDiscoveryThumbnails = 5;
 
@@ -201,6 +205,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     subscription = _curatedListRepository
         .discoverLists(
           limit: kListsDiscoveryPageSize,
+          relayLimit: kListsDiscoveryRelayFallbackLimit,
           cursor: cursor,
           excludeAuthor: _viewerPubkey,
           // Explicit even though it matches the repository default: the
@@ -414,6 +419,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     try {
       page = await _peopleListsRepository.discoverPublicLists(
         limit: kListsDiscoveryPageSize,
+        relayLimit: kPublicListsRelayWindow,
         cursor: cursor,
         excludeAuthor: _viewerPubkey,
       );
@@ -445,7 +451,11 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     ];
     final lists = List<PeopleListSearchResult>.unmodifiable([
       ...shown,
-      ...fresh,
+      // Relay fallback returns its whole filtered window without a cursor.
+      // Preserve the gallery's previous limit for that terminal first page.
+      ...((cursor == null && page.nextCursor == null)
+          ? fresh.take(kListsDiscoveryRelayFallbackLimit)
+          : fresh),
     ]);
     final next = page.nextCursor;
     final continues =
