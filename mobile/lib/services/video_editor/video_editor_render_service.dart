@@ -132,6 +132,7 @@ class VideoEditorRenderService {
     required Map<String, dynamic> editorStateHistory,
     CompleteParameters? parameters,
     String? taskId,
+    Duration? maxOutputDuration,
   })?
   renderVideoToClipOverride;
 
@@ -249,6 +250,7 @@ class VideoEditorRenderService {
         editorStateHistory: editorStateHistory,
         parameters: parameters,
         taskId: taskId,
+        maxOutputDuration: maxOutputDuration,
       );
     }
 
