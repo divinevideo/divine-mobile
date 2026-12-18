@@ -2062,13 +2062,16 @@ class BadgeRepository {
 
     // A profile badge list is its owner's event, so it can reference an award
     // nobody but its own publisher stands behind. When the award event is
-    // available, render only awards the badge's issuer actually signed. Missing
-    // award events are kept because they may be unavailable on the queried
-    // relay while still existing elsewhere.
+    // available, require an award from that badge's issuer for this badge and
+    // profile owner. Missing award events are kept because they may be
+    // unavailable on the queried relay while still existing elsewhere.
     return List<ProfileBadgeViewData>.unmodifiable([
       for (final ref in refs)
         if (awards[ref.awardEventId] case final award
-            when award == null || _isIssuedByBadgeOwner(award))
+            when award == null ||
+                (_isIssuedByBadgeOwner(award) &&
+                    award.definitionCoordinate == ref.definitionCoordinate &&
+                    award.recipientPubkeys.contains(pubkey)))
           ProfileBadgeViewData(
             badge: ref,
             definition: definitions[ref.definitionCoordinate],

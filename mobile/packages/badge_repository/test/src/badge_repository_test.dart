@@ -3513,6 +3513,35 @@ void main() {
         expect(badges.first.displayName, 'Renamed');
       });
 
+      test('rejects a known award for another badge or recipient', () async {
+        answerFrom([
+          list,
+          for (var i = 0; i < count; i++) definition(i),
+          _awardEvent(
+            id: _eventId(500),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate(1),
+            recipients: [_pubkey(2)],
+          ),
+          _awardEvent(
+            id: _eventId(501),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate(1),
+            recipients: [_pubkey(4)],
+          ),
+          award(2),
+        ]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges.map((badge) => badge.displayName), [
+          for (var i = 2; i < count; i++) 'Badge $i',
+        ]);
+        expect(badges.first.award?.event.id, _eventId(502));
+      });
+
       test('leaves out only the badges their issuer did not award', () async {
         answerFrom([
           list,
