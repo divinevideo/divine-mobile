@@ -130,7 +130,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     ListsDiscoveryMoreStatus status, {
     required bool retry,
   }) => switch (status) {
-    ListsDiscoveryMoreStatus.idle => true,
+    ListsDiscoveryMoreStatus.idle || ListsDiscoveryMoreStatus.paused => true,
     ListsDiscoveryMoreStatus.loading => false,
     ListsDiscoveryMoreStatus.failure => retry,
   };
@@ -190,6 +190,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     // undo what the error reported.
     var failed = false;
     final settled = Completer<void>();
+    Future<void>? continuation;
     late final StreamSubscription<CuratedListDiscoveryPage> subscription;
 
     void settle() {
@@ -255,21 +256,20 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
                 videoStatus: settlesColumn && !(continues && lists.isEmpty)
                     ? ListsDiscoveryColumnStatus.success
                     : null,
-                videoMoreStatus: settlesColumn || continues
-                    ? null
-                    : ListsDiscoveryMoreStatus.idle,
+                videoMoreStatus: _moreStatusAfterPage(
+                  continues: continues,
+                  hasFresh: fresh.isNotEmpty,
+                  next: next,
+                ),
               ),
             );
             if (continues) {
-              // Errors are handled by the page's own stream listener.
-              unawaited(
-                _loadVideoPage(
-                  cursor: next,
-                  generation: generation,
-                  settlesColumn: settlesColumn && lists.isEmpty,
-                  replaces: false,
-                  emptyPagesBefore: emptyPagesBefore + 1,
-                ),
+              continuation = _loadVideoPage(
+                cursor: next,
+                generation: generation,
+                settlesColumn: settlesColumn && lists.isEmpty,
+                replaces: false,
+                emptyPagesBefore: emptyPagesBefore + 1,
               );
             }
           },
@@ -277,19 +277,23 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
             failed = true;
             if (_isCurrentVideoLoad(generation)) {
               addError(error, stackTrace);
-              emitIfOpen(_afterVideoPageEnded(added, settlesColumn, error));
+              emitIfOpen(
+                _afterVideoPageEnded(added, settlesColumn, cursor, error),
+              );
             }
             settle();
           },
           onDone: () {
             if (!failed && _isCurrentVideoLoad(generation)) {
-              emitIfOpen(_afterVideoPageEnded(added, settlesColumn, null));
+              emitIfOpen(
+                _afterVideoPageEnded(added, settlesColumn, cursor, null),
+              );
             }
             settle();
           },
         );
     _videoPages[subscription] = settled;
-    return settled.future;
+    return settled.future.then((_) => continuation ?? Future<void>.value());
   }
 
   /// The state once a video page's stream ended, with [error] when it failed,
@@ -297,6 +301,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
   ListsDiscoveryState _afterVideoPageEnded(
     Set<String>? pageLists,
     bool settlesColumn,
+    String? cursor,
     Object? error,
   ) {
     if (pageLists != null) {
@@ -306,7 +311,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
             .difference(pageLists),
       );
     }
-    if (settlesColumn) {
+    if (settlesColumn && cursor == null) {
       // Keep useful cards from an earlier load.
       return state.copyWith(
         videoStatus: error != null && state.videoLists.isEmpty
@@ -315,6 +320,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
       );
     }
     return state.copyWith(
+      videoStatus: settlesColumn ? ListsDiscoveryColumnStatus.success : null,
       videoMoreStatus: error != null
           ? ListsDiscoveryMoreStatus.failure
           : ListsDiscoveryMoreStatus.idle,
@@ -415,9 +421,12 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
       if (!_isCurrentPeopleLoad(generation)) return;
       addError(error, stackTrace);
       emitIfOpen(
-        settlesColumn
+        settlesColumn && cursor == null
             ? state.copyWith(peopleStatus: ListsDiscoveryColumnStatus.failure)
             : state.copyWith(
+                peopleStatus: settlesColumn
+                    ? ListsDiscoveryColumnStatus.success
+                    : null,
                 peopleMoreStatus: ListsDiscoveryMoreStatus.failure,
               ),
       );
@@ -450,9 +459,11 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
         peopleStatus: settlesColumn && !(continues && lists.isEmpty)
             ? ListsDiscoveryColumnStatus.success
             : null,
-        peopleMoreStatus: settlesColumn || continues
-            ? null
-            : ListsDiscoveryMoreStatus.idle,
+        peopleMoreStatus: _moreStatusAfterPage(
+          continues: continues,
+          hasFresh: fresh.isNotEmpty,
+          next: next,
+        ),
       ),
     );
     if (continues) {
@@ -464,6 +475,16 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
         emptyPagesBefore: emptyPagesBefore + 1,
       );
     }
+  }
+
+  static ListsDiscoveryMoreStatus _moreStatusAfterPage({
+    required bool continues,
+    required bool hasFresh,
+    required String? next,
+  }) {
+    if (continues) return ListsDiscoveryMoreStatus.loading;
+    if (!hasFresh && next != null) return ListsDiscoveryMoreStatus.paused;
+    return ListsDiscoveryMoreStatus.idle;
   }
 
   @override

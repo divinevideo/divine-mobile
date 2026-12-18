@@ -409,33 +409,41 @@ class _DiscoveryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListsGalleryPage(
       sliverBuilder: (context, columns) {
+        final footer = switch (moreStatus) {
+          ListsDiscoveryMoreStatus.idle when itemCount > 0 || !hasMore => null,
+          ListsDiscoveryMoreStatus.idle ||
+          ListsDiscoveryMoreStatus.paused => DivineButton(
+            type: DivineButtonType.secondary,
+            size: DivineButtonSize.small,
+            label: context.l10n.findPeopleLoadMore,
+            onPressed: () => runDetached(
+              onLoadMore(),
+              'continue discovering lists',
+              logName: 'ExploreListsTab',
+              category: LogCategory.ui,
+            ),
+          ),
+          ListsDiscoveryMoreStatus.loading => DivineCircularProgressIndicator(
+            semanticsLabel: context.l10n.listsDiscoveryLoadingLabel,
+          ),
+          ListsDiscoveryMoreStatus.failure => _LoadMoreFailure(
+            onRetry: onRetryMore,
+          ),
+        };
         if (itemCount > 0) {
-          final cards = ListsGalleryCards(
-            columns: columns,
-            itemCount: itemCount,
-            itemBuilder: _buildCard,
+          return SliverMainAxisGroup(
+            slivers: [
+              ListsGalleryCards(
+                columns: columns,
+                itemCount: itemCount,
+                itemBuilder: _buildCard,
+              ),
+              if (footer != null) ListsGalleryFooter(child: footer),
+            ],
           );
-          return switch (moreStatus) {
-            ListsDiscoveryMoreStatus.idle => cards,
-            ListsDiscoveryMoreStatus.loading => SliverMainAxisGroup(
-              slivers: [
-                cards,
-                ListsGalleryFooter(
-                  child: DivineCircularProgressIndicator(
-                    semanticsLabel: context.l10n.listsDiscoveryLoadingLabel,
-                  ),
-                ),
-              ],
-            ),
-            ListsDiscoveryMoreStatus.failure => SliverMainAxisGroup(
-              slivers: [
-                cards,
-                ListsGalleryFooter(
-                  child: _LoadMoreFailure(onRetry: onRetryMore),
-                ),
-              ],
-            ),
-          };
+        }
+        if (footer != null && status == ListsDiscoveryColumnStatus.success) {
+          return ListsGalleryFooter(child: footer);
         }
         return switch (status) {
           ListsDiscoveryColumnStatus.initial ||

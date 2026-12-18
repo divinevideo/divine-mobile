@@ -2027,6 +2027,52 @@ void main() {
         },
       );
 
+      testWidgets('can continue a gallery with no cards and a next page', (
+        tester,
+      ) async {
+        await pumpPeople(tester, count: 0, nextCursor: 'p2');
+
+        expect(find.text(l10n.listsDiscoveryEmpty), findsNothing);
+        await tester.tap(find.text(l10n.findPeopleLoadMore));
+        await tester.pump();
+
+        verify(cubit.loadMorePeopleLists).called(1);
+      });
+
+      testWidgets('waits for a tap after consecutive empty pages', (
+        tester,
+      ) async {
+        await pumpPeople(
+          tester,
+          count: 4,
+          nextCursor: 'p2',
+          moreStatus: ListsDiscoveryMoreStatus.paused,
+        );
+
+        verifyNever(
+          () => cubit.loadMorePeopleLists(retry: any(named: 'retry')),
+        );
+        await tester.tap(find.text(l10n.findPeopleLoadMore));
+        await tester.pump();
+
+        verify(cubit.loadMorePeopleLists).called(1);
+      });
+
+      testWidgets('can retry a failed page with no cards', (tester) async {
+        await pumpPeople(
+          tester,
+          count: 0,
+          nextCursor: 'p2',
+          moreStatus: ListsDiscoveryMoreStatus.failure,
+        );
+
+        expect(find.text(l10n.exploreErrorLoadingLists), findsOneWidget);
+        await tester.tap(find.text(l10n.searchTryAgain));
+        await tester.pump();
+
+        verify(() => cubit.loadMorePeopleLists(retry: true)).called(1);
+      });
+
       testWidgets('asks for no page after the last one', (tester) async {
         await pumpPeople(tester, count: 40);
 

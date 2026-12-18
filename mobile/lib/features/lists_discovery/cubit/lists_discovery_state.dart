@@ -16,6 +16,9 @@ enum ListsDiscoveryMoreStatus {
   /// The next page is being requested.
   loading,
 
+  /// Several pages added no cards. Paging waits for an explicit continuation.
+  paused,
+
   /// The last request for the next page failed. Paging waits for a retry.
   failure,
 }

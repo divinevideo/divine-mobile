@@ -863,18 +863,16 @@ void main() {
         },
       );
 
-      test('stops going on after a run of empty pages', () async {
+      test('can continue after a run of empty people pages', () async {
         answerVideos(Stream.empty);
-        when(
-          () => peopleRepository.discoverPublicLists(
-            limit: any(named: 'limit'),
-            cursor: any(named: 'cursor'),
-            excludeAuthor: any(named: 'excludeAuthor'),
-          ),
-        ).thenAnswer(
-          (_) async =>
-              const PeopleListDiscoveryPage(lists: [], nextCursor: 'x'),
-        );
+        answerPeoplePages({
+          for (var i = 0; i < kListsDiscoveryMaxEmptyPages; i++)
+            if (i == 0)
+              null: () => peoplePage([], next: 'p1')
+            else
+              'p$i': () => peoplePage([], next: 'p${i + 1}'),
+          'p$kListsDiscoveryMaxEmptyPages': () => peoplePage(['visible']),
+        });
         final cubit = buildCubit();
         addTearDown(cubit.close);
 
@@ -882,6 +880,7 @@ void main() {
 
         expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
         expect(cubit.state.peopleLists, isEmpty);
+        expect(cubit.state.peopleMoreStatus, ListsDiscoveryMoreStatus.paused);
         verify(
           () => peopleRepository.discoverPublicLists(
             limit: any(named: 'limit'),
@@ -889,6 +888,79 @@ void main() {
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
         ).called(kListsDiscoveryMaxEmptyPages);
+
+        await cubit.loadMorePeopleLists();
+        expect(peopleIds(cubit.state), ['visible']);
+        expect(cubit.state.hasMorePeopleLists, isFalse);
+      });
+
+      test('pauses video paging after consecutive duplicate pages', () async {
+        answerPeople(() async => const []);
+        answerVideoPages({
+          null: () => Stream.value(videoPage(['a'], next: 'p1')),
+          for (var i = 1; i <= kListsDiscoveryMaxEmptyPages; i++)
+            'p$i': () => Stream.value(videoPage(['a'], next: 'p${i + 1}')),
+          'p${kListsDiscoveryMaxEmptyPages + 1}': () =>
+              Stream.value(videoPage(['b'])),
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.loadMoreVideoLists();
+
+        expect(_ids(cubit.state.videoLists), ['a']);
+        expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.paused);
+        expect(
+          cubit.state.videoNextCursor,
+          'p${kListsDiscoveryMaxEmptyPages + 1}',
+        );
+
+        await cubit.loadMoreVideoLists();
+        expect(_ids(cubit.state.videoLists), ['a', 'b']);
+        expect(cubit.state.hasMoreVideoLists, isFalse);
+      });
+
+      test('can retry people discovery after an empty first page', () async {
+        answerVideos(Stream.empty);
+        var failures = 1;
+        answerPeoplePages({
+          null: () => peoplePage([], next: 'p2'),
+          'p2': () async {
+            if (failures-- > 0) throw Exception('index down');
+            return peoplePage(['visible']);
+          },
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.peopleMoreStatus, ListsDiscoveryMoreStatus.failure);
+        expect(cubit.state.peopleNextCursor, 'p2');
+        await cubit.loadMorePeopleLists(retry: true);
+
+        expect(peopleIds(cubit.state), ['visible']);
+        expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
+      });
+
+      test('can retry video discovery after an empty first page', () async {
+        answerPeople(() async => const []);
+        var failures = 1;
+        answerVideoPages({
+          null: () => Stream.value(videoPage([], next: 'p2')),
+          'p2': () => failures-- > 0
+              ? Stream.error(Exception('index down'))
+              : Stream.value(videoPage(['visible'])),
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.videoMoreStatus, ListsDiscoveryMoreStatus.failure);
+        expect(cubit.state.videoNextCursor, 'p2');
+        await cubit.loadMoreVideoLists(retry: true);
+
+        expect(_ids(cubit.state.videoLists), ['visible']);
+        expect(cubit.state.videoStatus, ListsDiscoveryColumnStatus.success);
       });
 
       test(
