@@ -2045,10 +2045,20 @@ class BadgeRepository {
 
     // Some profiles show dozens of badges. One read per badge would queue
     // behind the client's few query slots and drop the ones that wait too long.
-    final (definitions, awards) = await (
-      _definitionsFor({for (final ref in refs) ref.definitionCoordinate}, read),
-      _awardsById({for (final ref in refs) ref.awardEventId}, read),
-    ).wait;
+    // Future.wait preserves the original exception for the cache and relay
+    // fallbacks, rather than wrapping it in a ParallelWaitError.
+    late final Map<String, Nip58BadgeDefinition?> definitions;
+    late final Map<String, Nip58BadgeAward> awards;
+    await Future.wait<void>([
+      _definitionsFor(
+        {for (final ref in refs) ref.definitionCoordinate},
+        read,
+      ).then((result) => definitions = result),
+      _awardsById(
+        {for (final ref in refs) ref.awardEventId},
+        read,
+      ).then((result) => awards = result),
+    ]);
 
     // A profile badge list is its owner's event, so it can reference an award
     // nobody but its own publisher stands behind. When the award event is

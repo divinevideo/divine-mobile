@@ -26,10 +26,15 @@ class _MockNostrClient extends Mock implements NostrClient {
   /// What this device has saved. Nothing, unless a test puts it there.
   List<Event> saved = const [];
   Exception? savedError;
+  int? savedErrorKind;
 
   @override
   Future<List<Event>> readCachedEvents(Filter filter) async {
-    if (savedError case final error?) throw error;
+    if (savedError case final error?
+        when savedErrorKind == null ||
+            filter.kinds?.contains(savedErrorKind) == true) {
+      throw error;
+    }
     return saved.where(filter.checkEvent).toList();
   }
 }
@@ -3649,6 +3654,20 @@ void main() {
         expect(answers.single, hasLength(2));
       });
 
+      test('still asks relays when the saved definition read fails', () async {
+        nostrClient
+          ..saved = [list, definition]
+          ..savedError = Exception('cache read failed')
+          ..savedErrorKind = EventKind.badgeDefinition;
+        answerFromRelaysOnly([list, definition]);
+
+        final answers = await repository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .toList();
+
+        expect(answers.single.first.displayName, 'Diviner of the Day');
+      });
+
       test('shows nothing without a pubkey', () async {
         expect(await repository.watchAcceptedBadgesForProfile('').toList(), [
           isEmpty,
@@ -3861,6 +3880,33 @@ void main() {
           expect(answers.last, ['Signed daily', 'Indexed weekly']);
         },
       );
+
+      test('keeps indexed badges when the relay award read fails', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        when(
+          () => nostrClient.queryEvents(
+            any(),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((call) async {
+          final filters = call.positionalArguments.single as List<Filter>;
+          if (filters.any(
+            (filter) => filter.kinds?.contains(EventKind.badgeAward) == true,
+          )) {
+            throw Exception('relay read failed');
+          }
+          return [
+            listOf(['daily']),
+            definition('daily'),
+          ].where((event) => filters.any((f) => f.checkEvent(event))).toList();
+        });
+
+        final answers = await names();
+
+        expect(answers.last, ['Indexed daily']);
+      });
 
       test('shows its badges without waiting for the relays', () async {
         when(
