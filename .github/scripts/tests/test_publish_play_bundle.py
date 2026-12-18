@@ -113,6 +113,16 @@ class PublishBundleTest(unittest.TestCase):
         self.assertEqual(self.ledger.files, original)
         self.assertEqual(len(self.play.calls), 1)
 
+    def test_rejection_during_retention_blocks_the_first_play_upload(self):
+        def retain(*args):
+            publish_play_bundle.record_android_rejection(self.ledger, 123)
+
+        with patch.object(publish_play_bundle, "retain_downloads", side_effect=retain):
+            with self.assertRaisesRegex(ProviderError, "already rejected"):
+                self.publish()
+        self.assertFalse(self.play.calls)
+        self.assertNotIn("uploads/android/123.json", self.ledger.files)
+
     def test_valid_replacement_cannot_reuse_a_rejected_number(self):
         write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
         with self.assertRaisesRegex(ProviderError, "libflutter.so"):

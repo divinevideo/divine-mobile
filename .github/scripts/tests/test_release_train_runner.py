@@ -426,6 +426,22 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(restarted["holds"]["android"], "android-upload:10")
         runtime.play.upload.assert_not_called()
 
+    def test_rejection_restored_during_download_prevents_retry_intent(self):
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data)
+
+        def download(record, path):
+            path.write_bytes(data)
+            runner.record_android_rejection(runtime.ledger, record["number"])
+
+        runtime.download_retry_bundle.side_effect = download
+        store = Store()
+        plan = {"actions": [action]}
+        execute_plan(plan, {}, {}, store, runtime)
+        runtime.play.upload.assert_not_called()
+        self.assertIn("rejected", plan["errors"][0])
+        self.assertTrue(all(not saved.get("operations") for saved in store.saves))
+
     def test_retry_upload_uses_verified_bytes_even_if_file_disappears_after_intent(self):
         data = release_train_fakes.android_bundle_bytes()
         runtime, action = self.bundle_retry(data)
@@ -687,6 +703,23 @@ class RetryIdentityTest(unittest.TestCase):
                 acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
             )
             self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
+            self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
+    def test_stale_confirmation_after_signing_job_failure_does_not_stop_ios(self):
+        from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
+
+        snap = behind_snapshot()
+        action, = catch_ups(runner.plan_tick(snap, {}, LEVELS))
+        state = {"holds": {runner.CATCH_UP: KEY},
+                 "operations": {KEY: {"action": action, "status": "deferred"}}}
+        job = action | {"id": "job", "platform": runner.CATCH_UP, "status": "failed"}
+        for level in ("dry-run", "production"):
+            _, saved, report = self.mixed_tick(
+                level, state, release_train_fakes.MemoryLedgerStore(),
+                extra={"direct": snap["direct"], "cm": [job]},
+                acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
+            )
+            self.assertIn("confirmation not applied", report)
             self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
 
     def test_preview_recovers_written_rejection_before_proposing_direct_build(self):

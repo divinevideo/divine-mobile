@@ -2070,6 +2070,20 @@ class Runtime:
         notes_for(bundle, channel)
         action["release_notes"] = bundle_for_native(bundle)
 
+    def check_play_rejection(self, number):
+        """Recheck the selected number after slow preparation and before store writes."""
+        try:
+            paths = self.ledger.paths(refresh=True)
+            artifact = f"artifacts/android/{number}.json"
+            if f"uploads/android/{number}.invalid.json" in paths or (
+                artifact in paths and self.ledger.read_json(artifact).get("play_bundle_error")
+            ):
+                raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
+        except LedgerError:
+            raise BeforeStoreMutationError(
+                f"Cannot verify Android build {number} before publication"
+            ) from None
+
     def check_android_publisher(self, action):
         # Codemagic runs the publisher from the CI-verified candidate tag,
         # which can predate the coordinator while a rollout awaits CI.
@@ -2224,20 +2238,8 @@ class Runtime:
             bundle = self.prepared_bundle(action)
             notes = notes_for(bundle, "google_play")
             self.refresh_store_authorization(platform)
-            # Planning and promotion can be minutes apart. A publisher
-            # may have recorded a rejection since the cached ledger scan.
             number = build["number"]
-            try:
-                paths = self.ledger.paths(refresh=True)
-                artifact = f"artifacts/android/{number}.json"
-                if f"uploads/android/{number}.invalid.json" in paths or (
-                    artifact in paths and self.ledger.read_json(artifact).get("play_bundle_error")
-                ):
-                    raise BeforeStoreMutationError(f"Cannot promote rejected Android build {number}")
-            except LedgerError:
-                raise BeforeStoreMutationError(
-                    f"Cannot verify Android build {number} before promotion"
-                ) from None
+            self.check_play_rejection(number)
             self.play.promote(number, notes=notes)
             self.claim(build, "play-production")
             state["last_play_promotion"] = snapshot["now"]
@@ -2283,6 +2285,7 @@ class Runtime:
 
                 notes = notes_for(bundle, "google_play")
                 self.refresh_store_authorization(platform)
+                self.check_play_rejection(record["number"])
                 if save_upload_intent is not None:
                     try:
                         save_upload_intent(state)
@@ -2486,7 +2489,7 @@ def main(env=os.environ):
     projected = {planning_state.get("holds", {}).get(p) for p in scopes}
     target = acknowledgement.removesuffix(VERIFIED_UPLOAD_SUFFIX)
     completed = planning_state.get("operations", {}).get(target, {}).get("status") == "done"
-    recovered_upload = target == state.get("holds", {}).get(CATCH_UP) and completed
+    recovered_upload = target == state.get("holds", {}).get(CATCH_UP)
     if target and target in saved - projected and (target == acknowledgement or recovered_upload):
         # The visible hold can change without the original failure resolving.
         # Never transfer an acknowledgement to the replacement hold.
@@ -2495,6 +2498,9 @@ def main(env=os.environ):
                 "The requested hold already recovered in the Android preview. Saved state is unchanged."
                 if android_preview else "The requested Android hold already recovered."
             )
+        elif recovered_upload and target != acknowledgement:
+            status = planning_state.get("operations", {}).get(target, {}).get("job_status", "unknown")
+            acknowledgement_note = f"Zapstore job status is {status}. Upload confirmation not applied."
         elif target.startswith("android-upload:"):
             acknowledgement_note = (
                 "No acknowledgement saved. Resolve the current hold and "

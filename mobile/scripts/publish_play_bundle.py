@@ -125,6 +125,9 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         )
         return
     play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
+    # Retention and authorization can outlive the initial ledger snapshot.
+    if f"uploads/android/{number}.invalid.json" in ledger.paths(refresh=True):
+        raise ProviderError("Android build number already rejected; use a new build number")
     try:
         # A manual build has an operator who can submit the pending edit.
         # The train must keep recording this error as a Play upload failure.
