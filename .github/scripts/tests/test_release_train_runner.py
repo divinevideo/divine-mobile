@@ -1642,6 +1642,20 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
                 self.assertEqual(state["deferred_android"]["number"], 1000)
                 self.assertNotIn(950, state.get("resolved_android_uploads", []))
 
+    def test_failed_upload_already_on_internal_raises_no_new_hold_during_a_play_rejection(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.json": {"number": 950, "status": "failed"},
+        })
+        snap = {"android": {
+            "lifecycle_complete": True, "play_rejected": [{"track": "production", "builds": []}],
+            "error": "Google Play release rejected; resolve the provider rejection",
+            "internal": [{"number": 950}], "production": [{"number": 940}],
+        }}
+        state = {}
+        runner.reconcile_android_uploads(state, snap, ledger)
+        self.assertNotIn("android", state.get("holds", {}))
+        self.assertNotIn(950, state.get("resolved_android_uploads", []))
+
     def test_retry_observation_cannot_clear_a_hold_on_incomplete_play_read(self):
         action = {"kind": "retry-android-upload", "platform": "android", "number": 950}
         state = {
