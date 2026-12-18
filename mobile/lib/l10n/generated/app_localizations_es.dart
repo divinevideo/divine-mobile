@@ -15918,7 +15918,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Los videos de Divine duran hasta 6,3 segundos, así que tu minuto se corta en episodios que se publican en orden como una serie. ¿Prefieres otros cortes? Muévelos o agrega más en el editor.';
+      'Los videos de Divine duran hasta 6,3 segundos, así que tu minuto se corta en episodios que se publican en orden como una serie. ¿Preferís otros cortes? Movelos o agregá más en el editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Buscar o añadir etiquetas';
