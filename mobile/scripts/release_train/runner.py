@@ -431,6 +431,8 @@ def reconcile_android_uploads(state, snapshot, ledger):
                 )
     if deferred:
         state["deferred_android"] = deferred
+    # A later record may have retired the hold masking a newer rejection.
+    restore_invalid_android_hold(state)
 
 
 def record_invalid_android_upload(ledger, state, number, errors):

@@ -713,6 +713,23 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(state["resolved_android_uploads"], [9])
         self.assertNotIn("deferred_android", state)
 
+    def test_retiring_an_older_upload_hold_keeps_a_newer_rejection_on_hold(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/98.json": {"number": 98, "status": "failed"},
+            "uploads/android/100.invalid.json": {
+                "number": 100, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        state = {}
+        for production, expected in ((97, 98), (99, 100)):
+            android = {"lifecycle_complete": True, "production": [{"number": production}]}
+            actions, state, _ = self.mixed_tick(
+                "production", state, ledger, candidate=str(expected).zfill(40), extra={"android": android},
+            )
+            self.assertEqual(state["holds"].get("android"), f"android-upload:{expected}")
+            self.assertTrue(actions[0]["skip_play_upload"])
+            state["last_build_started"] = {}
+
     def test_unreadable_rejection_stops_only_android_even_after_acknowledgement(self):
         path = "uploads/android/10.invalid.json"
         for level in ("production", "dry-run"):
