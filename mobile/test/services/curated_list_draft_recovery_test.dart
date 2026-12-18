@@ -451,6 +451,48 @@ void main() {
       });
     });
 
+    group('a relay still answering with the revision this device replaced', () {
+      late Event replaced;
+
+      List<String> lastPublishedVideos() => published.last.tags
+          .where((tag) => tag.isNotEmpty && tag.first == 'e')
+          .map((tag) => tag[1])
+          .toList();
+
+      setUp(() async {
+        final held = cached.copyWith(
+          videoEventIds: [firstVideo, remoteVideo, addedVideo],
+        );
+        replaced = await signedCuratedListFixture(
+          held,
+          LocalNostrSigner('1'.padLeft(64, '0')),
+        );
+        await reopen(held.copyWith(nostrEventId: replaced.id));
+        // A relay serves the previous revision for a moment after accepting
+        // its replacement.
+        answer(
+          () async => (events: [replaced], timedOut: false, noRelays: false),
+        );
+      });
+
+      test('lets the next edit build on the replacement', () async {
+        expect(
+          await service.removeVideoFromList(cached.id, addedVideo),
+          isTrue,
+        );
+        expect(lastPublishedVideos(), [firstVideo, remoteVideo]);
+
+        expect(
+          await service.removeVideoFromList(cached.id, remoteVideo),
+          isTrue,
+        );
+
+        expect(service.getListById(cached.id)!.hasRelayConflict, isFalse);
+        expect(published, hasLength(2));
+        expect(lastPublishedVideos(), [firstVideo]);
+      });
+    });
+
     test('an incomplete recovery read keeps both conflicting copies', () async {
       await reopen(cached.copyWith(name: 'Local edit', pendingRepublish: true));
       expect(await service.retryListSync(cached.id), isFalse);

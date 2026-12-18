@@ -56,6 +56,7 @@ class CuratedListRelayEvidence {
   final _observed = <String, _ObservedRevision>{};
   final _decodedRaw = <String, ({Object? raw, Event? event})>{};
   final _unknownCoordinates = <String>{};
+  final _replacedRevisionIds = <String>{};
   bool _unknownOwnerEvidence = false;
 
   static bool _older(Event incoming, Event existing) =>
@@ -370,6 +371,17 @@ class CuratedListRelayEvidence {
       }
     }
   }
+
+  /// Records that a relay accepted a revision this device built on top of
+  /// [eventId], so a relay still serving [eventId] is behind.
+  void replaced(String eventId) => _replacedRevisionIds.add(eventId);
+
+  /// Whether this device has published a replacement for [eventId].
+  ///
+  /// A relay can keep answering with a revision for a moment after accepting
+  /// its replacement. That answer is no edit made elsewhere, even when it
+  /// holds videos the replacement removed.
+  bool wasReplaced(String eventId) => _replacedRevisionIds.contains(eventId);
 
   bool allows(CuratedList list) {
     if (!_isCurrentSession()) return false;
