@@ -1213,6 +1213,7 @@ void main() {
 
         expect(find.text(l10n.listMakePublicTitle), findsOneWidget);
         expect(find.text(l10n.listMakePublicWarning), findsOneWidget);
+        expect(stickerOf(tester), DivineStickerName.earthGlobe);
         verifyZeroInteractions(service);
 
         await tester.tap(find.text(l10n.listContinue));
@@ -1241,6 +1242,7 @@ void main() {
 
         expect(find.text(l10n.listMakePrivateTitle), findsOneWidget);
         expect(find.text(l10n.listMakePrivateWarning), findsOneWidget);
+        expect(stickerOf(tester), DivineStickerName.padlock);
       });
 
       testWidgets('saves nothing when the visibility change is cancelled', (
@@ -1550,3 +1552,8 @@ void main() {
     });
   });
 }
+
+/// The sticker of the visibility confirmation on screen.
+DivineStickerName stickerOf(WidgetTester tester) => tester
+    .widget<VineBottomSheetPrompt>(find.byType(VineBottomSheetPrompt))
+    .sticker;
