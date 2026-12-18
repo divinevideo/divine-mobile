@@ -1217,6 +1217,7 @@ void main() {
           MockGoRouter? goRouter,
           List<Override> extraOverrides = const [],
           bool overrideVideoEvents = true,
+          bool episodeList = false,
         }) async {
           _usePhoneWindow(tester);
           await tester.pumpWidget(
@@ -1228,6 +1229,10 @@ void main() {
               overrideVideoEvents: overrideVideoEvents,
               extraOverrides: [
                 canPostIntoSeriesProvider.overrideWithValue(canPost),
+                // The grid is what a build with the episode list off shows.
+                isFeatureEnabledProvider(
+                  FeatureFlag.manageSeriesEpisodes,
+                ).overrideWithValue(episodeList),
                 ...extraOverrides,
               ],
             ),
@@ -1258,11 +1263,7 @@ void main() {
               tester,
               videoEvents: [_videoEvent()],
               goRouter: goRouter,
-              extraOverrides: [
-                isFeatureEnabledProvider(
-                  FeatureFlag.manageSeriesEpisodes,
-                ).overrideWithValue(true),
-              ],
+              episodeList: true,
             );
             return goRouter;
           }
@@ -1309,10 +1310,8 @@ void main() {
                 canPost: false,
                 goRouter: goRouter,
                 overrideVideoEvents: false,
+                episodeList: true,
                 extraOverrides: [
-                  isFeatureEnabledProvider(
-                    FeatureFlag.manageSeriesEpisodes,
-                  ).overrideWithValue(true),
                   curatedListVideoEventsProvider('owned-list').overrideWith(
                     (ref) => fails
                         ? Stream<List<VideoEvent>>.error(
@@ -2708,6 +2707,13 @@ void main() {
           buildSubject(
             listId: series.id,
             videoEvents: [part(1), part(3)],
+            extraOverrides: [
+              // Managing a series shows this grid only with the episode list
+              // off.
+              isFeatureEnabledProvider(
+                FeatureFlag.manageSeriesEpisodes,
+              ).overrideWithValue(false),
+            ],
           ),
         );
         await tester.pumpAndSettle();

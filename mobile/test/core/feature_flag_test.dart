@@ -190,6 +190,23 @@ void main() {
       );
     });
 
+    test('manageSeriesEpisodes is internal and on by default', () {
+      expect(
+        FeatureFlag.manageSeriesEpisodes.audience,
+        FeatureFlagAudience.internal,
+      );
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.manageSeriesEpisodes),
+        isTrue,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.manageSeriesEpisodes,
+        ),
+        'FF_MANAGE_SERIES_EPISODES',
+      );
+    });
+
     test('seriesContinuousPlayback is internal and off by default', () {
       expect(
         FeatureFlag.seriesContinuousPlayback.audience,

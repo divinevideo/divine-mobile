@@ -127,7 +127,12 @@ class BuildConfiguration {
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.manageSeriesEpisodes:
-        return const bool.fromEnvironment('FF_MANAGE_SERIES_EPISODES');
+        // On: Manage opens a series' episodes to drag into order, take out or
+        // add to (#11408). Ordinary lists keep the grid either way.
+        return const bool.fromEnvironment(
+          'FF_MANAGE_SERIES_EPISODES',
+          defaultValue: true,
+        );
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).
