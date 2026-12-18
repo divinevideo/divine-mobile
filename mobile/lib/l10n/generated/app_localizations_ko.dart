@@ -7108,6 +7108,31 @@ class AppLocalizationsKo extends AppLocalizations {
       '임시 저장과 클립은 기기에 저장됩니다. 관리하려면 휴대폰에서 Divine을 열어 주세요.';
 
   @override
+  String get librarySeriesGuideTitle => '시리즈 이용 방법';
+
+  @override
+  String get librarySeriesIntro => '시리즈는 다른 사람들이 순서대로 볼 수 있도록 내 영상을 모아 놓은 거예요.';
+
+  @override
+  String get librarySeriesVisibility =>
+      '첫 에피소드를 추가하기 전에도 누구나 시리즈 이름과 설명을 볼 수 있어요.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '이미 올린 영상을 재생할 순서대로 선택하세요. 영상을 다른 시리즈로 옮기면 원래 시리즈에서 빠져요.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요. 에피소드는 예약 게시할 수 없어요.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      '시리즈를 탭하면 세부 정보를 수정할 수 있어요. 시리즈에서 에피소드를 빼도 영상은 프로필에 남아 있어요.';
+
+  @override
+  String get librarySeriesEdit => '시리즈 수정';
+
+  @override
   String get libraryTabDrafts => '임시 저장';
 
   @override

@@ -7470,6 +7470,32 @@ class AppLocalizationsMs extends AppLocalizations {
       'Draf dan klip disimpan pada peranti anda, jadi buka Divine pada telefon anda untuk mengurusnya.';
 
   @override
+  String get librarySeriesGuideTitle => 'Cara siri berfungsi';
+
+  @override
+  String get librarySeriesIntro =>
+      'Siri ialah koleksi video anda yang boleh ditonton oleh orang lain mengikut urutan.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nama dan penerangan siri anda boleh dilihat oleh semua orang walaupun sebelum anda menambah episod pertama.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pilih video yang telah anda siarkan mengikut susunan yang anda mahu video itu dimainkan. Jika anda mengalihkan video ke siri lain, video itu akan dikeluarkan daripada siri asal.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya. Siaran episod tidak boleh dijadualkan.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ketik siri untuk mengedit butirannya. Jika anda mengeluarkan episod daripada siri, video itu kekal pada profil anda.';
+
+  @override
+  String get librarySeriesEdit => 'Edit siri';
+
+  @override
   String get libraryTabDrafts => 'Draf';
 
   @override

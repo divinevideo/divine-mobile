@@ -7404,6 +7404,32 @@ class AppLocalizationsTr extends AppLocalizations {
       'Taslaklar ve klipler cihazında saklanır; yönetmek için Divine’ı telefonda aç.';
 
   @override
+  String get librarySeriesGuideTitle => 'Seriler nasıl çalışır?';
+
+  @override
+  String get librarySeriesIntro =>
+      'Bir seri, başkalarının sırayla izleyebileceği videolarını bir araya getirir.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'İlk bölümü eklemeden önce bile serinin adı ve açıklaması herkese açıktır.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Paylaştığın videoları oynatılmasını istediğin sırayla seç. Bir videoyu başka bir seriye taşıdığında video ilk seriden çıkar.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur. Bölümler için paylaşım zamanı ayarlayamazsın.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ayrıntılarını düzenlemek için seriye dokun. Bir bölümü seriden çıkardığında video profilinde kalır.';
+
+  @override
+  String get librarySeriesEdit => 'Seriyi düzenle';
+
+  @override
   String get libraryTabDrafts => 'Taslaklar';
 
   @override

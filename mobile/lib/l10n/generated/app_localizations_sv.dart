@@ -7470,6 +7470,32 @@ class AppLocalizationsSv extends AppLocalizations {
       'Utkast och klipp sparas på enheten — öppna Divine i mobilen för att hantera dem.';
 
   @override
+  String get librarySeriesGuideTitle => 'Så fungerar serier';
+
+  @override
+  String get librarySeriesIntro =>
+      'En serie är en samling av dina videor som andra kan titta på i tur och ordning.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Seriens namn och beskrivning är offentliga redan innan du lägger till det första avsnittet.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Välj dina publicerade videor i den ordning du vill att de ska spelas upp. Om du flyttar en video till en annan serie tas den bort från den första.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det. Det går inte att schemalägga avsnitt.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tryck på en serie för att redigera uppgifterna om den. Om du tar bort ett avsnitt från en serie finns videon kvar på din profil.';
+
+  @override
+  String get librarySeriesEdit => 'Redigera serie';
+
+  @override
   String get libraryTabDrafts => 'Utkast';
 
   @override

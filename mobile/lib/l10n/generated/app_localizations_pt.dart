@@ -7542,6 +7542,32 @@ class AppLocalizationsPt extends AppLocalizations {
       'Rascunhos e clipes ficam no seu dispositivo — abra o Divine no celular para gerenciá-los.';
 
   @override
+  String get librarySeriesGuideTitle => 'Como funcionam as séries';
+
+  @override
+  String get librarySeriesIntro =>
+      'Uma série reúne seus vídeos para que as pessoas possam assistir a eles em ordem.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'O nome e a descrição da sua série são públicos mesmo antes de você adicionar o primeiro episódio.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Escolha os vídeos que você já publicou na ordem em que quer que eles sejam reproduzidos. Se você mover um vídeo para outra série, ele sai da primeira.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Escolha uma série em “Detalhes da postagem”. Um rascunho só vira episódio quando você publica o vídeo. Não dá para agendar a publicação de episódios.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Toque em uma série para editar os detalhes. Se você remover um episódio da série, o vídeo continua no seu perfil.';
+
+  @override
+  String get librarySeriesEdit => 'Editar série';
+
+  @override
   String get libraryTabDrafts => 'Rascunhos';
 
   @override

@@ -7300,6 +7300,32 @@ class AppLocalizationsAm extends AppLocalizations {
       'ረቂቆች እና ክሊፖች በመሳሪያዎ ላይ ተቀምጠዋል፣ስለዚህ እነሱን ለማስተዳደር በስልክዎ ላይ Divineን ይክፈቱ።';
 
   @override
+  String get librarySeriesGuideTitle => 'ተከታታይ እንዴት እንደሚሠራ';
+
+  @override
+  String get librarySeriesIntro =>
+      'ተከታታይ ሰዎች በቅደም ተከተል ሊመለከቷቸው የሚችሉ የቪዲዮዎችዎ ስብስብ ነው።';
+
+  @override
+  String get librarySeriesVisibility =>
+      'አንድም ክፍል ከማከልዎ በፊትም እንኳ የተከታታይዎን ስምና መግለጫ ማንኛውም ሰው ማየት ይችላል።';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'የለጠፏቸውን ቪዲዮዎች እንዲጫወቱ በሚፈልጉት ቅደም ተከተል ይምረጡ። አንድን ቪዲዮ ወደ ሌላ ተከታታይ ሲያዛውሩ ከመጀመሪያው ተከታታይ ይወጣል።';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው። የክፍሎችን መለጠፊያ ሰዓት አስቀድሞ መወሰን አይቻልም።';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'የተከታታዩን ዝርዝሮች ለማርትዕ ተከታታዩን ይንኩ። አንድን ክፍል ከተከታታዩ ቢያስወግዱም ቪዲዮው በመገለጫዎ ላይ ይቆያል።';
+
+  @override
+  String get librarySeriesEdit => 'ተከታታይ ያርትዑ';
+
+  @override
   String get libraryTabDrafts => 'ረቂቆች';
 
   @override

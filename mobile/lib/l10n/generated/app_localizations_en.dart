@@ -7558,6 +7558,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drafts and clips are saved on your device, so open Divine on your phone to manage them.';
 
   @override
+  String get librarySeriesGuideTitle => 'How series work';
+
+  @override
+  String get librarySeriesIntro =>
+      'A series is a collection of your videos that people can watch in order.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Your series name and description are public, even before you add an episode.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.';
+
+  @override
+  String get librarySeriesEdit => 'Edit series';
+
+  @override
   String get libraryTabDrafts => 'Drafts';
 
   @override

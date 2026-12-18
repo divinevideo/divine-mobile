@@ -7085,6 +7085,31 @@ class AppLocalizationsJa extends AppLocalizations {
       '下書きとクリップは端末に保存されます。管理するにはスマートフォンでDivineを開いてください。';
 
   @override
+  String get librarySeriesGuideTitle => 'シリーズの仕組み';
+
+  @override
+  String get librarySeriesIntro => 'シリーズは、みんなが順番に見られるように、あなたの動画をまとめたものです。';
+
+  @override
+  String get librarySeriesVisibility =>
+      'シリーズの名前と説明は、最初のエピソードを追加する前から誰でも見ることができます。';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '投稿済みの動画を再生したい順に選んでください。動画を別のシリーズに移すと、元のシリーズから外れます。';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '「投稿の詳細」でシリーズを選んでください。下書きは投稿したときに初めてエピソードになります。エピソードの予約投稿はできません。';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'シリーズをタップすると詳細を編集できます。シリーズからエピソードを外しても、動画はプロフィールに残ります。';
+
+  @override
+  String get librarySeriesEdit => 'シリーズを編集';
+
+  @override
   String get libraryTabDrafts => '下書き';
 
   @override

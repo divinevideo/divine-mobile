@@ -7569,6 +7569,32 @@ class AppLocalizationsDe extends AppLocalizations {
       'Entwürfe und Clips werden auf deinem Gerät gespeichert. Öffne Divine auf dem Smartphone, um sie zu verwalten.';
 
   @override
+  String get librarySeriesGuideTitle => 'So funktionieren Serien';
+
+  @override
+  String get librarySeriesIntro =>
+      'In einer Serie fasst du deine Videos zusammen, damit andere sie der Reihe nach ansehen können.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Name und Beschreibung deiner Serie sind schon öffentlich, bevor du die erste Folge hinzufügst.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Wähle deine veröffentlichten Videos in der Reihenfolge aus, in der sie laufen sollen. Wenn du ein Video in eine andere Serie verschiebst, fällt es aus der ersten heraus.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tippe auf eine Serie, um ihre Details zu bearbeiten. Wenn du eine Folge aus einer Serie entfernst, bleibt das Video auf deinem Profil.';
+
+  @override
+  String get librarySeriesEdit => 'Serie bearbeiten';
+
+  @override
   String get libraryTabDrafts => 'Entwürfe';
 
   @override

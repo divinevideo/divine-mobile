@@ -5804,6 +5804,34 @@
   "libraryDeleteConfirm": "Delete",
   "libraryWebUnavailableHeadline": "Library is available in the mobile app",
   "libraryWebUnavailableDescription": "Drafts and clips are saved on your device, so open Divine on your phone to manage them.",
+  "librarySeriesGuideTitle": "How series work",
+  "@librarySeriesGuideTitle": {
+    "description": "Heading for the guide to creating and managing a video series in the Library."
+  },
+  "librarySeriesIntro": "A series is a collection of your videos that people can watch in order.",
+  "@librarySeriesIntro": {
+    "description": "Explains what viewers can do with a series of the creator’s videos."
+  },
+  "librarySeriesVisibility": "Your series name and description are public, even before you add an episode.",
+  "@librarySeriesVisibility": {
+    "description": "Explains which series details are public even when the series is empty."
+  },
+  "librarySeriesAddHelp": "Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.",
+  "@librarySeriesAddHelp": {
+    "description": "Explains how selection order sets playback order and how moving a video changes series membership."
+  },
+  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.",
+  "@librarySeriesPostHelp": {
+    "description": "Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”."
+  },
+  "librarySeriesManageHelp": "Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.",
+  "@librarySeriesManageHelp": {
+    "description": "Explains how to edit a series and what happens to a video when its episode is removed."
+  },
+  "librarySeriesEdit": "Edit series",
+  "@librarySeriesEdit": {
+    "description": "Action to edit the name and description of an existing series."
+  },
   "libraryTabDrafts": "Drafts",
   "libraryTabClips": "Clips",
   "libraryRecordReaction": "Record reaction",

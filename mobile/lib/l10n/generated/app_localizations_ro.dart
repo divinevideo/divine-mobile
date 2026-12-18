@@ -7656,6 +7656,32 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ciornele și clipurile sunt pe dispozitivul tău — deschide Divine pe telefon ca să le gestionezi.';
 
   @override
+  String get librarySeriesGuideTitle => 'Cum funcționează seriile';
+
+  @override
+  String get librarySeriesIntro =>
+      'O serie reunește videoclipuri de-ale tale pe care lumea le poate urmări în ordine.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Numele și descrierea seriei tale sunt publice chiar înainte să adaugi primul episod.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Alege videoclipurile pe care le-ai publicat deja în ordinea în care vrei să fie redate. Dacă muți un videoclip în altă serie, acesta dispare din prima.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Alege o serie în „Detalii postare”. O ciornă devine episod doar când o publici. Nu poți programa publicarea episoadelor.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Atinge o serie ca să-i editezi detaliile. Dacă scoți un episod dintr-o serie, videoclipul rămâne pe profilul tău.';
+
+  @override
+  String get librarySeriesEdit => 'Editează seria';
+
+  @override
   String get libraryTabDrafts => 'Ciorne';
 
   @override
