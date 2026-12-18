@@ -2,6 +2,9 @@
 // ABOUTME: Allows child widgets to call text editor methods directly.
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
+import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 /// Provides access to the [TextEditorState] for descendant widgets.
@@ -29,6 +32,18 @@ class VideoTextEditorScope extends InheritedWidget {
 
   /// The [TextEditorState] instance.
   TextEditorState get editor => editorKey.currentState!;
+
+  /// Applies effects to the live text and keeps the controls in sync.
+  static void applyEffects(BuildContext context, TextEffects effects) {
+    final editor = of(context).editor;
+    editor
+      ..setOutline(width: effects.outlineWidth, color: effects.outlineColor)
+      ..setTextStyle(effects.applyToStyle(editor.selectedTextStyle))
+      ..setEffect(effects.look);
+    context.read<VideoEditorTextBloc>().add(
+      VideoEditorTextEffectsChanged(effects),
+    );
+  }
 
   /// Gets the nearest [VideoTextEditorScope] from the widget tree.
   ///

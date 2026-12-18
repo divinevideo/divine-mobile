@@ -34,6 +34,7 @@ class VideoEditorTextBloc
     on<VideoEditorTextFormattingChanged>(_onFormattingChanged);
     on<VideoEditorTextEffectsPanelToggled>(_onEffectsPanelToggled);
     on<VideoEditorTextStyleTabSelected>(_onStyleTabSelected);
+    on<VideoEditorTextLookSettingsToggled>(_onLookSettingsToggled);
     on<VideoEditorTextGradientChanged>(_onGradientChanged);
     on<VideoEditorTextClosePanels>(_onClosePanels);
     on<VideoEditorTextInitFromLayer>(_onInitFromLayer);
@@ -113,6 +114,7 @@ class VideoEditorTextBloc
         // Close the other panels when opening the font selector
         showColorPicker: false,
         showEffectsPanel: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
@@ -128,16 +130,24 @@ class VideoEditorTextBloc
         // Close the other panels when opening the color picker
         showFontSelector: false,
         showEffectsPanel: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
 
-  /// Updates the outline and shadow.
+  /// Updates the look, outline and shadow.
   void _onEffectsChanged(
     VideoEditorTextEffectsChanged event,
     Emitter<VideoEditorTextState> emit,
   ) {
-    emit(state.copyWith(effects: event.effects));
+    emit(
+      state.copyWith(
+        effects: event.effects,
+        isLookSettingsOpen:
+            state.isLookSettingsOpen &&
+            event.effects.lookType == state.effects.lookType,
+      ),
+    );
   }
 
   /// Updates the line height, letter spacing, weight, slant, decoration and
@@ -175,6 +185,7 @@ class VideoEditorTextBloc
         showEffectsPanel: !state.showEffectsPanel,
         showFontSelector: false,
         showColorPicker: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
@@ -184,11 +195,19 @@ class VideoEditorTextBloc
     VideoEditorTextStyleTabSelected event,
     Emitter<VideoEditorTextState> emit,
   ) {
-    emit(state.copyWith(styleTab: event.tab));
+    emit(state.copyWith(styleTab: event.tab, isLookSettingsOpen: false));
   }
 
-  /// Closes all open panels (font selector, color picker, outline and
-  /// shadow).
+  void _onLookSettingsToggled(
+    VideoEditorTextLookSettingsToggled event,
+    Emitter<VideoEditorTextState> emit,
+  ) {
+    if (!state.showsLookControls || !state.effects.lookTakesColor) return;
+    emit(state.copyWith(isLookSettingsOpen: !state.isLookSettingsOpen));
+  }
+
+  /// Closes all open panels: the font selector, the color picker and the
+  /// style panel, including an effect's color settings.
   void _onClosePanels(
     VideoEditorTextClosePanels event,
     Emitter<VideoEditorTextState> emit,
@@ -198,6 +217,7 @@ class VideoEditorTextBloc
         showFontSelector: false,
         showColorPicker: false,
         showEffectsPanel: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
