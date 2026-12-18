@@ -393,7 +393,7 @@ class RetryIdentityTest(unittest.TestCase):
         runner.record_invalid_android_upload(runtime.ledger, saved, 10, [])
         self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
-    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40):
+    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None):
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
             "GITHUB_REPOSITORY": "owner/repo",
@@ -406,6 +406,7 @@ class RetryIdentityTest(unittest.TestCase):
             "now": 2000000000, "candidate": candidate, "ci_passed": True,
             "changes": {"ios": True, "android": True}, "cm": [],
             "ios": {"builds": [], "versions": []}, "android": {"lifecycle_complete": True},
+            **(extra or {}),
         }
         runtime.store.load.return_value = state
         runtime.ledger = ledger
@@ -525,16 +526,42 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(android, [])
         self.assertEqual(saved["holds"]["android"], dispatch)
 
-    def test_acknowledged_rejection_needs_no_ledger_write_to_unblock_builds(self):
+    def test_play_ledger_failure_does_not_pause_eligible_apks_or_lag_alerts(self):
+        from test_android_distribution import approved_snapshot
+
+        snapshot = approved_snapshot()
+        snapshot["distribution"]["downloads"][0]["recorded_at"] -= 7 * 86400
+        extra = {k: snapshot[k] for k in ("distribution", "direct")}
+        for failure in ("read", "write"):
+            with self.subTest(failure=failure):
+                ledger = Mock()
+                ledger.paths.return_value = ["uploads/android/10.invalid.json"] if failure == "read" else []
+                ledger.read_json.side_effect = runner.LedgerError("outage")
+                ledger.create_json.side_effect = runner.LedgerError("outage")
+                state = {"invalid_android_uploads": [10]} if failure == "write" else {}
+                android, _, output = self.mixed_tick("production", state, ledger, extra=extra)
+                self.assertEqual([action["kind"] for action in android], ["android-distribution"])
+                self.assertEqual(android[0]["build"]["number"], 123)
+                self.assertIn("Android direct distribution lags", output)
+
+    def test_acknowledged_rejection_backfill_retries_without_blocking_new_builds(self):
         state = {"invalid_android_uploads": [10], "acknowledged": ["android-upload:10"]}
-        ledger = Mock()
-        ledger.paths.return_value = []
-        ledger.create_json.side_effect = runner.LedgerError("outage")
-        android, saved, _ = self.mixed_tick("production", state, ledger)
-        ledger.create_json.assert_not_called()
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": {"number": 10, "status": "deferred", "sha": "a" * 40},
+        })
+        with patch.object(ledger, "create_json", side_effect=runner.LedgerError("outage")):
+            android, saved, output = self.mixed_tick("production", state, ledger)
+        self.assertIn("could not record rejected bundle 10", output)
         self.assertEqual(saved["resolved_android_uploads"], [10])
         self.assertEqual([action["kind"] for action in android], ["build"])
         self.assertFalse(android[0].get("skip_play_upload"))
+        saved["last_build_started"]["ios"] = 0
+        self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+        self.assertEqual(ledger.creates, ["uploads/android/10.invalid.json"])
+        android, recovered, _ = self.mixed_tick("build", {}, ledger)
+        self.assertEqual(android, [])
+        self.assertEqual(recovered["resolved_android_uploads"], [10])
+        self.assertNotIn("deferred_android", recovered)
 
     def test_acknowledging_invalid_deferred_bundle_allows_new_android_build(self):
         import hashlib

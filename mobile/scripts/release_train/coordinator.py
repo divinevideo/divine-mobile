@@ -378,6 +378,11 @@ def plan_tick(snapshot, state, levels):
         if level == "off":
             reasons.append(f"{platform}: {level}")
             continue
+        if platform == "android" and snapshot.get("android_upload_errors"):
+            # Hold native builds and Play operations. Independently verified
+            # APKs still go through plan_distribution below.
+            errors.extend(snapshot["android_upload_errors"])
+            continue
         data = snapshot.get(platform, {})
         active = any(
             b.get("platform") == platform and b.get("status") in ACTIVE

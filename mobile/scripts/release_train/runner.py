@@ -361,8 +361,13 @@ def record_invalid_android_upload(ledger, state, number, errors):
     path = f"uploads/android/{number}.invalid.json"
     failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
     holds = state.setdefault("holds", {})
+    acknowledged = f"android-upload:{number}" in state.get("acknowledged", [])
     try:
-        created = path not in ledger.paths() and ledger.create_json(
+        exists = path in ledger.paths()
+        if acknowledged and exists:
+            # Discovery checks the existing record before planning Play work.
+            return
+        created = not exists and ledger.create_json(
             path, failure, f"Record rejected Android bundle {number}"
         )
         if not created and ledger.read_json(path) != failure:
@@ -370,7 +375,7 @@ def record_invalid_android_upload(ledger, state, number, errors):
     except LedgerError:
         # The recording hold blocks dispatch on both runner versions. Keep
         # unrelated platforms moving if the coordinator state is writable.
-        if holds.get("android") in {None, f"android-upload:{number}"}:
+        if not acknowledged and holds.get("android") in {None, f"android-upload:{number}"}:
             holds["android"] = f"android-recording:{number}"
         errors.append(f"android: could not record rejected bundle {number}")
         return
@@ -2283,7 +2288,7 @@ def main(env=os.environ):
                     ],
                     now=datetime.now(UTC),
                 )
-    repair_errors = []
+    repair_errors, backfill_errors = [], []
     android_active = not dry and levels["android"] in {"build", "production"}
     # A preview needs the same deferred uploads as production, but its
     # discoveries must not be persisted by a live tick on another platform.
@@ -2295,16 +2300,20 @@ def main(env=os.environ):
             resolve_android_upload(planning_state, number)
             # Repair an interrupted ledger write before a direct build can
             # temporarily replace the upload hold with its own dispatch hold.
-            if android_active and f"android-upload:{number}" not in planning_state.get(
-                "acknowledged", []
-            ):
-                record_invalid_android_upload(runtime.ledger, planning_state, number, repair_errors)
+            if android_active:
+                # Legacy acknowledgements release the hold, but the ledger
+                # must still remember the rejection across a state restore.
+                acknowledged = f"android-upload:{number}" in planning_state.get("acknowledged", [])
+                record_invalid_android_upload(
+                    runtime.ledger, planning_state, number,
+                    backfill_errors if acknowledged else repair_errors,
+                )
     if levels["android"] != "off" and not repair_errors:
         discover_android_uploads(runtime.ledger, planning_state, snapshot, repair_errors)
-    # Missing Android evidence must not block unrelated release platforms.
-    plan_levels = levels | {"android": "off"} if repair_errors else levels
-    plan = plan_tick(snapshot, planning_state, plan_levels)
-    plan["errors"].extend(repair_errors)
+    if repair_errors:
+        snapshot = snapshot | {"android_upload_errors": repair_errors}
+    plan = plan_tick(snapshot, planning_state, levels)
+    plan["errors"].extend(backfill_errors)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
         if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch" else ""
