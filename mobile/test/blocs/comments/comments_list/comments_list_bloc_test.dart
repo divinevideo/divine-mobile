@@ -1054,6 +1054,36 @@ void main() {
       );
 
       blocTest<CommentsListBloc, CommentsListState>(
+        'fills missing emoji tags from the relay echo',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {
+            validId('c1'): makeComment(validId('c1'), content: ':balloon_dog:'),
+          },
+        ),
+        act: (b) => b.add(
+          NewCommentsBatchReceived([
+            makeComment(validId('c1'), content: ':balloon_dog:').copyWith(
+              emojiTags: [
+                [
+                  'emoji',
+                  'balloon_dog',
+                  'https://example.com/balloon_dog.webp',
+                ],
+              ],
+            ),
+          ]),
+        ),
+        verify: (b) {
+          expect(b.state.commentsById[validId('c1')]!.emojiTags, [
+            ['emoji', 'balloon_dog', 'https://example.com/balloon_dog.webp'],
+          ]);
+          expect(b.state.newCommentCount, 0);
+        },
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
         'skips duplicate by id',
         build: createBloc,
         seed: () => CommentsListState(

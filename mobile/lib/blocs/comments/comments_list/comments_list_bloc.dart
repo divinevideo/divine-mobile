@@ -466,9 +466,9 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
 
     for (final comment in incoming) {
       // Skip if already in the map by id (relay echo of a confirmed comment),
-      // unless the echo carries video metadata missing from the REST bootstrap
-      // copy. In that case, upgrade in place so a REST-loaded video reply can
-      // render as soon as the relay echo arrives.
+      // unless the echo carries video or emoji metadata missing from the REST
+      // bootstrap copy. Upgrade in place so it can render as soon as the relay
+      // echo arrives.
       // The repository's watchComments stream already drops blocked and
       // muted authors, except the owner's own blocks on their video, which
       // stay as comments the owner hid.
@@ -482,6 +482,13 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
             videoDuration: comment.videoDuration,
             videoBlurhash: comment.videoBlurhash,
             stickerTags: comment.stickerTags,
+            emojiTags: comment.emojiTags.isEmpty ? null : comment.emojiTags,
+          );
+          changed = true;
+        } else if (existingComment.emojiTags.isEmpty &&
+            comment.emojiTags.isNotEmpty) {
+          store[comment.id] = existingComment.copyWith(
+            emojiTags: comment.emojiTags,
           );
           changed = true;
         }
