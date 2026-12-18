@@ -234,9 +234,9 @@ class _FilterRowState extends State<_FilterRow> {
 }
 
 /// Moves the tile at [index] out of the record button's way: the tiles
-/// beside the middle step outward as they near it, and the one reaching the
-/// middle shrinks and fades into the button, where the button's preview
-/// takes it over.
+/// beside the middle are pushed outward, by less the nearer they get, and
+/// the one reaching the middle shrinks and fades into the button, where the
+/// button's preview takes it over.
 class _AroundRecordButton extends StatelessWidget {
   const _AroundRecordButton({
     required this.index,
