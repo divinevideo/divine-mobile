@@ -235,9 +235,13 @@ final StreamProviderFamily<int, String> commentModerationRevisionProvider =
 final StreamProviderFamily<List<ProfileBadgeViewData>, String>
 profileAcceptedBadgesProvider = StreamProvider.autoDispose
     .family<List<ProfileBadgeViewData>, String>(
-      (ref, pubkey) => ref
-          .watch(badgeRepositoryProvider)
-          .watchAcceptedBadgesForProfile(pubkey),
+      (ref, pubkey) {
+        final repository = ref.watch(badgeRepositoryProvider);
+        // Once nothing shows this profile, its next visit starts from the
+        // saved copy again; a re-read while it is shown keeps what is there.
+        ref.onCancel(() => repository.forgetShownBadges(pubkey));
+        return repository.watchAcceptedBadgesForProfile(pubkey);
+      },
     );
 
 /// Cached following list loaded directly from SharedPreferences.

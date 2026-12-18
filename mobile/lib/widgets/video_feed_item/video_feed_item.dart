@@ -588,13 +588,14 @@ class VideoOverlayActions extends ConsumerWidget {
                       final npub = normalizeToNpub(authorPubkey);
                       if (npub == null) return;
                       final route = OtherProfileRouteData(npub: npub);
-                      // Your own profile is a tab, and a profile that cannot
-                      // be shown explains itself on its own screen.
+                      // Your own profile is a tab. An author who blocked or
+                      // muted the viewer opens the card like any other: the
+                      // card leaves out what they cannot do, and opening a
+                      // different screen would tell them.
                       final opensCard =
                           video != null &&
                           !isPreviewMode &&
-                          !route.namesSignedInAccount(context) &&
-                          ref.read(canTargetUserProvider(authorPubkey));
+                          !route.namesSignedInAccount(context);
                       runDetached(
                         opensCard
                             ? showProfileCard(

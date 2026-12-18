@@ -1814,10 +1814,11 @@ class BadgeRepository {
       final fromRelays = await loadAcceptedBadgesForProfile(pubkey);
       // The relays also decide the order here: the owner may just have
       // changed it.
-      yield _rememberShown(
-        pubkey,
-        List.unmodifiable(_keepShownDefinitions(fromRelays, shown: shown)),
+      shown = List.unmodifiable(
+        _keepShownDefinitions(fromRelays, shown: shown),
       );
+      yield shown;
+      _rememberShown(pubkey, shown);
       return;
     }
 
@@ -1838,7 +1839,10 @@ class BadgeRepository {
       );
       // A source that had nothing to add is no news until the other answers.
       if (fromRelays != null || shown.length > known || waitingFor == 0) {
-        yield _rememberShown(pubkey, shown);
+        // After the yield, which a cancelled read never returns from, so
+        // an abandoned read cannot overwrite a newer one's list.
+        yield shown;
+        _rememberShown(pubkey, shown);
       }
     }
   }
@@ -1848,18 +1852,22 @@ class BadgeRepository {
   final _lastShownAcceptedBadges = <String, List<ProfileBadgeViewData>>{};
   static const _lastShownAcceptedBadgesLimit = 16;
 
-  List<ProfileBadgeViewData> _rememberShown(
-    String pubkey,
-    List<ProfileBadgeViewData> badges,
-  ) {
+  void _rememberShown(String pubkey, List<ProfileBadgeViewData> badges) {
     _lastShownAcceptedBadges
       ..remove(pubkey)
       ..[pubkey] = badges;
     if (_lastShownAcceptedBadges.length > _lastShownAcceptedBadgesLimit) {
       _lastShownAcceptedBadges.remove(_lastShownAcceptedBadges.keys.first);
     }
-    return badges;
   }
+
+  /// Forgets the badges last shown for [pubkey], once nothing shows them.
+  ///
+  /// [watchAcceptedBadgesForProfile] starts a read again from what is on
+  /// screen, so a re-read does not move badges. A later visit starts from
+  /// the saved copy instead, in the order its owner chose.
+  void forgetShownBadges(String pubkey) =>
+      _lastShownAcceptedBadges.remove(pubkey);
 
   List<ProfileBadgeViewData> _reconcileAcceptedBadges({
     required List<ProfileBadgeViewData> shown,

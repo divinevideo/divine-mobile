@@ -127,15 +127,15 @@ void main() {
       expect(find.text('profile tab'), findsOneWidget);
     });
 
-    testWidgets('an author who does not accept the viewer opens the screen '
-        'that explains it', (tester) async {
+    testWidgets('an author who does not accept the viewer opens the card '
+        'like any other', (tester) async {
       await pumpOverlay(tester, author: _author, canTargetAuthor: false);
 
       await tester.tap(find.bySemanticsIdentifier('video_author_name'));
       await settleSheet(tester);
 
-      expect(find.byType(ProfileCard), findsNothing);
-      expect(find.text('full profile'), findsOneWidget);
+      expect(find.byType(ProfileCard), findsOneWidget);
+      expect(find.text('full profile'), findsNothing);
     });
   });
 }

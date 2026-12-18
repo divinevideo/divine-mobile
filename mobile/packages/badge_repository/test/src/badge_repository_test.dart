@@ -3681,13 +3681,19 @@ void main() {
         when(
           () => nostrClient.queryEvents(any()),
         ).thenAnswer((_) => Completer<List<Event>>().future);
-        final first = indexedRepository.watchAcceptedBadgesForProfile(
-          _pubkey(2),
-        );
-        expect((await first.take(2).last).map((b) => b.displayName), [
-          'Signed daily',
-          'Indexed weekly',
-        ]);
+        // The card keeps listening while it is open.
+        final shownOnCard = <List<String>>[];
+        final card = indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .listen(
+              (badges) => shownOnCard.add([
+                for (final badge in badges) badge.displayName,
+              ]),
+            );
+        // Cancelling waits for the relays, which never answer here.
+        addTearDown(() => unawaited(card.cancel()));
+        await pumpEventQueue();
+        expect(shownOnCard.last, ['Signed daily', 'Indexed weekly']);
 
         // Read again, as when the relays connect: nothing has answered yet.
         final again = await indexedRepository
@@ -3698,6 +3704,32 @@ void main() {
           'Signed daily',
           'Indexed weekly',
         ]);
+      });
+
+      test('a later visit starts from the saved copy again', () async {
+        nostrClient.saved = [
+          listOf(['daily']),
+          definition('daily'),
+        ];
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily'), indexed('weekly')]);
+        when(
+          () => nostrClient.queryEvents(any()),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+        final card = indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .listen((_) {});
+        // Cancelling waits for the relays, which never answer here.
+        addTearDown(() => unawaited(card.cancel()));
+        await pumpEventQueue();
+
+        indexedRepository.forgetShownBadges(_pubkey(2));
+        final visit = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .first;
+
+        expect(visit.map((badge) => badge.displayName), ['Signed daily']);
       });
 
       test('remembers what was shown for a few profiles only', () async {

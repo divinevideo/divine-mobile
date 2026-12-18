@@ -11,6 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 part 'other_profile_event.dart';
@@ -114,7 +115,12 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     Emitter<OtherProfileState> emit,
   ) async {
     final request = ++_profileRequest;
-    unawaited(_recordVisit());
+    runDetached(
+      _recordVisit(),
+      'record a visit to this profile',
+      logName: 'OtherProfileBloc',
+      category: LogCategory.ui,
+    );
     // Known-deleted accounts short-circuit before the cache read: the durable
     // vanish marker is hydrated at startup, so a cold start on a deleted
     // profile resolves without touching the network.
