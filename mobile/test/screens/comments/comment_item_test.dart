@@ -21,11 +21,13 @@ import 'package:openvine/blocs/comments/comment_reactions/comment_reactions_bloc
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/comments/widgets/comment_item.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/content_reporting_service.dart';
@@ -1161,6 +1163,88 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('profile:$expectedNpub'), findsOneWidget);
+    });
+  });
+
+  group('a sticker comment', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final stickerComment = CommentBuilder()
+        .withAuthorPubkey(_testHexPubkey)
+        .withRootEventId(_testRootEventId)
+        .withRootAuthorPubkey(_testRootAuthorPubkey)
+        .withContent(':balloon_dog:')
+        .build()
+        .copyWith(
+          emojiTags: [
+            DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+          ],
+        );
+
+    testWidgets('draws the sticker instead of its shortcode', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          comment: stickerComment,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(DmStickerImage), findsOneWidget);
+      expect(find.text(':balloon_dog:'), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp(l10n.dmSticker)),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('draws a shortcode without its tag as text', (tester) async {
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(DmStickerImage), findsNothing);
+      expect(find.text(':balloon_dog:'), findsOneWidget);
+    });
+
+    testWidgets('offers Delete but not Edit on your own', (tester) async {
+      final mocks = buildMocks();
+      await tester.pumpWidget(
+        buildTestWidget(
+          ':balloon_dog:',
+          comment: stickerComment,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          overrides: [
+            nostrServiceProvider.overrideWithValue(const _FakeNostrClient()),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(
+                  pubkey: _testHexPubkey,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.longPress(find.byType(CommentItem));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.commentOptionsTitle), findsOneWidget);
+      expect(find.text(l10n.commonDelete), findsOneWidget);
+      expect(find.text(l10n.profileEditLabel), findsNothing);
     });
   });
 

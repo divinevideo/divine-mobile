@@ -2057,6 +2057,110 @@ void main() {
       });
     });
 
+    group('emoji tags', () {
+      const emojiTag = [
+        'emoji',
+        'balloon_dog',
+        'https://static.divine.video/stickers/v1/balloon_dog.webp',
+      ];
+
+      test('postComment publishes them and returns them', () async {
+        Event? capturedEvent;
+        when(() => mockNostrClient.publishEvent(any())).thenAnswer((inv) async {
+          capturedEvent = inv.positionalArguments.first as Event;
+          return PublishSuccess(event: capturedEvent!);
+        });
+
+        final comment = await repository.postComment(
+          content: ':balloon_dog:',
+          rootEventId: testRootEventId,
+          rootEventKind: _testRootEventKind,
+          rootEventAuthorPubkey: testRootAuthorPubkey,
+          emojiTags: const [emojiTag],
+        );
+
+        expect(capturedEvent, isNotNull);
+        expect(capturedEvent!.content, equals(':balloon_dog:'));
+        expect(capturedEvent!.tags, contains(equals(emojiTag)));
+        expect(comment.emojiTags, equals([emojiTag]));
+      });
+
+      test('are read from a comment the relays return', () async {
+        final event = _createCommentEvent(
+          id: 'sticker_comment',
+          content: ':balloon_dog:',
+          pubkey: testUserPubkey,
+          rootEventId: testRootEventId,
+          rootAuthorPubkey: testRootAuthorPubkey,
+          rootEventKind: _testRootEventKind,
+          extraTags: const [emojiTag],
+        );
+        when(
+          () => mockNostrClient.queryEvents(any()),
+        ).thenAnswer((_) async => [event]);
+
+        final result = await repository.loadComments(
+          rootEventId: testRootEventId,
+          rootEventKind: _testRootEventKind,
+        );
+
+        expect(result.comments, hasLength(1));
+        expect(result.comments.first.emojiTags, equals([emojiTag]));
+      });
+
+      test('are read from a comment Funnelcake returns', () async {
+        when(() => mockFunnelcakeApiClient.isAvailable).thenReturn(true);
+        when(
+          () => mockFunnelcakeApiClient.getVideoComments(
+            videoId: any(named: 'videoId'),
+            sort: any(named: 'sort'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+            cacheBustToken: any(named: 'cacheBustToken'),
+          ),
+        ).thenAnswer(
+          (_) async => VideoCommentsResponse(
+            comments: [
+              VideoComment(
+                id: 'rest_sticker_comment',
+                pubkey: testUserPubkey,
+                createdAt: 1000,
+                kind: _commentKind,
+                content: ':balloon_dog:',
+                sig: 'sig',
+                tags: [
+                  ['E', testRootEventId],
+                  ['K', _testRootEventKind.toString()],
+                  ['P', testRootAuthorPubkey],
+                  ['e', testRootEventId],
+                  ['k', _testRootEventKind.toString()],
+                  ['p', testRootAuthorPubkey],
+                  emojiTag,
+                  ['emoji', 'too_short'],
+                ],
+              ),
+            ],
+            total: 1,
+          ),
+        );
+        when(
+          () => mockNostrClient.queryEvents(any()),
+        ).thenAnswer((_) async => <Event>[]);
+        repository = CommentsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeApiClient,
+        );
+
+        final result = await repository.loadComments(
+          rootEventId: testRootEventId,
+          rootEventKind: _testRootEventKind,
+        );
+
+        expect(result.comments, hasLength(1));
+        expect(result.comments.first.emojiTags, equals([emojiTag]));
+      });
+    });
+
     group('getCommentsCount', () {
       // 64-char hex constants hoisted to the group scope so the
       // post-edit cache tests stay under the 80-char line limit while

@@ -92,6 +92,20 @@ void main() {
       expect(find.text('“Hello world”'), findsOneWidget);
     });
 
+    testWidgets('shows a sticker comment as its sticker', (tester) async {
+      await _pump(tester, text: ':balloon_dog:', timestamp: '2d');
+
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DivineSticker && w.sticker == DivineStickerName.balloonDog,
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('balloon_dog'), findsNothing);
+      expect(find.text('2d'), findsOneWidget);
+    });
+
     testWidgets('caps at two lines for long quotes', (tester) async {
       // A long line will wrap; the widget's own maxLines should clamp.
       await _pump(

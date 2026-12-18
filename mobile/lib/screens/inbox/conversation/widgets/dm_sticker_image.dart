@@ -1,4 +1,4 @@
-// ABOUTME: A Divine sticker as a direct message shows it: the bundled still
+// ABOUTME: A Divine sticker in a message or comment: the bundled still
 // ABOUTME: image, or the published moving one once it has loaded.
 
 import 'package:divine_ui/divine_ui.dart';

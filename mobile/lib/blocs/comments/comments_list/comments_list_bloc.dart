@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:collection/collection.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -465,9 +466,9 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
 
     for (final comment in incoming) {
       // Skip if already in the map by id (relay echo of a confirmed comment),
-      // unless the echo carries video metadata missing from the REST bootstrap
-      // copy. In that case, upgrade in place so a REST-loaded video reply can
-      // render as soon as the relay echo arrives.
+      // unless the echo carries video or emoji metadata missing from the REST
+      // bootstrap copy. Upgrade in place so it can render as soon as the relay
+      // echo arrives.
       // The repository's watchComments stream already drops blocked and
       // muted authors, except the owner's own blocks on their video, which
       // stay as comments the owner hid.
@@ -481,6 +482,13 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
             videoDuration: comment.videoDuration,
             videoBlurhash: comment.videoBlurhash,
             stickerTags: comment.stickerTags,
+            emojiTags: comment.emojiTags.isEmpty ? null : comment.emojiTags,
+          );
+          changed = true;
+        } else if (existingComment.emojiTags.isEmpty &&
+            comment.emojiTags.isNotEmpty) {
+          store[comment.id] = existingComment.copyWith(
+            emojiTags: comment.emojiTags,
           );
           changed = true;
         }
@@ -488,15 +496,18 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
       }
 
       // Optimistic-post reconciliation: if a pending placeholder matches this
-      // relay echo by author + content, swap it for the canonical comment so
-      // the user sees their own post settle into its real id without a
-      // duplicate row. Counter does not bump because the placeholder was
-      // already on screen.
+      // relay echo by author + content + emoji tags, swap it for the canonical
+      // comment so the user's post settles into its real id without a duplicate
+      // row. The counter does not bump because the placeholder was on screen.
       final placeholder = placeholders
           .where(
             (existing) =>
                 existing.authorPubkey == comment.authorPubkey &&
-                existing.content == comment.content,
+                existing.content == comment.content &&
+                const DeepCollectionEquality().equals(
+                  existing.emojiTags,
+                  comment.emojiTags,
+                ),
           )
           .firstOrNull;
 

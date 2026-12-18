@@ -516,6 +516,330 @@ void main() {
       );
     });
 
+    group('stickers', () {
+      const emojiTag = [
+        'emoji',
+        'balloon_dog',
+        'https://static.divine.video/stickers/v1/balloon_dog.webp',
+      ];
+      const pending = PendingCommentSticker(
+        content: ':balloon_dog:',
+        emojiTag: emojiTag,
+      );
+
+      void stubPostSticker(Future<Comment> Function() answer) {
+        when(
+          () => mockCommentsRepository.postComment(
+            content: ':balloon_dog:',
+            rootEventId: any(named: 'rootEventId'),
+            rootEventKind: any(named: 'rootEventKind'),
+            rootEventAuthorPubkey: any(named: 'rootEventAuthorPubkey'),
+            rootAddressableId: any(named: 'rootAddressableId'),
+            replyToEventId: any(named: 'replyToEventId'),
+            replyToAuthorPubkey: any(named: 'replyToAuthorPubkey'),
+            emojiTags: any(named: 'emojiTags'),
+          ),
+        ).thenAnswer((_) => answer());
+      }
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'CommentStickerPicked puts the sticker in the field',
+        build: createBloc,
+        act: (b) => b.add(
+          const CommentStickerPicked(
+            content: ':balloon_dog:',
+            emojiTag: emojiTag,
+          ),
+        ),
+        expect: () => [const CommentComposerState(mainPendingSticker: pending)],
+        verify: (_) {
+          verifyNever(
+            () => mockCommentsRepository.postComment(
+              content: any(named: 'content'),
+              rootEventId: any(named: 'rootEventId'),
+              rootEventKind: any(named: 'rootEventKind'),
+              rootEventAuthorPubkey: any(named: 'rootEventAuthorPubkey'),
+              emojiTags: any(named: 'emojiTags'),
+            ),
+          );
+        },
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'CommentStickerRemoved takes it out',
+        build: createBloc,
+        seed: () => const CommentComposerState(mainPendingSticker: pending),
+        act: (b) => b.add(const CommentStickerRemoved()),
+        expect: () => [const CommentComposerState()],
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'CommentSubmitted shows the sticker at once, then posts it '
+        'with its emoji tag',
+        setUp: () => stubPostSticker(
+          () async => makeComment(validId('posted'), content: ':balloon_dog:'),
+        ),
+        build: createBloc,
+        seed: () => const CommentComposerState(
+          mainPendingSticker: pending,
+        ),
+        act: (b) => b.add(const CommentSubmitted()),
+        expect: () => [
+          isA<CommentComposerState>()
+              .having((s) => s.pendingSticker, 'pendingSticker', isNull)
+              .having(
+                (s) => s.outbox,
+                'outbox',
+                isA<ComposerOutboxInsertPlaceholder>()
+                    .having(
+                      (o) => o.placeholder.content,
+                      'content',
+                      ':balloon_dog:',
+                    )
+                    .having(
+                      (o) => o.placeholder.emojiTags,
+                      'emojiTags',
+                      equals([emojiTag]),
+                    ),
+              ),
+          isA<CommentComposerState>().having(
+            (s) => s.outbox,
+            'outbox',
+            isA<ComposerOutboxConfirmPlaceholder>(),
+          ),
+        ],
+        verify: (_) {
+          verify(
+            () => mockCommentsRepository.postComment(
+              content: ':balloon_dog:',
+              rootEventId: validId('root'),
+              rootEventKind: 34236,
+              rootEventAuthorPubkey: validId('author'),
+              emojiTags: [emojiTag],
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'a sticker-only reply is posted as a reply and closes the reply',
+        setUp: () => stubPostSticker(
+          () async => makeComment(validId('posted'), content: ':balloon_dog:'),
+        ),
+        build: createBloc,
+        seed: () => CommentComposerState(
+          activeReplyCommentId: validId('parent'),
+          replyPendingSticker: pending,
+        ),
+        act: (b) => b.add(
+          CommentSubmitted(
+            parentCommentId: validId('parent'),
+            parentAuthorPubkey: validId('parentauthor'),
+          ),
+        ),
+        verify: (b) {
+          expect(b.state.activeReplyCommentId, isNull);
+          verify(
+            () => mockCommentsRepository.postComment(
+              content: ':balloon_dog:',
+              rootEventId: validId('root'),
+              rootEventKind: 34236,
+              rootEventAuthorPubkey: validId('author'),
+              replyToEventId: validId('parent'),
+              replyToAuthorPubkey: validId('parentauthor'),
+              emojiTags: [emojiTag],
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'one Send posts both the sticker and text to the same parent',
+        setUp: () {
+          stubPostSticker(
+            () async =>
+                makeComment(validId('sticker'), content: ':balloon_dog:'),
+          );
+          when(
+            () => mockCommentsRepository.postComment(
+              content: 'and this',
+              rootEventId: any(named: 'rootEventId'),
+              rootEventKind: any(named: 'rootEventKind'),
+              rootEventAuthorPubkey: any(named: 'rootEventAuthorPubkey'),
+              replyToEventId: any(named: 'replyToEventId'),
+              replyToAuthorPubkey: any(named: 'replyToAuthorPubkey'),
+            ),
+          ).thenAnswer((_) async => makeComment(validId('text')));
+        },
+        build: createBloc,
+        seed: () => CommentComposerState(
+          activeReplyCommentId: validId('parent'),
+          replyInputText: 'and this',
+          replyPendingSticker: pending,
+        ),
+        act: (b) => b.add(
+          CommentSubmitted(
+            parentCommentId: validId('parent'),
+            parentAuthorPubkey: validId('parentauthor'),
+          ),
+        ),
+        verify: (b) {
+          expect(b.state.activeReplyCommentId, isNull);
+          expect(b.state.replyInputText, isEmpty);
+          expect(b.state.pendingSticker, isNull);
+          verify(
+            () => mockCommentsRepository.postComment(
+              content: ':balloon_dog:',
+              rootEventId: validId('root'),
+              rootEventKind: 34236,
+              rootEventAuthorPubkey: validId('author'),
+              replyToEventId: validId('parent'),
+              replyToAuthorPubkey: validId('parentauthor'),
+              emojiTags: [emojiTag],
+            ),
+          ).called(1);
+          verify(
+            () => mockCommentsRepository.postComment(
+              content: 'and this',
+              rootEventId: validId('root'),
+              rootEventKind: 34236,
+              rootEventAuthorPubkey: validId('author'),
+              replyToEventId: validId('parent'),
+              replyToAuthorPubkey: validId('parentauthor'),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'restores only the failed sticker when the accompanying text posts',
+        setUp: () {
+          stubPostSticker(
+            () async => throw const PostCommentFailedException('offline'),
+          );
+          when(
+            () => mockCommentsRepository.postComment(
+              content: 'and this',
+              rootEventId: any(named: 'rootEventId'),
+              rootEventKind: any(named: 'rootEventKind'),
+              rootEventAuthorPubkey: any(named: 'rootEventAuthorPubkey'),
+              replyToEventId: any(named: 'replyToEventId'),
+              replyToAuthorPubkey: any(named: 'replyToAuthorPubkey'),
+            ),
+          ).thenAnswer((_) async => makeComment(validId('text')));
+        },
+        build: createBloc,
+        seed: () => CommentComposerState(
+          activeReplyCommentId: validId('parent'),
+          replyInputText: 'and this',
+          replyPendingSticker: pending,
+        ),
+        act: (b) => b.add(
+          CommentSubmitted(
+            parentCommentId: validId('parent'),
+            parentAuthorPubkey: validId('parentauthor'),
+          ),
+        ),
+        verify: (b) {
+          expect(b.state.activeReplyCommentId, validId('parent'));
+          expect(b.state.replyInputText, isEmpty);
+          expect(b.state.pendingSticker, pending);
+          expect(b.state.error, ComposerError.postReplyFailed);
+        },
+        errors: () => [isA<PostCommentFailedException>()],
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'keeps the main sticker separate from a cancelled reply sticker',
+        build: createBloc,
+        seed: () => const CommentComposerState(mainPendingSticker: pending),
+        act: (b) => b
+          ..add(CommentReplyToggled(validId('parent')))
+          ..add(
+            const CommentStickerPicked(
+              content: ':another_sticker:',
+              emojiTag: [
+                'emoji',
+                'another_sticker',
+                'https://example.com/a.webp',
+              ],
+            ),
+          )
+          ..add(CommentReplyToggled(validId('parent'))),
+        expect: () => [
+          isA<CommentComposerState>().having(
+            (s) => s.pendingSticker,
+            'reply draft',
+            isNull,
+          ),
+          isA<CommentComposerState>().having(
+            (s) => s.pendingSticker?.content,
+            'reply sticker',
+            ':another_sticker:',
+          ),
+          isA<CommentComposerState>().having(
+            (s) => s.pendingSticker,
+            'main draft',
+            pending,
+          ),
+        ],
+        verify: (b) => expect(b.state.replyPendingSticker, isNull),
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'a failed sticker reply stays addressed to its original parent',
+        setUp: () => stubPostSticker(
+          () async => throw const PostCommentFailedException('offline'),
+        ),
+        build: createBloc,
+        seed: () => CommentComposerState(
+          activeReplyCommentId: validId('parent'),
+          replyPendingSticker: pending,
+        ),
+        act: (b) => b.add(
+          CommentSubmitted(
+            parentCommentId: validId('parent'),
+            parentAuthorPubkey: validId('parentauthor'),
+          ),
+        ),
+        verify: (b) {
+          expect(b.state.activeReplyCommentId, validId('parent'));
+          expect(b.state.pendingSticker, pending);
+        },
+        errors: () => [isA<PostCommentFailedException>()],
+      );
+
+      blocTest<CommentComposerBloc, CommentComposerState>(
+        'puts the sticker back and reports when posting fails',
+        setUp: () => stubPostSticker(
+          () async => throw const PostCommentFailedException('offline'),
+        ),
+        build: createBloc,
+        seed: () => const CommentComposerState(mainPendingSticker: pending),
+        act: (b) => b.add(const CommentSubmitted()),
+        expect: () => [
+          isA<CommentComposerState>().having(
+            (s) => s.outbox,
+            'outbox',
+            isA<ComposerOutboxInsertPlaceholder>(),
+          ),
+          isA<CommentComposerState>()
+              .having((s) => s.pendingSticker, 'pendingSticker', pending)
+              .having(
+                (s) => s.error,
+                'error',
+                ComposerError.postCommentFailed,
+              )
+              .having(
+                (s) => s.outbox,
+                'outbox',
+                isA<ComposerOutboxRollbackPlaceholder>(),
+              ),
+        ],
+        errors: () => [isA<PostCommentFailedException>()],
+      );
+    });
+
     group('CommentEditMode', () {
       blocTest<CommentComposerBloc, CommentComposerState>(
         'CommentEditModeEntered captures content and threading info',

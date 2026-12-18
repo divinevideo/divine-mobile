@@ -1,5 +1,5 @@
-// ABOUTME: The DM composer's sticker sheet: the Divine sticker set in a grid,
-// ABOUTME: still or moving, closing on the sticker picked for the field.
+// ABOUTME: The message and comment composers' sticker sheet: the Divine
+// ABOUTME: sticker set in a grid, closing on the still or moving sticker picked.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

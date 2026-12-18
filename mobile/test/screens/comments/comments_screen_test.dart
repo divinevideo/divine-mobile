@@ -22,9 +22,12 @@ import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/comments/comments_surface_performance_telemetry.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/comments/comments.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 
 import '../../builders/comment_builder.dart';
@@ -123,6 +126,30 @@ void main() {
           parentCommentId: parentCommentId,
         ),
         isTrue,
+      );
+    });
+
+    test('allows text matching a pending sticker shortcode', () {
+      final pendingSticker = CommentBuilder()
+          .withId('pending_comment_1')
+          .withAuthorPubkey(authorPubkey)
+          .withContent(':balloon_dog:')
+          .withReplyToEventId(parentCommentId)
+          .build()
+          .copyWith(
+            emojiTags: [
+              DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+            ],
+          );
+
+      expect(
+        isDuplicatePendingReplySubmission(
+          comments: [pendingSticker],
+          content: ':balloon_dog:',
+          authorPubkey: authorPubkey,
+          parentCommentId: parentCommentId,
+        ),
+        isFalse,
       );
     });
 
@@ -451,6 +478,7 @@ void main() {
       VideoEvent? videoEvent,
       int? initialCommentCount,
       DraggableScrollableController? draggableController,
+      StickerData? pickedSticker,
     }) {
       if (listState != null) {
         when(() => mockListBloc.state).thenReturn(listState);
@@ -493,6 +521,9 @@ void main() {
         overrides: [
           authServiceProvider.overrideWithValue(mockAuthService),
           nostrSessionProvider.overrideWith(_SignedOutNostrSession.new),
+          dmStickerPickerProvider.overrideWithValue(
+            (_) async => pickedSticker,
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -777,6 +808,124 @@ void main() {
           find.bySemanticsIdentifier('record_video_comment_button'),
           findsOneWidget,
         );
+      });
+
+      group('a picked sticker', () {
+        const balloonDog = StickerData(
+          assetPath: 'assets/divine_stickers/balloon_dog.webp',
+          description: LocalizedText({'en': 'Balloon dog'}),
+          tags: [],
+          packData: StickerPackData.fallback,
+          animation: StickerAnimation(width: 512, height: 512),
+        );
+        final waiting = PendingCommentSticker(
+          content: ':balloon_dog:',
+          emojiTag: DmSticker.emojiTagFor(
+            DivineStickerName.balloonDog,
+            animated: true,
+          ),
+        );
+
+        testWidgets('waits in the field, moving as picked', (tester) async {
+          await tester.pumpWidget(buildTestWidget(pickedSticker: balloonDog));
+          await tester.pump();
+
+          await tester.tap(
+            find.bySemanticsIdentifier('comment_sticker_button'),
+          );
+          await tester.pump();
+
+          final captured = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured;
+          final picked = captured.whereType<CommentStickerPicked>().single;
+          expect(picked.content, waiting.content);
+          expect(picked.emojiTag, waiting.emojiTag);
+          expect(captured.whereType<CommentSubmitted>(), isEmpty);
+        });
+
+        testWidgets('puts nothing in the field when the sheet is closed', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildTestWidget());
+          await tester.pump();
+
+          await tester.tap(
+            find.bySemanticsIdentifier('comment_sticker_button'),
+          );
+          await tester.pump();
+
+          verifyNever(
+            () => mockComposerBloc.add(any(that: isA<CommentStickerPicked>())),
+          );
+        });
+
+        testWidgets('is sent with send', (tester) async {
+          await tester.pumpWidget(
+            buildTestWidget(
+              composerState: CommentComposerState(mainPendingSticker: waiting),
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+          await tester.pump();
+
+          final sent = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured.whereType<CommentSubmitted>().single;
+          expect(sent.parentCommentId, isNull);
+        });
+
+        testWidgets('is sent as a reply to the comment being answered', (
+          tester,
+        ) async {
+          final parent = CommentBuilder()
+              .withId(TestCommentIds.comment1Id)
+              .withAuthorPubkey(TestCommentIds.author1Pubkey)
+              .withContent('Parent comment')
+              .build();
+          await tester.pumpWidget(
+            buildTestWidget(
+              listState: CommentsListState(
+                rootEventId: testVideoEventId,
+                rootAuthorPubkey: testVideoAuthorPubkey,
+                status: CommentsStatus.success,
+                commentsById: {parent.id: parent},
+              ),
+              composerState: CommentComposerState(
+                activeReplyCommentId: TestCommentIds.comment1Id,
+                replyPendingSticker: waiting,
+              ),
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+          await tester.pump();
+
+          final sent = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured.whereType<CommentSubmitted>().single;
+          expect(sent.parentCommentId, TestCommentIds.comment1Id);
+          expect(sent.parentAuthorPubkey, TestCommentIds.author1Pubkey);
+        });
+
+        testWidgets('is taken out with its X', (tester) async {
+          await tester.pumpWidget(
+            buildTestWidget(
+              composerState: CommentComposerState(mainPendingSticker: waiting),
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.byType(ComposerRemoveButton));
+          await tester.pump();
+
+          verify(
+            () => mockComposerBloc.add(const CommentStickerRemoved()),
+          ).called(1);
+        });
       });
 
       testWidgets('adds CommentTextChanged on text entry', (tester) async {

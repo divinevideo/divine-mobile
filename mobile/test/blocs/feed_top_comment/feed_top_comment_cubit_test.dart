@@ -37,6 +37,7 @@ Comment _comment(
   String? replyToAuthorPubkey,
   String? videoUrl,
   String? addressableId,
+  List<List<String>> emojiTags = const [],
 }) => Comment(
   id: id,
   addressableId: addressableId,
@@ -48,6 +49,7 @@ Comment _comment(
   replyToEventId: replyToEventId,
   replyToAuthorPubkey: replyToAuthorPubkey,
   videoUrl: videoUrl,
+  emojiTags: emojiTags,
 );
 
 void main() {
@@ -508,6 +510,37 @@ void main() {
             (s) => s.topComment?.id,
             'topComment',
             'newer',
+          ),
+        ],
+      );
+
+      blocTest<FeedTopCommentCubit, FeedTopCommentState>(
+        'passes over a comment that is a single custom emoji',
+        setUp: () {
+          stubComments([
+            _comment(
+              'sticker',
+              content: ':balloon_dog:',
+              emojiTags: const [
+                [
+                  'emoji',
+                  'balloon_dog',
+                  'https://static.divine.video/stickers/v1/balloon_dog.webp',
+                ],
+              ],
+            ),
+            _comment('typed', content: ':balloon_dog:'),
+          ]);
+          stubUpvotes({'sticker': 9, 'typed': 1});
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        skip: 1,
+        expect: () => [
+          isA<FeedTopCommentState>().having(
+            (s) => s.topComment?.id,
+            'topComment',
+            'typed',
           ),
         ],
       );

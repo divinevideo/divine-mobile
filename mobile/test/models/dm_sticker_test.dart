@@ -191,5 +191,32 @@ void main() {
         expect(DmSticker.isShortcode(':not_a_sticker:'), isFalse);
       });
     });
+
+    group('nameOfShortcode', () {
+      test('names the sticker whose shortcode the text is', () {
+        expect(DmSticker.nameOfShortcode(' :balloon_dog: '), equals(sticker));
+      });
+
+      test('names nothing for other text and unknown names', () {
+        expect(DmSticker.nameOfShortcode('hi :balloon_dog:'), isNull);
+        expect(DmSticker.nameOfShortcode(':not_a_sticker:'), isNull);
+      });
+    });
+
+    group('ofContent', () {
+      test('reads content and tags as the sticker they carry', () {
+        expect(
+          DmSticker.ofContent(':balloon_dog:', [
+            ['emoji', 'balloon_dog', animatedUrl],
+          ]),
+          equals((name: sticker, animated: true)),
+        );
+      });
+
+      test('leaves content without its tag as text', () {
+        expect(DmSticker.ofContent(':balloon_dog:', const []), isNull);
+        expect(DmSticker.ofContent(null, const []), isNull);
+      });
+    });
   });
 }

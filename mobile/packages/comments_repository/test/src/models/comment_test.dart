@@ -114,6 +114,21 @@ void main() {
         expect(copy.replyToAuthorPubkey, equals('newReplyAuthor'));
       });
 
+      test('creates copy with updated emojiTags', () {
+        final copy = original.copyWith(
+          emojiTags: const [
+            ['emoji', 'cat', 'https://example.com/cat.webp'],
+          ],
+        );
+
+        expect(
+          copy.emojiTags,
+          equals([
+            ['emoji', 'cat', 'https://example.com/cat.webp'],
+          ]),
+        );
+      });
+
       test('preserves all fields when no parameters provided', () {
         final copy = original.copyWith();
 
@@ -186,13 +201,16 @@ void main() {
           stickerTags: const [
             ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
           ],
+          emojiTags: const [
+            ['emoji', 'cat', 'https://example.com/cat.webp'],
+          ],
           authorName: 'Alice',
           authorAvatar: 'https://example.com/alice.jpg',
           upvotes: 7,
           downvotes: 2,
         );
 
-        expect(comment.props, hasLength(21));
+        expect(comment.props, hasLength(22));
         expect(
           comment.props,
           equals([
@@ -214,6 +232,9 @@ void main() {
             'LEHV6nWB2y',
             [
               ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
+            ],
+            [
+              ['emoji', 'cat', 'https://example.com/cat.webp'],
             ],
             'Alice',
             'https://example.com/alice.jpg',
