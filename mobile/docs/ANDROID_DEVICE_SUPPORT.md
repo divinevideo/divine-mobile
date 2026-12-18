@@ -51,6 +51,10 @@ object type. This does not test loadability on a phone. Promotion of a build
 already on Play does not download or recheck its contents. A build
 previously rejected by the library check remains ineligible for promotion,
 even after acknowledgement or if it appears on the internal track.
+On an initial Play-bound rejection the publisher saves only the failure
+record described below. It retains neither the AAB nor scheduled downloads.
+If saving the rejection fails, keep the build off Play and verify the
+record before resuming production promotion.
 
 When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
 built ARM APKs and their matching release identity. A bundle that fails the
@@ -94,11 +98,19 @@ artifact and build number for diagnosis.
 
 ### Before rolling back the coordinator
 
+**Keep Android production promotion disabled on the previous runner**
+while a rejected build can qualify on the internal track. It ignores
+rejection records when selecting promotions. Before rollback, set Android
+to `off`. Only restore `production` after removing or superseding all
+rejected internal builds and verifying the track, or after returning to
+a coordinator that enforces the exclusions. This also applies to initial
+publisher failures and direct builds with a `play_bundle_error`.
+
 Keep the current coordinator active until any timed-out direct dispatch
 is reconciled and the upload hold has been reviewed and acknowledged.
 The previous runner skips failure records for resolved numbers. If it
 clears a dispatch hold, it can start a fresh build without restoring the
-upload hold. It still excludes the rejected number. Verify that no dispatch
+upload hold. It still skips the rejected upload. Verify that no dispatch
 or upload hold remains before switching runners.
 
 The previous runner treats the highest resolved number as a successful

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from publish_github_release import effective_version
 from release_train.android_distribution import retain_downloads
-from release_train.ledger import GhLedgerStore
+from release_train.ledger import GhLedgerStore, LedgerError, record_android_rejection
 from release_train.providers import (
     DeferredReview, InvalidAndroidBundleError, Play, ProviderError, play_token,
     verify_flutter_libraries,
@@ -40,21 +40,24 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         raise ProviderError("Expected exactly one signed AAB")
     path = artifacts[0]
     payload = path.read_bytes()
-    bundle_error = None
-    try:
-        verify_flutter_libraries(payload)
-    except InvalidAndroidBundleError as error:
-        if not skip_play_upload:
-            raise
-        # Direct APKs are built separately. Preserve their matching release
-        # identity without offering this AAB for a future Play upload.
-        bundle_error = str(error)
     number = int(identity["SHOREBIRD_BUILD_NUMBER"])
     ledger = ledger or GhLedgerStore(
         env.get(
             "SHOREBIRD_PROVENANCE_REPOSITORY", "divinevideo/divine-release-provenance"
         )
     )
+    bundle_error = None
+    try:
+        verify_flutter_libraries(payload)
+    except InvalidAndroidBundleError as error:
+        if not skip_play_upload:
+            # Provenance already exists. A separate internal-track upload
+            # must not make this build eligible for production promotion.
+            record_android_rejection(ledger, number)
+            raise
+        # Direct APKs are built separately. Preserve their matching release
+        # identity without offering this AAB for a future Play upload.
+        bundle_error = str(error)
     digest = hashlib.sha256(payload).hexdigest()
     record = {
         "schema": 1,
@@ -142,6 +145,6 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
 if __name__ == "__main__":
     try:
         publish_bundle()
-    except (ProviderError, ValueError, KeyError, OSError) as error:
+    except (ProviderError, LedgerError, ValueError, KeyError, OSError) as error:
         print("Android publishing stopped: " + str(error))
         sys.exit(1)

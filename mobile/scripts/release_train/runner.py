@@ -44,6 +44,7 @@ from release_train.ledger import (
     GhLedgerStore,
     LedgerError,
     claim_path,
+    record_android_rejection,
     validate_macos_provenance,
 )
 from release_train.providers import (
@@ -446,22 +447,11 @@ def reconcile_android_uploads(state, snapshot, ledger):
 
 
 def record_invalid_android_upload(ledger, state, number, errors):
-    # Keep the original deferred entry immutable. Recovery must be able to
-    # restore the rejection after a coordinator state backup is restored.
-    path = f"uploads/android/{number}.invalid.json"
-    failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
     holds = state.setdefault("holds", {})
     acknowledged = f"android-upload:{number}" in state.get("acknowledged", [])
     try:
-        exists = path in ledger.paths()
-        if acknowledged and exists:
-            # Discovery checks the existing record before planning Play work.
-            return
-        created = not exists and ledger.create_json(
-            path, failure, f"Record rejected Android bundle {number}"
-        )
-        if not created and ledger.read_json(path) != failure:
-            raise LedgerError("Conflicting Android bundle rejection record")
+        # Discovery has already checked existing acknowledged records.
+        record_android_rejection(ledger, number, verified_existing=acknowledged)
     except LedgerError:
         # The recording hold blocks dispatch on both runner versions. Keep
         # unrelated platforms moving if the coordinator state is writable.

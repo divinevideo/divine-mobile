@@ -91,6 +91,37 @@ class PublishBundleTest(unittest.TestCase):
         self.assertEqual(request.call_args_list[1].args[3], expected)
         self.assertEqual(self.ledger.files["artifacts/android/123.json"]["digest"], hashlib.sha256(expected).hexdigest())
 
+    def assert_only_rejection_recorded(self):
+        self.assertEqual(self.ledger.files, {
+            "uploads/android/123.invalid.json": {
+                "number": 123, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+
+    def test_rejected_initial_upload_cannot_be_promoted_from_internal(self):
+        from release_train import runner
+        from test_release_train_coordinator import snapshot
+
+        write_android_bundle(self.aab, omit="base/lib/armeabi-v7a/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "libflutter.so"):
+            self.publish()
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"]["production"] = [{"number": 122, "version": "1.0.0"}]
+        snap["android"]["internal"] = [
+            {"number": 123, "version": "1.0.1", "sha": SOURCE, "ci_verified": True},
+        ]
+        state = runner.observe(snap, {})
+        runner.reconcile_android_uploads(state, snap, self.ledger)
+        runner.acknowledge(state, "android-upload:123", snap)
+        snap["now"] += 72 * 3600
+        state = runner.observe(snap, state)
+        runner.reconcile_android_uploads(state, snap, self.ledger)
+        levels = {"android": "production"}
+        self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
+        clean = state | {"invalid_android_uploads": []}
+        self.assertEqual(runner.plan_tick(snap, clean, levels)["actions"][0]["kind"], "play-production")
+
     def test_missing_engine_or_app_blocks_publication_before_retention(self):
         for abi in ("armeabi-v7a", "arm64-v8a", "x86_64"):
             for library in ("libflutter.so", "libapp.so"):
@@ -99,7 +130,7 @@ class PublishBundleTest(unittest.TestCase):
                     write_android_bundle(self.aab, omit=name)
                     with self.assertRaisesRegex(ProviderError, name):
                         self.publish()
-                    self.assertFalse(self.ledger.creates)
+                    self.assert_only_rejection_recorded()
                     self.assertFalse(self.play.calls)
 
     def test_mislabeled_or_empty_library_cannot_satisfy_an_abi(self):
@@ -125,7 +156,7 @@ class PublishBundleTest(unittest.TestCase):
                 write_android_bundle(self.aab, replace={name: data})
                 with self.assertRaisesRegex(ProviderError, name):
                     self.publish()
-                self.assertFalse(self.ledger.creates)
+                self.assert_only_rejection_recorded()
                 self.assertFalse(self.play.calls)
 
     def test_scheduled_build_rejects_incomplete_bundle_before_recording_downloads(self):
@@ -137,7 +168,7 @@ class PublishBundleTest(unittest.TestCase):
         write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
         with self.assertRaisesRegex(ProviderError, "base/lib/x86_64/libflutter.so"):
             self.publish()
-        self.assertFalse(self.ledger.creates)
+        self.assert_only_rejection_recorded()
         self.assertFalse(self.play.calls)
 
     def test_unreadable_compressed_library_stops_before_retention(self):
@@ -148,14 +179,14 @@ class PublishBundleTest(unittest.TestCase):
             with self.subTest(error=error), patch.object(zipfile.ZipExtFile, "read", side_effect=error):
                 with self.assertRaisesRegex(ProviderError, "Unreadable Android library"):
                     self.publish()
-        self.assertFalse(self.ledger.creates)
+        self.assert_only_rejection_recorded()
         self.assertFalse(self.play.calls)
 
     def test_corrupt_bundle_stops_before_retention(self):
         self.aab.write_bytes(b"invalid archive")
         with self.assertRaisesRegex(ProviderError, "Unreadable Android app bundle"):
             self.publish()
-        self.assertFalse(self.ledger.creates)
+        self.assert_only_rejection_recorded()
         self.assertFalse(self.play.calls)
 
     def test_manual_upload_commits_without_sending_for_review(self):
