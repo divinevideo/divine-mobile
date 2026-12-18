@@ -1320,14 +1320,19 @@ class NotesPreparationJournalTest(unittest.TestCase):
         }
         retry = record | {"kind": "retry-android-upload", "platform": "android"}
         direct = {"kind": "android-distribution", "platform": "android", "build": {"number": 11}}
-        for reads in (1, 2):
-            with self.subTest(reads=reads):
+        for fault in ("first read", "second read", "missing artifacts", "temporary directory"):
+            with self.subTest(fault=fault):
                 runtime = runner.Runtime.__new__(runner.Runtime)
                 runtime.env = {}
                 runtime.ledger = Mock()
-                runtime.ledger.read_json.side_effect = (
-                    [record] * (reads - 1) + [runner.LedgerError("private diagnostic")]
-                )
+                reads = 1 if fault == "first read" else 2
+                if fault.endswith("read"):
+                    runtime.ledger.read_json.side_effect = (
+                        [record] * (reads - 1) + [runner.LedgerError("private diagnostic")]
+                    )
+                else:
+                    runtime.ledger.read_json.return_value = record
+                    runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
                 runtime.refresh_store_authorization = Mock()
                 runtime.play = Mock()
                 sign = Mock(return_value={})
@@ -1344,12 +1349,19 @@ class NotesPreparationJournalTest(unittest.TestCase):
 
                 state = {}
                 plan = {"actions": [retry, direct]}
-                execute_plan(plan, state, {}, Store(), ProviderWithSigning())
+                if fault == "temporary directory":
+                    with patch.object(tempfile, "TemporaryDirectory", side_effect=OSError("private diagnostic")):
+                        execute_plan(plan, state, {}, Store(), ProviderWithSigning())
+                else:
+                    execute_plan(plan, state, {}, Store(), ProviderWithSigning())
                 sign.assert_called_once_with(11)
                 self.assertEqual(runtime.ledger.read_json.call_count, reads)
                 self.assertNotIn(runner.operation_key(retry), state["operations"])
                 self.assertFalse(state.get("holds"))
-                self.assertIn("Cannot read retained Android artifact", plan["errors"][0])
+                if fault.endswith("read"):
+                    self.assertIn("Cannot read retained Android artifact", plan["errors"][0])
+                else:
+                    self.assertIn("Google Play was not contacted", plan["errors"][0])
                 self.assertNotIn("private diagnostic", str(plan))
                 runtime.refresh_store_authorization.assert_not_called()
                 runtime.play.upload.assert_not_called()

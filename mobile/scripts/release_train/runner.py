@@ -2130,17 +2130,29 @@ class Runtime:
         if kind == "retry-android-upload":
             record = self.retry_artifact_record(action)
             bundle = self.prepared_bundle(action)
-            with tempfile.TemporaryDirectory() as directory:
+            try:
+                workspace = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+            except OSError:
+                raise BeforeStoreMutationError(
+                    "Cannot prepare Android retry storage. Google Play was not contacted"
+                ) from None
+            with workspace as directory:
                 path = Path(directory) / "original.aab"
                 try:
                     self.download_retry_bundle(record, path)
-                except (ProviderError, KeyError, OSError, ValueError):
+                except ProviderError:
                     if record.get("play_upload_skipped") is True:
                         raise BeforeStoreMutationError(
                             "Direct build AAB is unavailable or unverified; "
                             "Google Play was not contacted"
                         ) from None
                     raise
+                except (KeyError, TypeError, AttributeError, IndexError, OSError, ValueError):
+                    # Incomplete build responses and local download failures
+                    # happen before the upload intent or any Play request.
+                    raise BeforeStoreMutationError(
+                        "Cannot retrieve retained Android bundle. Google Play was not contacted"
+                    ) from None
                 # Older retained artifacts predate the publisher's Flutter check.
                 try:
                     verify_flutter_libraries(path)

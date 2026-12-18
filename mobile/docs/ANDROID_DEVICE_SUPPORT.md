@@ -107,11 +107,18 @@ the train reported no ledger errors. The previous runner reads the hold
 but cannot rebuild the exclusion from the ledger. Acknowledging it too
 early can send the rejected bundle back to Play without a library check.
 
-The retry and distribution safeguards above cover library validation and
-the rejection, deferred-upload and retained-artifact records. A disk error
-during the earlier digest check can still hold an ordinary deferred upload.
-An error reconciling production version claims can stop the tick before
-any distribution planning. Check those steps separately if a tick stops.
+### Diagnosing a release that stopped
+
+Check which step failed. During APK selection, the train needs the original
+artifact record to verify eligibility. An unreadable record can block an
+older candidate and prevent a lag alert for the unreadable build. The
+train reports the missing evidence instead. An error reconciling production
+version claims can also stop the tick before distribution planning.
+
+Once the train has verified the APK evidence, an error reading the retained
+artifact again to prepare or execute a Play retry leaves independent APK
+distribution eligible. A disk error during the digest check can still hold
+an ordinary deferred Play upload.
 
 ## Play upload runbook
 
