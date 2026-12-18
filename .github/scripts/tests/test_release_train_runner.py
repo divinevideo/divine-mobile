@@ -724,6 +724,18 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
             self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
 
+    def test_paused_platform_defers_a_saved_promotion_audit(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.deploy = Mock()
+        action = {"kind": "play-production", "platform": "android", "build": {"number": 10}}
+        key = runner.operation_key(action)
+        state = {"acknowledged": [key], "operations": {key: {"action": action, "status": "acknowledged"}}}
+        runtime.audit_observations({"ios": {"builds": []}, "android": {}}, state)
+        runtime.deploy.assert_not_called()
+        runtime.audit_observations({"android": {"lifecycle_complete": True}}, state)
+        runtime.deploy.assert_called_once_with("android-play-production", action["build"], "inactive",
+                                               state, "acknowledged")
+
     def test_disabled_android_does_not_apply_an_upload_acknowledgement(self):
         hold = "android-upload:10"
         state = {"holds": {"android": hold}, "invalid_android_uploads": [10]}
@@ -1348,6 +1360,18 @@ class MissingRetainedArtifactTest(unittest.TestCase):
                 )
                 with self.assertRaises(urllib.error.HTTPError):
                     runtime.download(url, Path("unused"), authenticated=False)
+
+    def test_expired_build_metadata_stops_the_deferred_retry(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.env = {"CODEMAGIC_API_TOKEN": "fixture"}
+        for status in (404, 410, 503):
+            with self.subTest(status=status), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.side_effect = urllib.error.HTTPError(
+                    "https://codemagic.io/api/v3/builds/123", status, "unavailable", {}, io.BytesIO(),
+                )
+                with self.assertRaises(ProviderError) as caught:
+                    runtime.download_retry_bundle({"build_id": "123"}, Path("unused"))
+                self.assertEqual(isinstance(caught.exception, runner.BeforeStoreMutationError), status == 503)
 
     def test_missing_retained_artifact_stops_queue_without_rebuild(self):
         from release_train.runner import Runtime

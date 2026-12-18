@@ -183,6 +183,9 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             ) from None
         if "CHANGES_ALREADY_IN_REVIEW" in reasons:
             raise DeferredReview("CHANGES_ALREADY_IN_REVIEW", diagnostic=diagnostic) from None
+        if status == 410 and diagnostic is None:
+            # Expired artifacts can return an empty or non-JSON error body.
+            diagnostic = {"code": status}
         if status == 404:
             raise NotFound("Provider resource not found (HTTP 404)", diagnostic=diagnostic) from None
         raise ProviderError(

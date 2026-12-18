@@ -1894,6 +1894,10 @@ class Runtime:
             ):
                 action = operation["action"]
                 action_platform = action.get("platform", "ios")
+                # Paused platforms have an empty audit snapshot. Leave
+                # previously saved acknowledgements for their next live tick.
+                if snapshot.get(action_platform) == {}:
+                    continue
                 environment = {
                     "public-beta": f"{action_platform}-testflight-public",
                     "app-store": f"{action_platform}-app-store",
@@ -2307,7 +2311,9 @@ class Runtime:
             provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
         except NotFound:
             raise
-        except ProviderError:
+        except ProviderError as error:
+            if (error.diagnostic or {}).get("code") == 410:
+                raise
             raise BeforeStoreMutationError(
                 "Cannot retrieve Android build metadata. Google Play was not contacted"
             ) from None
