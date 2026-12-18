@@ -7463,13 +7463,13 @@ abstract class AppLocalizations {
   /// **'Draft'**
   String get dmComposerAttachmentDraft;
 
-  /// Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own.
+  /// Label of the DM composer button that opens the sheet of Divine stickers, of the same button in the comment field, and that sheet's title. A picked sticker waits in the message or comment field and is sent as a message or comment of its own.
   ///
   /// In en, this message translates to:
   /// **'Add a sticker'**
   String get dmAttachSticker;
 
-  /// Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
   ///
   /// In en, this message translates to:
   /// **'Sticker'**
@@ -7565,7 +7565,7 @@ abstract class AppLocalizations {
   /// **'Sending…'**
   String get dmPendingVideoSending;
 
-  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it.
+  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it, and of the X on a sticker waiting in the comment field.
   ///
   /// In en, this message translates to:
   /// **'Remove'**

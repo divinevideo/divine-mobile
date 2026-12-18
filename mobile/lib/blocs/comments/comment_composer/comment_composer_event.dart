@@ -40,6 +40,38 @@ final class CommentSubmitted extends CommentComposerEvent {
   final String? parentAuthorPubkey;
 }
 
+/// Put a picked sticker in the field, in place of any already there.
+final class CommentStickerPicked extends CommentComposerEvent {
+  const CommentStickerPicked({required this.content, required this.emojiTag});
+
+  /// The sticker's `:shortcode:`.
+  final String content;
+
+  /// The NIP-30 `emoji` tag pointing at the sticker's image.
+  final List<String> emojiTag;
+}
+
+/// Take the waiting sticker out of the field without sending it.
+final class CommentStickerRemoved extends CommentComposerEvent {
+  const CommentStickerRemoved();
+}
+
+/// Send the sticker waiting in the field as a comment (main or reply).
+///
+/// If [parentCommentId] is provided, it replies to that comment.
+final class CommentStickerSubmitted extends CommentComposerEvent {
+  const CommentStickerSubmitted({
+    this.parentCommentId,
+    this.parentAuthorPubkey,
+  });
+
+  /// Parent comment ID if this is a reply, null for top-level comment.
+  final String? parentCommentId;
+
+  /// Parent comment author's pubkey (for Nostr threading).
+  final String? parentAuthorPubkey;
+}
+
 /// Clear any error message.
 final class CommentComposerErrorCleared extends CommentComposerEvent {
   const CommentComposerErrorCleared();

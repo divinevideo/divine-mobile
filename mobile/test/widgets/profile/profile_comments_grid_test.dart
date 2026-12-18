@@ -12,7 +12,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show UserProfile;
 import 'package:openvine/blocs/profile_comments/profile_comments_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
@@ -238,6 +240,29 @@ void main() {
         expect(find.text('Comments'), findsOneWidget);
         expect(find.text('Text comment t1'), findsOneWidget);
         expect(find.text('Text comment t2'), findsOneWidget);
+      });
+
+      testWidgets('a sticker comment as its sticker', (tester) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            textComments: [
+              _createTextComment(
+                id: 't1',
+                content: ':balloon_dog:',
+              ).copyWith(
+                emojiTags: [
+                  DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        expect(find.byType(DmStickerImage), findsOneWidget);
+        expect(find.text(':balloon_dog:'), findsNothing);
       });
 
       testWidgets('linkifies Nostr profile references in text comments', (

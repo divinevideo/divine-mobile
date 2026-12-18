@@ -79,6 +79,20 @@ final class ComposerOutboxReplaceComment extends ComposerOutbox {
   List<Object?> get props => [oldId, newComment.id];
 }
 
+/// A sticker picked to comment with, waiting in the field to be sent.
+final class PendingCommentSticker extends Equatable {
+  const PendingCommentSticker({required this.content, required this.emojiTag});
+
+  /// The sticker's `:shortcode:`.
+  final String content;
+
+  /// The NIP-30 `emoji` tag pointing at the sticker's image.
+  final List<String> emojiTag;
+
+  @override
+  List<Object?> get props => [content, emojiTag];
+}
+
 /// State for the [CommentComposerBloc].
 final class CommentComposerState extends Equatable {
   const CommentComposerState({
@@ -97,6 +111,7 @@ final class CommentComposerState extends Equatable {
     this.activeMentionBindings = const [],
     this.error,
     this.outbox,
+    this.pendingSticker,
   });
 
   /// Text content of the main comment input.
@@ -164,6 +179,10 @@ final class CommentComposerState extends Equatable {
   /// back to null.
   final ComposerOutbox? outbox;
 
+  /// The sticker waiting in the field, sent as a comment of its own with the
+  /// next send.
+  final PendingCommentSticker? pendingSticker;
+
   /// Returns a copy with input/reply/edit state and outbox optionally updated.
   ///
   /// Pass `replaceDraft: true` when the bloc rewrites a draft itself, so the
@@ -185,9 +204,11 @@ final class CommentComposerState extends Equatable {
     List<MentionBinding>? activeMentionBindings,
     ComposerError? error,
     ComposerOutbox? outbox,
+    PendingCommentSticker? pendingSticker,
     bool replaceDraft = false,
     bool clearError = false,
     bool clearOutbox = false,
+    bool clearPendingSticker = false,
   }) {
     return CommentComposerState(
       mainInputText: mainInputText ?? this.mainInputText,
@@ -211,6 +232,9 @@ final class CommentComposerState extends Equatable {
           activeMentionBindings ?? this.activeMentionBindings,
       error: clearError ? null : (error ?? this.error),
       outbox: clearOutbox ? null : (outbox ?? this.outbox),
+      pendingSticker: clearPendingSticker
+          ? null
+          : (pendingSticker ?? this.pendingSticker),
     );
   }
 
@@ -230,6 +254,7 @@ final class CommentComposerState extends Equatable {
       draftRevision: draftRevision,
       error: error,
       outbox: outbox,
+      pendingSticker: pendingSticker,
     );
   }
 
@@ -245,6 +270,7 @@ final class CommentComposerState extends Equatable {
       draftRevision: draftRevision,
       error: error,
       outbox: outbox,
+      pendingSticker: pendingSticker,
     );
   }
 
@@ -265,5 +291,6 @@ final class CommentComposerState extends Equatable {
     activeMentionBindings,
     error,
     outbox,
+    pendingSticker,
   ];
 }

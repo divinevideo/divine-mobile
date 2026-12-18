@@ -35,6 +35,7 @@ class Comment extends Equatable {
     this.videoDuration,
     this.videoBlurhash,
     this.stickerTags = const [],
+    this.emojiTags = const [],
     this.authorName,
     this.authorAvatar,
     this.upvotes,
@@ -108,6 +109,10 @@ class Comment extends Equatable {
   /// sticker a viewer can tap stands on the video and what it opens.
   final List<List<String>> stickerTags;
 
+  /// The NIP-30 `emoji` tags the comment was published with, which say where
+  /// each `:shortcode:` in its content points.
+  final List<List<String>> emojiTags;
+
   /// Author display name from REST bootstrap metadata, if present.
   ///
   /// Used as an immediate display fallback before the Kind 0 profile loads.
@@ -147,6 +152,7 @@ class Comment extends Equatable {
     int? videoDuration,
     String? videoBlurhash,
     List<List<String>>? stickerTags,
+    List<List<String>>? emojiTags,
     String? authorName,
     String? authorAvatar,
     int? upvotes,
@@ -169,6 +175,7 @@ class Comment extends Equatable {
     videoDuration: videoDuration ?? this.videoDuration,
     videoBlurhash: videoBlurhash ?? this.videoBlurhash,
     stickerTags: stickerTags ?? this.stickerTags,
+    emojiTags: emojiTags ?? this.emojiTags,
     authorName: authorName ?? this.authorName,
     authorAvatar: authorAvatar ?? this.authorAvatar,
     upvotes: upvotes ?? this.upvotes,
@@ -194,6 +201,7 @@ class Comment extends Equatable {
     videoDuration,
     videoBlurhash,
     stickerTags,
+    emojiTags,
     authorName,
     authorAvatar,
     upvotes,

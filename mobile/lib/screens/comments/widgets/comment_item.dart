@@ -20,6 +20,7 @@ import 'package:openvine/blocs/comments/comments_list/comments_list_helpers.dart
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
@@ -28,6 +29,7 @@ import 'package:openvine/screens/comments/comment_synthetic_video_event.dart';
 import 'package:openvine/screens/comments/widgets/comment_options_modal.dart';
 import 'package:openvine/screens/comments/widgets/pending_video_reply_tile.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
@@ -114,6 +116,10 @@ class _CommentItemState extends ConsumerState<CommentItem> {
     // through VideoCommentPlayer — it renders as a pending tile instead
     // (#5862).
     final pendingDraftId = draftIdFromPendingVideoReplyId(widget.comment.id);
+    final sticker = DmSticker.ofContent(
+      widget.comment.content,
+      widget.comment.emojiTags,
+    );
     final isPendingComment = widget.comment.id.startsWith(
       commentPlaceholderIdPrefix,
     );
@@ -230,7 +236,15 @@ class _CommentItemState extends ConsumerState<CommentItem> {
                         content: commentContent,
                       ),
                     ],
-                  ] else
+                  ] else if (sticker != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _CommentSticker(sticker: sticker),
+                      ),
+                    )
+                  else
                     Padding(
                       padding: EdgeInsets.only(
                         top:
@@ -288,6 +302,13 @@ class _CommentItemState extends ConsumerState<CommentItem> {
         context,
         commentId: widget.comment.id,
         commentContent: widget.comment.content,
+        // Edited as text, a sticker would lose its image.
+        canEdit:
+            DmSticker.ofContent(
+              widget.comment.content,
+              widget.comment.emojiTags,
+            ) ==
+            null,
       );
     } else {
       result = await CommentOptionsModal.showForOtherUserIntegrated(
@@ -614,6 +635,28 @@ bool _isEmojiOnly(String text) {
 
 /// Font size for emoji-only comments (1-3 emoji with no text).
 const _emojiOnlyFontSize = 40.0;
+
+/// The size a sticker comment is drawn at.
+const double _commentStickerSize = 120;
+
+/// A comment that is a Divine sticker, drawn as the sticker instead of its
+/// `:shortcode:`.
+class _CommentSticker extends StatelessWidget {
+  const _CommentSticker({required this.sticker});
+
+  final DmStickerContent sticker;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: context.l10n.dmSticker,
+      child: ExcludeSemantics(
+        child: DmStickerImage(sticker: sticker, size: _commentStickerSize),
+      ),
+    );
+  }
+}
 
 /// Content section of a comment showing text with parsed @mentions.
 class _CommentContent extends StatelessWidget {

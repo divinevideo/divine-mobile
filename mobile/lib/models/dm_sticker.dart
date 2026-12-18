@@ -1,5 +1,5 @@
-// ABOUTME: How a Divine sticker travels in a direct message: a NIP-30 custom
-// ABOUTME: emoji message, still or moving, and how one is read back.
+// ABOUTME: How a Divine sticker travels in a direct message or a comment: a
+// ABOUTME: NIP-30 custom emoji, still or moving, and how one is read back.
 
 import 'package:divine_ui/divine_ui.dart' show DivineStickerName;
 import 'package:models/models.dart' show DmMessage, StickerData;
@@ -8,7 +8,7 @@ import 'package:models/models.dart' show DmMessage, StickerData;
 /// is the moving version.
 typedef DmStickerContent = ({DivineStickerName name, bool animated});
 
-/// A Divine sticker sent as a direct message.
+/// A Divine sticker sent as a direct message or a comment.
 ///
 /// A sticker goes out as a NIP-30 custom emoji: the content is its shortcode,
 /// `:balloon_dog:`, and an `emoji` tag points at the public copy the web app
@@ -87,18 +87,32 @@ abstract final class DmSticker {
   /// For the conversation list, which keeps a thread's last text but not its
   /// tags: a typed `:cat:` previews as a sticker there, though its bubble
   /// shows the text, since only [of] can check the tag.
-  static bool isShortcode(String content) {
+  static bool isShortcode(String content) => nameOfShortcode(content) != null;
+
+  /// The sticker whose shortcode [content] is, and nothing else, or `null`.
+  ///
+  /// For a place that keeps the text but not the tags, such as a notification
+  /// quoting a comment, with the same caveat as [isShortcode].
+  static DivineStickerName? nameOfShortcode(String content) {
     final name = _shortcode.firstMatch(content.trim())?.group(1);
-    return name != null && _byFileName.containsKey(name);
+    return name == null ? null : _byFileName[name];
   }
 
   /// The sticker [message] is, or `null` for any other message.
+  static DmStickerContent? of(DmMessage message) =>
+      ofContent(message.readableText, message.tags);
+
+  /// The sticker a message or comment with [content] and [tags] is, or
+  /// `null` for anything else.
   ///
   /// The content must be the shortcode alone and its `emoji` tag must point
   /// at one of Divine's copies, so another client's custom emoji that happens
   /// to share a sticker's name stays text.
-  static DmStickerContent? of(DmMessage message) {
-    final text = message.readableText?.trim();
+  static DmStickerContent? ofContent(
+    String? content,
+    List<List<String>> tags,
+  ) {
+    final text = content?.trim();
     if (text == null) return null;
     final name = _shortcode.firstMatch(text)?.group(1);
     if (name == null) return null;
@@ -106,7 +120,7 @@ abstract final class DmSticker {
     if (sticker == null) return null;
     final still = _stillUrlFor(sticker);
     final animated = animatedUrlFor(sticker);
-    for (final tag in message.tags) {
+    for (final tag in tags) {
       if (tag.length < 3 || tag[0] != 'emoji' || tag[1] != name) continue;
       if (tag[2] == still) return (name: sticker, animated: false);
       if (tag[2] == animated) return (name: sticker, animated: true);

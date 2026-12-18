@@ -21,6 +21,7 @@ import 'package:openvine/blocs/comments/comments_surface_performance_telemetry.d
 import 'package:openvine/blocs/video_reply_gate/video_reply_gate_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -30,6 +31,7 @@ import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/comments/widgets/widgets.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
@@ -1237,7 +1239,8 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
             buildWhen: (prev, next) =>
                 prev.activeReplyCommentId != next.activeReplyCommentId ||
                 prev.activeEditCommentId != next.activeEditCommentId ||
-                prev.mentionSuggestions != next.mentionSuggestions,
+                prev.mentionSuggestions != next.mentionSuggestions ||
+                prev.pendingSticker != next.pendingSticker,
             builder: (context, state) {
               final isReplyMode = state.activeReplyCommentId != null;
               final isEditMode = state.activeEditCommentId != null;
@@ -1296,6 +1299,21 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                         replyToAuthorPubkey,
                       )
                     : null,
+                onStickerPressed: () => runDetached(
+                  _pickSticker(context),
+                  'pick a sticker to comment with',
+                  logName: 'CommentsScreen',
+                  category: LogCategory.ui,
+                ),
+                pendingSticker: switch (state.pendingSticker) {
+                  final pending? => DmSticker.ofContent(pending.content, [
+                    pending.emojiTag,
+                  ]),
+                  null => null,
+                },
+                onRemoveSticker: () => context.read<CommentComposerBloc>().add(
+                  const CommentStickerRemoved(),
+                ),
                 onChanged: (text) {
                   context.read<CommentComposerBloc>().add(
                     CommentTextChanged(
@@ -1328,14 +1346,13 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                       );
                       return;
                     }
-                    composer.add(
-                      CommentSubmitted(
-                        parentCommentId: state.activeReplyCommentId,
-                        parentAuthorPubkey: parentAuthorPubkey,
-                      ),
+                    _submit(
+                      composer,
+                      parentCommentId: state.activeReplyCommentId,
+                      parentAuthorPubkey: parentAuthorPubkey,
                     );
                   } else {
-                    composer.add(const CommentSubmitted());
+                    _submit(composer);
                   }
                 },
                 onCancelReply: () {
@@ -1351,6 +1368,47 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
               );
             },
           ),
+    );
+  }
+
+  /// Lets the user pick a Divine sticker, which waits in the field until
+  /// sent.
+  Future<void> _pickSticker(BuildContext context) async {
+    final composer = context.read<CommentComposerBloc>();
+    final picked = await ref.read(dmStickerPickerProvider)(context);
+    final sticker = picked == null ? null : DmSticker.fromStickerData(picked);
+    if (sticker == null || !context.mounted) return;
+    composer.add(
+      CommentStickerPicked(
+        content: DmSticker.contentFor(sticker.name),
+        emojiTag: DmSticker.emojiTagFor(
+          sticker.name,
+          animated: sticker.animated,
+        ),
+      ),
+    );
+  }
+
+  /// Sends what is in the field: the waiting sticker as a comment of its own,
+  /// then the typed text.
+  void _submit(
+    CommentComposerBloc composer, {
+    String? parentCommentId,
+    String? parentAuthorPubkey,
+  }) {
+    if (composer.state.pendingSticker != null) {
+      composer.add(
+        CommentStickerSubmitted(
+          parentCommentId: parentCommentId,
+          parentAuthorPubkey: parentAuthorPubkey,
+        ),
+      );
+    }
+    composer.add(
+      CommentSubmitted(
+        parentCommentId: parentCommentId,
+        parentAuthorPubkey: parentAuthorPubkey,
+      ),
     );
   }
 
