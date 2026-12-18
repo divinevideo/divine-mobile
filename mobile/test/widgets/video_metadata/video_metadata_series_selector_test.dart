@@ -378,6 +378,26 @@ void main() {
         expect(find.bySemanticsLabel(l10n.commonClose), findsNothing);
       });
 
+      testWidgets('keeps the name field above the keyboard', (tester) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        // The keyboard the name field raises covers the lower 40%.
+        final keyboard = tester.view.physicalSize.height * 0.4;
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        final keyboardTop =
+            (tester.view.physicalSize.height - keyboard) /
+            tester.view.devicePixelRatio;
+        expect(
+          tester.getBottomLeft(field(l10n.videoSeriesNameLabel)).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
       testWidgets('goes back to the series with the pick unchanged', (
         tester,
       ) async {

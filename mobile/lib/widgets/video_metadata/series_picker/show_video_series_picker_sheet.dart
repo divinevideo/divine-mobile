@@ -34,7 +34,8 @@ final class VideoSeriesPicked {
 ///
 /// The sheet has two pages: the creator's series, and the form that names a
 /// new one. Both share the sheet, so New series does not stack a second
-/// sheet on top of the first.
+/// sheet on top of the first. The form grows the sheet to its largest size,
+/// since its name field raises the keyboard at once.
 Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   BuildContext context, {
   required VideoSeriesPickerCubit cubit,
@@ -42,24 +43,47 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
 }) async {
   cubit.sheetOpened(current);
   final form = NewVideoSeriesFormCubit();
+  final sheetSize = DraggableScrollableController();
   try {
     return await context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(
       title: const _SheetTitle(),
       headerPadding: listInfoSheetHeaderPadding,
       leading: const _LeadingButton(),
       trailing: const _TrailingButton(),
+      draggableController: sheetSize,
       contentWrapper: (_, sheet) => MultiBlocProvider(
         providers: [
           BlocProvider<VideoSeriesPickerCubit>.value(value: cubit),
           BlocProvider<NewVideoSeriesFormCubit>.value(value: form),
         ],
-        child: _BackToSeriesOnPop(child: sheet),
+        child: BlocListener<VideoSeriesPickerCubit, VideoSeriesPickerState>(
+          listenWhen: (previous, current) =>
+              previous.page != current.page &&
+              current.page == VideoSeriesPickerPage.newSeries,
+          listener: (_, _) => _growForForm(sheetSize),
+          child: _BackToSeriesOnPop(child: sheet),
+        ),
       ),
       buildScrollBody: (scrollController) =>
           _SheetPages(scrollController: scrollController),
     );
   } finally {
     await form.close();
+    sheetSize.dispose();
+  }
+}
+
+/// How much of the screen the sheet takes on the New series form: its
+/// largest size. The keyboard covers the lower part of the screen, so a
+/// smaller sheet would leave the form under it.
+const double _formSize = 0.9;
+
+/// Grows the sheet for the form. It runs as the form is asked for, while the
+/// list that keeps the sheet's controller attached is still on screen: once
+/// the form replaces it, nothing can resize the sheet.
+void _growForForm(DraggableScrollableController sheetSize) {
+  if (sheetSize.isAttached && sheetSize.size < _formSize) {
+    sheetSize.jumpTo(_formSize);
   }
 }
 
@@ -206,8 +230,14 @@ class _SheetPages extends StatelessWidget {
           key: const ValueKey(VideoSeriesPickerPage.series),
           scrollController: scrollController,
         ),
-        VideoSeriesPickerPage.newSeries => const NewVideoSeriesForm(
-          key: ValueKey(VideoSeriesPickerPage.newSeries),
+        // The form ends at the keyboard rather than running behind it, so
+        // the field being typed in is scrolled into view above it.
+        VideoSeriesPickerPage.newSeries => Padding(
+          key: const ValueKey(VideoSeriesPickerPage.newSeries),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: const NewVideoSeriesForm(),
         ),
       },
     );
