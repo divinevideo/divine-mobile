@@ -1656,6 +1656,18 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         self.assertNotIn("android", state.get("holds", {}))
         self.assertNotIn(950, state.get("resolved_android_uploads", []))
 
+    def test_acknowledged_failed_upload_is_not_held_again(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.json": {"number": 950, "status": "failed"},
+        })
+        snap = {"android": {"lifecycle_complete": True, "production": [{"number": 940}]}}
+        state = {"acknowledged": ["android-upload:950"]}
+        runner.reconcile_android_uploads(state, snap, ledger)
+        self.assertNotIn("android", state.get("holds", {}))
+        unacknowledged = {}
+        runner.reconcile_android_uploads(unacknowledged, snap, ledger)
+        self.assertEqual(unacknowledged["holds"]["android"], "android-upload:950")
+
     def test_retry_observation_cannot_clear_a_hold_on_incomplete_play_read(self):
         action = {"kind": "retry-android-upload", "platform": "android", "number": 950}
         state = {
