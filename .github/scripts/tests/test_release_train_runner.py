@@ -661,20 +661,22 @@ class RetryIdentityTest(unittest.TestCase):
     def test_queued_ack_for_an_already_recovered_dispatch_preserves_the_new_hold(self):
         action = {"kind": "build", "platform": "android", "sha": "a" * 40,
                   "attempt": 1, "skip_play_upload": True}
-        dispatch = runner.operation_key(action)
-        for level in ("off", "dry-run", "production"):
-            with self.subTest(level=level):
-                state = {
-                    "holds": {"android": "android-upload:10"},
-                    "operations": {dispatch: {"action": action, "status": "done"}},
-                }
-                _, saved, report = self.mixed_tick(
-                    level, state, release_train_fakes.MemoryLedgerStore(), acknowledge=dispatch,
-                )
-                self.assertIn("already recovered", report)
-                self.assertEqual(saved["holds"]["android"], "android-upload:10")
-                self.assertEqual(saved["operations"][dispatch]["status"], "done")
-                self.assertNotIn(dispatch, saved.get("acknowledged", []))
+        retry = {"kind": "retry-android-upload", "platform": "android", "number": 9}
+        for job, status in ((action, "done"), (retry, "superseded")):
+            dispatch = runner.operation_key(job)
+            for level in ("off", "dry-run", "production"):
+                with self.subTest(level=level, status=status):
+                    state = {
+                        "holds": {"android": "android-upload:10"},
+                        "operations": {dispatch: {"action": job, "status": status}},
+                    }
+                    _, saved, report = self.mixed_tick(
+                        level, state, release_train_fakes.MemoryLedgerStore(), acknowledge=dispatch,
+                    )
+                    self.assertIn("already recovered", report)
+                    self.assertEqual(saved["holds"]["android"], "android-upload:10")
+                    self.assertEqual(saved["operations"][dispatch]["status"], status)
+                    self.assertNotIn(dispatch, saved.get("acknowledged", []))
 
     def test_dispatch_recovery_is_only_saved_on_an_active_android_tick(self):
         action = {"kind": "build", "platform": "android", "sha": "a" * 40,
@@ -919,6 +921,19 @@ class RetryIdentityTest(unittest.TestCase):
         })
         runner.reconcile_android_uploads(clean, snap, direct)
         self.assertFalse(runner.plan_tick(snap, clean, levels)["actions"])
+
+    def test_only_strictly_newer_production_retires_a_rejection_during_backfill(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/9.invalid.json": {"number": 9, "status": "failed", "reason": "invalid-bundle"},
+        })
+        state = {"invalid_android_uploads": [9], "healthy_android_production": 9}
+        runner.restore_invalid_android_hold(state)
+        self.assertEqual(state["holds"]["android"], "android-upload:9")
+        state["healthy_android_production"] = 10
+        runner.resolve_android_upload(state, 9)
+        with patch.object(ledger, "read_json", side_effect=runner.LedgerError("offline")):
+            runner.record_invalid_android_upload(ledger, state, 9, [])
+        self.assertNotIn("android", state["holds"])
 
     def test_only_healthy_play_supersession_retires_a_bundle_rejection(self):
         ledger = release_train_fakes.MemoryLedgerStore({

@@ -54,8 +54,11 @@ even after acknowledgement or if it appears on the internal track.
 Before accepting or rejecting a build, the publisher binds its number to
 one identity in `artifacts/android-identities/<number>.json`. Concurrent
 publishers must match the same source, version, build ID, filename and
-bundle digest. Existing artifact and upload records must also match, even
-after a partial ledger restore. An initial Play-bound rejection saves the
+bundle digest. Existing artifacts, upload receipts and APK manifests must
+agree on their shared identity fields, even after a partial ledger restore.
+If only a receipt survives, the publisher restores its original release notes
+and does not submit a recorded successful upload a second time.
+An initial Play-bound rejection saves the
 identity and failure record only, without the AAB or scheduled downloads.
 If saving the rejection fails, keep the build off Play and verify the
 record before resuming production promotion.

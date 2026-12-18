@@ -146,6 +146,52 @@ class PublishBundleTest(unittest.TestCase):
         self.assertFalse(self.ledger.creates)
         self.assertEqual(len(self.play.calls), 1)
 
+    def test_manifest_alone_prevents_a_conflicting_claim_or_rejection(self):
+        self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
+        path = "artifacts/android-downloads/123.json"
+        manifest = {"number": 123, "sha": SOURCE, "version": "1.0.1", "build_id": "original"}
+        for missing in (None, "base/lib/arm64-v8a/libflutter.so"):
+            with self.subTest(missing=missing):
+                self.ledger = MemoryLedgerStore({path: manifest})
+                write_android_bundle(self.aab, omit=missing)
+                with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+                    self.publish()
+                self.assertFalse(self.ledger.creates)
+                self.assertFalse(self.play.calls)
+
+    def test_receipt_only_recovery_preserves_notes_and_never_repeats_success(self):
+        original = android_bundle()
+        updated = copy.deepcopy(original)
+        updated["google_play"][0]["text"] = "Different release notes"
+        path = "uploads/android/123.json"
+        self.publish()
+        receipt = self.ledger.read_json(path)
+        self.env["RELEASE_NOTES_BUNDLE"] = json.dumps(updated)
+        for status in ("deferred", "uploaded"):
+            with self.subTest(status=status):
+                self.ledger = MemoryLedgerStore({path: receipt | {"status": status}})
+                self.play.calls.clear()
+                self.publish()
+                self.assertEqual([c[3] for c in self.play.calls],
+                                 [original["google_play"]] if status == "deferred" else [])
+                restored = self.ledger.read_json("artifacts/android/123.json")
+                self.assertEqual(restored["release_notes"], original)
+                self.assertNotIn("status", restored)
+
+    def test_matching_manifest_restores_original_notes_for_the_same_build(self):
+        self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
+        apk_root = Path("build/app/outputs/apk/release")
+        apk_root.mkdir(parents=True)
+        for abi in ("armeabi-v7a", "arm64-v8a"):
+            (apk_root / f"app-{abi}-release.apk").write_bytes(b"standalone apk")
+        self.publish()
+        path = "artifacts/android-downloads/123.json"
+        manifest = self.ledger.read_json(path)
+        self.ledger = MemoryLedgerStore({path: manifest})
+        self.env.pop("RELEASE_NOTES_BUNDLE")
+        self.publish()
+        self.assertEqual(self.play.calls[-1][3], manifest["release_notes"]["google_play"])
+
     def test_rejected_initial_upload_cannot_be_promoted_from_internal(self):
         write_android_bundle(self.aab, omit="base/lib/armeabi-v7a/libflutter.so")
         with self.assertRaisesRegex(ProviderError, "libflutter.so"):

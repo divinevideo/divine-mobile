@@ -458,14 +458,15 @@ def reconcile_android_uploads(state, snapshot, ledger):
 
 def record_invalid_android_upload(ledger, state, number, errors):
     holds = state.setdefault("holds", {})
-    acknowledged = f"android-upload:{number}" in state.get("acknowledged", [])
+    retired = (f"android-upload:{number}" in state.get("acknowledged", [])
+               or number < state.get("healthy_android_production", 0))
     try:
-        # Discovery has already checked existing acknowledged records.
-        record_android_rejection(ledger, number, verified_existing=acknowledged)
+        # Discovery validates existing records. Retired builds need no new hold.
+        record_android_rejection(ledger, number, verified_existing=retired)
     except LedgerError:
         # The recording hold blocks dispatch on both runner versions. Keep
         # unrelated platforms moving if the coordinator state is writable.
-        if not acknowledged and holds.get("android") in {None, f"android-upload:{number}"}:
+        if not retired and holds.get("android") in {None, f"android-upload:{number}"}:
             holds["android"] = f"android-recording:{number}"
         errors.append(f"android: could not record rejected bundle {number}")
         return
@@ -2499,7 +2500,7 @@ def main(env=os.environ):
     operation = planning_state.get("operations", {}).get(target, {})
     completed = operation.get("status") == "done"
     recovered_upload = target == state.get("holds", {}).get(CATCH_UP)
-    if (target and target == acknowledgement and completed
+    if (target and target == acknowledgement and operation.get("status") in {"done", "superseded"}
             and operation.get("action", {}).get("platform") == "android"
             and target not in saved and target not in projected):
         # The job recovered on an earlier tick while the request was queued.

@@ -64,15 +64,21 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     fields = ("number", "version", "sha", "digest", "build_id", "artifact_name")
     binding = {key: record[key] for key in fields}
 
-    def check_identity(prior):
-        if any(prior.get(k) != value for k, value in binding.items()):
+    def check_identity(prior, keys=fields):
+        if any(prior.get(k) != binding[k] for k in keys):
             raise ProviderError("Artifact identity is already spent; do not rebuild it")
 
     paths = ledger.paths(refresh=True)
     prior = ledger.read_json(remote) if remote in paths else None
-    # Older builds can have only a receipt after a partial ledger restore.
-    if receipt in paths:
-        check_identity(ledger.read_json(receipt))
+    # Older builds wrote the APK manifest first. Either it or the upload
+    # receipt can be the only surviving evidence after an interruption.
+    downloads = f"artifacts/android-downloads/{number}.json"
+    manifest = ledger.read_json(downloads) if downloads in paths else None
+    if manifest is not None:
+        check_identity(manifest, ("number", "version", "sha", "build_id"))
+    upload = ledger.read_json(receipt) if receipt in paths else None
+    if upload is not None:
+        check_identity(upload)
 
     def claim_identity():
         # Acceptance and rejection must compete for the same create-only path.
@@ -121,11 +127,20 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     if prior is not None:
         # A later production release cannot change notes on the retained AAB.
         record = retained_record(prior)
+    elif upload is not None:
+        record["release_notes"] = retained_record(upload)["release_notes"]
+    elif manifest is not None:
+        record["release_notes"] = bundle_from_env(
+            {"RELEASE_NOTES_BUNDLE": json.dumps(manifest.get("release_notes"))}, source, "android"
+        )
     else:
         record["release_notes"] = bundle_from_env(env, source, "android")
     if not bundle_error:
         claim_identity()
-    retain_downloads(env, ledger, source, version, number)
+    retain_downloads(
+        {**env, "RELEASE_NOTES_BUNDLE": json.dumps(record["release_notes"])},
+        ledger, source, version, number,
+    )
     if prior is None and not ledger.create_json(remote, record, f"Record signed Android artifact {number}"):
         record = retained_record(ledger.read_json(remote))
     notes = notes_for(record["release_notes"], "google_play")
@@ -139,6 +154,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         else:
             print("Google Play upload skipped while Play is blocked.")
         print("Signed APKs and artifact identity retained for direct distribution.")
+        return
+    if upload is not None and upload.get("status") == "uploaded":
+        Path("build/shorebird/android_upload.json").write_text(json.dumps(upload, sort_keys=True) + "\n")
+        print("Android upload already recorded. Skipping duplicate Play submission.")
         return
     play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
     # Retention and authorization can outlive the initial ledger snapshot.
