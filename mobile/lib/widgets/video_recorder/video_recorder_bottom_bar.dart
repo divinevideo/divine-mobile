@@ -9,6 +9,7 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
@@ -47,6 +48,18 @@ class _VideoRecorderBottomBarState
   VideoRecorderMode? _pendingWheelSelection;
   int _selectionRevision = 0;
 
+  void _moveToCapture(BuildContext context, {bool keepAutosavedDraft = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+      context.read<VideoRecorderBloc>().addIfOpen(
+        VideoRecorderRecorderModeSet(
+          VideoRecorderMode.capture,
+          keepAutosavedDraft: keepAutosavedDraft,
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.select(
@@ -56,20 +69,26 @@ class _VideoRecorderBottomBarState
       ),
     );
     final dmRestricted = ref.watch(isDmRestrictedProvider);
+    final holdsSixtySecondRecording = ref.watch(
+      clipManagerProvider.select((s) => s.hasClips && s.postsAsSeries),
+    );
+    // A 60s recording begun before 60s series were turned off keeps its
+    // mode until it is posted or discarded, so it can still be finished.
     final sixtySecondsOn =
-        ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
-        ref.watch(isFeatureEnabledProvider(FeatureFlag.sixtySecondSeries));
-    if ((dmRestricted && state.recorderMode == VideoRecorderMode.together) ||
-        (!sixtySecondsOn &&
-            state.recorderMode == VideoRecorderMode.sixtySeconds)) {
-      // The last mode used, from before the account was restricted or
-      // 60s series were turned off.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        context.read<VideoRecorderBloc>().addIfOpen(
-          const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
-        );
-      });
+        (ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
+            ref.watch(
+              isFeatureEnabledProvider(FeatureFlag.sixtySecondSeries),
+            )) ||
+        (holdsSixtySecondRecording &&
+            state.recorderMode == VideoRecorderMode.sixtySeconds);
+    if (dmRestricted && state.recorderMode == VideoRecorderMode.together) {
+      // The last mode used, from before the account was restricted.
+      _moveToCapture(context);
+    } else if (!sixtySecondsOn &&
+        state.recorderMode == VideoRecorderMode.sixtySeconds) {
+      // The last mode used, from before 60s series were turned off. Its
+      // autosaved recording stays, to be offered back.
+      _moveToCapture(context, keepAutosavedDraft: true);
     }
 
     return BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
