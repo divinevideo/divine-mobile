@@ -44,11 +44,12 @@ final _bookmarks = StateProvider<BookmarksRepository>(
   (ref) => _emptyBookmarks(),
 );
 
-VideoEvent _video(String id) => VideoEvent(
+VideoEvent _video(String id, {String? title}) => VideoEvent(
   id: id * 64,
   pubkey: testPubkeyFromSeed(1),
   createdAt: 1757385263,
   content: '',
+  title: title,
   timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
 );
 
@@ -190,6 +191,44 @@ void main() {
 
       expect(stage.state.item, isNot(same(first)));
       expect(stage.state.item?.video, same(next));
+    });
+
+    testWidgets('hands the stage what the feed fills in for the video it '
+        'shows, without starting over', (tester) async {
+      await tester.pumpWidget(item(video: _video('1'), isActive: true));
+      await tester.pump();
+      final first = stage.state.item!;
+      expect(first.video.title, isNull);
+      final enriched = _video('1', title: 'Filled in');
+
+      await tester.pumpWidget(item(video: enriched, isActive: true));
+      await tester.pump();
+
+      final current = stage.state.item!;
+      expect(current.video, same(enriched));
+      expect(current.video.title, equals('Filled in'));
+      expect(current.isSameStayAs(first), isTrue);
+      expect(current.interactions, same(first.interactions));
+      expect(current.saves, same(first.saves));
+      expect(current.saves!.isClosed, isFalse);
+    });
+
+    testWidgets('withdraws after newer data as it does without', (
+      tester,
+    ) async {
+      await tester.pumpWidget(item(video: _video('1'), isActive: true));
+      await tester.pump();
+      final enriched = _video('1', title: 'Filled in');
+      await tester.pumpWidget(item(video: enriched, isActive: true));
+      await tester.pump();
+      final saves = stage.state.item!.saves!;
+
+      await tester.pumpWidget(item(video: enriched, isActive: false));
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+
+      expect(stage.state.item, isNull);
+      expect(saves.isClosed, isTrue);
     });
 
     testWidgets('keeps the saved state of the video while it is on the '
