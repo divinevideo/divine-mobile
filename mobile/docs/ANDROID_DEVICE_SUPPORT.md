@@ -61,7 +61,9 @@ built ARM APKs and their matching release identity. It records any AAB
 rejection before checking the APKs, even if an APK is missing. If both
 APKs pass their checks, the artifact record for a rejected AAB contains
 `play_bundle_error` and no Play retry flag. The APKs remain eligible for
-direct distribution.
+direct distribution. Retention checks that both expected files are
+nonempty regular files. Distribution checks their recorded hashes.
+Neither step tests the APKs on a device.
 
 On retry the train verifies the retained digest and repeats the library check
 before refreshing upload authorization. A rejected build stays excluded
@@ -95,10 +97,10 @@ job or resolve the dispatch hold first. Once the upload hold is visible,
 inspect the failed library and dispatch the Store release train with
 `acknowledge` set to `android-upload:<build number>`, `dry_run` off and
 Android at `build` or `production`. With Android at `dry-run`, even a live
-Apple release leaves Android acknowledgements, recovered jobs and Play
-observations unsaved. Time on the internal track first seen in a preview
-starts counting on the next active observation. Check the track history
-for interruptions before resuming promotion.
+Apple release leaves Android acknowledgements and recovered jobs unsaved.
+A live Apple tick still records Play track observations so that a build
+leaving internal restarts its six-hour test period on return. A global
+dry run saves nothing.
 Acknowledgement clears the hold so another eligible build can proceed. It
 does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.

@@ -553,6 +553,29 @@ class RetryIdentityTest(unittest.TestCase):
         android = [a for a in calls if a["platform"] == "android"]
         return android, runtime.store.save.call_args.args[0], output.getvalue()
 
+    def test_mixed_preview_preserves_an_interruption_in_internal_testing(self):
+        from test_release_train_coordinator import snapshot
+
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"]["production"] = []
+        snap["android"]["internal"] = [
+            {"number": 10, "version": "1.0.31", "sha": "a" * 40, "ci_verified": True},
+        ]
+        state = runner.observe(snap, {})
+        snap["now"] += 5 * 3600
+        preview = snap | {"android": snap["android"] | {"internal": []}}
+        _, saved, _ = self.mixed_tick(
+            "dry-run", state, release_train_fakes.MemoryLedgerStore(), extra=preview,
+        )
+        snap["now"] += 3600
+        state = runner.observe(snap, saved)
+        levels = {"android": "production"}
+        self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
+        snap["now"] += 6 * 3600
+        state = runner.observe(snap, state)
+        self.assertEqual(runner.plan_tick(snap, state, levels)["actions"][0]["kind"], "play-production")
+
     def test_android_preview_and_production_both_discover_manual_deferred_upload(self):
         ledger = release_train_fakes.MemoryLedgerStore({
             "uploads/android/10.json": {"number": 10, "status": "deferred", "sha": "a" * 40},
@@ -639,7 +662,7 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(saved["holds"]["android"], dispatch)
         self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
         self.assertNotIn("android", saved.get("attempts", {}))
-        self.assertNotIn("play_publication", saved)
+        self.assertEqual(saved["play_publication"]["internal_periods"], {})
         _, saved, report = self.mixed_tick("dry-run", state, ledger, extra=extra, acknowledge=dispatch)
         self.assertEqual(saved["holds"]["android"], dispatch)
         self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")

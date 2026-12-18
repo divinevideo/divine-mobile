@@ -620,6 +620,19 @@ class OriginalDownloadsTest(unittest.TestCase):
                           if a["kind"] == "retry-android-upload"], [123])
         self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
 
+        original = runtime.candidate_evidence
+
+        def unavailable(n, *args):
+            if n == 123:
+                raise ProviderError("unavailable")
+            return original(n, *args)
+
+        with patch.object(runtime, "candidate_evidence", side_effect=unavailable):
+            runtime.collect_distribution(snap, state)
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertTrue(any("Play" in e and "123" in e for e in plan["errors"]), plan["errors"])
+        self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime
 

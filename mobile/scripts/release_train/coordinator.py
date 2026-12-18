@@ -378,6 +378,9 @@ def plan_tick(snapshot, state, levels):
         if level == "off":
             reasons.append(f"{platform}: {level}")
             continue
+        if platform == "android":
+            for number in snapshot.get("distribution", {}).get("unreadable_play", []):
+                errors.append(f"android: could not verify Play retry evidence for build {number}")
         if platform == "android" and snapshot.get("android_upload_errors"):
             # Hold native builds and Play operations. Independently verified
             # APKs still go through plan_distribution below.

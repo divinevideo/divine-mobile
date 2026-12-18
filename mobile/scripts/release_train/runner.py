@@ -1573,6 +1573,8 @@ class Runtime:
                 # change what ships, and reconciliation waits for it.
                 if number in wanted:
                     data.setdefault("unreadable", []).append(number)
+                else:
+                    data.setdefault("unreadable_play", []).append(number)
                 continue
             data["downloads"].append(evidence)
             if receipt is not None:
@@ -2442,8 +2444,8 @@ def main(env=os.environ):
     state = runtime.store.load()
     snapshot = runtime.snapshot(state, levels)
     # Reconciliation can replace a dispatch hold when a timed-out job appears.
-    # Keep the saved state for dry-run reporting. A mixed tick must persist
-    # only the Apple observations and operations, even before ledger discovery.
+    # In a mixed tick, retain passive track observations but keep Android
+    # operation recovery and acknowledgements in the preview.
     android_preview = dry or levels["android"] == "dry-run"
     planning_state = observe(snapshot, state)
     reconcile_operations(planning_state, snapshot)
@@ -2474,8 +2476,9 @@ def main(env=os.environ):
     if not android_preview:
         state = planning_state
     else:
-        # Apple diagnostics reflect recovered jobs even on a global dry run.
-        state = observe(snapshot | {"android": {}}, state)
+        # A build leaving internal interrupts its six-hour test period.
+        # A global dry run never saves this state.
+        state = observe(snapshot, state)
         reconcile_operations(state, snapshot, apple_only=True)
         if acknowledgement:
             if acknowledgement in projected or acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX):
