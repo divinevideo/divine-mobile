@@ -1146,6 +1146,17 @@ class MissingRetainedArtifactTest(unittest.TestCase):
                     runtime.download(url, Path("unused"), authenticated=False)
                 self.assertNotIsInstance(caught.exception, runner.BeforeStoreMutationError)
 
+    def test_auth_and_service_errors_do_not_prove_the_artifact_is_missing(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        url = "https://storage.googleapis.com/fixture/app.aab"
+        for status in (401, 403, 503):
+            with self.subTest(status=status), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.side_effect = urllib.error.HTTPError(
+                    url, status, "unavailable", {}, None,
+                )
+                with self.assertRaises(urllib.error.HTTPError):
+                    runtime.download(url, Path("unused"), authenticated=False)
+
     def test_missing_retained_artifact_stops_queue_without_rebuild(self):
         from release_train.runner import Runtime
 

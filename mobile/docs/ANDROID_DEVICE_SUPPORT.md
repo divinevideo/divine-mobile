@@ -152,7 +152,9 @@ Once the train has verified the APK evidence, an error reading the retained
 artifact again to prepare or execute a Play retry leaves independent APK
 distribution eligible. The retry checks the digest and libraries in memory
 and sends those same bytes to Play. A local read failure leaves the retry
-pending. A complete download with a different digest stops the upload.
+pending. HTTP 401, 403 and server errors also leave the upload retryable.
+Check artifact access if authorization errors persist. HTTP 404 or 410
+and a complete download with a different digest stop the upload.
 
 ## Play upload runbook
 
@@ -177,8 +179,14 @@ crashes on launch.
 
 ### Check an AAB's ABIs
 
-Run this on any AAB before it reaches Play, and on the one behind a
-device-support warning:
+From the repository root, run the same header check as the publisher.
+It exits successfully without output when all six headers pass.
+
+```sh
+PYTHONPATH=mobile/scripts python3 -c 'from release_train.providers import verify_flutter_libraries; verify_flutter_libraries("app-release.aab")'
+```
+
+To inspect the filenames separately, list the entries with this command.
 
 ```sh
 unzip -l app-release.aab | grep -E 'base/lib/[^/]+/lib(flutter|app)\.so'

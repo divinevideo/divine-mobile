@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 
 from start_ios_release import APP_ID as CM_APP_ID
@@ -1523,6 +1524,12 @@ class Runtime:
             paths = self.ledger.paths()
             numbers = sorted({int(m.group(1)) for p in paths if (m := re.fullmatch(
                 r"artifacts/android-downloads/([1-9][0-9]*)\.json", p))}, reverse=True)
+            # A rejected AAB can still have valid APKs. Keep its place in
+            # the APK window without crowding out an older Play retry.
+            rejected = set(state.get("invalid_android_uploads", []))
+            play_numbers = (n for n in numbers if n not in rejected
+                            and f"uploads/android/{n}.invalid.json" not in paths)
+            play_window = set(islice(play_numbers, DISTRIBUTION_WINDOW))
             wanted = set(numbers[:DISTRIBUTION_WINDOW]) | {
                 operation["action"]["build"]["number"]
                 for operation in state.get("operations", {}).values()
@@ -1534,7 +1541,7 @@ class Runtime:
         except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
             data["error"] = "Original Android download evidence could not be verified"
             return
-        for number in sorted(wanted, reverse=True):
+        for number in sorted(wanted | play_window, reverse=True):
             path = f"artifacts/android-downloads/{number}.json"
             if path not in paths:
                 continue
@@ -1547,6 +1554,8 @@ class Runtime:
                             "number", "version", "sha", "digest", "build_id", "artifact_name"
                         )
                     })
+                if number not in wanted:
+                    continue
                 receipt = None
                 receipt_path = f"distributions/android/{number}.json"
                 if receipt_path in paths:
@@ -1556,12 +1565,14 @@ class Runtime:
             except IncompleteCandidate:
                 # A build that died after retaining its APKs has no
                 # complete identity; it alone is not a candidate.
-                data.setdefault("skipped", []).append(number)
+                if number in wanted:
+                    data.setdefault("skipped", []).append(number)
                 continue
             except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
                 # Scoped to this build: planning fails closed only when it could
                 # change what ships, and reconciliation waits for it.
-                data.setdefault("unreadable", []).append(number)
+                if number in wanted:
+                    data.setdefault("unreadable", []).append(number)
                 continue
             data["downloads"].append(evidence)
             if receipt is not None:

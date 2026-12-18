@@ -589,6 +589,37 @@ class OriginalDownloadsTest(unittest.TestCase):
         with self.assertRaisesRegex(ProviderError, "identity is already spent"):
             self.publish()
 
+    def test_rejected_play_bundles_do_not_displace_a_valid_retry_from_the_apk_window(self):
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime, reconcile_android_uploads
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["android"].update(internal=[], production=[{"number": 122, "version": "1.0.0"}])
+        snap["cm"] = [{"id": job, "platform": "android", "status": "finished"}
+                      for job in ("original-native-build", "newer-native-build")]
+        state = {"acknowledged": []}
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            number = 123 + offset
+            self._add_newer_candidate(number, f"1.0.{1 + offset}", f"{offset:040x}")
+            artifact = self.ledger.files[f"artifacts/android/{number}.json"]
+            artifact.pop("play_upload_skipped")
+            artifact["play_bundle_error"] = "Missing Android library"
+            self.ledger.files[f"uploads/android/{number}.invalid.json"] = {
+                "number": number, "status": "failed", "reason": "invalid-bundle",
+            }
+            state["acknowledged"].append(f"android-upload:{number}")
+        reconcile_android_uploads(state, snap, self.ledger)
+        runtime.collect_distribution(snap, state)
+        self.assertNotIn(123, [b["number"] for b in snap["distribution"]["downloads"]])
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual([a["number"] for a in plan["actions"]
+                          if a["kind"] == "retry-android-upload"], [123])
+        self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime
 
