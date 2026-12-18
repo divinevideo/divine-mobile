@@ -117,6 +117,24 @@ class StartMacosReleaseTest(unittest.TestCase):
             }
         raise AssertionError(f'Unexpected request: {method} {url}')
 
+    def test_codemagic_request_uses_verified_backend_and_source(self):
+        self.env.update(GITHUB_EVENT_NAME='repository_dispatch', CODEMAGIC_REQUEST_ID=OTHER_ID)
+        def api(method, url, token, payload=None):
+            if url.endswith('/builds/' + OTHER_ID):
+                return {'data': {
+                    'app_id': self.driver.APP_ID, 'id': OTHER_ID, 'status': 'finished',
+                    'branch': 'main', 'commit': {'hash': SHA}, 'workflow': {'id': 'macos-release-request'},
+                    'build_inputs': {'DEFAULT_ENV': 'STAGING'},
+                }}
+            return self.api(method, url, token, payload)
+        self.build_states[-1]['build_inputs'] = {'DEFAULT_ENV': 'STAGING'}
+        self.build_states = self.build_states[-1:]
+        self.driver.run_release(self.env, request=api, checked_out_sha=SHA, sleep=lambda _: None)
+        payload = self.posted_payloads[0]
+        self.assertEqual(payload['inputs'], {'DEFAULT_ENV': 'STAGING'})
+        self.assertEqual(payload['environment']['variables']['RELEASE_EXPECTED_SHA'], SHA)
+        self.assertIn(OTHER_ID, payload['labels'][0])
+
     def test_happy_path_refreshes_store_credentials_and_monitors_to_upload(self):
         selected = self.driver.run_release(
             self.env,
@@ -243,7 +261,11 @@ class StartMacosReleaseTest(unittest.TestCase):
             )
         )
         trigger = data.get('on', data.get('true'))
-        self.assertEqual(['workflow_dispatch'], list(trigger))
+        self.assertEqual(set(trigger), {'workflow_dispatch', 'repository_dispatch'})
+        platform = 'macos'
+        self.assertEqual(trigger['repository_dispatch']['types'], [f'codemagic-{platform}-release'])
+        self.assertEqual(data['jobs']['release']['steps'][-1]['env']['CODEMAGIC_REQUEST_ID'],
+                         '${{ github.event.client_payload.build_id }}')
         self.assertEqual('store-release-train', data['concurrency']['group'])
         self.assertEqual(False, data['concurrency']['cancel-in-progress'])
         self.assertEqual({'contents': 'read', 'checks': 'read', 'actions': 'read'}, data['permissions'])

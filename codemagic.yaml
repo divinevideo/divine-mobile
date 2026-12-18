@@ -1085,8 +1085,56 @@ definitions:
         adb install "$APK_PATH"
         echo "App installed on Android emulator"
 workflows:
+  # Manual entry points only. GitHub verifies this build's ID and inputs,
+  # refreshes the scoped credentials and starts a separate signing worker.
+  ios-release-request: &release_request
+    name: Start iOS TestFlight Release
+    working_directory: mobile
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    triggering:
+      events: []
+    environment:
+      groups:
+        - github_credentials
+    inputs:
+      DEFAULT_ENV: &release_backend
+        description: Default environment for fresh app installs
+        type: choice
+        default: PRODUCTION
+        options: [PRODUCTION, STAGING, POC]
+      RELEASE_CHANNEL:
+        description: GitHub release channel when publishing binaries
+        type: choice
+        default: BETA
+        options: [BETA, PRODUCTION]
+      PUBLISH_TO_GITHUB:
+        description: Publish binaries to GitHub (Android production also publishes to Zapstore)
+        type: choice
+        default: "NO"
+        options: ["NO", "YES"]
+    scripts:
+      - name: Request iOS TestFlight Release on GitHub
+        script: bash scripts/request_native_release.sh ios
+
+  android-release-request:
+    <<: *release_request
+    name: Start Android Store Release
+    scripts:
+      - name: Request Android Store Release on GitHub
+        script: bash scripts/request_native_release.sh android
+
+  macos-release-request:
+    <<: *release_request
+    name: Start macOS TestFlight Release
+    inputs:
+      DEFAULT_ENV: *release_backend
+    scripts:
+      - name: Request macOS TestFlight Release on GitHub
+        script: bash scripts/request_native_release.sh macos
+
   ios-build: &ios_build
-    name: iOS Build
+    name: Automated only - iOS Build
     working_directory: mobile
     max_build_duration: 60
     instance_type: mac_mini_m2
@@ -1197,7 +1245,7 @@ workflows:
   # the one configured public group and the beta review budget.
   ios-scheduled-build:
     <<: *ios_build
-    name: iOS scheduled internal release
+    name: Automated only - iOS scheduled internal release
     publishing:
       app_store_connect:
         auth: integration
@@ -1247,7 +1295,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
   android-build:
-    name: Android Build
+    name: Automated only - Android Build
     working_directory: mobile
     max_build_duration: 60
     # Release R8 + core-library desugaring (L8) is memory-hungry; the 16 GB
@@ -1572,7 +1620,7 @@ workflows:
       - *patch_android
 
   macos-build: &macos_build
-    name: macOS App Store Build
+    name: Automated only - macOS App Store Build
     working_directory: mobile
     max_build_duration: 60
     instance_type: mac_mini_m2
@@ -1639,7 +1687,7 @@ workflows:
   # external TestFlight group attachment, beta review budget, and Mac App Store submission.
   macos-scheduled-build:
     <<: *macos_build
-    name: macOS scheduled internal release
+    name: Automated only - macOS scheduled internal release
     publishing:
       app_store_connect:
         auth: integration

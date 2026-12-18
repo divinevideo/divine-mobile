@@ -138,6 +138,58 @@ class IOSReleaseTest(unittest.TestCase):
         self.assertFalse(self.api.posts)
         self.assertFalse([c for c in self.api.calls if c[0] == 'PATCH'])
 
+    def test_codemagic_request_binds_inputs_and_reuses_the_label_across_runs(self):
+        launcher = 'c' * 24
+        inputs = dict(DEFAULT_ENV='STAGING', RELEASE_CHANNEL='BETA', PUBLISH_TO_GITHUB='YES')
+        self.env.update(GITHUB_EVENT_NAME='repository_dispatch', CODEMAGIC_REQUEST_ID=launcher)
+        intent = build() | {'id': launcher, 'workflow': {'id': 'ios-release-request'},
+                            'build_inputs': inputs}
+        final = build() | {'build_inputs': inputs}
+        self.api.polls = [intent, final]
+        self.run_driver()
+        payload = self.api.posts[0][3]
+        self.assertEqual(payload['inputs'], inputs)
+        self.assertEqual(payload['environment']['variables']['RELEASE_EXPECTED_SHA'], SHA)
+        self.assertIn(launcher, payload['labels'][0])
+        self.env['GITHUB_RUN_ID'] = '456'
+        self.api.builds = [final | {'labels': payload['labels']}]
+        self.api.polls = [intent, final]
+        self.run_driver()
+        self.assertEqual(len(self.api.posts), 1)
+
+    def test_codemagic_request_requires_verified_launcher_before_mutations(self):
+        launcher = 'c' * 24
+        self.env.update(GITHUB_EVENT_NAME='repository_dispatch', CODEMAGIC_REQUEST_ID=launcher)
+        intent = build() | {'id': launcher, 'workflow': {'id': 'ios-release-request'}}
+        for change in [
+            {'id': BUILD_ID}, {'app_id': 'd' * 24}, {'workflow': {'id': 'android-release-request'}},
+            {'branch': 'feature'}, {'tag': 'tag'}, {'commit': {'hash': OTHER}},
+            {'status': 'failed'}, {'build_inputs': None}, {'build_inputs': {}},
+            {'build_inputs': intent['build_inputs'] | {'DEFAULT_ENV': 'STAGING', 'RELEASE_CHANNEL': 'PRODUCTION'}},
+        ]:
+            self.api.polls = [intent | change]
+            with self.subTest(change=change), self.assertRaises(self.driver.ReleaseError):
+                self.run_driver()
+        for bad in ['', '../invalid']:
+            self.env['CODEMAGIC_REQUEST_ID'] = bad
+            with self.assertRaises(self.driver.ReleaseError):
+                self.run_driver()
+        self.assertFalse([c for c in self.api.calls if c[0] != 'GET'])
+
+    def test_android_request_uses_its_own_worker(self):
+        launcher = 'c' * 24
+        self.env.update(GITHUB_EVENT_NAME='repository_dispatch', CODEMAGIC_REQUEST_ID=launcher,
+                        RELEASE_PLATFORM='android',
+                        GITHUB_WORKFLOW_REF='example/repo/.github/workflows/android_store_release.yml@refs/heads/main')
+        self.api.polls = [
+            build() | {'id': launcher, 'workflow': {'id': 'android-release-request'}},
+            build(asc=None) | {'workflow': {'id': 'android-build'}},
+        ]
+        self.run_driver()
+        payload = self.api.posts[0][3]
+        self.assertEqual(payload['workflow_id'], 'android-build')
+        self.assertIn(launcher, payload['labels'][0])
+
     def test_manual_inputs_are_forwarded_and_validated(self):
         inputs = {'DEFAULT_ENV': 'STAGING', 'RELEASE_CHANNEL': 'BETA', 'PUBLISH_TO_GITHUB': 'YES'}
         self.env.update({'NATIVE_' + key: value for key, value in inputs.items()})
@@ -511,7 +563,11 @@ class IOSReleaseTest(unittest.TestCase):
         data = json.loads(subprocess.check_output(['ruby', '-ryaml', '-rjson', '-e',
             'print JSON.generate(YAML.load_file(ARGV[0]))', str(path)], text=True))
         trigger = data.get('on', data.get('true'))
-        self.assertEqual(['workflow_dispatch'], list(trigger))
+        self.assertEqual(set(trigger), {'workflow_dispatch', 'repository_dispatch'})
+        platform = ('ios' if workflow.startswith('ios') else 'android')
+        self.assertEqual(trigger['repository_dispatch']['types'], [f'codemagic-{platform}-release'])
+        self.assertEqual(data['jobs']['release']['steps'][-1]['env']['CODEMAGIC_REQUEST_ID'],
+                         '${{ github.event.client_payload.build_id }}')
         self.assertEqual('store-release-train', data['concurrency']['group'])
         self.assertEqual(False, data['concurrency']['cancel-in-progress'])
         self.assertEqual('max', data['concurrency']['queue'])
