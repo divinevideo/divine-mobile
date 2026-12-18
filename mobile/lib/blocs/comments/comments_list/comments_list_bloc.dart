@@ -61,6 +61,7 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
     on<CommentsLoadRequested>(_onLoadRequested);
     on<CommentsLoadMoreRequested>(_onLoadMoreRequested);
     on<CommentsSortModeChanged>(_onSortModeChanged);
+    on<CommentsFocusRequested>(_onFocusRequested);
     on<CommentsTopOrderFrozen>(_onTopOrderFrozen);
     on<CommentsRowsDisplayed>((event, emit) {
       if (state.status != CommentsStatus.success ||
@@ -368,6 +369,19 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
     } else {
       emit(state.copyWith(clearPendingFocus: true));
     }
+  }
+
+  /// Brings a comment into view in a thread that is already open, keeping
+  /// what is loaded. A comment that is not loaded yet is looked for in older
+  /// pages, as the comment the list was opened on is.
+  void _onFocusRequested(
+    CommentsFocusRequested event,
+    Emitter<CommentsListState> emit,
+  ) {
+    emit(state.copyWith(pendingFocusCommentId: event.commentId));
+    // A load in flight looks for it when it ends.
+    if (state.status != CommentsStatus.success || state.isLoadingMore) return;
+    _focusWhenLoaded(emit, pageAddedComments: true);
   }
 
   void _onSortModeChanged(

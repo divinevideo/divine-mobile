@@ -1,6 +1,8 @@
 // ABOUTME: Tests that the panel beside the desktop stage follows the video on
 // ABOUTME: it: newer data for the same video shows in place, another starts over
 
+import 'dart:async';
+
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -48,6 +50,27 @@ class _MockVideoEventService extends Mock implements VideoEventService {
   Stream<void> get deletionTombstonesChanged => const Stream<void>.empty();
 }
 
+/// Stands in for the comments: a field to type in, and the comment the panel
+/// was last asked to show.
+class _CommentsStandIn extends StatefulWidget {
+  const _CommentsStandIn({required this.focusRequest});
+
+  final CommentsPanelRequest? focusRequest;
+
+  @override
+  State<_CommentsStandIn> createState() => _CommentsStandInState();
+}
+
+class _CommentsStandInState extends State<_CommentsStandIn> {
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text('asked to show ${widget.focusRequest?.focusCommentId}'),
+      const TextField(),
+    ],
+  );
+}
+
 void main() {
   final creator = testPubkeyFromSeed(1);
   final viewer = testPubkeyFromSeed(2);
@@ -92,7 +115,10 @@ void main() {
       await comments.close();
     });
 
-    Future<void> pumpPanel(WidgetTester tester) async {
+    Future<void> pumpPanel(
+      WidgetTester tester, {
+      bool commentsStandIn = false,
+    }) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -155,7 +181,14 @@ void main() {
                 child: Row(
                   children: [
                     const Spacer(),
-                    DesktopStagePanel(commentsPanel: comments),
+                    if (commentsStandIn)
+                      DesktopStagePanel(
+                        commentsPanel: comments,
+                        commentsBuilder: (_, focusRequest) =>
+                            _CommentsStandIn(focusRequest: focusRequest),
+                      )
+                    else
+                      DesktopStagePanel(commentsPanel: comments),
                   ],
                 ),
               ),
@@ -215,6 +248,55 @@ void main() {
       expect(find.text('Second'), findsOneWidget);
       expect(find.text('First'), findsNothing);
       expect(about(tester), isNot(same(before)));
+    });
+
+    group('a comment asked for while the Comments tab is open', () {
+      const draft = 'half a thought';
+      final commentId = 'c' * 64;
+
+      /// Opens the Comments tab on a video and types [draft] into it.
+      Future<void> typeDraft(WidgetTester tester) async {
+        await pumpPanel(tester, commentsStandIn: true);
+        stage
+          ..itemActivated(
+            DesktopStageItem(video: video('1'), interactions: interactions),
+          )
+          ..showTab(DesktopStageTab.comments);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), draft);
+        await tester.pump();
+      }
+
+      testWidgets('shows in the thread already open, which keeps what was '
+          'being typed', (tester) async {
+        await typeDraft(tester);
+        final before = tester.state(find.byType(_CommentsStandIn));
+
+        unawaited(
+          comments.open(
+            CommentsPanelRequest(video: video('1'), focusCommentId: commentId),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('asked to show $commentId'), findsOneWidget);
+        expect(find.text(draft), findsOneWidget);
+        expect(tester.state(find.byType(_CommentsStandIn)), same(before));
+      });
+
+      testWidgets('is left alone when it is on another video', (tester) async {
+        await typeDraft(tester);
+
+        unawaited(
+          comments.open(
+            CommentsPanelRequest(video: video('2'), focusCommentId: commentId),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('asked to show null'), findsOneWidget);
+        expect(find.text(draft), findsOneWidget);
+      });
     });
   });
 }
