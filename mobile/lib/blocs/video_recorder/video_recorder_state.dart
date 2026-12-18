@@ -587,8 +587,8 @@ class VideoRecorderBlocState extends Equatable {
 
   /// Whether the camera settings page offers [captureLook].
   ///
-  /// Only modes that open the editor do: the look reaches a take as an
-  /// Adjust set the editor can change, never as processed footage.
+  /// Only modes that open the editor do: the look reaches a take as a filter
+  /// and an Adjust set the editor can change, never as processed footage.
   bool get offersCaptureLook => recorderMode.hasVideoEditor;
 
   /// The look the viewfinder previews and the takes recorded now carry, or
