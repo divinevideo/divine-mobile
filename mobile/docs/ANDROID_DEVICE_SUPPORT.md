@@ -62,8 +62,10 @@ uploads, promotions and ordinary builds. Scheduled direct builds can continue.
 The train saves the resolved build number and writes a separate failed
 upload record at `uploads/android/<number>.invalid.json`. This preserves
 the original deferred record and lets the previous runner restore the
-upload hold after a direct build dispatch timeout. A local read error
-during library validation leaves the upload available for retry.
+upload hold after a direct build dispatch timeout. If that write is
+interrupted, `android-recording:<number>` temporarily blocks direct builds
+too. Let the current runner retry the write before rolling back. A local
+read error during library validation leaves the upload available for retry.
 
 Inspect the failed library and dispatch the Store release train with
 `acknowledge` set to `android-upload:<build number>` and `dry_run` off.

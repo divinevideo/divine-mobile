@@ -323,8 +323,9 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
-    def test_library_read_failure_retries_without_an_ambiguous_upload_hold(self):
+    def bundle_retry(self):
         runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore()
         runtime.prepare_action = Mock()
         runtime.download_retry_bundle = Mock()
         runtime.refresh_store_authorization = Mock()
@@ -333,13 +334,22 @@ class RetryIdentityTest(unittest.TestCase):
             "kind": "retry-android-upload", "platform": "android", "number": 10,
             "sha": "a" * 40, "release_notes": release_train_fakes.release_notes_bundle("android"),
         }
+        runtime.retry_artifact_record = Mock(return_value=action)
+        return runtime, action
+
+    def test_library_read_failure_retries_without_an_ambiguous_upload_hold(self):
+        class FailedRead(io.BytesIO):
+            def read(self, *args):
+                raise OSError(5, "local read failed")
+
+        runtime, action = self.bundle_retry()
         for skipped in (False, True):
             with self.subTest(skipped=skipped):
                 runtime.retry_artifact_record = Mock(return_value=action | {"play_upload_skipped": skipped})
                 prior = {"status": "deferred", "action": action}
                 state = {"operations": {runner.operation_key(action): prior}}
                 plan = {"actions": [action]}
-                with patch("zipfile.ZipFile", side_effect=OSError("read failed")):
+                with patch("io.open", return_value=FailedRead(release_train_fakes.android_bundle_bytes())):
                     execute_plan(plan, state, {}, Store(), runtime)
                 reconcile_operations(state, {})
                 self.assertEqual(state["operations"][runner.operation_key(action)], prior)
@@ -348,6 +358,39 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertIn("Google Play was not contacted", plan["errors"][0])
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
+
+    def test_malformed_zip_filename_permanently_excludes_retained_build(self):
+        runtime, action = self.bundle_retry()
+        data = bytearray(release_train_fakes.android_bundle_bytes())
+        entry = data.index(b"PK\x01\x02")
+        data[entry + 9] |= 8  # Central directory marks this filename as UTF-8.
+        data[entry + 46] = 0xff
+        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
+        state = {}
+        execute_plan({"actions": [action]}, state, {}, Store(), runtime)
+        self.assertEqual(state["invalid_android_uploads"], [10])
+        self.assertEqual(state["holds"]["android"], "android-upload:10")
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+
+    def test_interrupted_rejection_blocks_even_direct_builds_until_recorded(self):
+        runtime, action = self.bundle_retry()
+        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(b"bad zip")
+        store = Store()
+        with (
+            patch.object(runtime.ledger, "create_json", side_effect=runner.LedgerError("outage")),
+            self.assertRaises(runner.LedgerError),
+        ):
+            execute_plan({"actions": [action]}, {}, {}, store, runtime)
+        saved = store.saves[-1]
+        self.assertEqual(saved["resolved_android_uploads"], [10])
+        direct = {"kind": "build", "platform": "android", "sha": "c" * 40,
+                  "attempt": 1, "skip_play_upload": True}
+        provider = Provider(store)
+        execute_plan({"actions": [direct]}, saved, {}, store, provider)
+        self.assertFalse(provider.calls)
+        runner.record_invalid_android_upload(runtime.ledger, saved, 10)
+        self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
     def test_acknowledging_invalid_deferred_bundle_allows_new_android_build(self):
         import hashlib

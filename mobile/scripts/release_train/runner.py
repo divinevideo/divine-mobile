@@ -300,17 +300,18 @@ def resolve_android_upload(state, number):
         state.pop("deferred_android")
 
 
-def record_invalid_android_upload(ledger, number):
+def record_invalid_android_upload(ledger, state, number):
     # A rolled-back runner rebuilds upload holds only from failed ledger
     # entries. Keep the original deferred entry immutable, even on rollback.
     path = f"uploads/android/{number}.invalid.json"
     failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
-    if path not in ledger.paths() and ledger.create_json(
+    created = path not in ledger.paths() and ledger.create_json(
         path, failure, f"Record rejected Android bundle {number}"
-    ):
-        return
-    if ledger.read_json(path) != failure:
+    )
+    if not created and ledger.read_json(path) != failure:
         raise LedgerError("Conflicting Android bundle rejection record")
+    if state.get("holds", {}).get("android") == f"android-recording:{number}":
+        state["holds"]["android"] = f"android-upload:{number}"
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -385,7 +386,11 @@ def execute_plan(plan, state, snapshot, store, provider):
             # rollback rediscovers the immutable deferred record forever.
             resolve_android_upload(state, number)
             operation.update(status="invalid-bundle", error=str(error))
-            restore_invalid_android_hold(state)
+            # Until the failure record exists, even older runners must block
+            # direct builds. Their dispatch timeout could erase an upload hold.
+            state.setdefault("holds", {})["android"] = f"android-recording:{number}"
+            store.save(state)
+            record_invalid_android_upload(provider.ledger, state, number)
             plan.setdefault("errors", []).append(f"android: build {number}: {error}")
             plan["actions"].remove(raw)
         except BeforeStoreMutationError as error:
@@ -410,10 +415,6 @@ def execute_plan(plan, state, snapshot, store, provider):
             # A request's duration can vary; its return is the safe clock bound.
             operation["cadence_at"] = max(operation.get("cadence_at", 0), math.ceil(time.time()))
         store.save(state)
-        if operation["status"] == "invalid-bundle":
-            # Save the resolved number first so even an interrupted write
-            # cannot make the old scanner retry the deferred upload.
-            record_invalid_android_upload(provider.ledger, action["number"])
 
 
 def acknowledge(state, item, snapshot):
@@ -2229,7 +2230,7 @@ def main(env=os.environ):
             # Repair an interrupted ledger write before a direct build can
             # temporarily replace the upload hold with its own dispatch hold.
             if f"android-upload:{number}" not in state.get("acknowledged", []):
-                record_invalid_android_upload(runtime.ledger, number)
+                record_invalid_android_upload(runtime.ledger, state, number)
         for path in sorted(runtime.ledger.paths()):
             if path.startswith("uploads/android/"):
                 record = runtime.ledger.read_json(path)

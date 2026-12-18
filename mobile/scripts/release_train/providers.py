@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import http.client
+import io
 import json
 import logging
 import re
@@ -287,7 +288,9 @@ def verify_flutter_libraries(path):
     # ELF class and e_machine. A directory can exist solely for a native plugin.
     targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
     try:
-        with zipfile.ZipFile(path) as bundle:
+        # zipfile can turn a failed disk read or seek into BadZipFile. Read
+        # first so only errors in the bytes permanently disqualify a build.
+        with zipfile.ZipFile(io.BytesIO(Path(path).read_bytes())) as bundle:
             for abi, (elf_class, machine) in targets.items():
                 for library in ("libflutter.so", "libapp.so"):
                     name = f"base/lib/{abi}/{library}"
@@ -305,7 +308,7 @@ def verify_flutter_libraries(path):
                         or int.from_bytes(header[18:20], "little") != machine
                     ):
                         raise InvalidAndroidBundleError(f"Invalid Android library for {abi}: {name}")
-    except zipfile.BadZipFile:
+    except (zipfile.BadZipFile, UnicodeDecodeError):
         raise InvalidAndroidBundleError("Unreadable Android app bundle") from None
 
 

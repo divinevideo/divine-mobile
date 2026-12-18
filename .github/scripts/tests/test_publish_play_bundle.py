@@ -97,6 +97,7 @@ class PublishBundleTest(unittest.TestCase):
                 (arm64, header[:16] + b"\x02\x00" + header[18:]),  # ET_EXEC
                 (arm64, b""),
                 (arm64, header[:20]),
+                (arm64, header[:63]),
                 (arm64, bundle.read(arm32)),
                 (arm32, bundle.read(arm64)),
                 (arm64, bundle.read(x86_64)),
