@@ -156,7 +156,7 @@ class _FilterRowState extends State<_FilterRow> {
   }
 
   /// Brings the filter [name] to the middle, unless it is there already or
-  /// the user is scrolling the strip, which picks where it comes to rest.
+  /// the user is scrolling the strip, which picks filters as it goes.
   void _bringToMiddle(String? name) {
     final index = _filterNames.indexOf(name);
     if (!_controller.hasClients || index < 0 || index == _middleIndex) return;
