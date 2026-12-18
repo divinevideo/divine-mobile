@@ -799,6 +799,7 @@ class CuratedListService extends ChangeNotifier {
 
   /// Updates metadata while identifying an impossible new private target.
   /// Other updates preserve the existing local-save and relay-ACK milestones.
+  /// An empty [description] or [imageUrl] clears it; null keeps it.
   Future<CuratedListUpdateResult> updateListWithResult({
     required String listId,
     String? name,
@@ -927,6 +928,7 @@ class CuratedListService extends ChangeNotifier {
             description: description ?? list.description,
             clearDescription: description != null && description.isEmpty,
             imageUrl: imageUrl ?? list.imageUrl,
+            clearImageUrl: imageUrl != null && imageUrl.isEmpty,
             isPublic: isPublic ?? list.isPublic,
             clearPendingVisibility: isPublic != null,
             tags: tags ?? list.tags,

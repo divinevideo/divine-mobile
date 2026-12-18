@@ -428,6 +428,31 @@ void main() {
         expect(saved.imageUrl, isNull);
       });
 
+      test('drops the image of the previous cover when an empty one is '
+          'saved', () async {
+        final service = await buildService();
+        final series = await coveredSeries(service);
+
+        final result = await service.updateListWithResult(
+          listId: series.authorScopedId,
+          imageUrl: '',
+          thumbnailEventId: _episode1,
+        );
+
+        expect(result.succeeded, isTrue);
+        expect(
+          coverTags(sent.last),
+          equals([
+            ['thumbnail', _episode1],
+          ]),
+        );
+        final saved = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(saved.thumbnailEventId, equals(_episode1));
+        expect(saved.imageUrl, isNull);
+      });
+
       test('is dropped, image included, when the series turns '
           'private', () async {
         final service = await buildService();

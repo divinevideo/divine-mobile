@@ -1173,6 +1173,16 @@ void main() {
         expect(savedCover(), equals((_episode('two'), imageUrl)));
       });
 
+      test('clears the image of an episode with no thumbnail to '
+          'publish', () async {
+        final cubit = editing(_series(cover: 'three'));
+
+        cubit.coverPicked(episode: _episode('two'), imageUrl: null);
+        await cubit.submitted();
+
+        expect(savedCover(), equals((_episode('two'), '')));
+      });
+
       test('leaves the saved cover alone when none is picked', () async {
         final cubit = editing(_series(cover: 'three'));
         expect(cubit.state.coverEpisode, equals(_episode('three')));

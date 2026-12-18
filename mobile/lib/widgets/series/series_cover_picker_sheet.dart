@@ -115,15 +115,27 @@ class _EpisodeTile extends StatelessWidget {
   final VideoEvent? video;
   final bool isSelected;
 
-  /// Picks the episode, given its thumbnail.
-  final ValueChanged<String> onPick;
+  /// Picks the episode, given the thumbnail to publish for it.
+  final ValueChanged<String?> onPick;
+
+  /// The thumbnail of [video] that may go in the series' image tag. Clients
+  /// that read only that tag show it with no warning, so an episode with one,
+  /// whoever applied it, publishes none.
+  static String? _publicImage(VideoEvent video) =>
+      video.contentWarningLabels.isEmpty &&
+          video.moderationLabels.isEmpty &&
+          video.warnLabels.isEmpty
+      ? video.effectiveThumbnailUrl
+      : null;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final episode = NumberFormat.decimalPattern(l10n.localeName).format(number);
-    final thumbnail = video?.effectiveThumbnailUrl;
-    final onTap = thumbnail == null ? null : () => onPick(thumbnail);
+    final video = this.video;
+    final onTap = video == null || video.effectiveThumbnailUrl == null
+        ? null
+        : () => onPick(_publicImage(video));
     final title = video?.displayTitle?.trim() ?? '';
     return Semantics(
       button: true,

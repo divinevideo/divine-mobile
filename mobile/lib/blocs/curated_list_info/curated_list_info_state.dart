@@ -37,8 +37,9 @@ enum CuratedListInfoStatus {
 }
 
 /// An episode picked to cover its series: its address, and its thumbnail for
-/// clients that read no more than a list's image.
-typedef SeriesCoverPick = ({String episode, String imageUrl});
+/// clients that read no more than a list's image. No thumbnail for an episode
+/// with a warning, since those clients show the image without one.
+typedef SeriesCoverPick = ({String episode, String? imageUrl});
 
 /// State emitted by `CuratedListInfoCubit`.
 class CuratedListInfoState extends Equatable {
