@@ -323,6 +323,32 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
+    def test_library_read_failure_retries_without_an_ambiguous_upload_hold(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.prepare_action = Mock()
+        runtime.download_retry_bundle = Mock()
+        runtime.refresh_store_authorization = Mock()
+        runtime.play = Mock()
+        action = {
+            "kind": "retry-android-upload", "platform": "android", "number": 10,
+            "sha": "a" * 40, "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        for skipped in (False, True):
+            with self.subTest(skipped=skipped):
+                runtime.retry_artifact_record = Mock(return_value=action | {"play_upload_skipped": skipped})
+                prior = {"status": "deferred", "action": action}
+                state = {"operations": {runner.operation_key(action): prior}}
+                plan = {"actions": [action]}
+                with patch("zipfile.ZipFile", side_effect=OSError("read failed")):
+                    execute_plan(plan, state, {}, Store(), runtime)
+                reconcile_operations(state, {})
+                self.assertEqual(state["operations"][runner.operation_key(action)], prior)
+                self.assertFalse(state.get("holds"))
+                self.assertFalse(state.get("resolved_android_uploads"))
+                self.assertIn("Google Play was not contacted", plan["errors"][0])
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+
     def test_acknowledging_invalid_deferred_bundle_allows_new_android_build(self):
         import hashlib
 
@@ -383,8 +409,31 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertEqual(held["resolved_android_uploads"], [10])
             self.assertEqual(held["invalid_android_uploads"], [10])
             runtime.execute = Mock(return_value={})
+            # A previous runner only knows failed upload ledger entries.
+            # It clears the dispatch hold when it discovers the direct build.
+            direct = {"kind": "build", "platform": "android", "sha": "c" * 40,
+                      "attempt": 1, "skip_play_upload": True}
+            legacy = copy.deepcopy(held)
+            execute_plan({"actions": [direct]}, legacy, {}, runtime.store, Provider(runtime.store))
+            legacy.pop("invalid_android_uploads")
+            runtime.store.save(legacy)
+            runtime.snapshot.return_value["cm"] = [direct | {"id": "123", "status": "finished"}]
             self.assertEqual(runner.main(env), 1)
+            self.assertEqual(runtime.store.load()["holds"]["android"], "android-upload:10")
+            self.assertEqual(runtime.ledger.read_json("uploads/android/10.json")["status"], "deferred")
+            runtime.snapshot.return_value["cm"] = []
+            # An interruption after the state save leaves the failure record
+            # missing. Repair it before any new direct build is dispatched.
+            runtime.ledger.files.pop("uploads/android/10.invalid.json")
+            runtime.store.save(held)
+            self.assertEqual(runner.main(env), 1)
+            self.assertEqual(runtime.ledger.read_json("uploads/android/10.invalid.json")["status"], "failed")
             runtime.execute.assert_not_called()
+            # A state written by the first guard knows only the invalid list.
+            runtime.store.save({k: v for k, v in held.items() if k != "resolved_android_uploads"})
+            self.assertEqual(runner.main(env), 1)
+            self.assertNotIn("deferred_android", runtime.store.load())
+            runtime.store.save(held)
             self.assertEqual(runner.main(env | {
                 "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "RELEASE_ACKNOWLEDGE": "android-upload:10",

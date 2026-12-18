@@ -573,6 +573,9 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertFalse(snap["distribution"].get("play_upload_candidates"))
         plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
         self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+        artifact["play_bundle_error"] = "different validation result"
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
 
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime

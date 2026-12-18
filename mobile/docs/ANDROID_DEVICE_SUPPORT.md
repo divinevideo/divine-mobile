@@ -59,8 +59,11 @@ On retry the train verifies the retained digest and repeats the library check
 before refreshing upload authorization. An invalid build is permanently
 excluded from retries, including after rollback. The Android hold blocks
 uploads, promotions and ordinary builds. Scheduled direct builds can continue.
-If a direct build times out during dispatch, resolving that separate build
-hold restores the outstanding upload hold until it is acknowledged.
+The train saves the resolved build number and writes a separate failed
+upload record at `uploads/android/<number>.invalid.json`. This preserves
+the original deferred record and lets the previous runner restore the
+upload hold after a direct build dispatch timeout. A local read error
+during library validation leaves the upload available for retry.
 
 Inspect the failed library and dispatch the Store release train with
 `acknowledge` set to `android-upload:<build number>` and `dry_run` off.

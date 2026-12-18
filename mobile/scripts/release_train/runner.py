@@ -300,6 +300,19 @@ def resolve_android_upload(state, number):
         state.pop("deferred_android")
 
 
+def record_invalid_android_upload(ledger, number):
+    # A rolled-back runner rebuilds upload holds only from failed ledger
+    # entries. Keep the original deferred entry immutable, even on rollback.
+    path = f"uploads/android/{number}.invalid.json"
+    failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
+    if path not in ledger.paths() and ledger.create_json(
+        path, failure, f"Record rejected Android bundle {number}"
+    ):
+        return
+    if ledger.read_json(path) != failure:
+        raise LedgerError("Conflicting Android bundle rejection record")
+
+
 def execute_plan(plan, state, snapshot, store, provider):
     for raw in list(plan["actions"]):
         action = dict(raw)
@@ -397,6 +410,10 @@ def execute_plan(plan, state, snapshot, store, provider):
             # A request's duration can vary; its return is the safe clock bound.
             operation["cadence_at"] = max(operation.get("cadence_at", 0), math.ceil(time.time()))
         store.save(state)
+        if operation["status"] == "invalid-bundle":
+            # Save the resolved number first so even an interrupted write
+            # cannot make the old scanner retry the deferred upload.
+            record_invalid_android_upload(provider.ledger, action["number"])
 
 
 def acknowledge(state, item, snapshot):
@@ -1998,7 +2015,12 @@ class Runtime:
                         ) from None
                     raise
                 # Older retained artifacts predate the publisher's Flutter check.
-                verify_flutter_libraries(path)
+                try:
+                    verify_flutter_libraries(path)
+                except OSError:
+                    raise BeforeStoreMutationError(
+                        "Cannot read Android bundle libraries; Google Play was not contacted"
+                    ) from None
                 from release_train.release_notes import notes_for
 
                 notes = notes_for(bundle, "google_play")
@@ -2203,6 +2225,11 @@ def main(env=os.environ):
             b["number"] for b in snapshot.get("android", {}).get("internal", [])
         }
         invalid_uploads = state.get("invalid_android_uploads", [])
+        for number in invalid_uploads:
+            # Repair an interrupted ledger write before a direct build can
+            # temporarily replace the upload hold with its own dispatch hold.
+            if f"android-upload:{number}" not in state.get("acknowledged", []):
+                record_invalid_android_upload(runtime.ledger, number)
         for path in sorted(runtime.ledger.paths()):
             if path.startswith("uploads/android/"):
                 record = runtime.ledger.read_json(path)
