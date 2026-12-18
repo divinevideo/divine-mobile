@@ -2481,7 +2481,7 @@ def main(env=os.environ):
     # Reconciliation can replace a dispatch hold when a timed-out job appears.
     # In a mixed tick, retain passive track observations but keep Android
     # operation recovery and acknowledgements in the preview.
-    android_preview = dry or levels["android"] == "dry-run"
+    android_preview = dry or levels["android"] in {"dry-run", "off"}
     planning_state = observe(snapshot, state)
     reconcile_operations(planning_state, snapshot)
     acknowledgement = env.get("RELEASE_ACKNOWLEDGE", "")
@@ -2511,7 +2511,16 @@ def main(env=os.environ):
         else:
             acknowledgement_note = "No acknowledgement saved. Check the current Android hold."
         acknowledgement = ""
-    if acknowledgement.startswith("android-upload:") and acknowledgement not in projected:
+    if levels["android"] == "off" and acknowledgement and (
+        target in saved or target in projected or acknowledgement.startswith("android-upload:")
+        or acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX)
+    ):
+        acknowledgement_note = "Android is off. No Android acknowledgement saved."
+        acknowledgement = ""
+    if acknowledgement.startswith("android-upload:") and (
+        acknowledgement != state.get("holds", {}).get("android")
+        or acknowledgement != planning_state.get("holds", {}).get("android")
+    ):
         # A preview can discover a ledger-only rejection later in the tick.
         # Do not acknowledge a hold before a live tick has recorded it.
         acknowledgement_note = (

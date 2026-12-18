@@ -697,6 +697,11 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(saved["holds"]["android"], dispatch)
         self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
         self.assertIn("already recovered in the Android preview", report)
+        _, recovered, _ = self.mixed_tick(
+            "production", state, ledger, extra=extra, acknowledge="android-upload:10",
+        )
+        self.assertEqual(recovered["holds"]["android"], "android-upload:10")
+        self.assertNotIn("android-upload:10", recovered.get("acknowledged", []))
         _, live, _ = self.mixed_tick("production", state, ledger, extra=extra, acknowledge=dispatch)
         self.assertEqual(live["holds"]["android"], "android-upload:10")
         self.assertEqual(live["operations"][dispatch]["status"], "done")
@@ -718,6 +723,17 @@ class RetryIdentityTest(unittest.TestCase):
             )
             self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
             self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
+    def test_disabled_android_does_not_apply_an_upload_acknowledgement(self):
+        hold = "android-upload:10"
+        state = {"holds": {"android": hold}, "invalid_android_uploads": [10]}
+        ledger = release_train_fakes.MemoryLedgerStore()
+        actions, saved, report = self.mixed_tick("off", state, ledger, acknowledge=hold)
+        self.assertFalse(actions)
+        self.assertEqual(saved["holds"]["android"], hold)
+        self.assertNotIn(hold, saved.get("acknowledged", []))
+        self.assertIn("Android is off", report)
+        self.assertFalse(ledger.creates)
 
     def test_ledger_only_hold_cannot_be_acknowledged_before_live_observation(self):
         ledger = release_train_fakes.MemoryLedgerStore({
