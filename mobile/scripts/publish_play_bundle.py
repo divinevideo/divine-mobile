@@ -87,6 +87,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
 
     bundle_error = None
     try:
+        # The release coordinator checks this exact call in the tagged source.
         verify_flutter_libraries(payload)
     except InvalidAndroidBundleError as error:
         # A replacement must never invalidate an already retained AAB.
@@ -138,6 +139,8 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             raise ProviderError("Invalid original Android recording time") from None
         record["recorded_at"] = stamp
     elif manifest is not None:
+        if not skip_play_upload:
+            raise ProviderError("APK manifest alone cannot establish upload status. Reconcile with Play")
         record["release_notes"] = bundle_from_env(
             {"RELEASE_NOTES_BUNDLE": json.dumps(manifest.get("release_notes"))}, source, "android"
         )
@@ -145,6 +148,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         record["release_notes"] = bundle_from_env(env, source, "android")
     if not bundle_error:
         claim_identity()
+    if not skip_play_upload and prior is None and upload is None:
+        # Token failures are safe to retry. Do not leave a manifest or take
+        # ownership of submission until authorization has succeeded.
+        play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
     retain_downloads(
         {**env, "RELEASE_NOTES_BUNDLE": json.dumps(record["release_notes"])},
         ledger, source, version, number,
@@ -175,7 +182,6 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         Path("build/shorebird/android_upload.json").write_text(json.dumps(upload, sort_keys=True) + "\n")
         print(f"Android upload already recorded as {upload['status']}. Skipping duplicate submission.")
         return
-    play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
     # Retention and authorization can outlive the initial ledger snapshot.
     if f"uploads/android/{number}.invalid.json" in ledger.paths(refresh=True):
         raise ProviderError("Android build number already rejected; use a new build number")

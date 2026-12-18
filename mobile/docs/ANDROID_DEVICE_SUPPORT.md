@@ -62,8 +62,10 @@ and timestamp so the six-hour wait does not restart.
 Only the publisher that creates the artifact record submits to Play.
 A second invocation reuses the uploaded or deferred receipt. The release
 train reconciles deferred uploads against Play and owns their retries.
-If the artifact exists without a receipt, check the original job and Play
-tracks before attempting recovery. An upload may still be in flight.
+If the artifact or APK manifest exists without a receipt, check the
+original job and Play tracks before attempting recovery. An upload may
+still be in flight. Authorization runs before either record is written,
+so a token failure leaves the original submission retryable.
 An initial Play-bound rejection saves the identity and failure record
 only, without the AAB or scheduled downloads.
 If saving the rejection fails, keep the build off Play and verify the

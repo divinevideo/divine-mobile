@@ -2501,12 +2501,11 @@ def main(env=os.environ):
     completed = operation.get("status") == "done"
     recovered_upload = target == state.get("holds", {}).get(CATCH_UP)
     action = operation.get("action", {})
-    recovered_signing = action.get("kind") in SIGNING_KINDS and operation.get("status") == "deferred"
     if (target and target == acknowledgement and action.get("platform") == "android"
-            and (completed or operation.get("status") == "superseded" or recovered_signing)
             and target not in saved and target not in projected):
-        # The job recovered on an earlier tick while the request was queued.
-        acknowledgement_note = "The requested Android hold already recovered. No acknowledgement saved."
+        # An acknowledgement belongs to one hold, regardless of which
+        # operation status replaced it while the dispatch was queued.
+        acknowledgement_note = "The requested Android hold already recovered or changed. No acknowledgement saved."
         acknowledgement = ""
     elif target and target in saved - projected and (target == acknowledgement or recovered_upload):
         # The visible hold can change without the original failure resolving.

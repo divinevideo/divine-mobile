@@ -215,7 +215,29 @@ class PublishBundleTest(unittest.TestCase):
                 self.assertEqual(restored["release_notes"], original)
                 self.assertNotIn("status", restored)
 
-    def test_matching_manifest_restores_original_notes_for_the_same_build(self):
+    def test_authorization_failure_leaves_the_original_build_retryable(self):
+        self.env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"] = "fixture"
+        self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
+        root = Path("build/app/outputs/apk/release")
+        root.mkdir(parents=True)
+        for abi in ("armeabi-v7a", "arm64-v8a"):
+            (root / f"app-{abi}-release.apk").write_bytes(b"standalone apk")
+        with patch.object(publish_play_bundle, "play_token", side_effect=ProviderError("offline")):
+            with self.assertRaisesRegex(ProviderError, "offline"):
+                publish_play_bundle.publish_bundle(self.env, ledger=self.ledger)
+        self.publish()
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_legacy_artifact_alone_protects_the_original_bundle(self):
+        self.publish()
+        path = "artifacts/android/123.json"
+        self.ledger = MemoryLedgerStore({path: self.ledger.read_json(path)})
+        write_android_bundle(self.aab, omit="base/lib/arm64-v8a/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
+        self.assertFalse(self.ledger.creates)
+
+    def test_matching_manifest_alone_does_not_authorize_a_second_upload(self):
         self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
         apk_root = Path("build/app/outputs/apk/release")
         apk_root.mkdir(parents=True)
@@ -226,8 +248,10 @@ class PublishBundleTest(unittest.TestCase):
         manifest = self.ledger.read_json(path)
         self.ledger = MemoryLedgerStore({path: manifest})
         self.env.pop("RELEASE_NOTES_BUNDLE")
-        self.publish()
-        self.assertEqual(self.play.calls[-1][3], manifest["release_notes"]["google_play"])
+        with self.assertRaisesRegex(ProviderError, "manifest alone"):
+            self.publish()
+        self.assertFalse(self.ledger.creates)
+        self.assertEqual(len(self.play.calls), 1)
 
     def test_rejected_initial_upload_cannot_be_promoted_from_internal(self):
         write_android_bundle(self.aab, omit="base/lib/armeabi-v7a/libflutter.so")
