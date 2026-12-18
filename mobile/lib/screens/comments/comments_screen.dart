@@ -455,12 +455,19 @@ class _CommentsBlocScope extends StatelessWidget {
 class CommentsPanel extends StatefulWidget {
   const CommentsPanel({
     required this.request,
+    this.focusRequest,
     this.onClose,
     super.key,
   });
 
   /// The comments to show.
   final CommentsPanelRequest request;
+
+  /// A later request for the same video that names a comment. The panel
+  /// moves to that comment and keeps everything else, so a comment being
+  /// written stays. Compared by identity: asking for the same comment again
+  /// moves to it again.
+  final CommentsPanelRequest? focusRequest;
 
   /// Closes the panel. Null where the panel stays beside the video, as on
   /// the desktop stage: it then offers no close button.
@@ -506,50 +513,92 @@ class _CommentsPanelState extends State<CommentsPanel> {
       seedCommentCount: seedCommentCount,
       focusCommentId: request.focusCommentId,
       onCommentCountChanged: request.onCommentCountChanged,
-      child: VineBottomSheet(
-        showDragHandle: false,
-        title: CommentsTitle(
-          initialCount: seedCommentCount ?? 0,
-          onNewCommentsPillTap: () {
-            if (!_scrollController.hasClients) return;
-            _scrollController.animateTo(
-              0,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-            );
-          },
-        ),
-        // Close at the start, sort at the end: the title is centered on the
-        // full width and kept clear of both, so splitting the controls keeps
-        // it readable in the narrow panel.
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            if (widget.onClose case final onClose?)
-              DivineIconButton(
-                icon: .x,
-                size: .small,
-                type: .ghost,
-                semanticLabel: context.l10n.commonClose,
-                onPressed: onClose,
-              ),
-            const HiddenCommentsToggle(),
-          ],
-        ),
-        trailing: const CommentsSortToggle(),
-        bottomInput: MainCommentInput(
-          draggableController: _sheetController,
-          video: video,
-        ),
-        scrollController: _scrollController,
-        buildScrollBody: (scrollController) => _CommentsScreenBody(
-          videoEvent: video,
-          sheetScrollController: scrollController,
+      child: CommentsFocusRelay(
+        request: widget.focusRequest,
+        child: VineBottomSheet(
+          showDragHandle: false,
+          title: CommentsTitle(
+            initialCount: seedCommentCount ?? 0,
+            onNewCommentsPillTap: () {
+              if (!_scrollController.hasClients) return;
+              _scrollController.animateTo(
+                0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+              );
+            },
+          ),
+          // Close at the start, sort at the end: the title is centered on the
+          // full width and kept clear of both, so splitting the controls keeps
+          // it readable in the narrow panel.
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              if (widget.onClose case final onClose?)
+                DivineIconButton(
+                  icon: .x,
+                  size: .small,
+                  type: .ghost,
+                  semanticLabel: context.l10n.commonClose,
+                  onPressed: onClose,
+                ),
+              const HiddenCommentsToggle(),
+            ],
+          ),
+          trailing: const CommentsSortToggle(),
+          bottomInput: MainCommentInput(
+            draggableController: _sheetController,
+            video: video,
+          ),
+          scrollController: _scrollController,
+          buildScrollBody: (scrollController) => _CommentsScreenBody(
+            videoEvent: video,
+            sheetScrollController: scrollController,
+          ),
         ),
       ),
     );
   }
+}
+
+/// Moves the thread of the [CommentsListBloc] above it to the comment
+/// [request] names, each time [request] becomes another request.
+///
+/// A request already there when this is first built moves nothing: the bloc
+/// was opened on its own comment.
+///
+/// Public-by-test only: [CommentsPanel] is its one caller.
+@visibleForTesting
+class CommentsFocusRelay extends StatefulWidget {
+  const CommentsFocusRelay({
+    required this.request,
+    required this.child,
+    super.key,
+  });
+
+  /// The latest request that names a comment, or null when there is none.
+  final CommentsPanelRequest? request;
+
+  final Widget child;
+
+  @override
+  State<CommentsFocusRelay> createState() => _CommentsFocusRelayState();
+}
+
+class _CommentsFocusRelayState extends State<CommentsFocusRelay> {
+  @override
+  void didUpdateWidget(covariant CommentsFocusRelay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final request = widget.request;
+    if (identical(request, oldWidget.request)) return;
+    final commentId = request?.focusCommentId;
+    if (commentId == null) return;
+    context.read<CommentsListBloc>().add(CommentsFocusRequested(commentId));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Disposes the comments sheet's [DraggableScrollableController] safely.

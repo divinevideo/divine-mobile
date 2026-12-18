@@ -21,11 +21,30 @@ import 'package:openvine/widgets/video_feed_item/metadata/metadata_expanded_shee
 /// Follows the stage's current video ([DesktopStageState.item]) and shows the
 /// tab the [DesktopStageCubit] above it names.
 class DesktopStagePanel extends StatelessWidget {
-  const DesktopStagePanel({required this.commentsPanel, super.key});
+  const DesktopStagePanel({
+    required this.commentsPanel,
+    this.commentsBuilder = _commentsPanel,
+    super.key,
+  });
 
   /// Where comments opened on the stage are requested; a request that names
   /// a comment to show scrolls the Comments tab to it.
   final CommentsPanelCubit commentsPanel;
+
+  /// Builds the Comments tab for a request, and for a later request that
+  /// names a comment in the same thread: the comments, which tests stand in
+  /// for.
+  @visibleForTesting
+  final Widget Function(
+    CommentsPanelRequest request,
+    CommentsPanelRequest? focusRequest,
+  )
+  commentsBuilder;
+
+  static Widget _commentsPanel(
+    CommentsPanelRequest request,
+    CommentsPanelRequest? focusRequest,
+  ) => CommentsPanel(request: request, focusRequest: focusRequest);
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +78,7 @@ class DesktopStagePanel extends StatelessWidget {
                           item: item,
                           tab: state.tab,
                           commentsPanel: commentsPanel,
+                          commentsBuilder: commentsBuilder,
                         ),
                 ),
               ],
@@ -265,12 +285,15 @@ class _PanelBody extends StatefulWidget {
     required this.item,
     required this.tab,
     required this.commentsPanel,
+    required this.commentsBuilder,
     super.key,
   });
 
   final DesktopStageItem item;
   final DesktopStageTab tab;
   final CommentsPanelCubit commentsPanel;
+  final Widget Function(CommentsPanelRequest, CommentsPanelRequest?)
+  commentsBuilder;
 
   @override
   State<_PanelBody> createState() => _PanelBodyState();
@@ -304,6 +327,7 @@ class _PanelBodyState extends State<_PanelBody> {
             child: _PanelComments(
               item: item,
               commentsPanel: widget.commentsPanel,
+              commentsBuilder: widget.commentsBuilder,
             ),
           ),
         if (_creatorOpened)
@@ -336,17 +360,27 @@ class _PanelPage extends StatelessWidget {
 
 /// The comments on the stage's current video.
 class _PanelComments extends StatefulWidget {
-  const _PanelComments({required this.item, required this.commentsPanel});
+  const _PanelComments({
+    required this.item,
+    required this.commentsPanel,
+    required this.commentsBuilder,
+  });
 
   final DesktopStageItem item;
   final CommentsPanelCubit commentsPanel;
+  final Widget Function(CommentsPanelRequest, CommentsPanelRequest?)
+  commentsBuilder;
 
   @override
   State<_PanelComments> createState() => _PanelCommentsState();
 }
 
 class _PanelCommentsState extends State<_PanelComments> {
-  late CommentsPanelRequest _request;
+  /// What the tab opened with. It stays for as long as the video does.
+  late final CommentsPanelRequest _request;
+
+  /// The latest request that names a comment in the thread on screen.
+  CommentsPanelRequest? _focusRequest;
 
   @override
   void initState() {
@@ -382,18 +416,17 @@ class _PanelCommentsState extends State<_PanelComments> {
   Widget build(BuildContext context) {
     return BlocListener<CommentsPanelCubit, CommentsPanelRequest?>(
       bloc: widget.commentsPanel,
-      // Only a request that names a comment replaces what shows: it has to
-      // scroll to that comment. Any other request for this video is already
-      // answered by the comments on screen, and replacing them would reload
-      // them and drop what was being typed.
+      // A request for this video is already answered by the comments on
+      // screen: replacing them would reload them and drop what was being
+      // typed. One that names a comment moves the same thread to it.
       listenWhen: (_, request) =>
           request != null &&
           request.focusCommentId != null &&
           _isForThisVideo(request),
       listener: (_, request) {
-        if (request != null) setState(() => _request = request);
+        if (request != null) setState(() => _focusRequest = request);
       },
-      child: CommentsPanel(key: ObjectKey(_request), request: _request),
+      child: widget.commentsBuilder(_request, _focusRequest),
     );
   }
 }

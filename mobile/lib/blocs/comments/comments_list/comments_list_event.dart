@@ -95,6 +95,14 @@ final class CommentsListErrorCleared extends CommentsListEvent {
   const CommentsListErrorCleared();
 }
 
+/// The viewer asked to see [commentId] in a thread that is already open, such
+/// as by clicking the comment shown over the video.
+final class CommentsFocusRequested extends CommentsListEvent {
+  const CommentsFocusRequested(this.commentId);
+
+  final String commentId;
+}
+
 /// The UI has handled a scroll request for [commentId].
 final class CommentsScrollHandled extends CommentsListEvent {
   const CommentsScrollHandled(this.commentId);
