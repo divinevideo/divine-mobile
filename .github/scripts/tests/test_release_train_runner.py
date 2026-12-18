@@ -503,7 +503,8 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertFalse(restarted.get("holds"))
         runtime.play.upload.assert_not_called()
 
-    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None, dry=False):
+    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None, dry=False,
+                   publisher_error=None):
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
             "GITHUB_REPOSITORY": "owner/repo",
@@ -513,6 +514,7 @@ class RetryIdentityTest(unittest.TestCase):
             "RELEASE_DRY_RUN": "true" if dry else "false",
         }
         runtime = Mock()
+        runtime.check_android_publisher.side_effect = publisher_error
         runtime.snapshot.return_value = {
             "now": 2000000000, "candidate": candidate, "ci_passed": True,
             "changes": {"ios": True, "android": True}, "cm": [],
@@ -565,6 +567,32 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertNotIn("acknowledge android-upload:10", output)
         self.assertNotIn("Queue held: android", output)
         self.assertEqual(ledger.creates, [])
+
+    def test_unguarded_source_does_not_starve_a_retained_play_candidate(self):
+        extra = {"distribution": {"play_upload_candidates": [{"number": 950, "sha": "a" * 40}]}}
+        ledger = release_train_fakes.MemoryLedgerStore()
+        for level in ("production", "dry-run"):
+            actions, saved, report = self.mixed_tick(
+                level, {}, ledger, extra=extra, publisher_error=ProviderError("old publisher"),
+            )
+            self.assertNotIn("android", saved.get("attempts", {}))
+            if level == "production":
+                self.assertEqual([(a["kind"], a["number"]) for a in actions], [("retry-android-upload", 950)])
+            else:
+                self.assertIn("Would android: retry-android-upload", report)
+        live, _, _ = self.mixed_tick("production", {}, ledger, extra=extra)
+        self.assertEqual([a["kind"] for a in live], ["build"])
+
+    def test_dry_run_reports_recovered_apple_dispatch(self):
+        action = {"kind": "build", "platform": "ios", "sha": "b" * 40, "attempt": 1}
+        key = runner.operation_key(action)
+        state = {"holds": {"ios": key}, "operations": {
+            key: {"action": action, "status": "ambiguous", "error": "dispatch timeout"},
+        }}
+        extra = {"cm": [action | {"id": "123", "status": "finished"}]}
+        output = self.mixed_tick("off", state, release_train_fakes.MemoryLedgerStore(), extra=extra, dry=True)
+        self.assertNotIn("Queue held: ios", output)
+        self.assertNotIn("dispatch timeout", output)
 
     def test_dispatch_recovery_is_only_saved_on_an_active_android_tick(self):
         action = {"kind": "build", "platform": "android", "sha": "a" * 40,

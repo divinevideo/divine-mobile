@@ -527,7 +527,7 @@ def plan_tick(snapshot, state, levels):
         )
         if platform == "android":
             retry_upload = state.get("deferred_android")
-            if (not retry_upload and not can_build
+            if (not retry_upload and (not can_build or snapshot.get("android_publisher_unavailable"))
                     and level == "production" and data.get("lifecycle_complete")):
                 observed_builds = data.get("internal", []) + data.get("production", [])
                 observed_builds += [

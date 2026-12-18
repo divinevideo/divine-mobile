@@ -83,7 +83,9 @@ preserve the coordinator state as the only record of the rejection.
 If a direct build dispatch timed out, wait for the train to discover the
 job or resolve the dispatch hold first. Once the upload hold is visible,
 inspect the failed library and dispatch the Store release train with
-`acknowledge` set to `android-upload:<build number>` and `dry_run` off.
+`acknowledge` set to `android-upload:<build number>`, `dry_run` off and
+Android at `build` or `production`. With Android at `dry-run`, even a live
+Apple release leaves Android acknowledgements and recovered jobs unsaved.
 Acknowledgement clears the hold so another eligible build can proceed. It
 does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.

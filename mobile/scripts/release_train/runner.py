@@ -2385,7 +2385,8 @@ def main(env=os.environ):
     acknowledgement = env.get("RELEASE_ACKNOWLEDGE", "")
     if not android_preview:
         state = planning_state
-    elif not dry:
+    else:
+        # Apple diagnostics reflect recovered jobs even on a global dry run.
         state = observe(snapshot | {"android": {}}, state)
         reconcile_operations(state, snapshot, apple_only=True)
         android_ack = acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX) or acknowledgement in {
@@ -2447,6 +2448,14 @@ def main(env=os.environ):
         snapshot = snapshot | {"android_upload_errors": repair_errors}
     if android_preview:
         snapshot = snapshot | {"android_preview": True}
+    # An older green source cannot displace a retained Play candidate.
+    # The retry validates the original bytes independently of that source.
+    if (levels["android"] in {"production", "dry-run"} and snapshot.get("candidate")
+            and snapshot.get("distribution", {}).get("play_upload_candidates")):
+        try:
+            runtime.check_android_publisher({"sha": snapshot["candidate"]})
+        except ProviderError:
+            snapshot = snapshot | {"android_publisher_unavailable": True}
     plan = plan_tick(snapshot, planning_state, levels)
     plan["errors"].extend(backfill_errors)
     screen_android_build_preview(plan, runtime, dry)
