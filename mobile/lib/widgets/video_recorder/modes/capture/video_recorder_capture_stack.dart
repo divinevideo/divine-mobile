@@ -27,9 +27,21 @@ import 'package:openvine/widgets/video_recorder/video_recorder_shutter_hint.dart
 import 'package:openvine/widgets/video_recorder/video_recorder_zoom_indicator.dart';
 
 /// Bottom inset that lifts the zoom ruler clear of the record button:
-/// the 96px button plus its 24px bottom padding plus a 12px gap. The filter
-/// strip sits there while the filters are on, and lifts the ruler above it.
+/// the 96px button plus its 24px bottom padding plus a 12px gap.
 const double _zoomIndicatorBottomInset = 24.0 + 96.0 + 12.0;
+
+/// How far the zoom ruler and the shutter hint rise while the filters are
+/// on: the delete button's 48px moves up there, out of the filter row, and
+/// a 12px gap.
+const double _deleteButtonAboveFiltersLift = 48.0 + 12.0;
+
+/// Bottom inset of the record button, and of the filter row beside it.
+const double _recordButtonBottomInset = 24.0;
+
+/// Inset of the record button's inner square, where the picked filter
+/// shows for a moment.
+const double _recordButtonInnerInset =
+    (96.0 - VideoRecorderFilterButtonPreview.size) / 2;
 
 /// Room the capture rail leaves above and below itself: the top bar's 12px
 /// padding and 48px buttons plus an 8px gap. Without it the unfolded rail
@@ -101,10 +113,44 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
     // A slowed take cannot stay in sync with a sound.
     final offersSound =
         recorderMode.supportsSound && !fromEditor && !isSlowMotionOn;
-    // What floats over the record button goes over the filter strip too.
+    // What floats over the record button rises over the delete button too
+    // while the filters move it up.
     final overRecordButtonInset =
         _zoomIndicatorBottomInset +
-        (offersFilters ? VideoRecorderFilterStrip.extent : 0);
+        (offersFilters ? _deleteButtonAboveFiltersLift : 0);
+    final deleteButton = AnimatedOpacity(
+      duration: const Duration(milliseconds: 220),
+      opacity: undoButtonVisible ? 1 : 0,
+      child: IgnorePointer(
+        ignoring: !undoButtonVisible,
+        child: DivineIconButton(
+          icon: .trash,
+          semanticLabel: context.l10n.videoRecorderDeleteLastClipLabel,
+          semanticIdentifier: SemanticIds.cameraDeleteClipButton,
+          type: .ghostOverMedia,
+          size: .small,
+          onPressed: recorderMode.capturesStills
+              ? () => context.read<VideoRecorderBloc>().add(
+                  const VideoRecorderStopMotionFrameUndone(),
+                )
+              : () => _deleteLastClip(context, ref),
+        ),
+      ),
+    );
+
+    // Keeps the record button in the middle when the delete button is
+    // elsewhere.
+    const deleteButtonPlaceholder = Opacity(
+      opacity: 0,
+      child: IgnorePointer(
+        child: DivineIconButton(
+          icon: .trash,
+          type: .ghostOverMedia,
+          size: .small,
+          onPressed: null,
+        ),
+      ),
+    );
 
     return SafeArea(
       bottom: false,
@@ -139,12 +185,13 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
               child: Stack(
                 fit: .expand,
                 children: [
-                  // The filters, right over the record button, edge to edge.
-                  // Under the rail, which keeps its taps where they meet.
+                  // The filters, through the record button, edge to edge.
+                  // Under the rail and the record button, which keep their
+                  // taps where they meet.
                   const Align(
                     alignment: .bottomCenter,
                     child: Padding(
-                      padding: .only(bottom: _zoomIndicatorBottomInset),
+                      padding: .only(bottom: _recordButtonBottomInset),
                       child: VideoRecorderFilterStrip(),
                     ),
                   ),
@@ -183,49 +230,50 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
                   Align(
                     alignment: .bottomCenter,
                     child: Padding(
-                      padding: const .fromLTRB(20, 0, 20, 24),
+                      padding: const .fromLTRB(
+                        20,
+                        0,
+                        20,
+                        _recordButtonBottomInset,
+                      ),
                       child: Row(
                         mainAxisAlignment: .spaceBetween,
                         children: [
-                          AnimatedOpacity(
-                            duration: const Duration(milliseconds: 220),
-                            opacity: undoButtonVisible ? 1 : 0,
-                            child: IgnorePointer(
-                              ignoring: !undoButtonVisible,
-                              child: DivineIconButton(
-                                icon: .trash,
-                                semanticLabel: context
-                                    .l10n
-                                    .videoRecorderDeleteLastClipLabel,
-                                semanticIdentifier:
-                                    SemanticIds.cameraDeleteClipButton,
-                                type: .ghostOverMedia,
-                                size: .small,
-                                onPressed: recorderMode.capturesStills
-                                    ? () => context.read<VideoRecorderBloc>().add(
-                                        const VideoRecorderStopMotionFrameUndone(),
-                                      )
-                                    : () => _deleteLastClip(context, ref),
-                              ),
-                            ),
-                          ),
-
+                          if (offersFilters)
+                            deleteButtonPlaceholder
+                          else
+                            deleteButton,
                           const RecordButton(),
-
-                          /// Dummy placeholder button
-                          const Opacity(
-                            opacity: 0,
-                            child: IgnorePointer(
-                              child: DivineIconButton(
-                                icon: .trash,
-                                type: .ghostOverMedia,
-                                size: .small,
-                                onPressed: null,
-                              ),
-                            ),
-                          ),
+                          deleteButtonPlaceholder,
                         ],
                       ),
+                    ),
+                  ),
+
+                  // While the filters are on, the delete button sits above
+                  // their row, at its start.
+                  if (offersFilters)
+                    Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 20,
+                          bottom: _zoomIndicatorBottomInset,
+                        ),
+                        child: deleteButton,
+                      ),
+                    ),
+
+                  // The picked filter, in the record button for a moment
+                  // after it changes.
+                  const Align(
+                    alignment: .bottomCenter,
+                    child: Padding(
+                      padding: .only(
+                        bottom:
+                            _recordButtonBottomInset + _recordButtonInnerInset,
+                      ),
+                      child: VideoRecorderFilterButtonPreview(),
                     ),
                   ),
 

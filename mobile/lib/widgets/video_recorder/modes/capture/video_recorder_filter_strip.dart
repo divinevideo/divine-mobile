@@ -1,5 +1,8 @@
-// ABOUTME: The strip of filters over the record button: round tiles showing
-// ABOUTME: the live camera through each filter, the one in the middle picked.
+// ABOUTME: The row of filters through the record button, the one behind it
+// ABOUTME: picked, and the picked filter shown in the button when it changes.
+
+import 'dart:async';
+import 'dart:ui' show lerpDouble;
 
 import 'package:divine_camera/divine_camera.dart' show CameraPreviewWidget;
 import 'package:divine_ui/divine_ui.dart';
@@ -17,45 +20,70 @@ import 'package:unified_logger/unified_logger.dart';
 
 const double _tileSize = 56;
 const double _tileSpacing = 12;
-const double _verticalPadding = 8;
 
 /// The width of one filter's place in the strip: a tile and the gap beside
 /// it.
 const double _slotWidth = _tileSize + _tileSpacing;
+
+/// The record button's size, and the inner square of it the picked filter
+/// shows in (see the record button).
+const double _recordButtonSize = 96;
+const double _recordButtonInnerSize = 64;
+const double _recordButtonInnerRadius = 20;
+
+/// How much farther out the tiles beside the middle sit, so they clear the
+/// record button with the strip's usual gap.
+const double _recordButtonClearance =
+    _recordButtonSize / 2 + _tileSpacing + _tileSize / 2 - _slotWidth;
 const Duration _fadeDuration = Duration(milliseconds: 220);
+
+/// How long the picked filter takes to grow into the record button, and to
+/// fade back out of it.
+const Duration _buttonPreviewInDuration = Duration(milliseconds: 280);
+const Duration _buttonPreviewOutDuration = Duration(milliseconds: 360);
+
+/// How long the button's preview cross-fades from one filter to the next.
+const Duration _buttonPreviewSwapDuration = Duration(milliseconds: 160);
+
+/// How small the record button's preview starts, and a tile ends behind the
+/// button, as a share of its full size.
+const double _buttonPreviewStartScale = 0.78;
+const double _tileBehindButtonScale = 0.6;
+
+/// Whether the strip is faded out in [state] (see [VideoRecorderFilterStrip]).
+bool _isStripHidden(VideoRecorderBlocState state) =>
+    state.isShutterActive ||
+    state.hasRecordingInFlight ||
+    state.isActionRailExpanded;
 const Duration _scrollDuration = Duration(milliseconds: 250);
 
 /// The filter names in strip order: no filter, then the most used first.
 final List<String?> _filterNames = CaptureLook.filterChoices;
 
-/// A row of the editor's filters over the record button, after a tile for
-/// none, while [VideoRecorderBlocState.offersFilters].
+/// A row of the editor's filters at the record button's height, after a
+/// tile for none, while [VideoRecorderBlocState.offersFilters].
 ///
-/// The tile in the middle is always the picked one. The row scrolls freely
+/// The tile in the middle, behind the record button, is always the picked
+/// one; the tiles beside it make room for the button. The row scrolls freely
 /// and comes to rest with a tile in the middle; the filter passing the middle
 /// is picked as it goes, with a tick, so the viewfinder follows the scroll.
 /// Tapping a tile, or swiping across the viewfinder, brings the filter it
-/// picks to the middle. Each tile
-/// shows the live camera through its filter, over the contrast and
-/// saturation of the look, the way the viewfinder shows it once picked.
+/// picks to the middle. Each tile shows the live camera through its filter,
+/// over the contrast and saturation of the look, the way the viewfinder
+/// shows it once picked.
 ///
 /// The strip fades out while a take runs, since the take keeps the look it
 /// ends with, and while the rail is unfolded, whose names reach over it.
 class VideoRecorderFilterStrip extends StatelessWidget {
   const VideoRecorderFilterStrip({super.key});
 
-  /// The height the strip takes over the record button.
-  static const double extent = _tileSize + 2 * _verticalPadding;
+  /// The height of the strip: the record button's, which sits in its middle.
+  static const double extent = _recordButtonSize;
 
   @override
   Widget build(BuildContext context) {
     final (offersFilters, isHidden) = context.select(
-      (VideoRecorderBloc b) => (
-        b.state.offersFilters,
-        b.state.isShutterActive ||
-            b.state.hasRecordingInFlight ||
-            b.state.isActionRailExpanded,
-      ),
+      (VideoRecorderBloc b) => (b.state.offersFilters, _isStripHidden(b.state)),
     );
     if (!offersFilters) return const SizedBox.shrink();
     return AnimatedOpacity(
@@ -183,13 +211,17 @@ class _FilterRowState extends State<_FilterRow> {
             itemBuilder: (context, index) {
               final name = _filterNames[index];
               final filtered = look.withFilter(name);
-              return Center(
-                child: _FilterTile(
-                  label: name ?? l10n.videoRecorderFilterOriginal,
-                  isSelected: name == picked,
-                  matrix: filtered.previewMatrix,
-                  onTap: () => context.read<VideoRecorderBloc>().add(
-                    VideoRecorderCaptureLookChanged(filtered),
+              return _AroundRecordButton(
+                index: index,
+                controller: _controller,
+                child: Center(
+                  child: _FilterTile(
+                    label: name ?? l10n.videoRecorderFilterOriginal,
+                    isSelected: name == picked,
+                    matrix: filtered.previewMatrix,
+                    onTap: () => context.read<VideoRecorderBloc>().add(
+                      VideoRecorderCaptureLookChanged(filtered),
+                    ),
                   ),
                 ),
               );
@@ -200,6 +232,203 @@ class _FilterRowState extends State<_FilterRow> {
     );
   }
 }
+
+/// Moves the tile at [index] out of the record button's way: the tiles
+/// beside the middle step outward as they near it, and the one reaching the
+/// middle shrinks and fades into the button, where the button's preview
+/// takes it over.
+class _AroundRecordButton extends StatelessWidget {
+  const _AroundRecordButton({
+    required this.index,
+    required this.controller,
+    required this.child,
+  });
+
+  final int index;
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final towardsEnd = Directionality.of(context) == TextDirection.rtl
+        ? -1.0
+        : 1.0;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final offset = controller.hasClients
+            ? controller.offset
+            : controller.initialScrollOffset;
+        // How far the tile sits from the middle, along the scroll.
+        final fromMiddle = index * _slotWidth - offset;
+        final distance = fromMiddle.abs();
+        final stepOut =
+            _recordButtonClearance * (distance / _slotWidth).clamp(0.0, 1.0);
+        // 1 at the middle, 0 from most of a slot away.
+        final nearness = Curves.easeIn.transform(
+          (1 - distance / (_slotWidth * 0.8)).clamp(0.0, 1.0),
+        );
+        return Opacity(
+          opacity: 1 - nearness,
+          // The picked tile still tells a screen reader it is picked.
+          alwaysIncludeSemantics: true,
+          child: Transform.translate(
+            offset: Offset(towardsEnd * fromMiddle.sign * stepOut, 0),
+            child: Transform.scale(
+              scale: lerpDouble(1, _tileBehindButtonScale, nearness),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// The picked filter inside the record button, for a moment after it
+/// changes, while [VideoRecorderBlocState.offersFilters]: the live camera
+/// through it grows into the button's inner square from a tile's round
+/// shape, cross-fades as the filter changes, and fades back out.
+class VideoRecorderFilterButtonPreview extends StatefulWidget {
+  const VideoRecorderFilterButtonPreview({super.key});
+
+  /// The size of the preview, the record button's inner square.
+  static const double size = _recordButtonInnerSize;
+
+  /// How long the preview stays after the last change.
+  static const Duration showFor = Duration(milliseconds: 900);
+
+  @override
+  State<VideoRecorderFilterButtonPreview> createState() =>
+      _VideoRecorderFilterButtonPreviewState();
+}
+
+class _VideoRecorderFilterButtonPreviewState
+    extends State<VideoRecorderFilterButtonPreview>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: _buttonPreviewInDuration,
+    reverseDuration: _buttonPreviewOutDuration,
+  );
+  late final Animation<double> _shown = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  Timer? _hideTimer;
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _show() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(VideoRecorderFilterButtonPreview.showFor, _hide);
+    _animateTo(1);
+  }
+
+  void _hide({bool now = false}) {
+    _hideTimer?.cancel();
+    if (!mounted) return;
+    if (now) {
+      _controller.value = 0;
+      return;
+    }
+    _animateTo(0);
+  }
+
+  void _animateTo(double target) {
+    if (context.reduceMotion) {
+      _controller.value = target;
+    } else if (target == 1) {
+      _controller.forward().ignore();
+    } else {
+      _controller.reverse().ignore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (offersFilters, look) = context.select(
+      (VideoRecorderBloc b) => (b.state.offersFilters, b.state.captureLook),
+    );
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
+          listenWhen: (previous, current) =>
+              current.offersFilters &&
+              !_isTakeRunning(current) &&
+              previous.captureLook.filterModel?.name !=
+                  current.captureLook.filterModel?.name,
+          listener: (context, state) => _show(),
+        ),
+        // A take covers the button with its own state at once.
+        BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
+          listenWhen: (previous, current) =>
+              !_isTakeRunning(previous) && _isTakeRunning(current),
+          listener: (context, state) => _hide(now: true),
+        ),
+      ],
+      child: !offersFilters
+          ? const SizedBox.shrink()
+          // The button under it takes the taps and names itself.
+          : IgnorePointer(
+              child: ExcludeSemantics(
+                child: AnimatedBuilder(
+                  animation: _shown,
+                  builder: (context, child) {
+                    final shown = _shown.value;
+                    // Nothing drawn, and no camera view kept, while hidden.
+                    if (shown == 0) {
+                      return const SizedBox.square(
+                        dimension: VideoRecorderFilterButtonPreview.size,
+                      );
+                    }
+                    return Opacity(
+                      opacity: shown.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: lerpDouble(_buttonPreviewStartScale, 1, shown),
+                        child: ClipRRect(
+                          // From a tile's circle to the button's square.
+                          borderRadius: .circular(
+                            lerpDouble(
+                              VideoRecorderFilterButtonPreview.size / 2,
+                              _recordButtonInnerRadius,
+                              shown,
+                            )!,
+                          ),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: SizedBox.square(
+                    dimension: VideoRecorderFilterButtonPreview.size,
+                    child: AnimatedSwitcher(
+                      duration: _buttonPreviewSwapDuration.autoReduceMotion(
+                        context,
+                      ),
+                      child: _FilterPreview(
+                        key: ValueKey(look.filterModel?.name),
+                        matrix: look.previewMatrix,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Whether a take is running or being written in [state].
+bool _isTakeRunning(VideoRecorderBlocState state) =>
+    state.isShutterActive || state.hasRecordingInFlight;
 
 /// Lets the strip scroll freely, momentum and all, and come to rest with a
 /// tile in the middle: where a fling would stop is moved to the nearest
@@ -295,10 +524,10 @@ class _FilterTile extends StatelessWidget {
   }
 }
 
-/// The live camera through [matrix], cropped to fill a tile, or as it is for
-/// none.
+/// The live camera through [matrix], cropped to fill its box, or as it is
+/// for none.
 class _FilterPreview extends StatelessWidget {
-  const _FilterPreview({required this.matrix});
+  const _FilterPreview({required this.matrix, super.key});
 
   final List<double>? matrix;
 

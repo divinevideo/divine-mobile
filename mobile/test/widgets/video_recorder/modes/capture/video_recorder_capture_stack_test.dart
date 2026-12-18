@@ -333,7 +333,7 @@ void main() {
     });
 
     group('filters', () {
-      testWidgets('puts the filter strip over the record button, edge to '
+      testWidgets('runs the filter strip through the record button, edge to '
           'edge', (tester) async {
         tester.view.physicalSize = const Size(400, 860);
         tester.view.devicePixelRatio = 1;
@@ -350,10 +350,47 @@ void main() {
         );
         final recordButton = tester.getRect(find.byType(RecordButton));
 
-        expect(strip.bottom, lessThanOrEqualTo(recordButton.top));
-        expect(strip.center.dx, recordButton.center.dx);
+        expect(strip.center, recordButton.center);
         expect(strip.left, 0);
         expect(strip.right, 400);
+        expect(
+          tester.getCenter(find.byType(VideoRecorderFilterButtonPreview)),
+          recordButton.center,
+        );
+      });
+
+      testWidgets('moves the delete button above the filter strip', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(400, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final clips = [
+          DivineVideoClip(
+            id: 'clip1',
+            video: EditorVideo.file('/test/clip1.mp4'),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+        ];
+        await tester.pumpWidget(buildWidget(clips: clips, showFilters: true));
+        await tester.pumpAndSettle();
+
+        final deleteButton = tester.getRect(
+          find.bySemanticsIdentifier(SemanticIds.cameraDeleteClipButton),
+        );
+        final strip = tester.getRect(
+          find.descendant(
+            of: find.byType(VideoRecorderFilterStrip),
+            matching: find.byType(ListView),
+          ),
+        );
+
+        expect(deleteButton.bottom, lessThanOrEqualTo(strip.top));
+        expect(deleteButton.left, 20);
       });
 
       testWidgets('leaves the rail its full height', (tester) async {

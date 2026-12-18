@@ -1,9 +1,10 @@
-// ABOUTME: Tests the filter strip over the record button: shown only while the
-// ABOUTME: filters are on, and the filter in its middle is always the picked one.
+// ABOUTME: Tests the filter row through the record button, whose middle is the
+// ABOUTME: picked filter, and the picked filter shown in the button on a change.
 
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_camera/divine_camera.dart' show CameraPreviewWidget;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,20 +43,18 @@ void main() {
 
     Future<void> pumpStrip(
       WidgetTester tester,
-      VideoRecorderBlocState state,
-    ) async {
+      VideoRecorderBlocState state, {
+      Widget child = const VideoRecorderFilterStrip(),
+    }) async {
       whenListen(recorderBloc, states.stream, initialState: state);
       await tester.pumpWidget(
         BlocProvider<VideoRecorderBloc>.value(
           value: recorderBloc,
-          child: const MaterialApp(
+          child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: Align(
-                alignment: .bottomCenter,
-                child: VideoRecorderFilterStrip(),
-              ),
+              body: Align(alignment: .bottomCenter, child: child),
             ),
           ),
         ),
@@ -64,6 +63,10 @@ void main() {
     }
 
     Finder tile(String label) => find.bySemanticsLabel(label);
+
+    /// The round picture of the tile [label], where it is drawn.
+    Finder circleOf(String label) =>
+        find.descendant(of: tile(label), matching: find.byType(ClipOval));
 
     /// The filter right of the original picture, beside it when the strip
     /// opens.
@@ -159,6 +162,64 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.getCenter(tile(last)).dx, middleOf(tester));
+      });
+
+      testWidgets('shows the live camera in every tile', (tester) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+        );
+
+        expect(
+          find.descendant(
+            of: circleOf(firstFilter),
+            matching: find.byType(CameraPreviewWidget),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('hides the picked tile behind the record button', (
+        tester,
+      ) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Noir'),
+          ),
+        );
+
+        double opacityOf(String label) => tester
+            .widget<Opacity>(
+              find.ancestor(
+                of: circleOf(label),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Opacity && widget.alwaysIncludeSemantics,
+                ),
+              ),
+            )
+            .opacity;
+        final next = CaptureLook
+            .filterChoices[CaptureLook.filterChoices.indexOf('Noir') + 1]!;
+        expect(opacityOf('Noir'), 0);
+        expect(opacityOf(next), 1);
+      });
+
+      testWidgets('leaves room for the record button around the middle', (
+        tester,
+      ) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+        );
+
+        // Half the 96px button and a 12px gap.
+        expect(
+          tester.getRect(circleOf(firstFilter)).left - middleOf(tester),
+          greaterThanOrEqualTo(48 + 12 - 0.5),
+        );
       });
 
       testWidgets('hides while the rail is unfolded', (tester) async {
@@ -286,6 +347,95 @@ void main() {
           ),
         );
         expect(tile(firstFilter), findsNothing);
+      });
+    });
+
+    group(VideoRecorderFilterButtonPreview, () {
+      const preview = VideoRecorderFilterButtonPreview();
+      final camera = find.descendant(
+        of: find.byType(VideoRecorderFilterButtonPreview),
+        matching: find.byType(CameraPreviewWidget),
+      );
+
+      double previewOpacity(WidgetTester tester) => tester
+          .widget<Opacity>(
+            find.descendant(
+              of: find.byType(VideoRecorderFilterButtonPreview),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity;
+
+      testWidgets('grows the picked filter into the button for a moment', (
+        tester,
+      ) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+          child: preview,
+        );
+        expect(camera, findsNothing);
+
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        // The change arrives, the growth starts, then runs its course.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(camera, findsOneWidget);
+        expect(previewOpacity(tester), 1);
+        final shape = tester.widget<ClipRRect>(
+          find.descendant(
+            of: find.byType(VideoRecorderFilterButtonPreview),
+            matching: find.byType(ClipRRect),
+          ),
+        );
+        // Grown into the button's inner square, not a tile's circle.
+        expect(shape.borderRadius, BorderRadius.circular(20));
+
+        await tester.pump(VideoRecorderFilterButtonPreview.showFor);
+        await tester.pumpAndSettle();
+        expect(camera, findsNothing);
+      });
+
+      testWidgets('stays hidden while a take runs', (tester) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+          child: preview,
+        );
+
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            recordingState: VideoRecorderState.recording,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(camera, findsNothing);
+      });
+
+      testWidgets('shows nothing while the filters are off', (tester) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(),
+          child: preview,
+        );
+
+        states.add(
+          const VideoRecorderBlocState(
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(camera, findsNothing);
       });
     });
   });
