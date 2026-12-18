@@ -1,10 +1,14 @@
 // ABOUTME: Tests the Creator tab beside the desktop stage: who the creator is,
 // ABOUTME: following and messaging them, who follows them, and their loops
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -35,6 +39,11 @@ class _MockProfileFeedCubit extends MockCubit<ProfileFeedState>
     implements ProfileFeedCubit {}
 
 class _MockStatsVisibility extends Mock implements StatsVisibilityPreferences {}
+
+class _MockFollowRepository extends Mock implements FollowRepository {}
+
+class _MockContentBlocklistRepository extends Mock
+    implements ContentBlocklistRepository {}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -87,6 +96,7 @@ void main() {
       bool canTarget = true,
       bool isDmRestricted = false,
       Nip05VerificationStatus verification = Nip05VerificationStatus.verified,
+      OthersFollowersBloc? followersBloc,
     }) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1;
@@ -130,7 +140,9 @@ void main() {
             body: MultiBlocProvider(
               providers: [
                 BlocProvider<MyFollowingBloc>.value(value: following),
-                BlocProvider<OthersFollowersBloc>.value(value: followers),
+                BlocProvider<OthersFollowersBloc>.value(
+                  value: followersBloc ?? followers,
+                ),
                 BlocProvider<ProfileFeedCubit>.value(value: feed),
               ],
               child: DesktopStageCreatorView(
@@ -259,7 +271,7 @@ void main() {
     });
 
     group('interactions', () {
-      testWidgets('Follow follows and counts the viewer at once', (
+      testWidgets('Follow asks to follow the creator, for this video', (
         tester,
       ) async {
         await pumpTab(tester);
@@ -273,14 +285,118 @@ void main() {
               .having((event) => event.pubkey, 'pubkey', creator)
               .having((event) => event.targetVideoId, 'video', '1' * 64),
         );
-        expect(
-          verify(() => followers.add(captureAny())).captured.single,
-          isA<OthersFollowersIncrementRequested>().having(
-            (event) => event.followerPubkey,
-            'followerPubkey',
-            viewer,
+      });
+
+      testWidgets('counts the viewer when their follow shows in their list, '
+          'and takes them back out when it is undone', (tester) async {
+        final edits = StreamController<MyFollowingState>();
+        addTearDown(edits.close);
+        whenListen(
+          following,
+          edits.stream,
+          initialState: const MyFollowingState(),
+        );
+        await pumpTab(tester);
+
+        edits.add(
+          MyFollowingState(
+            followingPubkeys: [creator],
+            hasLocalFollowEdit: true,
           ),
         );
+        await tester.pump();
+        edits.add(const MyFollowingState(hasLocalFollowEdit: true));
+        await tester.pump();
+
+        expect(
+          verify(() => followers.add(captureAny())).captured,
+          equals([
+            isA<OthersFollowersIncrementRequested>().having(
+              (event) => event.followerPubkey,
+              'followerPubkey',
+              viewer,
+            ),
+            isA<OthersFollowersDecrementRequested>().having(
+              (event) => event.followerPubkey,
+              'followerPubkey',
+              viewer,
+            ),
+          ]),
+        );
+      });
+
+      testWidgets('does not count a follow that only loaded with the list', (
+        tester,
+      ) async {
+        whenListen(
+          following,
+          Stream.value(MyFollowingState(followingPubkeys: [creator])),
+          initialState: const MyFollowingState(),
+        );
+        await pumpTab(tester);
+        await tester.pump();
+
+        expect(find.text(l10n.profileFollowingLabel), findsWidgets);
+        verifyNever(() => followers.add(any()));
+      });
+
+      testWidgets('the count shown rises by one with a Follow made here, and '
+          'comes back when it fails', (tester) async {
+        final followRepository = _MockFollowRepository();
+        final blocklist = _MockContentBlocklistRepository();
+        when(() => blocklist.isBlocked(any())).thenReturn(false);
+        when(() => followRepository.isFollowing(any())).thenReturn(false);
+        when(
+          () => followRepository.watchOthersFollowersCached(
+            any(),
+            forceRefresh: any(named: 'forceRefresh'),
+          ),
+        ).thenAnswer(
+          (_) => Stream.value(
+            CacheResult.live(FollowersSnapshot(pubkeys: friends, count: 41)),
+          ),
+        );
+        final realFollowers = OthersFollowersBloc(
+          followRepository: followRepository,
+          contentBlocklistRepository: blocklist,
+          currentUserPubkey: viewer,
+        )..add(OthersFollowersListLoadRequested(creator));
+        addTearDown(realFollowers.close);
+        final edits = StreamController<MyFollowingState>();
+        addTearDown(edits.close);
+        whenListen(
+          following,
+          edits.stream,
+          initialState: const MyFollowingState(),
+        );
+        await pumpTab(tester, followersBloc: realFollowers);
+        await tester.pump();
+        expect(find.text('41'), findsOneWidget);
+
+        edits.add(
+          MyFollowingState(
+            followingPubkeys: [creator],
+            hasLocalFollowEdit: true,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('42'), findsOneWidget);
+        expect(find.text('41'), findsNothing);
+
+        // The follow could not be published: the list takes it back.
+        edits.add(
+          const MyFollowingState(
+            status: MyFollowingStatus.toggleFailure,
+            hasLocalFollowEdit: true,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('41'), findsOneWidget);
+        expect(find.text('42'), findsNothing);
       });
 
       testWidgets('asks before it unfollows', (tester) async {

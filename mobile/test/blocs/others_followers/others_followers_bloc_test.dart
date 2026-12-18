@@ -712,6 +712,145 @@ void main() {
       );
     });
 
+    group("the viewer's own follow", () {
+      OthersFollowersState seeded({
+        bool viewerListed = false,
+        bool isFollowingTarget = false,
+      }) {
+        final raw = [
+          validPubkey('existing'),
+          if (viewerListed) testCurrentUserPubkey,
+        ];
+        return OthersFollowersState(
+          status: OthersFollowersStatus.success,
+          // A viewer who does not follow the target is hidden from the list.
+          followersPubkeys: isFollowingTarget ? raw : [validPubkey('existing')],
+          rawFollowersPubkeys: raw,
+          authoritativeFollowerCount: 500,
+          targetPubkey: validPubkey('target'),
+          isFollowingTarget: isFollowingTarget,
+        );
+      }
+
+      const follow = OthersFollowersIncrementRequested(testCurrentUserPubkey);
+      const unfollow = OthersFollowersDecrementRequested(
+        testCurrentUserPubkey,
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'raises the count shown by one and lists the viewer',
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc.add(follow),
+        verify: (bloc) {
+          expect(seeded().followerCount, equals(500));
+          expect(bloc.state.followerCount, equals(501));
+          expect(bloc.state.isFollowingTarget, isTrue);
+          expect(
+            bloc.state.followersPubkeys,
+            equals([validPubkey('existing'), testCurrentUserPubkey]),
+          );
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'raises the count shown by one when the fetched list already named '
+        'the viewer',
+        build: createBloc,
+        seed: () => seeded(viewerListed: true),
+        act: (bloc) => bloc.add(follow),
+        verify: (bloc) {
+          expect(seeded(viewerListed: true).followerCount, equals(499));
+          expect(bloc.state.followerCount, equals(500));
+          expect(bloc.state.authoritativeFollowerCount, equals(500));
+          expect(bloc.state.followersPubkeys, contains(testCurrentUserPubkey));
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'changes nothing when the viewer already follows the target',
+        build: createBloc,
+        seed: () => seeded(isFollowingTarget: true),
+        act: (bloc) => bloc.add(follow),
+        expect: () => <OthersFollowersState>[],
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'leaves the count shown alone while the target is blocked',
+        setUp: () {
+          when(
+            () => mockBlocklistRepository.isBlocked(validPubkey('target')),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc.add(follow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(500));
+          expect(bloc.state.isFollowingTarget, isFalse);
+          expect(bloc.state.followersPubkeys, [validPubkey('existing')]);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'is undone exactly when the follow failed',
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc
+          ..add(follow)
+          ..add(unfollow),
+        verify: (bloc) {
+          expect(bloc.state, equals(seeded()));
+          expect(bloc.state.followerCount, equals(500));
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'lowers the count shown by one when the viewer unfollows',
+        build: createBloc,
+        seed: () => seeded(viewerListed: true, isFollowingTarget: true),
+        act: (bloc) => bloc.add(unfollow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(499));
+          expect(bloc.state.isFollowingTarget, isFalse);
+          expect(bloc.state.followersPubkeys, [validPubkey('existing')]);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'lowers the count shown by one when the fetched list did not name '
+        'the viewer',
+        build: createBloc,
+        seed: () => seeded(isFollowingTarget: true),
+        act: (bloc) => bloc.add(unfollow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(499));
+          expect(bloc.state.isFollowingTarget, isFalse);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'comes back to the count it had when the unfollow failed',
+        build: createBloc,
+        seed: () => seeded(isFollowingTarget: true),
+        act: (bloc) => bloc
+          ..add(unfollow)
+          ..add(follow),
+        verify: (bloc) {
+          expect(bloc.state.followerCount, equals(500));
+          expect(bloc.state.isFollowingTarget, isTrue);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'changes nothing when a viewer who does not follow unfollows',
+        build: createBloc,
+        seed: seeded,
+        act: (bloc) => bloc.add(unfollow),
+        expect: () => <OthersFollowersState>[],
+      );
+    });
+
     group('OthersFollowersBlocklistChanged', () {
       blocTest<OthersFollowersBloc, OthersFollowersState>(
         'subtracts newly hidden known followers from the visible count',
