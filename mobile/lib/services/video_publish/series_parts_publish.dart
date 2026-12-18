@@ -198,74 +198,92 @@ class SeriesPartsPublish {
       return const PublishError(PublishErrorKind.accountChanged);
     }
 
-    // A retry hands back the draft as it was first published; the count of
-    // parts already out is only on the saved one.
+    // A retry hands back the draft as it was first published; how far the
+    // series got is only on the saved one.
     final saved = await _drafts.getDraftById(series.id);
     var progressed = series.copyWith(
       seriesPartsPublished: saved?.seriesPartsPublished,
       seriesEpisodeNotAdded: saved?.seriesEpisodeNotAdded,
       clearSeriesEpisodeNotAdded:
           saved != null && saved.seriesEpisodeNotAdded == null,
+      seriesPublishedUntil: saved?.seriesPublishedUntil,
       skipUpdateLastModified: true,
     );
-    final windows = videoSeriesPartWindows(
-      rendered.duration,
-      cuts: series.seriesCuts,
-    );
+    if (progressed.seriesEpisodeNotAdded case final episode?) {
+      // The part is out already: add it to the series, without posting it
+      // a second time.
+      if (!await _addAgain(progressed, episode)) {
+        return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
+      }
+      progressed = progressed.copyWith(
+        seriesPartsPublished: progressed.seriesPartsPublished + 1,
+        clearSeriesEpisodeNotAdded: true,
+        skipUpdateLastModified: true,
+      );
+      await _drafts.saveDraft(progressed);
+    }
+    final published = progressed.seriesPartsPublished;
+    // The rest is cut after where the parts already out end, so cuts moved in
+    // the editor since change no part that is out.
+    final windows = switch (progressed.seriesPublishedUntil) {
+      final until? when published > 0 => videoSeriesPartWindowsAfter(
+        rendered.duration,
+        publishedUntil: until,
+        cuts: series.seriesCuts,
+      ),
+      _ => videoSeriesPartWindows(
+        rendered.duration,
+        cuts: series.seriesCuts,
+      ).skip(published).toList(),
+    };
+    final count = published + windows.length;
     PublishSuccess? first;
-    for (
-      var index = progressed.seriesPartsPublished;
-      index < windows.length;
-      index++
-    ) {
-      if (progressed.seriesEpisodeNotAdded case final episode?) {
-        // The part is out already: add it to the series, without posting it
-        // a second time.
-        if (!await _addAgain(progressed, episode)) {
-          return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
-        }
-      } else {
-        final result = await _publishPart(
-          progressed,
-          index: index,
-          windows: windows,
-          cut: cut,
-          publishPart: publishPart,
+    for (var offset = 0; offset < windows.length; offset++) {
+      final index = published + offset;
+      final window = windows[offset];
+      final result = await _publishPart(
+        progressed,
+        index: index,
+        window: window,
+        count: count,
+        cut: cut,
+        publishPart: publishPart,
+      );
+      if (result is! PublishSuccess) return result;
+      final previous = first;
+      first = previous == null
+          ? result
+          : PublishSuccess(
+              stableId: previous.stableId,
+              eventId: previous.eventId,
+              signedEventBody: previous.signedEventBody,
+              inviteWarnings: [
+                ...previous.inviteWarnings,
+                ...result.inviteWarnings,
+              ],
+              audioReuseDegraded:
+                  previous.audioReuseDegraded || result.audioReuseDegraded,
+              collabRoomNotificationPending:
+                  previous.collabRoomNotificationPending,
+              seriesEpisodeNotAdded: previous.seriesEpisodeNotAdded,
+            );
+      if (result.seriesEpisodeNotAdded case final episode?) {
+        // Counting the part would leave it out of the series for good, and
+        // posting it again would post it twice: keep its address for a
+        // retry, and stop before a later part goes in ahead of it.
+        await _drafts.saveDraft(
+          progressed.copyWith(
+            seriesEpisodeNotAdded: episode,
+            seriesPublishedUntil: window.end,
+            skipUpdateLastModified: true,
+          ),
         );
-        if (result is! PublishSuccess) return result;
-        final previous = first;
-        first = previous == null
-            ? result
-            : PublishSuccess(
-                stableId: previous.stableId,
-                eventId: previous.eventId,
-                signedEventBody: previous.signedEventBody,
-                inviteWarnings: [
-                  ...previous.inviteWarnings,
-                  ...result.inviteWarnings,
-                ],
-                audioReuseDegraded:
-                    previous.audioReuseDegraded || result.audioReuseDegraded,
-                collabRoomNotificationPending:
-                    previous.collabRoomNotificationPending,
-                seriesEpisodeNotAdded: previous.seriesEpisodeNotAdded,
-              );
-        if (result.seriesEpisodeNotAdded case final episode?) {
-          // Counting the part would leave it out of the series for good, and
-          // posting it again would post it twice: keep its address for a
-          // retry, and stop before a later part goes in ahead of it.
-          await _drafts.saveDraft(
-            progressed.copyWith(
-              seriesEpisodeNotAdded: episode,
-              skipUpdateLastModified: true,
-            ),
-          );
-          return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
-        }
+        return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
       }
       progressed = progressed.copyWith(
         seriesPartsPublished: index + 1,
         clearSeriesEpisodeNotAdded: true,
+        seriesPublishedUntil: window.end,
         skipUpdateLastModified: true,
       );
       await _drafts.saveDraft(progressed);
@@ -288,12 +306,12 @@ class SeriesPartsPublish {
   Future<PublishResult> _publishPart(
     DivineVideoDraft series, {
     required int index,
-    required List<VideoSeriesPartWindow> windows,
+    required VideoSeriesPartWindow window,
+    required int count,
     required CutSeriesPart cut,
     required Future<PublishResult> Function(DivineVideoDraft part) publishPart,
   }) async {
     final partId = seriesPartDraftId(series.id, index);
-    final window = windows[index];
     DivineVideoClip? partClip;
     var published = false;
     try {
@@ -303,7 +321,7 @@ class SeriesPartsPublish {
         partId: partId,
         seriesId: series.id,
         index: index,
-        count: windows.length,
+        count: count,
       );
       final result = await publishPart(
         seriesPartDraft(series, index: index, window: window, video: video),

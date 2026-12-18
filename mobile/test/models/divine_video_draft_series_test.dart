@@ -133,14 +133,23 @@ void main() {
       });
 
       test('round-trips how many parts are already out', () {
-        final draft = _draft(
-          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
-        ).copyWith(seriesPartsPublished: 3);
+        final draft =
+            _draft(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ).copyWith(
+              seriesPartsPublished: 3,
+              seriesPublishedUntil: const Duration(milliseconds: 18300),
+            );
 
         final restored = DivineVideoDraft.fromJson(draft.toJson(), '/docs');
 
         expect(restored.seriesPartsPublished, 3);
+        expect(
+          restored.seriesPublishedUntil,
+          const Duration(milliseconds: 18300),
+        );
         expect(_draft().toJson(), isNot(contains('seriesPartsPublished')));
+        expect(_draft().toJson(), isNot(contains('seriesPublishedUntilMs')));
       });
 
       test('round-trips a part that is out but not in its series', () {

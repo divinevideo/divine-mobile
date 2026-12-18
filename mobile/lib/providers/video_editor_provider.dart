@@ -977,6 +977,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       seriesEpisodeNotAdded: _clipManager.postsAsSeries
           ? state.seriesEpisodeNotAdded
           : null,
+      seriesPublishedUntil: _clipManager.postsAsSeries
+          ? state.seriesPublishedUntil
+          : null,
     );
   }
 
@@ -1640,6 +1643,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       seriesPartsPublished: draft.seriesPartsPublished,
       seriesEpisodeNotAdded: draft.seriesEpisodeNotAdded,
       clearSeriesEpisodeNotAdded: draft.seriesEpisodeNotAdded == null,
+      seriesPublishedUntil: draft.seriesPublishedUntil,
+      clearSeriesPublishedUntil: draft.seriesPublishedUntil == null,
     );
 
     // Restoring is read-only: don't autosave here. An autosave would bump the
