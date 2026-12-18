@@ -34,7 +34,8 @@ enum PublicListSort {
   /// The most recently updated list first, the server's default.
   recent('recent'),
 
-  /// The list whose videos have the most loops first.
+  /// The list watched the most this week first. A series counts only its
+  /// owner's episodes.
   popular('popular');
 
   const PublicListSort(this.value);

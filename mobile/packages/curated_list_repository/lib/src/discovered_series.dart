@@ -6,7 +6,7 @@ enum SeriesDiscoveryOrder {
   /// The series with the newest episode first.
   newest,
 
-  /// The series whose episodes have the most loops first.
+  /// The series whose own episodes were watched the most this week first.
   popular,
 }
 
