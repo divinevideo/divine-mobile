@@ -3638,6 +3638,50 @@ void main() {
         expect(saved.definition?.name, 'Diviner of the Day');
       });
 
+      test(
+        'keeps saved award details when relays only have the list',
+        () async {
+          final award = _awardEvent(
+            id: _eventId(15),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate,
+            recipients: [_pubkey(2), _pubkey(4)],
+          );
+          nostrClient.saved = [list, definition, award];
+          answerFromRelaysOnly([list]);
+
+          final answers = await repository
+              .watchAcceptedBadgesForProfile(_pubkey(2))
+              .toList();
+
+          expect(answers.first.single.recipientPubkeys, [
+            _pubkey(2),
+            _pubkey(4),
+          ]);
+          expect(answers.last.first.recipientPubkeys, [_pubkey(2), _pubkey(4)]);
+        },
+      );
+
+      test(
+        'does not restore a rejected saved award on a short relay read',
+        () async {
+          final award = _awardEvent(
+            id: _eventId(15),
+            issuerPubkey: _pubkey(3),
+            definitionCoordinate: coordinate,
+            recipients: [_pubkey(4)],
+          );
+          nostrClient.saved = [list, definition, award];
+          answerFromRelaysOnly([list]);
+
+          final answers = await repository
+              .watchAcceptedBadgesForProfile(_pubkey(2))
+              .toList();
+
+          expect(answers.last.single.definitionCoordinate, unsaved);
+        },
+      );
+
       test('keeps a saved name on your own profile too', () async {
         final ownList = _profileBadgesEvent(
           id: _eventId(17),

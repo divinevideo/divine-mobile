@@ -2000,18 +2000,20 @@ class BadgeRepository {
     }
   }
 
-  /// The relays' answer, with what is saved here added to it only when a
-  /// relay did answer.
+  /// The relays' answer supplemented by saved events.
   ///
-  /// An unanswered read must stay empty: the saved copy, already shown,
-  /// would otherwise come back as if the relays had answered. An answered
-  /// one keeps the saved events beside it, so a slow relay's older version
-  /// of a list or definition loses to a newer one saved here.
+  /// An unanswered profile list read stays empty so a cached list cannot
+  /// masquerade as a relay answer. Once a list is found, its definitions
+  /// and immutable award events can be read from either source, even if
+  /// the relay returned nothing for an individual detail query.
   Future<List<Event>> _queryRelaysThenSaved(Filter filter) async {
     final fromRelays = await _nostrClient.queryEvents([
       filter,
     ], useCache: false);
-    if (fromRelays.isEmpty) return fromRelays;
+    final readsProfileList = filter.kinds?.any(
+      (kind) => kind == EventKind.profileBadges || kind == EventKind.badgeSet,
+    );
+    if (fromRelays.isEmpty && readsProfileList == true) return fromRelays;
     List<Event> saved;
     try {
       saved = await _nostrClient.readCachedEvents(filter);
