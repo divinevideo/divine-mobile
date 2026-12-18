@@ -320,8 +320,6 @@ def resolve_android_upload(state, number):
     exclude_android_upload(state, number)
     if state.get("holds", {}).get("android") == f"android-upload:{number}":
         state["holds"].pop("android")
-    if number in state.get("invalid_android_uploads", []):
-        state["invalid_android_uploads"].remove(number)
     key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
     operation = state.get("operations", {}).get(key, {})
     if operation.get("status") == "invalid-bundle":
@@ -401,6 +399,10 @@ def reconcile_android_uploads(state, snapshot, ledger):
                 finish_android_rejection(state, number)
         if healthy and (number in uploaded or number <= highest_published):
             resolve_android_upload(state, number)
+            # Supersession can clear the hold, but only seeing the rejection
+            # record proves a previously interrupted backfill is complete.
+            if rejected and number in state.get("invalid_android_uploads", []):
+                state["invalid_android_uploads"].remove(number)
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
 
@@ -2215,6 +2217,10 @@ class Runtime:
                 path = Path(directory) / "original.aab"
                 try:
                     self.download_retry_bundle(record, path)
+                    # Validate and submit the same bytes. Once the upload
+                    # intent is saved, no local file access should be needed.
+                    payload = path.read_bytes()
+                    verify_bundle(payload, record["digest"])
                 except ProviderError:
                     if record.get("play_upload_skipped") is True:
                         raise BeforeStoreMutationError(
@@ -2233,12 +2239,7 @@ class Runtime:
                         "Google Play was not contacted"
                     ) from None
                 # Older retained artifacts predate the publisher's Flutter check.
-                try:
-                    verify_flutter_libraries(path)
-                except OSError:
-                    raise BeforeStoreMutationError(
-                        "Cannot read Android bundle libraries; Google Play was not contacted"
-                    ) from None
+                verify_flutter_libraries(payload)
                 from release_train.release_notes import notes_for
 
                 notes = notes_for(bundle, "google_play")
@@ -2251,7 +2252,7 @@ class Runtime:
                             "Cannot save Android upload intent. Google Play was not contacted"
                         ) from None
                 self.play.upload(
-                    path, record["number"], record["digest"], notes=notes,
+                    payload, record["number"], record["digest"], notes=notes,
                 )
             resolve_android_upload(state, record["number"])
             return {}
@@ -2284,7 +2285,6 @@ class Runtime:
             raise ProviderError(
                 "Retained signed AAB has no downloadable artifact URL"
             )
-        verify_bundle(path, record["digest"])
 
     def claim(self, build, channel):
         self.ledger.create_json(

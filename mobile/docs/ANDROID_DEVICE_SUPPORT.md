@@ -126,8 +126,9 @@ version claims can also stop the tick before distribution planning.
 
 Once the train has verified the APK evidence, an error reading the retained
 artifact again to prepare or execute a Play retry leaves independent APK
-distribution eligible. A disk error during the digest check can still hold
-an ordinary deferred Play upload.
+distribution eligible. The retry checks the digest and libraries in memory
+and sends those same bytes to Play. A local read failure leaves the retry
+pending. A complete download with a different digest stops the upload.
 
 ## Play upload runbook
 

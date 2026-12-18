@@ -324,7 +324,9 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
-    def bundle_retry(self):
+    def bundle_retry(self, contents=None):
+        import hashlib
+
         runtime = runner.Runtime.__new__(runner.Runtime)
         runtime.ledger = release_train_fakes.MemoryLedgerStore()
         runtime.prepare_action = Mock()
@@ -335,6 +337,9 @@ class RetryIdentityTest(unittest.TestCase):
             "kind": "retry-android-upload", "platform": "android", "number": 10,
             "sha": "a" * 40, "release_notes": release_train_fakes.release_notes_bundle("android"),
         }
+        if contents is not None:
+            action["digest"] = hashlib.sha256(contents).hexdigest()
+            runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(contents)
         runtime.retry_artifact_record = Mock(return_value=action)
         return runtime, action
 
@@ -356,7 +361,7 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertEqual(state["operations"][runner.operation_key(action)], prior)
                 self.assertFalse(state.get("holds"))
                 self.assertFalse(state.get("resolved_android_uploads"))
-                self.assertIn("Cannot read Android bundle libraries", plan["errors"][0])
+                self.assertIn("Google Play was not contacted", plan["errors"][0])
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
@@ -367,8 +372,7 @@ class RetryIdentityTest(unittest.TestCase):
         data[entry + 46] = 0xff
         for reason, contents in (("filename", data), ("version", release_train_fakes.unsupported_android_bundle())):
             with self.subTest(reason=reason):
-                runtime, action = self.bundle_retry()
-                runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(contents)
+                runtime, action = self.bundle_retry(contents)
                 state = {}
                 execute_plan({"actions": [action]}, state, {}, Store(), runtime)
                 self.assertEqual(state["invalid_android_uploads"], [10])
@@ -377,8 +381,7 @@ class RetryIdentityTest(unittest.TestCase):
                 runtime.play.upload.assert_not_called()
 
     def test_interrupted_rejection_blocks_even_direct_builds_until_recorded(self):
-        runtime, action = self.bundle_retry()
-        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(b"bad zip")
+        runtime, action = self.bundle_retry(b"bad zip")
         store = Store()
         plan = {"actions": [action]}
 
@@ -401,8 +404,7 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
     def test_failed_rejection_save_leaves_no_ambiguous_play_intent(self):
-        runtime, action = self.bundle_retry()
-        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(b"bad zip")
+        runtime, action = self.bundle_retry(b"bad zip")
         store = Store()
         store.save({})
         save = store.save
@@ -424,16 +426,26 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(restarted["holds"]["android"], "android-upload:10")
         runtime.play.upload.assert_not_called()
 
-    def test_verified_retry_is_journaled_before_play_and_reconciles_while_in_review(self):
-        runtime, action = self.bundle_retry()
+    def test_retry_upload_uses_verified_bytes_even_if_file_disappears_after_intent(self):
         data = release_train_fakes.android_bundle_bytes()
-        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
-        action["digest"] = "a" * 64
+        runtime, action = self.bundle_retry(data)
+        request = Mock(side_effect=[{"id": "edit"}, {"versionCode": 10}, {}, {}])
+        runtime.play = runner.Play("fixture", request=request)
+
+        def save_intent(state):
+            runtime.download_retry_bundle.call_args.args[1].unlink()
+
+        runtime.execute(action, {}, {}, save_intent)
+        self.assertEqual(request.call_args_list[1].args[3], data)
+
+    def test_verified_retry_is_journaled_before_play_and_reconciles_while_in_review(self):
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data)
         store = Store()
         key = runner.operation_key(action)
 
-        def timeout(path, *args, **kwargs):
-            self.assertEqual(path.read_bytes(), data)
+        def timeout(payload, *args, **kwargs):
+            self.assertEqual(payload, data)
             self.assertEqual(store.saves[-1]["operations"][key]["status"], "started")
             raise ProviderError("timeout")
 
@@ -455,9 +467,8 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(state["holds"]["android"], key)
 
     def test_upload_does_not_begin_if_saving_verified_intent_fails(self):
-        runtime, action = self.bundle_retry()
         data = release_train_fakes.android_bundle_bytes()
-        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
+        runtime, action = self.bundle_retry(data)
         store = Mock()
         store.save.side_effect = [runner.ProviderError("outage"), None]
         state = {}
@@ -471,9 +482,8 @@ class RetryIdentityTest(unittest.TestCase):
     def test_lost_intent_save_response_restores_only_our_retry_with_fresh_revision(self):
         import base64
 
-        runtime, action = self.bundle_retry()
         data = release_train_fakes.android_bundle_bytes()
-        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
+        runtime, action = self.bundle_retry(data)
         key = runner.operation_key(action)
         prior = {"status": "deferred", "action": action}
         persisted = {"operations": {key: prior}}
@@ -859,7 +869,9 @@ class RetryIdentityTest(unittest.TestCase):
             "uploads/android/10.json": {"number": 10, "status": "deferred", "sha": "a" * 40},
         })
         with patch.object(ledger, "create_json", side_effect=runner.LedgerError("outage")):
-            android, saved, output = self.mixed_tick("production", state, ledger)
+            android, saved, output = self.mixed_tick("production", state, ledger, extra={
+                "android": {"lifecycle_complete": True, "production": [{"number": 11}]},
+            })
         self.assertIn("could not record rejected bundle 10", output)
         self.assertEqual(saved["resolved_android_uploads"], [10])
         self.assertEqual([action["kind"] for action in android], ["build"])
@@ -2081,8 +2093,8 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         uploaded = []
 
         class FakePlay:
-            def upload(self, path, number, file_digest, *, notes):
-                uploaded.append((path.read_bytes(), number, file_digest, notes))
+            def upload(self, payload, number, file_digest, *, notes):
+                uploaded.append((payload, number, file_digest, notes))
 
         runtime.play = FakePlay()
         fetched_requests = []

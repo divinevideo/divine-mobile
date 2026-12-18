@@ -284,13 +284,13 @@ def play_token(credentials, request=request_json):
     return result["access_token"]
 
 
-def verify_flutter_libraries(path):
-    """Check the phone AAB before retention or a deferred Play upload."""
+def verify_flutter_libraries(source):
+    """Check a signed AAB on disk or the exact payload prepared for retry."""
     # ELF class and e_machine. A directory can exist solely for a native plugin.
     targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
     # zipfile can turn a failed disk read or seek into BadZipFile. Read
     # first so only errors in the bytes permanently disqualify a build.
-    contents = io.BytesIO(Path(path).read_bytes())
+    contents = io.BytesIO(source if isinstance(source, bytes) else Path(source).read_bytes())
     try:
         with zipfile.ZipFile(contents) as bundle:
             for abi, (elf_class, machine) in targets.items():
@@ -322,16 +322,16 @@ def verify_bundle(path, digest):
     if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
         raise ProviderError("Missing build-recorded AAB digest")
     try:
-        with open(path, "rb") as stream:
-            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        raw = path if isinstance(path, bytes) else Path(path).read_bytes()
     except OSError:
         raise ProviderError(
             "Retained signed AAB is missing or expired; queue stopped"
         ) from None
-    if actual != digest:
+    if hashlib.sha256(raw).hexdigest() != digest:
         raise ProviderError(
             "Retained signed AAB digest differs from build-recorded identity; queue stopped"
         )
+    return raw
 
 
 class Play:
@@ -519,15 +519,13 @@ class Play:
         from release_train.release_notes import PLAY_LOCALES, validate_localizations
 
         notes = validate_localizations(notes, limit=500, required=PLAY_LOCALES)
-        verify_bundle(path, digest)
+        raw = verify_bundle(path, digest)
         edit = self.edit()
         url = (
             "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
             + PACKAGE
             + f"/edits/{edit}/bundles?uploadType=media"
         )
-        with open(path, "rb") as stream:
-            raw = stream.read()
         try:
             # Large AAB uploads need more time than small metadata requests.
             # Google recommends at least two minutes for edits.bundles.upload.
