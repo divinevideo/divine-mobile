@@ -61,6 +61,13 @@ class LedgerStore(Protocol):
     def create_json(self, path: str, record: dict, message: str) -> bool: ...
 
 
+def validate_android_rejection(record: dict, number: int):
+    """Require matching rejection evidence while allowing extra audit fields."""
+    if (type(record.get("number")) is not int or record["number"] != number
+            or record.get("status") != "failed" or record.get("reason") != "invalid-bundle"):
+        raise LedgerError("Conflicting Android bundle rejection record")
+
+
 def record_android_rejection(ledger: LedgerStore, number: int, *, verified_existing=False):
     """Keep a permanent exclusion without replacing the original upload record."""
     path = f"uploads/android/{number}.invalid.json"
@@ -70,8 +77,7 @@ def record_android_rejection(ledger: LedgerStore, number: int, *, verified_exist
             return
     elif ledger.create_json(path, failure, f"Record rejected Android bundle {number}"):
         return
-    if ledger.read_json(path) != failure:
-        raise LedgerError("Conflicting Android bundle rejection record")
+    validate_android_rejection(ledger.read_json(path), number)
 
 
 def reservation_path(platform, n) -> str:

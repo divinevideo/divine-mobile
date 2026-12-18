@@ -966,6 +966,22 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertFalse(plan["actions"])
         self.assertTrue(any("123" in error for error in plan["errors"]))
 
+    def test_rejection_discovery_and_backfill_agree_on_immutable_evidence(self):
+        path = "uploads/android/10.invalid.json"
+        record = {"schema": 1, "number": 10, "status": "failed", "reason": "invalid-bundle"}
+        ledger = release_train_fakes.MemoryLedgerStore({path: record})
+        state = {}
+        for candidate in ("a" * 40, "b" * 40):
+            actions, state, _ = self.mixed_tick("production", state, ledger, candidate=candidate)
+            self.assertEqual(state["holds"]["android"], "android-upload:10")
+            self.assertTrue(actions[0]["skip_play_upload"])
+            state["last_build_started"] = {}
+        self.assertFalse(ledger.creates)
+        conflict = release_train_fakes.MemoryLedgerStore({path: record | {"reason": "other"}})
+        actions, _, report = self.mixed_tick("production", {}, conflict)
+        self.assertFalse(actions)
+        self.assertIn("could not verify the upload ledger", report)
+
     def test_unreadable_rejection_stops_only_android_even_after_acknowledgement(self):
         path = "uploads/android/10.invalid.json"
         for level in ("production", "dry-run"):

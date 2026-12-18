@@ -46,6 +46,7 @@ from release_train.ledger import (
     LedgerError,
     claim_path,
     record_android_rejection,
+    validate_android_rejection,
     validate_macos_provenance,
 )
 from release_train.providers import (
@@ -388,13 +389,10 @@ def reconcile_android_uploads(state, snapshot, ledger):
         if type(number) is not int or number <= 0:
             raise LedgerError(f"Invalid upload number in {path}")
         rejected = path.endswith(".invalid.json")
-        if rejected and (
-            path != f"uploads/android/{number}.invalid.json"
-            or record.get("status") != "failed"
-            or record.get("reason") != "invalid-bundle"
-        ):
-            raise LedgerError(f"Inconsistent bundle rejection in {path}")
         if rejected:
+            if path != f"uploads/android/{number}.invalid.json":
+                raise LedgerError(f"Inconsistent bundle rejection in {path}")
+            validate_android_rejection(record, number)
             reject_android_upload(state, number)
             finish_android_rejection(state, number)
         # Observing an upload proves delivery, not that the bundle is safe.
