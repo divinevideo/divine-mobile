@@ -54,6 +54,7 @@ class _NotificationCommentQuoteState
   Widget build(BuildContext context) {
     final sticker = DmSticker.nameOfShortcode(widget.text);
     if (sticker != null) {
+      _replaceCurrentBodySpans(const []);
       return _QuotedSticker(sticker: sticker, timestamp: widget.timestamp);
     }
     final bodyStyle = VineTheme.bodyMediumFont(
