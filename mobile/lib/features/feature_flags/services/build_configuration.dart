@@ -127,7 +127,11 @@ class BuildConfiguration {
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.manageSeriesEpisodes:
-        return const bool.fromEnvironment('FF_MANAGE_SERIES_EPISODES');
+        // Both Library and the creator's series page open the same editor.
+        return const bool.fromEnvironment(
+          'FF_MANAGE_SERIES_EPISODES',
+          defaultValue: true,
+        );
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).

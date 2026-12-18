@@ -1,5 +1,5 @@
-// ABOUTME: The New series page of the series sheet: a required name, a
-// ABOUTME: description, and one-video playback. Nothing is created until posting.
+// ABOUTME: The shared form for creating a series in Library or while posting.
+// ABOUTME: Collects the name, optional description and playback preference.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +19,10 @@ import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 /// coming back keeps what was typed.
 class NewVideoSeriesForm extends StatefulWidget {
   /// Creates the form.
-  const NewVideoSeriesForm({super.key});
+  const NewVideoSeriesForm({this.footer, super.key});
+
+  /// Optional actions and visibility information for standalone creation.
+  final Widget? footer;
 
   @override
   State<NewVideoSeriesForm> createState() => _NewVideoSeriesFormState();
@@ -62,6 +65,10 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
           onChanged: form.descriptionChanged,
         ),
         const _ContinuousPlaybackTile(),
+        if (widget.footer case final footer?) ...[
+          const SizedBox(height: 16),
+          footer,
+        ],
       ],
     );
   }
