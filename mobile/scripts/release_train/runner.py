@@ -2445,7 +2445,12 @@ def main(env=os.environ):
     scopes = ("android", *SIGNING_KINDS)
     saved = {state.get("holds", {}).get(p) for p in scopes}
     projected = {planning_state.get("holds", {}).get(p) for p in scopes}
-    if acknowledgement and acknowledgement in saved - projected:
+    target = acknowledgement.removesuffix(VERIFIED_UPLOAD_SUFFIX)
+    recovered_upload = (
+        target == state.get("holds", {}).get(CATCH_UP)
+        and planning_state.get("operations", {}).get(target, {}).get("status") == "done"
+    )
+    if target and target in saved - projected and (target == acknowledgement or recovered_upload):
         # Discovery already satisfied this request. Never transfer it to
         # the upload hold that the recovered dispatch may have masked.
         acknowledgement_note = (

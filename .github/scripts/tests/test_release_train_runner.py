@@ -635,6 +635,23 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(live["operations"][dispatch]["status"], "done")
         self.assertNotIn("android-upload:10", live.get("acknowledged", []))
 
+    def test_reappearing_verified_upload_does_not_interrupt_live_apple_builds(self):
+        from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
+
+        snapshot = behind_snapshot()
+        action, = catch_ups(runner.plan_tick(snapshot, {}, LEVELS))
+        state = {"operations": {KEY: {"action": action, "status": "done", "job_status": "finished"}}}
+        reconcile_operations(state, snapshot)
+        self.assertEqual(state["holds"][runner.CATCH_UP], KEY)
+        snapshot["direct"]["zapstore"]["has"][action["version"]] = True
+        for level in ("dry-run", "production"):
+            _, saved, _ = self.mixed_tick(
+                level, state, release_train_fakes.MemoryLedgerStore(), extra={"direct": snapshot["direct"]},
+                acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
+            )
+            self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
+            self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
     def test_preview_recovers_written_rejection_before_proposing_direct_build(self):
         ledger = release_train_fakes.MemoryLedgerStore({
             "uploads/android/10.invalid.json": {
