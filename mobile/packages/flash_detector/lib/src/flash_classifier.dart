@@ -11,8 +11,9 @@ import 'package:flash_detector/src/flash_detector.dart';
 /// The thresholds only measure brightness, so they cannot tell a strobe from
 /// stop-motion, a fast edit or a camera swinging past a window: each makes
 /// large areas brighter and darker several times a second. [FlashDetector]
-/// asks a classifier each time a field crosses a threshold, and flags the
-/// video only when it confirms the flashing.
+/// asks a classifier about seconds that cross a threshold, at the moments it
+/// describes, and flags the video only when the classifier confirms the
+/// flashing or the flashing is too fast for the classifier's frames to show.
 abstract interface class FlashClassifier {
   /// How many frames [score] looks at: one second at [framesPerSecond], and
   /// the frame before it.
