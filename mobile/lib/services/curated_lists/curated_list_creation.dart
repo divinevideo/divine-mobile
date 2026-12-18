@@ -40,15 +40,16 @@ extension _CuratedListCreation on CuratedListService {
   /// Queues [CuratedListService.createSeries] behind other list creations.
   Future<SeriesCreationResult> _queueSeriesCreation(
     String name,
-    String? description,
-  ) async {
+    String? description, {
+    required bool continuous,
+  }) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
       return const SeriesCreationUnauthenticated();
     }
     return _serializeListOperation(
       CuratedListService._createListOperationId,
-      () => _createSeries(name, description),
+      () => _createSeries(name, description, continuous: continuous),
       cancelled: const SeriesCreationFailed(),
     );
   }
@@ -58,8 +59,9 @@ extension _CuratedListCreation on CuratedListService {
   /// first or replacing a list created on another device at the same time.
   Future<SeriesCreationResult> _createSeries(
     String name,
-    String? description,
-  ) async {
+    String? description, {
+    required bool continuous,
+  }) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
     final listId = const Uuid().v4();
@@ -69,6 +71,7 @@ extension _CuratedListCreation on CuratedListService {
       () => _createAndPublishSeries(
         name,
         description: description,
+        continuous: continuous,
         owner: owner,
         listId: listId,
       ),
@@ -79,6 +82,7 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _createAndPublishSeries(
     String name, {
     required String? description,
+    required bool continuous,
     required String owner,
     required String listId,
   }) async {
@@ -95,7 +99,10 @@ extension _CuratedListCreation on CuratedListService {
       createdAt: now,
       updatedAt: now,
       playOrder: PlayOrder.manual,
-      preservedTags: const [_seriesMarker],
+      preservedTags: [
+        _seriesMarker,
+        if (continuous) CuratedList.continuousPlaybackTag,
+      ],
     );
     if (!_relayEvidence.allows(series)) return const SeriesCreationFailed();
 

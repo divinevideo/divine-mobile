@@ -259,6 +259,7 @@ void main() {
           previousAllowedCollaborators: any(
             named: 'previousAllowedCollaborators',
           ),
+          continuousPlayback: any(named: 'continuousPlayback'),
         ),
       ).thenAnswer((invocation) {
         (invocation.namedArguments[#onLocalSaved] as void Function()?)?.call();
@@ -556,6 +557,49 @@ void main() {
       );
     });
 
+    group('continuousPlaybackChanged', () {
+      final series = _list().copyWith(
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+
+      test('starts from how the series plays', () {
+        final episodes = buildCubit(existingList: series);
+        final oneVideo = buildCubit(
+          existingList: series.withContinuousPlayback(continuous: true),
+        );
+        addTearDown(episodes.close);
+        addTearDown(oneVideo.close);
+
+        expect(episodes.state.isSeries, isTrue);
+        expect(episodes.state.playsContinuously, isFalse);
+        expect(oneVideo.state.playsContinuously, isTrue);
+      });
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'records the choice for a series',
+        build: () => buildCubit(existingList: series),
+        act: (cubit) => cubit.continuousPlaybackChanged(continuous: true),
+        expect: () => [
+          isA<CuratedListInfoState>()
+              .having((s) => s.playsContinuously, 'playsContinuously', isTrue)
+              .having(
+                (s) => s.continuousPlaybackEdited,
+                'continuousPlaybackEdited',
+                isTrue,
+              ),
+        ],
+      );
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'ignores the choice for a list that is not a series',
+        build: () => buildCubit(existingList: _list()),
+        act: (cubit) => cubit.continuousPlaybackChanged(continuous: true),
+        expect: () => const <CuratedListInfoState>[],
+      );
+    });
+
     group('collaboratorsPicked', () {
       blocTest<CuratedListInfoCubit, CuratedListInfoState>(
         'replaces the offered collaborators with the picked ones',
@@ -687,6 +731,32 @@ void main() {
             () => service.addVideoToList(_listIdentity, _videoEventId),
           ).called(1);
         },
+      );
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'sends the choice to play a series as one video',
+        setUp: () => stubUpdate(() async => true),
+        build: () => buildCubit(
+          existingList: _list().copyWith(
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        ),
+        act: (cubit) async {
+          cubit.continuousPlaybackChanged(continuous: true);
+          await cubit.submitted();
+        },
+        verify: (_) => verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: 'Puppets',
+            description: 'Strings attached',
+            continuousPlayback: true,
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).called(1),
       );
 
       group('with an addressable video (#7135)', () {

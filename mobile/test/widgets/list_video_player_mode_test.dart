@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,14 +8,31 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
+import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 
+import '../helpers/divine_video_player_channel.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../test_data/video_test_data.dart';
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
+
+/// Answers the native player's channels; with [failCreate] no player can be
+/// created.
+void _answerNativePlayers(WidgetTester tester, {bool failCreate = false}) {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  const global = MethodChannel('divine_video_player');
+  messenger.setMockMethodCallHandler(global, (call) async {
+    if (call.method != 'create') return null;
+    if (failCreate) throw PlatformException(code: 'UNAVAILABLE');
+    final id = (call.arguments as Map<Object?, Object?>)['id']! as int;
+    installMockDivineVideoPlayer(playerId: id);
+    return {'textureId': 7};
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(global, null));
+}
 
 void main() {
   group(ListVideoPlayerMode, () {
@@ -62,6 +80,7 @@ void main() {
           id: 'part-1-event',
           pubkey: author,
           rawTags: const {'d': 'part-1'},
+          dimensions: '720x1280',
         );
         final series = CuratedList(
           id: 'road-trip',
@@ -83,7 +102,13 @@ void main() {
               .thenReturn(false);
         });
 
-        Widget buildSubject({CuratedList? series}) {
+        Widget buildSubject({
+          CuratedList? series,
+          List<VideoEvent>? videos,
+          bool Function(VideoEvent video)? isThumbnailWarned,
+          bool followListUpdates = false,
+          bool continuousPlaybackEnabled = true,
+        }) {
           final volume = _MockVideoVolumeCubit();
           when(() => volume.state).thenReturn(const VideoVolumeState());
           return BlocProvider<VideoVolumeCubit>.value(
@@ -91,17 +116,198 @@ void main() {
             child: testMaterialApp(
               mockVideoEventService: videoEventService,
               home: ListVideoPlayerMode(
-                videos: [episode],
+                videos: videos ?? [episode],
                 activeIndex: 0,
                 listName: 'Road trip',
                 onExit: () {},
                 unavailableMessage: 'Nothing to play',
                 series: series,
                 lastSeenAt: (_) => null,
+                isThumbnailWarned: isThumbnailWarned,
+                followListUpdates: followListUpdates,
+                continuousPlaybackEnabled: continuousPlaybackEnabled,
               ),
             ),
           );
         }
+
+        Future<void> unmount(WidgetTester tester) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        }
+
+        group('of a series set to play as one video', () {
+          final oneVideo = series.withContinuousPlayback(continuous: true);
+
+          testWidgets('plays the episodes in one player above its strip', (
+            tester,
+          ) async {
+            _answerNativePlayers(tester);
+
+            await tester.pumpWidget(buildSubject(series: oneVideo));
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsOneWidget);
+            expect(find.byType(PooledFullscreenVideoFeedScreen), findsNothing);
+            expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
+            await unmount(tester);
+          });
+
+          testWidgets('plays one episode at a time while one-video playback '
+              'is off', (tester) async {
+            _answerNativePlayers(tester);
+
+            await tester.pumpWidget(
+              buildSubject(series: oneVideo, continuousPlaybackEnabled: false),
+            );
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            expect(
+              find.byType(PooledFullscreenVideoFeedScreen),
+              findsOneWidget,
+            );
+            await unmount(tester);
+          });
+
+          testWidgets('plays one episode at a time when one is warned', (
+            tester,
+          ) async {
+            _answerNativePlayers(tester);
+
+            await tester.pumpWidget(
+              buildSubject(series: oneVideo, isThumbnailWarned: (_) => true),
+            );
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            expect(
+              find.byType(PooledFullscreenVideoFeedScreen),
+              findsOneWidget,
+            );
+            await unmount(tester);
+          });
+
+          testWidgets('plays one episode at a time when one video cannot', (
+            tester,
+          ) async {
+            _answerNativePlayers(tester, failCreate: true);
+
+            await tester.pumpWidget(buildSubject(series: oneVideo));
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            expect(
+              find.byType(PooledFullscreenVideoFeedScreen),
+              findsOneWidget,
+            );
+            expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
+            await unmount(tester);
+          });
+
+          testWidgets('plays one episode at a time from the one playing when '
+              'it stops working', (tester) async {
+            _answerNativePlayers(tester);
+            final episodes = [
+              episode,
+              for (var part = 2; part <= 3; part++)
+                createTestVideoEvent(
+                  id: 'part-$part-event',
+                  pubkey: author,
+                  rawTags: {'d': 'part-$part'},
+                  dimensions: '720x1280',
+                ),
+            ];
+
+            // Lists follow their updates in the app.
+            await tester.pumpWidget(
+              buildSubject(
+                series: oneVideo,
+                videos: episodes,
+                followListUpdates: true,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            tester
+                .widget<SeriesContinuousPlayer>(
+                  find.byType(SeriesContinuousPlayer),
+                )
+                .onUnavailable(2);
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            final pageByPage = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            );
+            expect(pageByPage.initialIndex, 2);
+            expect(pageByPage.initialVideoId, 'part-3-event');
+            await unmount(tester);
+          });
+
+          testWidgets('plays one episode at a time from the one playing when '
+              'an episode comes to need a warning', (tester) async {
+            _answerNativePlayers(tester);
+            final episodes = [
+              episode,
+              for (var part = 2; part <= 3; part++)
+                createTestVideoEvent(
+                  id: 'part-$part-event',
+                  pubkey: author,
+                  rawTags: {'d': 'part-$part'},
+                  dimensions: '720x1280',
+                ),
+            ];
+
+            // Lists follow their updates in the app.
+            await tester.pumpWidget(
+              buildSubject(
+                series: oneVideo,
+                videos: episodes,
+                followListUpdates: true,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            tester
+                .widget<SeriesContinuousPlayer>(
+                  find.byType(SeriesContinuousPlayer),
+                )
+                .onEpisodeShown!(episodes[2]);
+            // A community label lands on the first episode while the third
+            // plays.
+            await tester.pumpWidget(
+              buildSubject(
+                series: oneVideo,
+                videos: episodes,
+                isThumbnailWarned: (video) => video.id == episode.id,
+                followListUpdates: true,
+              ),
+            );
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            final pageByPage = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            );
+            expect(pageByPage.initialIndex, 2);
+            expect(pageByPage.initialVideoId, 'part-3-event');
+            await unmount(tester);
+          });
+        });
+
+        testWidgets('plays a series not set to one video one episode at a '
+            'time', (tester) async {
+          await tester.pumpWidget(buildSubject(series: series));
+          await tester.pump();
+
+          expect(find.byType(SeriesContinuousPlayer), findsNothing);
+          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+          await unmount(tester);
+        });
 
         setUpAll(() => registerFallbackValue(episode));
 

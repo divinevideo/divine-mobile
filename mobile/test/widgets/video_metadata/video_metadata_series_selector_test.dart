@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -100,6 +102,7 @@ void main() {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
+    bool continuousOffered = false,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -116,6 +119,9 @@ void main() {
             (ref) async => const <CuratedList>[],
           ),
           videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+          isFeatureEnabledProvider(
+            FeatureFlag.seriesContinuousPlayback,
+          ).overrideWithValue(continuousOffered),
         ],
         home: const Scaffold(body: VideoMetadataSeriesSelector()),
       ),
@@ -476,6 +482,40 @@ void main() {
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
         );
+      });
+
+      testWidgets('posts into a new series set to play as one video', (
+        tester,
+      ) async {
+        final container = await pumpField(tester, continuousOffered: true);
+        await openSheet(tester);
+        await openForm(tester);
+        expect(
+          find.text(l10n.videoSeriesContinuousOffSubtitle),
+          findsOneWidget,
+        );
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Song');
+        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
+        await tester.pump();
+        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Song', continuous: true),
+        );
+      });
+
+      testWidgets('offers no one-video playback while it is off', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
       });
 
       testWidgets('creates nothing until the post goes out', (tester) async {

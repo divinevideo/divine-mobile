@@ -2465,6 +2465,13 @@ internal class DivineVideoPlayerInstance(
             "pixelWidthHeightRatio" to layout.pixelWidthHeightRatio,
             "rotationDegrees" to layout.rotationDegrees,
         )
+        // The clip's own position and length, which the global ones above
+        // cannot give until the timeline knows every clip's duration.
+        val clipSpeed = clipSpeeds.getOrElse(currentIndex) { 1.0f }
+        map["clipPositionMs"] = sourceToPlaybackMs(exoPlayer.currentPosition, clipSpeed)
+        currentClipDurationMs(exoPlayer, currentIndex)?.let {
+            map["clipDurationMs"] = sourceToPlaybackMs(it, clipSpeed)
+        }
         if (didCompleteLoop) map["didCompleteLoop"] = true
         if (statusString == "paused" && pendingGlobalStartMs <= 0) {
             shownGlobalPlaybackMs(exoPlayer)?.let { map["shownPositionMs"] = it }
@@ -2651,6 +2658,14 @@ internal class DivineVideoPlayerInstance(
      */
     private fun currentGlobalPlaybackMs(exoPlayer: ExoPlayer): Long =
         globalPlaybackMs(exoPlayer, exoPlayer.currentPosition)
+
+    /** The source duration of the clip at [index], or `null` while unknown. */
+    private fun currentClipDurationMs(exoPlayer: ExoPlayer, index: Int): Long? {
+        val timeline = exoPlayer.currentTimeline
+        if (index < 0 || index >= timeline.windowCount) return null
+        val durationMs = timeline.getWindow(index, Timeline.Window()).durationMs
+        return if (durationMs < 0) null else durationMs
+    }
 
     /**
      * Where the frame on screen sits on the global timeline.
