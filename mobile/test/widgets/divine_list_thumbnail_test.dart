@@ -141,6 +141,7 @@ void main() {
       Widget buildSubject({
         required CuratedList curatedList,
         VoidCallback? onTap,
+        int? videoCount,
         List<Override> overrides = const [],
       }) {
         return ProviderScope(
@@ -157,6 +158,7 @@ void main() {
                   child: SingleChildScrollView(
                     child: DivineListThumbnail.videos(
                       curatedList: curatedList,
+                      videoCount: videoCount,
                       onTap: onTap ?? () {},
                     ),
                   ),
@@ -478,6 +480,23 @@ void main() {
             isA<PassiveAuthThumbnailImage>(),
           ]),
         );
+      });
+
+      testWidgets('keeps colour clouds under a picture past a stale video '
+          'count', (tester) async {
+        // Explore and search pass the search index's count, which can lag
+        // behind the thumbnails a list resolved.
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['https://example.com/thumb1.jpg'],
+            ),
+            videoCount: 0,
+          ),
+        );
+
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+        expect(find.byType(ThumbnailColorClouds), findsOneWidget);
       });
 
       testWidgets('keeps the colour clouds uncovered while a picture loads '
