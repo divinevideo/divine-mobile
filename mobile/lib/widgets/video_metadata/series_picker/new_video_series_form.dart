@@ -19,7 +19,10 @@ import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 /// coming back keeps what was typed.
 class NewVideoSeriesForm extends StatefulWidget {
   /// Creates the form.
-  const NewVideoSeriesForm({super.key});
+  const NewVideoSeriesForm({this.scrollController, super.key});
+
+  /// Scrolls the form; a sheet passes its own so dragging the form resizes it.
+  final ScrollController? scrollController;
 
   @override
   State<NewVideoSeriesForm> createState() => _NewVideoSeriesFormState();
@@ -48,6 +51,7 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
   Widget build(BuildContext context) {
     final form = context.read<NewVideoSeriesFormCubit>();
     return ListView(
+      controller: widget.scrollController,
       padding: const EdgeInsets.all(16),
       children: [
         ListNameField(

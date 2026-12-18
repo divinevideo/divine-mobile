@@ -613,6 +613,11 @@ void main() {
 // Keys intentionally allowed to fall back to English until a translation pass.
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
+  // Series: create a series with its episodes from Explore; translation debt.
+  'seriesCreateNext',
+  'seriesCreateSkip',
+  'seriesCreateEmptyTitle',
+  'seriesCreateEmptyBody',
   // Library reaction shortcut; uses English until translated.
   'libraryRecordReaction',
   // Verify: renewing a sign-in link in place; translation debt.

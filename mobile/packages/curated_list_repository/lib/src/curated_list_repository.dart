@@ -608,8 +608,12 @@ class CuratedListRepository {
   }
 
   /// One page of the public video series every creator made, from
-  /// FunnelCake's list index, the most recently updated series first.
-  /// [cursor] is the [SeriesDiscoveryPage.nextCursor] of the page before.
+  /// FunnelCake's list index, in [order]: the most recently updated series
+  /// first by default. [cursor] is the [SeriesDiscoveryPage.nextCursor] of
+  /// the page before, read in the same [order].
+  ///
+  /// A server from before list sorting answers
+  /// [SeriesDiscoveryOrder.popular] in the default order.
   ///
   /// Emits the index's page first, each series with the leading episodes the
   /// index previews. Then, when the page holds any series, it emits the page
@@ -630,6 +634,7 @@ class CuratedListRepository {
   Stream<SeriesDiscoveryPage> discoverSeries({
     String? cursor,
     int limit = kSeriesDiscoveryPageSize,
+    SeriesDiscoveryOrder order = SeriesDiscoveryOrder.newest,
   }) async* {
     if (!_funnelcakeApiClient.isAvailable) {
       throw const PublicCuratedListReadUnavailableException();
@@ -639,6 +644,11 @@ class CuratedListRepository {
       limit: limit,
       cursor: cursor,
       series: PublicListSeriesFilter.only,
+      sort: switch (order) {
+        // The server's default, so the request stays as it always was.
+        SeriesDiscoveryOrder.newest => null,
+        SeriesDiscoveryOrder.popular => PublicListSort.popular,
+      },
     );
     final series = <String, DiscoveredSeries>{};
     for (final card in page.cards) {

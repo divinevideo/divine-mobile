@@ -1,6 +1,15 @@
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
 
+/// The order series discovery returns series in.
+enum SeriesDiscoveryOrder {
+  /// The series with the newest episode first.
+  newest,
+
+  /// The series whose episodes have the most loops first.
+  popular,
+}
+
 /// One episode a discovered series previews: its video, title and cover.
 class DiscoveredSeriesEpisode extends Equatable {
   /// Creates a [DiscoveredSeriesEpisode].

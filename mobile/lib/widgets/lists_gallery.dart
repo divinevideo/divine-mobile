@@ -13,17 +13,14 @@ import 'package:openvine/widgets/create_list_action.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/floating_header_sliver.dart';
+import 'package:openvine/widgets/gallery_switch_header.dart';
 
-/// Space between the gallery and the edges of the tab.
+/// Space beside the cards, as beside the switch.
 const double _galleryMargin = 16;
 
 /// Half the space between the switch and the first cards: this much belongs to
-/// the switch, so cards passing under it never touch it.
-const double _switchGap = 8;
-
-/// How far the create button's 48px tap area reaches past the 44px it shows,
-/// on each side.
-const double _createButtonOverhang = 2;
+/// the cards.
+const double _switchGap = GallerySwitchSliver.gap;
 
 /// Space under the last row of cards.
 const double _galleryBottomMargin = 24;
@@ -55,7 +52,7 @@ class ListsGallery extends StatefulWidget {
   });
 
   /// Where the switch ends, from the top of the gallery.
-  static const double switchBottom = _galleryMargin + CollapsingToggle.height;
+  static const double switchBottom = GallerySwitchSliver.switchBottom;
 
   /// The kind on screen.
   final ListsGalleryKind selected;
@@ -422,24 +419,10 @@ class ListsGalleryPage extends StatelessWidget {
       controller: gallery.scroll,
       physics: gallery.physics,
       slivers: [
-        FloatingHeaderSliver(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : CollapsingToggle.transitionDuration,
-          child: ColoredBox(
-            color: gallery.ground,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                _galleryMargin,
-                _galleryMargin,
-                _galleryMargin - _createButtonOverhang,
-                _switchGap,
-              ),
-              child:
-                  gallery.header ??
-                  const SizedBox(height: CollapsingToggle.height),
-            ),
-          ),
+        GallerySwitchSliver(
+          ground: gallery.ground,
+          child:
+              gallery.header ?? const SizedBox(height: CollapsingToggle.height),
         ),
         const _GalleryRecoveryNotice(),
         sliverBuilder(context, gallery.columns),
@@ -481,25 +464,18 @@ class _GalleryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _KindSwitch(selected: selected, onSelected: onSelected),
-          ),
+    return GallerySwitchBar(
+      toggle: _KindSwitch(selected: selected, onSelected: onSelected),
+      createButton: CreateListAction(
+        onCreate: onCreate,
+        builder: (context, startCreate) => DivineIconButton(
+          icon: DivineIconName.plus,
+          type: DivineIconButtonType.secondary,
+          size: DivineIconButtonSize.small,
+          semanticLabel: context.l10n.listCreateNewList,
+          onPressed: startCreate,
         ),
-        CreateListAction(
-          onCreate: onCreate,
-          builder: (context, startCreate) => DivineIconButton(
-            icon: DivineIconName.plus,
-            type: DivineIconButtonType.secondary,
-            size: DivineIconButtonSize.small,
-            semanticLabel: context.l10n.listCreateNewList,
-            onPressed: startCreate,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

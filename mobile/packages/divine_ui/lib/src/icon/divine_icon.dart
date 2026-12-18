@@ -271,6 +271,10 @@ enum DivineIconName {
   save('save'),
   scissors('scissors'),
   scribble('scribble'),
+
+  /// A badge with a scalloped edge, like a "New!" sticker: the newest
+  /// first.
+  seal('seal'),
   sealCheck('seal_check'),
   sealCheckFill('seal_check_fill'),
   sealWarning('seal_warning'),

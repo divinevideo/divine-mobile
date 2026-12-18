@@ -2562,6 +2562,19 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Nie ma innych filmów do dodania';
 
   @override
+  String get seriesCreateNext => 'Next';
+
+  @override
+  String get seriesCreateSkip => 'Skip';
+
+  @override
+  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Zarządzaj odcinkami';
 
   @override

@@ -119,6 +119,7 @@ void main() {
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(PublicListKind.videos);
     registerFallbackValue(PublicListSeriesFilter.only);
+    registerFallbackValue(PublicListSort.popular);
     registerFallbackValue(Duration.zero);
   });
 
@@ -142,6 +143,35 @@ void main() {
           limit: 10,
           cursor: 'o:20',
           series: PublicListSeriesFilter.only,
+        ),
+      ).called(1);
+    });
+
+    test('asks the index for the most popular series', () async {
+      when(
+        () => funnelcakeApiClient.discoverLists(
+          kind: any(named: 'kind'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+          series: any(named: 'series'),
+          sort: any(named: 'sort'),
+        ),
+      ).thenAnswer((_) async => const ListSearchResponse(cards: []));
+
+      await createRepository()
+          .discoverSeries(
+            cursor: 'o:20',
+            order: SeriesDiscoveryOrder.popular,
+          )
+          .toList();
+
+      verify(
+        () => funnelcakeApiClient.discoverLists(
+          kind: PublicListKind.videos,
+          limit: kSeriesDiscoveryPageSize,
+          cursor: 'o:20',
+          series: PublicListSeriesFilter.only,
+          sort: PublicListSort.popular,
         ),
       ).called(1);
     });

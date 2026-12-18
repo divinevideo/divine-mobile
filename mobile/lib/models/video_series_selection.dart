@@ -65,6 +65,12 @@ final class ExistingVideoSeries extends VideoSeriesSelection {
   /// The series' name when it was chosen, shown until its list is read.
   final String? name;
 
+  /// The series owner's hex pubkey, from [coordinate].
+  String get pubkey => coordinate.split(':')[1];
+
+  /// The series' `d` tag, from [coordinate]; it may hold colons itself.
+  String get listId => coordinate.split(':').skip(2).join(':');
+
   @override
   Map<String, dynamic> toJson() => {
     VideoSeriesSelection._coordinateKey: coordinate,

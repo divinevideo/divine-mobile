@@ -13,14 +13,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/series_discovery/cubit/series_discovery_cubit.dart';
 import 'package:openvine/features/series_discovery/view/series_discovery_row.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/explore/tabs/explore_series_tab.dart';
+import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
+import 'package:openvine/widgets/collapsing_toggle.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -37,6 +44,24 @@ class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}
 
 class _MockSeenVideosService extends Mock implements SeenVideosService {}
+
+class _MockCuratedListService extends Mock implements CuratedListService {}
+
+class _MockTagPublisher extends Mock implements VideoSeriesTagPublisher {}
+
+/// A list store that holds none of the series it is asked for, so the New
+/// series sheet's episode step shows a message instead of the owner's videos.
+class _NoLists extends CuratedListsState {
+  _NoLists(this._service);
+
+  final CuratedListService _service;
+
+  @override
+  CuratedListService get service => _service;
+
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -592,7 +617,11 @@ void main() {
       );
     });
 
-    Widget buildTab() => testMaterialApp(
+    Widget buildTab({
+      bool selector = false,
+      CreateSeriesForPublish? createSeries,
+      MockGoRouter? goRouter,
+    }) => testMaterialApp(
       theme: VineTheme.theme,
       additionalOverrides: [
         curatedListRepositoryProvider.overrideWithValue(repository),
@@ -600,8 +629,26 @@ void main() {
         userProfileReactiveProvider.overrideWith(
           (ref, pubkey) => Stream.value(null),
         ),
+        isFeatureEnabledProvider(
+          FeatureFlag.seriesTabSelector,
+        ).overrideWithValue(selector),
+        createSeriesForPublishProvider.overrideWithValue(createSeries),
+        curatedListsStateProvider.overrideWith(() {
+          final service = _MockCuratedListService();
+          when(() => service.lists).thenReturn(const []);
+          return _NoLists(service);
+        }),
+        canPostIntoSeriesProvider.overrideWithValue(true),
+        videoSeriesTagPublisherProvider.overrideWithValue(_MockTagPublisher()),
       ],
-      home: const Scaffold(body: ExploreSeriesTab()),
+      home: MockGoRouterProvider(
+        goRouter: goRouter ?? MockGoRouter(),
+        child: const Scaffold(body: ExploreSeriesTab()),
+      ),
+    );
+
+    Finder icon(DivineIconName name) => find.byWidgetPredicate(
+      (widget) => widget is DivineIcon && widget.icon == name,
     );
 
     testWidgets('loads the first page and marks the episodes watched', (
@@ -639,6 +686,138 @@ void main() {
       verify(
         () => repository.discoverSeries(limit: any(named: 'limit')),
       ).called(1);
+    });
+
+    group('selector', () {
+      testWidgets('is not there while its flag is off', (tester) async {
+        await tester.pumpWidget(buildTab());
+        await tester.pump();
+
+        expect(find.text('Night markets'), findsOneWidget);
+        expect(
+          find.byType(CollapsingToggle<SeriesDiscoveryOrder>),
+          findsNothing,
+        );
+        expect(icon(DivineIconName.plus), findsNothing);
+      });
+
+      testWidgets('shows the newest series first, over the series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTab(selector: true));
+        await tester.pump();
+
+        expect(find.text(_l10n.exploreTabNew), findsOneWidget);
+        expect(find.text('Night markets'), findsOneWidget);
+        verify(
+          () => repository.discoverSeries(limit: any(named: 'limit')),
+        ).called(1);
+      });
+
+      testWidgets('reads the popular series when Popular is chosen', (
+        tester,
+      ) async {
+        when(
+          () => repository.discoverSeries(
+            limit: any(named: 'limit'),
+            order: SeriesDiscoveryOrder.popular,
+          ),
+        ).thenAnswer(
+          (_) => Stream.value(const SeriesDiscoveryPage(series: [])),
+        );
+        await tester.pumpWidget(buildTab(selector: true));
+        await tester.pump();
+
+        await tester.tap(icon(DivineIconName.trendUp));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => repository.discoverSeries(
+            limit: any(named: 'limit'),
+            order: SeriesDiscoveryOrder.popular,
+          ),
+        ).called(1);
+        expect(find.text('Night markets'), findsNothing);
+        expect(find.text(_l10n.seriesDiscoveryEmptyTitle), findsOneWidget);
+        expect(find.text(_l10n.exploreTabPopular), findsOneWidget);
+      });
+
+      testWidgets('keeps the create button off while no series can be made', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTab(selector: true));
+        await tester.pump();
+
+        final button = tester.widget<DivineIconButton>(
+          find.ancestor(
+            of: icon(DivineIconName.plus),
+            matching: find.byType(DivineIconButton),
+          ),
+        );
+        expect(button.onPressed, isNull);
+      });
+
+      testWidgets('creates a series and opens its page once it is left', (
+        tester,
+      ) async {
+        final created = ExistingVideoSeries(
+          '30005:$_author:new-series',
+          name: 'Road trip',
+        );
+        final requests = <NewVideoSeries>[];
+        final goRouter = MockGoRouter();
+        when(
+          () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) async {});
+        await tester.pumpWidget(
+          buildTab(
+            selector: true,
+            goRouter: goRouter,
+            createSeries: (request) async {
+              requests.add(request);
+              return created;
+            },
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(icon(DivineIconName.plus));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'Road trip');
+        await tester.pump();
+        await tester.tap(
+          find.widgetWithText(DivineButton, _l10n.seriesCreateNext),
+        );
+        await tester.pumpAndSettle();
+
+        expect(requests, [const NewVideoSeries(name: 'Road trip')]);
+        verifyNever(
+          () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+        );
+
+        await tester.tap(
+          find.widgetWithText(DivineButton, _l10n.seriesCreateSkip),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(DivineButton, _l10n.seriesCreateSkip).last,
+        );
+        await tester.pumpAndSettle();
+
+        final captured = verify(
+          () => goRouter.push<void>(
+            captureAny(),
+            extra: captureAny(named: 'extra'),
+          ),
+        ).captured;
+        expect(
+          Uri.parse(captured[0] as String).pathSegments,
+          containsAllInOrder([_author, 'new-series']),
+        );
+        final extra = captured[1] as CuratedListRouteExtra;
+        expect(extra.listName, 'Road trip');
+        expect(extra.authorPubkey, _author);
+      });
     });
   });
 }

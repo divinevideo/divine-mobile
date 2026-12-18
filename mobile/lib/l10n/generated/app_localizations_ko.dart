@@ -2321,6 +2321,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
 
   @override
+  String get seriesCreateNext => 'Next';
+
+  @override
+  String get seriesCreateSkip => 'Skip';
+
+  @override
+  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+
+  @override
   String get seriesManageEpisodesTitle => '에피소드 관리';
 
   @override

@@ -115,6 +115,22 @@ void main() {
       });
     });
 
+    group('ExistingVideoSeries address parts', () {
+      test('reads the owner and the d tag from the address', () {
+        final series = ExistingVideoSeries(coordinate);
+
+        expect(series.pubkey, creator);
+        expect(series.listId, '9c1d4e2a-series');
+      });
+
+      test('keeps the colons a d tag holds', () {
+        final series = ExistingVideoSeries('$coordinate:part:two');
+
+        expect(series.pubkey, creator);
+        expect(series.listId, '9c1d4e2a-series:part:two');
+      });
+    });
+
     group('equality', () {
       test('tells an existing series from a new one', () {
         expect(
