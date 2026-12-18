@@ -122,6 +122,8 @@ class DivineVideoDraft {
     Duration? maxOutputDuration,
     Map<int, VideoSeriesPartDetails> seriesParts = const {},
     List<Duration> seriesCuts = const [],
+    int seriesPartsPublished = 0,
+    String? seriesEpisodeNotAdded,
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -162,6 +164,8 @@ class DivineVideoDraft {
       maxOutputDuration: maxOutputDuration,
       seriesParts: seriesParts,
       seriesCuts: seriesCuts,
+      seriesPartsPublished: seriesPartsPublished,
+      seriesEpisodeNotAdded: seriesEpisodeNotAdded,
     );
   }
 
