@@ -1166,9 +1166,6 @@ void main() {
     });
   });
 
-  // A freshly built NostrClient reports an empty publicKey until something
-  // refreshes it from the signer, and filling that cache rebuilds nothing.
-  // Ownership must come from the session identity instead (#7049).
   group('a sticker comment', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
     final stickerComment = CommentBuilder()
@@ -1251,6 +1248,9 @@ void main() {
     });
   });
 
+  // A freshly built NostrClient reports an empty publicKey until something
+  // refreshes it from the signer, and filling that cache rebuilds nothing.
+  // Ownership must come from the session identity instead (#7049).
   group('ownership comes from the session, not the client key cache', () {
     const otherHexPubkey =
         'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';

@@ -231,7 +231,7 @@ class _VideoReplyTile extends StatelessWidget {
 /// The size a sticker comment is drawn at in the list.
 const double _profileCommentStickerSize = 64;
 
-/// Card widget for a text comment in the list.
+/// Card widget for a non-video comment in the list.
 class _ProfileCommentCard extends StatelessWidget {
   const _ProfileCommentCard({required this.comment});
 

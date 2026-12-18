@@ -4,8 +4,8 @@
 import 'package:divine_ui/divine_ui.dart' show DivineStickerName;
 import 'package:models/models.dart' show DmMessage, StickerData;
 
-/// A Divine sticker as a direct message carries it: which one, and whether it
-/// is the moving version.
+/// A Divine sticker in a message or comment: which one, and whether it is
+/// the moving version.
 typedef DmStickerContent = ({DivineStickerName name, bool animated});
 
 /// A Divine sticker sent as a direct message or a comment.
