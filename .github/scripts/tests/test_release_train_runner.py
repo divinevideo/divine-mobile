@@ -630,9 +630,10 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(saved["holds"]["android"], dispatch)
         self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
         self.assertIn("already recovered in the Android preview", report)
-        _, live, _ = self.mixed_tick("production", state, ledger, extra=extra)
+        _, live, _ = self.mixed_tick("production", state, ledger, extra=extra, acknowledge=dispatch)
         self.assertEqual(live["holds"]["android"], "android-upload:10")
         self.assertEqual(live["operations"][dispatch]["status"], "done")
+        self.assertNotIn("android-upload:10", live.get("acknowledged", []))
 
     def test_preview_recovers_written_rejection_before_proposing_direct_build(self):
         ledger = release_train_fakes.MemoryLedgerStore({
@@ -1506,7 +1507,7 @@ class NotesPreparationJournalTest(unittest.TestCase):
         transfer_faults = {"short response", "early EOF", "download timeout"}
         for fault in (
             "first read", "second read", "missing artifacts", "temporary directory",
-            "metadata timeout", *sorted(transfer_faults),
+            "metadata timeout", "missing commit", *sorted(transfer_faults),
         ):
             with self.subTest(fault=fault), patch("urllib.request.build_opener") as opener:
                 runtime = runner.Runtime.__new__(runner.Runtime)
@@ -1521,7 +1522,9 @@ class NotesPreparationJournalTest(unittest.TestCase):
                     runtime.ledger.read_json.return_value = record
                     if fault != "metadata timeout":
                         runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
-                    if fault in transfer_faults:
+                    if fault == "missing commit":
+                        runtime.cm.return_value["data"].pop("commit")
+                    if fault in transfer_faults or fault == "missing commit":
                         runtime.cm.return_value["data"]["artifacts"] = [
                             {"name": record["artifact_name"], "url": "https://codemagic.io/artifacts/123"},
                         ]

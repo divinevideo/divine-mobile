@@ -2267,7 +2267,12 @@ class Runtime:
             raise BeforeStoreMutationError(
                 "Cannot retrieve Android build metadata. Google Play was not contacted"
             ) from None
-        if (provider.get("commit") or {}).get("hash") != record["sha"]:
+        source = (provider.get("commit") or {}).get("hash")
+        if not source:
+            raise BeforeStoreMutationError(
+                "Android build source is unavailable. Google Play was not contacted"
+            )
+        if source != record["sha"]:
             raise ProviderError("Deferred Codemagic source differs")
         matches = [
             a for a in provider["artifacts"] if a["name"] == record["artifact_name"]
@@ -2436,7 +2441,18 @@ def main(env=os.environ):
     planning_state = observe(snapshot, state)
     reconcile_operations(planning_state, snapshot)
     acknowledgement = env.get("RELEASE_ACKNOWLEDGE", "")
-    preview_note = None
+    acknowledgement_note = None
+    scopes = ("android", *SIGNING_KINDS)
+    saved = {state.get("holds", {}).get(p) for p in scopes}
+    projected = {planning_state.get("holds", {}).get(p) for p in scopes}
+    if acknowledgement and acknowledgement in saved - projected:
+        # Discovery already satisfied this request. Never transfer it to
+        # the upload hold that the recovered dispatch may have masked.
+        acknowledgement_note = (
+            "The requested hold already recovered in the Android preview. Saved state is unchanged."
+            if android_preview else "The requested Android hold already recovered."
+        )
+        acknowledgement = ""
     if not android_preview:
         state = planning_state
     else:
@@ -2444,14 +2460,8 @@ def main(env=os.environ):
         state = observe(snapshot | {"android": {}}, state)
         reconcile_operations(state, snapshot, apple_only=True)
         if acknowledgement:
-            scopes = ("android", *SIGNING_KINDS)
-            saved = {state.get("holds", {}).get(p) for p in scopes}
-            projected = {planning_state.get("holds", {}).get(p) for p in scopes}
-            if acknowledgement in saved - projected:
-                preview_note = "The requested hold already recovered in the Android preview. Saved state is unchanged."
-                acknowledgement = ""
-            elif acknowledgement in projected or acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX):
-                preview_note = "Android acknowledgement is preview-only. Saved state is unchanged."
+            if acknowledgement in projected or acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX):
+                acknowledgement_note = "Android acknowledgement is preview-only. Saved state is unchanged."
             else:
                 acknowledge(state, acknowledgement, snapshot, apple_only=True)
     if acknowledgement:
@@ -2523,8 +2533,8 @@ def main(env=os.environ):
         except ProviderError:
             snapshot = snapshot | {"android_publisher_unavailable": True}
     plan = plan_tick(snapshot, planning_state, levels)
-    if preview_note:
-        plan["reasons"].append(preview_note)
+    if acknowledgement_note:
+        plan["reasons"].append(acknowledgement_note)
     plan["errors"].extend(backfill_errors)
     screen_android_build_preview(plan, runtime, dry)
     store_review_approval = (
