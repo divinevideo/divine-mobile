@@ -84,12 +84,18 @@ String _displayNameOf(
 ///
 /// Needs an [OtherProfileBloc] for [pubkey] above [context]. [onBlocked] runs
 /// once the viewer has blocked the account, for a screen that then closes.
+///
+/// [onUnfollow] unfollows in place of the menu, which then neither unfollows
+/// nor reports the outcome. It is for a caller whose follow button owns the
+/// follow, and with it what follows the follow, such as a follower count and
+/// the message for a failure.
 Future<void> showProfileMoreActions(
   BuildContext context,
   WidgetRef ref, {
   required String pubkey,
   String? displayNameHint,
   VoidCallback? onBlocked,
+  VoidCallback? onUnfollow,
 }) async {
   final l10n = context.l10n;
   final otherProfileBloc = context.read<OtherProfileBloc>();
@@ -146,12 +152,16 @@ Future<void> showProfileMoreActions(
         );
       }
     case MoreSheetResult.unfollow:
-      await _unfollow(
-        context,
-        ref,
-        pubkey: pubkey,
-        displayNameHint: displayNameHint,
-      );
+      if (onUnfollow != null) {
+        onUnfollow();
+      } else {
+        await _unfollow(
+          context,
+          ref,
+          pubkey: pubkey,
+          displayNameHint: displayNameHint,
+        );
+      }
     case MoreSheetResult.report:
       await ReportContentDialog.showForUser(context, userPubkey: pubkey);
     case MoreSheetResult.blockConfirmed:
