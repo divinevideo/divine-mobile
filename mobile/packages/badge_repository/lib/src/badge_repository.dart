@@ -1801,24 +1801,22 @@ class BadgeRepository {
   /// The relays have the last word, since they hold the list its owner signed
   /// and who else was awarded each badge. A badge already shown keeps its
   /// place, so none moves under a finger.
+  ///
+  /// A read started again while badges are on screen, as when the relays
+  /// connect, passes them as [showing] and starts from them rather than from
+  /// the shorter saved copy.
   Stream<List<ProfileBadgeViewData>> watchAcceptedBadgesForProfile(
-    String pubkey,
-  ) async* {
-    // A read started again, as when the relays connect, picks up from what
-    // is on screen rather than from the shorter saved copy.
-    var shown =
-        _lastShownAcceptedBadges[pubkey] ?? await _savedAcceptedBadges(pubkey);
+    String pubkey, {
+    List<ProfileBadgeViewData>? showing,
+  }) async* {
+    var shown = showing ?? await _savedAcceptedBadges(pubkey);
     if (shown.isNotEmpty) yield shown;
     // The index lags a change the viewer just published to their own list.
     if (pubkey.isEmpty || pubkey == _currentPubkey()) {
       final fromRelays = await loadAcceptedBadgesForProfile(pubkey);
       // The relays also decide the order here: the owner may just have
       // changed it.
-      shown = List.unmodifiable(
-        _keepShownDefinitions(fromRelays, shown: shown),
-      );
-      yield shown;
-      _rememberShown(pubkey, shown);
+      yield List.unmodifiable(_keepShownDefinitions(fromRelays, shown: shown));
       return;
     }
 
@@ -1842,32 +1840,9 @@ class BadgeRepository {
         // After the yield, which a cancelled read never returns from, so
         // an abandoned read cannot overwrite a newer one's list.
         yield shown;
-        _rememberShown(pubkey, shown);
       }
     }
   }
-
-  /// The badges last shown per profile, newest last, for a read started
-  /// again while they are on screen. Few profiles are open at once.
-  final _lastShownAcceptedBadges = <String, List<ProfileBadgeViewData>>{};
-  static const _lastShownAcceptedBadgesLimit = 16;
-
-  void _rememberShown(String pubkey, List<ProfileBadgeViewData> badges) {
-    _lastShownAcceptedBadges
-      ..remove(pubkey)
-      ..[pubkey] = badges;
-    if (_lastShownAcceptedBadges.length > _lastShownAcceptedBadgesLimit) {
-      _lastShownAcceptedBadges.remove(_lastShownAcceptedBadges.keys.first);
-    }
-  }
-
-  /// Forgets the badges last shown for [pubkey], once nothing shows them.
-  ///
-  /// [watchAcceptedBadgesForProfile] starts a read again from what is on
-  /// screen, so a re-read does not move badges. A later visit starts from
-  /// the saved copy instead, in the order its owner chose.
-  void forgetShownBadges(String pubkey) =>
-      _lastShownAcceptedBadges.remove(pubkey);
 
   List<ProfileBadgeViewData> _reconcileAcceptedBadges({
     required List<ProfileBadgeViewData> shown,
@@ -1972,7 +1947,9 @@ class BadgeRepository {
     String pubkey,
   ) async {
     try {
-      return await _acceptedBadges(pubkey, _queryRelays);
+      // Relays only: the cache would hand back the saved copy, already
+      // shown, as if the relays had answered.
+      return await _acceptedBadges(pubkey, _queryRelaysOnly);
     } on Exception catch (error, stackTrace) {
       Log.warning(
         'Could not read profile badges from the relays',
@@ -2015,6 +1992,9 @@ class BadgeRepository {
       return const [];
     }
   }
+
+  Future<List<Event>> _queryRelaysOnly(Filter filter) =>
+      _nostrClient.queryEvents([filter], useCache: false);
 
   Future<List<Event>> _queryRelays(Filter filter) =>
       _nostrClient.queryEvents([filter]);

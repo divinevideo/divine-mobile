@@ -169,7 +169,7 @@ void main() {
         overrides: [
           profileAcceptedBadgesProvider(
             _ownerHex,
-          ).overrideWith((ref) => Stream.value([_badge(badgeName)])),
+          ).overrideWith(() => _FixedBadges([_badge(badgeName)])),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -330,4 +330,14 @@ void main() {
       expect(find.text('Glitter'), findsNothing);
     });
   });
+}
+
+/// Shows a fixed list of badges, as if every source had answered.
+class _FixedBadges extends ProfileAcceptedBadgesNotifier {
+  _FixedBadges(this.badges) : super('');
+
+  final List<ProfileBadgeViewData> badges;
+
+  @override
+  Stream<List<ProfileBadgeViewData>> build() => Stream.value(badges);
 }

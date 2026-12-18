@@ -83,7 +83,9 @@ void main() {
       dismissalSigner = LocalNostrSigner(_eventId(101));
       lastSignedEvent = () => signedEvent;
 
-      when(() => nostrClient.queryEvents(any())).thenAnswer((_) async => []);
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((_) async => []);
       when(
         () => nostrClient.queryEventsDetailed(
           any(),
@@ -221,7 +223,10 @@ void main() {
       'a load awaiting awards cannot restore erased compatibility inputs',
       () async {
         final awards = Completer<List<Event>>();
-        when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
           final filters = call.positionalArguments.single as List<Filter>;
           return filters.first.kinds?.contains(EventKind.badgeAward) == true
               ? awards.future
@@ -255,7 +260,12 @@ void main() {
         'a dashboard load awaiting awards gives way without a StateError',
         () async {
           final awards = Completer<List<Event>>();
-          when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
             final filters = call.positionalArguments.single as List<Filter>;
             return filters.first.kinds?.contains(EventKind.badgeAward) == true
                 ? awards.future
@@ -320,7 +330,9 @@ void main() {
     test('loads decisions while awards are still pending', () async {
       final awards = Completer<List<Event>>();
       var decisionsStarted = false;
-      when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
         final filters = call.positionalArguments.single as List<Filter>;
         return filters.first.kinds?.contains(EventKind.badgeAward) == true
             ? awards.future
@@ -1149,7 +1161,9 @@ void main() {
       expect(await repository.loadSubscriptions(), {coordinate});
 
       final published = lastSignedEvent()!;
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [published],
       );
       final otherDevice = BadgeRepository(
@@ -1212,13 +1226,17 @@ void main() {
           ['a', coordinate.value],
         ],
       );
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [older, newer],
       );
       expect(await repository.loadSubscriptions(), {coordinate});
 
       await repository.setSubscription(coordinate, subscribed: true);
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [older],
       );
       expect(await repository.loadSubscriptions(), {coordinate});
@@ -1231,7 +1249,9 @@ void main() {
           ['d', 'divine.badge_subscriptions'],
         ],
       );
-      when(() => nostrClient.queryEvents(any())).thenAnswer(
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
         (_) async => [sameSecondHigherId],
       );
       expect(await repository.loadSubscriptions(), {coordinate});
@@ -1927,7 +1947,10 @@ void main() {
             final listener = repository.subscriptionChanges.listen(changes.add);
             addTearDown(listener.cancel);
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             expect(await repository.loadSubscriptions(), isNotEmpty);
             expect(await repository.loadSubscriptions(), isNotEmpty);
@@ -1959,7 +1982,10 @@ void main() {
           'eventless reads cannot forget a known signed subscription',
           () async {
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             await repository.loadSubscriptions();
             _stubPagedReads(
@@ -1993,7 +2019,10 @@ void main() {
 
         test('local edits preserve the newest observed signed list', () async {
           when(
-            () => nostrClient.queryEvents(any()),
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
           ).thenAnswer((_) async => [subscription()]);
           await repository.loadSubscriptions();
           final added = BadgeCoordinate(
@@ -2030,7 +2059,10 @@ void main() {
               ),
             );
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             await repository.loadSubscriptions();
             pending.complete(_emptySubscriptionRead);
@@ -2456,7 +2488,10 @@ void main() {
             deferRead(obsolete);
             await repository.loadSubscribedHolders();
             when(
-              () => nostrClient.queryEvents(any()),
+              () => nostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
             ).thenAnswer((_) async => [subscription()]);
             await repository.loadSubscriptions();
             when(
@@ -2535,7 +2570,10 @@ void main() {
         );
 
         expect(await signedOut.loadSubscribedHolders(), isEmpty);
-        verifyNever(() => nostrClient.queryEvents(any()));
+        verifyNever(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        );
       });
 
       test('fails rather than reading a timed-out subscription list as '
@@ -3424,7 +3462,10 @@ void main() {
       /// Answers like a relay, and counts the reads.
       int Function() answerFrom(List<Event> events) {
         var reads = 0;
-        when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
           reads++;
           final filters = call.positionalArguments.single as List<Filter>;
           return events
@@ -3490,7 +3531,12 @@ void main() {
 
     group('watchAcceptedBadgesForProfile', () {
       void answerFromRelaysOnly(List<Event> events) =>
-          when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
             final filters = call.positionalArguments.single as List<Filter>;
             return events
                 .where((event) => filters.any((f) => f.checkEvent(event)))
@@ -3518,7 +3564,8 @@ void main() {
         nostrClient.saved = [list, definition];
         final relay = Completer<List<Event>>();
         when(
-          () => nostrClient.queryEvents(any()),
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
         ).thenAnswer((_) => relay.future);
 
         final first = await repository
@@ -3640,7 +3687,12 @@ void main() {
         name: 'Signed $dTag',
       );
       void answerFromRelays(List<Event> events) =>
-          when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
             final filters = call.positionalArguments.single as List<Filter>;
             return events
                 .where((event) => filters.any((f) => f.checkEvent(event)))
@@ -3670,110 +3722,74 @@ void main() {
         addTearDown(indexedRepository.dispose);
       });
 
-      test('a read started again keeps the badges already shown', () async {
+      test('a read started again starts from the badges shown', () async {
         nostrClient.saved = [
           listOf(['daily']),
           definition('daily'),
         ];
         when(
           () => api.getUserBadges(_pubkey(2)),
-        ).thenAnswer((_) async => [indexed('daily'), indexed('weekly')]);
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) => Completer<List<Event>>().future);
-        // The card keeps listening while it is open.
-        final shownOnCard = <List<String>>[];
-        final card = indexedRepository
-            .watchAcceptedBadgesForProfile(_pubkey(2))
-            .listen(
-              (badges) => shownOnCard.add([
-                for (final badge in badges) badge.displayName,
-              ]),
-            );
-        // Cancelling waits for the relays, which never answer here.
-        addTearDown(() => unawaited(card.cancel()));
-        await pumpEventQueue();
-        expect(shownOnCard.last, ['Signed daily', 'Indexed weekly']);
-
-        // Read again, as when the relays connect: nothing has answered yet.
-        final again = await indexedRepository
-            .watchAcceptedBadgesForProfile(_pubkey(2))
-            .first;
-
-        expect(again.map((badge) => badge.displayName), [
-          'Signed daily',
-          'Indexed weekly',
-        ]);
-      });
-
-      test('a later visit starts from the saved copy again', () async {
-        nostrClient.saved = [
-          listOf(['daily']),
-          definition('daily'),
-        ];
-        when(
-          () => api.getUserBadges(_pubkey(2)),
-        ).thenAnswer((_) async => [indexed('daily'), indexed('weekly')]);
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) => Completer<List<Event>>().future);
-        final card = indexedRepository
-            .watchAcceptedBadgesForProfile(_pubkey(2))
-            .listen((_) {});
-        // Cancelling waits for the relays, which never answer here.
-        addTearDown(() => unawaited(card.cancel()));
-        await pumpEventQueue();
-
-        indexedRepository.forgetShownBadges(_pubkey(2));
-        final visit = await indexedRepository
-            .watchAcceptedBadgesForProfile(_pubkey(2))
-            .first;
-
-        expect(visit.map((badge) => badge.displayName), ['Signed daily']);
-      });
-
-      test('remembers what was shown for a few profiles only', () async {
-        when(
-          () => api.getUserBadges(any()),
-        ).thenAnswer((_) async => [indexed('daily')]);
-        answerFromRelays(const []);
-        // Seventeen profiles in a row push the first one out.
-        for (var profile = 2; profile <= 18; profile++) {
-          await indexedRepository
-              .watchAcceptedBadgesForProfile(_pubkey(profile))
-              .toList();
-        }
-        when(
-          () => nostrClient.queryEvents(any()),
-        ).thenAnswer((_) => Completer<List<Event>>().future);
-        when(
-          () => api.getUserBadges(any()),
         ).thenAnswer((_) => Completer<List<UserBadge>>().future);
-
-        final first = indexedRepository.watchAcceptedBadgesForProfile(
-          _pubkey(2),
-        );
-        final last = indexedRepository.watchAcceptedBadgesForProfile(
-          _pubkey(18),
-        );
-
-        // The first starts from nothing saved; the last from what it showed.
-        expect(
-          await first.first.timeout(
-            const Duration(milliseconds: 50),
-            onTimeout: () => const [],
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+        final shown = [
+          ProfileBadgeViewData(
+            badge: Nip58ProfileBadgeRef(
+              definitionCoordinate: coordinate('weekly'),
+              awardEventId: _eventId(30),
+            ),
           ),
-          isEmpty,
-        );
-        expect(await last.first, isNotEmpty);
+        ];
+
+        final again = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2), showing: shown)
+            .first;
+
+        expect(again, shown);
       });
+
+      test(
+        'keeps its badges when no relay answers, whatever is saved',
+        () async {
+          // Saved from an earlier visit, before the person accepted "weekly".
+          nostrClient.saved = [
+            listOf(['daily']),
+            definition('daily'),
+          ];
+          when(
+            () => api.getUserBadges(_pubkey(2)),
+          ).thenAnswer((_) async => [indexed('daily'), indexed('weekly')]);
+          // No relay is reached; only the cache could answer.
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((call) async {
+            final useCache = call.namedArguments[#useCache] as bool? ?? true;
+            return useCache
+                ? [
+                    listOf(['daily']),
+                    definition('daily'),
+                  ]
+                : [];
+          });
+
+          final answers = await names();
+
+          expect(answers.last, ['Signed daily', 'Indexed weekly']);
+        },
+      );
 
       test('shows its badges without waiting for the relays', () async {
         when(
           () => api.getUserBadges(_pubkey(2)),
         ).thenAnswer((_) async => [indexed('daily')]);
         when(
-          () => nostrClient.queryEvents(any()),
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
         ).thenAnswer((_) => Completer<List<Event>>().future);
 
         final badge =
@@ -3865,7 +3881,8 @@ void main() {
           () => api.getUserBadges(_pubkey(2)),
         ).thenAnswer((_) async => [indexed('daily')]);
         when(
-          () => nostrClient.queryEvents(any()),
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
         ).thenAnswer((_) async => throw Exception('no relay'));
 
         expect((await names()).last, ['Indexed daily']);
@@ -4229,7 +4246,10 @@ void main() {
           readCount++;
           return (events: <Event>[], timedOut: false, noRelays: false);
         });
-        when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
           final filters = call.positionalArguments.single as List<Filter>;
           if (filters.first.kinds!.contains(EventKind.profileBadges)) {
             readCount++;
@@ -4485,7 +4505,12 @@ void main() {
             );
           });
           // Hold the cached display read too, so a write built on it is caught.
-          when(() => nostrClient.queryEvents(any())).thenAnswer((_) async {
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async {
             if (!readStarted.isCompleted) readStarted.complete();
             return readFinished.future;
           });
@@ -5014,7 +5039,9 @@ void main() {
         relayEvents.add(event);
         return _acceptedPublishOutcome(event);
       });
-      when(() => nostrClient.queryEvents(any())).thenAnswer((call) async {
+      when(
+        () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
         final filters = call.positionalArguments.single as List<Filter>;
         return filters.first.kinds?.contains(EventKind.badgeAward) == true
             ? [award]
@@ -6886,7 +6913,10 @@ void main() {
         nostrClient.saved = [definition()];
 
         expect(await repository.hasCreatedBadges(), isTrue);
-        verifyNever(() => nostrClient.queryEvents(any()));
+        verifyNever(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        );
       });
 
       test('asks the relays when the cache cannot be read', () async {
@@ -6915,7 +6945,12 @@ void main() {
           // The first read was sent before the relays connected.
           final early = Completer<List<Event>>();
           var reads = 0;
-          when(() => nostrClient.queryEvents(any())).thenAnswer(
+          when(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
             (_) => ++reads == 1 ? early.future : Future.value([definition()]),
           );
 
@@ -7720,7 +7755,12 @@ void main() {
           final claimants = await repository.loadClaimantPubkeys(coordinate);
 
           expect(claimants, isEmpty);
-          verify(() => nostrClient.queryEvents(any())).called(1);
+          verify(
+            () => nostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).called(1);
         },
       );
     });
@@ -8865,7 +8905,9 @@ Map<String, int> _stubQueries(
     return events;
   }
 
-  when(() => nostrClient.queryEvents(any())).thenAnswer(answer);
+  when(
+    () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+  ).thenAnswer(answer);
   when(
     () => nostrClient.queryEvents(any(), tempRelays: any(named: 'tempRelays')),
   ).thenAnswer(answer);

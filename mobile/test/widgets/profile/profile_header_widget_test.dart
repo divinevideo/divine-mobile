@@ -528,7 +528,10 @@ void main() {
       );
       final badgeRepository = _MockBadgeRepository();
       when(
-        () => badgeRepository.watchAcceptedBadgesForProfile(any()),
+        () => badgeRepository.watchAcceptedBadgesForProfile(
+          any(),
+          showing: any(named: 'showing'),
+        ),
       ).thenAnswer((_) => Stream.value(acceptedProfileBadges));
 
       // renderHeader: false keeps the surrounding tree (and any route already
@@ -4679,7 +4682,10 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.watchAcceptedBadgesForProfile(any()),
+            () => badgeRepository.watchAcceptedBadgesForProfile(
+              any(),
+              showing: any(named: 'showing'),
+            ),
           ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
@@ -4795,7 +4801,10 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.watchAcceptedBadgesForProfile(any()),
+            () => badgeRepository.watchAcceptedBadgesForProfile(
+              any(),
+              showing: any(named: 'showing'),
+            ),
           ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(

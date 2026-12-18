@@ -92,7 +92,12 @@ void main() {
       when(
         () => badges.hasCreatedBadges(),
       ).thenAnswer((_) async => viewerHasBadges);
-      when(() => badges.watchAcceptedBadgesForProfile(any())).thenAnswer(
+      when(
+        () => badges.watchAcceptedBadgesForProfile(
+          any(),
+          showing: any(named: 'showing'),
+        ),
+      ).thenAnswer(
         (_) => Stream.value([
           for (final (index, name) in shown.indexed) _badge(name, index + 1),
         ]),
