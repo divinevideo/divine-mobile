@@ -372,15 +372,16 @@ class CuratedListRelayEvidence {
     }
   }
 
-  /// Records that a relay accepted a revision this device built on top of
-  /// [eventId], so a relay still serving [eventId] is behind.
+  /// Records that this device committed a replacement for [eventId].
+  /// Ordinary sends commit after a socket write, while confirmed sends wait
+  /// for a relay acknowledgement.
   void replaced(String eventId) => _replacedRevisionIds.add(eventId);
 
-  /// Whether this device has published a replacement for [eventId].
+  /// Whether this device has committed a replacement for [eventId].
   ///
-  /// A relay can keep answering with a revision for a moment after accepting
-  /// its replacement. That answer is no edit made elsewhere, even when it
-  /// holds videos the replacement removed.
+  /// A relay can keep answering with the prior revision after a replacement
+  /// was sent. That exact revision carries no new edit from another device,
+  /// even when it holds videos the replacement removed.
   bool wasReplaced(String eventId) => _replacedRevisionIds.contains(eventId);
 
   bool allows(CuratedList list) {
