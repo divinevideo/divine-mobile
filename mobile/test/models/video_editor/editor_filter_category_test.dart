@@ -34,6 +34,49 @@ void main() {
     });
   });
 
+  group('byPopularity', () {
+    test('lists every filter of the picker once', () {
+      final names = [
+        for (final filter in EditorFilterCategory.byPopularity) filter.name,
+      ];
+
+      expect(names, hasLength(EditorFilterCategory.allFilters.length));
+      expect(names.toSet(), {
+        for (final filter in EditorFilterCategory.allFilters) filter.name,
+      });
+    });
+
+    test('puts the most used filters first, in their order', () {
+      final names = [
+        for (final filter in EditorFilterCategory.byPopularity) filter.name,
+      ];
+      const mostUsed = EditorFilterCategory.mostUsedFilterNames;
+
+      expect(names.take(mostUsed.length), mostUsed);
+    });
+
+    test('names only filters the picker offers among the most used', () {
+      for (final name in EditorFilterCategory.mostUsedFilterNames) {
+        expect(editorFilterNamed(name), isNotNull, reason: name);
+      }
+    });
+
+    test('keeps picker order after the most used', () {
+      const mostUsed = EditorFilterCategory.mostUsedFilterNames;
+      final rest = [
+        for (final filter in EditorFilterCategory.byPopularity.skip(
+          mostUsed.length,
+        ))
+          filter.name,
+      ];
+
+      expect(rest, [
+        for (final filter in EditorFilterCategory.allFilters)
+          if (!mostUsed.contains(filter.name)) filter.name,
+      ]);
+    });
+  });
+
   group('editorFilterNamed', () {
     test('finds a filter of the picker by its name', () {
       expect(editorFilterNamed('Crema')?.name, 'Crema');

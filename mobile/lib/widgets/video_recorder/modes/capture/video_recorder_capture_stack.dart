@@ -13,19 +13,22 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_recorder/clip_delete_snackbar.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_actions.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_top_bar.dart';
+import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_filter_strip.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_shutter_flash.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_sound_chip.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_audio_progress_bar.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_countdown_overlay.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_filter_name.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_record_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_shutter_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_zoom_indicator.dart';
 
 /// Bottom inset that lifts the zoom ruler clear of the record button:
-/// the 96px button plus its 24px bottom padding plus a 12px gap.
+/// the 96px button plus its 24px bottom padding plus a 12px gap. The filter
+/// strip sits there while the filters are on, and lifts the ruler above it.
 const double _zoomIndicatorBottomInset = 24.0 + 96.0 + 12.0;
 
 /// Room the capture rail leaves above and below itself: the top bar's 12px
@@ -74,6 +77,7 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
       stopMotionFrameCount,
       stopMotionShutterTick,
       isSlowMotionOn,
+      offersFilters,
     ) = context.select(
       (VideoRecorderBloc b) => (
         b.state.isShutterActive,
@@ -81,6 +85,7 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
         b.state.stopMotionFrameCount,
         b.state.stopMotionShutterTick,
         b.state.slowMotionFrameRate != null,
+        b.state.offersFilters,
       ),
     );
     // Stop-motion has no clips during capture; undo removes the last still.
@@ -96,17 +101,22 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
     // A slowed take cannot stay in sync with a sound.
     final offersSound =
         recorderMode.supportsSound && !fromEditor && !isSlowMotionOn;
+    // What floats over the record button goes over the filter strip too.
+    final overRecordButtonInset =
+        _zoomIndicatorBottomInset +
+        (offersFilters ? VideoRecorderFilterStrip.extent : 0);
 
     return SafeArea(
       bottom: false,
       child: Stack(
         fit: .expand,
         children: [
-          // Camera preview (includes ghost frame)
+          // Camera preview (includes ghost frame). While the filters are on,
+          // a swipe across it switches the filter.
           const ClipRRect(
             clipBehavior: .hardEdge,
             borderRadius: .vertical(bottom: .circular(32)),
-            child: VideoRecorderCameraPreview(),
+            child: VideoRecorderCameraPreview(enableFilterSwipe: true),
           ),
 
           // Shutter blink over the preview so each stop-motion capture is
@@ -129,6 +139,16 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
               child: Stack(
                 fit: .expand,
                 children: [
+                  // The filters, right over the record button, edge to edge.
+                  // Under the rail, which keeps its taps where they meet.
+                  const Align(
+                    alignment: .bottomCenter,
+                    child: Padding(
+                      padding: .only(bottom: _zoomIndicatorBottomInset),
+                      child: VideoRecorderFilterStrip(),
+                    ),
+                  ),
+
                   // Action buttons. They scroll when the viewfinder is too
                   // short for all of them.
                   const Padding(
@@ -141,11 +161,11 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
 
                   // Zoom ruler — floats above the record button and only appears
                   // while the user is pinch-zooming.
-                  const Align(
+                  Align(
                     alignment: .bottomCenter,
                     child: Padding(
-                      padding: .fromLTRB(20, 0, 20, _zoomIndicatorBottomInset),
-                      child: VideoRecorderZoomIndicator(),
+                      padding: .fromLTRB(20, 0, 20, overRecordButtonInset),
+                      child: const VideoRecorderZoomIndicator(),
                     ),
                   ),
 
@@ -154,12 +174,7 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
                   Align(
                     alignment: .bottomCenter,
                     child: Padding(
-                      padding: const .fromLTRB(
-                        20,
-                        0,
-                        20,
-                        _zoomIndicatorBottomInset,
-                      ),
+                      padding: .fromLTRB(20, 0, 20, overRecordButtonInset),
                       child: VideoRecorderShutterHint(fromEditor: fromEditor),
                     ),
                   ),
@@ -229,6 +244,9 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
                       showRecordingProgress: !(offersSound && hasSound),
                     ),
                   ),
+
+                  // The filter's name, for a moment after a swipe.
+                  const VideoRecorderFilterName(),
 
                   // Countdown overlay
                   const VideoRecorderCountdownOverlay(),

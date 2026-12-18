@@ -10142,6 +10142,27 @@ class AppLocalizationsUr extends AppLocalizations {
       'ویو فائنڈر میں نہیں، ایڈیٹر میں نظر آتا ہے';
 
   @override
+  String get videoRecorderFilterOriginal => 'اصل';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'فلٹرز دکھائیں';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'ریکارڈ بٹن کے اوپر سے فلٹر چنیں، یا ویو فائنڈر پر سوائپ کریں';
+
+  @override
+  String get videoRecorderNextFilterAction => 'اگلا فلٹر';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'پچھلا فلٹر';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'فلٹر: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'مائیکروفون';
 
   @override

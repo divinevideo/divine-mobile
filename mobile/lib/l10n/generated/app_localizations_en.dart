@@ -10229,6 +10229,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows in the editor, not in the viewfinder';
 
   @override
+  String get videoRecorderFilterOriginal => 'Original';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Show filters';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Pick a filter above the record button, or swipe across the viewfinder';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Next filter';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Previous filter';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filter: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microphone';
 
   @override

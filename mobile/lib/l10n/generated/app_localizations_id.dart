@@ -10043,6 +10043,27 @@ class AppLocalizationsId extends AppLocalizations {
       'Terlihat di editor, bukan di jendela bidik';
 
   @override
+  String get videoRecorderFilterOriginal => 'Asli';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Tampilkan filter';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Pilih filter di atas tombol rekam, atau geser di jendela bidik';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Filter berikutnya';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Filter sebelumnya';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filter: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

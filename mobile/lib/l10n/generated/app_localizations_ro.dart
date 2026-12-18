@@ -10367,6 +10367,27 @@ class AppLocalizationsRo extends AppLocalizations {
       'Se vede în editor, nu în vizor';
 
   @override
+  String get videoRecorderFilterOriginal => 'Original';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Afișează filtrele';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Alege un filtru deasupra butonului de înregistrare sau glisează pe vizor';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Filtrul următor';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Filtrul anterior';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filtru: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfon';
 
   @override

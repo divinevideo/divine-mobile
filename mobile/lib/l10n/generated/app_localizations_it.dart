@@ -10273,6 +10273,27 @@ class AppLocalizationsIt extends AppLocalizations {
       'Si vede nell’editor, non nel mirino';
 
   @override
+  String get videoRecorderFilterOriginal => 'Originale';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Mostra filtri';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Scegli un filtro sopra il pulsante di registrazione, o scorri sul mirino';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Filtro successivo';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Filtro precedente';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filtro: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfono';
 
   @override

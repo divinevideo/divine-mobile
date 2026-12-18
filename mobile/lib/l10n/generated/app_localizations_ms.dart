@@ -10139,6 +10139,27 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kelihatan dalam penyunting, bukan dalam pemidang tilik';
 
   @override
+  String get videoRecorderFilterOriginal => 'Asal';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Tunjukkan penapis';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Pilih penapis di atas butang rakam, atau leret pada pemidang tilik';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Penapis seterusnya';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Penapis sebelumnya';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Penapis: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

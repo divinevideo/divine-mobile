@@ -355,6 +355,22 @@ void main() {
         }
       });
 
+      test('gets its filter when the editor never opened', () async {
+        final parameters = await service.buildForDraft(
+          _draft(
+            clip: _clip().copyWith(
+              captureLook: const CaptureLook(filter: 'Clarendon'),
+            ),
+          ),
+        );
+
+        final filter = parameters!.filterStates.single;
+        expect(filter.name, 'Clarendon');
+        expect(filter.startTime, Duration.zero);
+        expect(filter.endTime, const Duration(seconds: 6));
+        expect(parameters.tuneAdjustments, isEmpty);
+      });
+
       test('keeps a set the creator removed removed', () async {
         final parameters = await service.buildForDraft(
           _draft(

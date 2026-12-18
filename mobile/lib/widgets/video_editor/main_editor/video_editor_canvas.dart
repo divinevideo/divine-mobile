@@ -2838,20 +2838,20 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     await _onStateHistoryChange(scope, bloc);
   }
 
-  /// Places the Adjust sets of the looks clips were recorded with in each
-  /// history entry that holds the clips and has not placed them yet; see
-  /// `VideoEditorHistoryExtensions.placeCaptureLookTuneSets`.
+  /// Places the filters and Adjust sets of the looks clips were recorded with
+  /// in each history entry that holds the clips and has not placed them yet;
+  /// see `VideoEditorHistoryExtensions.placeCaptureLooks`.
   ///
   /// Runs when the session opens and on every history change, so a take
   /// that joins mid-session, from the camera or the clip picker, gets its
-  /// set once the entry that adds it has landed, and only there: undo takes
+  /// look once the entry that adds it has landed, and only there: undo takes
   /// the take away with its look, and a take the camera drops again never
-  /// gets one. A session that saves no edit saves no set either: the looks
+  /// gets one. A session that saves no edit saves no look either: the looks
   /// stay on their clips, so the next session, or a post straight from the
   /// library, places them again.
   ///
   /// [liveClips] are the clips on the timeline as the session opens; see
-  /// `VideoEditorHistoryExtensions.placeCaptureLookTuneSets`.
+  /// `VideoEditorHistoryExtensions.placeCaptureLooks`.
   ///
   /// Returns whether it placed any. Placing fires a history change of its
   /// own, which saves the history.
@@ -2871,14 +2871,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         )) {
       return false;
     }
-    final placed = editor.placeCaptureLookTuneSets(
+    final placed = editor.placeCaptureLooks(
       documentsPath,
       liveClips: liveClips,
     );
     if (placed.isEmpty) return false;
     Log.info(
-      '🎨 Placed the recorded looks of ${placed.length} clip(s) as Adjust '
-      'sets',
+      '🎨 Placed the recorded looks of ${placed.length} clip(s) as filters '
+      'and Adjust sets',
       name: 'VideoEditorCanvas',
       category: LogCategory.video,
     );

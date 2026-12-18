@@ -101,6 +101,7 @@ class VideoRecorderBlocState extends Equatable {
     this.showGridLines = false,
     this.isLevelSupported = false,
     this.showLevel = false,
+    this.showFilters = false,
     this.isLowLightBoostEnabled = false,
     this.audioInputs = const [],
     this.selectedAudioInputId,
@@ -320,6 +321,12 @@ class VideoRecorderBlocState extends Equatable {
   /// the level shows only where [isLevelSupported] is true as well.
   final bool showLevel;
 
+  /// Whether the user turned the filters on: a strip of them over the
+  /// shutter, and a swipe across the viewfinder, pick the look's filter.
+  /// Persisted per device; only the modes that [offersCaptureLook] show
+  /// them, see [offersFilters].
+  final bool showFilters;
+
   /// Whether the user turned the low-light boost on. Persisted per device;
   /// it works only on a camera whose [pictureCapabilities] support it.
   final bool isLowLightBoostEnabled;
@@ -359,7 +366,8 @@ class VideoRecorderBlocState extends Equatable {
   /// Which picture settings the active camera supports.
   final CameraPictureCapabilities pictureCapabilities;
 
-  /// The contrast, saturation and sharpness set on the camera settings page.
+  /// The filter, contrast, saturation and sharpness set on the camera
+  /// settings page, the filter also by a swipe across the viewfinder.
   ///
   /// Kept until the recorder closes, across camera flips, lens changes and
   /// trips to the editor or the library, since it lives here rather than on
@@ -600,11 +608,16 @@ class VideoRecorderBlocState extends Equatable {
   /// Whether the viewfinder draws the level.
   bool get isLevelVisible => showLevel && isLevelSupported;
 
+  /// Whether the recorder shows the filter strip and switches the filter on
+  /// a swipe across the viewfinder.
+  bool get offersFilters => showFilters && offersCaptureLook;
+
   /// Whether any value on the camera settings page differs from its default,
   /// so there is something to reset.
   bool get isCameraSettingsCustomized =>
       pictureSettings.isCustomized ||
       showLevel ||
+      offersFilters ||
       isLowLightBoostEnabled ||
       selectedAudioInputId != null ||
       activeCaptureLook != null ||
@@ -714,6 +727,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? showGridLines,
     bool? isLevelSupported,
     bool? showLevel,
+    bool? showFilters,
     bool? isLowLightBoostEnabled,
     List<CameraAudioInput>? audioInputs,
     String? selectedAudioInputId,
@@ -809,6 +823,7 @@ class VideoRecorderBlocState extends Equatable {
       showGridLines: showGridLines ?? this.showGridLines,
       isLevelSupported: isLevelSupported ?? this.isLevelSupported,
       showLevel: showLevel ?? this.showLevel,
+      showFilters: showFilters ?? this.showFilters,
       isLowLightBoostEnabled:
           isLowLightBoostEnabled ?? this.isLowLightBoostEnabled,
       audioInputs: audioInputs ?? this.audioInputs,
@@ -903,6 +918,7 @@ class VideoRecorderBlocState extends Equatable {
     showGridLines,
     isLevelSupported,
     showLevel,
+    showFilters,
     isLowLightBoostEnabled,
     audioInputs,
     selectedAudioInputId,

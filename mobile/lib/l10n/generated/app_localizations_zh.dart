@@ -9545,6 +9545,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsSharpenHint => '在编辑器中可见，取景器里看不到';
 
   @override
+  String get videoRecorderFilterOriginal => '原图';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => '显示滤镜';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint => '在录制按钮上方选择滤镜，或在取景器上滑动';
+
+  @override
+  String get videoRecorderNextFilterAction => '下一个滤镜';
+
+  @override
+  String get videoRecorderPreviousFilterAction => '上一个滤镜';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return '滤镜：$name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => '麦克风';
 
   @override

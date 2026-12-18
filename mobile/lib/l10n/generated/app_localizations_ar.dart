@@ -10176,6 +10176,27 @@ class AppLocalizationsAr extends AppLocalizations {
       'يظهر في المحرّر، لا في المعاينة';
 
   @override
+  String get videoRecorderFilterOriginal => 'الأصلي';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'إظهار الفلاتر';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'اختر فلترًا فوق زر التسجيل، أو اسحب على المعاينة';
+
+  @override
+  String get videoRecorderNextFilterAction => 'الفلتر التالي';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'الفلتر السابق';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'الفلتر: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'الميكروفون';
 
   @override

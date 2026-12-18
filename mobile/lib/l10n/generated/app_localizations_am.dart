@@ -9906,6 +9906,27 @@ class AppLocalizationsAm extends AppLocalizations {
       'በአራሚው ውስጥ ይታያል እንጂ በመመልከቻው ውስጥ አይደለም';
 
   @override
+  String get videoRecorderFilterOriginal => 'ኦሪጅናል';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'ማጣሪያዎችን አሳይ';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'ከመቅጃ ቁልፉ በላይ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ';
+
+  @override
+  String get videoRecorderNextFilterAction => 'ቀጣይ ማጣሪያ';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'ቀዳሚ ማጣሪያ';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'ማጣሪያ፦ $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
 
   @override

@@ -416,8 +416,8 @@ final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
   List<Object?> get props => [settings];
 }
 
-/// Sets the contrast, saturation and sharpness the takes recorded from now on
-/// carry into the editor; see [VideoRecorderBlocState.captureLook].
+/// Sets the filter, contrast, saturation and sharpness the takes recorded
+/// from now on carry into the editor; see [VideoRecorderBlocState.captureLook].
 ///
 /// Sent on every slider tick while dragging; the latest one wins.
 final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
@@ -427,6 +427,22 @@ final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
 
   @override
   List<Object?> get props => [look];
+}
+
+/// Moves the look's filter [step] places along the filter picker, as a swipe
+/// across the viewfinder does: 1 to the next filter, -1 to the one before;
+/// see [CaptureLook.withFilterStep].
+///
+/// Ignored while the recorder offers no filters (see
+/// [VideoRecorderBlocState.offersFilters]), and while a take or a stop-motion
+/// interval runs.
+final class VideoRecorderCaptureFilterStepped extends VideoRecorderEvent {
+  const VideoRecorderCaptureFilterStepped(this.step);
+
+  final int step;
+
+  @override
+  List<Object?> get props => [step];
 }
 
 /// Shows or hides the focus highlight over the viewfinder while the manual
@@ -451,6 +467,17 @@ final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
 /// Turns the viewfinder level on or off, from the camera settings page.
 final class VideoRecorderLevelChanged extends VideoRecorderEvent {
   const VideoRecorderLevelChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Turns the filters on or off; see [VideoRecorderBlocState.showFilters].
+/// Turning them off takes the filter off the look too.
+final class VideoRecorderShowFiltersChanged extends VideoRecorderEvent {
+  const VideoRecorderShowFiltersChanged({required this.enabled});
 
   final bool enabled;
 

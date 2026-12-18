@@ -349,8 +349,10 @@ class VideoRecorderBloc
     on<VideoRecorderGhostFrameModeSet>(_onGhostFrameModeSet);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
     on<VideoRecorderLevelChanged>(_onLevelChanged);
+    on<VideoRecorderShowFiltersChanged>(_onShowFiltersChanged);
     on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
     on<VideoRecorderCaptureLookChanged>(_onCaptureLookChanged);
+    on<VideoRecorderCaptureFilterStepped>(_onCaptureFilterStepped);
     on<VideoRecorderLowLightBoostChanged>(_onLowLightBoostChanged);
     // One microphone request at a time: a refused choice rolls back to the
     // one before it, which must be what the camera actually holds.
@@ -497,6 +499,9 @@ class VideoRecorderBloc
   /// SharedPreferences key for the viewfinder level's on/off choice.
   static const levelEnabledPrefsKey = 'camera_level_enabled';
 
+  /// SharedPreferences key for the filters' on/off choice.
+  static const filtersEnabledPrefsKey = 'camera_filters_enabled';
+
   /// SharedPreferences key for the low-light boost's on/off choice.
   static const lowLightBoostPrefsKey = 'camera_low_light_boost_enabled';
 
@@ -509,6 +514,7 @@ class VideoRecorderBloc
   /// account switch leaves the camera as it was.
   static const List<String> deviceScopedPrefsKeys = [
     levelEnabledPrefsKey,
+    filtersEnabledPrefsKey,
     lowLightBoostPrefsKey,
     _lastUsedPhoneLensKey,
     _lastUsedMacLensKey,
@@ -768,6 +774,7 @@ class VideoRecorderBloc
     emit(
       state.copyWith(
         showLevel: prefs.getBool(levelEnabledPrefsKey) ?? false,
+        showFilters: prefs.getBool(filtersEnabledPrefsKey) ?? false,
         isLowLightBoostEnabled: prefs.getBool(lowLightBoostPrefsKey) ?? false,
       ),
     );
@@ -3056,6 +3063,24 @@ class VideoRecorderBloc
     await _readSharedPreferences().setBool(levelEnabledPrefsKey, event.enabled);
   }
 
+  Future<void> _onShowFiltersChanged(
+    VideoRecorderShowFiltersChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.enabled == state.showFilters) return;
+    emit(
+      state.copyWith(
+        showFilters: event.enabled,
+        // Nothing shows a filter kept while they are off.
+        captureLook: event.enabled ? null : state.captureLook.withFilter(null),
+      ),
+    );
+    await _readSharedPreferences().setBool(
+      filtersEnabledPrefsKey,
+      event.enabled,
+    );
+  }
+
   void _onActionRailToggled(
     VideoRecorderActionRailToggled event,
     Emitter<VideoRecorderBlocState> emit,
@@ -3184,10 +3209,14 @@ class VideoRecorderBloc
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
     }
-    // A mode without the Look section leaves the look for the modes that
-    // show it.
+    // A mode without the Filter and Look sections leaves them for the modes
+    // that show them.
     if (state.offersCaptureLook) {
       emit(state.copyWith(captureLook: const CaptureLook()));
+      if (state.showFilters) {
+        emit(state.copyWith(showFilters: false));
+        await _readSharedPreferences().setBool(filtersEnabledPrefsKey, false);
+      }
     }
     if (state.chosenSlowMotionFrameRate != null) {
       emit(state.copyWith(clearChosenSlowMotionFrameRate: true));
@@ -3201,6 +3230,25 @@ class VideoRecorderBloc
     Emitter<VideoRecorderBlocState> emit,
   ) {
     emit(state.copyWith(captureLook: event.look));
+  }
+
+  void _onCaptureFilterStepped(
+    VideoRecorderCaptureFilterStepped event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    // A take gets the look the recorder holds when it ends, so the filter
+    // stays put while one runs rather than showing one look and keeping
+    // another.
+    if (!state.offersFilters ||
+        state.isShutterActive ||
+        state.hasRecordingInFlight) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        captureLook: state.captureLook.withFilterStep(event.step),
+      ),
+    );
   }
 
   Future<void> _onLowLightBoostChanged(
@@ -3985,6 +4033,7 @@ class VideoRecorderBloc
         pictureCapabilities: _cameraService.pictureCapabilities,
         isLevelSupported: _isLevelSupported,
         showLevel: state.showLevel,
+        showFilters: state.showFilters,
         isLowLightBoostEnabled: state.isLowLightBoostEnabled,
         audioInputs: state.audioInputs,
         selectedAudioInputId: state.selectedAudioInputId,

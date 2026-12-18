@@ -11,6 +11,7 @@ import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/capture_look_filters.dart';
 import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
@@ -554,6 +555,7 @@ extension VideoEditorExtensions on ProImageEditorState {
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
+      filters: _filtersFollowing(clips, copiedClipIds: copiedClipIds),
       tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: {
         ..._clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
@@ -678,11 +680,11 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// layers, and `meta` carries the clips. The layer is left unselected, like
   /// the sticker path's `blockSelectLayer: true`.
   ///
-  /// [detachedClipId] is the clip that left the track for [layer]. An Adjust
-  /// set made from its recorded look drops it, since a set colours the whole
-  /// frame and would land on the footage that took the clip's place. Its
-  /// picture-in-picture layer keeps its place, beside the layer that now plays
-  /// the clip over the same stretch.
+  /// [detachedClipId] is the clip that left the track for [layer]. A filter
+  /// or an Adjust set made from its recorded look drops it, since either
+  /// colours the whole frame and would land on the footage that took the
+  /// clip's place. Its picture-in-picture layer keeps its place, beside the
+  /// layer that now plays the clip over the same stretch.
   void setClipStateWithNewLayer({
     required List<DivineVideoClip> clips,
     required Layer layer,
@@ -693,6 +695,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     addHistory(
       layers: followed == null ? null : [...followed, layer],
       newLayer: followed == null ? layer : null,
+      filters: _filtersFollowing(clips, removedClipIds: {?detachedClipId}),
       tuneAdjustments: _tunesFollowing(
         clips,
         removedClipIds: {?detachedClipId},
@@ -717,6 +720,7 @@ extension VideoEditorExtensions on ProImageEditorState {
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
+      filters: _filtersFollowing(clips, copiedClipIds: copiedClipIds),
       tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: _clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
     );
@@ -734,17 +738,17 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
-  /// Places the Adjust sets of the looks clips were recorded with in each
-  /// history entry that holds the clips and has not placed them yet, and
-  /// shows them; see
-  /// [VideoEditorHistoryExtensions.placeCaptureLookTuneSets].
+  /// Places the filters and Adjust sets of the looks clips were recorded
+  /// with in each history entry that holds the clips and has not placed them
+  /// yet, and shows them; see
+  /// [VideoEditorHistoryExtensions.placeCaptureLooks].
   ///
   /// Returns the ids of the clips it placed.
-  Set<String> placeCaptureLookTuneSets(
+  Set<String> placeCaptureLooks(
     String documentsPath, {
     List<DivineVideoClip> liveClips = const [],
   }) {
-    final placed = stateManager.placeCaptureLookTuneSets(
+    final placed = stateManager.placeCaptureLooks(
       documentsPath: documentsPath,
       newSetId: TuneSet.newId,
       liveClips: liveClips,
@@ -785,6 +789,7 @@ extension VideoEditorExtensions on ProImageEditorState {
           duration: compositionDuration(clips),
         ),
       ),
+      filters: _filtersFollowing(clips),
       tuneAdjustments: _tunesFollowing(clips),
       meta: _clipHistoryMeta(
         clips,
@@ -807,10 +812,11 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [replacedClipIds] are clips the edit rendered into new files under the
   /// same ids; sounds anchored to them are released rather than rebased (see
   /// [releaseAudioAnchors]). [removedClipIds] are clips the edit deleted; the
-  /// picture-in-picture layers following them go with them, and an Adjust
-  /// set made from a recorded look drops them and goes only with its last
-  /// take. [copiedClipIds] maps each clip the edit duplicated to its source;
-  /// an Adjust set made from the source's recorded look covers the copy too.
+  /// picture-in-picture layers following them go with them, and a filter or
+  /// an Adjust set made from a recorded look drops them and goes only with
+  /// its last take. [copiedClipIds] maps each clip the edit duplicated to its
+  /// source; a filter or an Adjust set made from the source's recorded look
+  /// covers the copy too.
   void setClipState(
     List<DivineVideoClip> clips, {
     bool skipUpdateHistory = false,
@@ -846,6 +852,11 @@ extension VideoEditorExtensions on ProImageEditorState {
     if (!skipUpdateHistory) {
       addHistory(
         layers: _layersFollowing(clips, removedClipIds: removedClipIds),
+        filters: _filtersFollowing(
+          clips,
+          removedClipIds: removedClipIds,
+          copiedClipIds: copiedClipIds,
+        ),
         tuneAdjustments: _tunesFollowing(
           clips,
           removedClipIds: removedClipIds,
@@ -890,6 +901,24 @@ extension VideoEditorExtensions on ProImageEditorState {
     return layers == null
         ? LayerCopyManager().copyLayerList(followed)
         : followed;
+  }
+
+  /// The active filters with those made from a recorded look moved along
+  /// with their clips in [clips], or null when none moved, so the entry
+  /// keeps the active ones; see [captureLookFiltersFollowingClips].
+  List<FilterState>? _filtersFollowing(
+    List<DivineVideoClip> clips, {
+    Set<String> removedClipIds = const {},
+    Map<String, String> copiedClipIds = const {},
+  }) {
+    final current = stateManager.activeFilters;
+    final followed = captureLookFiltersFollowingClips(
+      current,
+      clips: clips,
+      removedClipIds: removedClipIds,
+      copiedClipIds: copiedClipIds,
+    );
+    return identical(followed, current) ? null : followed;
   }
 
   /// The active Adjust sets with those made from a recorded look moved

@@ -7956,6 +7956,36 @@
   "@videoRecorderCameraSettingsSharpenHint": {
     "description": "Supporting line under the sharpness slider on the camera settings page. Unlike contrast and saturation, sharpness cannot be previewed on the live camera picture; it only shows once the clip is in the video editor."
   },
+  "videoRecorderFilterOriginal": "Original",
+  "@videoRecorderFilterOriginal": {
+    "description": "Name of the picture without a filter in the camera's filter picker, under its tile, and shown over the viewfinder when a swipe across it turns the filter off."
+  },
+  "videoRecorderCameraSettingsFiltersLabel": "Show filters",
+  "@videoRecorderCameraSettingsFiltersLabel": {
+    "description": "Switch on the camera settings page that shows a strip of filters above the record button and lets a swipe across the viewfinder switch the filter."
+  },
+  "videoRecorderCameraSettingsFilterHint": "Pick a filter above the record button, or swipe across the viewfinder",
+  "@videoRecorderCameraSettingsFilterHint": {
+    "description": "Subtitle of the switch that shows the filters in the camera: tapping a filter in the strip above the record button, or a sideways swipe across the live camera picture, picks the filter."
+  },
+  "videoRecorderNextFilterAction": "Next filter",
+  "@videoRecorderNextFilterAction": {
+    "description": "Screen reader action on the camera picture that switches to the next filter, as a swipe across it does."
+  },
+  "videoRecorderPreviousFilterAction": "Previous filter",
+  "@videoRecorderPreviousFilterAction": {
+    "description": "Screen reader action on the camera picture that switches to the previous filter, as a swipe across it does."
+  },
+  "videoRecorderFilterChangedAnnouncement": "Filter: {name}",
+  "@videoRecorderFilterChangedAnnouncement": {
+    "description": "Screen reader announcement after a swipe across the camera picture changed the filter. {name} is the filter's name, which stays in English, or the translated name of the picture without a filter.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Clarendon"
+      }
+    }
+  },
   "videoRecorderCameraSettingsMicrophoneSection": "Microphone",
   "@videoRecorderCameraSettingsMicrophoneSection": {
     "description": "Section header on the camera settings page above the list of microphones the video can be recorded with."

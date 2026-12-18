@@ -9662,6 +9662,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderCameraSettingsSharpenHint => '뷰파인더가 아닌 편집기에서 보여요';
 
   @override
+  String get videoRecorderFilterOriginal => '원본';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => '필터 표시';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      '녹화 버튼 위에서 필터를 고르거나 뷰파인더를 스와이프해요';
+
+  @override
+  String get videoRecorderNextFilterAction => '다음 필터';
+
+  @override
+  String get videoRecorderPreviousFilterAction => '이전 필터';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return '필터: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
 
   @override
