@@ -2521,17 +2521,17 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Няма други видеа за добавяне';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Напред';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Пропусни';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Да добавиш епизоди по-късно?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Празните поредици не се показват в „Разгледай“ или в публичния ти профил. Всеки с връзката може да ги отвори.';
 
   @override
   String get seriesManageEpisodesTitle => 'Управление на епизодите';

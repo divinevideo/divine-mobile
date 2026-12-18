@@ -2562,17 +2562,17 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Nie ma innych filmów do dodania';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Dalej';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Pomiń';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Dodać odcinki później?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Puste serie nie pojawiają się w sekcji Odkrywaj ani na Twoim publicznym profilu. Każdy, kto ma link, może je otworzyć.';
 
   @override
   String get seriesManageEpisodesTitle => 'Zarządzaj odcinkami';

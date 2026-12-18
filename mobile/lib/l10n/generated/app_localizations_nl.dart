@@ -2508,17 +2508,17 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Geen andere video\'s om toe te voegen';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Volgende';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Overslaan';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Later afleveringen toevoegen?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Lege series verschijnen niet in Ontdekken of op je openbare profiel. Iedereen met de link kan ze openen.';
 
   @override
   String get seriesManageEpisodesTitle => 'Afleveringen beheren';

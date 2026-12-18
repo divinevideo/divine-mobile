@@ -2492,17 +2492,17 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'شامل کرنے کے لیے کوئی اور ویڈیو نہیں';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'اگلا';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'چھوڑیں';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'اقساط بعد میں شامل کریں؟';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'خالی سیریز دریافت یا آپ کے عوامی پروفائل میں نظر نہیں آتیں۔ لنک رکھنے والا کوئی بھی شخص انہیں کھول سکتا ہے۔';
 
   @override
   String get seriesManageEpisodesTitle => 'اقساط کا نظم کریں';

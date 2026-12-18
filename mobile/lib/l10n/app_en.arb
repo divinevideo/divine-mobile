@@ -2045,15 +2045,15 @@
   },
   "seriesCreateSkip": "Skip",
   "@seriesCreateSkip": {
-    "description": "Header button of the New series sheet while the creator picks episodes for the series they just created, and the confirm button of the prompt it opens. Leaves the series without episodes for now."
+    "description": "Header button of the New series sheet while the creator picks episodes for the series they just created, and the confirm button of the prompt it opens. Finishes adding episodes for now."
   },
-  "seriesCreateEmptyTitle": "You're creating an empty series",
+  "seriesCreateEmptyTitle": "Add episodes later?",
   "@seriesCreateEmptyTitle": {
     "description": "Title of the prompt shown when the creator skips adding episodes to the series they just created."
   },
-  "seriesCreateEmptyBody": "Only you will see it. It won't be listed publicly until it has episodes.",
+  "seriesCreateEmptyBody": "Empty series stay off Explore and your public profile. Anyone with the link can open them.",
   "@seriesCreateEmptyBody": {
-    "description": "Body of the prompt shown when the creator skips adding episodes to the series they just created. Explore and other people's view of their profile leave out a series with no episodes."
+    "description": "Body of the prompt shown when the creator skips adding episodes to the series they just created. Empty series are unlisted in Explore and public profiles, but accessible by direct link."
   },
   "seriesManageEpisodesTitle": "Manage episodes",
   "@seriesManageEpisodesTitle": {

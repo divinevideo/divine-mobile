@@ -2452,17 +2452,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Không còn video nào khác để thêm';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Tiếp theo';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Bỏ qua';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Thêm tập sau?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Loạt video trống không xuất hiện trong Khám phá hoặc trên hồ sơ công khai của bạn. Bất kỳ ai có đường liên kết đều có thể mở chúng.';
 
   @override
   String get seriesManageEpisodesTitle => 'Quản lý các tập';

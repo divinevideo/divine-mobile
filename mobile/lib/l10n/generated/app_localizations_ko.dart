@@ -2321,17 +2321,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => '다음';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => '건너뛰기';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => '에피소드를 나중에 추가할까요?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      '빈 시리즈는 둘러보기나 공개 프로필에 표시되지 않아요. 링크가 있는 사람은 누구나 열 수 있어요.';
 
   @override
   String get seriesManageEpisodesTitle => '에피소드 관리';

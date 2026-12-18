@@ -2435,17 +2435,17 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'የሚታከል ሌላ ቪዲዮ የለም';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'ቀጣይ';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'ዝለል';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'ክፍሎችን በኋላ ያክላሉ?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'ባዶ ተከታታዮች በ«ያስሱ» ገጽ እና በሕዝባዊ መገለጫዎ ላይ አይታዩም። አገናኙ ያለው ማንኛውም ሰው ሊከፍታቸው ይችላል።';
 
   @override
   String get seriesManageEpisodesTitle => 'ክፍሎችን ያስተዳድሩ';

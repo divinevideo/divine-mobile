@@ -2425,17 +2425,17 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Eklenecek başka video yok';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'İleri';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Atla';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Bölümleri daha sonra mı ekleyeceksin?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Boş seriler Keşfet’te veya herkese açık profilinde görünmez. Bağlantıya sahip herkes onları açabilir.';
 
   @override
   String get seriesManageEpisodesTitle => 'Bölümleri yönet';

@@ -2310,17 +2310,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '追加できる動画はほかにありません';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => '次へ';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'スキップ';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'エピソードは後で追加しますか？';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      '空のシリーズは「探索」や公開プロフィールには表示されません。リンクを知っている人は誰でも開けます。';
 
   @override
   String get seriesManageEpisodesTitle => 'エピソードを管理';

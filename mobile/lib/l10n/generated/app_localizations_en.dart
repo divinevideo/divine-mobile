@@ -2499,11 +2499,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seriesCreateSkip => 'Skip';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Add episodes later?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Empty series stay off Explore and your public profile. Anyone with the link can open them.';
 
   @override
   String get seriesManageEpisodesTitle => 'Manage episodes';

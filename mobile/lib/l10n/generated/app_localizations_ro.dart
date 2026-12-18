@@ -2552,17 +2552,17 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu mai sunt alte videoclipuri de adăugat';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Înainte';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Sari peste';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Adaugi episoade mai târziu?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Seriile goale nu apar în Explorează sau pe profilul tău public. Oricine are linkul le poate deschide.';
 
   @override
   String get seriesManageEpisodesTitle => 'Gestionează episoadele';

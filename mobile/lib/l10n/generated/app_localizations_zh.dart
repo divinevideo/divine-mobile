@@ -2324,17 +2324,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '没有其他可添加的视频';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => '下一步';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => '跳过';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => '稍后添加剧集？';
 
   @override
-  String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+  String get seriesCreateEmptyBody => '空系列不会显示在探索页面或你的公开主页上。任何拥有链接的人都可以打开它们。';
 
   @override
   String get seriesManageEpisodesTitle => '管理剧集';

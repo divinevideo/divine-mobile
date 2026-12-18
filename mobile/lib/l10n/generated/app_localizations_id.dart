@@ -2419,17 +2419,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Tidak ada video lain untuk ditambahkan';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Berikutnya';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Lewati';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Tambah episode nanti?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Seri kosong tidak muncul di Jelajahi atau profil publikmu. Siapa pun yang memiliki tautannya bisa membukanya.';
 
   @override
   String get seriesManageEpisodesTitle => 'Kelola episode';

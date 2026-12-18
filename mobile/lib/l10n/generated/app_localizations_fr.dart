@@ -2538,17 +2538,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Aucune autre vidéo à ajouter';
 
   @override
-  String get seriesCreateNext => 'Next';
+  String get seriesCreateNext => 'Suivant';
 
   @override
-  String get seriesCreateSkip => 'Skip';
+  String get seriesCreateSkip => 'Passer';
 
   @override
-  String get seriesCreateEmptyTitle => 'You\'re creating an empty series';
+  String get seriesCreateEmptyTitle => 'Ajouter des épisodes plus tard ?';
 
   @override
   String get seriesCreateEmptyBody =>
-      'Only you will see it. It won\'t be listed publicly until it has episodes.';
+      'Les séries vides n’apparaissent ni dans Explorer ni sur ton profil public. Toute personne qui a le lien peut les ouvrir.';
 
   @override
   String get seriesManageEpisodesTitle => 'Gérer les épisodes';
