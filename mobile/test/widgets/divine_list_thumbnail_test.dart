@@ -142,11 +142,13 @@ void main() {
         required CuratedList curatedList,
         VoidCallback? onTap,
         int? videoCount,
+        ThemeData? theme,
         List<Override> overrides = const [],
       }) {
         return ProviderScope(
           overrides: overrides,
           child: MaterialApp(
+            theme: theme,
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
@@ -473,6 +475,18 @@ void main() {
         // The empty URL is how the badges tab says a video has no picture.
         expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
         expect(find.byType(ThumbnailColorClouds), findsNWidgets(3));
+      });
+
+      testWidgets('draws colour clouds in light mode too', (tester) async {
+        // Unlike the video grid, a list fan has no BlurHash to show instead.
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(videoEventIds: [videoIdFor(1)]),
+            theme: VineTheme.lightTheme,
+          ),
+        );
+
+        expect(find.byType(ThumbnailColorClouds), findsOneWidget);
       });
 
       testWidgets('keeps the place of a video without a picture', (
