@@ -322,7 +322,13 @@ def finish_android_rejection(state, number):
 
 def discover_android_uploads(ledger, state, snapshot, errors):
     """Restore terminal decisions before considering the original deferrals."""
-    uploaded = {b["number"] for b in snapshot.get("android", {}).get("internal", [])}
+    android = snapshot.get("android", {})
+    uploaded = {b["number"] for track in ("internal", "production") for b in android.get(track, [])}
+    uploaded.update(b["number"] for release in android.get("releases", []) for b in release["builds"])
+    deferred = {}
+    cached = state.get("deferred_android")
+    if cached:
+        deferred[cached["number"]] = cached
     path = "uploads/android/"
     try:
         paths = [p for p in ledger.paths() if p.startswith("uploads/android/")]
@@ -340,17 +346,10 @@ def discover_android_uploads(ledger, state, snapshot, errors):
                     raise LedgerError("Inconsistent bundle rejection")
                 reject_android_upload(state, number)
                 finish_android_rejection(state, number)
+            elif record.get("status") == "deferred":
+                deferred[number] = {k: v for k, v in record.items() if k != "release_notes"}
             elif number in uploaded:
                 resolve_android_upload(state, number)
-            elif record.get("status") == "deferred":
-                if number in state.get("resolved_android_uploads", []):
-                    continue
-                if state.get("deferred_android", {}).get("number", number) != number:
-                    errors.append("android: multiple deferred artifacts require operator reconciliation")
-                    return
-                state["deferred_android"] = {
-                    k: v for k, v in record.items() if k != "release_notes"
-                }
             elif record.get("status") == "failed":
                 hold = f"android-upload:{number}"
                 existing = state.get("holds", {}).get("android")
@@ -360,6 +359,19 @@ def discover_android_uploads(ledger, state, snapshot, errors):
                     state.setdefault("holds", {})["android"] = hold
     except LedgerError:
         errors.append(f"android: could not verify {path}")
+        return
+
+    # Do not commit a partial selection. A cached deferral can already be on
+    # Play even if its record sorts after a newly deferred build.
+    for number in deferred.keys() & uploaded:
+        resolve_android_upload(state, number)
+    pending = deferred.keys() - set(state.get("resolved_android_uploads", []))
+    if len(pending) > 1:
+        errors.append("android: multiple deferred artifacts require operator reconciliation")
+    elif pending:
+        state["deferred_android"] = deferred[pending.pop()]
+    else:
+        state.pop("deferred_android", None)
 
 
 def record_invalid_android_upload(ledger, state, number, errors):
@@ -387,6 +399,18 @@ def record_invalid_android_upload(ledger, state, number, errors):
         errors.append(f"android: could not record rejected bundle {number}")
         return
     finish_android_rejection(state, number)
+
+
+def screen_android_build_preview(plan, runtime, dry):
+    """Check proposed source revisions without preparing credentials or notes."""
+    for key in (("actions", "proposed") if dry else ("proposed",)):
+        for action in list(plan.get(key, [])):
+            if action["kind"] == "build" and action["platform"] == "android":
+                try:
+                    runtime.check_android_publisher(action)
+                except ProviderError as error:
+                    plan[key].remove(action)
+                    plan["errors"].append(f"android: {error}")
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -1932,30 +1956,33 @@ class Runtime:
         notes_for(bundle, channel)
         action["release_notes"] = bundle_for_native(bundle)
 
+    def check_android_publisher(self, action):
+        # Codemagic runs the publisher from the CI-verified candidate tag,
+        # which can predate the coordinator while a rollout awaits CI.
+        def require_publisher(pattern, capability):
+            check = subprocess.run(
+                ["git", "grep", "-G", "-q", "-e", pattern,
+                 action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
+                capture_output=True,
+                check=False,
+            )
+            if check.returncode:
+                raise ProviderError(
+                    f"Waiting until the CI-verified Android candidate supports {capability}"
+                )
+
+        if action.get("skip_play_upload"):
+            require_publisher('^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
+                              "skipping Play uploads")
+        # A direct build can later be offered to Play, even after rollback.
+        require_publisher("^[[:space:]]*verify_flutter_libraries(path)$",
+                          "Flutter library validation")
+
     def prepare_build(self, action, snapshot):
         from release_train.setup import configure_build_credentials
 
         if action["platform"] == "android":
-            # Codemagic runs the publisher from the CI-verified candidate tag,
-            # which can predate the coordinator while a rollout awaits CI.
-            def require_publisher(pattern, capability):
-                check = subprocess.run(
-                    ["git", "grep", "-G", "-q", "-e", pattern,
-                     action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
-                    capture_output=True,
-                    check=False,
-                )
-                if check.returncode:
-                    raise ProviderError(
-                        f"Waiting until the CI-verified Android candidate supports {capability}"
-                    )
-
-            if action.get("skip_play_upload"):
-                require_publisher('^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
-                                  "skipping Play uploads")
-            # A direct build can later be offered to Play, even after rollback.
-            require_publisher("^[[:space:]]*verify_flutter_libraries(path)$",
-                              "Flutter library validation")
+            self.check_android_publisher(action)
 
         # Generation is fallible and must finish before recording a native attempt.
         action["release_notes"] = self.release_bundle(
@@ -2334,6 +2361,7 @@ def main(env=os.environ):
         snapshot = snapshot | {"android_upload_errors": repair_errors}
     plan = plan_tick(snapshot, planning_state, levels)
     plan["errors"].extend(backfill_errors)
+    screen_android_build_preview(plan, runtime, dry)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
         if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch" else ""

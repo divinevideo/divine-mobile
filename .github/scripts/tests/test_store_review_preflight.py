@@ -653,6 +653,11 @@ class StoreReviewTest(unittest.TestCase):
             state = {}
             for skip in (False, True):
                 plan = {'actions': [action | {'sha': runtime.candidate(), 'skip_play_upload': skip}]}
+                for dry, key in ((True, 'actions'), (False, 'proposed')):
+                    preview = {'actions': [], 'proposed': [], key: list(plan['actions']), 'errors': []}
+                    runner.screen_android_build_preview(preview, runtime, dry)
+                    self.assertFalse(preview[key])
+                    self.assertIn('Flutter', preview['errors'][0])
                 runner.execute_plan(plan, state, {}, Mock(), runtime)
                 self.assertIn('Flutter', plan['errors'][0])
             self.assertFalse(state.get('operations'))
@@ -665,6 +670,9 @@ class StoreReviewTest(unittest.TestCase):
             self.assertEqual(runtime.candidate(), guarded)
             for skip in (False, True):
                 plan = {'actions': [action | {'sha': runtime.candidate(), 'skip_play_upload': skip}]}
+                preview = {'proposed': list(plan['actions']), 'actions': [], 'errors': []}
+                runner.screen_android_build_preview(preview, runtime, False)
+                self.assertEqual(preview['proposed'], plan['actions'])
                 runner.execute_plan(plan, {}, {}, Mock(), runtime)
                 runtime.release_bundle.assert_called_with('android', guarded, {})
             self.assertEqual(runtime.execute.call_count, 2)

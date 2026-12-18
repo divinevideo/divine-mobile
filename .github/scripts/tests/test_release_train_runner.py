@@ -535,6 +535,33 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertNotIn("Would android:", output)
                 ledger.create_json.assert_not_called()
 
+    def test_scan_resolves_cached_upload_before_selecting_new_deferral(self):
+        old = {"number": 9, "status": "deferred", "sha": "a" * 40}
+        ledger = release_train_fakes.MemoryLedgerStore({"uploads/android/9.json": old})
+        with patch.object(ledger, "paths", return_value=["uploads/android/9.json", "uploads/android/99.json"]):
+            android, saved, _ = self.mixed_tick("production", {}, ledger)
+        self.assertFalse(android)
+        self.assertNotIn("deferred_android", saved)
+        ledger.files["uploads/android/10.json"] = old | {"number": 10}
+        # A previous runner could save the first record of an interrupted scan.
+        state = {"deferred_android": old}
+        errors = []
+        runner.discover_android_uploads(ledger, state, {"android": {"internal": [old]}}, errors)
+        self.assertEqual(errors, [])
+        self.assertEqual(state["resolved_android_uploads"], [9])
+        self.assertEqual(state["deferred_android"]["number"], 10)
+        android, _, _ = self.mixed_tick("production", state, ledger)
+        self.assertEqual([(a["kind"], a["number"]) for a in android], [("retry-android-upload", 10)])
+
+    def test_multiple_unresolved_uploads_hold_only_android_without_choosing_one(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            f"uploads/android/{n}.json": {"number": n, "status": "deferred"} for n in (9, 10)
+        })
+        android, saved, output = self.mixed_tick("production", {}, ledger)
+        self.assertFalse(android)
+        self.assertNotIn("deferred_android", saved)
+        self.assertIn("multiple deferred artifacts", output)
+
     def test_android_rejection_repair_respects_platform_level_and_allows_ios_build(self):
         for level in ("off", "dry-run", "build", "production"):
             with self.subTest(level=level):
