@@ -300,18 +300,27 @@ def resolve_android_upload(state, number):
         state.pop("deferred_android")
 
 
-def record_invalid_android_upload(ledger, state, number):
+def record_invalid_android_upload(ledger, state, number, errors):
     # A rolled-back runner rebuilds upload holds only from failed ledger
     # entries. Keep the original deferred entry immutable, even on rollback.
     path = f"uploads/android/{number}.invalid.json"
     failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
-    created = path not in ledger.paths() and ledger.create_json(
-        path, failure, f"Record rejected Android bundle {number}"
-    )
-    if not created and ledger.read_json(path) != failure:
-        raise LedgerError("Conflicting Android bundle rejection record")
-    if state.get("holds", {}).get("android") == f"android-recording:{number}":
-        state["holds"]["android"] = f"android-upload:{number}"
+    holds = state.setdefault("holds", {})
+    try:
+        created = path not in ledger.paths() and ledger.create_json(
+            path, failure, f"Record rejected Android bundle {number}"
+        )
+        if not created and ledger.read_json(path) != failure:
+            raise LedgerError("Conflicting Android bundle rejection record")
+    except LedgerError:
+        # The recording hold blocks dispatch on both runner versions. Keep
+        # unrelated platforms moving if the coordinator state is writable.
+        if holds.get("android") in {None, f"android-upload:{number}"}:
+            holds["android"] = f"android-recording:{number}"
+        errors.append(f"android: could not record rejected bundle {number}")
+        return
+    if holds.get("android") == f"android-recording:{number}":
+        holds["android"] = f"android-upload:{number}"
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -390,8 +399,9 @@ def execute_plan(plan, state, snapshot, store, provider):
             # direct builds. Their dispatch timeout could erase an upload hold.
             state.setdefault("holds", {})["android"] = f"android-recording:{number}"
             store.save(state)
-            record_invalid_android_upload(provider.ledger, state, number)
-            plan.setdefault("errors", []).append(f"android: build {number}: {error}")
+            errors = plan.setdefault("errors", [])
+            record_invalid_android_upload(provider.ledger, state, number, errors)
+            errors.append(f"android: build {number}: {error}")
             plan["actions"].remove(raw)
         except BeforeStoreMutationError as error:
             # Nothing was submitted or published, so preserve the prior retryable
@@ -2221,10 +2231,9 @@ def main(env=os.environ):
                     ],
                     now=datetime.now(UTC),
                 )
-        # Discover manual as well as scheduled publishing deferrals, across restarts.
-        uploaded = {
-            b["number"] for b in snapshot.get("android", {}).get("internal", [])
-        }
+    repair_errors = []
+    android_active = not dry and levels["android"] in {"build", "production"}
+    if android_active:
         for number in state.get("invalid_android_uploads", []):
             # Backfill the terminal disposition for older states, even if
             # someone already acknowledged the upload hold.
@@ -2232,7 +2241,12 @@ def main(env=os.environ):
             # Repair an interrupted ledger write before a direct build can
             # temporarily replace the upload hold with its own dispatch hold.
             if f"android-upload:{number}" not in state.get("acknowledged", []):
-                record_invalid_android_upload(runtime.ledger, state, number)
+                record_invalid_android_upload(runtime.ledger, state, number, repair_errors)
+    if android_active and not repair_errors:
+        # Discover manual as well as scheduled publishing deferrals, across restarts.
+        uploaded = {
+            b["number"] for b in snapshot.get("android", {}).get("internal", [])
+        }
         for path in sorted(runtime.ledger.paths()):
             if path.startswith("uploads/android/"):
                 record = runtime.ledger.read_json(path)
@@ -2266,6 +2280,7 @@ def main(env=os.environ):
                             record["number"]
                         )
     plan = plan_tick(snapshot, state, levels)
+    plan["errors"].extend(repair_errors)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
         if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch" else ""
