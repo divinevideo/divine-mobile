@@ -432,8 +432,11 @@ def plan_tick(snapshot, state, levels):
             if not play_rejected_only:
                 continue
         if play_hold:
-            if platform == "android" and platform in dry_platforms:
-                errors.append(f"android: projected queue hold {play_hold}")
+            if platform == "android" and (platform in dry_platforms or snapshot.get("android_preview")):
+                errors.append(
+                    f"android: projected queue hold {play_hold}. Run the current train with "
+                    "dry_run off, Android enabled and acknowledge empty to confirm the saved hold."
+                )
             else:
                 errors.append(
                     f"{platform}: acknowledge {play_hold} after resolving the provider failure"

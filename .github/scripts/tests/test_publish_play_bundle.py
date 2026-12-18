@@ -93,6 +93,7 @@ class PublishBundleTest(unittest.TestCase):
             x86_64 = "base/lib/x86_64/libflutter.so"
             header = bundle.read(arm64)
             cases = (
+                (arm64, header[:4] + b"\x01" + header[5:]),  # wrong class, same machine
                 (arm64, header[:5] + b"\x02" + header[6:]),  # big-endian
                 (arm64, header[:16] + b"\x02\x00" + header[18:]),  # ET_EXEC
                 (arm64, b""),

@@ -467,13 +467,49 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertFalse(state.get("operations"))
         self.assertFalse(state.get("holds"))
 
-    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None):
+    def test_lost_intent_save_response_restores_only_our_retry_with_fresh_revision(self):
+        import base64
+
+        runtime, action = self.bundle_retry()
+        data = release_train_fakes.android_bundle_bytes()
+        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
+        key = runner.operation_key(action)
+        prior = {"status": "deferred", "action": action}
+        persisted = {"operations": {key: prior}}
+        revision = 1
+
+        def call(method, path, payload=None):
+            nonlocal persisted, revision
+            if method == "GET":
+                return {"content": base64.b64encode(json.dumps(persisted).encode()), "sha": str(revision)}
+            if payload["sha"] != str(revision):
+                raise ProviderError("stale state revision")
+            persisted = json.loads(base64.b64decode(payload["content"]))
+            revision += 1
+            if revision == 2:
+                self.assertEqual(persisted["operations"][key]["status"], "started")
+                persisted["unrelated"] = "preserve"
+                revision += 1
+                raise ProviderError("response lost")
+            return {"content": {"sha": str(revision)}}
+
+        store = runner.StateStore(Mock(call=call))
+        execute_plan({"actions": [action]}, store.load(), {}, store, runtime)
+        restarted = store.load()
+        reconcile_operations(restarted, {})
+        self.assertEqual(restarted["operations"][key], prior)
+        self.assertEqual(restarted["unrelated"], "preserve")
+        self.assertFalse(restarted.get("holds"))
+        runtime.play.upload.assert_not_called()
+
+    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None, dry=False):
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
             "GITHUB_REPOSITORY": "owner/repo",
             "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/release_train.yml@refs/heads/main",
             "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate,
             "RELEASE_TRAIN_IOS": "build", "RELEASE_TRAIN_ANDROID": level,
+            "RELEASE_DRY_RUN": "true" if dry else "false",
         }
         runtime = Mock()
         runtime.snapshot.return_value = {
@@ -494,6 +530,10 @@ class RetryIdentityTest(unittest.TestCase):
             redirect_stdout(output),
         ):
             runner.main(env)
+        if dry:
+            runtime.store.save.assert_not_called()
+            runtime.execute.assert_not_called()
+            return output.getvalue()
         calls = [call.args[0] for call in runtime.execute.call_args_list]
         self.assertEqual([a["kind"] for a in calls if a["platform"] == "ios"], ["build"])
         android = [a for a in calls if a["platform"] == "android"]
@@ -511,6 +551,19 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual([(a["kind"], a["number"]) for a in live], [("retry-android-upload", 10)])
         self.assertIn("Would android: " + live[0]["kind"], preview)
         self.assertNotIn("Would android: build", preview)
+
+    def test_global_dry_run_distinguishes_a_projected_upload_hold_from_a_saved_one(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.invalid.json": {
+                "number": 10, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        output = self.mixed_tick("production", {}, ledger, dry=True)
+        self.assertIn("projected queue hold android-upload:10", output)
+        self.assertIn("acknowledge empty", output)
+        self.assertNotIn("acknowledge android-upload:10", output)
+        self.assertNotIn("Queue held: android", output)
+        self.assertEqual(ledger.creates, [])
 
     def test_preview_recovers_written_rejection_before_proposing_direct_build(self):
         ledger = release_train_fakes.MemoryLedgerStore({

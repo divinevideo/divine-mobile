@@ -15,6 +15,7 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -418,6 +419,10 @@ def screen_android_build_preview(plan, runtime, dry):
                     plan["errors"].append(f"android: {error}")
 
 
+class UploadIntentSaveError(BeforeStoreMutationError):
+    """The intent write may have committed, but the Play request never ran."""
+
+
 def execute_plan(plan, state, snapshot, store, provider):
     for raw in list(plan["actions"]):
         action = dict(raw)
@@ -474,7 +479,10 @@ def execute_plan(plan, state, snapshot, store, provider):
                 snapshot.get("now", int(time.time()))
             )
         retry = action["kind"] == "retry-android-upload"
-        if not retry:
+        if retry:
+            # Distinguish this attempt from another runner at the same second.
+            operation["intent_id"] = uuid.uuid4().hex
+        else:
             store.save(state)
         try:
             if retry:
@@ -503,10 +511,19 @@ def execute_plan(plan, state, snapshot, store, provider):
             errors.append(f"android: build {number}: {error}")
             plan["actions"].remove(raw)
         except BeforeStoreMutationError as error:
+            if isinstance(error, UploadIntentSaveError) and isinstance(store, StateStore):
+                # A lost PUT response leaves the cached revision stale. Re-read
+                # before undoing our own intent, preserving unrelated writes.
+                latest = store.load()
+                persisted = latest.get("operations", {}).get(key)
+                if persisted != operation and persisted != old:
+                    raise ProviderError("Android retry changed concurrently. Reload before retrying") from None
+                state.clear()
+                state.update(latest)
             # Nothing was submitted or published, so preserve the prior retryable
             # intent rather than manufacturing an ambiguous submission hold.
             if old is None:
-                state["operations"].pop(key)
+                state.setdefault("operations", {}).pop(key, None)
             else:
                 state["operations"][key] = old
             plan.setdefault("errors", []).append(action["platform"] + ": " + str(error))
@@ -2147,11 +2164,12 @@ class Runtime:
                             "Google Play was not contacted"
                         ) from None
                     raise
-                except (KeyError, TypeError, AttributeError, IndexError, OSError, ValueError):
+                except (KeyError, TypeError, AttributeError, IndexError, OSError, ValueError) as error:
                     # Incomplete build responses and local download failures
                     # happen before the upload intent or any Play request.
                     raise BeforeStoreMutationError(
-                        "Cannot retrieve retained Android bundle. Google Play was not contacted"
+                        f"Cannot retrieve retained Android bundle ({type(error).__name__}). "
+                        "Google Play was not contacted"
                     ) from None
                 # Older retained artifacts predate the publisher's Flutter check.
                 try:
@@ -2167,8 +2185,8 @@ class Runtime:
                 if save_upload_intent is not None:
                     try:
                         save_upload_intent(state)
-                    except (ProviderError, LedgerError, OSError):
-                        raise BeforeStoreMutationError(
+                    except (ProviderError, LedgerError, OSError, KeyError, ValueError, TypeError):
+                        raise UploadIntentSaveError(
                             "Cannot save Android upload intent. Google Play was not contacted"
                         ) from None
                 self.play.upload(
@@ -2370,7 +2388,8 @@ def main(env=os.environ):
     android_active = not dry and levels["android"] in {"build", "production"}
     # A preview needs the same deferred uploads as production, but its
     # discoveries must not be persisted by a live tick on another platform.
-    planning_state = copy.deepcopy(state) if levels["android"] == "dry-run" else state
+    android_preview = dry or levels["android"] == "dry-run"
+    planning_state = copy.deepcopy(state) if android_preview else state
     if levels["android"] != "off":
         for number in planning_state.get("invalid_android_uploads", []):
             # Backfill the terminal disposition for older states, even if
@@ -2390,6 +2409,8 @@ def main(env=os.environ):
         discover_android_uploads(runtime.ledger, planning_state, snapshot, repair_errors)
     if repair_errors:
         snapshot = snapshot | {"android_upload_errors": repair_errors}
+    if android_preview:
+        snapshot = snapshot | {"android_preview": True}
     plan = plan_tick(snapshot, planning_state, levels)
     plan["errors"].extend(backfill_errors)
     screen_android_build_preview(plan, runtime, dry)
