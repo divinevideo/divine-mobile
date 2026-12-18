@@ -1202,6 +1202,56 @@ void main() {
       expect(seen, isNot(contains(false)));
     });
 
+    test('restriction refresh drops clearance until a fresh result', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final first = Completer<FunnelcakeAccountStatus>();
+      final replacement = Completer<FunnelcakeAccountStatus>();
+      final resume = Completer<FunnelcakeAccountStatus>();
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          accountEnforcementRepositoryProvider.overrideWithValue(
+            AccountEnforcementRepository(
+              apiClient: _ControlledStatusClient([first, replacement, resume]),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        isAccountEnforcementClearedProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      first.complete(FunnelcakeAccountStatus.active);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(subscription.read(), isTrue);
+
+      refreshAccountEnforcementAfterRestriction(container);
+      expect(subscription.read(), isFalse);
+      await container.pump();
+      expect(subscription.read(), isFalse);
+
+      // Resuming while the replacement fetch is pending must not restore
+      // the pre-restriction clearance.
+      container.invalidate(accountEnforcementStatusProvider);
+      await container.pump();
+      expect(subscription.read(), isFalse);
+      replacement.complete(FunnelcakeAccountStatus.active);
+      await pumpEventQueue();
+      expect(subscription.read(), isFalse);
+
+      resume.complete(FunnelcakeAccountStatus.active);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(subscription.read(), isTrue);
+    });
+
     test('a failed refresh drops the clearance and keeps it dropped', () async {
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);

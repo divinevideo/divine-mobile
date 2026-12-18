@@ -358,8 +358,8 @@ final Provider<AccountEnforcementStatus?> lastConfirmedRestrictionProvider =
 ///
 /// A same-account refresh (resume, explicit retry) keeps the previous answer
 /// until it lands, so a cleared wallet is not torn down on every foreground.
-/// An account change reloads instead of refreshing, and an error drops the
-/// answer, so neither inherits a clearance.
+/// An account change or an explicit restriction signal reloads instead of
+/// refreshing, and an error drops the answer, so none inherits a clearance.
 final Provider<bool> isAccountEnforcementClearedProvider =
     Provider.autoDispose<bool>((ref) {
       final async = ref.watch(accountEnforcementStatusProvider);
@@ -388,5 +388,7 @@ void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
   container.read(_interactiveStatusRetryProvider)
     ..clearInFlight()
     ..clearSettled();
-  container.invalidate(accountEnforcementStatusProvider);
+  // The server has explicitly rejected a write as restricted. A reload must
+  // drop the prior all-clear immediately, unlike a benign resume refresh.
+  container.invalidate(accountEnforcementStatusProvider, asReload: true);
 }
