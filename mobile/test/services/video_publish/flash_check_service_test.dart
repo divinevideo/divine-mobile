@@ -66,8 +66,20 @@ void main() {
 
       test('marks a check whose classifier passed over a changing '
           'picture', () async {
-        // A band that changes every third frame, as stop-motion does.
-        const steps = [90, 160, 100, 170, 110, 180, 120, 190];
+        // A bright block that jumps to a new place every third frame, as
+        // stop-motion does.
+        Uint8List picture(int i) {
+          final bytes = Uint8List(width * height * 3)
+            ..fillRange(0, width * height * 3, 60);
+          final top = (i ~/ 3) * 5 % (height - 10);
+          for (var y = top; y < top + 10; y++) {
+            for (var x = 2; x < 14; x++) {
+              bytes.setAll((y * width + x) * 3, const [220, 200, 150]);
+            }
+          }
+          return bytes;
+        }
+
         final service = FlashCheckService(
           readFrames: (_) => Stream.fromIterable([
             for (var i = 0; i < 2 * fps; i++)
@@ -75,9 +87,7 @@ void main() {
                 time: Duration(microseconds: i * 1000000 ~/ fps),
                 width: width,
                 height: height,
-                bytes: Uint8List(width * height * 3)
-                  ..fillRange(0, width * height * 3, 100)
-                  ..fillRange(0, 6 * height * 3, steps[(i ~/ 3) % 8]),
+                bytes: picture(i),
                 progress: i / (2 * fps),
               ),
           ]),

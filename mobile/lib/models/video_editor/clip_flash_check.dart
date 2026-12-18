@@ -25,7 +25,10 @@ class ClipFlashCheck {
   ///
   /// Version 2 no longer counts a changing picture as flashing: a moving one
   /// is followed, and a classifier must judge the flashing to be light.
-  static const currentVersion = 2;
+  /// Version 3 judges with a classifier trained on more stop-motion,
+  /// animation and inserted white, black and negative frames, which must be
+  /// surer before it counts a second as flashing.
+  static const currentVersion = 3;
 
   /// The threshold the video exceeds, or null when it stays within both.
   final FlashKind? kind;
