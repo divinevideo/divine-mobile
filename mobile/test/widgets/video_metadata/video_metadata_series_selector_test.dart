@@ -378,22 +378,50 @@ void main() {
         expect(find.bySemanticsLabel(l10n.commonClose), findsNothing);
       });
 
+      /// Raises a keyboard over the lower half of [screen], the surface
+      /// pumpField laid the app out on, and returns where its top edge sits.
+      /// The surface is not tester.view's size, so the keyboard is measured
+      /// on the surface rather than on the view.
+      Future<double> raiseKeyboard(WidgetTester tester, Size screen) async {
+        final keyboard = screen.height / 2;
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboard * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        return screen.height - keyboard;
+      }
+
       testWidgets('keeps the name field above the keyboard', (tester) async {
-        await pumpField(tester);
+        const screen = Size(400, 870);
+        await pumpField(tester, size: screen);
         await openSheet(tester);
         await openForm(tester);
 
-        // The keyboard the name field raises covers the lower 40%.
-        final keyboard = tester.view.physicalSize.height * 0.4;
-        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
-        addTearDown(tester.view.resetViewInsets);
-        await tester.pumpAndSettle();
+        final keyboardTop = await raiseKeyboard(tester, screen);
 
-        final keyboardTop =
-            (tester.view.physicalSize.height - keyboard) /
-            tester.view.devicePixelRatio;
         expect(
           tester.getBottomLeft(field(l10n.videoSeriesNameLabel)).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
+      testWidgets('scrolls the field being typed in above the keyboard', (
+        tester,
+      ) async {
+        // On a small phone the description field sits partly under the
+        // keyboard even with the sheet at its largest size.
+        const screen = Size(360, 640);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        await openForm(tester);
+        final keyboardTop = await raiseKeyboard(tester, screen);
+
+        await tester.tap(field(l10n.listDescriptionLabel));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getBottomLeft(field(l10n.listDescriptionLabel)).dy,
           lessThanOrEqualTo(keyboardTop),
         );
       });
