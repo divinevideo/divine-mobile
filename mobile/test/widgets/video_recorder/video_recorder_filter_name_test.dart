@@ -1,5 +1,5 @@
-// ABOUTME: Tests that the viewfinder names a filter a swipe picked for a
-// ABOUTME: moment and announces it, and stays quiet for other changes.
+// ABOUTME: Tests that the viewfinder names a changed filter for a moment and
+// ABOUTME: announces it, and stays quiet when there is nothing to name.
 
 import 'dart:async';
 

@@ -293,7 +293,7 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
                     ),
                   ),
 
-                  // The filter's name, for a moment after a swipe.
+                  // The filter's name, for a moment after it changes.
                   const VideoRecorderFilterName(),
 
                   // Countdown overlay

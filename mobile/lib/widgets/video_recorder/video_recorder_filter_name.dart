@@ -1,5 +1,5 @@
-// ABOUTME: Names the viewfinder's filter for a moment after a swipe changes
-// ABOUTME: it, and reads the new filter out to screen readers.
+// ABOUTME: Names the viewfinder's filter for a moment after it changes, and
+// ABOUTME: reads the new filter out to screen readers.
 
 import 'dart:async';
 
