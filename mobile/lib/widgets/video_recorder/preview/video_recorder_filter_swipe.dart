@@ -15,8 +15,8 @@ import 'package:flutter/widgets.dart';
 /// The swipe is read from raw pointer events rather than a gesture
 /// recognizer, so it takes nothing from the viewfinder's own gestures: a tap
 /// still focuses and a pinch still zooms. A touch that ever had a second
-/// finger is no swipe, and neither is one that moved more up or down than
-/// sideways.
+/// finger is no swipe, and neither is one that did not travel at least twice
+/// as far sideways as up or down.
 class VideoRecorderFilterSwipe extends StatefulWidget {
   const VideoRecorderFilterSwipe({
     required this.onStep,

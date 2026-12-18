@@ -75,7 +75,7 @@ void main() {
         expect(steps, isEmpty);
       });
 
-      testWidgets('leaves a drag that is more up or down alone', (
+      testWidgets('leaves a drag that is not mostly sideways alone', (
         tester,
       ) async {
         await pumpSwipe(tester);
