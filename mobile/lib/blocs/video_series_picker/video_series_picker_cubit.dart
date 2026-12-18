@@ -64,6 +64,28 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
   void _listsChanged() =>
       emitIfOpen(state.copyWith(series: _ownedSeries(_service, _owner)));
 
+  /// Creates the destination for a published episode after any move has
+  /// been confirmed. Drafts and new posts defer creation until publishing.
+  Future<CuratedList?> createForPublishedEpisode(NewVideoSeries request) async {
+    final service = _service;
+    if (isClosed ||
+        publishedEpisode == null ||
+        _owner == null ||
+        service == null ||
+        !service.isCurrentSession) {
+      return null;
+    }
+    final result = await service.createSeries(
+      request.name,
+      description: request.description,
+      continuous: request.continuous,
+    );
+    if (isClosed || !service.isCurrentSession) return null;
+    return result is SeriesCreated && result.series.pubkey == _owner
+        ? result.series
+        : null;
+  }
+
   /// Starts the sheet on its list of series, with the pick at [current],
   /// what the post goes out in now.
   void sheetOpened(VideoSeriesSelection? current) => emit(

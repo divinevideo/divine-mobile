@@ -135,7 +135,9 @@ void main() {
     ) async {
       await pumpLibrary(tester);
       expect(find.textContaining('Home · '), findsOneWidget);
-      await tester.tap(find.byType(IconButton).first);
+      await tester.tap(
+        find.bySemanticsLabel(l10n.videoActionMoreOptions).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.videoSeriesPickerTitle));
       await tester.pumpAndSettle();
@@ -154,7 +156,9 @@ void main() {
       tester,
     ) async {
       await pumpLibrary(tester, enabled: false);
-      await tester.tap(find.byType(IconButton).first);
+      await tester.tap(
+        find.bySemanticsLabel(l10n.videoActionMoreOptions).first,
+      );
       await tester.pumpAndSettle();
       expect(find.text(l10n.libraryDraftActionPost), findsOneWidget);
       expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);

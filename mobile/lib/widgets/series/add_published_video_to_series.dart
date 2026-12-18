@@ -13,7 +13,6 @@ import 'package:openvine/providers/curated_list_editor_session_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
-import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/series/confirm_episode_move.dart';
 import 'package:openvine/widgets/video_metadata/series_picker/show_video_series_picker_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -48,6 +47,7 @@ Future<void> addPublishedVideoToSeries(
     }
   }
 
+  VideoSeriesPickerCubit? picker;
   final lists = container.listen(curatedListsStateProvider, (_, _) {});
   final overlay = container.read(overlayVisibilityProvider.notifier);
   final owner = Object();
@@ -61,25 +61,20 @@ Future<void> addPublishedVideoToSeries(
       report(l10n.listErrorLoading);
       return;
     }
-    final picker = VideoSeriesPickerCubit(
+    picker = VideoSeriesPickerCubit(
       service: service,
       ownerPubkey: video.pubkey,
       publishedEpisode: episode,
     );
-    final VideoSeriesSelection? selection;
+    final picked = await showVideoSeriesPickerSheet(
+      context,
+      cubit: picker,
+      current: null,
+    );
+    final selection = picked?.selection;
     CuratedList? destination;
-    try {
-      final picked = await showVideoSeriesPickerSheet(
-        context,
-        cubit: picker,
-        current: null,
-      );
-      selection = picked?.selection;
-      if (selection case ExistingVideoSeries(:final coordinate)) {
-        destination = picker.state.seriesAt(coordinate);
-      }
-    } finally {
-      await picker.close();
+    if (selection case ExistingVideoSeries(:final coordinate)) {
+      destination = picker.state.seriesAt(coordinate);
     }
     if (selection == null ||
         !context.mounted ||
@@ -109,13 +104,12 @@ Future<void> addPublishedVideoToSeries(
     if (overlay.isMounted) {
       overlay.setBottomSheetOpenForOwner(owner, isOpen: false);
     }
-    if (selection case NewVideoSeries(:final name, :final description)) {
-      final result = await service.createSeries(name, description: description);
-      if (result is! SeriesCreated) {
+    if (selection is NewVideoSeries) {
+      destination = await picker.createForPublishedEpisode(selection);
+      if (destination == null) {
         report(l10n.videoSeriesNotCreated);
         return;
       }
-      destination = result.series;
     }
     if (!service.isCurrentSession || !canPost()) return;
     if (destination == null ||
@@ -156,6 +150,7 @@ Future<void> addPublishedVideoToSeries(
     if (overlay.isMounted) {
       overlay.setBottomSheetOpenForOwner(owner, isOpen: false);
     }
+    await picker?.close();
     lists.close();
   }
 }

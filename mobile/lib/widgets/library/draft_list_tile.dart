@@ -130,13 +130,12 @@ class DraftListTile extends StatelessWidget {
       ),
       trailing: onOpenMore == null
           ? trailing
-          : IconButton(
+          : DivineIconButton(
               onPressed: onOpenMore,
-              icon: DivineIcon(
-                icon: DivineIconName.dotsThreeVertical,
-                color: context.vineColors.onSurface,
-                size: 28,
-              ),
+              icon: DivineIconName.dotsThreeVertical,
+              type: DivineIconButtonType.ghostSecondary,
+              size: DivineIconButtonSize.small,
+              semanticLabel: context.l10n.videoActionMoreOptions,
             ),
     );
   }
