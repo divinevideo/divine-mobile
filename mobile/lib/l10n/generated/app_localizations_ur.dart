@@ -7478,6 +7478,47 @@ class AppLocalizationsUr extends AppLocalizations {
       'مسودے اور کلپس آپ کی ڈیوائس پر محفوظ ہوتے ہیں، اس لیے انہیں سنبھالنے کے لیے اپنے فون پر Divine کھولیں۔';
 
   @override
+  String get librarySeriesGuideTitle => 'سیریز کیسے کام کرتی ہے؟';
+
+  @override
+  String get librarySeriesIntro =>
+      'سیریز آپ کی ویڈیوز کا ایک مجموعہ ہے جسے لوگ ترتیب سے دیکھ سکتے ہیں۔';
+
+  @override
+  String get librarySeriesVisibility =>
+      'پہلی قسط شامل کرنے سے پہلے بھی آپ کی سیریز کا نام اور تفصیل سب کو نظر آتے ہیں۔';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'اپنی پوسٹ کی ہوئی ویڈیوز اسی ترتیب سے منتخب کریں جس میں آپ انہیں چلانا چاہیں۔ ویڈیو کو دوسری سیریز میں منتقل کرنے سے وہ پہلی سیریز سے نکل جاتی ہے۔';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔ اقساط پوسٹ کرنے کا وقت پہلے سے طے نہیں کیا جا سکتا۔';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'سیریز کی تفصیلات میں تبدیلی کے لیے اس پر ٹیپ کریں۔ سیریز سے قسط ہٹانے کے بعد بھی ویڈیو آپ کی پروفائل پر رہتی ہے۔';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'قسط کو منتقل کرنے کے لیے اس کے ساتھ والے چھ نقطوں کو گھسیٹیں، پھر تبدیلیاں محفوظ کرنے کے لیے ٹک کے نشان پر ٹیپ کریں۔ پہلی ویڈیو قسط 1 ہے۔';
+
+  @override
+  String get librarySeriesSignIn =>
+      'سیریز بنانے اور ان کا انتظام کرنے کے لیے سائن ان کریں۔';
+
+  @override
+  String get librarySeriesEdit => 'سیریز میں ترمیم کریں';
+
+  @override
+  String get libraryNoDraftsForSeries =>
+      'شامل کرنے کے لیے کوئی مسودہ دستیاب نہیں';
+
+  @override
+  String get librarySeriesAddDrafts => 'مسودے شامل کریں';
+
+  @override
   String get libraryTabDrafts => 'مسودے';
 
   @override

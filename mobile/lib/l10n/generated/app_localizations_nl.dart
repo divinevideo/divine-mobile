@@ -7509,6 +7509,45 @@ class AppLocalizationsNl extends AppLocalizations {
       'Concepten en clips worden op je apparaat opgeslagen. Open Divine op je telefoon om ze te beheren.';
 
   @override
+  String get librarySeriesGuideTitle => 'Hoe series werken';
+
+  @override
+  String get librarySeriesIntro =>
+      'Een serie is een verzameling van je video’s die anderen op volgorde kunnen bekijken.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'De naam en beschrijving van je serie zijn al openbaar voordat je de eerste aflevering toevoegt.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Kies de video’s die je al hebt geplaatst in de volgorde waarin je ze wilt laten afspelen. Als je een video naar een andere serie verplaatst, verdwijnt die uit de eerste serie.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst. Je kunt de publicatie van afleveringen niet inplannen.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tik op een serie om de details te bewerken. Als je een aflevering uit een serie haalt, blijft de video op je profiel staan.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Versleep de zes stippen naast een aflevering om die te verplaatsen. Tik daarna op het vinkje om je wijzigingen op te slaan. De eerste video is aflevering 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Log in om series te maken en te beheren.';
+
+  @override
+  String get librarySeriesEdit => 'Serie bewerken';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Geen concepten om toe te voegen';
+
+  @override
+  String get librarySeriesAddDrafts => 'Concepten toevoegen';
+
+  @override
   String get libraryTabDrafts => 'Concepten';
 
   @override

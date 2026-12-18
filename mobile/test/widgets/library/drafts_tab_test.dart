@@ -430,7 +430,7 @@ void main() {
         ).thenReturn(DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]));
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
 
         expect(find.text(en.libraryDraftActionPost), findsOneWidget);
@@ -451,7 +451,7 @@ void main() {
         );
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
 
         expect(find.text(en.libraryDraftActionPost), findsOneWidget);
@@ -478,7 +478,7 @@ void main() {
         when(() => mockBloc.loadDraftForPost('draft1'))
             .thenAnswer((_) async => full);
         await tester.pumpWidget(buildWidget(publisher: publisher));
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         verifyNever(() => mockBloc.loadDraftForPost(any()));
         await tester.tap(find.text(en.libraryDraftActionPost));
@@ -497,7 +497,7 @@ void main() {
         when(() => mockBloc.loadDraftForPost('draft1'))
             .thenAnswer((_) async => null);
         await tester.pumpWidget(buildWidget(publisher: publisher));
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionPost));
         await tester.pumpAndSettle();
@@ -552,7 +552,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byType(IconButton));
+      await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
       await tester.pumpAndSettle();
       await tester.tap(find.text(en.libraryDraftActionShare));
       await tester.pumpAndSettle();
@@ -579,7 +579,7 @@ void main() {
         ).thenReturn(DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]));
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
 
         expect(find.text(en.libraryDraftActionDuplicate), findsOneWidget);
@@ -595,7 +595,7 @@ void main() {
           );
 
           await tester.pumpWidget(buildWidget());
-          await tester.tap(find.byType(IconButton));
+          await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
           await tester.pumpAndSettle();
           await tester.tap(find.text(en.libraryDraftActionDuplicate));
           await tester.pumpAndSettle();
@@ -625,7 +625,9 @@ void main() {
 
         await tester.pumpWidget(buildWidget());
         // First tile is the existing copy; open its options menu.
-        await tester.tap(find.byType(IconButton).first);
+        await tester.tap(
+          find.bySemanticsLabel(en.videoActionMoreOptions).first,
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionDuplicate));
         await tester.pumpAndSettle();
@@ -650,7 +652,7 @@ void main() {
         );
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionDuplicate));
         await tester.pumpAndSettle();
@@ -669,7 +671,7 @@ void main() {
         when(() => conversionCubit.convert(any())).thenAnswer((_) async {});
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionConvertToClip));
         await tester.pumpAndSettle();
@@ -696,7 +698,7 @@ void main() {
           initialState: DraftsLibraryLoaded(drafts: [draft]),
         );
         await tester.pumpWidget(buildWidget(publisher: publisher));
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         return states;
       }
@@ -944,8 +946,7 @@ void main() {
         buildWidget(draft: createDraft(), onOpenMore: () {}),
       );
 
-      // Finds the trailing IconButton (more options button)
-      expect(find.byType(IconButton), findsOneWidget);
+      expect(find.bySemanticsLabel(en.videoActionMoreOptions), findsOneWidget);
     });
   });
 }

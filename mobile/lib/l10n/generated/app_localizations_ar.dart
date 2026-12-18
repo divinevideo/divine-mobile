@@ -7489,6 +7489,46 @@ class AppLocalizationsAr extends AppLocalizations {
       'تُحفظ المسودات والمقاطع على جهازك. افتح Divine على هاتفك لإدارتها.';
 
   @override
+  String get librarySeriesGuideTitle => 'كيف تعمل السلاسل؟';
+
+  @override
+  String get librarySeriesIntro =>
+      'السلسلة مجموعة من مقاطع الفيديو الخاصة بك يمكن للناس مشاهدتها بالترتيب.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'اسم السلسلة ووصفها متاحان للجميع حتى قبل إضافة أول حلقة.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'يمكنك اختيار مقاطع الفيديو التي نشرتها بترتيب تشغيلها المطلوب. نقل مقطع إلى سلسلة أخرى يزيله من السلسلة الأولى.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها. لا يمكن جدولة نشر الحلقات.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'يمكنك تعديل تفاصيل السلسلة بالضغط عليها. عند إزالة حلقة من السلسلة، يبقى الفيديو على ملفك الشخصي.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'يمكنك نقل الحلقة بسحب النقاط الست بجانبها، ثم الضغط على علامة الصح لحفظ التغييرات. الفيديو الأول هو الحلقة ١.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'يلزم تسجيل الدخول لإنشاء السلاسل وإدارتها.';
+
+  @override
+  String get librarySeriesEdit => 'تعديل السلسلة';
+
+  @override
+  String get libraryNoDraftsForSeries => 'لا توجد مسودات متاحة لإضافتها';
+
+  @override
+  String get librarySeriesAddDrafts => 'إضافة مسودات';
+
+  @override
   String get libraryTabDrafts => 'مسودات';
 
   @override

@@ -7564,6 +7564,45 @@ class AppLocalizationsIt extends AppLocalizations {
       'Bozze e clip sono salvate sul dispositivo: apri Divine sul telefono per gestirle.';
 
   @override
+  String get librarySeriesGuideTitle => 'Come funzionano le serie';
+
+  @override
+  String get librarySeriesIntro =>
+      'Una serie raccoglie i tuoi video per permettere a chi li guarda di seguirli in ordine.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Il nome e la descrizione della tua serie sono pubblici anche prima che tu aggiunga il primo episodio.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Scegli i video che hai già pubblicato nell’ordine in cui vuoi che vengano riprodotti. Se sposti un video in un’altra serie, viene rimosso dalla prima.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Scegli una serie in «Dettagli del post». Una bozza diventa un episodio solo quando la pubblichi. Non puoi programmare la pubblicazione degli episodi.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tocca una serie per modificarne i dettagli. Se rimuovi un episodio da una serie, il video resta sul tuo profilo.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Trascina i sei puntini accanto a un episodio per spostarlo, poi tocca il segno di spunta per salvare le modifiche. Il primo video è l’episodio 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Accedi per creare e gestire le serie.';
+
+  @override
+  String get librarySeriesEdit => 'Modifica serie';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Nessuna bozza da aggiungere';
+
+  @override
+  String get librarySeriesAddDrafts => 'Aggiungi bozze';
+
+  @override
   String get libraryTabDrafts => 'Bozze';
 
   @override

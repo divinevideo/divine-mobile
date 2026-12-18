@@ -7662,6 +7662,46 @@ class AppLocalizationsPl extends AppLocalizations {
       'Wersje robocze i klipy są na urządzeniu — otwórz Divine w telefonie, żeby nimi zarządzać.';
 
   @override
+  String get librarySeriesGuideTitle => 'Jak działają serie';
+
+  @override
+  String get librarySeriesIntro =>
+      'Seria to zbiór twoich filmów, które inni mogą oglądać po kolei.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nazwa i opis twojej serii są publiczne, zanim jeszcze dodasz pierwszy odcinek.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Wybierz swoje opublikowane filmy w kolejności, w jakiej mają być odtwarzane. Gdy przeniesiesz film do innej serii, zniknie z poprzedniej.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu. Nie można zaplanować publikacji odcinków.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Dotknij serii, aby edytować jej szczegóły. Jeśli usuniesz odcinek z serii, film pozostanie na twoim profilu.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Przeciągnij sześć kropek obok odcinka, aby go przenieść, a następnie dotknij znacznika wyboru, aby zapisać zmiany. Pierwszy film to odcinek 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Zaloguj się, żeby tworzyć serie i nimi zarządzać.';
+
+  @override
+  String get librarySeriesEdit => 'Edytuj serię';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Brak wersji roboczych do dodania';
+
+  @override
+  String get librarySeriesAddDrafts => 'Dodaj wersje robocze';
+
+  @override
   String get libraryTabDrafts => 'Wersje robocze';
 
   @override

@@ -7547,6 +7547,46 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los borradores y clips se guardan en tu dispositivo; abre Divine en el teléfono para gestionarlos.';
 
   @override
+  String get librarySeriesGuideTitle => 'Cómo funcionan las series';
+
+  @override
+  String get librarySeriesIntro =>
+      'Una serie reúne tus videos para que la gente pueda verlos en orden.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'El nombre y la descripción de tu serie son públicos, incluso antes de que agregues el primer episodio.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Elegí los videos que ya publicaste en el orden en que querés que se vean. Si movés un video a otra serie, sale de la primera.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Elegí una serie en «Detalles de la publicación». Un borrador se convierte en episodio recién cuando lo publicás. No se puede programar la publicación de episodios.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tocá una serie para editar sus detalles. Si sacás un episodio de una serie, el video sigue en tu perfil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Arrastrá los seis puntos al lado de un episodio para moverlo. Después tocá la marca de verificación para guardar los cambios. El primer video es el episodio 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Iniciá sesión para crear y administrar series.';
+
+  @override
+  String get librarySeriesEdit => 'Editar serie';
+
+  @override
+  String get libraryNoDraftsForSeries => 'No hay borradores para agregar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Agregar borradores';
+
+  @override
   String get libraryTabDrafts => 'Borradores';
 
   @override
