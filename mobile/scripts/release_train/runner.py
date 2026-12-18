@@ -298,14 +298,19 @@ def _play_healthy(android):
 
 
 def reconcile_android_uploads(state, snapshot, ledger):
-    """Reconcile private Android upload records against live Play track state."""
+    """Retire, defer or hold private Android upload records against Play tracks.
+
+    A record retires only on a healthy Play read, when its build is on internal
+    or numbered at or below the newest production build. Raises ProviderError
+    when two different deferred uploads are pending.
+    """
     android = snapshot.get("android", {})
     healthy = _play_healthy(android)
     uploaded = {b["number"] for b in android.get("internal", [])}
     highest_published = max(
         (b["number"] for b in android.get("production", [])), default=0
     )
-    # Retire confirmed uploads before checking for conflicting deferrals.
+    # Retire uploaded or superseded records before checking for conflicting deferrals.
     # Ledger paths sort lexically, so build 1000 can precede build 950.
     pending = []
     for path in sorted(ledger.paths()):
@@ -2223,7 +2228,6 @@ def main(env=os.environ):
                     ],
                     now=datetime.now(UTC),
                 )
-        # Discover manual as well as scheduled publishing deferrals, across restarts.
         reconcile_android_uploads(state, snapshot, runtime.ledger)
     plan = plan_tick(snapshot, state, levels)
     store_review_approval = (
