@@ -127,6 +127,9 @@ class DraftUploadMaterializer {
           videoSegments: videoSegments,
           endTime: VideoEditorConstants.maxDuration,
           shouldOptimizeForNetworkUse: true,
+          // This merge is what gets published, so it gets the export's
+          // loudness ceiling too (#10252).
+          maxLoudness: VideoEditorConstants.maxExportLoudness,
         ),
       );
       Log.info(

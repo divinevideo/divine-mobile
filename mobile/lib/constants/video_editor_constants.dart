@@ -927,6 +927,13 @@ class VideoEditorConstants {
   static const DivineVideoQuality encoderFallbackQuality =
       DivineVideoQuality.hd;
 
+  /// The loudest a published video may be, in LUFS integrated (ITU-R
+  /// BS.1770): the level most streaming platforms play at.
+  ///
+  /// The final export turns a louder mix down to it and keeps a quieter one
+  /// as it is (#10252). Evening out quiet videos is playback's job (#3789).
+  static const double maxExportLoudness = -14;
+
   /// Settle delay between export encoder attempts after a
   /// `RenderEncoderException`.
   ///

@@ -191,6 +191,9 @@ class VideoEditorRenderService {
   /// [recorder] receives how long each step took and what came out, for the
   /// `video_generation` trace. The test override does not report to it.
   ///
+  /// A mix louder than [maxLoudness], in LUFS, is turned down to it; see
+  /// [VideoRenderData.maxLoudness]. `null` keeps the mix at its level.
+  ///
   /// Throws:
   ///
   /// * [VideoRenderFailedException] if the render produced no video. Its
@@ -204,6 +207,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
+    double? maxLoudness = VideoEditorConstants.maxExportLoudness,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -212,6 +216,7 @@ class VideoEditorRenderService {
       taskId: taskId,
       coverTimestamp: coverTimestamp,
       recorder: recorder,
+      maxLoudness: maxLoudness,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 
@@ -229,6 +234,7 @@ class VideoEditorRenderService {
   _renderVideoToClip({
     required List<DivineVideoClip> clips,
     required Map<String, dynamic> editorStateHistory,
+    required double? maxLoudness,
     CompleteParameters? parameters,
     String? taskId,
     Duration? coverTimestamp,
@@ -305,6 +311,7 @@ class VideoEditorRenderService {
           parameters: parameters,
           taskId: effectiveTaskId,
           reportEveryFailure: true,
+          maxLoudness: maxLoudness,
         ),
       );
 
@@ -563,6 +570,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? maxOutputDuration = VideoEditorConstants.maxDuration,
     bool reportEveryFailure = false,
+    double? maxLoudness,
   }) async {
     final tempFilePaths = <String>[];
     // Tracked so a cancel or a failed final encoder attempt mid-concatenation
@@ -635,6 +643,7 @@ class VideoEditorRenderService {
       // straight to the final path and there is no second encode.
       final detachedPass = await DetachedClipRenderPass.prepare(
         capturedLayers: parameters?.capturedLayers ?? const [],
+        bodySize: parameters?.bodySize,
         cacheDir: cacheDir,
         finalOutputPath: resolvedOutputPath,
       );
@@ -669,16 +678,19 @@ class VideoEditorRenderService {
         tempFilePaths: tempFilePaths,
         audioEnergies: audioEnergies,
         audioFetcher: audioFetcher,
+        // With detached clips the base is not the export yet: the pass that
+        // composites them over it is, and that one turns the mix down.
+        maxLoudness: detachedPass.isActive ? null : maxLoudness,
       );
 
       final outputPath = await detachedPass.composite(
         clips: clips,
-        bodySize: parameters?.bodySize,
         aspectRatio: aspectRatio ?? clips.first.targetAspectRatio,
         taskId: effectiveTaskId,
         tempFilePaths: tempFilePaths,
         maxOutputDuration: maxOutputDuration,
         audioEnergies: audioEnergies,
+        maxLoudness: maxLoudness,
       );
 
       // Fire-and-forget: temp cleanup is non-critical and handles
@@ -909,6 +921,7 @@ class VideoEditorRenderService {
     List<String>? tempFilePaths,
     Float32List? audioEnergies,
     RenderAudioFetcher? audioFetcher,
+    double? maxLoudness,
   }) async {
     // Overlap transitions shorten the rendered output, so the true video
     // length is the transition-mapped output duration, capped by
@@ -1009,6 +1022,7 @@ class VideoEditorRenderService {
       endTime: maxOutputDuration,
       shouldOptimizeForNetworkUse: true,
       audioTracks: audioTracks,
+      maxLoudness: maxLoudness,
       imageLayers: buildImageLayers(
         capturedLayers: capturedLayers,
         bodySize: parameters?.bodySize,
