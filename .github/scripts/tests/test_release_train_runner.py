@@ -705,6 +705,23 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
             self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
 
+    def test_unverifiable_android_confirmation_does_not_interrupt_ios(self):
+        from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
+
+        snap = behind_snapshot()
+        action, = catch_ups(runner.plan_tick(snap, {}, LEVELS))
+        state = {"holds": {runner.CATCH_UP: KEY},
+                 "operations": {KEY: {"action": action, "status": "deferred"}}}
+        snap["direct"]["zapstore"]["error"] = "unavailable"
+        for level in ("dry-run", "production"):
+            _, saved, report = self.mixed_tick(
+                level, state, release_train_fakes.MemoryLedgerStore(),
+                extra={"direct": snap["direct"]}, acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
+            )
+            self.assertIn("Upload verification requires", report)
+            self.assertEqual(saved["holds"][runner.CATCH_UP], KEY)
+            self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
     def test_stale_confirmation_after_signing_job_failure_does_not_stop_ios(self):
         from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
 

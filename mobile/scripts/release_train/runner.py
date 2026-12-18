@@ -2521,8 +2521,16 @@ def main(env=os.environ):
                 acknowledgement_note = "Android acknowledgement is preview-only. Saved state is unchanged."
             else:
                 acknowledge(state, acknowledgement, snapshot, apple_only=True)
+    confirmation_error = None
     if acknowledgement:
-        acknowledge(planning_state, acknowledgement, snapshot)
+        try:
+            acknowledge(planning_state, acknowledgement, snapshot)
+        except ProviderError as error:
+            if not acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX):
+                raise
+            # Confirmation checks fail before changing the hold. Preserve it
+            # and report the failure without aborting independent releases.
+            confirmation_error = str(error)
     # Repair claims after an accepted store mutation, including manual releases.
     if not dry:
         for platform in ["ios", "macos", "android"]:
@@ -2590,7 +2598,9 @@ def main(env=os.environ):
         except ProviderError:
             snapshot = snapshot | {"android_publisher_unavailable": True}
     plan = plan_tick(snapshot, planning_state, levels)
-    if acknowledgement_note:
+    if confirmation_error:
+        plan["errors"].append(f"android: {confirmation_error}")
+    elif acknowledgement_note:
         plan["reasons"].append(acknowledgement_note)
     plan["errors"].extend(backfill_errors)
     screen_android_build_preview(plan, runtime, dry)
