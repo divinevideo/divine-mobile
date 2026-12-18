@@ -13,12 +13,11 @@ import 'package:pro_video_editor/pro_video_editor.dart' show CustomVideoEffect;
 /// sound band, fades and window, kept to put on another video.
 ///
 /// Its windows are on the timeline of the video it was saved from, which ends
-/// at [videoEnd]; [placedOn] moves them onto another one. A shape mask is not
-/// part of the look: it outlines something in one video's picture, so the
-/// style leaves it out, and so is the path a centre follows an object along
-/// in it. Neither is the day or time of day a date stamp shows
-/// when it was the day or time that video was recorded: the style shows the
-/// other video's there.
+/// at [videoEnd]; [placedOn] moves them onto another one. A shape mask and the
+/// path a centre follows an object along are not part of the look: each
+/// belongs to one video's picture, so the style leaves them out. Neither is
+/// the day or time of day a date stamp shows when it was the day or time that
+/// video was recorded: the style shows the other video's there.
 @immutable
 class EffectStyle extends Equatable {
   /// Creates a style of [effects], saved from a video whose timeline ends at
