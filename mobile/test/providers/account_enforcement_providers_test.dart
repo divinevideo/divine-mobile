@@ -105,6 +105,79 @@ final Matcher _failedRead = isA<AccountStatusUnavailable>().having(
   isFalse,
 );
 
+/// A local-key account whose Funnelcake status flips from active to suspended
+/// while a user-approved interactive read is in flight.
+///
+/// Request 1 is the passive cold read and request 2 the interactive retry;
+/// both answer `active`, and request 2 is held until [_FlipHarness.release].
+/// Every later request answers `suspended`.
+class _FlipHarness {
+  _FlipHarness() {
+    final authService = _MockAuthService();
+    when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+    when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+    final nip98 = _MockNip98AuthService();
+    when(
+      () => nip98.createAuthToken(
+        url: any(named: 'url'),
+        method: HttpMethod.get,
+        allowUserInteraction: any(named: 'allowUserInteraction'),
+      ),
+    ).thenAnswer((_) async {
+      final now = DateTime.utc(2026);
+      return Nip98Token(
+        token: 'approved-token',
+        signedEvent: Event(_pubkeyA, 27235, const [], ''),
+        createdAt: now,
+        expiresAt: now.add(const Duration(minutes: 1)),
+      );
+    });
+    container = ProviderContainer(
+      overrides: [
+        currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+        currentAuthRpcCapabilityProvider.overrideWithValue(
+          AuthRpcCapability.rpcReady,
+        ),
+        authServiceProvider.overrideWithValue(authService),
+        nip98AuthServiceProvider.overrideWithValue(nip98),
+        currentEnvironmentProvider.overrideWithBuild(
+          (_, _) => EnvironmentConfig.production,
+        ),
+        instrumentedHttpClientFactoryProvider.overrideWithValue(
+          () => MockClient((request) async {
+            requests++;
+            final number = requests;
+            if (number == 2) {
+              interactiveStarted.complete();
+              await _release.future;
+            }
+            return http.Response(
+              jsonEncode({
+                'pubkey': _pubkeyA,
+                'status': number <= 2 ? 'active' : 'suspended',
+              }),
+              200,
+            );
+          }),
+        ),
+      ],
+    );
+    container.listen(accountEnforcementStatusProvider, (_, _) {});
+    cleared = container.listen(isAccountEnforcementClearedProvider, (_, _) {});
+  }
+
+  late final ProviderContainer container;
+  late final ProviderSubscription<bool> cleared;
+  final Completer<void> interactiveStarted = Completer<void>();
+  final Completer<void> _release = Completer<void>();
+  int requests = 0;
+
+  void release() => _release.complete();
+
+  Future<AccountEnforcementStatus> read() =>
+      container.read(accountEnforcementStatusProvider.future);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -375,6 +448,47 @@ void main() {
         expect(httpRequests, 1);
       },
     );
+
+    group('a restriction reported during an interactive read', () {
+      test('is not overwritten when the stale read settles before the '
+          'rebuild', () async {
+        final harness = _FlipHarness();
+        addTearDown(harness.container.dispose);
+        expect((await harness.read()).isEnforced, isFalse);
+
+        retryAccountEnforcementStatus(harness.container);
+        await harness.interactiveStarted.future;
+
+        // An upload is rejected as restricted while the read is in flight.
+        refreshAccountEnforcementAfterRestriction(harness.container);
+        harness.release();
+        await pumpEventQueue();
+        await harness.container.pump();
+
+        expect((await harness.read()).isEnforced, isTrue);
+        expect(harness.cleared.read(), isFalse);
+        expect(harness.requests, 3);
+      });
+
+      test('is not overwritten when the rebuild runs before the stale read '
+          'settles', () async {
+        final harness = _FlipHarness();
+        addTearDown(harness.container.dispose);
+        expect((await harness.read()).isEnforced, isFalse);
+
+        retryAccountEnforcementStatus(harness.container);
+        await harness.interactiveStarted.future;
+
+        refreshAccountEnforcementAfterRestriction(harness.container);
+        await harness.container.pump();
+        harness.release();
+        await pumpEventQueue();
+
+        expect((await harness.read()).isEnforced, isTrue);
+        expect(harness.cleared.read(), isFalse);
+        expect(harness.requests, 3);
+      });
+    });
 
     test('account switch does not coalesce onto a prior account in-flight '
         'interactive retry', () async {

@@ -382,6 +382,11 @@ void retryAccountEnforcementStatus(ProviderContainer container) {
 }
 
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
-  container.read(_interactiveStatusRetryProvider).clearSettled();
+  // Drop the in-flight interactive read as well as the settled one: it was
+  // sent before the restriction, so joining it or adopting its answer could
+  // restore a clearance the restriction just revoked.
+  container.read(_interactiveStatusRetryProvider)
+    ..clearInFlight()
+    ..clearSettled();
   container.invalidate(accountEnforcementStatusProvider);
 }
