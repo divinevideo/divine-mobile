@@ -454,6 +454,32 @@ void main() {
         expect(find.byType(ThumbnailColorClouds), findsNWidgets(3));
       });
 
+      testWidgets('draws a video picture over its colour clouds', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['https://example.com/thumb1.jpg'],
+              videoEventIds: [videoIdFor(1)],
+            ),
+          ),
+        );
+
+        final slot = find.ancestor(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byType(Stack),
+        );
+        // A Stack paints its last child on top.
+        expect(
+          tester.widget<Stack>(slot.first).children,
+          equals([
+            isA<ThumbnailColorClouds>(),
+            isA<PassiveAuthThumbnailImage>(),
+          ]),
+        );
+      });
+
       testWidgets('keeps the colour clouds when a picture fails to load', (
         tester,
       ) async {
