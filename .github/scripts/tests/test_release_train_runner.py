@@ -843,6 +843,28 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertTrue(actions[0]["skip_play_upload"])
             state["last_build_started"] = {}
 
+    def test_unreadable_internal_artifact_blocks_promotion_but_not_direct_builds(self):
+        from test_release_train_coordinator import snapshot
+
+        ledger = Mock()
+        ledger.paths.return_value = ["artifacts/android/123.json"]
+        ledger.read_json.side_effect = runner.LedgerError("private diagnostic")
+        snap = snapshot()
+        snap["android"].update(internal=[{
+            "number": 123, "version": "1.0.40", "sha": "a" * 40, "ci_verified": True,
+        }], production=[], play_rejected=True)
+        actions, _, _ = self.mixed_tick("production", {}, ledger, extra={"android": snap["android"]})
+        self.assertEqual([a["kind"] for a in actions if a.get("skip_play_upload")], ["build"])
+        snap["android"]["play_rejected"] = False
+        snap["changes"]["android"] = False
+        state = runner.observe(snap, {})
+        snap["now"] += 6 * 3600
+        state = runner.observe(snap, state)
+        runner.reconcile_android_uploads(state, snap, ledger)
+        plan = runner.plan_tick(snap, state, {"android": "production"})
+        self.assertFalse(plan["actions"])
+        self.assertTrue(any("123" in error for error in plan["errors"]))
+
     def test_unreadable_rejection_stops_only_android_even_after_acknowledgement(self):
         path = "uploads/android/10.invalid.json"
         for level in ("production", "dry-run"):

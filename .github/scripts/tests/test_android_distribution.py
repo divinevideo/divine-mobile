@@ -637,6 +637,10 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertTrue(any("Play" in e and "123" in e for e in plan["errors"]), plan["errors"])
         self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
 
+        snap["android"]["production"] = [{"number": 124, "version": "1.0.2"}]
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertFalse(any("Play retry evidence" in e for e in plan["errors"]), plan["errors"])
+
     def test_outstanding_apk_operation_cannot_extend_the_play_retry_window(self):
         from release_train.runner import DISTRIBUTION_WINDOW, Runtime
 

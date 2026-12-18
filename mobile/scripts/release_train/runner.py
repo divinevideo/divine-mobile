@@ -411,8 +411,13 @@ def reconcile_android_uploads(state, snapshot, ledger):
     # If someone later puts that AAB on internal, do not promote it.
     for build in android.get("internal", []):
         path = f"artifacts/android/{build['number']}.json"
-        if path in ledger_paths and ledger.read_json(path).get("play_bundle_error"):
-            build["play_bundle_rejected"] = True
+        if path in ledger_paths:
+            try:
+                if ledger.read_json(path).get("play_bundle_error"):
+                    build["play_bundle_rejected"] = True
+            except LedgerError:
+                # The missing evidence affects promotion of this build only.
+                build["play_bundle_unreadable"] = True
 
     # A build Play already lists on internal is never retried or newly held,
     # even while an unhealthy read keeps its record unresolved.

@@ -92,6 +92,8 @@ acknowledgement. A failed backfill reports
 an error without reopening the acknowledged hold. Until that write succeeds,
 preserve the coordinator state as the only record of the rejection.
 
+### Inspecting and acknowledging a rejected bundle
+
 If a direct build dispatch timed out, wait for the train to discover the
 job or resolve the dispatch hold first. Once the upload hold is visible,
 inspect the failed library and dispatch the Store release train with

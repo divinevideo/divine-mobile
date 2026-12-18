@@ -378,9 +378,6 @@ def plan_tick(snapshot, state, levels):
         if level == "off":
             reasons.append(f"{platform}: {level}")
             continue
-        if platform == "android":
-            for number in snapshot.get("distribution", {}).get("unreadable_play", []):
-                errors.append(f"android: could not verify Play retry evidence for build {number}")
         if platform == "android" and snapshot.get("android_upload_errors"):
             # Hold native builds and Play operations. Independently verified
             # APKs still go through plan_distribution below.
@@ -548,6 +545,10 @@ def plan_tick(snapshot, state, levels):
                     key=lambda b: b["number"],
                     default=None,
                 )
+                floor = retry_upload["number"] if retry_upload else highest_uploaded
+                for number in snapshot.get("distribution", {}).get("unreadable_play", []):
+                    if number > floor and number not in invalid_uploads:
+                        errors.append(f"android: could not verify Play retry evidence for build {number}")
             if retry_upload:
                 if can_replace and not active:
                     action("retry-android-upload", platform, **retry_upload)
@@ -856,11 +857,11 @@ def plan_tick(snapshot, state, levels):
                     "android production: wait 48 hours after the last promotion or observed publication"
                 )
             if eligible and play_budget:
-                action(
-                    "play-production",
-                    platform,
-                    build=max(eligible, key=lambda b: b["number"]),
-                )
+                selected = max(eligible, key=lambda b: b["number"])
+                if selected.get("play_bundle_unreadable"):
+                    errors.append(f"android: could not verify Play promotion for build {selected['number']}")
+                else:
+                    action("play-production", platform, build=selected)
     from release_train.android_distribution import plan_distribution
     distribution = plan_distribution(snapshot, state, levels)
     actions.extend(distribution["actions"])
