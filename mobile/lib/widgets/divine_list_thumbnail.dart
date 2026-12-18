@@ -307,7 +307,8 @@ class _VideoFanMedia extends StatelessWidget {
           return Skeleton.keep(
             child: _FanSlot(
               imageUrl: url,
-              // The index keeps neighbouring slots on different palettes.
+              // ThumbnailColorClouds sums the seed's code units, so the index
+              // puts neighbouring slots on different palettes.
               placeholderSeed: url != null || index < videoCount
                   ? '$placeholderSeed-$index'
                   : null,
@@ -384,8 +385,8 @@ class _FanSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Foreground border, or the full-bleed thumbnail paints over it and
-    // only the empty placeholder cards show their seams.
+    // Foreground border, or the full-bleed picture and colour clouds paint
+    // over it and only the flat slots show their seams.
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
@@ -881,7 +882,7 @@ class _PlainLinkText extends StatelessWidget {
 
 /// The skeleton every list-card placeholder renders under.
 ///
-/// The shimmer is in the fan placeholder's own fill so a bone and a flat slot
+/// The shimmer is in the flat fan slot's own fill so a bone and a flat slot
 /// read as the same surface, sweeping left to right so a tall fan slot, a
 /// wide collage tile and a whole loading column all show the sweep at the
 /// same angle, with the highlight spread across the whole sweep rather than

@@ -455,7 +455,7 @@ void main() {
         // All 5 slots stay regardless of how many thumbnails arrive: 5 slot
         // clips plus the outer media-block clip, same count as the
         // no-thumbnails case above. `findsAtLeastN` on DecoratedBox could
-        // not catch a drop to 3 slots — each slot builds two of them.
+        // not catch a drop to 3 slots — each slot builds at least two of them.
         expect(find.byType(ClipRRect), findsNWidgets(6));
       });
 
@@ -585,7 +585,9 @@ void main() {
           reason: 'nothing may cover the colour clouds while it loads',
         );
 
-        // The test binding answers every request with a 400.
+        // The test binding answers every request with a 400. A
+        // *.divine.video picture loads through Image, which drops its
+        // RawImage on failure; other hosts go through VineCachedImage.
         await tester.runAsync(pumpEventQueue);
         await tester.pumpAndSettle();
 
@@ -1536,7 +1538,7 @@ void main() {
     // found by predicate rather than by type.
     Finder skeletonizer() => find.byWidgetPredicate((w) => w is Skeletonizer);
 
-    // A resolved slot clips its content; a bone has no clip. The frame
+    // Every slot that is not a bone clips its content. The frame
     // itself adds one clip around the whole fan.
     Finder slotClips() => find.descendant(
       of: find.byType(DivineListThumbnail),
@@ -1563,7 +1565,7 @@ void main() {
         isTrue,
       );
       // Three of five slots are bones; the two the list can never fill
-      // keep their flat placeholder.
+      // stay flat.
       expect(slotClips(), findsNWidgets(1 + 2));
     });
 
