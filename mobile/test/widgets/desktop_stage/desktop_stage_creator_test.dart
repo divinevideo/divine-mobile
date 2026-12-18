@@ -15,15 +15,23 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
+import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_creator.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:riverpod/misc.dart' show Override;
 
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
@@ -45,6 +53,21 @@ class _MockFollowRepository extends Mock implements FollowRepository {}
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
+class _FakeCommunityContentLabelService extends CommunityContentLabelService {
+  _FakeCommunityContentLabelService(ContentFilterService contentFilterService)
+    : super(repository: null, contentFilterService: contentFilterService);
+
+  final Map<String, Set<String>> _warned = {};
+
+  void addWarning(String videoId, String label) {
+    _warned.putIfAbsent(videoId, () => <String>{}).add(label);
+    notifyListeners();
+  }
+
+  @override
+  Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
+}
+
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final viewer = testPubkeyFromSeed(1);
@@ -57,7 +80,12 @@ void main() {
   };
   final friends = [for (var i = 3; i <= 5; i++) testPubkeyFromSeed(i)];
 
-  VideoEvent video(int index) => VideoEvent(
+  VideoEvent video(
+    int index, {
+    bool hasPoster = false,
+    List<String> warnLabels = const [],
+    List<String> contentWarningLabels = const [],
+  }) => VideoEvent(
     id: '$index' * 64,
     pubkey: creator,
     createdAt: 1757385263 - index,
@@ -65,6 +93,10 @@ void main() {
     title: 'Loop $index',
     timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
     originalLoops: 1200,
+    thumbnailUrl: hasPoster ? 'https://example.com/loop-$index.jpg' : null,
+    blurhash: hasPoster ? 'LEHV6nWB2yk8pyo0adR*.7kCMdnj' : null,
+    warnLabels: warnLabels,
+    contentWarningLabels: contentWarningLabels,
   );
 
   group(DesktopStageCreatorView, () {
@@ -97,6 +129,7 @@ void main() {
       bool isDmRestricted = false,
       Nip05VerificationStatus verification = Nip05VerificationStatus.verified,
       OthersFollowersBloc? followersBloc,
+      List<Override> moreOverrides = const [],
     }) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1;
@@ -134,6 +167,7 @@ void main() {
             canTargetUserProvider.overrideWith((ref, pubkey) => canTarget),
             isDmRestrictedProvider.overrideWithValue(isDmRestricted),
             statsVisibilityPreferencesProvider.overrideWithValue(stats),
+            ...moreOverrides,
           ],
           nostrSession: NostrSessionReadiness.identityKnown(pubkey: viewer),
           home: Scaffold(
@@ -242,6 +276,93 @@ void main() {
         await pumpTab(tester);
 
         expect(find.text('1.2K'), findsNWidgets(2));
+      });
+
+      testWidgets('the poster of a loop that carries no warning', (
+        tester,
+      ) async {
+        when(
+          () => feed.state,
+        ).thenReturn(ProfileFeedState(videos: [video(1, hasPoster: true)]));
+
+        await pumpTab(tester);
+
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+      });
+
+      testWidgets('no poster, sharp or blurred, for a loop labelled with a '
+          'warning, which stays in the list', (tester) async {
+        when(() => feed.state).thenReturn(
+          ProfileFeedState(
+            videos: [
+              video(1, hasPoster: true),
+              video(2, hasPoster: true, warnLabels: const ['nudity']),
+            ],
+          ),
+        );
+
+        await pumpTab(tester);
+
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.bySemanticsLabel('Loop 2'),
+            matching: find.byType(BlurhashDisplay),
+          ),
+          findsNothing,
+        );
+        expect(find.bySemanticsLabel('Loop 2'), findsOneWidget);
+      });
+
+      testWidgets('no poster for a loop whose creator warned about it', (
+        tester,
+      ) async {
+        when(() => feed.state).thenReturn(
+          ProfileFeedState(
+            videos: [
+              video(1, hasPoster: true),
+              video(
+                2,
+                hasPoster: true,
+                contentWarningLabels: const ['flashing images'],
+              ),
+            ],
+          ),
+        );
+
+        await pumpTab(tester);
+
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+      });
+
+      testWidgets('no poster for a loop once the community warns about it', (
+        tester,
+      ) async {
+        late _FakeCommunityContentLabelService communityLabels;
+        when(() => feed.state).thenReturn(
+          ProfileFeedState(
+            videos: [video(1, hasPoster: true), video(2, hasPoster: true)],
+          ),
+        );
+        await pumpTab(
+          tester,
+          moreOverrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.communityContentWarnings,
+            ).overrideWithValue(true),
+            communityContentLabelServiceProvider.overrideWith((ref) {
+              return communityLabels = _FakeCommunityContentLabelService(
+                ref.read(contentFilterServiceProvider),
+              );
+            }),
+          ],
+        );
+        expect(find.byType(PassiveAuthThumbnailImage), findsNWidgets(2));
+
+        communityLabels.addWarning('2' * 64, 'nudity');
+        await tester.pump();
+
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
       });
 
       testWidgets('no actions on the viewer themselves', (tester) async {

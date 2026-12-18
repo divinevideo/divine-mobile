@@ -14,9 +14,13 @@ import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_scope.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -650,6 +654,10 @@ class _OpenProfileLink extends StatelessWidget {
 
 /// One of the creator's videos, with its loop count over its poster when the
 /// viewer asked for loop counts.
+///
+/// A video that carries a warning shows no poster, sharp or blurred: the
+/// profile feed keeps such videos for the player to cover, and nothing covers
+/// a poster here.
 class _LoopTile extends ConsumerWidget {
   const _LoopTile({
     required this.video,
@@ -664,6 +672,23 @@ class _LoopTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statsVisibility = ref.watch(statsVisibilityPreferencesProvider);
+    final communityWarningsEnabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+    );
+    final communityWarned =
+        communityWarningsEnabled &&
+        ref
+            .watch(communityContentLabelServiceProvider)
+            .warnLabelsFor(video)
+            .isNotEmpty;
+    ref.watch(contentFilterVersionProvider);
+    final filterRestricted =
+        ref
+            .watch(contentFilterServiceProvider)
+            .getPreferenceForLabels(video.contentWarningLabels) !=
+        ContentFilterPreference.show;
+    final withholdPoster =
+        video.warnLabels.isNotEmpty || communityWarned || filterRestricted;
     final loops = video.totalLoops;
     final title = video.title;
     return Semantics(
@@ -686,8 +711,8 @@ class _LoopTile extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [
                   ProfileTabThumbnail(
-                    thumbnailUrl: video.thumbnailUrl,
-                    blurhash: video.blurhash,
+                    thumbnailUrl: withholdPoster ? null : video.thumbnailUrl,
+                    blurhash: withholdPoster ? null : video.blurhash,
                   ),
                   ListenableBuilder(
                     listenable: statsVisibility,
