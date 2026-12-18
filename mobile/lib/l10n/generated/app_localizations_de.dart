@@ -7595,6 +7595,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get librarySeriesEdit => 'Serie bearbeiten';
 
   @override
+  String get libraryNoDraftsForSeries =>
+      'Keine Entwürfe zum Hinzufügen verfügbar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Entwürfe hinzufügen';
+
+  @override
   String get libraryTabDrafts => 'Entwürfe';
 
   @override

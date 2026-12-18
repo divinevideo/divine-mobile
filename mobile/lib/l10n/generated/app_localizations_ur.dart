@@ -7504,6 +7504,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get librarySeriesEdit => 'سیریز میں ترمیم کریں';
 
   @override
+  String get libraryNoDraftsForSeries =>
+      'شامل کرنے کے لیے کوئی مسودہ دستیاب نہیں';
+
+  @override
+  String get librarySeriesAddDrafts => 'مسودے شامل کریں';
+
+  @override
   String get libraryTabDrafts => 'مسودے';
 
   @override

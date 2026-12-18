@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu. Nie można zaplanować publikacji odcinków.",
   "librarySeriesManageHelp": "Dotknij serii, aby edytować jej szczegóły. Jeśli usuniesz odcinek z serii, film pozostanie na twoim profilu.",
   "librarySeriesEdit": "Edytuj serię",
+  "libraryNoDraftsForSeries": "Brak wersji roboczych do dodania",
+  "librarySeriesAddDrafts": "Dodaj wersje robocze",
   "libraryTabDrafts": "Wersje robocze",
   "libraryWebUnavailableDescription": "Wersje robocze i klipy są na urządzeniu — otwórz Divine w telefonie, żeby nimi zarządzać.",
   "libraryWebUnavailableHeadline": "Biblioteka jest w aplikacji mobilnej",

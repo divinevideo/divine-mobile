@@ -7707,6 +7707,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get librarySeriesEdit => 'సిరీస్‌ను సవరించండి';
 
   @override
+  String get libraryNoDraftsForSeries => 'జోడించడానికి చిత్తుప్రతులు ఏవీ లేవు';
+
+  @override
+  String get librarySeriesAddDrafts => 'చిత్తుప్రతులను జోడించండి';
+
+  @override
   String get libraryTabDrafts => 'చిత్తుప్రతులు';
 
   @override

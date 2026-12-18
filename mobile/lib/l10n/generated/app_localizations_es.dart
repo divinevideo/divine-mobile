@@ -7573,6 +7573,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get librarySeriesEdit => 'Editar serie';
 
   @override
+  String get libraryNoDraftsForSeries => 'No hay borradores para agregar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Agregar borradores';
+
+  @override
   String get libraryTabDrafts => 'Borradores';
 
   @override

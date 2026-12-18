@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det. Det går inte att schemalägga avsnitt.",
   "librarySeriesManageHelp": "Tryck på en serie för att redigera uppgifterna om den. Om du tar bort ett avsnitt från en serie finns videon kvar på din profil.",
   "librarySeriesEdit": "Redigera serie",
+  "libraryNoDraftsForSeries": "Inga utkast att lägga till",
+  "librarySeriesAddDrafts": "Lägg till utkast",
   "libraryTabDrafts": "Utkast",
   "libraryWebUnavailableDescription": "Utkast och klipp sparas på enheten — öppna Divine i mobilen för att hantera dem.",
   "libraryWebUnavailableHeadline": "Biblioteket finns i mobilappen",

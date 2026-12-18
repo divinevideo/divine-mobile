@@ -7326,6 +7326,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get librarySeriesEdit => 'ተከታታይ ያርትዑ';
 
   @override
+  String get libraryNoDraftsForSeries => 'የሚታከል ረቂቅ የለም';
+
+  @override
+  String get librarySeriesAddDrafts => 'ረቂቆችን ያክሉ';
+
+  @override
   String get libraryTabDrafts => 'ረቂቆች';
 
   @override

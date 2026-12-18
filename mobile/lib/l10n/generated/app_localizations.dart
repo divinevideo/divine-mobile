@@ -12581,6 +12581,18 @@ abstract class AppLocalizations {
   /// **'Edit series'**
   String get librarySeriesEdit;
 
+  /// Empty state when the creator has no drafts available to add to this series.
+  ///
+  /// In en, this message translates to:
+  /// **'No drafts available to add'**
+  String get libraryNoDraftsForSeries;
+
+  /// Action to select drafts to add to a series when they are posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Add drafts'**
+  String get librarySeriesAddDrafts;
+
   /// No description provided for @libraryTabDrafts.
   ///
   /// In en, this message translates to:

@@ -7535,6 +7535,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get librarySeriesEdit => 'Serie bewerken';
 
   @override
+  String get libraryNoDraftsForSeries => 'Geen concepten om toe te voegen';
+
+  @override
+  String get librarySeriesAddDrafts => 'Concepten toevoegen';
+
+  @override
   String get libraryTabDrafts => 'Concepten';
 
   @override

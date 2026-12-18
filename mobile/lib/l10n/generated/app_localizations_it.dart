@@ -7590,6 +7590,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get librarySeriesEdit => 'Modifica serie';
 
   @override
+  String get libraryNoDraftsForSeries => 'Nessuna bozza da aggiungere';
+
+  @override
+  String get librarySeriesAddDrafts => 'Aggiungi bozze';
+
+  @override
   String get libraryTabDrafts => 'Bozze';
 
   @override

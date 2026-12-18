@@ -2468,6 +2468,8 @@
   "librarySeriesPostHelp": "“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur. Bölümler için paylaşım zamanı ayarlayamazsın.",
   "librarySeriesManageHelp": "Ayrıntılarını düzenlemek için seriye dokun. Bir bölümü seriden çıkardığında video profilinde kalır.",
   "librarySeriesEdit": "Seriyi düzenle",
+  "libraryNoDraftsForSeries": "Ekleyebileceğin taslak yok",
+  "librarySeriesAddDrafts": "Taslak ekle",
   "libraryTabDrafts": "Taslaklar",
   "libraryWebUnavailableDescription": "Taslaklar ve klipler cihazında saklanır; yönetmek için Divine’ı telefonda aç.",
   "libraryWebUnavailableHeadline": "Kitaplık mobil uygulamada",

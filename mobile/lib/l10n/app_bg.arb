@@ -2545,6 +2545,8 @@
   "librarySeriesPostHelp": "Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш. Не можеш да насрочиш публикуването на епизоди.",
   "librarySeriesManageHelp": "Докосни поредица, за да редактираш детайлите ѝ. Ако премахнеш епизод от поредица, видеото остава в профила ти.",
   "librarySeriesEdit": "Редактиране на поредица",
+  "libraryNoDraftsForSeries": "Няма чернови за добавяне",
+  "librarySeriesAddDrafts": "Добави чернови",
   "libraryTabDrafts": "Чернови",
   "libraryTabClips": "Клипове",
   "libraryTabFromOthers": "От други",

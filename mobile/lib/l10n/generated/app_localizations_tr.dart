@@ -7430,6 +7430,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get librarySeriesEdit => 'Seriyi düzenle';
 
   @override
+  String get libraryNoDraftsForSeries => 'Ekleyebileceğin taslak yok';
+
+  @override
+  String get librarySeriesAddDrafts => 'Taslak ekle';
+
+  @override
   String get libraryTabDrafts => 'Taslaklar';
 
   @override

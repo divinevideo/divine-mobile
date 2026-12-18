@@ -7133,6 +7133,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get librarySeriesEdit => '시리즈 수정';
 
   @override
+  String get libraryNoDraftsForSeries => '추가할 수 있는 임시 저장 영상이 없어요';
+
+  @override
+  String get librarySeriesAddDrafts => '임시 저장 영상 추가';
+
+  @override
   String get libraryTabDrafts => '임시 저장';
 
   @override

@@ -7682,6 +7682,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get librarySeriesEdit => 'Editează seria';
 
   @override
+  String get libraryNoDraftsForSeries => 'Nu ai ciorne pe care să le adaugi';
+
+  @override
+  String get librarySeriesAddDrafts => 'Adaugă ciorne';
+
+  @override
   String get libraryTabDrafts => 'Ciorne';
 
   @override

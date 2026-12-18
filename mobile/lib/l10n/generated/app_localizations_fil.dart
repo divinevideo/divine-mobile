@@ -7543,6 +7543,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get librarySeriesEdit => 'I-edit ang series';
 
   @override
+  String get libraryNoDraftsForSeries => 'Walang draft na maidaragdag';
+
+  @override
+  String get librarySeriesAddDrafts => 'Magdagdag ng mga draft';
+
+  @override
   String get libraryTabDrafts => 'Mga Draft';
 
   @override

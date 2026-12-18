@@ -2461,6 +2461,8 @@
   "librarySeriesPostHelp": "يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها. لا يمكن جدولة نشر الحلقات.",
   "librarySeriesManageHelp": "يمكنك تعديل تفاصيل السلسلة بالضغط عليها. عند إزالة حلقة من السلسلة، يبقى الفيديو على ملفك الشخصي.",
   "librarySeriesEdit": "تعديل السلسلة",
+  "libraryNoDraftsForSeries": "لا توجد مسودات متاحة لإضافتها",
+  "librarySeriesAddDrafts": "إضافة مسودات",
   "libraryTabDrafts": "مسودات",
   "libraryWebUnavailableDescription": "تُحفظ المسودات والمقاطع على جهازك. افتح Divine على هاتفك لإدارتها.",
   "libraryWebUnavailableHeadline": "المكتبة متوفّرة في التطبيق على الجوال",

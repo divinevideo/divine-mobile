@@ -7561,6 +7561,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get librarySeriesEdit => 'Редактиране на поредица';
 
   @override
+  String get libraryNoDraftsForSeries => 'Няма чернови за добавяне';
+
+  @override
+  String get librarySeriesAddDrafts => 'Добави чернови';
+
+  @override
   String get libraryTabDrafts => 'Чернови';
 
   @override

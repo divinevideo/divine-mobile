@@ -7415,6 +7415,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get librarySeriesEdit => 'Edit seri';
 
   @override
+  String get libraryNoDraftsForSeries => 'Tidak ada draf yang bisa ditambahkan';
+
+  @override
+  String get librarySeriesAddDrafts => 'Tambah draf';
+
+  @override
   String get libraryTabDrafts => 'Draf';
 
   @override

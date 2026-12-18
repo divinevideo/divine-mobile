@@ -7110,6 +7110,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get librarySeriesEdit => 'シリーズを編集';
 
   @override
+  String get libraryNoDraftsForSeries => '追加できる下書きはありません';
+
+  @override
+  String get librarySeriesAddDrafts => '下書きを追加';
+
+  @override
   String get libraryTabDrafts => '下書き';
 
   @override

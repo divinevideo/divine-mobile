@@ -5832,6 +5832,14 @@
   "@librarySeriesEdit": {
     "description": "Action to edit the name and description of an existing series."
   },
+  "libraryNoDraftsForSeries": "No drafts available to add",
+  "@libraryNoDraftsForSeries": {
+    "description": "Empty state when the creator has no drafts available to add to this series."
+  },
+  "librarySeriesAddDrafts": "Add drafts",
+  "@librarySeriesAddDrafts": {
+    "description": "Action to select drafts to add to a series when they are posted."
+  },
   "libraryTabDrafts": "Drafts",
   "libraryTabClips": "Clips",
   "libraryRecordReaction": "Record reaction",

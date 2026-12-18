@@ -7688,6 +7688,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get librarySeriesEdit => 'Edytuj serię';
 
   @override
+  String get libraryNoDraftsForSeries => 'Brak wersji roboczych do dodania';
+
+  @override
+  String get librarySeriesAddDrafts => 'Dodaj wersje robocze';
+
+  @override
   String get libraryTabDrafts => 'Wersje robocze';
 
   @override

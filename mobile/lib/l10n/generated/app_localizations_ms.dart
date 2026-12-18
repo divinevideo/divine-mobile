@@ -7496,6 +7496,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get librarySeriesEdit => 'Edit siri';
 
   @override
+  String get libraryNoDraftsForSeries => 'Tiada draf yang boleh ditambah';
+
+  @override
+  String get librarySeriesAddDrafts => 'Tambah draf';
+
+  @override
   String get libraryTabDrafts => 'Draf';
 
   @override

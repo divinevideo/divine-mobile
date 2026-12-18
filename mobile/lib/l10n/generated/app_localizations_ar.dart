@@ -7515,6 +7515,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get librarySeriesEdit => 'تعديل السلسلة';
 
   @override
+  String get libraryNoDraftsForSeries => 'لا توجد مسودات متاحة لإضافتها';
+
+  @override
+  String get librarySeriesAddDrafts => 'إضافة مسودات';
+
+  @override
   String get libraryTabDrafts => 'مسودات';
 
   @override

@@ -1844,6 +1844,8 @@
   "librarySeriesPostHelp": "Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito. Hindi puwedeng mag-schedule ng mga episode.",
   "librarySeriesManageHelp": "I-tap ang series para i-edit ang mga detalye nito. Kahit alisin mo ang episode sa series, mananatili ang video sa profile mo.",
   "librarySeriesEdit": "I-edit ang series",
+  "libraryNoDraftsForSeries": "Walang draft na maidaragdag",
+  "librarySeriesAddDrafts": "Magdagdag ng mga draft",
   "libraryTabDrafts": "Mga Draft",
   "libraryTabClips": "Mga Clip",
   "libraryTabFromOthers": "Mula sa iba",

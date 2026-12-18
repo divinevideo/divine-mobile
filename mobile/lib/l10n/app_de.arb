@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.",
   "librarySeriesManageHelp": "Tippe auf eine Serie, um ihre Details zu bearbeiten. Wenn du eine Folge aus einer Serie entfernst, bleibt das Video auf deinem Profil.",
   "librarySeriesEdit": "Serie bearbeiten",
+  "libraryNoDraftsForSeries": "Keine Entwürfe zum Hinzufügen verfügbar",
+  "librarySeriesAddDrafts": "Entwürfe hinzufügen",
   "libraryTabDrafts": "Entwürfe",
   "libraryWebUnavailableDescription": "Entwürfe und Clips werden auf deinem Gerät gespeichert. Öffne Divine auf dem Smartphone, um sie zu verwalten.",
   "libraryWebUnavailableHeadline": "Mediathek ist in der mobilen App",

@@ -7496,6 +7496,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get librarySeriesEdit => 'Redigera serie';
 
   @override
+  String get libraryNoDraftsForSeries => 'Inga utkast att lägga till';
+
+  @override
+  String get librarySeriesAddDrafts => 'Lägg till utkast';
+
+  @override
   String get libraryTabDrafts => 'Utkast';
 
   @override

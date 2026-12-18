@@ -7451,6 +7451,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get librarySeriesEdit => 'Chỉnh sửa loạt video';
 
   @override
+  String get libraryNoDraftsForSeries => 'Không có bản nháp nào để thêm';
+
+  @override
+  String get librarySeriesAddDrafts => 'Thêm bản nháp';
+
+  @override
   String get libraryTabDrafts => 'Bản nháp';
 
   @override

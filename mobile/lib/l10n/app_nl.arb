@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst. Je kunt de publicatie van afleveringen niet inplannen.",
   "librarySeriesManageHelp": "Tik op een serie om de details te bewerken. Als je een aflevering uit een serie haalt, blijft de video op je profiel staan.",
   "librarySeriesEdit": "Serie bewerken",
+  "libraryNoDraftsForSeries": "Geen concepten om toe te voegen",
+  "librarySeriesAddDrafts": "Concepten toevoegen",
   "libraryTabDrafts": "Concepten",
   "libraryWebUnavailableDescription": "Concepten en clips worden op je apparaat opgeslagen. Open Divine op je telefoon om ze te beheren.",
   "libraryWebUnavailableHeadline": "Bibliotheek is beschikbaar in de mobiele app",

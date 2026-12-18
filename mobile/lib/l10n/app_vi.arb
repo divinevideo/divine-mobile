@@ -3560,6 +3560,8 @@
   "librarySeriesPostHelp": "Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng. Bạn không thể đặt giờ đăng các tập.",
   "librarySeriesManageHelp": "Chạm vào một loạt video để chỉnh sửa thông tin. Khi bạn gỡ một tập khỏi loạt video, video đó vẫn còn trên trang cá nhân của bạn.",
   "librarySeriesEdit": "Chỉnh sửa loạt video",
+  "libraryNoDraftsForSeries": "Không có bản nháp nào để thêm",
+  "librarySeriesAddDrafts": "Thêm bản nháp",
   "libraryTabDrafts": "Bản nháp",
   "libraryTabClips": "Clip",
   "libraryTabFromOthers": "Từ người khác",

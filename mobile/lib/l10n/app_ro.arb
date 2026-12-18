@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Alege o serie în „Detalii postare”. O ciornă devine episod doar când o publici. Nu poți programa publicarea episoadelor.",
   "librarySeriesManageHelp": "Atinge o serie ca să-i editezi detaliile. Dacă scoți un episod dintr-o serie, videoclipul rămâne pe profilul tău.",
   "librarySeriesEdit": "Editează seria",
+  "libraryNoDraftsForSeries": "Nu ai ciorne pe care să le adaugi",
+  "librarySeriesAddDrafts": "Adaugă ciorne",
   "libraryTabDrafts": "Ciorne",
   "libraryWebUnavailableDescription": "Ciornele și clipurile sunt pe dispozitivul tău — deschide Divine pe telefon ca să le gestionezi.",
   "libraryWebUnavailableHeadline": "Biblioteca e în aplicația mobilă",

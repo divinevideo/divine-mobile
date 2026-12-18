@@ -2811,6 +2811,8 @@
   "librarySeriesPostHelp": "በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው። የክፍሎችን መለጠፊያ ሰዓት አስቀድሞ መወሰን አይቻልም።",
   "librarySeriesManageHelp": "የተከታታዩን ዝርዝሮች ለማርትዕ ተከታታዩን ይንኩ። አንድን ክፍል ከተከታታዩ ቢያስወግዱም ቪዲዮው በመገለጫዎ ላይ ይቆያል።",
   "librarySeriesEdit": "ተከታታይ ያርትዑ",
+  "libraryNoDraftsForSeries": "የሚታከል ረቂቅ የለም",
+  "librarySeriesAddDrafts": "ረቂቆችን ያክሉ",
   "libraryTabDrafts": "ረቂቆች",
   "libraryTabClips": "ክሊፖች",
   "libraryTabFromOthers": "ከሌሎች",

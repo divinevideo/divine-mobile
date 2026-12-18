@@ -3560,6 +3560,8 @@
   "librarySeriesPostHelp": "Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya. Siaran episod tidak boleh dijadualkan.",
   "librarySeriesManageHelp": "Ketik siri untuk mengedit butirannya. Jika anda mengeluarkan episod daripada siri, video itu kekal pada profil anda.",
   "librarySeriesEdit": "Edit siri",
+  "libraryNoDraftsForSeries": "Tiada draf yang boleh ditambah",
+  "librarySeriesAddDrafts": "Tambah draf",
   "libraryTabDrafts": "Draf",
   "libraryTabClips": "Klip",
   "libraryTabFromOthers": "Daripada orang lain",

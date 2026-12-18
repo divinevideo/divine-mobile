@@ -7605,6 +7605,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get librarySeriesEdit => 'Modifier la série';
 
   @override
+  String get libraryNoDraftsForSeries => 'Aucun brouillon à ajouter';
+
+  @override
+  String get librarySeriesAddDrafts => 'Ajouter des brouillons';
+
+  @override
   String get libraryTabDrafts => 'Brouillons';
 
   @override

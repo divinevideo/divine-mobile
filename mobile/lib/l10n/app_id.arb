@@ -2468,6 +2468,8 @@
   "librarySeriesPostHelp": "Pilih seri di “Detail postingan”. Draf baru menjadi episode saat kamu mempostingnya. Kamu tidak bisa menjadwalkan penayangan episode.",
   "librarySeriesManageHelp": "Ketuk seri untuk mengedit detailnya. Kalau kamu mengeluarkan episode dari seri, videonya tetap ada di profilmu.",
   "librarySeriesEdit": "Edit seri",
+  "libraryNoDraftsForSeries": "Tidak ada draf yang bisa ditambahkan",
+  "librarySeriesAddDrafts": "Tambah draf",
   "libraryTabDrafts": "Draf",
   "libraryWebUnavailableDescription": "Draf dan klip disimpan di perangkatmu — buka Divine di ponsel untuk mengelolanya.",
   "libraryWebUnavailableHeadline": "Perpustakaan ada di aplikasi seluler",

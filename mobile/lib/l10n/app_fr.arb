@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Choisis une série dans « Détails de la publication ». Un brouillon ne devient un épisode que lorsque tu le publies. Tu ne peux pas programmer la publication des épisodes.",
   "librarySeriesManageHelp": "Touche une série pour modifier ses détails. Si tu retires un épisode d’une série, la vidéo reste sur ton profil.",
   "librarySeriesEdit": "Modifier la série",
+  "libraryNoDraftsForSeries": "Aucun brouillon à ajouter",
+  "librarySeriesAddDrafts": "Ajouter des brouillons",
   "libraryTabDrafts": "Brouillons",
   "libraryWebUnavailableDescription": "Les brouillons et clips sont enregistrés sur ton appareil : ouvre Divine sur ton téléphone pour les gérer.",
   "libraryWebUnavailableHeadline": "La bibliothèque est dans l’appli mobile",

@@ -3560,6 +3560,8 @@
   "librarySeriesPostHelp": "在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。系列中的每一集都不支持定时发布。",
   "librarySeriesManageHelp": "点按系列即可编辑详情。从系列中移除某一集后，视频仍会保留在你的个人主页上。",
   "librarySeriesEdit": "编辑系列",
+  "libraryNoDraftsForSeries": "没有可添加的草稿",
+  "librarySeriesAddDrafts": "添加草稿",
   "libraryTabDrafts": "草稿",
   "libraryTabClips": "片段",
   "libraryTabFromOthers": "来自他人",

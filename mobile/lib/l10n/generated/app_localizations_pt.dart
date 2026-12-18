@@ -7568,6 +7568,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get librarySeriesEdit => 'Editar série';
 
   @override
+  String get libraryNoDraftsForSeries => 'Não há rascunhos para adicionar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Adicionar rascunhos';
+
+  @override
   String get libraryTabDrafts => 'Rascunhos';
 
   @override

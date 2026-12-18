@@ -2471,6 +2471,8 @@
   "librarySeriesPostHelp": "Scegli una serie in «Dettagli del post». Una bozza diventa un episodio solo quando la pubblichi. Non puoi programmare la pubblicazione degli episodi.",
   "librarySeriesManageHelp": "Tocca una serie per modificarne i dettagli. Se rimuovi un episodio da una serie, il video resta sul tuo profilo.",
   "librarySeriesEdit": "Modifica serie",
+  "libraryNoDraftsForSeries": "Nessuna bozza da aggiungere",
+  "librarySeriesAddDrafts": "Aggiungi bozze",
   "libraryTabDrafts": "Bozze",
   "libraryWebUnavailableDescription": "Bozze e clip sono salvate sul dispositivo: apri Divine sul telefono per gestirle.",
   "libraryWebUnavailableHeadline": "La libreria è nell’app mobile",

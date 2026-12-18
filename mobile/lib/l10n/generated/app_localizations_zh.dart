@@ -7059,6 +7059,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get librarySeriesEdit => '编辑系列';
 
   @override
+  String get libraryNoDraftsForSeries => '没有可添加的草稿';
+
+  @override
+  String get librarySeriesAddDrafts => '添加草稿';
+
+  @override
   String get libraryTabDrafts => '草稿';
 
   @override

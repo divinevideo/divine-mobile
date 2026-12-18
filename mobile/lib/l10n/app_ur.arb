@@ -3560,6 +3560,8 @@
   "librarySeriesPostHelp": "«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔ اقساط پوسٹ کرنے کا وقت پہلے سے طے نہیں کیا جا سکتا۔",
   "librarySeriesManageHelp": "سیریز کی تفصیلات میں تبدیلی کے لیے اس پر ٹیپ کریں۔ سیریز سے قسط ہٹانے کے بعد بھی ویڈیو آپ کی پروفائل پر رہتی ہے۔",
   "librarySeriesEdit": "سیریز میں ترمیم کریں",
+  "libraryNoDraftsForSeries": "شامل کرنے کے لیے کوئی مسودہ دستیاب نہیں",
+  "librarySeriesAddDrafts": "مسودے شامل کریں",
   "libraryTabDrafts": "مسودے",
   "libraryTabClips": "کلپس",
   "libraryTabFromOthers": "دوسروں سے",

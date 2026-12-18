@@ -7584,6 +7584,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get librarySeriesEdit => 'Edit series';
 
   @override
+  String get libraryNoDraftsForSeries => 'No drafts available to add';
+
+  @override
+  String get librarySeriesAddDrafts => 'Add drafts';
+
+  @override
   String get libraryTabDrafts => 'Drafts';
 
   @override
