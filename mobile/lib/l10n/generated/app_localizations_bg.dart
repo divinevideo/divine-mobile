@@ -13167,6 +13167,20 @@ class AppLocalizationsBg extends AppLocalizations {
       'Изгубено по пътя. Оттам слоят остава на място.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Ефектът да следва нещо, което се движи';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Изгубено по пътя. Оттам ефектът остава на място.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Следва това, което огради';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Спри следването';
+
+  @override
   String get videoEditorLoopLabel => 'Подравни цикъла';
 
   @override

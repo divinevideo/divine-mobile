@@ -13152,6 +13152,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lost sight of it partway. The layer holds still from there.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Make the effect follow something that moves';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Lost sight of it partway. The effect holds still from there.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Follows what you framed';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Stop following';
+
+  @override
   String get videoEditorLoopLabel => 'Align loop';
 
   @override

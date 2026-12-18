@@ -22236,6 +22236,30 @@ abstract class AppLocalizations {
   /// **'Lost sight of it partway. The layer holds still from there.'**
   String get videoEditorTrackLostPartway;
 
+  /// Accessibility label for the Track button in the bar of a selected video effect in the video editor timeline: pins the effect's centre (a fisheye, a swirl, a shockwave) to a moving object.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the effect follow something that moves'**
+  String get videoEditorTrackEffectButtonSemanticLabel;
+
+  /// Snackbar when tracking lost the object before the end, for example because it left the frame. The effect's centre follows it up to there and then stays still.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost sight of it partway. The effect holds still from there.'**
+  String get videoEditorTrackEffectLostPartway;
+
+  /// Shown in a video effect's settings in place of its position sliders while its centre follows an object the user framed and tracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows what you framed'**
+  String get videoEditorEffectFollowsFramed;
+
+  /// Button in a video effect's settings that stops its centre following the tracked object; it then stays where the object was when it was marked.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop following'**
+  String get videoEditorEffectStopFollowing;
+
   /// Optional editing-tools drawer action that aligns the loop join for the whole edit.
   ///
   /// In en, this message translates to:

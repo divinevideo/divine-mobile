@@ -12486,6 +12486,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTrackLostPartway => '중간에 놓쳤어요. 그 이후로는 레이어가 멈춰 있어요.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      '움직이는 대상을 효과가 따라가게 하기';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      '중간에 놓쳤어요. 그 이후로는 효과가 멈춰 있어요.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '프레임으로 지정한 대상을 따라가요';
+
+  @override
+  String get videoEditorEffectStopFollowing => '따라가기 중지';
+
+  @override
   String get videoEditorLoopLabel => '루프 정렬';
 
   @override

@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
  * breaks anew on each beat and mends over half a second, like the blur hits;
  * see [BlurHits] and [ShatteredGlass.breakAt]. `fadeInUs`, `fadeOutUs` and
  * `durationUs` fade its strength in and out; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class ShatteredGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -41,7 +42,7 @@ class ShatteredGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(F
 
     private val fade = EffectFade.of(params)
 
-    private val center = centerOf(params)
+    private val center = EffectCenter.of(params)
 
     private val cracks = ShatteredGlass.cracksOf(numberOf(params, "size", 1f, 0.5f, 2f))
 
@@ -52,7 +53,7 @@ class ShatteredGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(F
             "uIntensity",
             BlurHits.strength(intensity, beatsUs, effectTimeUs) * fade.at(effectTimeUs),
         )
-        shader.setFloats("uCenter", center)
+        shader.setFloats("uCenter", center.at(effectTimeUs))
         shader.setFloat("uCells", cracks.toFloat())
         shader.setFloat("uSeed", ShatteredGlass.breakAt(beatsUs, effectTimeUs).toFloat())
     }

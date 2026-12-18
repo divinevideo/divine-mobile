@@ -12773,6 +12773,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'በመሃል ጠፋ። ከዚያ በኋላ ንብርብሩ እንደቆመ ይቆያል።';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'ኢፌክቱ የሚንቀሳቀስን ነገር እንዲከተል ማድረግ';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'በመሃል ጠፋ። ከዚያ በኋላ ኢፌክቱ እንደቆመ ይቆያል።';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'በፍሬም ያስገቡትን ይከተላል';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'መከተል አቁም';
+
+  @override
   String get videoEditorLoopLabel => 'ዙሩን አስተካክል';
 
   @override

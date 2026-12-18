@@ -13214,6 +13214,20 @@ class AppLocalizationsIt extends AppLocalizations {
       'Perso di vista a metà strada. Da lì il livello resta fermo.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Fai seguire all\'effetto qualcosa che si muove';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Perso di vista a metà strada. Da lì l\'effetto resta fermo.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Segue ciò che hai inquadrato';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Smetti di seguire';
+
+  @override
   String get videoEditorLoopLabel => 'Allinea loop';
 
   @override

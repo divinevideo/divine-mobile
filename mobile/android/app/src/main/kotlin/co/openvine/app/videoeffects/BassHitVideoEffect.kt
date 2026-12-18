@@ -32,6 +32,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * see [BassHits] for how they play out. `fadeInUs`, `fadeOutUs` and
  * `durationUs` soften the hits towards the ends of the effect's window, at
  * each moment by as far as it has faded; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class BassHitVideoEffect(private val style: Style, params: Map<String, Any?>) :
     ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -58,7 +59,7 @@ class BassHitVideoEffect(private val style: Style, params: Map<String, Any?>) :
         shader.setFloat("uAge", age ?: 0f)
         shader.setFloat("uStyle", style.shaderValue)
         shader.setFloat("uReach", look.reach)
-        shader.setFloats("uCenter", look.center)
+        shader.setFloats("uCenter", look.center.at(effectTimeUs))
         shader.setFloat("uShake", look.shake)
         shader.setFloat("uPunch", look.punch)
         shader.setFloat("uFringe", look.fringe)
@@ -181,16 +182,20 @@ object BassHits {
  * How a bass hit or a blast looks beyond its intensity, from its params, as
  * the Dart effect settings catalog stores them. Mirrors the Swift `HitLook`.
  *
- * [center] is where it hits, in shares of the frame from its top left;
+ * [center] is where it hits, in shares of the frame from its top left, which
+ * moves along its path when it follows an object;
  * [reach] how far it spreads, 0.2 to 1; [shake], [punch] and [fringe] scale
  * the rattle, the punch in and the colour fringes, 0 to 2; [color] is the
  * colour of a blast's glow, liquid or smoke, red, green and blue from 0 to 1,
  * read from an ARGB integer and [defaultColor] without one.
  */
 class HitLook(params: Map<String, Any?>, defaultColor: Long) {
-    val center = floatArrayOf(
-        number(params, "centerX", 0.5f, 0f, 1f),
-        number(params, "centerY", 0.5f, 0f, 1f),
+    val center = EffectCenter.of(
+        params,
+        floatArrayOf(
+            number(params, "centerX", 0.5f, 0f, 1f),
+            number(params, "centerY", 0.5f, 0f, 1f),
+        ),
     )
     val reach = number(params, "reach", 1f, 0.2f, 1f)
     val shake = number(params, "shake", 1f, 0f, 2f)

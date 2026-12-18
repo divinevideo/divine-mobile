@@ -13159,6 +13159,20 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nawala ito sa kalagitnaan. Hindi na gagalaw ang layer mula roon.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Pasundan sa effect ang isang bagay na gumagalaw';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Nawala ito sa kalagitnaan. Hindi na gagalaw ang effect mula roon.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Sinusundan ang ni-frame mo';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Ihinto ang pagsunod';
+
+  @override
   String get videoEditorLoopLabel => 'Ihanay ang loop';
 
   @override

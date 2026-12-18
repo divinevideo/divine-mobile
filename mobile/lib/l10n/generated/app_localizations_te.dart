@@ -13364,6 +13364,21 @@ class AppLocalizationsTe extends AppLocalizations {
       'మధ్యలో కనిపించకుండా పోయింది. అక్కడి నుండి లేయర్ కదలకుండా ఉంటుంది.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'కదిలే దాన్ని ఎఫెక్ట్ అనుసరించేలా చేయండి';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'మధ్యలో కనిపించకుండా పోయింది. అక్కడి నుండి ఎఫెక్ట్ కదలకుండా ఉంటుంది.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'మీరు ఫ్రేమ్ చేసిన దాన్ని అనుసరిస్తోంది';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'అనుసరించడం ఆపండి';
+
+  @override
   String get videoEditorLoopLabel => 'లూప్‌ను సమలేఖనం చేయి';
 
   @override

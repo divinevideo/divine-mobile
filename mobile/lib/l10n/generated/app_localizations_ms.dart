@@ -13066,6 +13066,21 @@ class AppLocalizationsMs extends AppLocalizations {
       'Hilang jejak di pertengahan jalan. Lapisan kekal diam dari situ.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Jadikan kesan mengikut sesuatu yang bergerak';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Hilang jejak di pertengahan jalan. Kesan kekal diam dari situ.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Mengikut apa yang anda bingkaikan';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Berhenti mengikut';
+
+  @override
   String get videoEditorLoopLabel => 'Jajarkan gelung';
 
   @override

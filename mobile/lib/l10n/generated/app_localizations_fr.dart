@@ -13254,6 +13254,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Perdu de vue en cours de route. Le calque reste immobile à partir de là.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Faire suivre à l\'effet un élément en mouvement';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Perdu de vue en cours de route. L\'effet reste immobile à partir de là.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Suit ce que tu as cadré';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Arrêter le suivi';
+
+  @override
   String get videoEditorLoopLabel => 'Aligner la boucle';
 
   @override

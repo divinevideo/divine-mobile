@@ -13082,6 +13082,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'فُقد الأثر في منتصف الطريق، وتبقى الطبقة ثابتة من هناك.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'جعل التأثير يتبع شيئًا متحركًا';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'فُقد الأثر في منتصف الطريق، ويبقى التأثير ثابتًا من هناك.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'يتبع ما حدّدته بالإطار';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'إيقاف التتبّع';
+
+  @override
   String get videoEditorLoopLabel => 'محاذاة الحلقة';
 
   @override

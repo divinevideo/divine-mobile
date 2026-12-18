@@ -13066,6 +13066,21 @@ class AppLocalizationsUr extends AppLocalizations {
       'راستے میں نظر سے اوجھل ہو گئی۔ وہاں سے لیئر ٹھہری رہتی ہے۔';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'ایفیکٹ کو کسی حرکت کرتی چیز کے پیچھے چلائیں';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'راستے میں نظر سے اوجھل ہو گئی۔ وہاں سے ایفیکٹ ٹھہرا رہتا ہے۔';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'جسے آپ نے فریم کیا اس کے پیچھے چلتا ہے';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'پیچھے چلنا بند کریں';
+
+  @override
   String get videoEditorLoopLabel => 'لوپ سیدھا کریں';
 
   @override

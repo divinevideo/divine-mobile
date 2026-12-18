@@ -13306,6 +13306,20 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zgubione po drodze. Od tego miejsca warstwa stoi w miejscu.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Niech efekt podąża za czymś, co się porusza';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Zgubione po drodze. Od tego miejsca efekt stoi w miejscu.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Podąża za tym, co obramowano';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Przestań podążać';
+
+  @override
   String get videoEditorLoopLabel => 'Wyrównaj pętlę';
 
   @override

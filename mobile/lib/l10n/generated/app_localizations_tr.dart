@@ -12973,6 +12973,21 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yarı yolda gözden kayboldu. Katman oradan itibaren sabit kalır.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Efektin hareket eden bir şeyi takip etmesini sağla';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Yarı yolda gözden kayboldu. Efekt oradan itibaren sabit kalır.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Çerçevelediğin şeyi takip ediyor';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Takibi durdur';
+
+  @override
   String get videoEditorLoopLabel => 'Döngüyü hizala';
 
   @override

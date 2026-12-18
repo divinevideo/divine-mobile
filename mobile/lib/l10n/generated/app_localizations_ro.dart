@@ -13314,6 +13314,20 @@ class AppLocalizationsRo extends AppLocalizations {
       'Pierdut din vedere pe parcurs. De acolo, stratul rămâne pe loc.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Fă efectul să urmărească ceva ce se mișcă';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Pierdut din vedere pe parcurs. De acolo, efectul rămâne pe loc.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Urmărește ce ai încadrat';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Oprește urmărirea';
+
+  @override
   String get videoEditorLoopLabel => 'Aliniază bucla';
 
   @override
