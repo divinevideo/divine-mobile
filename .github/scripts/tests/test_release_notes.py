@@ -534,7 +534,7 @@ class AppleProductionReaderTests(unittest.TestCase):
             "current": {"id": "live-build", "attributes": {"version": "102"}},
         }
 
-    def read(self):
+    def read(self, platform="ios"):
         owner = self
 
         class AppleReader:
@@ -545,7 +545,7 @@ class AppleProductionReaderTests(unittest.TestCase):
                 return {"data": owner.builds[path.split("/")[2]]}
 
         with patch.object(self.notes, "_apple", return_value=AppleReader()):
-            return self.notes._production_data("ios", {}, self.ledger)
+            return self.notes._production_data(platform, {}, self.ledger)
 
     def test_historical_release_without_provenance_does_not_block_current_baseline(self):
         data = self.read()
@@ -579,6 +579,23 @@ class AppleProductionReaderTests(unittest.TestCase):
         self.versions = self.versions[2:]
         with self.assertRaisesRegex(ValueError, "No numbered production App Store release"):
             self.notes.production_baseline("ios", self.read())
+
+    def test_macos_replacement_requires_production_and_unique_build_id(self):
+        record = {
+            "platform": "macos", "release_version": "1.0.11+102",
+            "build_source_commit": "b" * 40, "default_env": "PRODUCTION",
+            "patchable": False, "pkg_sha256": "c" * 64,
+        }
+        self.ledger.files["releases/macos/1.0.11+102.json"] = record
+        data = self.read("macos")
+        self.assertEqual(self.notes.production_baseline("macos", data),
+                         {"version": "1.0.11", "sha": "b" * 40})
+        data["builds"].append(data["builds"][0] | {"version": "1.0.10"})
+        with self.assertRaisesRegex(ValueError, "missing verified source"):
+            self.notes.production_build("macos", data)
+        record["default_env"] = "STAGING"
+        with self.assertRaisesRegex(ValueError, "conflicts with provider identity"):
+            self.read("macos")
 
     def test_live_app_store_version_with_newer_provenanced_build_resolves_baseline(self):
         # Apple allows attaching a newer provenanced build (e.g. 1.0.39+103) to
