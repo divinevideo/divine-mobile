@@ -63,6 +63,10 @@ class VideoMetadataSeriesSelector extends ConsumerWidget {
 /// The Series field of a 60s recording: the new series its parts go out in,
 /// named after part 1's title until the creator names it, and the episode
 /// the open part becomes.
+///
+/// Once an earlier try at posting created the series, the field only shows
+/// it: its episodes go on in that series, and naming it again would start
+/// another.
 class _NewSeriesTile extends ConsumerWidget {
   const _NewSeriesTile({required this.seriesPartIndex});
 
@@ -107,7 +111,9 @@ class _NewSeriesTile extends ConsumerWidget {
       l10n.localeName,
     ).format(seriesPartIndex + 1);
     return VideoMetadataSelectionTile(
-      onTap: () => _name(context, ref, series),
+      onTap: selection is ExistingVideoSeries
+          ? null
+          : () => _name(context, ref, series),
       semanticsLabel: l10n.videoMetadataSelectSeriesSemanticLabel,
       labelText: l10n.videoMetadataSeriesLabel,
       value: l10n.videoMetadataSeriesValue(series.name, episode),
