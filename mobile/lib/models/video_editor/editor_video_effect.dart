@@ -642,7 +642,14 @@ enum IntroOutroLook {
 ///
 /// The mask editor's shapes (see `editorMaskShapes`) but the rectangle, the
 /// speech bubble and the linear edge.
-enum IrisShape { circle, heart, star, triangle, diamond, hexagon }
+enum IrisShape {
+  circle,
+  heart,
+  star,
+  triangle,
+  diamond,
+  hexagon,
+}
 
 /// What an editor effect looks like: one of pro_video_editor's built-in
 /// effects, or one Divine implements natively and registers with it.
@@ -1215,10 +1222,14 @@ class EditorEffectType {
 
   /// Blinds open: venetian blinds turn open, top first, to reveal the
   /// picture.
-  static const introBlinds = EditorEffectType.custom(introBlindsVideoEffectId);
+  static const introBlinds = EditorEffectType.custom(
+    introBlindsVideoEffectId,
+  );
 
   /// Blinds close: venetian blinds turn shut over the picture, top first.
-  static const outroBlinds = EditorEffectType.custom(outroBlindsVideoEffectId);
+  static const outroBlinds = EditorEffectType.custom(
+    outroBlindsVideoEffectId,
+  );
 
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
@@ -2532,7 +2543,11 @@ const int cctvTimestampSlots = 20;
 /// clock alone without a [day]; none without a [second].
 List<int> cctvTimestampGlyphs(List<int> day, int? second) => second == null
     ? const []
-    : [...day, if (day.isNotEmpty) -1, ...dateStampTimeGlyphs(second)];
+    : [
+        ...day,
+        if (day.isNotEmpty) -1,
+        ...dateStampTimeGlyphs(second),
+      ];
 
 /// A fade stored in an effect's params: whole microseconds (see
 /// [EditorVideoEffect.fadeInParam]), and [Duration.zero] for none or anything
@@ -2826,7 +2841,9 @@ List<Duration> flashStrikesOnOutput(
     return _hitCandidates(effect, timelineMap, beats, timing);
   }
   if (effect.id == policeLightsVideoEffectId) {
-    return [for (var at = start; at < end; at += policeLightsStrikeGap) at];
+    return [
+      for (var at = start; at < end; at += policeLightsStrikeGap) at,
+    ];
   }
   final strikes = <Duration>[];
   var at = start + lightningFirstStrike;
