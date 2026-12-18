@@ -480,9 +480,30 @@ void main() {
         );
       });
 
-      testWidgets('keeps the colour clouds when a picture fails to load', (
-        tester,
-      ) async {
+      testWidgets('keeps the colour clouds uncovered while a picture loads '
+          'and after it fails', (tester) async {
+        final picture = find.descendant(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byType(RawImage),
+        );
+        // The clouds sit under the picture, so anything the picture paints
+        // before it has loaded would cover them.
+        final cover = find.descendant(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byWidgetPredicate(
+            (widget) => switch (widget) {
+              ColoredBox(:final color) => color.a > 0,
+              DecoratedBox(decoration: BoxDecoration(:final color?)) =>
+                color.a > 0,
+              DecoratedBox(
+                decoration: BoxDecoration(:final gradient?),
+              ) =>
+                gradient.colors.isNotEmpty,
+              _ => false,
+            },
+          ),
+        );
+
         await tester.pumpWidget(
           buildSubject(
             curatedList: createList(
@@ -492,6 +513,14 @@ void main() {
             overrides: getStandardTestOverrides(),
           ),
         );
+
+        expect(picture, findsOneWidget, reason: 'the picture is loading');
+        expect(
+          cover,
+          findsNothing,
+          reason: 'nothing may cover the colour clouds while it loads',
+        );
+
         // The test binding answers every request with a 400.
         await tester.runAsync(pumpEventQueue);
         await tester.pumpAndSettle();
@@ -508,31 +537,12 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: find.byType(PassiveAuthThumbnailImage),
-            matching: find.byType(RawImage),
-          ),
+          picture,
           findsNothing,
           reason: 'the picture must have failed, not be loading still',
         );
-        // The clouds sit under the picture, so a failed picture that paints
-        // anything opaque would hide them and bring the flat slot back.
         expect(
-          find.descendant(
-            of: find.byType(PassiveAuthThumbnailImage),
-            matching: find.byWidgetPredicate(
-              (widget) => switch (widget) {
-                ColoredBox(:final color) => color.a > 0,
-                DecoratedBox(decoration: BoxDecoration(:final color?)) =>
-                  color.a > 0,
-                DecoratedBox(
-                  decoration: BoxDecoration(:final gradient?),
-                ) =>
-                  gradient.colors.isNotEmpty,
-                _ => false,
-              },
-            ),
-          ),
+          cover,
           findsNothing,
           reason:
               'no coloured or decorated box left by the failed picture may '
