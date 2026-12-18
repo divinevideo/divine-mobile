@@ -17732,7 +17732,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get peopleListsExplainer =>
-      'Добави хора в списък и най-новите им видеа се събират в един фийд, който всеки може да гледа.';
+      'Добави хора в списък и най-новите им видеа се събират в една емисия, която всеки може да гледа.';
 
   @override
   String get peopleListsPublicNotice =>
