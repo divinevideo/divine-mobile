@@ -256,6 +256,8 @@ def reconcile_operations(state, snapshot):
                 android = snapshot.get("android", {})
                 observed_builds = android.get("production", [])
                 if kind == "retry-android-upload":
+                    if not _play_healthy(android):
+                        continue
                     observed_builds = observed_builds + android.get("internal", [])
                 observed = any(b["number"] == build["number"] for b in observed_builds)
             if observed:
@@ -287,34 +289,37 @@ def resolve_android_upload(state, number):
         state["holds"].pop("android")
 
 
+def _play_healthy(android):
+    return (
+        bool(android.get("lifecycle_complete"))
+        and not android.get("play_rejected")
+        and not android.get("error")
+    )
+
+
 def reconcile_android_uploads(state, snapshot, ledger):
     """Reconcile private Android upload records against live Play track state."""
-    android_snap = snapshot.get("android", {})
-    uploaded = {b["number"] for b in android_snap.get("internal", [])}
-    # Once Google Play cleanly publishes a newer production build with no
-    # active rejection, older failed/deferred upload records are superseded
-    # and should not keep the Android Play queue deadlocked.
-    play_healthy = (
-        bool(android_snap.get("lifecycle_complete"))
-        and not android_snap.get("play_rejected")
-        and not android_snap.get("error")
+    android = snapshot.get("android", {})
+    healthy = _play_healthy(android)
+    uploaded = {b["number"] for b in android.get("internal", [])}
+    highest_published = max(
+        (b["number"] for b in android.get("production", [])), default=0
     )
-    highest_published = (
-        max((b["number"] for b in android_snap.get("production", [])), default=0)
-        if play_healthy
-        else 0
-    )
+    # Retire confirmed uploads before checking for conflicting deferrals.
+    # Ledger paths sort lexically, so build 1000 can precede build 950.
+    pending = []
     for path in sorted(ledger.paths()):
         if not path.startswith("uploads/android/"):
             continue
         record = ledger.read_json(path)
-        superseded = highest_published > 0 and record["number"] <= highest_published
-        if record["number"] in uploaded or superseded:
-            resolve_android_upload(state, record["number"])
-        elif (
-            record["number"] not in state.get("resolved_android_uploads", [])
-            and record.get("status") == "deferred"
-        ):
+        number = record["number"]
+        if healthy and (number in uploaded or number <= highest_published):
+            resolve_android_upload(state, number)
+        elif number not in state.get("resolved_android_uploads", []):
+            pending.append(record)
+
+    for record in pending:
+        if record.get("status") == "deferred":
             if (
                 state.get("deferred_android")
                 and state["deferred_android"]["number"] != record["number"]

@@ -1570,3 +1570,58 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         runner.reconcile_android_uploads(healthy_state, base_snap, ledger)
         self.assertNotIn("android", healthy_state.get("holds", {}))
         self.assertIn(950, healthy_state.get("resolved_android_uploads", []))
+
+    def test_partial_or_rejected_play_read_cannot_clear_upload_hold_via_internal(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.json": {"number": 950, "status": "failed"},
+        })
+        for problem in ({"lifecycle_complete": False}, {"play_rejected": [{}]}, {"error": "unavailable"}):
+            with self.subTest(problem=problem):
+                snap = {"android": {
+                    "internal": [{"number": 950}], "production": [{"number": 940}],
+                    "lifecycle_complete": True, **problem,
+                }}
+                state = {"holds": {"android": "android-upload:950"}}
+                runner.reconcile_android_uploads(state, snap, ledger)
+                self.assertEqual(state["holds"].get("android"), "android-upload:950")
+                self.assertNotIn(950, state.get("resolved_android_uploads", []))
+
+    def test_resolved_failure_does_not_reappear_after_internal_rolls_forward(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.json": {"number": 950, "status": "failed"},
+        })
+        state = {"holds": {"android": "android-upload:950"}}
+        for number in (950, 951):
+            snap = {"android": {
+                "internal": [{"number": number}], "production": [{"number": 940}],
+                "lifecycle_complete": True,
+            }}
+            runner.reconcile_android_uploads(state, snap, ledger)
+            self.assertNotIn("android", state["holds"])
+            self.assertEqual(state["resolved_android_uploads"], [950])
+
+    def test_superseded_deferral_is_removed_before_checking_other_deferrals(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            f"uploads/android/{n}.json": {"number": n, "status": "deferred"}
+            for n in (950, 1000)
+        })
+        state = {"deferred_android": {"number": 950}}
+        snap = {"android": {"lifecycle_complete": True, "production": [{"number": 993}]}}
+        runner.reconcile_android_uploads(state, snap, ledger)
+        self.assertEqual(state["deferred_android"]["number"], 1000)
+        self.assertEqual(state["resolved_android_uploads"], [950])
+
+        snap["android"]["production"] = [{"number": 940}]
+        with self.assertRaisesRegex(ProviderError, "Multiple deferred"):
+            runner.reconcile_android_uploads({}, snap, ledger)
+
+    def test_retry_observation_cannot_clear_a_hold_on_incomplete_play_read(self):
+        action = {"kind": "retry-android-upload", "platform": "android", "number": 950}
+        state = {
+            "holds": {"android": "android-upload:950"},
+            "operations": {runner.operation_key(action): {"status": "started", "action": action}},
+        }
+        snap = {"android": {"internal": [{"number": 950}], "lifecycle_complete": False}}
+        runner.reconcile_operations(state, snap)
+        self.assertEqual(state["holds"].get("android"), "android-upload:950")
+        self.assertNotIn(950, state.get("resolved_android_uploads", []))
