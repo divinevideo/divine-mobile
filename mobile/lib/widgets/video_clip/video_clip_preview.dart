@@ -389,13 +389,10 @@ class _ClipMedia extends StatelessWidget {
         fit: .expand,
         children: [
           if (clip.thumbnailPath case final thumbnailPath?)
-            CaptureLookFiltered(
-              look: clip.captureLook,
-              child: ClipThumbnailImage(
-                path: thumbnailPath,
-                fit: BoxFit.cover,
-                cacheHeight: cacheHeight,
-              ),
+            ClipThumbnailImage(
+              path: thumbnailPath,
+              fit: BoxFit.cover,
+              cacheHeight: cacheHeight,
             ),
           const Center(
             child: DivineCircularProgressIndicator(color: VineTheme.vineGreen),
@@ -406,7 +403,10 @@ class _ClipMedia extends StatelessWidget {
 
     final vw = controller?.state.videoWidth ?? 0;
     final vh = controller?.state.videoHeight ?? 0;
-    if (vw == 0 || vh == 0) return player;
+    // The look goes over the player once: its placeholder is inside it.
+    if (vw == 0 || vh == 0) {
+      return CaptureLookFiltered(look: clip.captureLook, child: player);
+    }
 
     return CaptureLookFiltered(
       look: clip.captureLook,
