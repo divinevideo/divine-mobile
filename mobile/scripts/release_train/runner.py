@@ -279,16 +279,12 @@ def reconcile_operations(state, snapshot):
                 state.setdefault("holds", {})[platform] = key
 
 
-def clear_deferred_android_upload(state, number):
-    if state.get("deferred_android", {}).get("number") == number:
-        state.pop("deferred_android")
-
-
 def resolve_android_upload(state, number):
     resolved = state.setdefault("resolved_android_uploads", [])
     if number not in resolved:
         resolved.append(number)
-    clear_deferred_android_upload(state, number)
+    if state.get("deferred_android", {}).get("number") == number:
+        state.pop("deferred_android")
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -359,7 +355,9 @@ def execute_plan(plan, state, snapshot, store, provider):
             # The retained digest matched, so retrying cannot repair these bytes.
             number = action["number"]
             state.setdefault("invalid_android_uploads", []).append(number)
-            clear_deferred_android_upload(state, number)
+            # Previous runners only know the resolved list. Without it a
+            # rollback rediscovers the immutable deferred record forever.
+            resolve_android_upload(state, number)
             operation.update(status="invalid-bundle", error=str(error))
             state.setdefault("holds", {})["android"] = f"android-upload:{number}"
             plan.setdefault("errors", []).append(f"android: build {number}: {error}")
@@ -1818,18 +1816,24 @@ class Runtime:
     def prepare_build(self, action, snapshot):
         from release_train.setup import configure_build_credentials
 
-        if action["platform"] == "android" and action.get("skip_play_upload"):
-            # Codemagic runs the publisher from the CI-verified candidate tag.
-            # A preceding main commit can still be the latest passing candidate.
-            supports_skip = subprocess.run(
-                ["git", "grep", "-q", "-e", '^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
+        if action["platform"] == "android":
+            # Codemagic runs the publisher from the CI-verified candidate tag,
+            # which can predate the coordinator while a rollout awaits CI.
+            if action.get("skip_play_upload"):
+                pattern = '^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$'
+                capability = "skipping Play uploads"
+            else:
+                pattern = "^[[:space:]]*verify_flutter_libraries(path)$"
+                capability = "Flutter library validation"
+            check = subprocess.run(
+                ["git", "grep", "-q", "-e", pattern,
                  action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
                 capture_output=True,
                 check=False,
             )
-            if supports_skip.returncode:
+            if check.returncode:
                 raise ProviderError(
-                    "Waiting until the CI-verified Android candidate supports skipping Play uploads"
+                    f"Waiting until the CI-verified Android candidate supports {capability}"
                 )
 
         # Generation is fallible and must finish before recording a native attempt.

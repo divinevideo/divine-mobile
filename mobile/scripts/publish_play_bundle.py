@@ -13,7 +13,8 @@ from publish_github_release import effective_version
 from release_train.android_distribution import retain_downloads
 from release_train.ledger import GhLedgerStore
 from release_train.providers import (
-    DeferredReview, Play, ProviderError, play_token, verify_flutter_libraries,
+    DeferredReview, InvalidAndroidBundleError, Play, ProviderError, play_token,
+    verify_flutter_libraries,
 )
 from release_train.release_notes import bundle_from_env, notes_for
 
@@ -38,7 +39,15 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     if len(artifacts) != 1:
         raise ProviderError("Expected exactly one signed AAB")
     path = artifacts[0]
-    verify_flutter_libraries(path)
+    bundle_error = None
+    try:
+        verify_flutter_libraries(path)
+    except InvalidAndroidBundleError as error:
+        if not skip_play_upload:
+            raise
+        # Direct APKs are built separately. Preserve their matching release
+        # identity without offering this AAB for a future Play upload.
+        bundle_error = str(error)
     number = int(identity["SHOREBIRD_BUILD_NUMBER"])
     ledger = ledger or GhLedgerStore(
         env.get(
@@ -57,7 +66,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         "artifact_name": path.name,
         "recorded_at": datetime.now(UTC).isoformat(),
     }
-    if skip_play_upload:
+    if bundle_error:
+        record["play_bundle_error"] = bundle_error
+    elif skip_play_upload:
+        # Older coordinators treat this flag alone as Play retry eligibility.
         record["play_upload_skipped"] = True
     remote = f"artifacts/android/{number}.json"
     retain_downloads(env, ledger, source, version, number)
@@ -66,7 +78,8 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         if (
             any(prior.get(k) != record[k]
                 for k in ["number", "version", "sha", "digest", "build_id", "artifact_name"])
-            or prior.get("play_upload_skipped", False) != skip_play_upload
+            or prior.get("play_upload_skipped", False) != record.get("play_upload_skipped", False)
+            or prior.get("play_bundle_error") != record.get("play_bundle_error")
         ):
             raise ProviderError("Artifact identity is already spent; do not rebuild it")
         if not prior.get("release_notes"):
@@ -85,9 +98,12 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             record = retained_record(ledger.read_json(remote))
     notes = notes_for(record["release_notes"], "google_play")
     if skip_play_upload:
+        status = "invalid_play_bundle" if bundle_error else "skipped_play_blocked"
         Path("build/shorebird/android_upload.json").write_text(
-            json.dumps(record | {"status": "skipped_play_blocked"}, sort_keys=True) + "\n"
+            json.dumps(record | {"status": status}, sort_keys=True) + "\n"
         )
+        if bundle_error:
+            print(f"Play bundle excluded from upload: {bundle_error}")
         print(
             "Google Play upload skipped while Play is blocked; "
             "signed APKs and artifact identity retained for direct distribution."

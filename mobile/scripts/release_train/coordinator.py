@@ -518,11 +518,12 @@ def plan_tick(snapshot, state, levels):
                 observed_builds += [
                     b for release in data.get("releases", []) for b in release["builds"]
                 ]
-                highest_uploaded = max(
-                    [b["number"] for b in observed_builds] + state.get("resolved_android_uploads", []),
-                    default=0,
-                )
-                invalid_uploads = state.get("invalid_android_uploads", [])
+                # A rejected upload is terminal for older runners, but it
+                # cannot supersede a valid build that has yet to reach Play.
+                invalid_uploads = set(state.get("invalid_android_uploads", []))
+                uploaded = set(state.get("resolved_android_uploads", [])) - invalid_uploads
+                uploaded.update(b["number"] for b in observed_builds)
+                highest_uploaded = max(uploaded, default=0)
                 retry_upload = max(
                     (b for b in snapshot.get("distribution", {}).get("play_upload_candidates", [])
                      if b["number"] > highest_uploaded and b["number"] not in invalid_uploads),

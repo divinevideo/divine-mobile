@@ -96,6 +96,7 @@ class PublishBundleTest(unittest.TestCase):
                 (arm64, header[:5] + b"\x02" + header[6:]),  # big-endian
                 (arm64, header[:16] + b"\x02\x00" + header[18:]),  # ET_EXEC
                 (arm64, b""),
+                (arm64, header[:20]),
                 (arm64, bundle.read(arm32)),
                 (arm32, bundle.read(arm64)),
                 (arm64, bundle.read(x86_64)),
@@ -115,13 +116,19 @@ class PublishBundleTest(unittest.TestCase):
         for abi in ("armeabi-v7a", "arm64-v8a"):
             (apk_root / f"app-{abi}-release.apk").write_bytes(b"standalone apk")
         write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
-        for skip_play_upload in ("false", "true"):
-            with self.subTest(skip_play_upload=skip_play_upload):
-                self.env["SKIP_PLAY_UPLOAD"] = skip_play_upload
-                with self.assertRaisesRegex(ProviderError, "base/lib/x86_64/libflutter.so"):
-                    self.publish()
-                self.assertFalse(self.ledger.creates)
-                self.assertFalse(self.play.calls)
+        with self.assertRaisesRegex(ProviderError, "base/lib/x86_64/libflutter.so"):
+            self.publish()
+        self.assertFalse(self.ledger.creates)
+        self.assertFalse(self.play.calls)
+
+    def test_unreadable_compressed_library_stops_before_retention(self):
+        import zlib
+
+        with patch.object(zipfile.ZipExtFile, "read", side_effect=zlib.error("bad stream")):
+            with self.assertRaisesRegex(ProviderError, "Unreadable Android library"):
+                self.publish()
+        self.assertFalse(self.ledger.creates)
+        self.assertFalse(self.play.calls)
 
     def test_corrupt_bundle_stops_before_retention(self):
         self.aab.write_bytes(b"invalid archive")

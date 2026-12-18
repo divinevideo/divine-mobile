@@ -547,6 +547,33 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(actions[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
         self.assertEqual(actions[0]["build"]["version"], f"1.0.{1 + DISTRIBUTION_WINDOW}")
 
+    def test_bad_play_bundle_preserves_direct_apks_without_offering_play_retry(self):
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        aab = Path("build/app/outputs/bundle/release/app.aab")
+        release_train_fakes.write_android_bundle(aab, omit="base/lib/x86_64/libflutter.so")
+        self.approved_fixture()
+        self.publish()  # idempotent with the same immutable identities
+        self.assertFalse(self.uploads)
+        self.assertNotIn("uploads/android/123.json", self.ledger.files)
+        artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("x86_64", artifact["play_bundle_error"])
+        self.assertFalse(artifact.get("play_upload_skipped"))  # old runners use this as eligibility
+        self.assertEqual(artifact["digest"], hashlib.sha256(aab.read_bytes()).hexdigest())
+        receipt = json.loads(Path("build/shorebird/android_upload.json").read_text())
+        self.assertEqual(receipt["status"], "invalid_play_bundle")
+
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertFalse(snap["distribution"].get("play_upload_candidates"))
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime
 

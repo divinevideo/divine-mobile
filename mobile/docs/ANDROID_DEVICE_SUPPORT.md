@@ -40,21 +40,31 @@ The third lives in the Python suite because that job runs on every pull
 request, while the `Guards` job skips a change that touches only
 `codemagic.yaml`.
 
-Before retaining or uploading a signed AAB, `mobile/scripts/publish_play_bundle.py`
-checks that each supported ABI has both `libflutter.so` and `libapp.so` in
-`base/lib/<abi>/`. It checks the ELF headers for the expected architecture,
-word size, byte order and shared object type. This check precedes the scheduled
-build's artifact records, even when Play upload is deferred. On a retry, the
-release train verifies the original digest and repeats the library check before
-refreshing upload authorization, including for bundles retained before this guard
-was added.
+For a scheduled Play build, the release train waits for a CI-passing source
+revision whose publisher calls `verify_flutter_libraries`. Codemagic runs
+the publisher from that revision, which can lag behind the coordinator.
 
-If a digest-matching bundle fails the library check, the train marks that build
-ineligible for retry and holds Play uploads. Check the named library in the
-retained bundle, then dispatch the Store release train with `acknowledge` set
-to `android-upload:<build number>` and `dry_run` off to clear the hold. The
-train can then proceed with an eligible build. Keep the original signed artifact
-and its build number for diagnosis.
+Before recording a Play-bound AAB or uploading it, `publish_play_bundle.py`
+checks for `libflutter.so` and `libapp.so` under each `base/lib/<abi>/`.
+It checks ELF header length, architecture, word size, byte order and shared
+object type. This does not test loadability on a phone. Promotion of a build
+already on Play does not download or recheck its contents.
+
+When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
+built ARM APKs and their matching release identity. A bundle that fails the
+library check gets a `play_bundle_error` and no Play retry flag. The APKs
+remain eligible for direct distribution through the usual checks.
+
+On retry the train verifies the retained digest and repeats the library check
+before refreshing upload authorization. An invalid build is permanently
+excluded from retries, including after rollback. The Android hold blocks
+uploads, promotions and ordinary builds. Scheduled direct builds can continue.
+
+Inspect the failed library and dispatch the Store release train with
+`acknowledge` set to `android-upload:<build number>` and `dry_run` off.
+Acknowledgement clears the hold so another eligible build can proceed. It
+does not make the rejected bundle eligible again. Preserve the signed
+artifact and build number for diagnosis.
 
 ## Play upload runbook
 

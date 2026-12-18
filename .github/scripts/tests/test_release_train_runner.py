@@ -353,7 +353,9 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertIn(missing, output.getvalue())
             held = runtime.store.load()
             self.assertEqual(held.get("holds", {}).get("android"), "android-upload:10")
-            self.assertNotIn("resolved_android_uploads", held)
+            # A rolled-back scanner consults only resolved_android_uploads.
+            self.assertEqual(held["resolved_android_uploads"], [10])
+            self.assertEqual(held["invalid_android_uploads"], [10])
             runtime.execute = Mock(return_value={})
             self.assertEqual(runner.main(env), 1)
             runtime.execute.assert_not_called()
@@ -1420,6 +1422,56 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         }
         with self.assertRaisesRegex(ProviderError, "Unexpected signed artifact origin"):
             runtime.execute(action, {}, {"now": 100})
+
+    def test_play_build_waits_for_a_green_candidate_with_the_flutter_guard(self):
+        from contextlib import chdir
+        import subprocess
+
+        publisher = Path("mobile/scripts/publish_play_bundle.py")
+        guarded = (Path(__file__).resolve().parents[3] / publisher).read_text()
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.release_bundle = Mock()
+        runtime.prepared_bundle = Mock()
+        runtime.cm = Mock()
+        runtime.env = {"PROVENANCE_TOKEN": "test", "PUBLIC_PEOPLE_LIST_POLICY": "[]"}
+        runtime.execute = Mock(return_value={"build_id": "test-build"})
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], text=True).strip()
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            chdir(directory),
+            patch("release_train.setup.configure_build_credentials") as configure,
+        ):
+            git("init", "-q")
+            publisher.parent.mkdir(parents=True)
+            for source in ('PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n', guarded):
+                publisher.write_text(source)
+                git("add", str(publisher))
+                git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "commit", "--no-gpg-sign", "-qm", "publisher")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            older, newer = git("rev-parse", "HEAD^"), git("rev-parse", "HEAD")
+            runtime.source_ci = lambda sha: sha == older
+            action = {"kind": "build", "platform": "android", "attempt": 1,
+                      "sha": runtime.candidate()}
+            self.assertEqual(action["sha"], older)
+            state = {}
+            plan = {"actions": [action]}
+            execute_plan(plan, state, {}, Store(), runtime)
+            self.assertIn("Flutter", plan["errors"][0])
+            self.assertFalse(state.get("operations"))
+            self.assertFalse(state.get("attempts"))
+            runtime.release_bundle.assert_not_called()
+            configure.assert_not_called()
+            runtime.execute.assert_not_called()
+
+            runtime.source_ci = lambda sha: True
+            action["sha"] = runtime.candidate()
+            self.assertEqual(action["sha"], newer)
+            execute_plan({"actions": [action]}, state, {}, Store(), runtime)
+            runtime.execute.assert_called_once()
 
     def test_direct_android_build_requires_skip_support_in_tagged_source(self):
         runtime = runner.Runtime.__new__(runner.Runtime)
