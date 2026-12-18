@@ -46,18 +46,6 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             "SHOREBIRD_PROVENANCE_REPOSITORY", "divinevideo/divine-release-provenance"
         )
     )
-    bundle_error = None
-    try:
-        verify_flutter_libraries(payload)
-    except InvalidAndroidBundleError as error:
-        # Provenance already exists. Exclude this build from promotion
-        # even if the separate APK retention step below fails.
-        record_android_rejection(ledger, number)
-        if not skip_play_upload:
-            raise
-        # Direct APKs are built separately. Preserve their matching release
-        # identity without offering this AAB for a future Play upload.
-        bundle_error = str(error)
     digest = hashlib.sha256(payload).hexdigest()
     record = {
         "schema": 1,
@@ -69,19 +57,42 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         "artifact_name": path.name,
         "recorded_at": datetime.now(UTC).isoformat(),
     }
+    remote = f"artifacts/android/{number}.json"
+
+    def check_identity(prior):
+        if any(prior.get(k) != record[k]
+               for k in ("number", "version", "sha", "digest", "build_id", "artifact_name")):
+            raise ProviderError("Artifact identity is already spent; do not rebuild it")
+
+    prior = ledger.read_json(remote) if remote in ledger.paths() else None
+    bundle_error = None
+    try:
+        verify_flutter_libraries(payload)
+    except InvalidAndroidBundleError as error:
+        # A replacement must never invalidate an already retained AAB.
+        if prior is not None:
+            check_identity(prior)
+        # Provenance already exists. Exclude this build from promotion
+        # even if the separate APK retention step below fails.
+        record_android_rejection(ledger, number)
+        if not skip_play_upload:
+            raise
+        # Direct APKs are built separately. Preserve their matching release
+        # identity without offering this AAB for a future Play upload.
+        bundle_error = str(error)
+    else:
+        if f"uploads/android/{number}.invalid.json" in ledger.paths():
+            raise ProviderError("Android build number already rejected; use a new build number")
     if bundle_error:
         record["play_bundle_error"] = bundle_error
     elif skip_play_upload:
         # Older coordinators treat this flag alone as Play retry eligibility.
         record["play_upload_skipped"] = True
-    remote = f"artifacts/android/{number}.json"
-    retain_downloads(env, ledger, source, version, number)
 
     def retained_record(prior):
+        check_identity(prior)
         if (
-            any(prior.get(k) != record[k]
-                for k in ["number", "version", "sha", "digest", "build_id", "artifact_name"])
-            or prior.get("play_upload_skipped", False) != record.get("play_upload_skipped", False)
+            prior.get("play_upload_skipped", False) != record.get("play_upload_skipped", False)
             or prior.get("play_bundle_error") != record.get("play_bundle_error")
         ):
             raise ProviderError("Artifact identity is already spent; do not rebuild it")
@@ -92,10 +103,11 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         )
         return prior
 
-    if remote in ledger.paths():
+    if prior is not None:
         # A later production release cannot change notes on the retained AAB.
-        record = retained_record(ledger.read_json(remote))
-    else:
+        record = retained_record(prior)
+    retain_downloads(env, ledger, source, version, number)
+    if prior is None:
         record["release_notes"] = bundle_from_env(env, source, "android")
         if not ledger.create_json(remote, record, f"Record signed Android artifact {number}"):
             record = retained_record(ledger.read_json(remote))

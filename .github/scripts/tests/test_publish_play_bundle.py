@@ -104,6 +104,25 @@ class PublishBundleTest(unittest.TestCase):
             self.publish()
         self.assert_rejected_on_internal()
 
+    def test_different_bytes_cannot_reject_an_already_published_number(self):
+        self.publish()
+        original = copy.deepcopy(self.ledger.files)
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
+        self.assertEqual(self.ledger.files, original)
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_valid_replacement_cannot_reuse_a_rejected_number(self):
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "libflutter.so"):
+            self.publish()
+        write_android_bundle(self.aab)
+        with self.assertRaisesRegex(ProviderError, "already rejected"):
+            self.publish()
+        self.assert_only_rejection_recorded()
+        self.assertFalse(self.play.calls)
+
     def test_direct_build_rejection_survives_missing_apk(self):
         self.env.update(RELEASE_TRAIN_SCHEDULED="true", SKIP_PLAY_UPLOAD="true")
         write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")

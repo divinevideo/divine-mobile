@@ -98,9 +98,10 @@ inspect the failed library and dispatch the Store release train with
 `acknowledge` set to `android-upload:<build number>`, `dry_run` off and
 Android at `build` or `production`. With Android at `dry-run`, even a live
 Apple release leaves Android acknowledgements and recovered jobs unsaved.
-A live Apple tick still records Play track observations so that a build
-leaving internal restarts its six-hour test period on return. A global
-dry run saves nothing.
+A live Apple tick still records Play track observations. Leaving internal
+restarts an unfinished six-hour test period on return. A build that already
+completed testing can be promoted on its first tick back if it meets the
+other release checks. A global dry run saves nothing.
 Acknowledgement clears the hold so another eligible build can proceed. It
 does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.
