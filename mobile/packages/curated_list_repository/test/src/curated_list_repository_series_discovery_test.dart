@@ -332,12 +332,12 @@ void main() {
             .take(2)
             .toList();
 
-        expect(pages.first.map((result) => result.list.id), [
+        expect(pages.first.lists.map((result) => result.list.id), [
           'plain',
           'unknown',
           'series-on-relays',
         ]);
-        expect(pages.last.map((result) => result.list.id), [
+        expect(pages.last.lists.map((result) => result.list.id), [
           'plain',
           'unknown',
         ]);
@@ -374,7 +374,7 @@ void main() {
           .discoverLists(limit: 50, excludeSeries: true)
           .first;
 
-      expect(first.map((result) => result.list.id), ['plain']);
+      expect(first.lists.map((result) => result.list.id), ['plain']);
     });
   });
 

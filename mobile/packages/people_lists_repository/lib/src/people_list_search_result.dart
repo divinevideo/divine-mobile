@@ -48,3 +48,21 @@ class PeopleListSearchResult extends Equatable {
   @override
   List<Object?> get props => [ownerPubkey, list, memberCount];
 }
+
+/// One page of people lists from `PeopleListsRepository.discoverPublicLists`.
+class PeopleListDiscoveryPage extends Equatable {
+  /// Creates a page of [lists], followed by the page [nextCursor] names.
+  const PeopleListDiscoveryPage({required this.lists, this.nextCursor});
+
+  /// The lists on this page, in the order the source returned them.
+  final List<PeopleListSearchResult> lists;
+
+  /// The cursor of the next page, or null when this page is the last.
+  final String? nextCursor;
+
+  /// Whether a page follows this one.
+  bool get hasMore => nextCursor != null;
+
+  @override
+  List<Object?> get props => [lists, nextCursor];
+}

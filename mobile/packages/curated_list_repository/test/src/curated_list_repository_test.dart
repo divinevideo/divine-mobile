@@ -2637,6 +2637,7 @@ void main() {
 
           final first = await repository
               .discoverLists(limit: 50, excludeAuthor: _otherPubkey)
+              .map((page) => page.lists)
               .first;
 
           expect(first.single.list.id, 'newest');
@@ -2659,7 +2660,10 @@ void main() {
                 nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
           ).thenAnswer((_) async => [listEvent('dance-list')]);
 
-          final emissions = await repository.discoverLists(limit: 50).toList();
+          final emissions = await repository
+              .discoverLists(limit: 50)
+              .map((page) => page.lists)
+              .toList();
 
           expect(emissions, hasLength(3));
           expect(emissions[1].single.isComplete, isTrue);
@@ -2679,7 +2683,10 @@ void main() {
       test('asks the index for no more than one page holds', () async {
         answerIndex([]);
 
-        await repository.discoverLists(limit: 500).toList();
+        await repository
+            .discoverLists(limit: 500)
+            .map((page) => page.lists)
+            .toList();
 
         verify(
           () => funnelcakeApiClient.discoverLists(
@@ -2709,6 +2716,7 @@ void main() {
 
           final emissions = await repository
               .discoverLists(limit: 2, excludeAuthor: _otherPubkey)
+              .map((page) => page.lists)
               .toList();
 
           expect(emissions, hasLength(2));
@@ -2739,7 +2747,10 @@ void main() {
         when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
         answerRelayWindow([]);
 
-        final emissions = await repository.discoverLists(limit: 50).toList();
+        final emissions = await repository
+            .discoverLists(limit: 50)
+            .map((page) => page.lists)
+            .toList();
 
         expect(emissions, [isEmpty]);
         verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
@@ -2758,7 +2769,7 @@ void main() {
             answerRelayWindow([], endedBy: end, answeredRelays: 0);
 
             await expectLater(
-              repository.discoverLists(limit: 50),
+              repository.discoverLists(limit: 50).map((page) => page.lists),
               emitsError(isA<PublicCuratedListReadUnavailableException>()),
             );
           },
@@ -2771,9 +2782,121 @@ void main() {
           when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
           answerRelayWindow([], endedBy: QueryEnd.relayClosed);
 
-          expect(await repository.discoverLists(limit: 50).toList(), [isEmpty]);
+          expect(
+            await repository
+                .discoverLists(limit: 50)
+                .map((page) => page.lists)
+                .toList(),
+            [isEmpty],
+          );
         },
       );
+
+      test(
+        "carries the index's cursor of the next page on every emission",
+        () async {
+          when(
+            () => funnelcakeApiClient.discoverLists(
+              kind: any(named: 'kind'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer(
+            (_) async => ListSearchResponse(
+              cards: [card('dance-list')],
+              nextCursor: 'n',
+            ),
+          );
+          when(
+            () =>
+                nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer((_) async => [listEvent('dance-list')]);
+
+          final pages = await repository.discoverLists(limit: 30).toList();
+
+          expect(pages, hasLength(3));
+          expect(pages.map((page) => page.nextCursor), ['n', 'n', 'n']);
+          expect(pages.every((page) => page.hasMore), isTrue);
+        },
+      );
+
+      test('reads a later page from the index at its cursor', () async {
+        when(
+          () => funnelcakeApiClient.discoverLists(
+            kind: any(named: 'kind'),
+            limit: any(named: 'limit'),
+            cursor: 'n',
+          ),
+        ).thenAnswer(
+          (_) async => ListSearchResponse(
+            cards: [
+              card('own', pubkey: _otherPubkey),
+              card('second'),
+            ],
+          ),
+        );
+        when(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+
+        final first = await repository
+            .discoverLists(limit: 30, cursor: 'n', excludeAuthor: _otherPubkey)
+            .first;
+
+        expect(first.lists.single.list.id, 'second');
+        expect(first.hasMore, isFalse);
+        verify(
+          () => funnelcakeApiClient.discoverLists(
+            kind: PublicListKind.videos,
+            limit: 30,
+            cursor: 'n',
+          ),
+        ).called(1);
+      });
+
+      test(
+        'fails a later page instead of reading the relays when the index fails',
+        () async {
+          when(
+            () => funnelcakeApiClient.discoverLists(
+              kind: any(named: 'kind'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenThrow(
+            const FunnelcakeApiException(message: 'down', statusCode: 503),
+          );
+
+          await expectLater(
+            repository.discoverLists(limit: 30, cursor: 'n'),
+            emitsError(isA<FunnelcakeApiException>()),
+          );
+          verifyNever(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              timeout: any(named: 'timeout'),
+            ),
+          );
+        },
+      );
+
+      test('fails a later page when the index is unavailable', () async {
+        when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+
+        await expectLater(
+          repository.discoverLists(limit: 30, cursor: 'n'),
+          emitsError(isA<PublicCuratedListReadUnavailableException>()),
+        );
+      });
+
+      test('has no next page when the relays stand in', () async {
+        when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+        answerRelayWindow([listEvent('dance-list')]);
+
+        final pages = await repository.discoverLists(limit: 30).toList();
+
+        expect(pages.every((page) => !page.hasMore), isTrue);
+      });
 
       test('leaves out lists by blocked authors from the relays', () async {
         final blockedRepository = CuratedListRepository(
@@ -2788,7 +2911,10 @@ void main() {
           listEvent('blocked', pubkey: _blockedPubkey),
         ]);
 
-        final first = await blockedRepository.discoverLists(limit: 50).first;
+        final first = await blockedRepository
+            .discoverLists(limit: 50)
+            .map((page) => page.lists)
+            .first;
 
         expect(first.single.list.id, 'kept');
       });

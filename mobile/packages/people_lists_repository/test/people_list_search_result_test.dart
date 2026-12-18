@@ -52,4 +52,36 @@ void main() {
       );
     });
   });
+
+  group(PeopleListDiscoveryPage, () {
+    final result = PeopleListSearchResult(
+      ownerPubkey: _owner,
+      list: UserList(
+        id: 'crew',
+        name: 'Crew',
+        pubkeys: const [_member],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+    );
+
+    test('has more when it names a next page', () {
+      expect(
+        PeopleListDiscoveryPage(lists: [result], nextCursor: 'n').hasMore,
+        isTrue,
+      );
+      expect(PeopleListDiscoveryPage(lists: [result]).hasMore, isFalse);
+    });
+
+    test('equals a page with the same lists and cursor', () {
+      expect(
+        PeopleListDiscoveryPage(lists: [result], nextCursor: 'n'),
+        equals(PeopleListDiscoveryPage(lists: [result], nextCursor: 'n')),
+      );
+      expect(
+        PeopleListDiscoveryPage(lists: [result], nextCursor: 'n'),
+        isNot(equals(PeopleListDiscoveryPage(lists: [result]))),
+      );
+    });
+  });
 }

@@ -148,23 +148,31 @@ abstract interface class PeopleListsRepository {
     String? viewerPubkey,
   });
 
-  /// Discovers public kind `30000` people lists, FunnelCake's list index
-  /// first, at most [limit] of them from the index.
+  /// Discovers one page of public kind `30000` people lists, FunnelCake's
+  /// list index first, at most [limit] of them from the index. [cursor] is the
+  /// [PeopleListDiscoveryPage.nextCursor] of the page before; without it, the
+  /// first page.
   ///
-  /// The index's lists come in its order, most recently updated first, each
-  /// holding a preview of at most five members, with
+  /// The index's lists come in its order, most recently updated first today,
+  /// each holding a preview of at most five members, with
   /// [PeopleListSearchResult.memberCount] counting them all; the index keeps
-  /// only lists whose owner has posted a video. When it is unconfigured,
-  /// fails or does not answer in time, the discovery relays stand in, with
-  /// the same relay query, decoding, filtering, author check, and
-  /// addressable-coordinate dedup as [searchPublicLists], without the text
-  /// match, newest first by `updatedAt`.
+  /// only lists whose owner has posted a video. For the first page only, when
+  /// it is unconfigured, fails or does not answer in time, the discovery
+  /// relays stand in, with the same relay query, decoding, filtering, author
+  /// check, and addressable-coordinate dedup as [searchPublicLists], without
+  /// the text match, newest first by `updatedAt`, and with no next page.
   ///
   /// Lists authored by [excludeAuthor] are dropped, so a discovery surface
-  /// can keep the viewer's own lists on their profile instead. Returns an
-  /// empty list when no list survives the filters.
-  Future<List<PeopleListSearchResult>> discoverPublicLists({
+  /// can keep the viewer's own lists on their profile instead. A page can
+  /// therefore hold fewer than [limit] lists, or none, and still have a next
+  /// page.
+  ///
+  /// For a page after the first, throws
+  /// `PublicPeopleListReadUnavailableException` when the index is not
+  /// configured, and rethrows the index's read failure.
+  Future<PeopleListDiscoveryPage> discoverPublicLists({
     int limit = 50,
+    String? cursor,
     String? excludeAuthor,
   });
 
