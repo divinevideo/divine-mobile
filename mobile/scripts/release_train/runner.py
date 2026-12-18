@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import json
 import math
 import os
@@ -2233,16 +2234,21 @@ def main(env=os.environ):
                 )
     repair_errors = []
     android_active = not dry and levels["android"] in {"build", "production"}
-    if android_active:
-        for number in state.get("invalid_android_uploads", []):
+    # A preview needs the same deferred uploads as production, but its
+    # discoveries must not be persisted by a live tick on another platform.
+    planning_state = copy.deepcopy(state) if levels["android"] == "dry-run" else state
+    if levels["android"] != "off":
+        for number in planning_state.get("invalid_android_uploads", []):
             # Backfill the terminal disposition for older states, even if
             # someone already acknowledged the upload hold.
-            resolve_android_upload(state, number)
+            resolve_android_upload(planning_state, number)
             # Repair an interrupted ledger write before a direct build can
             # temporarily replace the upload hold with its own dispatch hold.
-            if f"android-upload:{number}" not in state.get("acknowledged", []):
-                record_invalid_android_upload(runtime.ledger, state, number, repair_errors)
-    if android_active and not repair_errors:
+            if android_active and f"android-upload:{number}" not in planning_state.get(
+                "acknowledged", []
+            ):
+                record_invalid_android_upload(runtime.ledger, planning_state, number, repair_errors)
+    if levels["android"] != "off" and not repair_errors:
         # Discover manual as well as scheduled publishing deferrals, across restarts.
         uploaded = {
             b["number"] for b in snapshot.get("android", {}).get("internal", [])
@@ -2253,33 +2259,33 @@ def main(env=os.environ):
                 if (
                     record["number"] not in uploaded
                     and record["number"]
-                    not in state.get("resolved_android_uploads", [])
+                    not in planning_state.get("resolved_android_uploads", [])
                     and record.get("status") == "deferred"
                 ):
                     if (
-                        state.get("deferred_android")
-                        and state["deferred_android"]["number"] != record["number"]
+                        planning_state.get("deferred_android")
+                        and planning_state["deferred_android"]["number"] != record["number"]
                     ):
                         raise ProviderError(
                             "Multiple deferred Android artifacts require operator reconciliation"
                         )
-                    state["deferred_android"] = {
+                    planning_state["deferred_android"] = {
                         name: value for name, value in record.items() if name != "release_notes"
                     }
                 elif record["number"] in uploaded:
-                    resolve_android_upload(state, record["number"])
+                    resolve_android_upload(planning_state, record["number"])
                 elif record.get("status") == "failed" and "android-upload:" + str(
                     record["number"]
-                ) not in state.get("acknowledged", []):
-                    existing_hold = state.get("holds", {}).get("android")
+                ) not in planning_state.get("acknowledged", []):
+                    existing_hold = planning_state.get("holds", {}).get("android")
                     if existing_hold is None or (
                         isinstance(existing_hold, str)
                         and existing_hold.startswith("android-upload:")
                     ):
-                        state.setdefault("holds", {})["android"] = "android-upload:" + str(
+                        planning_state.setdefault("holds", {})["android"] = "android-upload:" + str(
                             record["number"]
                         )
-    plan = plan_tick(snapshot, state, levels)
+    plan = plan_tick(snapshot, planning_state, levels)
     plan["errors"].extend(repair_errors)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")

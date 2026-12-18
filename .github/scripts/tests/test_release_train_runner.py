@@ -393,47 +393,69 @@ class RetryIdentityTest(unittest.TestCase):
         runner.record_invalid_android_upload(runtime.ledger, saved, 10, [])
         self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
-    def test_android_rejection_repair_respects_platform_level_and_allows_ios_build(self):
+    def mixed_tick(self, level, state, ledger):
         candidate = "b" * 40
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
             "GITHUB_REPOSITORY": "owner/repo",
             "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/release_train.yml@refs/heads/main",
-            "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate, "RELEASE_TRAIN_IOS": "build",
+            "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate,
+            "RELEASE_TRAIN_IOS": "build", "RELEASE_TRAIN_ANDROID": level,
         }
+        runtime = Mock()
+        runtime.snapshot.return_value = {
+            "now": 2000000000, "candidate": candidate, "ci_passed": True,
+            "changes": {"ios": True, "android": True}, "cm": [],
+            "ios": {"builds": [], "versions": []}, "android": {"lifecycle_complete": True},
+        }
+        runtime.store.load.return_value = state
+        runtime.ledger = ledger
+        runtime.audit_observations.return_value = []
+        output = io.StringIO()
+        with (
+            patch.object(runner, "Runtime", return_value=runtime),
+            patch.object(runner.subprocess, "check_output", return_value=candidate),
+            patch.object(runner, "reconcile"),
+            patch.object(runner, "publish_release_drafts", return_value=[]),
+            redirect_stdout(output),
+        ):
+            runner.main(env)
+        calls = [call.args[0] for call in runtime.execute.call_args_list]
+        self.assertEqual([a["kind"] for a in calls if a["platform"] == "ios"], ["build"])
+        android = [a for a in calls if a["platform"] == "android"]
+        return android, runtime.store.save.call_args.args[0], output.getvalue()
+
+    def test_android_preview_and_production_both_discover_manual_deferred_upload(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": {"number": 10, "status": "deferred", "sha": "a" * 40},
+        })
+        android, saved, preview = self.mixed_tick("dry-run", {}, ledger)
+        self.assertEqual(android, [])
+        self.assertNotIn("deferred_android", saved)
+        self.assertEqual(ledger.creates, [])
+        live, _, _ = self.mixed_tick("production", {}, ledger)
+        self.assertEqual([(a["kind"], a["number"]) for a in live], [("retry-android-upload", 10)])
+        self.assertIn("Would android: " + live[0]["kind"], preview)
+        self.assertNotIn("Would android: build", preview)
+
+    def test_android_rejection_repair_respects_platform_level_and_allows_ios_build(self):
         for level in ("off", "dry-run", "build", "production"):
-            runtime = Mock()
-            runtime.snapshot.return_value = {
-                "now": 2000000000, "candidate": candidate, "ci_passed": True,
-                "changes": {"ios": True, "android": True}, "cm": [],
-                "ios": {"builds": [], "versions": []}, "android": {"lifecycle_complete": True},
-            }
-            runtime.store.load.return_value = {
-                "invalid_android_uploads": [10], "resolved_android_uploads": [10],
-                "holds": {"android": "android-recording:10"},
-            }
-            runtime.ledger.paths.return_value = []
-            runtime.ledger.create_json.side_effect = runner.LedgerError("outage")
-            runtime.audit_observations.return_value = []
-            output = io.StringIO()
-            with (
-                self.subTest(level=level),
-                patch.object(runner, "Runtime", return_value=runtime),
-                patch.object(runner.subprocess, "check_output", return_value=candidate),
-                patch.object(runner, "reconcile"),
-                patch.object(runner, "publish_release_drafts", return_value=[]),
-                redirect_stdout(output),
-            ):
-                runner.main(env | {"RELEASE_TRAIN_ANDROID": level})
-                runtime.execute.assert_called_once()
-                self.assertEqual(runtime.execute.call_args.args[0]["platform"], "ios")
-                saved = runtime.store.save.call_args.args[0]
+            with self.subTest(level=level):
+                state = {
+                    "invalid_android_uploads": [10], "resolved_android_uploads": [10],
+                    "holds": {"android": "android-recording:10"},
+                }
+                ledger = Mock()
+                ledger.paths.return_value = []
+                ledger.create_json.side_effect = runner.LedgerError("outage")
+                android, saved, output = self.mixed_tick(level, state, ledger)
+                self.assertEqual(android, [])
                 self.assertEqual(saved["holds"]["android"], "android-recording:10")
                 if level in {"off", "dry-run"}:
-                    runtime.ledger.create_json.assert_not_called()
+                    ledger.create_json.assert_not_called()
                 else:
-                    runtime.ledger.create_json.assert_called_once()
-                    self.assertIn("android: could not record rejected bundle 10", output.getvalue())
+                    ledger.create_json.assert_called_once()
+                    self.assertIn("android: could not record rejected bundle 10", output)
 
     def test_conflicting_rejection_record_blocks_dispatch_without_overwriting_it(self):
         path = "uploads/android/10.invalid.json"
@@ -445,6 +467,27 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(state["holds"]["android"], "android-recording:10")
         self.assertTrue(errors)
         self.assertEqual(ledger.read_json(path), conflict)
+
+    def test_ledger_outage_cannot_replace_an_ambiguous_direct_dispatch_hold(self):
+        dispatch = "build:android:" + "c" * 40 + ":1"
+        state = {"invalid_android_uploads": [10], "holds": {"android": dispatch}}
+        ledger = Mock()
+        ledger.paths.side_effect = runner.LedgerError("outage")
+        android, saved, _ = self.mixed_tick("production", state, ledger)
+        ledger.paths.assert_called_once()
+        self.assertEqual(android, [])
+        self.assertEqual(saved["holds"]["android"], dispatch)
+
+    def test_acknowledged_rejection_needs_no_ledger_write_to_unblock_builds(self):
+        state = {"invalid_android_uploads": [10], "acknowledged": ["android-upload:10"]}
+        ledger = Mock()
+        ledger.paths.return_value = []
+        ledger.create_json.side_effect = runner.LedgerError("outage")
+        android, saved, _ = self.mixed_tick("production", state, ledger)
+        ledger.create_json.assert_not_called()
+        self.assertEqual(saved["resolved_android_uploads"], [10])
+        self.assertEqual([action["kind"] for action in android], ["build"])
+        self.assertFalse(android[0].get("skip_play_upload"))
 
     def test_acknowledging_invalid_deferred_bundle_allows_new_android_build(self):
         import hashlib
