@@ -169,6 +169,25 @@ void main() {
         );
       }
 
+      // The first colour of each cloud's tint, in tree order.
+      List<Color> cloudTints(WidgetTester tester) => [
+        for (final clouds in find.byType(ThumbnailColorClouds).evaluate())
+          ((tester
+                          .widget<DecoratedBox>(
+                            find
+                                .descendant(
+                                  of: find.byWidget(clouds.widget),
+                                  matching: find.byType(DecoratedBox),
+                                )
+                                .first,
+                          )
+                          .decoration
+                      as BoxDecoration)
+                  .gradient!)
+              .colors
+              .first,
+      ];
+
       testWidgets('renders title', (tester) async {
         await tester.pumpWidget(
           buildSubject(curatedList: createList(name: 'Dance Moves')),
@@ -580,28 +599,34 @@ void main() {
               ),
             ),
           );
-          return [
-            for (final clouds in find.byType(ThumbnailColorClouds).evaluate())
-              ((tester
-                              .widget<DecoratedBox>(
-                                find
-                                    .descendant(
-                                      of: find.byWidget(clouds.widget),
-                                      matching: find.byType(DecoratedBox),
-                                    )
-                                    .first,
-                              )
-                              .decoration
-                          as BoxDecoration)
-                      .gradient!)
-                  .colors
-                  .first,
-          ];
+          return cloudTints(tester);
         }
 
         final first = await tints();
         expect(first.toSet(), hasLength(3));
         expect(await tints(), equals(first));
+      });
+
+      testWidgets('gives different lists different cloud colours', (
+        tester,
+      ) async {
+        Future<Color> tintOf(String listId) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(
+            buildSubject(
+              curatedList: createList(
+                id: listId,
+                videoEventIds: [videoIdFor(1)],
+              ),
+            ),
+          );
+          return cloudTints(tester).single;
+        }
+
+        expect(
+          await tintOf('list-a'),
+          isNot(equals(await tintOf('list-b'))),
+        );
       });
 
       testWidgets('announces each card as a button', (tester) async {
