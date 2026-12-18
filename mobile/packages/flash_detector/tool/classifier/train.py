@@ -51,19 +51,6 @@ def rand_window():
     k = pool[rng.integers(len(pool))]; w = weights[k]
     s = rng.choice(len(w), p=w / w.sum())
     return arrays[k][s:s + T].astype(np.float32) / 255
-def batch_old():
-    xs, ys = [], []
-    for _ in range(12):
-        k, t = hard_neg[rng.integers(len(hard_neg))]; xs.append(hard_window(k, t)); ys.append(0)
-    for _ in range(12):
-        k, t = hard_neg[rng.integers(len(hard_neg))]; xs.append(add_flash(hard_window(k, t), rng)); ys.append(1)
-    for _ in range(8):
-        xs.append(rand_window()); ys.append(0)
-    for _ in range(8):
-        xs.append(add_flash(rand_window(), rng)); ys.append(1)
-    for _ in range(8 if real_pos else 0):
-        k, t = real_pos[rng.integers(len(real_pos))]; xs.append(hard_window(k, t)); ys.append(1)
-    return torch.tensor(np.stack([to_input(aug(x)) for x in xs])), torch.tensor(ys, dtype=torch.float32)
 def batch():
     xs, ys = [], []
     for _ in range(10):

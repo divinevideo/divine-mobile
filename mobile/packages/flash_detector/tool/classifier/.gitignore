@@ -1,0 +1,7 @@
+# Training data and results: decoded frames, labels, and scores keyed by
+# media hash, which stay out of the repository.
+cache/
+data/
+*.pt
+*_fold*.json
+__pycache__/
