@@ -558,12 +558,11 @@ void main() {
           matching: find.byWidgetPredicate(
             (widget) => switch (widget) {
               ColoredBox(:final color) => color.a > 0,
-              DecoratedBox(decoration: BoxDecoration(:final color?)) =>
-                color.a > 0,
+              // A gradient paints even when the box's colour is transparent.
               DecoratedBox(
-                decoration: BoxDecoration(:final gradient?),
+                decoration: BoxDecoration(:final color, :final gradient),
               ) =>
-                gradient.colors.isNotEmpty,
+                (color?.a ?? 0) > 0 || (gradient?.colors.isNotEmpty ?? false),
               _ => false,
             },
           ),
