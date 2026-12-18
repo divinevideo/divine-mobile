@@ -88,7 +88,14 @@ Acknowledgement clears the hold so another eligible build can proceed. It
 does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.
 
-### Rolling back after a state restore
+### Before rolling back the coordinator
+
+The previous runner treats the highest resolved number as a successful
+upload. If a rejected bundle has a higher number than a valid direct build
+waiting for Play, the previous runner will skip that lower build. Let the
+current train at the `production` level finish eligible lower uploads first.
+If you already rolled back, restore the current runner to resume selection.
+Keep the rejected number resolved throughout.
 
 If you restored coordinator state from before the rejection, keep the
 previous runner disabled. Run the current train with Android at `build`
@@ -99,6 +106,12 @@ acknowledging an upload hold. Check that the rejection record exists and
 the train reported no ledger errors. The previous runner reads the hold
 but cannot rebuild the exclusion from the ledger. Acknowledging it too
 early can send the rejected bundle back to Play without a library check.
+
+The retry and distribution safeguards above cover library validation and
+the rejection, deferred-upload and retained-artifact records. A disk error
+during the earlier digest check can still hold an ordinary deferred upload.
+An error reconciling production version claims can stop the tick before
+any distribution planning. Check those steps separately if a tick stops.
 
 ## Play upload runbook
 
