@@ -184,6 +184,33 @@ void main() {
         expect(list.description, equals('Fallback description'));
       });
 
+      test('reads no description from empty content', () {
+        final event = _makeEvent(
+          tags: [
+            ['d', 'my-list'],
+            ['title', 'Test'],
+          ],
+        );
+
+        final list = CuratedListConverter.fromEvent(event)!;
+
+        expect(list.description, isNull);
+      });
+
+      test('reads no description from the filler older versions wrote', () {
+        final event = _makeEvent(
+          tags: [
+            ['d', 'my-list'],
+            ['title', 'Test'],
+          ],
+          content: 'Curated video list: Test',
+        );
+
+        final list = CuratedListConverter.fromEvent(event)!;
+
+        expect(list.description, isNull);
+      });
+
       test('does not expose sealed content as name or description', () {
         final event = _makeEvent(
           tags: [

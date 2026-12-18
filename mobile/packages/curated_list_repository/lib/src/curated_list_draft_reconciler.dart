@@ -50,15 +50,6 @@ abstract final class CuratedListDraftReconciler {
   static bool _isPublicSeries(CuratedList list) =>
       list.isSeries && list.isPublic;
 
-  static Map<String, dynamic> _publicationValue(CuratedList list) {
-    final value = list.toJson();
-    if (list.isPublic &&
-        list.description == 'Curated video list: ${list.name}') {
-      value['description'] = null;
-    }
-    return value;
-  }
-
   /// Returns the fresh revision plus only proven local deltas.
   static CuratedList? reconcile(
     CuratedListEditDraft draft,
@@ -92,14 +83,9 @@ abstract final class CuratedListDraftReconciler {
         return null;
       }
     }
-    final before = _publicationValue(baseline);
-    final after = _publicationValue(desired);
-    // An unchanged fallback remains implicit when the owner changes the name.
-    if (baseline.description == desired.description &&
-        before['description'] == null) {
-      after['description'] = null;
-    }
-    final result = _publicationValue(remote);
+    final before = baseline.toJson();
+    final after = desired.toJson();
+    final result = remote.toJson();
     final localPermissionsChanged =
         CuratedListVisibility.fromList(baseline) !=
         CuratedListVisibility.fromList(desired);

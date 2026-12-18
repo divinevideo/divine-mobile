@@ -730,6 +730,54 @@ void main() {
       });
     });
 
+    group('generated description', () {
+      test('drops the filler older versions published for the name', () {
+        final list = createSubject(
+          name: 'Road trip',
+          description: 'Curated video list: Road trip',
+        );
+
+        expect(list.description, isNull);
+      });
+
+      test('drops the filler when it carries an older name', () {
+        expect(
+          createSubject(
+            description: 'Curated video list: Old name',
+          ).description,
+          isNull,
+        );
+      });
+
+      test('drops the filler when a copy sets it again', () {
+        final list = createSubject(description: null).copyWith(
+          description: 'Curated video list: Test List',
+        );
+
+        expect(list.description, isNull);
+      });
+
+      test('drops the filler a cached list was saved with', () {
+        final json = createSubject().toJson()
+          ..['description'] = 'Curated video list: Test List';
+
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('keeps a description that only starts with the filler', () {
+        const own = 'Curated video list: road trips\nShot on the coast';
+
+        expect(createSubject(description: own).description, equals(own));
+      });
+
+      test('keeps a description written by the owner', () {
+        expect(
+          createSubject(description: 'Best of 2025').description,
+          equals('Best of 2025'),
+        );
+      });
+    });
+
     group('UTF-16 well-formedness', () {
       // The headless flutter_tester does not throw on a lone surrogate — only
       // the real engine does — so this asserts the model value rather than a

@@ -71,6 +71,10 @@ class CuratedList extends Equatable {
   /// Creates a curated list, normalizing [name] and [description] to
   /// well-formed UTF-16.
   ///
+  /// A [description] that is only the filler older app versions published for
+  /// a list without one (see [isGeneratedDescription]) is dropped, so it never
+  /// shows as if the owner had written it.
+  ///
   /// Both come from a kind-30005 event that anyone may author — a
   /// collaborative list, or someone else's list surfaced by search — and both
   /// render as plain `Text`. A lone surrogate there throws `Invalid
@@ -102,7 +106,7 @@ class CuratedList extends Equatable {
     this.preservedTags = const [],
     this.preservedPrivateTags = const [],
   }) : name = sanitizeUtf16(name),
-       description = sanitizeUtf16OrNull(description);
+       description = _ownDescription(sanitizeUtf16OrNull(description));
 
   /// Creates a [CuratedList] from a JSON map.
   factory CuratedList.fromJson(Map<String, dynamic> json) => CuratedList(
@@ -144,6 +148,21 @@ class CuratedList extends Equatable {
     preservedTags: _tagsFromJson(json['preservedTags']),
     preservedPrivateTags: _tagsFromJson(json['preservedPrivateTags']),
   );
+
+  /// The start of the content older app versions published for a public list
+  /// that had no description, followed by the list's name at the time.
+  static const generatedDescriptionPrefix = 'Curated video list: ';
+
+  /// Whether [description] is that generated filler rather than the owner's
+  /// own text. The name it carries can be stale, so any single line counts.
+  static bool isGeneratedDescription(String description) =>
+      description.startsWith(generatedDescriptionPrefix) &&
+      !description.contains('\n');
+
+  static String? _ownDescription(String? description) =>
+      description == null || isGeneratedDescription(description)
+      ? null
+      : description;
 
   static List<List<String>> _tagsFromJson(Object? json) => [
     for (final dynamic tag in json as List? ?? const [])

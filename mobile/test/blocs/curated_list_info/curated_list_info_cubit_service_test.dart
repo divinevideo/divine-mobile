@@ -423,7 +423,7 @@ void main() {
           isCollaborative: true,
           allowedCollaborators: [_alice],
         );
-        final content = 'Curated video list: ${list.name}';
+        const content = '';
         var stamp = DateTime.utc(2026, 10, 4).millisecondsSinceEpoch ~/ 1000;
         while (true) {
           final without = Event(

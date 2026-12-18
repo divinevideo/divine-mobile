@@ -21,7 +21,7 @@ Future<Event> signedCuratedListFixture(
     throw StateError('The fixture signer must own its relay revision');
   }
   final content = list.isPublic
-      ? list.description ?? 'Curated video list: ${list.name}'
+      ? list.description ?? ''
       : await signer.nip44Encrypt(
           owner,
           jsonEncode(CuratedListConverter.toSealedTags(list)),

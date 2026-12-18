@@ -633,7 +633,7 @@ class CuratedListRelayGateway {
     final String content;
     final List<List<String>> tags;
     if (list.isPublic) {
-      content = list.description ?? 'Curated video list: ${list.name}';
+      content = list.description ?? '';
       tags = CuratedListConverter.toEventTags(list);
     } else {
       final sealed = await sealItemTags(list);

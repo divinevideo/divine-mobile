@@ -93,12 +93,9 @@ class CuratedListRelayMerger {
   static bool samePublicationValue(CuratedList left, CuratedList right) {
     String value(CuratedList list) {
       final target = list.publicationTarget;
-      final normalized = target.isPublic && target.description == null
-          ? target.copyWith(description: 'Curated video list: ${target.name}')
-          : target;
       return jsonEncode([
-        normalized.isPublic,
-        CuratedListConverter.toEventTags(normalized),
+        target.isPublic,
+        CuratedListConverter.toEventTags(target),
       ]);
     }
 

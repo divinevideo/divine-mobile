@@ -167,8 +167,7 @@ extension _CuratedListCreation on CuratedListService {
     return event.kind == 30005 &&
         event.createdAt == createdAt &&
         // The content signList writes for a public list.
-        event.content ==
-            (series.description ?? 'Curated video list: ${series.name}') &&
+        event.content == (series.description ?? '') &&
         (equality.equals(event.tags, tags) ||
             equality.equals(event.tags, [...tags, Nip89ClientTag.tag])) &&
         event.isValid &&
