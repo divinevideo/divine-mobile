@@ -75,6 +75,7 @@ void main() {
     late int disposedPlayers;
     late List<List<StopMotionClipFrame>> assembled;
     late VideoEditorEffectsCubit effectsCubit;
+    late StreamController<ClipEditorState> clipEditorStates;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
@@ -159,9 +160,10 @@ void main() {
       final tuneBloc = VideoEditorTuneBloc();
       final clipBloc = _MockClipEditorBloc();
       final overlayBloc = _MockTimelineOverlayBloc();
+      clipEditorStates = StreamController<ClipEditorState>.broadcast();
       whenListen(
         clipBloc,
-        const Stream<ClipEditorState>.empty(),
+        clipEditorStates.stream,
         initialState: ClipEditorState(clips: [clip]),
       );
       whenListen(
@@ -174,6 +176,7 @@ void main() {
       final playTimeNotifier = ValueNotifier(Duration.zero);
       final playheadAdvancingNotifier = ValueNotifier<bool>(false);
       addTearDown(() async {
+        await clipEditorStates.close();
         await mainBloc.close();
         await effectsCubit.close();
         await tuneBloc.close();
@@ -323,6 +326,56 @@ void main() {
         expect(disposedPlayers, 1);
         expect(assembled, hasLength(2));
         expect(assembled.last, [frames.first]);
+        expect(createdPlayers, 2);
+        expect(tester.takeException(), isNull);
+
+        await unmount(tester);
+      });
+
+      testWidgets('returns to the stills at once when the clip editor changes '
+          'them, before the clip manager follows', (tester) async {
+        await pumpCanvas(tester);
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(createdPlayers, 1);
+        final loadsBefore = playerCalls
+            .where((call) => call.method == 'setClips')
+            .length;
+
+        // A still edit lands in the ClipEditorBloc first; the clip manager
+        // only follows with the editor history.
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        final frames = clip.stopMotionFrames!;
+        final transformed = File('${tempDir.path}/still0_cropped.jpg')
+          ..writeAsBytesSync(const [0]);
+        final edited = clip.copyWith(
+          stopMotionFrames: [
+            frames.first.copyWith(path: transformed.path),
+            frames.last,
+          ],
+        );
+        clipEditorStates.add(ClipEditorState(clips: [edited]));
+        await settle(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(
+          playerCalls.where((call) => call.method == 'setClips').length,
+          loadsBefore,
+          reason: 'the native player has no video of the edited stills',
+        );
+        expect(disposedPlayers, 1);
+
+        // The clip manager follows: the edited stills are assembled and the
+        // effect comes back on a new player.
+        clipManager.seed([edited]);
+        await settle(tester);
+
+        expect(assembled.last.first.path, transformed.path);
         expect(createdPlayers, 2);
         expect(tester.takeException(), isNull);
 

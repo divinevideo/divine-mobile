@@ -3962,6 +3962,19 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             // clip lists to avoid crashing the iOS native player.
             if (state.clips.isEmpty || !_isPlayerInitialized) return;
 
+            // A still edit lands here before the clip manager follows. The
+            // native player's videos no longer show these stills, and a
+            // reload would hand it a composition without them, so the
+            // preview goes back to the stills now.
+            if (_playsStopMotionNatively &&
+                !_stopMotionPreviews.hasStandIns(state.clips)) {
+              _runDetached(
+                _leaveNativeStopMotionPlayback(),
+                'return stop-motion to its edited stills',
+              );
+              return;
+            }
+
             // Seek to the trim handle's release point when restoring the
             // composite, or keep a sped-up / slowed-down clip on its frame.
             final trimEndPosition = _consumeTrimEndStartPosition(state.clips);
