@@ -1,7 +1,10 @@
-# Training data and results: decoded frames, labels, and scores keyed by
-# media hash, which stay out of the repository.
+# Training data and results: downloaded videos, decoded frames, labels, and
+# scores keyed by media hash, which stay out of the repository.
+videos/
 cache/
 data/
 *.pt
 *_fold*.json
 __pycache__/
+# The virtualenv the README sets up here.
+.venv/
