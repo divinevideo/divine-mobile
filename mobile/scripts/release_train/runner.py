@@ -2256,6 +2256,13 @@ class Runtime:
                 path.open("wb") as stream,
             ):
                 shutil.copyfileobj(response, stream)
+                # Fixed-size reads can return EOF without raising IncompleteRead.
+                # Check for a short transfer before comparing the digest.
+                length = response.headers.get("Content-Length")
+                if length is not None and stream.tell() < int(length):
+                    raise BeforeStoreMutationError(
+                        "Android bundle download ended early. Google Play was not contacted"
+                    )
         except urllib.error.HTTPError as error:
             # Keep the hold for a missing artifact. Transport failures reach
             # the caller's pre-upload handler and retry the original build.

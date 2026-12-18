@@ -1386,9 +1386,10 @@ class NotesPreparationJournalTest(unittest.TestCase):
         }
         retry = record | {"kind": "retry-android-upload", "platform": "android"}
         direct = {"kind": "android-distribution", "platform": "android", "build": {"number": 11}}
+        transfer_faults = {"short response", "early EOF", "download timeout"}
         for fault in (
             "first read", "second read", "missing artifacts", "temporary directory",
-            "short response", "download timeout", "metadata timeout",
+            "metadata timeout", *sorted(transfer_faults),
         ):
             with self.subTest(fault=fault), patch("urllib.request.build_opener") as opener:
                 runtime = runner.Runtime.__new__(runner.Runtime)
@@ -1403,14 +1404,23 @@ class NotesPreparationJournalTest(unittest.TestCase):
                     runtime.ledger.read_json.return_value = record
                     if fault != "metadata timeout":
                         runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
-                    if fault in {"short response", "download timeout"}:
+                    if fault in transfer_faults:
                         runtime.cm.return_value["data"]["artifacts"] = [
                             {"name": record["artifact_name"], "url": "https://codemagic.io/artifacts/123"},
                         ]
-                    opener.return_value.open.side_effect = (
-                        http.client.IncompleteRead(b"private diagnostic")
-                        if fault == "short response" else TimeoutError("private diagnostic")
-                    )
+                    if fault == "early EOF":
+                        sock = Mock()
+                        sock.makefile.return_value = io.BytesIO(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 128\r\n\r\npartial"
+                        )
+                        response = http.client.HTTPResponse(sock)
+                        response.begin()
+                        opener.return_value.open.return_value = response
+                    else:
+                        opener.return_value.open.side_effect = (
+                            http.client.IncompleteRead(b"private diagnostic")
+                            if fault == "short response" else TimeoutError("private diagnostic")
+                        )
                 runtime.refresh_store_authorization = Mock()
                 runtime.play = Mock()
                 sign = Mock(return_value={})
@@ -1433,7 +1443,7 @@ class NotesPreparationJournalTest(unittest.TestCase):
                 else:
                     execute_plan(plan, state, {}, Store(), ProviderWithSigning())
                 sign.assert_called_once_with(11)
-                if fault in {"short response", "download timeout", "metadata timeout"}:
+                if fault in transfer_faults or fault == "metadata timeout":
                     opener.return_value.open.assert_called_once()
                 self.assertEqual(runtime.ledger.read_json.call_count, reads)
                 self.assertNotIn(runner.operation_key(retry), state["operations"])
@@ -1980,7 +1990,9 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         class Transport:
             def open(self, request, timeout):
                 fetched_requests.append((request.full_url, dict(request.header_items())))
-                return io.BytesIO(aab_bytes)
+                response = io.BytesIO(aab_bytes)
+                response.headers = {"Content-Length": str(len(aab_bytes))}
+                return response
 
         action = record | {"kind": "retry-android-upload", "platform": "android"}
         with patch("release_train.runner.urllib.request.build_opener", return_value=Transport()):
