@@ -16,7 +16,6 @@ import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/layer_blend_mode.dart';
 import 'package:openvine/extensions/layer_keyframes.dart';
 import 'package:openvine/extensions/layer_mask_export.dart';
-import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/adjust_video_effect.dart';
@@ -40,6 +39,7 @@ import 'package:openvine/services/video_editor/native_render_task_registry.dart'
 import 'package:openvine/services/video_editor/render_audio_fetcher.dart';
 import 'package:openvine/services/video_editor/render_audio_visualizer_energies.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
+import 'package:openvine/services/video_editor/render_color_filters.dart';
 import 'package:openvine/services/video_editor/render_progress_tracker.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/sticker_regions.dart';
@@ -1036,7 +1036,7 @@ class VideoEditorRenderService {
         audioEnergies: audioEnergies,
       ),
       blur: parameters?.blur,
-      colorFilters: buildColorFilters(
+      colorFilters: buildRenderColorFilters(
         tuneAdjustments: parameters?.tuneAdjustments ?? const [],
         filterStates: parameters?.filterStates ?? const [],
         timelineMap: timelineMap,
@@ -1337,40 +1337,6 @@ class VideoEditorRenderService {
         ),
     ];
     return foldImageLayers(item, parts);
-  }
-
-  /// Builds the [ColorFilter]s applied to the exported video from the tune
-  /// adjustments and filter states.
-  ///
-  /// Each filter's editor-timeline window is mapped onto the output axis via
-  /// [timelineMap] — the same mapping [buildImageLayers] applies — so an
-  /// overlap transition can't push a filter (or its leave animation) past the
-  /// real video end. A `null` start/end stays un-anchored (spans the whole
-  /// video). One [ColorFilter] is emitted per filter matrix.
-  /// Highlights, shadows, vibrance and sharpening are left out: their
-  /// matrix is the identity, and `adjustVideoEffectsOf` draws them.
-  @visibleForTesting
-  static List<ColorFilter> buildColorFilters({
-    required List<TuneAdjustmentMatrix> tuneAdjustments,
-    required List<FilterState> filterStates,
-    required TransitionTimelineMap timelineMap,
-  }) {
-    return [
-      for (final tune in tuneAdjustments)
-        if (!adjustVideoEffectKinds.contains(tune.tuneKind))
-          ColorFilter(
-            matrix: tune.matrix,
-            startTime: timelineMap.editorToOutputOrNull(tune.startTime),
-            endTime: timelineMap.editorToOutputOrNull(tune.endTime),
-          ),
-      for (final filter in filterStates)
-        for (final matrix in filter.matrices)
-          ColorFilter(
-            matrix: matrix,
-            startTime: timelineMap.editorToOutputOrNull(filter.startTime),
-            endTime: timelineMap.editorToOutputOrNull(filter.endTime),
-          ),
-    ];
   }
 
   // ─────────────────────────────────────────────────────────────────────────

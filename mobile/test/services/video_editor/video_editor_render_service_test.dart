@@ -1,6 +1,5 @@
-// ABOUTME: Tests VideoEditorRenderService.buildImageLayers and
-// ABOUTME: buildColorFilters — the overlay-layer scaling and editor→output
-// ABOUTME: timeline mapping applied to layers, tune adjustments and filters at
+// ABOUTME: Tests VideoEditorRenderService.buildImageLayers — the overlay-layer
+// ABOUTME: scaling and editor→output timeline mapping applied to layers at
 // ABOUTME: export.
 
 import 'dart:async';
@@ -1221,97 +1220,6 @@ void main() {
         ]),
         const Size(1920, 1080),
       );
-    });
-  });
-
-  group('buildColorFilters', () {
-    pie.TuneAdjustmentMatrix tune({Duration? startTime, Duration? endTime}) =>
-        pie.TuneAdjustmentMatrix(
-          id: 'brightness',
-          value: 0.5,
-          matrix: const [1, 0, 0],
-          startTime: startTime,
-          endTime: endTime,
-        );
-
-    test('returns an empty list when there are no adjustments or filters', () {
-      expect(
-        VideoEditorRenderService.buildColorFilters(
-          tuneAdjustments: const [],
-          filterStates: const [],
-          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
-        ),
-        isEmpty,
-      );
-    });
-
-    test('passes tune times through unchanged when there is no overlap '
-        'transition', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: [
-          tune(startTime: Duration.zero, endTime: const Duration(seconds: 4)),
-        ],
-        filterStates: const [],
-        timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
-      );
-
-      expect(filters.single.matrix, const [1, 0, 0]);
-      expect(filters.single.startTime, Duration.zero);
-      expect(filters.single.endTime, const Duration(seconds: 4));
-    });
-
-    test('maps a full-length tune window onto the shorter output axis when an '
-        'overlap transition compresses the timeline', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: [
-          tune(startTime: Duration.zero, endTime: const Duration(seconds: 4)),
-        ],
-        filterStates: const [],
-        timelineMap: TransitionTimelineMap.fromClips(overlapClips),
-      );
-
-      expect(filters.single.startTime, Duration.zero);
-      expect(filters.single.endTime, const Duration(milliseconds: 3600));
-    });
-
-    test('emits one filter per matrix and maps each window onto the output '
-        'axis', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: const [],
-        filterStates: [
-          pie.FilterState(
-            name: 'sepia',
-            matrices: const [
-              [1, 0, 0],
-              [0, 1, 0],
-            ],
-            startTime: Duration.zero,
-            endTime: const Duration(seconds: 4),
-          ),
-        ],
-        timelineMap: TransitionTimelineMap.fromClips(overlapClips),
-      );
-
-      expect(filters, hasLength(2));
-      expect(filters.map((f) => f.matrix), [
-        const [1, 0, 0],
-        const [0, 1, 0],
-      ]);
-      for (final filter in filters) {
-        expect(filter.startTime, Duration.zero);
-        expect(filter.endTime, const Duration(milliseconds: 3600));
-      }
-    });
-
-    test('leaves null tune times un-anchored', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: [tune()],
-        filterStates: const [],
-        timelineMap: TransitionTimelineMap.fromClips(overlapClips),
-      );
-
-      expect(filters.single.startTime, isNull);
-      expect(filters.single.endTime, isNull);
     });
   });
 
