@@ -1346,13 +1346,14 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                       );
                       return;
                     }
-                    _submit(
-                      composer,
-                      parentCommentId: state.activeReplyCommentId,
-                      parentAuthorPubkey: parentAuthorPubkey,
+                    composer.add(
+                      CommentSubmitted(
+                        parentCommentId: state.activeReplyCommentId,
+                        parentAuthorPubkey: parentAuthorPubkey,
+                      ),
                     );
                   } else {
-                    _submit(composer);
+                    composer.add(const CommentSubmitted());
                   }
                 },
                 onCancelReply: () {
@@ -1375,9 +1376,15 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
   /// sent.
   Future<void> _pickSticker(BuildContext context) async {
     final composer = context.read<CommentComposerBloc>();
+    final parentId = composer.state.activeReplyCommentId;
     final picked = await ref.read(dmStickerPickerProvider)(context);
     final sticker = picked == null ? null : DmSticker.fromStickerData(picked);
-    if (sticker == null || !context.mounted) return;
+    if (sticker == null ||
+        !context.mounted ||
+        composer.state.activeReplyCommentId != parentId ||
+        composer.state.activeEditCommentId != null) {
+      return;
+    }
     composer.add(
       CommentStickerPicked(
         content: DmSticker.contentFor(sticker.name),
@@ -1385,29 +1392,6 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
           sticker.name,
           animated: sticker.animated,
         ),
-      ),
-    );
-  }
-
-  /// Sends what is in the field: the waiting sticker as a comment of its own,
-  /// then the typed text.
-  void _submit(
-    CommentComposerBloc composer, {
-    String? parentCommentId,
-    String? parentAuthorPubkey,
-  }) {
-    if (composer.state.pendingSticker != null) {
-      composer.add(
-        CommentStickerSubmitted(
-          parentCommentId: parentCommentId,
-          parentAuthorPubkey: parentAuthorPubkey,
-        ),
-      );
-    }
-    composer.add(
-      CommentSubmitted(
-        parentCommentId: parentCommentId,
-        parentAuthorPubkey: parentAuthorPubkey,
       ),
     );
   }

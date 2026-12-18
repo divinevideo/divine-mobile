@@ -817,7 +817,7 @@ void main() {
           final picked = captured.whereType<CommentStickerPicked>().single;
           expect(picked.content, waiting.content);
           expect(picked.emojiTag, waiting.emojiTag);
-          expect(captured.whereType<CommentStickerSubmitted>(), isEmpty);
+          expect(captured.whereType<CommentSubmitted>(), isEmpty);
         });
 
         testWidgets('puts nothing in the field when the sheet is closed', (
@@ -839,7 +839,7 @@ void main() {
         testWidgets('is sent with send', (tester) async {
           await tester.pumpWidget(
             buildTestWidget(
-              composerState: CommentComposerState(pendingSticker: waiting),
+              composerState: CommentComposerState(mainPendingSticker: waiting),
             ),
           );
           await tester.pump();
@@ -849,7 +849,7 @@ void main() {
 
           final sent = verify(
             () => mockComposerBloc.add(captureAny()),
-          ).captured.whereType<CommentStickerSubmitted>().single;
+          ).captured.whereType<CommentSubmitted>().single;
           expect(sent.parentCommentId, isNull);
         });
 
@@ -871,7 +871,7 @@ void main() {
               ),
               composerState: CommentComposerState(
                 activeReplyCommentId: TestCommentIds.comment1Id,
-                pendingSticker: waiting,
+                replyPendingSticker: waiting,
               ),
             ),
           );
@@ -882,7 +882,7 @@ void main() {
 
           final sent = verify(
             () => mockComposerBloc.add(captureAny()),
-          ).captured.whereType<CommentStickerSubmitted>().single;
+          ).captured.whereType<CommentSubmitted>().single;
           expect(sent.parentCommentId, TestCommentIds.comment1Id);
           expect(sent.parentAuthorPubkey, TestCommentIds.author1Pubkey);
         });
@@ -890,7 +890,7 @@ void main() {
         testWidgets('is taken out with its X', (tester) async {
           await tester.pumpWidget(
             buildTestWidget(
-              composerState: CommentComposerState(pendingSticker: waiting),
+              composerState: CommentComposerState(mainPendingSticker: waiting),
             ),
           );
           await tester.pump();
