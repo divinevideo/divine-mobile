@@ -1291,8 +1291,7 @@ void main() {
 
         await service.fetchUserListsFromRelays();
 
-        // Every list published before this change has a plain description in
-        // content. Failing to unseal it means it is one of those, not that
+        // Every list published before this change has plain text in content. Failing to unseal it means it is one of those, not that
         // the list should be dropped.
         final list = service.getListById('relay_legacy_1');
         expect(list, isNotNull);

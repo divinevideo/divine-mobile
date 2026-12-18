@@ -764,7 +764,7 @@ void main() {
         expect(CuratedList.fromJson(json).description, isNull);
       });
 
-      test('keeps a description that only starts with the filler', () {
+      test('keeps a multi-line description that starts like the filler', () {
         const own = 'Curated video list: road trips\nShot on the coast';
 
         expect(createSubject(description: own).description, equals(own));

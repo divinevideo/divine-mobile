@@ -413,7 +413,7 @@ void main() {
       );
     });
     test(
-      'wire fallbacks allow explicit offline description edits',
+      'an offline description edit replays over a revision carrying the filler',
       () {
         final draft = CuratedListDraftReconciler.stage(
           base,

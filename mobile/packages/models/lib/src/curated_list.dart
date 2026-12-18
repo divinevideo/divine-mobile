@@ -71,16 +71,16 @@ class CuratedList extends Equatable {
   /// Creates a curated list, normalizing [name] and [description] to
   /// well-formed UTF-16.
   ///
-  /// A [description] that is only the filler older app versions published for
-  /// a list without one (see [_isGeneratedDescription]) is dropped, so it never
-  /// shows as if the owner had written it.
-  ///
   /// Both come from a kind-30005 event that anyone may author — a
   /// collaborative list, or someone else's list surfaced by search — and both
   /// render as plain `Text`. A lone surrogate there throws `Invalid
   /// argument(s): string is not well-formed UTF-16` out of Flutter's
   /// paragraph builder, so the constructor is the display boundary, matching
   /// `UserProfile` and `VideoEvent`.
+  ///
+  /// An empty [description] is stored as none, and so is anything shaped like
+  /// the filler older app versions published for a list without one (see
+  /// [_isGeneratedDescription]), so it never shows as the owner's own text.
   CuratedList({
     required this.id,
     required String name,
@@ -153,8 +153,10 @@ class CuratedList extends Equatable {
   /// that had no description, followed by the list's name at the time.
   static const _generatedDescriptionPrefix = 'Curated video list: ';
 
-  /// Whether [description] is that generated filler rather than the owner's
-  /// own text. The name it carries can be stale, so any single line counts.
+  /// Whether [description] has the filler's shape: one line starting with
+  /// [_generatedDescriptionPrefix]. The name after it is not compared, since
+  /// the list may have been renamed since, so an owner's own one-line text
+  /// with this prefix counts as filler too.
   static bool _isGeneratedDescription(String description) =>
       description.startsWith(_generatedDescriptionPrefix) &&
       !description.contains('\n');
