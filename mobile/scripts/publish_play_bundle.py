@@ -80,10 +80,15 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     if upload is not None:
         check_identity(upload)
 
-    def claim_identity():
-        # Acceptance and rejection must compete for the same create-only path.
-        if claim in paths or not ledger.create_json(claim, binding, f"Bind Android build {number}"):
-            check_identity(ledger.read_json(claim))
+    def claim_identity(*, rejection=None):
+        # Save the verdict with the identity so even an interrupted rejection
+        # cannot leave a known bad bundle eligible for production.
+        evidence = binding if rejection is None else binding | {"play_bundle_error": str(rejection)}
+        if claim in paths or not ledger.create_json(claim, evidence, f"Bind Android build {number}"):
+            existing = ledger.read_json(claim)
+            check_identity(existing)
+            if rejection is None and existing.get("play_bundle_error"):
+                raise ProviderError("Android build number already rejected; use a new build number")
 
     bundle_error = None
     try:
@@ -95,7 +100,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             check_identity(prior)
         # Provenance already exists. Exclude this build from promotion
         # even if the separate APK retention step below fails.
-        claim_identity()
+        claim_identity(rejection=error)
         record_android_rejection(ledger, number)
         if not skip_play_upload:
             raise

@@ -358,6 +358,15 @@ def _play_healthy(android):
     )
 
 
+def has_bundle_error(ledger, paths, number):
+    # An interrupted publisher may have written only the identity. Older
+    # direct builds can carry their rejection on the artifact alone.
+    return any(
+        path in paths and ledger.read_json(path).get("play_bundle_error")
+        for path in (f"artifacts/android-identities/{number}.json", f"artifacts/android/{number}.json")
+    )
+
+
 def reconcile_android_uploads(state, snapshot, ledger):
     """Retire, defer or hold private Android upload records against Play tracks.
 
@@ -409,17 +418,13 @@ def reconcile_android_uploads(state, snapshot, ledger):
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
 
-    # A direct-only publisher records a library error on the artifact itself.
-    # If someone later puts that AAB on internal, do not promote it.
     for build in android.get("internal", []):
-        path = f"artifacts/android/{build['number']}.json"
-        if path in ledger_paths:
-            try:
-                if ledger.read_json(path).get("play_bundle_error"):
-                    build["play_bundle_rejected"] = True
-            except LedgerError:
-                # The missing evidence affects promotion of this build only.
-                build["play_bundle_unreadable"] = True
+        try:
+            if has_bundle_error(ledger, ledger_paths, build["number"]):
+                build["play_bundle_rejected"] = True
+        except LedgerError:
+            # The missing evidence affects promotion of this build only.
+            build["play_bundle_unreadable"] = True
 
     # A build Play already lists on internal is never retried or newly held,
     # even while an unhealthy read keeps its record unresolved.
@@ -2081,10 +2086,7 @@ class Runtime:
         """Recheck the selected number after slow preparation and before store writes."""
         try:
             paths = self.ledger.paths(refresh=True)
-            artifact = f"artifacts/android/{number}.json"
-            if f"uploads/android/{number}.invalid.json" in paths or (
-                artifact in paths and self.ledger.read_json(artifact).get("play_bundle_error")
-            ):
+            if f"uploads/android/{number}.invalid.json" in paths or has_bundle_error(self.ledger, paths, number):
                 raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
         except LedgerError:
             raise BeforeStoreMutationError(

@@ -68,8 +68,10 @@ still be in flight. Authorization runs before either record is written,
 so a token failure leaves the original submission retryable.
 An initial Play-bound rejection saves the identity and failure record
 only, without the AAB or scheduled downloads.
-If saving the rejection fails, keep the build off Play and verify the
-record before resuming production promotion.
+The publisher stores a library failure in the identity itself. Both planning
+and the final check before promotion read it, even if the separate rejection
+write fails. If saving either record fails, keep the build off Play and
+verify the records before resuming production promotion.
 
 When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
 built ARM APKs and their matching release identity. It records any AAB

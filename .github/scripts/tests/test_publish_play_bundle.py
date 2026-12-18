@@ -253,6 +253,23 @@ class PublishBundleTest(unittest.TestCase):
         self.assertFalse(self.ledger.creates)
         self.assertEqual(len(self.play.calls), 1)
 
+    def test_interrupted_rejection_still_excludes_the_build_from_play(self):
+        from release_train import runner
+        from release_train.providers import BeforeStoreMutationError
+
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        error = publish_play_bundle.LedgerError("interrupted")
+        with patch.object(publish_play_bundle, "record_android_rejection", side_effect=error):
+            with self.assertRaises(publish_play_bundle.LedgerError):
+                self.publish()
+        self.assertEqual(set(self.ledger.files), {"artifacts/android-identities/123.json"})
+        self.assertFalse(self.play.calls)
+        self.assert_rejected_on_internal(interrupted=True)
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = self.ledger
+        with self.assertRaisesRegex(BeforeStoreMutationError, "rejected Android build"):
+            runtime.check_play_rejection(123)
+
     def test_rejected_initial_upload_cannot_be_promoted_from_internal(self):
         write_android_bundle(self.aab, omit="base/lib/armeabi-v7a/libflutter.so")
         with self.assertRaisesRegex(ProviderError, "libflutter.so"):
@@ -305,7 +322,7 @@ class PublishBundleTest(unittest.TestCase):
         self.assert_only_rejection_recorded()
         self.assert_rejected_on_internal()
 
-    def assert_rejected_on_internal(self):
+    def assert_rejected_on_internal(self, *, interrupted=False):
         from release_train import runner
         from test_release_train_coordinator import snapshot
 
@@ -317,12 +334,14 @@ class PublishBundleTest(unittest.TestCase):
         ]
         state = runner.observe(snap, {})
         runner.reconcile_android_uploads(state, snap, self.ledger)
-        runner.acknowledge(state, "android-upload:123", snap)
+        if not interrupted:
+            runner.acknowledge(state, "android-upload:123", snap)
         snap["now"] += 72 * 3600
         state = runner.observe(snap, state)
         runner.reconcile_android_uploads(state, snap, self.ledger)
         levels = {"android": "production"}
         self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
+        snap["android"]["internal"][0].pop("play_bundle_rejected", None)
         clean = state | {"invalid_android_uploads": []}
         self.assertEqual(runner.plan_tick(snap, clean, levels)["actions"][0]["kind"], "play-production")
 
