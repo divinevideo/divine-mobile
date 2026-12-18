@@ -49,6 +49,8 @@ class DraftSummaryRow {
     required this.renderedFilePath,
     required this.renderedThumbnailPath,
     required this.finalRenderVersion,
+    required this.canAddToSeries,
+    required this.seriesName,
   });
 
   final String id;
@@ -59,6 +61,8 @@ class DraftSummaryRow {
   final String? renderedFilePath;
   final String? renderedThumbnailPath;
   final int finalRenderVersion;
+  final bool canAddToSeries;
+  final String? seriesName;
 }
 
 @DriftAccessor(tables: [Drafts, Clips])
@@ -126,10 +130,70 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     return query.get();
   }
 
+  // A publish keeps the source draft until its separate upload finishes.
+  // Exclude both rows, and never replace an existing choice or post time.
+  static const _seriesCandidate = r'''
+    publish_status = 'draft'
+    AND json_extract(data, '$.scheduledAt') IS NULL
+    AND json_extract(data, '$.series') IS NULL
+    AND json_extract(data, '$.videoReplyContext') IS NULL
+    AND json_extract(data, '$.collabRoomId') IS NULL
+    AND json_extract(data, '$.sourceDraftId') IS NULL
+    AND json_extract(data, '$.publishedVideoEvent') IS NULL
+    AND id NOT IN (
+      SELECT json_extract(data, '$.sourceDraftId') FROM drafts
+      WHERE publish_status IN ('publishing', 'scheduled')
+        AND json_valid(data) AND json_extract(data, '$.sourceDraftId') IS NOT NULL
+    )
+  ''';
+
+  /// Adds a series to the current payloads, without rewriting clips or
+  /// restoring stale editor data. A stale pick cancels the entire batch.
+  Future<bool> addToSeries({
+    required Set<String> ids,
+    required String ownerPubkey,
+    required Map<String, dynamic> series,
+  }) async {
+    if (ids.isEmpty) return false;
+    final now = DateTime.now();
+    final changed = await customUpdate(
+      '''
+      WITH eligible AS (
+        SELECT id FROM drafts
+        WHERE id IN (SELECT value FROM json_each(?1))
+          AND (owner_pubkey = ?2 OR owner_pubkey IS NULL)
+          AND json_valid(data) AND $_seriesCandidate
+          AND EXISTS (SELECT 1 FROM clips WHERE draft_id = drafts.id)
+      )
+      UPDATE drafts
+      SET data = json_set(data, '\$.series', json(?3), '\$.lastModified', ?4),
+          last_modified = ?5, owner_pubkey = ?2
+      WHERE id IN (SELECT id FROM eligible)
+        AND (SELECT count(*) FROM eligible) = ?6
+      ''',
+      variables: [
+        Variable.withString(jsonEncode(ids.toList())),
+        Variable.withString(ownerPubkey),
+        Variable.withString(jsonEncode(series)),
+        Variable.withString(now.toIso8601String()),
+        Variable.withDateTime(now),
+        Variable.withInt(ids.length),
+      ],
+      updates: {drafts},
+      updateKind: UpdateKind.update,
+    );
+    return changed == ids.length;
+  }
+
   /// Library projection: transfer scalar metadata, never the draft payload.
   /// The render version predates a dedicated column; extract only that scalar
   /// in SQLite so checking cover freshness cannot expand an editor history.
   Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) {
+    const canAdd = CustomExpression<bool>(_seriesCandidate);
+    const seriesName = CustomExpression<String>(
+      r"CAST(coalesce(json_extract(data, '$.series.name'), "
+      r"json_extract(data, '$.series.newName')) AS TEXT)",
+    );
     const version = CustomExpression<int>(
       r"CASE WHEN json_type(data, '$.finalRenderVersion') = 'integer' "
       r"THEN json_extract(data, '$.finalRenderVersion') ELSE 0 END",
@@ -144,6 +208,8 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         drafts.renderedFilePath,
         drafts.renderedThumbnailPath,
         version,
+        canAdd,
+        seriesName,
       ])
       ..where(const CustomExpression<bool>('json_valid(data)'))
       ..where(_ownedOrLegacy(drafts.ownerPubkey, ownerPubkey))
@@ -159,6 +225,8 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             renderedFilePath: row.read(drafts.renderedFilePath),
             renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
             finalRenderVersion: row.read(version)!,
+            canAddToSeries: row.read(canAdd)!,
+            seriesName: row.read(seriesName),
           ),
         )
         .get();

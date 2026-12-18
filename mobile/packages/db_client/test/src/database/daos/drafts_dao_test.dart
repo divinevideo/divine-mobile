@@ -536,8 +536,8 @@ void main() {
       });
     });
 
-    group('deleteDraft / clearAll remove draft clip rows', () {
-      Future<void> saveDraftWithOneClip(String draftId) {
+    group('draft clip ownership', () {
+      Future<void> saveDraftWithOneClip(String draftId, {String data = '{}'}) {
         return dao.saveDraftWithClips(
           id: draftId,
           title: 'D',
@@ -548,7 +548,7 @@ void main() {
           renderedFilePath: null,
           renderedThumbnailPath: null,
           customThumbnailPath: null,
-          data: '{}',
+          data: data,
           clipDataList: [
             DraftClipData(
               id: 'c0',
@@ -560,6 +560,47 @@ void main() {
             ),
           ],
         );
+      }
+
+      const owner =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+      test('addToSeries claims a legacy draft and retains its clip', () async {
+        await saveDraftWithOneClip('legacy');
+        expect((await dao.getDraftSummaries()).single.canAddToSeries, isTrue);
+        expect(
+          await dao.addToSeries(
+            ids: {'legacy'},
+            ownerPubkey: owner,
+            series: {'newName': 'Hiking'},
+          ),
+          isTrue,
+        );
+        final row = (await dao.getDraftById('legacy'))!;
+        expect(row.ownerPubkey, owner);
+        expect((await dao.getDraftSummaries()).single.seriesName, 'Hiking');
+        expect(
+          await database.clipsDao.getClipsByDraftId('legacy'),
+          hasLength(1),
+        );
+      });
+
+      for (final key in ['videoReplyContext', 'collabRoomId']) {
+        test('addToSeries leaves a draft with $key alone', () async {
+          await saveDraftWithOneClip('reply', data: jsonEncode({key: 'value'}));
+          expect(
+            (await dao.getDraftSummaries()).single.canAddToSeries,
+            isFalse,
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'reply'},
+              ownerPubkey: owner,
+              series: {'newName': 'Hiking'},
+            ),
+            isFalse,
+          );
+        });
       }
 
       test('deleteDraft also deletes the draft clip rows', () async {
