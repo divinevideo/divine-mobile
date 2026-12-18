@@ -401,6 +401,7 @@ void main() {
       when(() => drafts.getDraftById(any())).thenAnswer((_) async => null);
       when(() => drafts.saveDraft(any())).thenAnswer((_) async {});
       when(() => drafts.deleteDraft(any())).thenAnswer((_) async {});
+      when(() => drafts.draftExists(any())).thenAnswer((_) async => false);
     });
 
     SeriesPartsPublish publisher({AddSeriesEpisode? addEpisode}) =>
@@ -550,6 +551,36 @@ void main() {
           1,
         ]);
         verify(() => drafts.deleteDraft('publish_1_part2')).called(1);
+      });
+
+      test('keeps the cut of a failed part that saved its draft, for the '
+          'retry to post again', () async {
+        final dir = await Directory.systemTemp.createTemp('series_part');
+        addTearDown(() => dir.delete(recursive: true));
+        final cutFile = File('${dir.path}/publish_1_part1.mp4')
+          ..writeAsStringSync('video');
+        when(
+          () => drafts.draftExists('publish_1_part1'),
+        ).thenAnswer((_) async => true);
+
+        final result =
+            await SeriesPartsPublish(
+              drafts: drafts,
+              onProgress: ({required draftId, required progress}) {},
+              cut: (_, _, partId) async => (
+                clip: _clip(partId, const Duration(seconds: 6)).copyWith(
+                  video: EditorVideo.file(cutFile.path),
+                ),
+                proofManifestJson: null,
+              ),
+            ).publish(
+              _seriesDraft(),
+              (part) async => const PublishError(PublishErrorKind.generic),
+            );
+
+        expect(result, const PublishError(PublishErrorKind.generic));
+        expect(cutFile.existsSync(), isTrue);
+        verifyNever(() => drafts.deleteDraft('publish_1_part1'));
       });
 
       group('a part that is out but not in its series', () {
