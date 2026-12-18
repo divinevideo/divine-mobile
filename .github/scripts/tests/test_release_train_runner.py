@@ -380,7 +380,13 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(b"bad zip")
         store = Store()
         plan = {"actions": [action]}
-        with patch.object(runtime.ledger, "create_json", side_effect=runner.LedgerError("outage")):
+
+        def failed_write(*args):
+            self.assertEqual(store.saves[-1]["holds"]["android"], "android-recording:10")
+            self.assertEqual(store.saves[-1]["resolved_android_uploads"], [10])
+            raise runner.LedgerError("outage")
+
+        with patch.object(runtime.ledger, "create_json", side_effect=failed_write):
             execute_plan(plan, {}, {}, store, runtime)
         self.assertIn("could not record rejected bundle", " ".join(plan["errors"]))
         saved = store.saves[-1]
@@ -438,18 +444,52 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertIn("Would android: " + live[0]["kind"], preview)
         self.assertNotIn("Would android: build", preview)
 
+    def test_preview_recovers_written_rejection_before_proposing_direct_build(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.invalid.json": {
+                "number": 10, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        state = {
+            "holds": {"android": "android-recording:10"},
+            "resolved_android_uploads": [10], "invalid_android_uploads": [10],
+        }
+        android, saved, preview = self.mixed_tick("dry-run", copy.deepcopy(state), ledger)
+        self.assertEqual(android, [])
+        self.assertIn("Would android: build", preview)
+        self.assertIn("projected queue hold android-upload:10", preview)
+        self.assertEqual(saved["holds"], state["holds"])
+        self.assertEqual(ledger.creates, [])
+        live, saved, _ = self.mixed_tick("production", state, ledger)
+        self.assertTrue(live[0]["skip_play_upload"])
+        self.assertEqual(saved["holds"]["android"], "android-upload:10")
+
+    def test_recording_hold_guidance_waits_for_the_upload_hold(self):
+        hold = "android-recording:10"
+        _, body = runner.queue_hold_issue("android", hold, {}, "marker")
+        self.assertIn("Restore", body)
+        self.assertIn("ledger", body)
+        self.assertIn("current", body)
+        self.assertIn("`acknowledge` set to `android-upload:10`", body)
+        self.assertNotIn("`acknowledge` set to `android-recording:10`", body)
+        state = {"holds": {"android": hold}, "invalid_android_uploads": [10]}
+        _, _, preview = self.mixed_tick("dry-run", state, release_train_fakes.MemoryLedgerStore())
+        self.assertNotIn("acknowledge android-recording:10", preview)
+        self.assertNotIn("Would android: build", preview)
+
     def test_ledger_recovery_excludes_rejected_build_before_selecting_deferrals(self):
-        rejected = {"number": 10, "status": "deferred", "sha": "a" * 40}
+        # Lexical order puts 10.json before 9.invalid.json. Rejections must win.
+        rejected = {"number": 9, "status": "deferred", "sha": "a" * 40}
         for newer in (False, True):
             with self.subTest(newer=newer):
                 ledger = release_train_fakes.MemoryLedgerStore({
-                    "uploads/android/10.json": rejected,
-                    "uploads/android/10.invalid.json": {
-                        "number": 10, "status": "failed", "reason": "invalid-bundle",
+                    "uploads/android/9.json": rejected,
+                    "uploads/android/9.invalid.json": {
+                        "number": 9, "status": "failed", "reason": "invalid-bundle",
                     },
                 })
                 if newer:
-                    ledger.files["uploads/android/11.json"] = rejected | {"number": 11}
+                    ledger.files["uploads/android/10.json"] = rejected | {"number": 10}
                 state = {}
                 if newer:
                     action = rejected | {"kind": "retry-android-upload", "platform": "android"}
@@ -459,24 +499,24 @@ class RetryIdentityTest(unittest.TestCase):
                     }
                 android, saved, _ = self.mixed_tick("build", state, ledger)
                 self.assertEqual(android, [])
-                self.assertEqual(saved["invalid_android_uploads"], [10])
-                self.assertEqual(saved["resolved_android_uploads"], [10])
-                self.assertEqual(saved.get("deferred_android", {}).get("number"), 11 if newer else None)
+                self.assertEqual(saved["invalid_android_uploads"], [9])
+                self.assertEqual(saved["resolved_android_uploads"], [9])
+                self.assertEqual(saved.get("deferred_android", {}).get("number"), 10 if newer else None)
                 # Only roll back after the current runner has saved the
                 # exclusion. The old scanner knows only the resolved list.
                 saved.pop("invalid_android_uploads")
-                runner.acknowledge(saved, "android-upload:10", {})
+                runner.acknowledge(saved, "android-upload:9", {})
                 old_retries = [
                     record["number"] for record in ledger.files.values()
                     if record["status"] == "deferred"
                     and record["number"] not in saved["resolved_android_uploads"]
                 ]
-                self.assertEqual(old_retries, [11] if newer else [])
+                self.assertEqual(old_retries, [10] if newer else [])
                 saved["last_build_started"]["ios"] = 0
                 android, _, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
                 self.assertEqual(len(android), 1)
                 if newer:
-                    self.assertEqual((android[0]["kind"], android[0]["number"]), ("retry-android-upload", 11))
+                    self.assertEqual((android[0]["kind"], android[0]["number"]), ("retry-android-upload", 10))
                 else:
                     self.assertEqual(android[0]["kind"], "build")
 

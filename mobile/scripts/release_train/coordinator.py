@@ -407,6 +407,13 @@ def plan_tick(snapshot, state, levels):
             )
 
         play_hold = state.get("holds", {}).get(platform)
+        if (
+            platform == "android"
+            and isinstance(play_hold, str)
+            and play_hold.startswith("android-recording:")
+        ):
+            errors.append("android: waiting for the current release train to record the rejection")
+            continue
         play_upload_hold = (
             platform == "android"
             and level == "production"
@@ -425,9 +432,12 @@ def plan_tick(snapshot, state, levels):
             if not play_rejected_only:
                 continue
         if play_hold:
-            errors.append(
-                f"{platform}: acknowledge {play_hold} after resolving the provider failure"
-            )
+            if platform == "android" and platform in dry_platforms:
+                errors.append(f"android: projected queue hold {play_hold}")
+            else:
+                errors.append(
+                    f"{platform}: acknowledge {play_hold} after resolving the provider failure"
+                )
             if not play_upload_hold:
                 continue
         if play_rejected_only or play_upload_hold_only:

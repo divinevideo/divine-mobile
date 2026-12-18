@@ -313,6 +313,13 @@ def reject_android_upload(state, number):
         state["holds"].pop("android")
 
 
+def finish_android_rejection(state, number):
+    """A verified ledger record completes an interrupted write, even in a preview."""
+    if state.get("holds", {}).get("android") == f"android-recording:{number}":
+        state["holds"].pop("android")
+    restore_invalid_android_hold(state)
+
+
 def discover_android_uploads(ledger, state, snapshot, errors):
     """Restore terminal decisions before considering the original deferrals."""
     uploaded = {b["number"] for b in snapshot.get("android", {}).get("internal", [])}
@@ -332,7 +339,7 @@ def discover_android_uploads(ledger, state, snapshot, errors):
                 ):
                     raise LedgerError("Inconsistent bundle rejection")
                 reject_android_upload(state, number)
-                restore_invalid_android_hold(state)
+                finish_android_rejection(state, number)
             elif number in uploaded:
                 resolve_android_upload(state, number)
             elif record.get("status") == "deferred":
@@ -379,8 +386,7 @@ def record_invalid_android_upload(ledger, state, number, errors):
             holds["android"] = f"android-recording:{number}"
         errors.append(f"android: could not record rejected bundle {number}")
         return
-    if holds.get("android") == f"android-recording:{number}":
-        holds["android"] = f"android-upload:{number}"
+    finish_android_rejection(state, number)
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -666,6 +672,17 @@ def queue_hold_issue(scope, hold_key, state, marker):
         else ""
     )
     title = f"fix(release): release train queue held ({hold_key})"
+    if scope == "android" and hold_key.startswith("android-recording:"):
+        number = hold_key.split(":", 1)[1]
+        return title, f"""{marker}
+The Store release train could not verify the rejection record for Android build {number}.
+
+Restore ledger access and check for a conflicting record. Run the current Store release train with Android enabled, `dry_run` off and `acknowledge` empty. The train retries the write automatically.
+
+Inspect the rejected bundle. Once the train shows the upload hold, run it with `acknowledge` set to `android-upload:{number}` and `dry_run` off. The rejected build remains excluded.
+
+Close this issue once the hold is cleared and the channel is healthy.
+"""
     body = f"""{marker}
 The Store release train placed a hold on queue `{scope}` for `{hold_key}`.
 {build_line}
