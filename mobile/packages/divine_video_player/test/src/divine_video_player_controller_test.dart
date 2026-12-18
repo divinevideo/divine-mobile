@@ -69,6 +69,7 @@ void main() {
     bool? playbackTelemetrySupported,
     bool? surfaceActivitySupported,
     int? textureId,
+    bool? requiresExplicitPlayback,
   }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -96,11 +97,13 @@ void main() {
                   );
               if (playbackTelemetrySupported != null ||
                   surfaceActivitySupported != null ||
-                  textureId != null) {
+                  textureId != null ||
+                  requiresExplicitPlayback != null) {
                 return {
                   'playbackTelemetrySupported': ?playbackTelemetrySupported,
                   'surfaceActivitySupported': ?surfaceActivitySupported,
                   'textureId': ?textureId,
+                  'requiresExplicitPlayback': ?requiresExplicitPlayback,
                 };
               }
             }
@@ -110,6 +113,102 @@ void main() {
 
     await controller.initialize();
   }
+
+  group('DivineVideoPlayerController Mac host policy', () {
+    for (final advertised in [false, true]) {
+      test(
+        'reads explicit playback requirement from native host: $advertised',
+        () async {
+          await initController(requiresExplicitPlayback: advertised);
+          expect(controller.requiresExplicitPlayback, advertised);
+          await controller.dispose();
+        },
+      );
+    }
+  });
+
+  group('explicit playback operations', () {
+    for (final requiredPlay in [false, true]) {
+      test('autoplay respects native host policy: $requiredPlay', () async {
+        await initController(requiresExplicitPlayback: requiredPlay);
+        await controller.playAutomatically();
+        expect(
+          playerCalls.where((call) => call.method == 'play').length,
+          requiredPlay ? 0 : 1,
+        );
+        await controller.play();
+        expect(
+          playerCalls.where((call) => call.method == 'play').length,
+          requiredPlay ? 1 : 2,
+        );
+        await controller.dispose();
+      });
+    }
+    test(
+      'editor compositions can retain automatic foreground playback',
+      () async {
+        controller = DivineVideoPlayerController(allowAutomaticPlayback: true);
+        await initController(requiresExplicitPlayback: true);
+        expect(controller.requiresExplicitPlayback, isFalse);
+        expect(
+          (globalCalls.firstWhere((call) => call.method == 'create').arguments
+              as Map)['allowAutomaticPlayback'],
+          isTrue,
+        );
+        await controller.playAutomatically();
+        expect(
+          playerCalls.where((call) => call.method == 'play'),
+          hasLength(1),
+        );
+        await controller.dispose();
+      },
+    );
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+      TargetPlatform.iOS,
+    ]) {
+      for (final hostOnMac in [false, true]) {
+        test('queries Mac hosting for $platform ($hostOnMac)', () async {
+          final previous = debugDefaultTargetPlatformOverride;
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+          const channel = MethodChannel('divine_video_player');
+          final messenger =
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                ..setMockMethodCallHandler(channel, (call) async => hostOnMac);
+          addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+          expect(
+            await DivineVideoPlayerController.requiresExplicitPlaybackOnHost(),
+            platform == TargetPlatform.macOS ||
+                (platform == TargetPlatform.iOS && hostOnMac),
+          );
+        });
+      }
+    }
+    test(
+      'forwards native sleep and wake without requiring a Flutter transition',
+      () async {
+        final events = DivineVideoPlayerController.hostForegroundChanges
+            .take(2)
+            .toList();
+        const codec = StandardMethodCodec();
+        for (final foreground in [false, true]) {
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                'divine_video_player',
+                codec.encodeMethodCall(
+                  MethodCall('onHostPlaybackForegroundChanged', foreground),
+                ),
+                (_) {},
+              );
+        }
+        expect(await events, [false, true]);
+      },
+    );
+  });
 
   group('DivineVideoPlayerController playbackTelemetry', () {
     for (final (advertised, supported) in [

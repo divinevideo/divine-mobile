@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,3 +54,30 @@ final playbackEligibleProvider = Provider<bool>((ref) {
   final focused = ref.watch(playbackWindowFocusedProvider);
   return foreground && focused;
 });
+
+/// Native host policy also covers iOS installs running on Apple Silicon Macs.
+final explicitPlaybackRequiredProvider = FutureProvider<bool>((ref) {
+  return DivineVideoPlayerController.requiresExplicitPlaybackOnHost();
+});
+
+/// Invalidates a pending user Play request across background/refocus round trips.
+final playbackRequestEpochProvider =
+    NotifierProvider<PlaybackRequestEpoch, int>(PlaybackRequestEpoch.new);
+
+class PlaybackRequestEpoch extends Notifier<int> {
+  @override
+  int build() {
+    ref.listen<bool>(appForegroundProvider, (_, foreground) {
+      if (!foreground) state++;
+    });
+    ref.listen<bool>(playbackWindowFocusedProvider, (_, focused) {
+      if (!focused) state++;
+    });
+    final subscription = DivineVideoPlayerController.hostForegroundChanges
+        .listen((foreground) {
+          if (!foreground) state++;
+        });
+    ref.onDispose(() => unawaited(subscription.cancel()));
+    return 0;
+  }
+}

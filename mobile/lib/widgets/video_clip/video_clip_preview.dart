@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
@@ -153,7 +154,7 @@ class _VideoClipPreviewSheetState extends State<VideoClipPreview> {
         await controller.dispose();
         return;
       }
-      await controller.play();
+      await controller.playAutomatically();
       if (!mounted) {
         await controller.dispose();
         return;
@@ -383,7 +384,7 @@ class _ClipMedia extends StatelessWidget {
       );
     }
 
-    final player = DivineVideoPlayer(
+    final player = ManualVideoPlayer(
       controller: controller,
       placeholder: Stack(
         fit: .expand,

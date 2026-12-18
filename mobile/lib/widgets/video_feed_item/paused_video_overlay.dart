@@ -234,18 +234,27 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
           )
           .distinct(),
       builder: (context, snapshot) {
-        final isBuffering = snapshot.data?.isBuffering ?? false;
+        final isBuffering =
+            snapshot.data?.isBuffering ?? widget.controller.state.isBuffering;
         final isFirstFrameRendered =
-            snapshot.data?.isFirstFrameRendered ?? false;
-        final isPaused = snapshot.data?.isPaused ?? false;
-        final isPlaying = snapshot.data?.isPlaying ?? false;
+            snapshot.data?.isFirstFrameRendered ??
+            widget.controller.state.isFirstFrameRendered;
+        final isPaused =
+            snapshot.data?.isPaused ?? widget.controller.state.isPaused;
+        final isPlaying =
+            snapshot.data?.isPlaying ?? widget.controller.state.isPlaying;
 
+        final awaitsManualPlay =
+            widget.controller.requiresExplicitPlayback &&
+            widget.controller.isInitialized &&
+            (widget.controller.state.status == PlaybackStatus.ready ||
+                isPaused ||
+                widget.controller.state.status == PlaybackStatus.completed);
         final shouldShow =
             widget.isVisible &&
-            _hasStartedPlaying &&
-            isPaused &&
             !isBuffering &&
-            isFirstFrameRendered;
+            (awaitsManualPlay ||
+                (_hasStartedPlaying && isPaused && isFirstFrameRendered));
         final shouldShowUnpauseFeedback =
             widget.isVisible &&
             _showUnpauseFeedback &&

@@ -100,6 +100,7 @@ class DivineVideoPlayerController {
     this.useLegacySurface = false,
     this.bufferProfile = VideoBufferProfile.full,
     this.exclusivePlayback = true,
+    this.allowAutomaticPlayback = false,
     this.debugLabel,
   }) {
     _ensureNativeLogHandler();
@@ -118,7 +119,22 @@ class DivineVideoPlayerController {
     _globalChannel.setMethodCallHandler(_handleGlobalChannelCall);
   }
 
+  static final _hostForegroundChanges = StreamController<bool>.broadcast(
+    sync: true,
+  );
+
+  /// Native sleep/focus boundaries, including sleep without a Flutter transition.
+  static Stream<bool> get hostForegroundChanges {
+    _ensureNativeLogHandler();
+    return _hostForegroundChanges.stream;
+  }
+
   static Future<dynamic> _handleGlobalChannelCall(MethodCall call) async {
+    if (call.method == 'onHostPlaybackForegroundChanged' &&
+        call.arguments is bool) {
+      _hostForegroundChanges.add(call.arguments as bool);
+      return null;
+    }
     if (call.method == 'onNativeLog') {
       final args = call.arguments;
       if (args is Map) {
@@ -170,6 +186,10 @@ class DivineVideoPlayerController {
   /// Whether this player takes part in the one-video-at-a-time rule.
   /// See the constructor docs and [_pauseOtherLiveControllers].
   final bool exclusivePlayback;
+
+  /// Allows editor/camera compositions to continue their foreground preview.
+  /// Watching surfaces keep the Mac host's explicit-Play policy.
+  final bool allowAutomaticPlayback;
 
   /// Names the surface that owns this player in diagnostic logs.
   ///
@@ -368,6 +388,13 @@ class DivineVideoPlayerController {
   var _disposed = false;
   var _isLinuxBackend = false;
   var _isWebBackend = false;
+  bool _requiresExplicitPlayback = false;
+
+  /// Mac-hosted players, including iOS apps on Mac, wait for user Play.
+  bool get requiresExplicitPlayback =>
+      !allowAutomaticPlayback &&
+      (_requiresExplicitPlayback ||
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS));
   var _firstFrameCompleter = Completer<bool>();
 
   /// The texture ID returned by the native side when [useTexture] is
@@ -462,6 +489,7 @@ class DivineVideoPlayerController {
         {
           'id': _playerId,
           'useTexture': useTexture,
+          'allowAutomaticPlayback': allowAutomaticPlayback,
           'useLegacySurface': useLegacySurface,
           'bufferProfile': bufferProfile.wireValue,
           'debugLabel': debugLabel,
@@ -475,6 +503,9 @@ class DivineVideoPlayerController {
       _supportsSurfaceActivity = result?['surfaceActivitySupported'] == true;
       _supportsPlaybackTelemetry =
           result?['playbackTelemetrySupported'] == true;
+      _requiresExplicitPlayback =
+          _requiresExplicitPlayback ||
+          result?['requiresExplicitPlayback'] == true;
       if ((useTexture || _isWindows) && result != null) {
         _textureId = result['textureId'] as int?;
       }
@@ -567,6 +598,27 @@ class DivineVideoPlayerController {
       // supersedes it. This is benign — the newer call will succeed.
       if (e.code != 'CANCELLED') rethrow;
     }
+  }
+
+  /// Starts playback only on hosts that permit automatic playback.
+  ///
+  /// Call [play] from an explicit user Play action. Loading a preview or
+  /// restoring a route does not authorize playback on a Mac-hosted app.
+  Future<void> playAutomatically() async {
+    _ensureInitialized();
+    if (requiresExplicitPlayback) return;
+    await play();
+  }
+
+  /// Whether this host requires Play, even when Flutter reports iOS.
+  static Future<bool> requiresExplicitPlaybackOnHost() async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.macOS) return true;
+    if (defaultTargetPlatform != TargetPlatform.iOS) return false;
+    return await _globalChannel.invokeMethod<bool>(
+          'requiresExplicitPlayback',
+        ) ??
+        true;
   }
 
   /// Starts or resumes playback.

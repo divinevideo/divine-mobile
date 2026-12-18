@@ -16,6 +16,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/screens/feed/feed_mode_switch.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
@@ -156,7 +157,7 @@ class _VideoMetadataPreviewScreenState
         await controller.dispose();
         return;
       }
-      await controller.play();
+      await controller.playAutomatically();
       if (!mounted) {
         await controller.dispose();
         return;
@@ -467,7 +468,7 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
         child: SizedBox(
           width: videoAspectRatio * 100,
           height: 100,
-          child: DivineVideoPlayer(
+          child: ManualVideoPlayer(
             controller: widget.controller,
             placeholder: VideoMetadataCapturePreviewThumbnail(
               clip: widget.clip,

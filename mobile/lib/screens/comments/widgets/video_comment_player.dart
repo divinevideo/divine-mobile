@@ -8,6 +8,7 @@ import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -233,7 +234,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                DivineVideoPlayer(
+                ManualVideoPlayer(
                   controller: isReady ? _controller : null,
                   placeholder: _CommentVideoThumbnail(
                     thumbnailUrl: widget.thumbnailUrl,

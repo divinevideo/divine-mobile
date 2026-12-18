@@ -21,6 +21,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_render_prompt.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -368,7 +369,7 @@ class _PartPreviewState extends State<_PartPreview> {
       await controller.initialize();
       await controller.setSource(source);
       await controller.setLooping(looping: true);
-      await controller.play();
+      await controller.playAutomatically();
     } on Object catch (error) {
       // The still stays: the part can be sent without seeing it move.
       Log.warning(
@@ -418,7 +419,7 @@ class _PartPreviewState extends State<_PartPreview> {
             if (controller != null)
               CollabRoomPartPreviewToggle(
                 controller: controller,
-                child: DivineVideoPlayer(controller: controller),
+                child: ManualVideoPlayer(controller: controller),
               ),
           ],
         ),

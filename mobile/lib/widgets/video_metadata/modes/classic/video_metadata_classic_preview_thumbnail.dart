@@ -9,6 +9,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -185,7 +186,7 @@ class _VideoMetadataClassicPreviewThumbnailState
       if (!_isCurrentLoad(generation)) return;
       await controller.setLooping(looping: true);
       if (!_isCurrentLoad(generation)) return;
-      await controller.play();
+      await controller.playAutomatically();
       if (!_isCurrentLoad(generation)) return;
     } catch (e, stackTrace) {
       if (!_isCurrentLoad(generation)) return;
@@ -204,7 +205,7 @@ class _VideoMetadataClassicPreviewThumbnailState
     setState(() {
       _controller = controller;
       _isPlayerReady = true;
-      _isPlaying = true;
+      _isPlaying = !controller.requiresExplicitPlayback;
     });
   }
 
@@ -237,7 +238,7 @@ class _VideoMetadataClassicPreviewThumbnailState
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 400),
                   child: _isPlayerReady && _controller != null
-                      ? DivineVideoPlayer(
+                      ? ManualVideoPlayer(
                           // One key per player: the players of two renders
                           // must never share one in the cross-fade.
                           key: ObjectKey(_controller),

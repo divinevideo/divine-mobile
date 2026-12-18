@@ -1,11 +1,18 @@
 import 'dart:convert';
+
 import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
+
+import '../../helpers/test_provider_overrides.dart';
 
 void main() {
   // 1x1 transparent PNG.
@@ -38,13 +45,95 @@ void main() {
   }
 
   Widget wrap(Widget child, {bool reduceMotion = false}) {
-    return MediaQuery(
-      data: MediaQueryData(disableAnimations: reduceMotion),
-      child: Directionality(textDirection: TextDirection.ltr, child: child),
+    return testMaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduceMotion),
+        child: Directionality(textDirection: TextDirection.ltr, child: child),
+      ),
     );
   }
 
   group('interactions', () {
+    testWidgets(
+      'Mac-hosted clips wait for Play and stay paused after refocus',
+      (tester) async {
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+        await tester.pumpWidget(
+          testProviderScope(
+            additionalOverrides: [
+              explicitPlaybackRequiredProvider.overrideWith(
+                (ref) async => true,
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StopMotionPlayer(frames: frames),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), frames[0].path);
+        await tester.tap(find.bySemanticsLabel('Play video'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), frames[1].path);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        final held = currentPath(tester);
+        expect(held, frames[1].path);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), held);
+        expect(find.bySemanticsLabel('Play video'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Play video'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        final beforeSleep = currentPath(tester);
+        expect(beforeSleep, frames[1].path);
+        const codec = StandardMethodCodec();
+        for (final foreground in [false, true]) {
+          await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'divine_video_player',
+            codec.encodeMethodCall(
+              MethodCall('onHostPlaybackForegroundChanged', foreground),
+            ),
+            (_) {},
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), beforeSleep);
+        expect(find.bySemanticsLabel('Play video'), findsOneWidget);
+      },
+    );
+
+    testWidgets('autonomous clips pause while inactive', (tester) async {
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      await tester.pumpWidget(wrap(StopMotionPlayer(frames: frames)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(currentPath(tester), frames[1].path);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      final pausedFrame = currentPath(tester);
+      expect(pausedFrame, isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(currentPath(tester), pausedFrame);
+    });
+
     testWidgets('advances through frames over time and loops', (tester) async {
       await tester.pumpWidget(wrap(StopMotionPlayer(frames: frames)));
 

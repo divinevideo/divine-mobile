@@ -167,6 +167,19 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         )
         #endif
 
+        #if os(macOS)
+        // Sleep need not change which app owns the key window. Treat it as a
+        // background boundary even when no resign-active notification arrives.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            plugin, selector: #selector(appWillResignActive),
+            name: NSWorkspace.willSleepNotification, object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            plugin, selector: #selector(appDidBecomeActive),
+            name: NSWorkspace.didWakeNotification, object: nil
+        )
+        #endif
+
         // Observe app lifecycle to pause/resume all players.
         #if os(iOS)
         let willBackgroundNotification = UIApplication.willResignActiveNotification
@@ -193,13 +206,24 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
     /// a scene reconnect the new engine's plugin instance must not re-arm
     /// frame delivery on players that belong to the torn-down engine.
     @objc private func appWillResignActive() {
-        guard let engineId else { return }
+        guard !isEngineTornDown, let engineId else { return }
         PlayerRegistry.shared.forEngine(engineId) { $0.onAppBackgrounded() }
+        if DivineVideoPlayerInstance.requiresExplicitPlayback {
+            globalChannel?.invokeMethod("onHostPlaybackForegroundChanged", arguments: false)
+        }
     }
 
     @objc private func appDidBecomeActive() {
-        guard let engineId else { return }
+        guard !isEngineTornDown, let engineId else { return }
+        #if os(macOS)
+        guard NSApplication.shared.isActive else { return }
+        #else
+        guard UIApplication.shared.applicationState == .active else { return }
+        #endif
         PlayerRegistry.shared.forEngine(engineId) { $0.onAppForegrounded() }
+        if DivineVideoPlayerInstance.requiresExplicitPlayback {
+            globalChannel?.invokeMethod("onHostPlaybackForegroundChanged", arguments: true)
+        }
     }
 
     /// Runs inside `-[FlutterEngine dealloc]`, which the engine delivers
@@ -277,6 +301,9 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         guard !isEngineTornDown, let engineId else { return }
         isEngineTornDown = true
         NotificationCenter.default.removeObserver(self)
+        #if os(macOS)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        #endif
         DivineVideoPlayerLog.shared.info(
             "Engine tearing down — disposing this engine's players",
             name: "DivineVideoPlayer.Lifecycle"
@@ -300,6 +327,10 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         #if os(iOS)
         noteRenderingViewController()
         #endif
+        if call.method == "requiresExplicitPlayback" {
+            result(DivineVideoPlayerInstance.requiresExplicitPlayback)
+            return
+        }
         if call.method == "getDiagnostics" {
             result(PlayerRegistry.shared.diagnostics())
             return
@@ -358,11 +389,14 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
 
             let messenger = Self.messenger(for: registrar)
             let debugLabel = args["debugLabel"] as? String
+            let requiresExplicitPlayback = DivineVideoPlayerInstance.requiresExplicitPlayback &&
+                !(args["allowAutomaticPlayback"] as? Bool ?? false)
             let instance = DivineVideoPlayerInstance(
                 messenger: messenger,
                 playerId: id,
                 debugLabel: debugLabel,
-                bufferProfile: PlayerBufferProfile(wireValue: args["bufferProfile"] as? String)
+                bufferProfile: PlayerBufferProfile(wireValue: args["bufferProfile"] as? String),
+                requiresExplicitPlayback: requiresExplicitPlayback
             )
             // Record the owning engine using the key captured at register,
             // not a second resolution through the registrar. The plugin
@@ -395,9 +429,18 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
                 let textureId = instance.enableTextureOutput(
                     registry: textures
                 )
-                result(["textureId": textureId, "playbackTelemetrySupported": true, "surfaceActivitySupported": true])
+                result([
+                    "textureId": textureId,
+                    "playbackTelemetrySupported": true,
+                    "surfaceActivitySupported": true,
+                    "requiresExplicitPlayback": requiresExplicitPlayback,
+                ])
             } else {
-                result(["playbackTelemetrySupported": true, "surfaceActivitySupported": true])
+                result([
+                    "playbackTelemetrySupported": true,
+                    "surfaceActivitySupported": true,
+                    "requiresExplicitPlayback": requiresExplicitPlayback,
+                ])
             }
 
         case "dispose":

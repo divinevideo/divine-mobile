@@ -1315,6 +1315,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
   /// to start playing. Defaults to `true` when no gate is provided.
   bool _canAutoPlayAt(int index) {
+    if (_controllers[index]?.requiresExplicitPlayback ?? false) return false;
     final gate = widget.canAutoPlay;
     if (gate == null) return true;
     if (index < 0 || index >= widget.videos.length) return true;
@@ -1371,11 +1372,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final allowed = _canAutoPlayAt(index);
     if (index == _currentIndex) _lastAppliedGate = allowed;
     _firstFrameTimerFor(index)?.markAutoPlay(allowed: allowed);
-    if (!allowed) return;
     if (applyVolume) {
       await controller.setVolume(_volume);
       if (!stillOwnsController()) return;
     }
+    if (!allowed) return;
     _firstFrameTimerFor(index)?.markPlaybackRequested();
     await controller.play();
     if (!stillOwnsController()) return;

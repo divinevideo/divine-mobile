@@ -1270,7 +1270,11 @@ class __OverlayState extends ConsumerState<_Overlay> {
     _pausedForHold.value = null;
     if (controller == null || !mounted) return;
     if (controller != widget.controller) return;
-    if (!widget.isActive || !widget.isFeedActive) return;
+    if (!widget.isActive ||
+        !widget.isFeedActive ||
+        !ref.read(playbackEligibleProvider)) {
+      return;
+    }
     // A warning that arrived during the hold keeps the video paused.
     if (_isContentWarningBlocking) return;
     runDetached(
@@ -1457,7 +1461,12 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// Plays or pauses this item's video, for a tap on it or the Space key.
   void _togglePlayback() {
     final controller = widget.controller;
-    if (controller == null) return;
+    if (controller == null ||
+        !widget.isActive ||
+        !widget.isFeedActive ||
+        !ref.read(playbackEligibleProvider)) {
+      return;
+    }
     switch (resolvePlayerTapAction(controller.state.status)) {
       // Pausing suppresses Auto so it cannot advance out from under a paused
       // frame; resuming lifts that suppression, because a tap to play is a
@@ -1604,7 +1613,12 @@ class __OverlayState extends ConsumerState<_Overlay> {
     );
     final isReady =
         widget.controller != null &&
-        widget.controller?.state.isFirstFrameRendered == true &&
+        (widget.controller?.state.isFirstFrameRendered == true ||
+            (widget.controller!.requiresExplicitPlayback &&
+                widget.controller!.isInitialized &&
+                (widget.controller!.state.status.isReady ||
+                    widget.controller!.state.status.isPaused ||
+                    widget.controller!.state.status.isCompleted))) &&
         widget.controller?.state.hasError == false;
     final mode = _resolveOverlayMode(
       playbackStatus: playbackStatus,

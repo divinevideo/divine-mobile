@@ -91,6 +91,7 @@ class _NativePlayerHarness {
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
   final surfaceActivity = <int, bool>{};
+  final Map<int, List<double>> volumesByPlayer = {};
   final Map<int, int> failSetClipsAfter = <int, int>{};
   final Map<int, List<Exception>> setClipsFailures = <int, List<Exception>>{};
   final Set<int> _installedPlayerIds = <int>{};
@@ -101,6 +102,7 @@ class _NativePlayerHarness {
     Iterable<int> playerIds = const <int>[0, 1, 2],
     bool firstFrameRenderedOnListen = true,
     bool playbackTelemetrySupported = true,
+    bool requiresExplicitPlayback = false,
   }) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _globalChannel,
@@ -110,6 +112,7 @@ class _NativePlayerHarness {
           return <Object?, Object?>{
             'playbackTelemetrySupported': playbackTelemetrySupported,
             'surfaceActivitySupported': true,
+            'requiresExplicitPlayback': requiresExplicitPlayback,
           };
         }
         return null;
@@ -134,7 +137,9 @@ class _NativePlayerHarness {
                 (call.arguments as Map)['active'] as bool;
           }
           if (call.method == 'setVolume') {
-            volumesSet.add((call.arguments as Map)['volume'] as double);
+            final volume = (call.arguments as Map)['volume'] as double;
+            volumesSet.add(volume);
+            (volumesByPlayer[playerId] ??= []).add(volume);
           }
           if (call.method == 'setClips') {
             setClipsArguments.add(
@@ -263,7 +268,7 @@ double _laidOutAspectRatio(WidgetTester tester) {
 }
 
 Widget _wrapFeed(
-  InfiniteVideoFeed feed, {
+  Widget feed, {
   TextDirection textDirection = TextDirection.ltr,
 }) => Directionality(
   textDirection: textDirection,
@@ -3337,6 +3342,70 @@ void main() {
           }
         });
       });
+
+      testWidgets(
+        'Mac-hosted players wait for Play on launch, scroll, and refocus',
+        (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(requiresExplicitPlayback: true);
+          addTearDown(harness.dispose);
+          final active = ValueNotifier(true);
+          addTearDown(active.dispose);
+          DivineVideoPlayerController? current;
+          await tester.pumpWidget(
+            _wrapFeed(
+              ValueListenableBuilder<bool>(
+                valueListenable: active,
+                builder: (_, isActive, _) => InfiniteVideoFeed(
+                  videos: [_makeVideo('mac_first'), _makeVideo('mac_second')],
+                  cache: cache,
+                  isActive: isActive,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  overlayBuilder: (_, _, controller, {required isActive}) {
+                    if (isActive) current = controller;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(current, isNotNull);
+          expect(harness.countCalls('setClips'), greaterThan(0));
+          expect(harness.countCalls('play'), 0);
+
+          expect(harness.volumesByPlayer[1]?.last, 1);
+          tester
+              .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+              .setVolume(0);
+          await tester.pump();
+          await current!.play();
+          expect(harness.countCalls('play'), 1);
+          active.value = false;
+          await tester.pump();
+          expect(harness.countCalls('pause'), greaterThan(0));
+          active.value = true;
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+
+          tester
+              .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+              .debugActivatePage(1);
+          await tester.pump();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          expect(harness.volumesByPlayer[1]?.last, 0);
+          await current!.play();
+          expect(harness.countCalls('play'), 2);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
 
       testWidgets('does not autoplay when mounted inactive', (tester) async {
         DivineVideoPlayerController.resetIdCounterForTesting();

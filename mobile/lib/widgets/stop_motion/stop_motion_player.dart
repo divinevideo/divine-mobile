@@ -1,13 +1,21 @@
 // ABOUTME: Lightweight looping player for a stop-motion clip's captured stills
 // ABOUTME: Renders frames directly, avoiding the short-mp4 loop oscillation
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:divine_video_player/divine_video_player.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Plays a stop-motion clip by looping through its captured stills, holding
@@ -27,7 +35,7 @@ import 'package:unified_logger/unified_logger.dart';
 ///   composition [position] and never runs its own clock. The caller (the video
 ///   editor) drives the frame from its play/pause + timeline state, so playback
 ///   respects the playhead instead of free-running.
-class StopMotionPlayer extends StatefulWidget {
+class StopMotionPlayer extends ConsumerStatefulWidget {
   const StopMotionPlayer({
     required this.frames,
     this.fit = BoxFit.cover,
@@ -59,12 +67,13 @@ class StopMotionPlayer extends StatefulWidget {
   final int? cacheHeight;
 
   @override
-  State<StopMotionPlayer> createState() => _StopMotionPlayerState();
+  ConsumerState<StopMotionPlayer> createState() => _StopMotionPlayerState();
 }
 
-class _StopMotionPlayerState extends State<StopMotionPlayer>
-    with SingleTickerProviderStateMixin {
+class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Ticker? _ticker;
+  late final StreamSubscription<bool> _hostForegroundSubscription;
   final ValueNotifier<int> _frameIndex = ValueNotifier<int>(0);
 
   /// Cumulative end offset (microseconds) per frame, so the active frame for a
@@ -72,6 +81,12 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
   late List<int> _cumulativeEndUs;
   late int _totalUs;
   bool _precached = false;
+  bool _manualPlayRequested = false;
+  bool _playbackEligible = true;
+  bool _requiresExplicitPlayback =
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   bool get _isControlled => widget.position != null;
 
@@ -79,6 +94,23 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
   void initState() {
     super.initState();
     _computeTimeline();
+    WidgetsBinding.instance.addObserver(this);
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((focused) {
+          if (!focused) {
+            _manualPlayRequested = false;
+            _playbackEligible = false;
+            _syncTicker();
+          }
+          if (mounted) setState(() {});
+        });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _manualPlayRequested = false;
+    if (mounted) setState(_syncTicker);
   }
 
   @override
@@ -93,6 +125,7 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.frames != widget.frames) {
       _computeTimeline();
+      _manualPlayRequested = false;
       _frameIndex.value = 0;
     }
     // Re-run precache when the frames change or when only the decode height
@@ -149,15 +182,20 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
     final shouldAnimate =
         !_isControlled &&
         !reduceMotion &&
+        _playbackEligible &&
+        (WidgetsBinding.instance.lifecycleState == null ||
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) &&
+        (!_requiresExplicitPlayback || _manualPlayRequested) &&
         widget.frames.length > 1 &&
         _totalUs > 0;
 
-    if (shouldAnimate && _ticker == null) {
-      _ticker = createTicker(_onTick)..start();
-    } else if (!shouldAnimate && _ticker != null) {
-      _ticker!.dispose();
-      _ticker = null;
-      _frameIndex.value = 0;
+    if (shouldAnimate) {
+      _ticker ??= createTicker(_onTick);
+      if (!_ticker!.isActive) _ticker!.start();
+    } else if (_ticker?.isActive ?? false) {
+      _ticker!.stop();
+      if (reduceMotion) _frameIndex.value = 0;
     }
   }
 
@@ -193,6 +231,8 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_hostForegroundSubscription.cancel());
     _ticker?.dispose();
     _frameIndex.dispose();
     super.dispose();
@@ -201,6 +241,14 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
   @override
   Widget build(BuildContext context) {
     if (widget.frames.isEmpty) return const SizedBox.shrink();
+    _requiresExplicitPlayback =
+        ref.watch(explicitPlaybackRequiredProvider).asData?.value ??
+        (!kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.macOS ||
+                defaultTargetPlatform == TargetPlatform.iOS));
+    _playbackEligible = ref.watch(playbackEligibleProvider);
+    if (!_playbackEligible) _manualPlayRequested = false;
+    _syncTicker();
 
     final position = widget.position;
     if (position != null) {
@@ -214,13 +262,42 @@ class _StopMotionPlayerState extends State<StopMotionPlayer>
       );
     }
 
-    return ValueListenableBuilder<int>(
+    final picture = ValueListenableBuilder<int>(
       valueListenable: _frameIndex,
       builder: (context, index, _) => _StopMotionFrame(
         frame: widget.frames[index],
         fit: widget.fit,
         cacheHeight: widget.cacheHeight,
       ),
+    );
+    if (!_requiresExplicitPlayback ||
+        _manualPlayRequested ||
+        !_playbackEligible) {
+      return picture;
+    }
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        picture,
+        Positioned.fill(
+          child: Semantics(
+            button: true,
+            label: context.l10n.videoPlayerPlayVideo,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                if (!ref.read(playbackEligibleProvider)) return;
+                setState(() => _manualPlayRequested = true);
+              },
+              child: const ExcludeSemantics(
+                child: CenterPlaybackControl(
+                  state: CenterPlaybackControlState.play,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
