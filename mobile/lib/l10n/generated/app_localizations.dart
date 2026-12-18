@@ -25219,10 +25219,10 @@ abstract class AppLocalizations {
   /// **'We can\'t show your response deadline right now. Contact support if you need help.'**
   String get minorAccountReviewResponseClockUnavailableBody;
 
-  /// Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. The approved #8239 wording with the actor changed to the parent or guardian, and the routing clause changed to email because this path opens the parent-support email screen (#9176); the promise language is unchanged.
+  /// Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. Adapted from the approved #8239 wording, with the actor changed to the parent or guardian and the routing clause changed to email because this path opens the parent-support email screen (#9176). Its hedges match accountAppealBody (#8248); keep both hedges when translating.
   ///
   /// In en, this message translates to:
-  /// **'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.'**
+  /// **'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.'**
   String get minorAccountReviewAppealUnder13Body;
 
   /// No description provided for @minorAccountReviewOpenModerationMessage.
