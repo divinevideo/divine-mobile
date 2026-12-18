@@ -14,13 +14,14 @@ typedef CreateSeries = Future<ExistingVideoSeries?> Function(
 
 /// Where creating a series stands.
 enum CreateSeriesStatus {
-  /// Nothing sent yet, or the creator is editing again after a failure.
+  /// Nothing sent yet.
   editing,
 
   /// The series is on its way to the relays.
   creating,
 
-  /// No relay accepted the series, or this device could not keep it.
+  /// No relay accepted the series, or this device could not keep it. It
+  /// stays this way while the creator edits, until Next is tapped again.
   failed,
 
   /// A relay accepted the series and this device keeps it. The creator can
