@@ -129,6 +129,30 @@ void main() {
       );
     });
 
+    test('allows text matching a pending sticker shortcode', () {
+      final pendingSticker = CommentBuilder()
+          .withId('pending_comment_1')
+          .withAuthorPubkey(authorPubkey)
+          .withContent(':balloon_dog:')
+          .withReplyToEventId(parentCommentId)
+          .build()
+          .copyWith(
+            emojiTags: [
+              DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+            ],
+          );
+
+      expect(
+        isDuplicatePendingReplySubmission(
+          comments: [pendingSticker],
+          content: ':balloon_dog:',
+          authorPubkey: authorPubkey,
+          parentCommentId: parentCommentId,
+        ),
+        isFalse,
+      );
+    });
+
     test('allows the same confirmed reply text later', () {
       final confirmedReply = CommentBuilder()
           .withId(

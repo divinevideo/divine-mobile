@@ -1011,6 +1011,49 @@ void main() {
       );
 
       blocTest<CommentsListBloc, CommentsListState>(
+        'does not reconcile a sticker placeholder with a text-only echo',
+        build: createBloc,
+        seed: () {
+          final placeholder =
+              makeComment(
+                'pending_comment_999',
+                content: ':balloon_dog:',
+                authorPubkey: validId('me'),
+              ).copyWith(
+                emojiTags: [
+                  [
+                    'emoji',
+                    'balloon_dog',
+                    'https://example.com/balloon_dog.webp',
+                  ],
+                ],
+              );
+          return CommentsListState(
+            status: CommentsStatus.success,
+            commentsById: {placeholder.id: placeholder},
+          );
+        },
+        act: (b) => b.add(
+          NewCommentsBatchReceived([
+            makeComment(
+              validId('confirmed'),
+              content: ':balloon_dog:',
+              authorPubkey: validId('me'),
+            ),
+          ]),
+        ),
+        verify: (b) {
+          expect(
+            b.state.commentsById.keys,
+            containsAll([
+              'pending_comment_999',
+              validId('confirmed'),
+            ]),
+          );
+        },
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
         'skips duplicate by id',
         build: createBloc,
         seed: () => CommentsListState(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:collection/collection.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -488,15 +489,18 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
       }
 
       // Optimistic-post reconciliation: if a pending placeholder matches this
-      // relay echo by author + content, swap it for the canonical comment so
-      // the user sees their own post settle into its real id without a
-      // duplicate row. Counter does not bump because the placeholder was
-      // already on screen.
+      // relay echo by author + content + emoji tags, swap it for the canonical
+      // comment so the user's post settles into its real id without a duplicate
+      // row. The counter does not bump because the placeholder was on screen.
       final placeholder = placeholders
           .where(
             (existing) =>
                 existing.authorPubkey == comment.authorPubkey &&
-                existing.content == comment.content,
+                existing.content == comment.content &&
+                const DeepCollectionEquality().equals(
+                  existing.emojiTags,
+                  comment.emojiTags,
+                ),
           )
           .firstOrNull;
 

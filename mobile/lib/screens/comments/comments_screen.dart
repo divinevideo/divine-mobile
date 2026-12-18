@@ -78,8 +78,9 @@ String _normalizeCommentText(String text) =>
 
 /// Returns true only for the resend window #5854 needs to suppress: an
 /// in-flight optimistic reply by the same author, to the same parent, with the
-/// same normalized text. Top-level comments and confirmed comments are allowed
-/// so intentional repeated reactions are not silently dropped.
+/// same normalized text. Sticker placeholders represent a different comment
+/// even if their shortcode equals the text. Top-level and confirmed comments
+/// are allowed so intentional repeated reactions are not silently dropped.
 bool isDuplicatePendingReplySubmission({
   required Iterable<Comment> comments,
   required String content,
@@ -94,6 +95,7 @@ bool isDuplicatePendingReplySubmission({
         c.id.startsWith(commentPlaceholderIdPrefix) &&
         c.authorPubkey == authorPubkey &&
         c.replyToEventId == parentCommentId &&
+        c.emojiTags.isEmpty &&
         _normalizeCommentText(c.content) == normalized,
   );
 }
