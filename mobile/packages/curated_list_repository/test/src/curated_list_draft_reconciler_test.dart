@@ -456,4 +456,66 @@ void main() {
       );
     });
   });
+  group('a chosen series cover', () {
+    final first = '34236:${base.pubkey}:first';
+    final second = '34236:${base.pubkey}:second';
+    final series = base.copyWith(
+      videoEventIds: [first, second],
+      preservedTags: const [
+        ['series', 'true'],
+      ],
+    );
+    CuratedList? replayOnSeries(CuratedList desired, CuratedList remote) =>
+        CuratedListDraftReconciler.reconcile(
+          CuratedListDraftReconciler.stage(series, desired),
+          remote,
+        );
+
+    test('a picked cover is dropped when another copy removed its '
+        'episode', () {
+      final merged = replayOnSeries(
+        series.copyWith(thumbnailEventId: second),
+        series.copyWith(videoEventIds: [first]),
+      )!;
+
+      expect(merged.videoEventIds, [first]);
+      expect(merged.thumbnailEventId, isNull);
+      expect(merged.localEditDraft!.desired.thumbnailEventId, isNull);
+    });
+
+    test('a picked cover is dropped when another copy made the series '
+        'private', () {
+      final merged = replayOnSeries(
+        series.copyWith(thumbnailEventId: second),
+        series.copyWith(isPublic: false),
+      )!;
+
+      expect(merged.isPublic, isFalse);
+      expect(merged.thumbnailEventId, isNull);
+      expect(merged.localEditDraft!.desired.thumbnailEventId, isNull);
+    });
+
+    test("another copy's cover is dropped when the draft removed its "
+        'episode', () {
+      final merged = replayOnSeries(
+        series.copyWith(videoEventIds: [first]),
+        series.copyWith(thumbnailEventId: second),
+      )!;
+
+      expect(merged.videoEventIds, [first]);
+      expect(merged.thumbnailEventId, isNull);
+      expect(merged.localEditDraft!.desired.thumbnailEventId, isNull);
+    });
+
+    test('a picked cover whose episode stays is kept', () {
+      final merged = replayOnSeries(
+        series.copyWith(thumbnailEventId: second),
+        series.copyWith(name: 'Renamed'),
+      )!;
+
+      expect(merged.name, 'Renamed');
+      expect(merged.thumbnailEventId, second);
+      expect(merged.localEditDraft!.desired.thumbnailEventId, second);
+    });
+  });
 }

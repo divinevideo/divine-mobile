@@ -1363,4 +1363,77 @@ void main() {
       );
     }
   });
+  group('a series cover picked offline and replayed by a retry', () {
+    late String first;
+    late String second;
+    late CuratedList series;
+    late LocalNostrSigner signer;
+
+    setUp(() async {
+      first = '34236:$signedListFixtureOwner:first';
+      second = '34236:$signedListFixtureOwner:second';
+      signer = LocalNostrSigner('1'.padLeft(64, '0'));
+      series = cached.copyWith(
+        videoEventIds: [first, second],
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      await reopen(series);
+      answer(() async => (events: <Event>[], timedOut: true, noRelays: false));
+      expect(
+        await service.updateList(
+          listId: series.id,
+          thumbnailEventId: second,
+          imageUrl: '',
+        ),
+        isFalse,
+      );
+      expect(service.getListById(series.id)!.thumbnailEventId, second);
+      expect(published, isEmpty);
+    });
+
+    Future<void> retryAgainst(CuratedList remoteSeries) async {
+      final event = await signedCuratedListFixture(
+        remoteSeries.copyWith(updatedAt: remote.createdAtDateTime),
+        signer,
+      );
+      answer(() async => (events: [event], timedOut: false, noRelays: false));
+      expect(await service.retryListSync(series.id), isTrue);
+    }
+
+    test('drops it when another copy removed its episode', () async {
+      await retryAgainst(series.copyWith(videoEventIds: [first]));
+
+      expect(
+        published.single.tags.where((tag) => tag.first == 'thumbnail'),
+        isEmpty,
+      );
+      final saved = service.getListById(series.id)!;
+      expect(saved.videoEventIds, [first]);
+      expect(saved.thumbnailEventId, isNull);
+      expect(saved.localEditDraft, isNull);
+    });
+
+    test('drops it when another copy made the series private', () async {
+      await retryAgainst(series.copyWith(isPublic: false));
+
+      final saved = service.getListById(series.id)!;
+      expect(saved.isPublic, isFalse);
+      expect(saved.thumbnailEventId, isNull);
+      expect(saved.localEditDraft?.desired.thumbnailEventId, isNull);
+    });
+
+    test('keeps it when its episode is still in the series', () async {
+      await retryAgainst(series.copyWith(name: 'Renamed elsewhere'));
+
+      expect(
+        published.single.tags.where((tag) => tag.first == 'thumbnail'),
+        [
+          ['thumbnail', second],
+        ],
+      );
+      expect(service.getListById(series.id)!.thumbnailEventId, second);
+    });
+  });
 }
