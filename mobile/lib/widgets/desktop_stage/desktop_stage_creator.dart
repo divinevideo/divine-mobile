@@ -29,6 +29,7 @@ import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/utils/user_identifier_line_resolver.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text.dart';
+import 'package:openvine/widgets/profile/own_follow_count_listener.dart';
 import 'package:openvine/widgets/profile/profile_more_actions.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
@@ -366,26 +367,13 @@ class _FollowButton extends ConsumerWidget {
     final isFollowing = context.select(
       (MyFollowingBloc bloc) => bloc.state.isFollowing(pubkey),
     );
+    final viewer = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
     return MultiBlocListener(
       listeners: [
-        // The creator's count follows what the button shows: up when the
-        // viewer's follow lands in their own list, down when they unfollow,
-        // and back again when either fails and the list takes it back. Only
-        // for a change made here: the list loading is not a new follow.
-        BlocListener<MyFollowingBloc, MyFollowingState>(
-          listenWhen: (previous, current) =>
-              current.hasLocalFollowEdit &&
-              previous.isFollowing(pubkey) != current.isFollowing(pubkey),
-          listener: (context, state) {
-            final viewer = ref.read(nostrSessionProvider).signedInPubkey;
-            if (viewer == null) return;
-            context.read<OthersFollowersBloc>().add(
-              state.isFollowing(pubkey)
-                  ? OthersFollowersIncrementRequested(viewer)
-                  : OthersFollowersDecrementRequested(viewer),
-            );
-          },
-        ),
+        // The creator's count follows what the button shows.
+        OwnFollowCountListener(pubkey: pubkey, viewerPubkey: viewer),
         BlocListener<MyFollowingBloc, MyFollowingState>(
           listenWhen: (previous, current) =>
               current.status == MyFollowingStatus.toggleFailure &&
