@@ -238,9 +238,17 @@ class DrawFrameTimeline extends Equatable {
   /// The frames of the export that [map] lays out.
   const DrawFrameTimeline(this.map);
 
-  /// The frames of the export of [clips].
-  factory DrawFrameTimeline.fromClips(List<DivineVideoClip> clips) =>
-      DrawFrameTimeline(TransitionTimelineMap.fromClips(clips));
+  /// The frames of the export of [clips], which stops at [maxOutputDuration]:
+  /// a minute for a 60s recording.
+  factory DrawFrameTimeline.fromClips(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => DrawFrameTimeline(
+    TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    ),
+  );
 
   /// How the editor timeline maps onto the export's.
   final TransitionTimelineMap map;
