@@ -160,7 +160,9 @@ class CuratedList extends Equatable {
       !description.contains('\n');
 
   static String? _ownDescription(String? description) =>
-      description == null || isGeneratedDescription(description)
+      description == null ||
+          description.isEmpty ||
+          isGeneratedDescription(description)
       ? null
       : description;
 

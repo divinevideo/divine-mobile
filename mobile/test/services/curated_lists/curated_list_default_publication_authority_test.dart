@@ -644,6 +644,33 @@ void main() {
       },
     );
     test(
+      'a public default cached with an empty description stays editable once its relay revision is read back',
+      () async {
+        final row = _cached(owner, items: [_video]).copyWith(isPublic: true);
+        final revision = await signedCuratedListFixture(row, signer);
+        // Older builds cached empty content, as Divine Web writes it, as ''.
+        expect(revision.content, isEmpty);
+        h.close();
+        SharedPreferences.setMockInitialValues({
+          CuratedListService.listsStorageKey: jsonEncode([
+            row.copyWith(nostrEventId: revision.id).toJson()
+              ..['description'] = '',
+          ]),
+        });
+        h = await _makeHarness(
+          await SharedPreferences.getInstance(),
+          owner,
+          signer,
+          relayTimeout: const Duration(seconds: 1),
+        );
+        h.relay = (invocation) =>
+            completedOwnedListSnapshot(invocation, [revision]);
+        await h.settle();
+        expect(h.service.getDefaultList()!.nostrEventId, revision.id);
+        expect(await h.service.addVideoToList(_defaultId, 'c' * 64), isTrue);
+      },
+    );
+    test(
       'newest opaque signed version fences old readable state without dropping it',
       () async {
         final older = await _privateEvent(signer, owner);

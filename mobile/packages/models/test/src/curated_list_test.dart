@@ -778,6 +778,22 @@ void main() {
       });
     });
 
+    group('empty description', () {
+      test('reads as no description from a cached list', () {
+        final json = createSubject().toJson()..['description'] = '';
+
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('reads as no description when a copy sets it', () {
+        final list = createSubject(
+          description: 'Best of 2025',
+        ).copyWith(description: '');
+
+        expect(list.description, isNull);
+      });
+    });
+
     group('UTF-16 well-formedness', () {
       // The headless flutter_tester does not throw on a lone surrogate — only
       // the real engine does — so this asserts the model value rather than a

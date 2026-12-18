@@ -197,6 +197,20 @@ void main() {
         expect(list.description, isNull);
       });
 
+      test('reads no description from an empty description tag', () {
+        final event = _makeEvent(
+          tags: [
+            ['d', 'my-list'],
+            ['title', 'Test'],
+            ['description', ''],
+          ],
+        );
+
+        final list = CuratedListConverter.fromEvent(event)!;
+
+        expect(list.description, isNull);
+      });
+
       test('reads no description from the filler older versions wrote', () {
         final event = _makeEvent(
           tags: [
