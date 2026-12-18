@@ -1615,6 +1615,16 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         with self.assertRaisesRegex(ProviderError, "Multiple deferred"):
             runner.reconcile_android_uploads({}, snap, ledger)
 
+    def test_failed_upload_hold_clears_when_play_production_publishes_that_build(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.json": {"number": 950, "status": "failed"},
+        })
+        state = {"holds": {"android": "android-upload:950"}}
+        snap = {"android": {"lifecycle_complete": True, "production": [{"number": 950}]}}
+        runner.reconcile_android_uploads(state, snap, ledger)
+        self.assertNotIn("android", state["holds"])
+        self.assertEqual(state["resolved_android_uploads"], [950])
+
     def test_deferral_already_on_internal_is_not_retried_during_a_play_rejection(self):
         ledger = release_train_fakes.MemoryLedgerStore({
             f"uploads/android/{n}.json": {"number": n, "status": "deferred"}
