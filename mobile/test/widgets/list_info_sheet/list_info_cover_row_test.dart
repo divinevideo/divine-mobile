@@ -45,13 +45,7 @@ CuratedList _series({String? cover, bool isSeries = true}) => CuratedList(
   ],
 );
 
-VideoEvent _video(
-  String dTag, {
-  bool hasThumbnail = true,
-  List<String> contentWarningLabels = const [],
-  List<String> moderationLabels = const [],
-  List<String> warnLabels = const [],
-}) => VideoEvent(
+VideoEvent _video(String dTag, {bool hasThumbnail = true}) => VideoEvent(
   id: 'id-$dTag',
   pubkey: _owner,
   eventKind: 34236,
@@ -62,9 +56,6 @@ VideoEvent _video(
   thumbnailUrl: hasThumbnail ? _thumbnail(dTag) : null,
   createdAt: 1704067200,
   timestamp: DateTime.utc(2024, 1, 10, 12),
-  contentWarningLabels: contentWarningLabels,
-  moderationLabels: moderationLabels,
-  warnLabels: warnLabels,
 );
 
 void main() {
@@ -181,10 +172,7 @@ void main() {
 
         expect(find.byType(SeriesCoverPicker), findsNothing);
         expect(find.text(episodeName(2)), findsOneWidget);
-        expect(
-          cubit.state.coverToSave,
-          equals((episode: _episode('two'), imageUrl: _thumbnail('two'))),
-        );
+        expect(cubit.state.coverToSave, equals(_episode('two')));
       });
 
       testWidgets('nothing keeps the cover', (tester) async {
@@ -219,30 +207,6 @@ void main() {
         );
         semantics.dispose();
       });
-
-      // The image tag is read by apps that apply no warning to it, so an
-      // episode's warning has to keep its thumbnail out of the tag.
-      for (final (name, labelled) in [
-        ('a content warning', _video('two', contentWarningLabels: ['nudity'])),
-        ('a moderation label', _video('two', moderationLabels: ['nudity'])),
-        ('a warning for the creator', _video('two', warnLabels: ['nudity'])),
-      ]) {
-        testWidgets('an episode with $name publishes no image', (
-          tester,
-        ) async {
-          videos = [_video('one'), labelled, _video('three')];
-          final cubit = await pumpRow(tester, _series());
-          await openPicker(tester);
-
-          await tester.tap(tile(2));
-          await tester.pumpAndSettle();
-
-          expect(
-            cubit.state.coverToSave,
-            equals((episode: _episode('two'), imageUrl: null)),
-          );
-        });
-      }
 
       testWidgets('takes no episode whose thumbnail is missing', (
         tester,

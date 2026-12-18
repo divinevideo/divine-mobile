@@ -300,9 +300,9 @@ class CuratedList extends Equatable {
 
   /// Whether the creator of a series chose which episode covers it.
   ///
-  /// [imageUrl] then holds that episode's thumbnail for clients that read no
-  /// more than an image. Here [coverEpisode] says what to show, so the cover
-  /// follows the episode and the viewer's content settings.
+  /// [coverEpisode] then says what to show, so the cover follows the episode
+  /// and the viewer's content settings. The list publishes no image for it:
+  /// clients that read only an image would show it without those settings.
   bool get hasChosenCover {
     final chosen = thumbnailEventId;
     return isSeries && chosen != null && _isEpisode(chosen);

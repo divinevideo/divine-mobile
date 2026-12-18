@@ -36,11 +36,6 @@ enum CuratedListInfoStatus {
   createdWithVideoPendingSync,
 }
 
-/// An episode picked to cover its series: its address, and its thumbnail for
-/// clients that read no more than a list's image. No thumbnail for an episode
-/// with a warning, since those clients show the image without one.
-typedef SeriesCoverPick = ({String episode, String? imageUrl});
-
 /// State emitted by `CuratedListInfoCubit`.
 class CuratedListInfoState extends Equatable {
   /// Creates an immutable state snapshot.
@@ -121,21 +116,22 @@ class CuratedListInfoState extends Equatable {
   /// The address of the episode that covers the series as saved.
   final String? savedCoverEpisode;
 
-  /// The episode picked to cover the series, until it is saved.
-  final SeriesCoverPick? pickedCover;
+  /// The address of the episode picked to cover the series, until it is
+  /// saved.
+  final String? pickedCover;
 
   /// The picked cover a save would store: none while the list is private,
   /// since a private series does not say which episodes it holds, and none
   /// once the series has lost that episode.
-  SeriesCoverPick? get coverToSave {
+  String? get coverToSave {
     final picked = pickedCover;
-    return isPublic && picked != null && episodes.contains(picked.episode)
+    return isPublic && picked != null && episodes.contains(picked)
         ? picked
         : null;
   }
 
   /// The address of the episode a save would leave covering the series.
-  String? get coverEpisode => coverToSave?.episode ?? savedCoverEpisode;
+  String? get coverEpisode => coverToSave ?? savedCoverEpisode;
 
   /// Whether fields and permissions may be edited.
   bool get canEdit =>
@@ -195,7 +191,7 @@ class CuratedListInfoState extends Equatable {
     bool? lastAttemptWasSync,
     List<String>? episodes,
     String? savedCoverEpisode,
-    SeriesCoverPick? pickedCover,
+    String? pickedCover,
     bool clearPickedCover = false,
   }) {
     return CuratedListInfoState(

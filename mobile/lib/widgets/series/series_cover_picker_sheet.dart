@@ -6,8 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:models/models.dart' show VideoEvent;
-import 'package:openvine/blocs/curated_list_info/curated_list_info_state.dart'
-    show SeriesCoverPick;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/utils/list_video_order.dart';
@@ -16,15 +14,15 @@ import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 
-/// Shows the [episodes] of the stored series [listId], by address, and answers the one picked to
-/// cover it, or null when the sheet closed without a pick. [selected] is the
-/// one that covers it now.
-Future<SeriesCoverPick?> showSeriesCoverPickerSheet(
+/// Shows the [episodes] of the stored series [listId], by address, and answers
+/// the address of the one picked to cover it, or null when the sheet closed
+/// without a pick. [selected] is the one that covers it now.
+Future<String?> showSeriesCoverPickerSheet(
   BuildContext context, {
   required String listId,
   required List<String> episodes,
   required String selected,
-}) => context.showVideoPausingVineBottomSheet<SeriesCoverPick>(
+}) => context.showVideoPausingVineBottomSheet<String>(
   title: Text(context.l10n.seriesCoverPickerTitle),
   initialChildSize: 0.67,
   buildScrollBody: (scrollController) => SeriesCoverPicker(
@@ -89,9 +87,7 @@ class SeriesCoverPicker extends ConsumerWidget {
           number: index + 1,
           video: position < 0 ? null : videos[position],
           isSelected: episode == selected,
-          onPick: (imageUrl) => Navigator.of(
-            context,
-          ).pop<SeriesCoverPick>((episode: episode, imageUrl: imageUrl)),
+          onPick: () => Navigator.of(context).pop<String>(episode),
         );
       },
     );
@@ -115,27 +111,14 @@ class _EpisodeTile extends StatelessWidget {
   final VideoEvent? video;
   final bool isSelected;
 
-  /// Picks the episode, given the thumbnail to publish for it.
-  final ValueChanged<String?> onPick;
-
-  /// The thumbnail of [video] that may go in the series' image tag. Clients
-  /// that read only that tag show it with no warning, so an episode with one,
-  /// whoever applied it, publishes none.
-  static String? _publicImage(VideoEvent video) =>
-      video.contentWarningLabels.isEmpty &&
-          video.moderationLabels.isEmpty &&
-          video.warnLabels.isEmpty
-      ? video.effectiveThumbnailUrl
-      : null;
+  /// Picks the episode.
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final episode = NumberFormat.decimalPattern(l10n.localeName).format(number);
-    final video = this.video;
-    final onTap = video == null || video.effectiveThumbnailUrl == null
-        ? null
-        : () => onPick(_publicImage(video));
+    final onTap = video?.effectiveThumbnailUrl == null ? null : onPick;
     final title = video?.displayTitle?.trim() ?? '';
     return Semantics(
       button: true,

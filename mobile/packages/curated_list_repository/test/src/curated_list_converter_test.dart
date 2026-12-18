@@ -658,8 +658,8 @@ void main() {
         expect(tags.any((tag) => tag.first == 'thumbnail'), isFalse);
       });
 
-      test("toPrivateMetadataTags omits a chosen cover's image but keeps "
-          "an ordinary list's", () {
+      test("metadata tags omit a chosen cover's image but keep an ordinary "
+          "list's", () {
         const image = 'https://media.example/cover.jpg';
         final owner = 'a' * 64;
         final ordinary = listWith(
@@ -681,6 +681,14 @@ void main() {
         );
         expect(
           CuratedListConverter.toPublicMetadataTags(series),
+          isNot(contains(equals(['image', image]))),
+        );
+        expect(
+          CuratedListConverter.toPublicMetadataTags(series),
+          contains(equals(['thumbnail', episode])),
+        );
+        expect(
+          CuratedListConverter.toPublicMetadataTags(ordinary),
           contains(equals(['image', image])),
         );
         expect(

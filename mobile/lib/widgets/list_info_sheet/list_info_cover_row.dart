@@ -92,6 +92,6 @@ class ListInfoCoverRow extends ConsumerWidget {
       selected: cover,
     );
     if (picked == null || cubit.isClosed || !cubit.isSessionCurrent) return;
-    cubit.coverPicked(episode: picked.episode, imageUrl: picked.imageUrl);
+    cubit.coverPicked(episode: picked);
   }
 }

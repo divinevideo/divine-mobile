@@ -430,9 +430,8 @@ abstract final class CuratedListConverter {
 
   /// Public metadata for a private list, excluding item-derived fields.
   ///
-  /// A thumbnail is itself a video reference, so publishing it, or a chosen
-  /// cover's image, beside an encrypted item set would reveal one member of
-  /// the private list. For the
+  /// A thumbnail is itself a video reference, so publishing it beside an
+  /// encrypted item set would reveal one member of the private list. For the
   /// same reason, preserved tags that reference an item go into
   /// [toSealedTags] instead.
   static List<List<String>> toPrivateMetadataTags(CuratedList list) => [
@@ -453,11 +452,13 @@ abstract final class CuratedListConverter {
       tags.add(['description', list.description!]);
     }
 
-    // A chosen cover's image is an episode's thumbnail, which would reveal
-    // that episode beside a private series' encrypted items.
+    // A chosen cover publishes no image: it would be an episode's thumbnail,
+    // which clients reading only the image show without the episode's
+    // warnings, and which would reveal that episode beside a private
+    // series' encrypted items.
     if (list.imageUrl != null &&
         list.imageUrl!.isNotEmpty &&
-        (includeThumbnail || !list.hasChosenCover)) {
+        !list.hasChosenCover) {
       tags.add(['image', list.imageUrl!]);
     }
 

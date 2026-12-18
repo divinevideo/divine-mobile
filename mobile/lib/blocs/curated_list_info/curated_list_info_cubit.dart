@@ -224,14 +224,13 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     );
   }
 
-  /// Records the episode at [episode] as the series' cover. [imageUrl] is its
-  /// thumbnail, or null when no image may be published for it.
-  void coverPicked({required String episode, required String? imageUrl}) {
+  /// Records the episode at [episode] as the series' cover.
+  void coverPicked({required String episode}) {
     _refreshRecoveryHold();
     if (!state.canEdit || !state.episodes.contains(episode)) return;
     emitIfOpen(
       state.copyWith(
-        pickedCover: (episode: episode, imageUrl: imageUrl),
+        pickedCover: episode,
         status: CuratedListInfoStatus.editing,
       ),
     );
@@ -504,10 +503,11 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         listId: listId,
         name: name,
         description: description,
-        // An empty image clears the previous cover's, which would otherwise
-        // stay published beside the new one.
-        imageUrl: cover == null ? null : cover.imageUrl ?? '',
-        thumbnailEventId: cover?.episode,
+        // A chosen cover publishes no image: clients that read only a list's
+        // image would show the episode's thumbnail without its warnings. An
+        // empty one clears any image the series published before.
+        imageUrl: cover == null ? null : '',
+        thumbnailEventId: cover,
         isPublic: visibilityWillChange ? isPublic : null,
         isCollaborative: writesCollaborators ? collaborators.isNotEmpty : null,
         allowedCollaborators: writesCollaborators ? collaborators : null,

@@ -1123,7 +1123,6 @@ void main() {
     });
 
     group('coverPicked', () {
-      const imageUrl = 'https://example.com/two.jpg';
       late List<Invocation> saves;
 
       setUp(() {
@@ -1162,24 +1161,15 @@ void main() {
         saves.single.namedArguments[#imageUrl],
       );
 
-      test('saves the episode and its thumbnail', () async {
+      test('saves the episode and clears the image', () async {
         final cubit = editing(_series());
         expect(cubit.state.coverEpisode, equals(_episode('one')));
 
-        cubit.coverPicked(episode: _episode('two'), imageUrl: imageUrl);
+        cubit.coverPicked(episode: _episode('two'));
         expect(cubit.state.coverEpisode, equals(_episode('two')));
         await cubit.submitted();
 
-        expect(savedCover(), equals((_episode('two'), imageUrl)));
-      });
-
-      test('clears the image of an episode with no thumbnail to '
-          'publish', () async {
-        final cubit = editing(_series(cover: 'three'));
-
-        cubit.coverPicked(episode: _episode('two'), imageUrl: null);
-        await cubit.submitted();
-
+        // Clients reading only the image would show it without warnings.
         expect(savedCover(), equals((_episode('two'), '')));
       });
 
@@ -1196,7 +1186,7 @@ void main() {
       test('ignores a video that is not an episode', () {
         final cubit = editing(_series());
 
-        cubit.coverPicked(episode: _episode('other'), imageUrl: imageUrl);
+        cubit.coverPicked(episode: _episode('other'));
 
         expect(cubit.state.pickedCover, isNull);
         expect(cubit.state.coverEpisode, equals(_episode('one')));
@@ -1206,7 +1196,7 @@ void main() {
         final cubit = editing(_series());
 
         cubit
-          ..coverPicked(episode: _episode('two'), imageUrl: imageUrl)
+          ..coverPicked(episode: _episode('two'))
           ..visibilityChanged(isPublic: false);
         await cubit.submitted();
 
@@ -1215,7 +1205,7 @@ void main() {
 
       test('is dropped when the episode leaves the series meanwhile', () async {
         final cubit = editing(_series());
-        cubit.coverPicked(episode: _episode('two'), imageUrl: imageUrl);
+        cubit.coverPicked(episode: _episode('two'));
 
         when(
           () => service.getListById(any()),
@@ -1231,7 +1221,7 @@ void main() {
         'is dropped when the version on the relays is taken instead',
         () async {
           final cubit = editing(_series());
-          cubit.coverPicked(episode: _episode('two'), imageUrl: imageUrl);
+          cubit.coverPicked(episode: _episode('two'));
           when(
             () => service.getListById(any()),
           ).thenAnswer((_) => _series().copyWith(hasRelayConflict: true));

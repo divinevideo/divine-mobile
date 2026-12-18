@@ -383,7 +383,8 @@ void main() {
           if (tag.first == 'image' || tag.first == 'thumbnail') tag,
       ];
 
-      /// A series holding both episodes, covered by the second one.
+      /// A series holding both episodes, covered by the second one, with an
+      /// image saved for it as this app did before it stopped publishing one.
       Future<CuratedList> coveredSeries(CuratedListService service) async {
         final series = await createSeries(service);
         await service.appendAllToSeries(series.id, [_episode1, _episode2]);
@@ -393,10 +394,11 @@ void main() {
           thumbnailEventId: _episode2,
         );
         expect(result.succeeded, isTrue);
+        // Clients that read only the image would show it without the
+        // episode's warnings.
         expect(
           coverTags(sent.last),
           equals([
-            ['image', coverImage],
             ['thumbnail', _episode2],
           ]),
         );
@@ -412,7 +414,7 @@ void main() {
           series.authorScopedId,
           _episode1,
         );
-        expect(coverTags(sent.last), hasLength(2));
+        expect(coverTags(sent.last), hasLength(1));
 
         await service.removeEpisodeFromSeries(
           series.authorScopedId,
@@ -428,8 +430,7 @@ void main() {
         expect(saved.imageUrl, isNull);
       });
 
-      test('drops the image of the previous cover when an empty one is '
-          'saved', () async {
+      test('drops an image saved before when an empty one is saved', () async {
         final service = await buildService();
         final series = await coveredSeries(service);
 
