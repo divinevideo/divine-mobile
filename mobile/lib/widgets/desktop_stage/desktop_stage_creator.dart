@@ -305,6 +305,9 @@ class _CreatorStat extends StatelessWidget {
 ///
 /// Follow and Message are absent for someone who does not accept them from
 /// the viewer, without saying why.
+///
+/// A follow or unfollow made here, by the button or from More, moves the
+/// creator's follower count, and one that fails is reported once.
 class _CreatorActions extends ConsumerWidget {
   const _CreatorActions({
     required this.pubkey,
@@ -327,34 +330,61 @@ class _CreatorActions extends ConsumerWidget {
           pubkey: pubkey,
           isDmRestricted: ref.watch(isDmRestrictedProvider),
         );
-    return Row(
-      spacing: 8,
-      children: [
-        if (canTarget)
-          Expanded(
-            child: _FollowButton(pubkey: pubkey, videoId: videoId),
-          ),
-        if (canMessage)
-          DivineButton(
-            label: l10n.profileMessageLabel,
-            leadingIcon: DivineIconName.chatCircle,
-            type: DivineButtonType.secondary,
-            size: DivineButtonSize.compact,
-            onPressed: () =>
-                openProfileConversation(context, ref, pubkey: pubkey),
-          ),
-        if (canOpenMore)
-          DivineIconButton(
-            icon: DivineIconName.dotsThree,
-            type: DivineIconButtonType.secondary,
-            size: DivineIconButtonSize.compact,
-            semanticLabel: l10n.profileMoreSemanticLabel,
-            onPressed: () => _runDetached(
-              showProfileMoreActions(context, ref, pubkey: pubkey),
-              'open creator actions',
+    final viewer = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    return MultiBlocListener(
+      listeners: [
+        OwnFollowCountListener(pubkey: pubkey, viewerPubkey: viewer),
+        BlocListener<MyFollowingBloc, MyFollowingState>(
+          listenWhen: (previous, current) =>
+              current.status == MyFollowingStatus.toggleFailure &&
+              previous.status != MyFollowingStatus.toggleFailure,
+          listener: (context, _) => ScaffoldMessenger.of(context).showSnackBar(
+            DivineSnackbarContainer.snackBar(
+              l10n.followersUpdateFollowFailed,
+              error: true,
             ),
           ),
+        ),
       ],
+      child: Row(
+        spacing: 8,
+        children: [
+          if (canTarget)
+            Expanded(
+              child: _FollowButton(pubkey: pubkey, videoId: videoId),
+            ),
+          if (canMessage)
+            DivineButton(
+              label: l10n.profileMessageLabel,
+              leadingIcon: DivineIconName.chatCircle,
+              type: DivineButtonType.secondary,
+              size: DivineButtonSize.compact,
+              onPressed: () =>
+                  openProfileConversation(context, ref, pubkey: pubkey),
+            ),
+          if (canOpenMore)
+            DivineIconButton(
+              icon: DivineIconName.dotsThree,
+              type: DivineIconButtonType.secondary,
+              size: DivineIconButtonSize.compact,
+              semanticLabel: l10n.profileMoreSemanticLabel,
+              onPressed: () => _runDetached(
+                showProfileMoreActions(
+                  context,
+                  ref,
+                  pubkey: pubkey,
+                  // What the Following button asks once the viewer confirms.
+                  onUnfollow: () => context.read<MyFollowingBloc>().add(
+                    MyFollowingUnfollowRequested(pubkey),
+                  ),
+                ),
+                'open creator actions',
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -371,45 +401,21 @@ class _FollowButton extends ConsumerWidget {
     final isFollowing = context.select(
       (MyFollowingBloc bloc) => bloc.state.isFollowing(pubkey),
     );
-    final viewer = ref.watch(
-      nostrSessionProvider.select((session) => session.signedInPubkey),
-    );
-    return MultiBlocListener(
-      listeners: [
-        // The creator's count follows what the button shows.
-        OwnFollowCountListener(pubkey: pubkey, viewerPubkey: viewer),
-        BlocListener<MyFollowingBloc, MyFollowingState>(
-          listenWhen: (previous, current) =>
-              current.status == MyFollowingStatus.toggleFailure &&
-              previous.status != MyFollowingStatus.toggleFailure,
-          listener: (context, _) => ScaffoldMessenger.of(context).showSnackBar(
-            DivineSnackbarContainer.snackBar(
-              l10n.followersUpdateFollowFailed,
-              error: true,
+    return DivineButton(
+      label: isFollowing ? l10n.profileFollowingLabel : l10n.profileFollowLabel,
+      semanticLabel: isFollowing ? l10n.unfollowUserSemanticLabel : null,
+      semanticIdentifier: 'desktop_stage_creator_follow',
+      type: isFollowing ? DivineButtonType.secondary : DivineButtonType.primary,
+      size: DivineButtonSize.compact,
+      expanded: true,
+      onPressed: isFollowing
+          ? () => _runDetached(
+              _confirmUnfollow(context, ref),
+              'confirm unfollow',
+            )
+          : () => context.read<MyFollowingBloc>().add(
+              MyFollowingFollowRequested(pubkey, targetVideoId: videoId),
             ),
-          ),
-        ),
-      ],
-      child: DivineButton(
-        label: isFollowing
-            ? l10n.profileFollowingLabel
-            : l10n.profileFollowLabel,
-        semanticLabel: isFollowing ? l10n.unfollowUserSemanticLabel : null,
-        semanticIdentifier: 'desktop_stage_creator_follow',
-        type: isFollowing
-            ? DivineButtonType.secondary
-            : DivineButtonType.primary,
-        size: DivineButtonSize.compact,
-        expanded: true,
-        onPressed: isFollowing
-            ? () => _runDetached(
-                _confirmUnfollow(context, ref),
-                'confirm unfollow',
-              )
-            : () => context.read<MyFollowingBloc>().add(
-                MyFollowingFollowRequested(pubkey, targetVideoId: videoId),
-              ),
-      ),
     );
   }
 

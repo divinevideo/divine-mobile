@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
+import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -45,6 +46,10 @@ class _MockOthersFollowersBloc
 
 class _MockProfileFeedCubit extends MockCubit<ProfileFeedState>
     implements ProfileFeedCubit {}
+
+class _MockOtherProfileBloc
+    extends MockBloc<OtherProfileEvent, OtherProfileState>
+    implements OtherProfileBloc {}
 
 class _MockStatsVisibility extends Mock implements StatsVisibilityPreferences {}
 
@@ -129,6 +134,8 @@ void main() {
       bool isDmRestricted = false,
       Nip05VerificationStatus verification = Nip05VerificationStatus.verified,
       OthersFollowersBloc? followersBloc,
+      OtherProfileBloc? otherProfileBloc,
+      FollowRepository? followRepository,
       List<Override> moreOverrides = const [],
     }) async {
       tester.view.physicalSize = const Size(400, 900);
@@ -170,6 +177,7 @@ void main() {
             ...moreOverrides,
           ],
           nostrSession: NostrSessionReadiness.identityKnown(pubkey: viewer),
+          mockFollowRepository: followRepository,
           home: Scaffold(
             body: MultiBlocProvider(
               providers: [
@@ -178,6 +186,8 @@ void main() {
                   value: followersBloc ?? followers,
                 ),
                 BlocProvider<ProfileFeedCubit>.value(value: feed),
+                if (otherProfileBloc != null)
+                  BlocProvider<OtherProfileBloc>.value(value: otherProfileBloc),
               ],
               child: DesktopStageCreatorView(
                 pubkey: pubkey ?? creator,
@@ -518,6 +528,124 @@ void main() {
 
         expect(find.text('41'), findsOneWidget);
         expect(find.text('42'), findsNothing);
+      });
+
+      testWidgets('Unfollow in More asks the list the Following button asks, '
+          'so the count and a failure follow it the same way', (tester) async {
+        final otherProfile = _MockOtherProfileBloc();
+        when(() => otherProfile.state).thenReturn(const OtherProfileInitial());
+        when(() => otherProfile.isBlocked).thenReturn(false);
+        when(() => otherProfile.isFollowing).thenReturn(true);
+        when(
+          () => following.state,
+        ).thenReturn(MyFollowingState(followingPubkeys: [creator]));
+        final followRepository = _MockFollowRepository();
+        when(() => followRepository.unfollow(any())).thenAnswer((_) async {});
+        await pumpTab(
+          tester,
+          otherProfileBloc: otherProfile,
+          followRepository: followRepository,
+        );
+
+        await tester.tap(find.bySemanticsLabel(l10n.profileMoreSemanticLabel));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(
+          find.textContaining(l10n.profileUnfollowDisplayName('')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(
+          verify(() => following.add(captureAny())).captured.single,
+          isA<MyFollowingUnfollowRequested>().having(
+            (event) => event.pubkey,
+            'pubkey',
+            creator,
+          ),
+        );
+        verifyNever(() => followRepository.unfollow(any()));
+      });
+
+      testWidgets('the count shown falls by one with an Unfollow made here, '
+          'and comes back when it fails', (tester) async {
+        final followRepository = _MockFollowRepository();
+        final blocklist = _MockContentBlocklistRepository();
+        when(() => blocklist.isBlocked(any())).thenReturn(false);
+        when(() => followRepository.isFollowing(any())).thenReturn(true);
+        when(
+          () => followRepository.watchOthersFollowersCached(
+            any(),
+            forceRefresh: any(named: 'forceRefresh'),
+          ),
+        ).thenAnswer(
+          (_) => Stream.value(
+            CacheResult.live(FollowersSnapshot(pubkeys: friends, count: 41)),
+          ),
+        );
+        final realFollowers = OthersFollowersBloc(
+          followRepository: followRepository,
+          contentBlocklistRepository: blocklist,
+          currentUserPubkey: viewer,
+        )..add(OthersFollowersListLoadRequested(creator));
+        addTearDown(realFollowers.close);
+        final edits = StreamController<MyFollowingState>();
+        addTearDown(edits.close);
+        whenListen(
+          following,
+          edits.stream,
+          initialState: MyFollowingState(followingPubkeys: [creator]),
+        );
+        await pumpTab(tester, followersBloc: realFollowers);
+        await tester.pump();
+        expect(find.text('41'), findsOneWidget);
+
+        edits.add(const MyFollowingState(hasLocalFollowEdit: true));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('40'), findsOneWidget);
+        expect(find.text('41'), findsNothing);
+
+        // The unfollow could not be published: the list takes it back.
+        edits.add(
+          MyFollowingState(
+            status: MyFollowingStatus.toggleFailure,
+            followingPubkeys: [creator],
+            hasLocalFollowEdit: true,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('41'), findsOneWidget);
+        expect(find.text('40'), findsNothing);
+      });
+
+      testWidgets('the count follows an unfollow made here where Follow is not '
+          'offered', (tester) async {
+        final edits = StreamController<MyFollowingState>();
+        addTearDown(edits.close);
+        whenListen(
+          following,
+          edits.stream,
+          initialState: MyFollowingState(followingPubkeys: [creator]),
+        );
+        await pumpTab(tester, canTarget: false);
+        // The count's label says the same word; the button is not there.
+        expect(find.text(l10n.profileFollowingLabel), findsOneWidget);
+
+        edits.add(const MyFollowingState(hasLocalFollowEdit: true));
+        await tester.pump();
+
+        expect(
+          verify(() => followers.add(captureAny())).captured.single,
+          isA<OthersFollowersDecrementRequested>().having(
+            (event) => event.followerPubkey,
+            'followerPubkey',
+            viewer,
+          ),
+        );
       });
 
       testWidgets('asks before it unfollows', (tester) async {
