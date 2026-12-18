@@ -4,7 +4,6 @@
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
-
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
@@ -386,7 +385,13 @@ class CuratedListRelayEvidence {
   /// Records that this device committed a replacement for [eventId].
   /// Ordinary sends commit after a socket write, while confirmed sends wait
   /// for a relay acknowledgement.
-  void replaced(String eventId) => _replacedAt[eventId] = clock.now();
+  void replaced(String eventId) {
+    final now = clock.now();
+    _replacedAt.removeWhere(
+      (_, at) => now.difference(at) >= replacedRevisionGrace,
+    );
+    _replacedAt[eventId] = now;
+  }
 
   /// Whether this device committed a replacement for [eventId] within the
   /// last [replacedRevisionGrace].
