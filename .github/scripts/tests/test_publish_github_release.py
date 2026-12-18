@@ -66,6 +66,26 @@ class PublicationTest(unittest.TestCase):
     def publish(self, channel='PRODUCTION'):
         return release.publish(self.gh, '1.2.3', SHA, channel, 'PRODUCTION', self.notes, [self.asset])
 
+    def test_new_draft_timeout_is_distinct_from_metadata_mismatch(self):
+        for visible in (False, True):
+            with self.subTest(visible=visible):
+                gh = FakeGitHub()
+                sleeps = []
+
+                def read(tag):
+                    if not visible or gh.record is None:
+                        return None
+                    return gh.record | {'body': 'different notes'}
+
+                gh.get_release = read
+                reason = 'identity or notes differ' if visible else 'not visible'
+                with self.assertRaisesRegex(release.ReleaseValidationError, reason):
+                    release.publish(gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION',
+                                    self.notes, [self.asset], preserve_existing=True,
+                                    sleep=sleeps.append)
+                self.assertEqual(sleeps, [] if visible else [1, 2, 4, 8])
+                self.assertEqual([call[0] for call in gh.calls], ['create'])
+
     def test_production_creates_draft_then_uploads_then_promotes(self):
         self.assertEqual(self.publish(), '1.2.3')
         self.assertEqual([c[0] for c in self.gh.calls], ['create', 'upload', 'edit'])

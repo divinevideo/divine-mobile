@@ -12,7 +12,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from publish_github_release import GitHub, publish, record_stable_claim
+from publish_github_release import GitHub, ReleaseValidationError, publish, record_stable_claim
 from release_train.android_distribution import (
     APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, trusted_arm64,
     validate_downloads)
@@ -247,17 +247,20 @@ def main():
 
 
 def _sanitize_error_detail(error):
-    detail = re.sub(r"https?://\S+", "<redacted-url>", str(error)).strip()
-    return re.sub(r"\b(?:gh[pousr]_|github_pat_|nsec1)\S+", "<redacted-token>", detail)
+    detail = re.sub(r"https?://\S+", "<redacted-url>", str(error), flags=re.IGNORECASE).strip()
+    return re.sub(
+        r"(?:gh[pousr]_|github_pat_|nsec1|ncryptsec1)\S*", "<redacted-token>",
+        detail, flags=re.IGNORECASE,
+    )
 
 
 def safe_error_summary(error):
-    """Strip any URLs or query strings so signed links or tokens never leak to logs."""
+    """Report controlled diagnostics only. Other exceptions may echo arbitrary input."""
     if isinstance(error, ProviderError):
         detail = _sanitize_error_detail(error)
         if detail:
             return f"Approved Android distribution stopped: {detail}"
-    if isinstance(error, ValueError):
+    if isinstance(error, ReleaseValidationError):
         detail = _sanitize_error_detail(error)
         if detail:
             return f"Approved Android distribution stopped (ValueError): {detail}"
