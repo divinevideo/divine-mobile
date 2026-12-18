@@ -112,7 +112,9 @@ void _answerDiscovery(
       maxThumbnails: any(named: 'maxThumbnails'),
       excludeSeries: any(named: 'excludeSeries'),
     ),
-  ).thenAnswer((_) => next());
+  ).thenAnswer(
+    (_) => next().map((lists) => CuratedListDiscoveryPage(lists: lists)),
+  );
 }
 
 /// A curated list repository whose discovery finds nothing.
@@ -245,7 +247,9 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
-      ).thenAnswer((_) async => [_peopleList('crew')]);
+      ).thenAnswer(
+        (_) async => PeopleListDiscoveryPage(lists: [_peopleList('crew')]),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -292,13 +296,17 @@ void main() {
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: any(named: 'excludeSeries'),
         ),
-      ).thenAnswer((_) => Stream.value([_result('skate')]));
+      ).thenAnswer(
+        (_) => Stream.value(
+          CuratedListDiscoveryPage(lists: [_result('skate')]),
+        ),
+      );
       when(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
-      ).thenAnswer((_) async => const <PeopleListSearchResult>[]);
+      ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -345,13 +353,17 @@ void main() {
           maxThumbnails: any(named: 'maxThumbnails'),
           excludeSeries: any(named: 'excludeSeries'),
         ),
-      ).thenAnswer((_) => Stream.value([_result('skate')]));
+      ).thenAnswer(
+        (_) => Stream.value(
+          CuratedListDiscoveryPage(lists: [_result('skate')]),
+        ),
+      );
       when(
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
-      ).thenAnswer((_) async => const <PeopleListSearchResult>[]);
+      ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -432,7 +444,7 @@ void main() {
                 limit: any(named: 'limit'),
                 excludeAuthor: any(named: 'excludeAuthor'),
               ),
-            ).thenAnswer((_) async => const []);
+            ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
             await tester.pumpWidget(
               ProviderScope(
                 overrides: [
@@ -536,7 +548,7 @@ void main() {
     ) async {
       final service = _MockCuratedListService();
       final people = _MockPeopleListsRepository();
-      final pending = Completer<List<PeopleListSearchResult>>();
+      final pending = Completer<PeopleListDiscoveryPage>();
       var blocked = false;
       var requests = 0;
       when(
@@ -544,7 +556,11 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
-      ).thenAnswer((_) async => ++requests == 1 ? pending.future : []);
+      ).thenAnswer(
+        (_) async => ++requests == 1
+            ? pending.future
+            : const PeopleListDiscoveryPage(lists: []),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -576,7 +592,7 @@ void main() {
       container.read(blocklistVersionProvider.notifier).increment();
       await tester.pumpAndSettle();
       expect(oldCubit.isClosed, isTrue);
-      pending.complete([_peopleList('late')]);
+      pending.complete(PeopleListDiscoveryPage(lists: [_peopleList('late')]));
       await tester.pumpAndSettle();
       expect(find.text('People late'), findsNothing);
       expect(find.byType(DivineListThumbnailSkeleton), findsNothing);
@@ -603,7 +619,9 @@ void main() {
             limit: any(named: 'limit'),
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
-        ).thenAnswer((_) async => [_peopleList('crew')]);
+        ).thenAnswer(
+          (_) async => PeopleListDiscoveryPage(lists: [_peopleList('crew')]),
+        );
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
@@ -680,7 +698,9 @@ void main() {
             limit: any(named: 'limit'),
             excludeAuthor: any(named: 'excludeAuthor'),
           ),
-        ).thenAnswer((_) async => [_peopleList('crew')]);
+        ).thenAnswer(
+          (_) async => PeopleListDiscoveryPage(lists: [_peopleList('crew')]),
+        );
         await tester.pumpWidget(
           ProviderScope(
             retry: (_, _) => null,
@@ -730,7 +750,7 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
         ),
-      ).thenAnswer((_) async => const []);
+      ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
       late TabController controller;
       await tester.pumpWidget(
         ProviderScope(
@@ -1576,24 +1596,29 @@ void main() {
     testWidgets('tells the cards while their thumbnails are still resolving', (
       tester,
     ) async {
+      final skate = _result('skate');
       whenListen(
         cubit,
         const Stream<ListsDiscoveryState>.empty(),
         initialState: ListsDiscoveryState(
           videoStatus: ListsDiscoveryColumnStatus.success,
           peopleStatus: ListsDiscoveryColumnStatus.success,
-          videoLists: [_result('skate')],
-          videoThumbnailsPending: true,
+          videoLists: [skate, _result('done')],
+          videoListsAwaitingThumbnails: {skate.list.authorScopedId},
         ),
       );
 
       await tester.pumpWidget(buildSubject(kind: ListsGalleryKind.videos));
       await tester.pump();
 
-      final card = tester.widget<DivineListThumbnail>(
-        find.byType(DivineListThumbnail),
+      DivineListThumbnail card(String name) => tester.widget(
+        find.ancestor(
+          of: find.text(name),
+          matching: find.byType(DivineListThumbnail),
+        ),
       );
-      expect(card.thumbnailsPending, isTrue);
+      expect(card('Video skate').thumbnailsPending, isTrue);
+      expect(card('Video done').thumbnailsPending, isFalse);
     });
 
     group('on a wide window', () {
@@ -1931,6 +1956,125 @@ void main() {
 
       verify(() => goRouter.push<void>('/people-lists/crew?owner=$_author'))
           .called(1);
+    });
+
+    group('long galleries', () {
+      Future<void> pumpPeople(
+        WidgetTester tester, {
+        required int count,
+        String? nextCursor,
+        ListsDiscoveryMoreStatus moreStatus = ListsDiscoveryMoreStatus.idle,
+      }) async {
+        setTestWindowSize(tester, 393, height: 852);
+        when(
+          () => cubit.loadMorePeopleLists(retry: any(named: 'retry')),
+        ).thenAnswer((_) async {});
+        whenListen(
+          cubit,
+          const Stream<ListsDiscoveryState>.empty(),
+          initialState: ListsDiscoveryState(
+            videoStatus: ListsDiscoveryColumnStatus.success,
+            peopleStatus: ListsDiscoveryColumnStatus.success,
+            peopleLists: [for (var i = 0; i < count; i++) _peopleList('$i')],
+            peopleNextCursor: nextCursor,
+            peopleMoreStatus: moreStatus,
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+      }
+
+      Future<void> scrollToEnd(WidgetTester tester) async {
+        await tester.fling(
+          find.byType(CustomScrollView),
+          const Offset(0, -20000),
+          5000,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('builds only the cards on and near the screen', (
+        tester,
+      ) async {
+        await pumpPeople(tester, count: 50);
+
+        final built = tester
+            .widgetList(
+              find.byType(DivineListThumbnail, skipOffstage: false),
+            )
+            .length;
+        expect(find.text('People 0'), findsOneWidget);
+        expect(find.text('People 49', skipOffstage: false), findsNothing);
+        expect(built, lessThan(20));
+
+        await scrollToEnd(tester);
+
+        expect(find.text('People 49'), findsOneWidget);
+        expect(find.text('People 0', skipOffstage: false), findsNothing);
+      });
+
+      testWidgets(
+        'asks for the next page only once its last cards are built',
+        (tester) async {
+          await pumpPeople(tester, count: 40, nextCursor: 'p2');
+          verifyNever(
+            () => cubit.loadMorePeopleLists(retry: any(named: 'retry')),
+          );
+
+          await scrollToEnd(tester);
+
+          verify(cubit.loadMorePeopleLists).called(greaterThan(0));
+        },
+      );
+
+      testWidgets('asks for no page after the last one', (tester) async {
+        await pumpPeople(tester, count: 40);
+
+        await scrollToEnd(tester);
+
+        verifyNever(
+          () => cubit.loadMorePeopleLists(retry: any(named: 'retry')),
+        );
+      });
+
+      testWidgets('asks again only once a failed page is retried', (
+        tester,
+      ) async {
+        await pumpPeople(
+          tester,
+          count: 4,
+          nextCursor: 'p2',
+          moreStatus: ListsDiscoveryMoreStatus.failure,
+        );
+        verifyNever(
+          () => cubit.loadMorePeopleLists(retry: any(named: 'retry')),
+        );
+        expect(find.text(l10n.exploreErrorLoadingLists), findsOneWidget);
+
+        await tester.tap(find.text(l10n.searchTryAgain));
+        await tester.pump();
+
+        verify(() => cubit.loadMorePeopleLists(retry: true)).called(1);
+      });
+
+      testWidgets('shows a spinner under the cards while a page loads', (
+        tester,
+      ) async {
+        await pumpPeople(
+          tester,
+          count: 4,
+          nextCursor: 'p2',
+          moreStatus: ListsDiscoveryMoreStatus.loading,
+        );
+
+        expect(
+          find.bySemanticsLabel(l10n.listsDiscoveryLoadingLabel),
+          findsOneWidget,
+        );
+        verifyNever(
+          () => cubit.loadMorePeopleLists(retry: any(named: 'retry')),
+        );
+      });
     });
   });
 }

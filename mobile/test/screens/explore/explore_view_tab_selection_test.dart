@@ -121,7 +121,9 @@ CuratedListRepository _stubbedCuratedListRepository() {
       excludeAuthor: any(named: 'excludeAuthor'),
       excludeSeries: any(named: 'excludeSeries'),
     ),
-  ).thenAnswer((_) => Stream.value(const []));
+  ).thenAnswer(
+    (_) => Stream.value(const CuratedListDiscoveryPage(lists: [])),
+  );
   return repository;
 }
 
@@ -132,7 +134,7 @@ PeopleListsRepository _stubbedPeopleRepository() {
       limit: any(named: 'limit'),
       excludeAuthor: any(named: 'excludeAuthor'),
     ),
-  ).thenAnswer((_) async => const []);
+  ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
   return repository;
 }
 

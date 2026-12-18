@@ -617,6 +617,33 @@ class _CardRow extends StatelessWidget {
   }
 }
 
+/// A sliver under the cards of a [ListsGalleryPage], centered and sliding with
+/// them: what stands at the end of a grid that loads more.
+class ListsGalleryFooter extends StatelessWidget {
+  /// Creates the footer.
+  const ListsGalleryFooter({required this.child, super.key});
+
+  /// What the footer shows.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverToBoxAdapter(
+      child: _SlidingCards(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            _galleryMargin,
+            0,
+            _galleryMargin,
+            _galleryBottomMargin,
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
 /// Rows of silhouettes while a grid loads: enough to fill a phone's height,
 /// so the grid reads as "cards are coming" rather than as empty space.
 const _loadingRowCount = 4;
