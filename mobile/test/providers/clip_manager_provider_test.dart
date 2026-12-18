@@ -305,6 +305,33 @@ void main() {
         );
       });
 
+      test('goes back to a single post when the session ends', () async {
+        final notifier = container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        expect(container.read(clipManagerProvider).postsAsSeries, isTrue);
+
+        await notifier.clearSessionClips();
+
+        final state = container.read(clipManagerProvider);
+        expect(state.postsAsSeries, isFalse);
+        expect(state.durationLimit, VideoEditorConstants.maxDuration);
+      });
+
+      test(
+        'keeps a room part to its own length when the session ends',
+        () async {
+          container.read(collabRoomPartProvider.notifier).set(series);
+          final notifier = container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+
+          await notifier.clearSessionClips();
+
+          final state = container.read(clipManagerProvider);
+          expect(state.postsAsSeries, isFalse);
+          expect(state.durationLimit, const Duration(seconds: 2));
+        },
+      );
+
       test('keeps the minute when the clips are cleared', () {
         container.read(clipManagerProvider.notifier)
           ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
