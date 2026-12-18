@@ -232,6 +232,21 @@ void main() {
         );
       });
 
+      testWidgets('outside taps leave the created series sheet open', (
+        tester,
+      ) async {
+        await openSheet(tester);
+        await nameAndCreate(tester);
+        answers.single.complete(created);
+        await tester.pumpAndSettle();
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.seriesAddEpisodesAction), findsOneWidget);
+        expect(results, isEmpty);
+      });
+
       testWidgets('Skip asks first and stays put when cancelled', (
         tester,
       ) async {
@@ -389,8 +404,15 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.pump();
 
       expect(createCubit.state.addingEpisodes, isTrue);
+      await Navigator.of(
+        tester.element(find.byType(CreateSeriesEpisodeStep)),
+      ).maybePop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
       expect(find.byType(CreateSeriesEpisodeStep), findsOneWidget);
     });
 

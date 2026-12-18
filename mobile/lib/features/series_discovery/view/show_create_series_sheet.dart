@@ -27,7 +27,7 @@ const double _fullSize = 0.9;
 
 /// Shows the New series sheet, the same form a post offers. Next creates the
 /// series it names through [createSeries]; the sheet then grows to pick the
-/// creator's published videos as its first episodes, or Skip leaves it empty.
+/// creator's published videos as its first episodes, or Skip finishes for now.
 ///
 /// Completes with the created series, or null when the sheet closed without
 /// one. A series still on its way when the sheet is closed is waited for,
@@ -47,6 +47,10 @@ Future<ExistingVideoSeries?> showCreateSeriesSheet(
       trailing: const _HeaderAction(),
       draggableController: sheetSize,
       initialChildSize: _fullSize,
+      // The episode picker publishes updates that must finish before leaving.
+      // Route drag dismissal and the outer tap catcher bypass PopScope.
+      tapOutsideToDismiss: false,
+      enableDrag: false,
       contentWrapper: (_, sheet) => MultiBlocProvider(
         providers: [
           BlocProvider<NewVideoSeriesFormCubit>.value(value: form),
@@ -187,7 +191,7 @@ class _HeaderAction extends StatelessWidget {
     );
   }
 
-  /// Says the series stays empty, and closes the sheet once that is fine.
+  /// Explains how empty series are listed and finishes adding episodes.
   static Future<void> _skip(BuildContext context) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     final skip = await VineBottomSheetPrompt.show<bool>(
@@ -263,20 +267,23 @@ class CreateSeriesEpisodeStep extends StatelessWidget {
           context.popModalIfMounted();
         }
       },
-      child: Column(
-        children: [
-          if (status == SeriesEpisodePickerStatus.failure)
-            ListInfoFailureMessage(
-              context.l10n.seriesAddEpisodesFailure(left),
+      child: PopScope<void>(
+        canPop: status != SeriesEpisodePickerStatus.adding,
+        child: Column(
+          children: [
+            if (status == SeriesEpisodePickerStatus.failure)
+              ListInfoFailureMessage(
+                context.l10n.seriesAddEpisodesFailure(left),
+              ),
+            Expanded(
+              child: AbsorbPointer(
+                absorbing: status == SeriesEpisodePickerStatus.adding,
+                child: const SeriesEpisodePickerGrid(),
+              ),
             ),
-          Expanded(
-            child: AbsorbPointer(
-              absorbing: status == SeriesEpisodePickerStatus.adding,
-              child: const SeriesEpisodePickerGrid(),
-            ),
-          ),
-          const SeriesEpisodePickerAddBar(),
-        ],
+            const SeriesEpisodePickerAddBar(),
+          ],
+        ),
       ),
     );
   }

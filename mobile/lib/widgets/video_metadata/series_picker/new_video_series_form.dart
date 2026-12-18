@@ -1,5 +1,5 @@
-// ABOUTME: The New series page of the series sheet: a required name, a
-// ABOUTME: description, and one-video playback. Nothing is created until posting.
+// ABOUTME: The New series form shared by Explore and the publish flow: a
+// ABOUTME: required name, a description, and one-video playback.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

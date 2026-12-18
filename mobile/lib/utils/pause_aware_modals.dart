@@ -142,6 +142,7 @@ extension PauseAwareModals on BuildContext {
     // VineBottomSheet.show and the sibling showVideoPausingDialog.
     bool useRootNavigator = true,
     bool tapOutsideToDismiss = true,
+    bool enableDrag = true,
     Widget Function(BuildContext context, Widget child)? contentWrapper,
     DraggableScrollableController? draggableController,
     EdgeInsetsGeometry? headerPadding,
@@ -207,6 +208,7 @@ extension PauseAwareModals on BuildContext {
       snapSizes: snapSizes,
       useRootNavigator: useRootNavigator,
       tapOutsideToDismiss: tapOutsideToDismiss,
+      enableDrag: enableDrag,
       contentWrapper: contentWrapper,
       draggableController: draggableController,
       headerPadding: headerPadding,

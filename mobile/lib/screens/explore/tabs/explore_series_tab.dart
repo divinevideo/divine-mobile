@@ -120,8 +120,7 @@ class _SeriesDiscoveryScope extends ConsumerWidget {
   }
 }
 
-/// Names a new series, creates it and opens its page, where its creator
-/// adds the first episodes.
+/// Names a new series, creates it, offers to add episodes and opens its page.
 Future<void> _createSeries(
   BuildContext context,
   CreateSeries createSeries,
