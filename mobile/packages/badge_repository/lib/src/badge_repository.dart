@@ -1804,15 +1804,19 @@ class BadgeRepository {
   Stream<List<ProfileBadgeViewData>> watchAcceptedBadgesForProfile(
     String pubkey,
   ) async* {
-    var shown = await _savedAcceptedBadges(pubkey);
+    // A read started again, as when the relays connect, picks up from what
+    // is on screen rather than from the shorter saved copy.
+    var shown =
+        _lastShownAcceptedBadges[pubkey] ?? await _savedAcceptedBadges(pubkey);
     if (shown.isNotEmpty) yield shown;
     // The index lags a change the viewer just published to their own list.
     if (pubkey.isEmpty || pubkey == _currentPubkey()) {
       final fromRelays = await loadAcceptedBadgesForProfile(pubkey);
       // The relays also decide the order here: the owner may just have
       // changed it.
-      yield List.unmodifiable(
-        _keepShownDefinitions(fromRelays, shown: shown),
+      yield _rememberShown(
+        pubkey,
+        List.unmodifiable(_keepShownDefinitions(fromRelays, shown: shown)),
       );
       return;
     }
@@ -1834,9 +1838,27 @@ class BadgeRepository {
       );
       // A source that had nothing to add is no news until the other answers.
       if (fromRelays != null || shown.length > known || waitingFor == 0) {
-        yield shown;
+        yield _rememberShown(pubkey, shown);
       }
     }
+  }
+
+  /// The badges last shown per profile, newest last, for a read started
+  /// again while they are on screen. Few profiles are open at once.
+  final _lastShownAcceptedBadges = <String, List<ProfileBadgeViewData>>{};
+  static const _lastShownAcceptedBadgesLimit = 16;
+
+  List<ProfileBadgeViewData> _rememberShown(
+    String pubkey,
+    List<ProfileBadgeViewData> badges,
+  ) {
+    _lastShownAcceptedBadges
+      ..remove(pubkey)
+      ..[pubkey] = badges;
+    if (_lastShownAcceptedBadges.length > _lastShownAcceptedBadgesLimit) {
+      _lastShownAcceptedBadges.remove(_lastShownAcceptedBadges.keys.first);
+    }
+    return badges;
   }
 
   List<ProfileBadgeViewData> _reconcileAcceptedBadges({

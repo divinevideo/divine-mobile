@@ -3670,6 +3670,72 @@ void main() {
         addTearDown(indexedRepository.dispose);
       });
 
+      test('a read started again keeps the badges already shown', () async {
+        nostrClient.saved = [
+          listOf(['daily']),
+          definition('daily'),
+        ];
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily'), indexed('weekly')]);
+        when(
+          () => nostrClient.queryEvents(any()),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+        final first = indexedRepository.watchAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+        expect((await first.take(2).last).map((b) => b.displayName), [
+          'Signed daily',
+          'Indexed weekly',
+        ]);
+
+        // Read again, as when the relays connect: nothing has answered yet.
+        final again = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2))
+            .first;
+
+        expect(again.map((badge) => badge.displayName), [
+          'Signed daily',
+          'Indexed weekly',
+        ]);
+      });
+
+      test('remembers what was shown for a few profiles only', () async {
+        when(
+          () => api.getUserBadges(any()),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        answerFromRelays(const []);
+        // Seventeen profiles in a row push the first one out.
+        for (var profile = 2; profile <= 18; profile++) {
+          await indexedRepository
+              .watchAcceptedBadgesForProfile(_pubkey(profile))
+              .toList();
+        }
+        when(
+          () => nostrClient.queryEvents(any()),
+        ).thenAnswer((_) => Completer<List<Event>>().future);
+        when(
+          () => api.getUserBadges(any()),
+        ).thenAnswer((_) => Completer<List<UserBadge>>().future);
+
+        final first = indexedRepository.watchAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+        final last = indexedRepository.watchAcceptedBadgesForProfile(
+          _pubkey(18),
+        );
+
+        // The first starts from nothing saved; the last from what it showed.
+        expect(
+          await first.first.timeout(
+            const Duration(milliseconds: 50),
+            onTimeout: () => const [],
+          ),
+          isEmpty,
+        );
+        expect(await last.first, isNotEmpty);
+      });
+
       test('shows its badges without waiting for the relays', () async {
         when(
           () => api.getUserBadges(_pubkey(2)),
