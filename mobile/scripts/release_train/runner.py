@@ -2500,8 +2500,10 @@ def main(env=os.environ):
     operation = planning_state.get("operations", {}).get(target, {})
     completed = operation.get("status") == "done"
     recovered_upload = target == state.get("holds", {}).get(CATCH_UP)
-    if (target and target == acknowledgement and operation.get("status") in {"done", "superseded"}
-            and operation.get("action", {}).get("platform") == "android"
+    action = operation.get("action", {})
+    recovered_signing = action.get("kind") in SIGNING_KINDS and operation.get("status") == "deferred"
+    if (target and target == acknowledgement and action.get("platform") == "android"
+            and (completed or operation.get("status") == "superseded" or recovered_signing)
             and target not in saved and target not in projected):
         # The job recovered on an earlier tick while the request was queued.
         acknowledgement_note = "The requested Android hold already recovered. No acknowledgement saved."

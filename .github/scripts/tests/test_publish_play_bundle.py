@@ -146,6 +146,41 @@ class PublishBundleTest(unittest.TestCase):
         self.assertFalse(self.ledger.creates)
         self.assertEqual(len(self.play.calls), 1)
 
+    def test_overlapping_identical_publishers_do_not_repeat_a_completed_upload(self):
+        retain = publish_play_bundle.retain_downloads
+
+        def interleave(*args):
+            with patch.object(publish_play_bundle, "retain_downloads", retain):
+                self.publish()
+
+        with patch.object(publish_play_bundle, "retain_downloads", interleave):
+            self.publish()
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_second_publisher_cannot_submit_while_the_first_is_in_flight(self):
+        first_upload = self.play.upload
+
+        def interleave(*args, **kwargs):
+            with patch.object(self.play, "upload", first_upload):
+                with self.assertRaisesRegex(ProviderError, "pending or interrupted"):
+                    self.publish()
+            first_upload(*args, **kwargs)
+
+        with patch.object(self.play, "upload", interleave):
+            self.publish()
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_receipt_with_unusable_time_cannot_reset_the_distribution_wait(self):
+        self.publish()
+        path = "uploads/android/123.json"
+        receipt = self.ledger.read_json(path)
+        for stamp in (None, "invalid", "2026-10-15"):
+            with self.subTest(stamp=stamp):
+                self.ledger = MemoryLedgerStore({path: receipt | {"recorded_at": stamp}})
+                with self.assertRaisesRegex(ProviderError, "recording time"):
+                    self.publish()
+                self.assertFalse(self.ledger.creates)
+
     def test_manifest_alone_prevents_a_conflicting_claim_or_rejection(self):
         self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
         path = "artifacts/android-downloads/123.json"
@@ -166,15 +201,17 @@ class PublishBundleTest(unittest.TestCase):
         path = "uploads/android/123.json"
         self.publish()
         receipt = self.ledger.read_json(path)
+        receipt["recorded_at"] = "2026-10-15T00:00:00+00:00"
         self.env["RELEASE_NOTES_BUNDLE"] = json.dumps(updated)
         for status in ("deferred", "uploaded"):
             with self.subTest(status=status):
                 self.ledger = MemoryLedgerStore({path: receipt | {"status": status}})
                 self.play.calls.clear()
                 self.publish()
-                self.assertEqual([c[3] for c in self.play.calls],
-                                 [original["google_play"]] if status == "deferred" else [])
+                self.assertFalse(self.play.calls)
+                self.assertEqual(json.loads(Path("build/shorebird/android_upload.json").read_text())["status"], status)
                 restored = self.ledger.read_json("artifacts/android/123.json")
+                self.assertEqual(restored["recorded_at"], receipt["recorded_at"])
                 self.assertEqual(restored["release_notes"], original)
                 self.assertNotIn("status", restored)
 
@@ -393,7 +430,9 @@ class PublishBundleTest(unittest.TestCase):
             self.assertFalse(self.ledger.creates)
             self.assertFalse(self.play.calls)
 
-    def test_deferred_retry_uses_original_notes_even_after_new_baseline(self):
+    def test_deferred_retry_keeps_original_notes_and_is_owned_by_the_train(self):
+        from release_train import runner
+
         original = android_bundle()
         self.play.deferred = True
         self.publish()
@@ -403,7 +442,10 @@ class PublishBundleTest(unittest.TestCase):
         self.env['RELEASE_NOTES_BUNDLE'] = json.dumps(updated)
         self.play.deferred = False
         self.publish()
-        self.assertEqual([call[3] for call in self.play.calls], [original['google_play']] * 2)
+        self.assertEqual([call[3] for call in self.play.calls], [original['google_play']])
+        state = {}
+        runner.reconcile_android_uploads(state, {"android": {"lifecycle_complete": True}}, self.ledger)
+        self.assertEqual(state["deferred_android"]["number"], 123)
         self.assertEqual(self.ledger.files['artifacts/android/123.json']['release_notes'], original)
 
     def test_legacy_retained_artifact_without_notes_stops_before_retry(self):

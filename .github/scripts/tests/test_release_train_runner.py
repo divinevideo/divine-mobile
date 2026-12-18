@@ -662,7 +662,9 @@ class RetryIdentityTest(unittest.TestCase):
         action = {"kind": "build", "platform": "android", "sha": "a" * 40,
                   "attempt": 1, "skip_play_upload": True}
         retry = {"kind": "retry-android-upload", "platform": "android", "number": 9}
-        for job, status in ((action, "done"), (retry, "superseded")):
+        signing = {"kind": "android-distribution", "platform": "android",
+                   "build": {"number": 9, "sha": "a" * 40}}
+        for job, status in ((action, "done"), (retry, "superseded"), (signing, "deferred")):
             dispatch = runner.operation_key(job)
             for level in ("off", "dry-run", "production"):
                 with self.subTest(level=level, status=status):

@@ -57,9 +57,15 @@ publishers must match the same source, version, build ID, filename and
 bundle digest. Existing artifacts, upload receipts and APK manifests must
 agree on their shared identity fields, even after a partial ledger restore.
 If only a receipt survives, the publisher restores its original release notes
-and does not submit a recorded successful upload a second time.
-An initial Play-bound rejection saves the
-identity and failure record only, without the AAB or scheduled downloads.
+and timestamp so the six-hour wait does not restart.
+
+Only the publisher that creates the artifact record submits to Play.
+A second invocation reuses the uploaded or deferred receipt. The release
+train reconciles deferred uploads against Play and owns their retries.
+If the artifact exists without a receipt, check the original job and Play
+tracks before attempting recovery. An upload may still be in flight.
+An initial Play-bound rejection saves the identity and failure record
+only, without the AAB or scheduled downloads.
 If saving the rejection fails, keep the build off Play and verify the
 record before resuming production promotion.
 
@@ -98,6 +104,9 @@ no ledger record, active Android ticks retry the missing write even after
 acknowledgement. A failed backfill reports
 an error without reopening the acknowledged hold. Until that write succeeds,
 preserve the coordinator state as the only record of the rejection.
+If newer production superseded the rejection without acknowledgement,
+a failed write still blocks Android planning for that tick. It does not
+reopen the retired hold.
 
 ### Inspecting and acknowledging a rejected bundle
 

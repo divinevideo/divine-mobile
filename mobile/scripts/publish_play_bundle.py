@@ -129,6 +129,14 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         record = retained_record(prior)
     elif upload is not None:
         record["release_notes"] = retained_record(upload)["release_notes"]
+        # Distribution soak and lag are measured from the original build.
+        stamp = upload.get("recorded_at")
+        try:
+            if not isinstance(stamp, str) or datetime.fromisoformat(stamp).tzinfo is None:
+                raise ValueError
+        except ValueError:
+            raise ProviderError("Invalid original Android recording time") from None
+        record["recorded_at"] = stamp
     elif manifest is not None:
         record["release_notes"] = bundle_from_env(
             {"RELEASE_NOTES_BUNDLE": json.dumps(manifest.get("release_notes"))}, source, "android"
@@ -141,7 +149,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         {**env, "RELEASE_NOTES_BUNDLE": json.dumps(record["release_notes"])},
         ledger, source, version, number,
     )
-    if prior is None and not ledger.create_json(remote, record, f"Record signed Android artifact {number}"):
+    # Only the creator owns the initial submission. The train owns retries
+    # after a deferral and reconciles them against Play before sending.
+    created = prior is None and ledger.create_json(remote, record, f"Record signed Android artifact {number}")
+    if prior is None and not created:
         record = retained_record(ledger.read_json(remote))
     notes = notes_for(record["release_notes"], "google_play")
     if skip_play_upload:
@@ -155,9 +166,14 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             print("Google Play upload skipped while Play is blocked.")
         print("Signed APKs and artifact identity retained for direct distribution.")
         return
-    if upload is not None and upload.get("status") == "uploaded":
+    if not created or upload is not None:
+        if receipt not in ledger.paths(refresh=True):
+            raise ProviderError("Android submission pending or interrupted. Reconcile with Play before retrying")
+        upload = retained_record(ledger.read_json(receipt))
+        if upload.get("status") not in {"uploaded", "deferred"}:
+            raise ProviderError("Android upload did not complete. Check the original upload record")
         Path("build/shorebird/android_upload.json").write_text(json.dumps(upload, sort_keys=True) + "\n")
-        print("Android upload already recorded. Skipping duplicate Play submission.")
+        print(f"Android upload already recorded as {upload['status']}. Skipping duplicate submission.")
         return
     play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
     # Retention and authorization can outlive the initial ledger snapshot.
