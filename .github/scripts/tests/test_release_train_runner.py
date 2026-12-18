@@ -616,6 +616,20 @@ class RetryIdentityTest(unittest.TestCase):
         }
         extra = {"cm": [action | {"id": "123", "status": "finished"}]}
         ledger = release_train_fakes.MemoryLedgerStore()
+        # The runner could stop after journaling dispatch but before replacing
+        # the previous upload hold. A missing job masks the rejection.
+        interrupted = copy.deepcopy(state)
+        interrupted["holds"]["android"] = "android-upload:10"
+        interrupted["operations"][dispatch]["status"] = "started"
+        _, waiting, report = self.mixed_tick(
+            "production", interrupted, ledger, acknowledge="android-upload:10",
+        )
+        self.assertEqual(waiting["holds"]["android"], dispatch)
+        self.assertNotIn("android-upload:10", waiting.get("acknowledged", []))
+        self.assertNotIn("already recovered", report)
+        self.assertIn("acknowledge the upload hold after dispatch recovery", report)
+        reconcile_operations(waiting, extra)
+        self.assertEqual(waiting["holds"]["android"], "android-upload:10")
         dry = self.mixed_tick("production", state, ledger, extra=extra, dry=True)
         _, saved, mixed = self.mixed_tick("dry-run", state, ledger, extra=extra)
         for report in (dry, mixed):

@@ -2446,17 +2446,23 @@ def main(env=os.environ):
     saved = {state.get("holds", {}).get(p) for p in scopes}
     projected = {planning_state.get("holds", {}).get(p) for p in scopes}
     target = acknowledgement.removesuffix(VERIFIED_UPLOAD_SUFFIX)
-    recovered_upload = (
-        target == state.get("holds", {}).get(CATCH_UP)
-        and planning_state.get("operations", {}).get(target, {}).get("status") == "done"
-    )
+    completed = planning_state.get("operations", {}).get(target, {}).get("status") == "done"
+    recovered_upload = target == state.get("holds", {}).get(CATCH_UP) and completed
     if target and target in saved - projected and (target == acknowledgement or recovered_upload):
-        # Discovery already satisfied this request. Never transfer it to
-        # the upload hold that the recovered dispatch may have masked.
-        acknowledgement_note = (
-            "The requested hold already recovered in the Android preview. Saved state is unchanged."
-            if android_preview else "The requested Android hold already recovered."
-        )
+        # The visible hold can change without the original failure resolving.
+        # Never transfer an acknowledgement to the replacement hold.
+        if completed:
+            acknowledgement_note = (
+                "The requested hold already recovered in the Android preview. Saved state is unchanged."
+                if android_preview else "The requested Android hold already recovered."
+            )
+        elif target.startswith("android-upload:"):
+            acknowledgement_note = (
+                "No acknowledgement saved. Resolve the current hold and "
+                "acknowledge the upload hold after dispatch recovery if it returns."
+            )
+        else:
+            acknowledgement_note = "No acknowledgement saved. Check the current Android hold."
         acknowledgement = ""
     if not android_preview:
         state = planning_state
