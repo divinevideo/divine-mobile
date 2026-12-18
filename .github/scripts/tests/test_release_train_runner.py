@@ -1373,7 +1373,7 @@ class NotesPreparationJournalTest(unittest.TestCase):
         }
         retry = record | {"kind": "retry-android-upload", "platform": "android"}
         direct = {"kind": "android-distribution", "platform": "android", "build": {"number": 11}}
-        for fault in ("first read", "second read", "missing artifacts", "temporary directory"):
+        for fault in ("first read", "second read", "missing artifacts", "temporary directory", "short response"):
             with self.subTest(fault=fault):
                 runtime = runner.Runtime.__new__(runner.Runtime)
                 runtime.env = {}
@@ -1386,6 +1386,11 @@ class NotesPreparationJournalTest(unittest.TestCase):
                 else:
                     runtime.ledger.read_json.return_value = record
                     runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
+                    if fault == "short response":
+                        runtime.cm.return_value["data"]["artifacts"] = [
+                            {"name": record["artifact_name"], "url": "private"},
+                        ]
+                        runtime.download = Mock(side_effect=http.client.IncompleteRead(b"private diagnostic"))
                 runtime.refresh_store_authorization = Mock()
                 runtime.play = Mock()
                 sign = Mock(return_value={})
@@ -1408,6 +1413,8 @@ class NotesPreparationJournalTest(unittest.TestCase):
                 else:
                     execute_plan(plan, state, {}, Store(), ProviderWithSigning())
                 sign.assert_called_once_with(11)
+                if fault == "short response":
+                    runtime.download.assert_called_once()
                 self.assertEqual(runtime.ledger.read_json.call_count, reads)
                 self.assertNotIn(runner.operation_key(retry), state["operations"])
                 self.assertFalse(state.get("holds"))

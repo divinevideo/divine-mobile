@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import http.client
 import json
 import math
 import os
@@ -2164,7 +2165,10 @@ class Runtime:
                             "Google Play was not contacted"
                         ) from None
                     raise
-                except (KeyError, TypeError, AttributeError, IndexError, OSError, ValueError) as error:
+                except (
+                    http.client.HTTPException, OSError, KeyError, TypeError,
+                    AttributeError, IndexError, ValueError,
+                ) as error:
                     # Incomplete build responses and local download failures
                     # happen before the upload intent or any Play request.
                     raise BeforeStoreMutationError(
