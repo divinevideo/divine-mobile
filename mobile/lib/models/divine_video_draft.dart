@@ -86,6 +86,7 @@ class DivineVideoDraft {
     this.seriesCuts = const [],
     this.seriesPartsPublished = 0,
     this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
   });
 
   factory DivineVideoDraft.create({
@@ -124,6 +125,7 @@ class DivineVideoDraft {
     List<Duration> seriesCuts = const [],
     int seriesPartsPublished = 0,
     String? seriesEpisodeNotAdded,
+    Duration? seriesPublishedUntil,
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -166,6 +168,7 @@ class DivineVideoDraft {
       seriesCuts: seriesCuts,
       seriesPartsPublished: seriesPartsPublished,
       seriesEpisodeNotAdded: seriesEpisodeNotAdded,
+      seriesPublishedUntil: seriesPublishedUntil,
     );
   }
 
@@ -344,6 +347,10 @@ class DivineVideoDraft {
       },
       seriesEpisodeNotAdded: switch (json['seriesEpisodeNotAdded']) {
         final String episode when episode.isNotEmpty => episode,
+        _ => null,
+      },
+      seriesPublishedUntil: switch (json['seriesPublishedUntilMs']) {
+        final int ms when ms > 0 => Duration(milliseconds: ms),
         _ => null,
       },
       customThumbnailPath: resolvePath(
@@ -548,6 +555,13 @@ class DivineVideoDraft {
   /// and does not post the part again.
   final String? seriesEpisodeNotAdded;
 
+  /// Where the parts of a draft that [postsAsSeries] already out end in its
+  /// rendered video, counting the one [seriesEpisodeNotAdded] names. A retry
+  /// cuts the rest from there, so parts already out stay as they were posted
+  /// when the cuts move since. Null for a draft saved before it was kept,
+  /// which goes on after its first [seriesPartsPublished] parts.
+  final Duration? seriesPublishedUntil;
+
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
 
@@ -623,6 +637,7 @@ class DivineVideoDraft {
     int? seriesPartsPublished,
     String? seriesEpisodeNotAdded,
     bool clearSeriesEpisodeNotAdded = false,
+    Duration? seriesPublishedUntil,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -702,6 +717,7 @@ class DivineVideoDraft {
     seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
         ? null
         : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+    seriesPublishedUntil: seriesPublishedUntil ?? this.seriesPublishedUntil,
   );
 
   static const _sentinel = Object();
@@ -855,6 +871,8 @@ class DivineVideoDraft {
     if (seriesPartsPublished > 0) 'seriesPartsPublished': seriesPartsPublished,
     if (seriesEpisodeNotAdded != null)
       'seriesEpisodeNotAdded': seriesEpisodeNotAdded,
+    if (seriesPublishedUntil case final until?)
+      'seriesPublishedUntilMs': until.inMilliseconds,
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);

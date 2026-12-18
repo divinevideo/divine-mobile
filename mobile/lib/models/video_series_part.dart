@@ -65,6 +65,30 @@ List<VideoSeriesPartWindow> videoSeriesPartWindows(
   ];
 }
 
+/// The parts of a video of [total] length still to post once the parts before
+/// [publishedUntil] are out: [videoSeriesPartWindows] of the rest of the
+/// video, cut where [cuts] cut it after [publishedUntil].
+///
+/// The parts already out stay as they were posted, wherever the cuts moved
+/// since.
+List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
+  Duration total, {
+  required Duration publishedUntil,
+  List<Duration> cuts = const [],
+}) => [
+  for (final window in videoSeriesPartWindows(
+    total - publishedUntil,
+    cuts: [
+      for (final cut in cuts)
+        if (cut > publishedUntil) cut - publishedUntil,
+    ],
+  ))
+    VideoSeriesPartWindow(
+      start: window.start + publishedUntil,
+      end: window.end + publishedUntil,
+    ),
+];
+
 /// Where the parts of a video of [total] length start, after the first:
 /// the cuts [videoSeriesPartWindows] makes from [cuts].
 List<Duration> videoSeriesCuts(
