@@ -11,9 +11,10 @@ import 'package:openvine/widgets/video_feed_item/metadata/metadata_verification_
 
 /// The panel's version of the sheet's verification section.
 ///
-/// Says what the video proves and no more: the sentence about the Divine
-/// camera shows only for a video verified as recorded on a phone, and a check
-/// the video lacks is listed as missing.
+/// Says what the video proves and no more: "Verified" and the sentence about
+/// the Divine camera show only for a proof the backend verified, never on
+/// the word of the video's own `verification` tag, and a check the video
+/// lacks is listed as missing.
 ///
 /// Draws nothing for a video with no proof data at all.
 class MetadataProvenanceCard extends StatelessWidget {
@@ -28,7 +29,7 @@ class MetadataProvenanceCard extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.vineColors;
     final isHumanMade = video.shouldShowProofModeBadge;
-    final isVerified = video.isVerifiedMobile || video.isVerifiedWeb;
+    final isVerified = video.hasVerifiedProof;
     return Semantics(
       identifier: SemanticIds.verificationSection,
       container: true,
@@ -64,7 +65,7 @@ class MetadataProvenanceCard extends StatelessWidget {
                   if (isVerified) const _VerifiedPill(),
                 ],
               ),
-              if (video.isVerifiedMobile)
+              if (video.hasVerifiedMobileProof)
                 Text(
                   l10n.desktopProvenanceRecordedInDivine,
                   style: VineTheme.bodySmallFont(

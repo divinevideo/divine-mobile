@@ -12,13 +12,31 @@ import 'package:openvine/widgets/video_feed_item/metadata/metadata_provenance_ca
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
 
-VideoEvent _video([Map<String, String> tags = const {}]) => VideoEvent(
+VideoEvent _video([
+  Map<String, String> tags = const {},
+  ProofVerificationSummary? proofSummary,
+]) => VideoEvent(
   id: '1' * 64,
   pubkey: testPubkeyFromSeed(1),
   createdAt: 1757385263,
   content: '',
   timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
   rawTags: tags,
+  proofSummary: proofSummary,
+);
+
+/// What the backend says of a proof it looked at.
+ProofVerificationSummary _summary({
+  required String status,
+  required String level,
+}) => ProofVerificationSummary(
+  status: status,
+  level: level,
+  version: 1,
+  checks: const {
+    'device_attestation_present': true,
+    'device_attestation_valid': true,
+  },
 );
 
 void main() {
@@ -42,7 +60,25 @@ void main() {
             .isChecked ==
         CheckedState.isTrue;
 
-    testWidgets('says a video verified on its phone was recorded in Divine', (
+    testWidgets('says a video the backend verified on its phone was recorded '
+        'in Divine', (tester) async {
+      await pumpCard(
+        tester,
+        _video(
+          const {},
+          _summary(status: 'verified', level: 'verified_mobile'),
+        ),
+      );
+
+      expect(find.text(l10n.metadataBadgeHumanMade), findsOneWidget);
+      expect(find.text(l10n.desktopProvenanceVerified), findsOneWidget);
+      expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsOneWidget);
+      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(isChecked(tester, l10n.metadataC2paCredentials), isFalse);
+      expect(find.text(l10n.desktopProvenanceHowWeVerify), findsOneWidget);
+    });
+
+    testWidgets("does not call a video verified on its publisher's word", (
       tester,
     ) async {
       await pumpCard(
@@ -53,12 +89,40 @@ void main() {
         }),
       );
 
+      // What the video carries is still listed.
       expect(find.text(l10n.metadataBadgeHumanMade), findsOneWidget);
-      expect(find.text(l10n.desktopProvenanceVerified), findsOneWidget);
-      expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsOneWidget);
       expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
-      expect(isChecked(tester, l10n.metadataC2paCredentials), isFalse);
-      expect(find.text(l10n.desktopProvenanceHowWeVerify), findsOneWidget);
+      expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
+      expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
+    });
+
+    testWidgets('does not call a proof verified that the backend has only '
+        'seen', (tester) async {
+      await pumpCard(
+        tester,
+        _video(
+          const {'verification': 'verified_mobile'},
+          _summary(status: 'present', level: 'verified_mobile'),
+        ),
+      );
+
+      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
+      expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
+    });
+
+    testWidgets('calls a proof verified on the web Verified, without the '
+        'sentence about the camera', (tester) async {
+      await pumpCard(
+        tester,
+        _video(
+          const {},
+          _summary(status: 'verified', level: 'verified_web'),
+        ),
+      );
+
+      expect(find.text(l10n.desktopProvenanceVerified), findsOneWidget);
+      expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
 
     testWidgets('does not call basic proof verified', (tester) async {
