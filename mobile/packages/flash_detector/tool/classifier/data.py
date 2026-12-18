@@ -153,7 +153,7 @@ def _shift(f, dy, dx, zoom):
 def fake_content_change(get_window, rng):
     """A window whose brightness changes come from content, not light: cuts, whips, shadows, exposure jumps."""
     kind = rng.choice(['cuts', 'whip', 'shadow', 'exposure'], p=[.35, .3, .2, .15])
-    if kind == 'cuts':  # stop-motion or photo walk: every cut shows a new picture, never an earlier one again
+    if kind == 'cuts':  # stop-motion or photo walk: in variant b every cut shows a new picture, never an earlier one again
         out = np.empty((T, 32, 32, 3), np.float32); t = 0
         if VARIANT == 'a':  # a few pictures in any order, returning ones included
             base = [get_window() for _ in range(int(rng.integers(2, 6)))]
