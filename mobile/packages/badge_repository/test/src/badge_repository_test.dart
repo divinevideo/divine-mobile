@@ -3542,6 +3542,24 @@ void main() {
         expect(badges.first.award?.event.id, _eventId(502));
       });
 
+      test('rejects a present but malformed award event', () async {
+        final malformed = _awardEvent(
+          id: _eventId(500),
+          issuerPubkey: _pubkey(3),
+          definitionCoordinate: coordinate(0),
+          recipients: [],
+        );
+        answerFrom([list, definition(0), malformed]);
+
+        final badges = await repository.loadAcceptedBadgesForProfile(
+          _pubkey(2),
+        );
+
+        expect(badges.map((badge) => badge.definitionCoordinate), [
+          for (var i = 1; i < count; i++) coordinate(i),
+        ]);
+      });
+
       test('leaves out only the badges their issuer did not award', () async {
         answerFrom([
           list,

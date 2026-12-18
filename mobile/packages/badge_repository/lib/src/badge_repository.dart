@@ -2050,7 +2050,7 @@ class BadgeRepository {
     // Future.wait preserves the original exception for the cache and relay
     // fallbacks, rather than wrapping it in a ParallelWaitError.
     late final Map<String, Nip58BadgeDefinition?> definitions;
-    late final Map<String, Nip58BadgeAward> awards;
+    late final Map<String, Nip58BadgeAward?> awards;
     await Future.wait<void>([
       _definitionsFor(
         {for (final ref in refs) ref.definitionCoordinate},
@@ -2070,8 +2070,9 @@ class BadgeRepository {
     return List<ProfileBadgeViewData>.unmodifiable([
       for (final ref in refs)
         if (awards[ref.awardEventId] case final award
-            when award == null ||
-                (_isIssuedByBadgeOwner(award) &&
+            when !awards.containsKey(ref.awardEventId) ||
+                (award != null &&
+                    _isIssuedByBadgeOwner(award) &&
                     award.definitionCoordinate == ref.definitionCoordinate &&
                     award.recipientPubkeys.contains(pubkey)))
           ProfileBadgeViewData(
@@ -2121,7 +2122,9 @@ class BadgeRepository {
     };
   }
 
-  Future<Map<String, Nip58BadgeAward>> _awardsById(
+  // Keep a null value for a returned but malformed award. A missing key
+  // alone means we could not retrieve the event to validate the reference.
+  Future<Map<String, Nip58BadgeAward?>> _awardsById(
     Set<String> eventIds,
     _BadgeEventReader read,
   ) async {
@@ -2138,7 +2141,7 @@ class BadgeRepository {
     ]);
     return {
       for (final event in answers.expand((events) => events))
-        event.id: ?Nip58BadgeParser.parseAward(event),
+        event.id: Nip58BadgeParser.parseAward(event),
     };
   }
 
