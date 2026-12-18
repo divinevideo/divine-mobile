@@ -8,10 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart'
-    show LocalizedText, StickerData, StickerPackData;
+    show LocalizedText, StickerAnimation, StickerData, StickerPackData;
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 class _MockStickerBloc
     extends MockBloc<VideoEditorStickerEvent, VideoEditorStickerState>
@@ -71,6 +73,39 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Avocado'));
 
       expect(picked, equals([avocado]));
+    });
+
+    testWidgets('offers the moving stickers beside the still ones', (
+      tester,
+    ) async {
+      final visibility = VisibilityDetectorController.instance;
+      final interval = visibility.updateInterval;
+      visibility.updateInterval = Duration.zero;
+      addTearDown(() => visibility.updateInterval = interval);
+      final cat = _sticker('cat', 'Cat');
+      final movingCat = cat.copyWith(
+        animation: const StickerAnimation(width: 512, height: 512),
+      );
+      await pumpGrid(
+        tester,
+        VideoEditorStickerLoaded(
+          stickers: [movingCat],
+          allStickers: [movingCat],
+          mode: VideoEditorStickerMode.animated,
+        ),
+      );
+
+      expect(find.text(en.videoEditorStickersAnimated), findsOneWidget);
+      expect(find.byType(StickerMovesOnScreen), findsOneWidget);
+      await tester.tap(find.text(en.videoEditorStickersStill));
+      verify(
+        () => bloc.add(
+          const VideoEditorStickerModeChanged(VideoEditorStickerMode.still),
+        ),
+      ).called(1);
+
+      await tester.tap(find.bySemanticsLabel('Cat'));
+      expect(picked, equals([movingCat]));
     });
 
     testWidgets('says the stickers could not load', (tester) async {

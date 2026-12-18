@@ -13,6 +13,7 @@ import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
@@ -22,6 +23,7 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/video_link_preview_cubit.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
@@ -299,7 +301,7 @@ class MessageBubble extends StatefulWidget {
 
   /// The Divine sticker this message is, drawn large without a bubble; null
   /// for any other message.
-  final DivineStickerName? sticker;
+  final DmStickerContent? sticker;
 
   /// Path of the frame this device read from the encrypted video it keeps,
   /// shown on the [EncryptedVideoCard]. Null until there is one.
@@ -650,14 +652,14 @@ class _MessageBubbleState extends State<MessageBubble> {
                                   child: isSent
                                       ? DmSendFlightTarget(
                                           flightKey: DmSendFlightKeys.sticker(
-                                            sticker.fileName,
+                                            sticker.name.fileName,
                                           ),
-                                          child: DivineSticker(
+                                          child: DmStickerImage(
                                             sticker: sticker,
                                             size: _stickerSize,
                                           ),
                                         )
-                                      : DivineSticker(
+                                      : DmStickerImage(
                                           sticker: sticker,
                                           size: _stickerSize,
                                         ),

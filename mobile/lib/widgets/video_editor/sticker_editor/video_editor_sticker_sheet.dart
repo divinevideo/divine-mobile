@@ -164,7 +164,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
             ),
           ),
 
-          const SliverToBoxAdapter(child: _DivineOriginalsHeader()),
+          const SliverToBoxAdapter(child: DivineOriginalsStickerHeader()),
           // Grid with Sticker Icons
           SliverPadding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
@@ -200,8 +200,8 @@ class VideoEditorStickerSheet extends StatelessWidget {
 
 /// The title of the sticker grid, with the choice between the still and the
 /// animated stickers beside it when there is one.
-class _DivineOriginalsHeader extends StatelessWidget {
-  const _DivineOriginalsHeader();
+class DivineOriginalsStickerHeader extends StatelessWidget {
+  const DivineOriginalsStickerHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +273,10 @@ class _StickerGrid extends StatelessWidget {
         );
         return sticker.animation == null
             ? cell
-            : _MovesOnScreen(key: ValueKey(sticker.assetPath), child: cell);
+            : StickerMovesOnScreen(
+                key: ValueKey(sticker.assetPath),
+                child: cell,
+              );
       }, childCount: stickers.length),
     );
   }
@@ -284,16 +287,16 @@ class _StickerGrid extends StatelessWidget {
 ///
 /// Cells are built a screen ahead, and decoding the frames of dozens
 /// of stickers nobody sees keeps a processor core busy.
-class _MovesOnScreen extends StatefulWidget {
-  const _MovesOnScreen({required this.child, required super.key});
+class StickerMovesOnScreen extends StatefulWidget {
+  const StickerMovesOnScreen({required this.child, required super.key});
 
   final Widget child;
 
   @override
-  State<_MovesOnScreen> createState() => _MovesOnScreenState();
+  State<StickerMovesOnScreen> createState() => _StickerMovesOnScreenState();
 }
 
-class _MovesOnScreenState extends State<_MovesOnScreen> {
+class _StickerMovesOnScreenState extends State<StickerMovesOnScreen> {
   /// Starts out hidden: the detector reports a cell built out of sight only
   /// once it is scrolled into view.
   bool _isOnScreen = false;

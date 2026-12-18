@@ -3,7 +3,13 @@
 
 import 'package:divine_ui/divine_ui.dart' show DivineStickerName;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:models/models.dart' show DmMessage;
+import 'package:models/models.dart'
+    show
+        DmMessage,
+        LocalizedText,
+        StickerAnimation,
+        StickerData,
+        StickerPackData;
 import 'package:openvine/models/dm_sticker.dart';
 
 import '../helpers/test_pubkeys.dart';
@@ -28,6 +34,8 @@ void main() {
     const sticker = DivineStickerName.balloonDog;
     const publicUrl =
         'https://app.divine.video/assets/assets/divine_stickers/balloon_dog.webp';
+    const animatedUrl =
+        'https://static.divine.video/stickers/v1/balloon_dog.webp';
 
     group('fromAssetPath', () {
       test('finds the sticker bundled at the path', () {
@@ -47,12 +55,53 @@ void main() {
       });
     });
 
+    group('fromStickerData', () {
+      StickerData picked({String? assetPath, StickerAnimation? animation}) =>
+          StickerData(
+            assetPath: assetPath ?? 'assets/divine_stickers/balloon_dog.webp',
+            animation: animation,
+            description: const LocalizedText({'en': 'Balloon dog'}),
+            tags: const [],
+            packData: StickerPackData.fallback,
+          );
+
+      test('reads a still sticker as still', () {
+        expect(
+          DmSticker.fromStickerData(picked()),
+          equals((name: sticker, animated: false)),
+        );
+      });
+
+      test('reads a sticker picked moving as moving', () {
+        expect(
+          DmSticker.fromStickerData(
+            picked(animation: const StickerAnimation(width: 512, height: 512)),
+          ),
+          equals((name: sticker, animated: true)),
+        );
+      });
+
+      test('rejects a sticker outside the Divine set', () {
+        expect(
+          DmSticker.fromStickerData(picked(assetPath: 'assets/stickers/x.svg')),
+          isNull,
+        );
+      });
+    });
+
     group('contentFor and emojiTagFor', () {
       test('carry the shortcode and the public copy', () {
         expect(DmSticker.contentFor(sticker), equals(':balloon_dog:'));
         expect(
           DmSticker.emojiTagFor(sticker),
           equals(['emoji', 'balloon_dog', publicUrl]),
+        );
+      });
+
+      test('point a moving sticker at its published moving version', () {
+        expect(
+          DmSticker.emojiTagFor(sticker, animated: true),
+          equals(['emoji', 'balloon_dog', animatedUrl]),
         );
       });
     });
@@ -64,7 +113,37 @@ void main() {
           tags: [DmSticker.emojiTagFor(sticker)],
         );
 
-        expect(DmSticker.of(message), equals(sticker));
+        expect(
+          DmSticker.of(message),
+          equals((name: sticker, animated: false)),
+        );
+      });
+
+      test('reads a message pointing at the moving version as moving', () {
+        final message = _message(
+          DmSticker.contentFor(sticker),
+          tags: [DmSticker.emojiTagFor(sticker, animated: true)],
+        );
+
+        expect(
+          DmSticker.of(message),
+          equals((name: sticker, animated: true)),
+        );
+      });
+
+      test('leaves a moving copy hosted anywhere else as text', () {
+        final message = _message(
+          ':balloon_dog:',
+          tags: [
+            [
+              'emoji',
+              'balloon_dog',
+              'https://static.divine.video/stickers/v2/balloon_dog.webp',
+            ],
+          ],
+        );
+
+        expect(DmSticker.of(message), isNull);
       });
 
       test('leaves a typed shortcode without its tag as text', () {

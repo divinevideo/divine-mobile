@@ -40,8 +40,9 @@ final openVineStickerCache = MediaCacheManager(
   config: const MediaCacheConfig(
     cacheKey: kStickerCacheDirectoryName,
     stalePeriod: Duration(days: 30),
-    // The light version of every sticker, with room for more. A full-size
-    // file only passes through on its way to the documents directory.
+    // The light version of every sticker, with room for the full-size ones
+    // shown in direct messages. A full-size file placed on a video only
+    // passes through on its way to the documents directory.
     maxNrOfCacheObjects: 250,
     maxCacheSizeBytes: kStickerCacheMaxSizeBytes,
     defaultExtension: '.webp',
@@ -82,6 +83,13 @@ MediaCacheImageProvider? animatedStickerPreviewImage(StickerData sticker) {
     cacheManager: _cache,
   );
 }
+
+/// The moving image published at [url], loaded through the sticker cache, or
+/// `null` where this build downloads no animated stickers.
+MediaCacheImageProvider? animatedStickerImageAt(String url) =>
+    offersAnimatedStickers
+    ? MediaCacheImageProvider(url, cacheManager: _cache)
+    : null;
 
 /// How long the download of a sticker may go without a byte before the
 /// attempt counts as stalled. A slow one that keeps delivering is not.
