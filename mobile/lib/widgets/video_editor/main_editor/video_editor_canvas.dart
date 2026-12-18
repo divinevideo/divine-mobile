@@ -1743,10 +1743,17 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         name: 'VideoEditorCanvas',
         category: LogCategory.video,
       );
-      await _initializePlayer(
-        ref.read(clipManagerProvider).clips,
-        startPosition: position,
-      );
+      try {
+        await _initializePlayer(
+          ref.read(clipManagerProvider).clips,
+          startPosition: position,
+        );
+      } catch (_) {
+        // No player to play on: back to the stills, as when the videos do
+        // not load below, rather than left on neither clock.
+        if (mounted) await _leaveNativeStopMotionPlayback();
+        rethrow;
+      }
     } finally {
       // The stills stay on screen until the player's first frame, so nothing
       // is left to wait for.

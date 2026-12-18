@@ -72,6 +72,7 @@ void main() {
     late SharedPreferences prefs;
     late List<MethodCall> playerCalls;
     late int createdPlayers;
+    late int failingCreates;
     late int disposedPlayers;
     late List<List<StopMotionClipFrame>> assembled;
     late VideoEditorEffectsCubit effectsCubit;
@@ -83,6 +84,7 @@ void main() {
       tempDir = Directory.systemTemp.createTempSync('canvas_stop_motion');
       playerCalls = [];
       createdPlayers = 0;
+      failingCreates = 0;
       disposedPlayers = 0;
       assembled = [];
       DivineVideoPlayerController.resetIdCounterForTesting();
@@ -92,6 +94,10 @@ void main() {
             (call) async {
               if (call.method == 'dispose') disposedPlayers++;
               if (call.method != 'create') return null;
+              if (failingCreates > 0) {
+                failingCreates--;
+                throw PlatformException(code: 'CREATE_FAILED');
+              }
               createdPlayers++;
               return {'textureId': 1};
             },
@@ -430,6 +436,25 @@ void main() {
         final clips = (setClips.arguments as Map)['clips'] as List;
         expect((clips.single as Map)['uri'], playing.path);
         expect(playing.existsSync(), isTrue);
+        expect(tester.takeException(), isNull);
+
+        await unmount(tester);
+      });
+
+      testWidgets('goes back to the stills when the native player cannot be '
+          'created, and tries again with the next effect', (tester) async {
+        failingCreates = 1;
+        await pumpCanvas(tester);
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(createdPlayers, 0);
+
+        effectsCubit.selectType(EditorEffectType.echo);
+        await settle(tester);
+
+        expect(createdPlayers, 1);
         expect(tester.takeException(), isNull);
 
         await unmount(tester);
