@@ -253,6 +253,27 @@ void main() {
         expect(results, isEmpty);
       });
 
+      testWidgets('turns Skip off while episodes are added', (tester) async {
+        await openSheet(tester);
+        await nameAndCreate(tester);
+        answers.single.complete(created);
+        await tester.pumpAndSettle();
+        expect(
+          buttonWidget(tester, l10n.seriesCreateSkip).onPressed,
+          isNotNull,
+        );
+
+        tester
+            .element(button(l10n.seriesCreateSkip))
+            .read<CreateSeriesCubit>()
+            .episodesAdding(adding: true);
+        // The second pump rebuilds with the state the first one delivered.
+        await tester.pump();
+        await tester.pump();
+
+        expect(buttonWidget(tester, l10n.seriesCreateSkip).onPressed, isNull);
+      });
+
       testWidgets('Skip asks first and stays put when cancelled', (
         tester,
       ) async {
