@@ -12466,6 +12466,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTrackLostPartway => '途中で見失いました。そこから先はレイヤーが静止します。';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel => '動くものにエフェクトを追従させる';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      '途中で見失いました。そこから先はエフェクトが静止します。';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '枠で囲んだ対象に追従しています';
+
+  @override
+  String get videoEditorEffectStopFollowing => '追従をやめる';
+
+  @override
   String get videoEditorLoopLabel => 'ループを揃える';
 
   @override

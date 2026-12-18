@@ -13181,6 +13181,20 @@ class AppLocalizationsPt extends AppLocalizations {
       'Perdeu de vista no meio do caminho. A camada fica parada a partir daí.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Fazer o efeito seguir algo em movimento';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Perdeu de vista no meio do caminho. O efeito fica parado a partir daí.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Segue o que você enquadrou';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Parar de seguir';
+
+  @override
   String get videoEditorLoopLabel => 'Alinhar loop';
 
   @override

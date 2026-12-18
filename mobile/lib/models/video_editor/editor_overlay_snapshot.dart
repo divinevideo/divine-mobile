@@ -111,7 +111,8 @@ class EditorOverlaySnapshot {
             tune.copyWith(startTime: w.start, endTime: w.end),
       ],
       // A saved clip is a video of its own, so an effect's animation starts
-      // over with it; the motion of its shape mask stays on its frames.
+      // over with it; the motion of its shape mask, and the path its centre
+      // follows, stay on their frames.
       effects: [
         for (final effect in effects)
           if (_windowFor(effect.startTime, effect.endTime, start, end)
@@ -130,7 +131,10 @@ class EditorOverlaySnapshot {
               case final w?)
             CustomVideoEffect(
               id: effect.id,
-              params: effect.params,
+              params: customVideoEffectParamsShiftedBy(
+                effect.params,
+                (effect.startTime ?? Duration.zero) - start - w.start,
+              ),
               startTime: w.start,
               endTime: w.end,
               shapeMask: effect.shapeMask?.shiftedBy(

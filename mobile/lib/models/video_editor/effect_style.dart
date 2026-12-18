@@ -15,7 +15,8 @@ import 'package:pro_video_editor/pro_video_editor.dart' show CustomVideoEffect;
 /// Its windows are on the timeline of the video it was saved from, which ends
 /// at [videoEnd]; [placedOn] moves them onto another one. A shape mask is not
 /// part of the look: it outlines something in one video's picture, so the
-/// style leaves it out. Neither is the day or time of day a date stamp shows
+/// style leaves it out, and so is the path a centre follows an object along
+/// in it. Neither is the day or time of day a date stamp shows
 /// when it was the day or time that video was recorded: the style shows the
 /// other video's there.
 @immutable
@@ -27,9 +28,9 @@ class EffectStyle extends Equatable {
   /// The style of [effects], on a video whose timeline ends at [videoEnd] and
   /// that was recorded on [dateStamp]'s day, at its time of day.
   ///
-  /// Each effect loses its shape mask, and a date stamp showing that day, or
-  /// that time of day, forgets it, so it shows the day and time of the video
-  /// the style is put on.
+  /// Each effect loses its shape mask and the path its centre follows, and a
+  /// date stamp showing that day, or that time of day, forgets it, so it
+  /// shows the day and time of the video the style is put on.
   factory EffectStyle.of(
     List<EditorVideoEffect> effects, {
     Duration? videoEnd,
@@ -37,7 +38,10 @@ class EffectStyle extends Equatable {
   }) => EffectStyle(
     effects: List.unmodifiable([
       for (final effect in effects)
-        _withoutRecording(effect.withShapeMask(null), dateStamp),
+        _withoutRecording(
+          effect.withShapeMask(null).withCenterPath(null),
+          dateStamp,
+        ),
     ]),
     videoEnd: videoEnd,
   );

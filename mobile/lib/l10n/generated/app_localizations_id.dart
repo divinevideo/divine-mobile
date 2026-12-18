@@ -12962,6 +12962,20 @@ class AppLocalizationsId extends AppLocalizations {
       'Kehilangan jejak di tengah jalan. Lapisan diam dari situ.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Buat efek mengikuti sesuatu yang bergerak';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Kehilangan jejak di tengah jalan. Efek diam dari situ.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Mengikuti yang kamu bingkai';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Berhenti mengikuti';
+
+  @override
   String get videoEditorLoopLabel => 'Selaraskan loop';
 
   @override

@@ -4384,6 +4384,53 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testSwirlFollowsItsCentreAlongAPath() {
+    // Half way between the path's second and third places, 0.1 s apart.
+    let effect = SwirlVideoEffect(params: [
+      "intensity": 0.8, "centerX": 0.1, "centerY": 0.9,
+      "centerPath": [0.2, 0.2, 0.3, 0.6, 0.7, 0.4],
+      "centerPathStepUs": 100_000,
+    ])
+    let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+      self.swirl(px, py, intensity: 0.8, center: [0.5, 0.5], radius: 1, direction: 1)
+    }
+    XCTAssertLessThan(compare(effect, seconds: 0.15, expected).worst, 0.003)
+  }
+
+  func testEffectCenterMovesAlongItsPathAndKeepsItsEnds() {
+    let center = EffectCenter.read([
+      "centerX": 0.5, "centerY": 0.5,
+      "centerPath": [0.1, 0.2, 0.5, 0.6, 0.9, 0.2],
+      "centerPathStepUs": 100_000,
+    ])
+
+    XCTAssertTrue(center.moves)
+    let cases: [(Int64, [Double])] = [
+      (-50_000, [0.1, 0.2]), (0, [0.1, 0.2]), (50_000, [0.3, 0.4]), (100_000, [0.5, 0.6]),
+      (175_000, [0.8, 0.3]), (3_000_000, [0.9, 0.2]),
+    ]
+    for (effectTimeUs, expected) in cases {
+      let at = center.at(effectTimeUs)
+      XCTAssertEqual(at[0], expected[0], accuracy: 1e-9, "\(effectTimeUs) µs")
+      XCTAssertEqual(at[1], expected[1], accuracy: 1e-9, "\(effectTimeUs) µs")
+    }
+  }
+
+  func testEffectCenterSitsStillWithoutAPathItCanRead() {
+    let unreadable: [[String: Any]] = [
+      [:],
+      ["centerPath": [0.1, 0.2, 0.3], "centerPathStepUs": 100_000],
+      ["centerPath": [0.1, 0.2], "centerPathStepUs": 0],
+      ["centerPath": "nope", "centerPathStepUs": 100_000],
+    ]
+    for params in unreadable {
+      let center = EffectCenter.read(params.merging(["centerX": 0.3, "centerY": 0.4]) { $1 })
+
+      XCTAssertFalse(center.moves)
+      XCTAssertEqual(center.at(50_000), [0.3, 0.4])
+    }
+  }
+
   func testRippleDrawsWhatTheAndroidShaderDraws() {
     let cases:
       [(intensity: Double, seconds: Double, center: [Double], spacing: Double, speed: Double)] = [
@@ -4810,6 +4857,14 @@ final class ShaderVideoEffectTests: XCTestCase {
       // where it looks moves far more.
       XCTAssertLessThan(compare(effect, seconds: seconds, expected).worst, 0.006, "\(params)")
     }
+  }
+
+  func testSlowZoomZoomsTowardsAPointAFollowedObjectMovedItTo() {
+    let moved = SlowZoom(zoomIn: true, centerX: 0.5, centerY: 0.5)
+      .at(progress: 0.6, strength: 1, towards: [0.1, 0.9])
+    let made = SlowZoom(zoomIn: true, centerX: 0.1, centerY: 0.9).at(progress: 0.6, strength: 1)
+
+    XCTAssertEqual(moved, made)
   }
 
   func testSlowZoomZoomsAsTheKotlinAndDartZoomsDo() {

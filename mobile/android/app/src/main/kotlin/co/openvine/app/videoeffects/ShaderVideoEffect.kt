@@ -256,3 +256,73 @@ class EffectFade(
         }
     }
 }
+
+/**
+ * Where an effect's centre is at each moment of its window, in shares of the
+ * frame's width from its left edge and of its height from its top edge.
+ *
+ * It sits where `centerX` and `centerY` put it, unless its centre follows an
+ * object tracked in the video (#11691): then the Dart editor adds
+ * `centerPath`, the centre's two shares one place after the other, one place
+ * every `centerPathStepUs` of the window from its start, and the centre moves
+ * between two on a straight line; past the last one it keeps the last, as
+ * [EffectFade] does with the sound's levels. Mirrors the Swift `EffectCenter`.
+ */
+class EffectCenter(
+    private val fixed: FloatArray,
+    path: FloatArray? = null,
+    stepUs: Double = 0.0,
+) {
+    private val path: FloatArray? =
+        if (path != null && path.size >= 2 && path.size % 2 == 0 && stepUs.isFinite() &&
+            stepUs > 0.0
+        ) {
+            path
+        } else {
+            null
+        }
+    private val stepUs = stepUs
+
+    /** Whether the centre moves over the window. */
+    val moves: Boolean get() = path != null
+
+    /** Where the centre is [effectTimeUs] after the effect's window started. */
+    fun at(effectTimeUs: Long): FloatArray {
+        val path = path ?: return fixed
+        val last = path.size / 2 - 1
+        val position = (effectTimeUs.toDouble() / stepUs).coerceIn(0.0, last.toDouble())
+        val index = position.toInt()
+        val next = minOf(index + 1, last)
+        val t = (position - index).toFloat()
+        return floatArrayOf(
+            (path[2 * index] + (path[2 * next] - path[2 * index]) * t).coerceIn(0f, 1f),
+            (path[2 * index + 1] + (path[2 * next + 1] - path[2 * index + 1]) * t).coerceIn(0f, 1f),
+        )
+    }
+
+    companion object {
+        const val PATH_PARAM = "centerPath"
+        const val PATH_STEP_PARAM = "centerPathStepUs"
+
+        /**
+         * The centre in [params]: on its `centerPath` when it follows an
+         * object, and otherwise at [fixed], `centerX` and `centerY` by default.
+         */
+        fun of(
+            params: Map<String, Any?>,
+            fixed: FloatArray = ShaderVideoEffect.centerOf(params),
+        ): EffectCenter = EffectCenter(
+            fixed,
+            pathOf(params[PATH_PARAM]),
+            (params[PATH_STEP_PARAM] as? Number)?.toDouble() ?: 0.0,
+        )
+
+        /** The places a channel sends: a list of numbers, or a typed array of them. */
+        private fun pathOf(value: Any?): FloatArray? = when (value) {
+            is FloatArray -> value
+            is DoubleArray -> FloatArray(value.size) { value[it].toFloat() }
+            is List<*> -> FloatArray(value.size) { (value[it] as? Number)?.toFloat() ?: 0.5f }
+            else -> null
+        }
+    }
+}

@@ -8,12 +8,15 @@ import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/extensions/layer_tracking.dart';
+import 'package:openvine/extensions/video_editor_extensions.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/layer_track_target.dart';
 import 'package:openvine/models/video_editor/track_frame_mapping.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/layer_keyframe_actions.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/tracking/effect_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_track_region_picker.dart';
 import 'package:openvine/widgets/video_editor/video_editor_blocking_overlay.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show Layer;
@@ -70,7 +73,7 @@ Future<void> trackLayerObject(
     targetAspectRatio: target.targetAspectRatio,
   );
   if (region == null || cubit.isClosed) return;
-  await cubit.track(layerId: layer.id, target: target, region: region);
+  await cubit.track(itemId: layer.id, target: target, region: region);
 }
 
 /// [layer] pinned to the object [track] followed through [target], or
@@ -152,8 +155,9 @@ class _TrackingSpinner extends StatelessWidget {
   }
 }
 
-/// Pins the layer to the tracked path once the object was followed, and
-/// says so when it could not be, or only part of the way.
+/// Pins the layer, or the centre of the video effect, to the tracked path
+/// once the object was followed, and says so when it could not be, or only
+/// part of the way.
 ///
 /// Kept at the scaffold level, always mounted, so the result lands even
 /// when the timeline controls changed while tracking ran.
@@ -177,7 +181,10 @@ class LayerTrackingResultListener extends StatelessWidget {
   void _onResult(BuildContext context, LayerTrackingState state) {
     final l10n = context.l10n;
     final message = switch (state.status) {
-      LayerTrackingStatus.followed => _pin(context, state),
+      LayerTrackingStatus.followed => switch (state.subject) {
+        LayerTrackingSubject.layer => _pin(context, state),
+        LayerTrackingSubject.effectCenter => _pinEffectCenter(context, state),
+      },
       LayerTrackingStatus.notFollowed => l10n.videoEditorTrackNotFollowed,
       LayerTrackingStatus.failed => l10n.videoEditorTrackFailed,
       LayerTrackingStatus.idle || LayerTrackingStatus.tracking => null,
@@ -200,7 +207,7 @@ class LayerTrackingResultListener extends StatelessWidget {
     if (track == null || target == null || editor == null || !editor.mounted) {
       return null;
     }
-    final index = editor.activeLayers.indexWhere((l) => l.id == state.layerId);
+    final index = editor.activeLayers.indexWhere((l) => l.id == state.itemId);
     // The layer was deleted while tracking ran.
     if (index < 0) return null;
     final pinned = layerPinnedToTrack(
@@ -218,5 +225,38 @@ class LayerTrackingResultListener extends StatelessWidget {
     return track.reachedStart && track.reachedEnd
         ? null
         : l10n.videoEditorTrackLostPartway;
+  }
+
+  /// Moves the centre of the tracked effect along its path, as one history
+  /// step, and returns what to tell the creator about it, if anything.
+  String? _pinEffectCenter(BuildContext context, LayerTrackingState state) {
+    final l10n = context.l10n;
+    final track = state.track;
+    final target = state.target;
+    final scope = VideoEditorScope.of(context);
+    final editor = scope.editor;
+    if (track == null || target == null || editor == null || !editor.mounted) {
+      return null;
+    }
+    final effects = editor.stateManager.videoEffectEntries;
+    final index = effects.indexWhere((e) => e.id == state.itemId);
+    // The effect was deleted while tracking ran.
+    if (index < 0) return null;
+    final pinned = effectPinnedToTrack(
+      effects[index],
+      track: track,
+      target: target,
+      mapping: TrackFrameMapping(
+        canvasSize: scope.canvasGeometry.renderSize,
+        videoAspectRatio: target.videoAspectRatio,
+        targetAspectRatio: target.targetAspectRatio,
+      ),
+    );
+    if (pinned == null) return l10n.videoEditorTrackNotFollowed;
+    effects[index] = pinned;
+    editor.setVideoEffectEntries(effects);
+    return track.reachedStart && track.reachedEnd
+        ? null
+        : l10n.videoEditorTrackEffectLostPartway;
   }
 }

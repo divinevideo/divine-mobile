@@ -11099,6 +11099,22 @@
   "@videoEditorTrackLostPartway": {
     "description": "Snackbar when tracking lost the object before the end, for example because it left the frame. The layer follows it up to there and then stays still."
   },
+  "videoEditorTrackEffectButtonSemanticLabel": "Make the effect follow something that moves",
+  "@videoEditorTrackEffectButtonSemanticLabel": {
+    "description": "Accessibility label for the Track button in the bar of a selected video effect in the video editor timeline: pins the effect's centre (a fisheye, a swirl, a shockwave) to a moving object."
+  },
+  "videoEditorTrackEffectLostPartway": "Lost sight of it partway. The effect holds still from there.",
+  "@videoEditorTrackEffectLostPartway": {
+    "description": "Snackbar when tracking lost the object before the end, for example because it left the frame. The effect's centre follows it up to there and then stays still."
+  },
+  "videoEditorEffectFollowsFramed": "Follows what you framed",
+  "@videoEditorEffectFollowsFramed": {
+    "description": "Shown in a video effect's settings in place of its position sliders while its centre follows an object the user framed and tracked."
+  },
+  "videoEditorEffectStopFollowing": "Stop following",
+  "@videoEditorEffectStopFollowing": {
+    "description": "Button in a video effect's settings that stops its centre following the tracked object; it then stays where the object was when it was marked."
+  },
   "videoEditorLoopLabel": "Align loop",
   "@videoEditorLoopLabel": {
     "description": "Optional editing-tools drawer action that aligns the loop join for the whole edit."

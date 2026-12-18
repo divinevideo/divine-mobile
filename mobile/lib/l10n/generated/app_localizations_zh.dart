@@ -12336,6 +12336,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTrackLostPartway => '中途跟丢了，从那里起图层保持不动。';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel => '让效果跟随移动的物体';
+
+  @override
+  String get videoEditorTrackEffectLostPartway => '中途跟丢了，从那里起效果保持不动。';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '跟随你框选的物体';
+
+  @override
+  String get videoEditorEffectStopFollowing => '停止跟随';
+
+  @override
   String get videoEditorLoopLabel => '对齐循环';
 
   @override

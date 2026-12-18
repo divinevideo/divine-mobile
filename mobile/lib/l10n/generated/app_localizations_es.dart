@@ -13190,6 +13190,20 @@ class AppLocalizationsEs extends AppLocalizations {
       'Se perdió a mitad de camino. La capa se queda quieta desde ahí.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Hacer que el efecto siga algo que se mueve';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Se perdió a mitad de camino. El efecto se queda quieto desde ahí.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Sigue lo que encuadraste';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Dejar de seguir';
+
+  @override
   String get videoEditorLoopLabel => 'Alinear bucle';
 
   @override

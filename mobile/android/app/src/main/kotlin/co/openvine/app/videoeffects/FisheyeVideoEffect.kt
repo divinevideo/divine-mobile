@@ -34,6 +34,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * of half the diagonal). `fadeInUs`, `fadeOutUs` and `durationUs` swell the
  * bulge from flat at the start of the effect's window and flatten it back at
  * its end; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class FisheyeVideoEffect(
     pinch: Boolean,
@@ -43,7 +44,7 @@ class FisheyeVideoEffect(
     private val scale = (if (pinch) -MAX_SCALE else MAX_SCALE) *
         ((params["intensity"] as? Number)?.toFloat()?.coerceIn(0f, 1f) ?: DEFAULT_INTENSITY)
 
-    private val center = ShaderVideoEffect.centerOf(params)
+    private val center = EffectCenter.of(params)
 
     private val radius = ShaderVideoEffect.numberOf(
         params,
@@ -87,7 +88,8 @@ class FisheyeVideoEffect(
         shader.setFloats("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
         shader.setFloat("uScale", scale * fade.at(effectTimeUs))
         // The shader counts y up from the bottom, the param down from the top.
-        shader.setFloats("uCenter", floatArrayOf(center[0], 1f - center[1]))
+        val at = center.at(effectTimeUs)
+        shader.setFloats("uCenter", floatArrayOf(at[0], 1f - at[1]))
         shader.setFloat("uRadius", radius)
         shader.draw()
     }

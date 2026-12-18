@@ -18,11 +18,13 @@ import 'package:unified_logger/unified_logger.dart';
 
 part 'layer_tracking_state.dart';
 
-/// Follows an object through a clip for a layer, one layer at a time.
+/// Follows an object through a clip for a layer, or for the centre of a
+/// video effect, one at a time.
 ///
-/// The editor's layers stay in the editor: this only reports the path, and
-/// the editor turns it into the layer's keyframes once [state] says the
-/// object was followed, then calls [resultHandled].
+/// The editor's layers and effects stay in the editor: this only reports the
+/// path, and the editor turns it into the layer's keyframes, or the path the
+/// effect's centre follows, once [state] says the object was followed, then
+/// calls [resultHandled].
 class LayerTrackingCubit extends Cubit<LayerTrackingState>
     with CloseGuardedEmit<LayerTrackingState> {
   LayerTrackingCubit({
@@ -38,17 +40,21 @@ class LayerTrackingCubit extends Cubit<LayerTrackingState>
   final CancelLayerTrackingFn _cancelTracking;
 
   /// Follows the object in [region] (fractions of the frame) of [target]'s
-  /// clip for the layer [layerId]. Does nothing while another track runs.
+  /// clip for the layer [itemId], or, for [LayerTrackingSubject.effectCenter],
+  /// the centre of the video effect [itemId]. Does nothing while another
+  /// track runs.
   Future<void> track({
-    required String layerId,
+    required String itemId,
     required LayerTrackTarget target,
     required Rect region,
+    LayerTrackingSubject subject = LayerTrackingSubject.layer,
   }) async {
     if (state.isTracking) return;
     emit(
       LayerTrackingState(
         status: LayerTrackingStatus.tracking,
-        layerId: layerId,
+        itemId: itemId,
+        subject: subject,
         target: target,
       ),
     );
@@ -56,9 +62,9 @@ class LayerTrackingCubit extends Cubit<LayerTrackingState>
       final track = await _trackObject(
         target: target,
         region: region,
-        taskId: LayerTrackingService.taskIdFor(layerId),
+        taskId: LayerTrackingService.taskIdFor(itemId),
         onProgress: (progress) {
-          if (state.isTracking && state.layerId == layerId) {
+          if (state.isTracking && state.itemId == itemId) {
             emitIfOpen(state.copyWith(progress: progress));
           }
         },
@@ -69,7 +75,8 @@ class LayerTrackingCubit extends Cubit<LayerTrackingState>
               ? LayerTrackingStatus.followed
               : LayerTrackingStatus.notFollowed,
           progress: 1,
-          layerId: layerId,
+          itemId: itemId,
+          subject: subject,
           target: target,
           track: track,
         ),
@@ -84,11 +91,11 @@ class LayerTrackingCubit extends Cubit<LayerTrackingState>
         category: LogCategory.video,
       );
       addError(error, stackTrace);
-      emitIfOpen(_failed(layerId));
+      emitIfOpen(_failed(itemId, subject));
     } on VideoRenderFailedException catch (error, stackTrace) {
       // The watchdog gave up; it reported the timeout itself.
       addError(error, stackTrace);
-      emitIfOpen(_failed(layerId));
+      emitIfOpen(_failed(itemId, subject));
     } catch (error, stackTrace) {
       Log.error(
         'Tracking failed: $error',
@@ -98,18 +105,24 @@ class LayerTrackingCubit extends Cubit<LayerTrackingState>
         stackTrace: stackTrace,
       );
       addError(Reportable(error, context: 'track'), stackTrace);
-      emitIfOpen(_failed(layerId));
+      emitIfOpen(_failed(itemId, subject));
     }
   }
 
-  static LayerTrackingState _failed(String layerId) =>
-      LayerTrackingState(status: LayerTrackingStatus.failed, layerId: layerId);
+  static LayerTrackingState _failed(
+    String itemId,
+    LayerTrackingSubject subject,
+  ) => LayerTrackingState(
+    status: LayerTrackingStatus.failed,
+    itemId: itemId,
+    subject: subject,
+  );
 
   /// Stops the track that runs now; [state] then goes back to idle.
   Future<void> cancel() async {
-    final layerId = state.layerId;
-    if (!state.isTracking || layerId == null) return;
-    await _cancelTracking(LayerTrackingService.taskIdFor(layerId));
+    final itemId = state.itemId;
+    if (!state.isTracking || itemId == null) return;
+    await _cancelTracking(LayerTrackingService.taskIdFor(itemId));
   }
 
   /// Forgets the last result once the editor applied or reported it.

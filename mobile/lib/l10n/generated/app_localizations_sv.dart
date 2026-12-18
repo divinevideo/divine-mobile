@@ -13072,6 +13072,20 @@ class AppLocalizationsSv extends AppLocalizations {
       'Tappade bort det på vägen. Lagret står still därifrån.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Låt effekten följa något som rör sig';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Tappade bort det på vägen. Effekten står still därifrån.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Följer det du ramade in';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Sluta följa';
+
+  @override
   String get videoEditorLoopLabel => 'Justera loop';
 
   @override

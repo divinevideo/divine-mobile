@@ -13009,6 +13009,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mất dấu giữa chừng. Từ đó lớp sẽ đứng yên.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Cho hiệu ứng đi theo thứ đang chuyển động';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Mất dấu giữa chừng. Từ đó hiệu ứng sẽ đứng yên.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Đang đi theo thứ bạn đã khoanh';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Ngừng đi theo';
+
+  @override
   String get videoEditorLoopLabel => 'Căn chỉnh vòng lặp';
 
   @override

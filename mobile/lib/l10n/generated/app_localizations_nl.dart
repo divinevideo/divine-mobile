@@ -13121,6 +13121,20 @@ class AppLocalizationsNl extends AppLocalizations {
       'Halverwege uit het oog verloren. Vanaf daar staat de laag stil.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Laat het effect iets volgen dat beweegt';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Halverwege uit het oog verloren. Vanaf daar staat het effect stil.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Volgt wat je hebt ingekaderd';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Niet meer volgen';
+
+  @override
   String get videoEditorLoopLabel => 'Loop uitlijnen';
 
   @override

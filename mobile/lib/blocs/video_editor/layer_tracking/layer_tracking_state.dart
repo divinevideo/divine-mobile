@@ -18,12 +18,22 @@ enum LayerTrackingStatus {
   failed,
 }
 
+/// What follows the tracked object.
+enum LayerTrackingSubject {
+  /// A layer: the path becomes its keyframes (#9848).
+  layer,
+
+  /// A video effect: the path moves its centre (#11691).
+  effectCenter,
+}
+
 /// The state of [LayerTrackingCubit].
 class LayerTrackingState extends Equatable {
   const LayerTrackingState({
     this.status = LayerTrackingStatus.idle,
     this.progress = 0,
-    this.layerId,
+    this.itemId,
+    this.subject = LayerTrackingSubject.layer,
     this.target,
     this.track,
   });
@@ -33,8 +43,12 @@ class LayerTrackingState extends Equatable {
   /// How much of the clip was tracked so far, 0..1.
   final double progress;
 
-  /// The layer the object is tracked for.
-  final String? layerId;
+  /// The layer or video effect the object is tracked for, as [subject]
+  /// says.
+  final String? itemId;
+
+  /// What follows the object: the layer or the video effect [itemId] names.
+  final LayerTrackingSubject subject;
 
   /// The clip and the stretch of the timeline the object is tracked in.
   final LayerTrackTarget? target;
@@ -48,11 +62,19 @@ class LayerTrackingState extends Equatable {
   LayerTrackingState copyWith({double? progress}) => LayerTrackingState(
     status: status,
     progress: progress ?? this.progress,
-    layerId: layerId,
+    itemId: itemId,
+    subject: subject,
     target: target,
     track: track,
   );
 
   @override
-  List<Object?> get props => [status, progress, layerId, target, track];
+  List<Object?> get props => [
+    status,
+    progress,
+    itemId,
+    subject,
+    target,
+    track,
+  ];
 }

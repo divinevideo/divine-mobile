@@ -12,6 +12,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
@@ -538,6 +539,99 @@ void main() {
         final edited = cubit.confirm().effects.first;
         expect(edited.type, EditorEffectType.swirl);
         expect(edited.shapeMask, mask);
+      });
+
+      group('an effect whose centre follows an object', () {
+        final path = EffectCenterPath(const [
+          (time: Duration.zero, center: Offset(0.2, 0.2)),
+          (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+        ]);
+        final swirl = EditorVideoEffect.of(
+          id: 'swirl',
+          type: EditorEffectType.swirl,
+          intensity: 0.6,
+          startTime: const Duration(seconds: 1),
+          endTime: const Duration(seconds: 3),
+        ).withCenter(const Offset(0.5, 0.5)).withCenterPath(path);
+
+        test('keeps following it when the pick has a centre too, and '
+            'previews it there', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..selectType(EditorEffectType.ripple);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, path);
+          // The pick previews over the whole video, so the place a second
+          // after the effect's start at 1 s is 2 s from there.
+          expect(
+            cubit.state.selection!.centerPath!.points.last.time,
+            const Duration(seconds: 2),
+          );
+          final edited = cubit.confirm().effects.first;
+          expect(edited.type, EditorEffectType.ripple);
+          expect(edited.centerPath, path);
+        });
+
+        test('leaves an unchanged effect as it is', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl');
+          addTearDown(cubit.close);
+
+          expect(identical(cubit.confirm().effects.first, swirl), isTrue);
+        });
+
+        test('stops following it when the pick has no centre', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..selectType(EditorEffectType.rainbowCycle);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, isNull);
+          expect(cubit.confirm().effects.first.centerPath, isNull);
+        });
+
+        test('stops following it when asked, the centre staying where it '
+            'was marked', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..stopFollowing();
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, isNull);
+          final edited = cubit.confirm().effects.first;
+          expect(edited.centerPath, isNull);
+          expect(edited.centerAt(Duration.zero), const Offset(0.5, 0.5));
+        });
+
+        test('keeps where the object was marked when its look is reset', () {
+          final marked = swirl.withCenter(const Offset(0.3, 0.7));
+          final cubit = buildCubit()
+            ..syncApplied([marked, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..setSetting(EffectSettingKeys.size, 1.8)
+            ..resetSettings(EffectSettingGroup.look)
+            ..stopFollowing();
+          addTearDown(cubit.close);
+
+          final edited = cubit.confirm().effects.first;
+          expect(edited.centerAt(Duration.zero), const Offset(0.3, 0.7));
+        });
+
+        test('follows it again when editing starts anew', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..stopFollowing()
+            ..startEditing(effectId: 'swirl');
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, path);
+        });
       });
 
       test('removes an edited effect dialed down to no intensity', () {

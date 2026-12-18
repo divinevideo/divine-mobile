@@ -13214,6 +13214,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Unterwegs aus den Augen verloren. Ab da bleibt die Ebene stehen.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Effekt etwas Bewegtem folgen lassen';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Unterwegs aus den Augen verloren. Ab da bleibt der Effekt stehen.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Folgt dem, was du eingerahmt hast';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Nicht mehr folgen';
+
+  @override
   String get videoEditorLoopLabel => 'Loop ausrichten';
 
   @override

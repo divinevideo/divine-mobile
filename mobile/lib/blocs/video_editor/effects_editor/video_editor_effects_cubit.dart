@@ -11,6 +11,7 @@ import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
@@ -160,6 +161,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         onBeat: current?.onBeat ?? false,
         soundBand: current?.soundBand,
         clearSoundBand: current?.soundBand == null,
+        stopsFollowing: false,
         isSettingsOpen: false,
         isPickingFromPicture: false,
         startedPlayback: startedPlayback,
@@ -186,7 +188,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// settings as they share their structure (the circle's shape, say). The
   /// part of the sound the effect follows stays, as it says what the video
   /// does rather than how one effect looks; one that cannot follow the sound
-  /// ignores it.
+  /// ignores it. So does the object an edited effect's centre follows (see
+  /// [VideoEditorEffectsState.selectionCenterPath]).
   void selectType(EditorEffectType type) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
@@ -237,6 +240,14 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// It only applies to an effect that [EditorEffectType.canFollowSound].
   void setSoundBand(EffectSoundBand? band) {
     emit(state.copyWith(soundBand: band, clearSoundBand: band == null));
+  }
+
+  /// Stops the centre of the edited effect following the object it was
+  /// pinned to: it stays where its `centerX` and `centerY` settings put it,
+  /// the object's place on the frame it was marked on. See
+  /// [VideoEditorEffectsState.selectionCenterPath].
+  void stopFollowing() {
+    emit(state.copyWith(stopsFollowing: true));
   }
 
   /// Sets the intensity of the picked effect, clamped to 0..1.
@@ -308,13 +319,20 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   }
 
   /// Puts the settings of the picked effect in [group] back to their
-  /// defaults.
+  /// defaults. While its centre follows an object, where the centre sits
+  /// stays: it is where the object was marked, and where the centre stays
+  /// should it stop following (see [stopFollowing]).
   void resetSettings(EffectSettingGroup group) {
     final type = state.selectedType;
     if (type == null) return;
+    final follows = state.selectionCenterPath != null;
     final keys = {
       for (final setting in effectSettingsOf(type))
-        if (setting.group == group) setting.key,
+        if (setting.group == group &&
+            !(follows &&
+                (setting.key == EffectSettingKeys.centerX ||
+                    setting.key == EffectSettingKeys.centerY)))
+          setting.key,
     };
     emit(
       state.copyWith(
@@ -416,6 +434,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           entry.intensity == picked.intensity &&
           entry.onBeat == picked.onBeat &&
           entry.soundBand == picked.soundBand &&
+          entry.centerPath == state.selectionCenterPath &&
           const DeepCollectionEquality().equals(
             settings,
             effectSettingValuesOf(entry.type, _paramsOf(entry)),
@@ -437,9 +456,13 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
               settings: settings,
             )
             .withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut)
-            // A new window takes the mask as the selection previewed it,
-            // its motion still on the frames it was set on.
-            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask),
+            // A new window takes the mask and the centre's path as the
+            // selection previewed them, their motion still on the frames
+            // they were set on.
+            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask)
+            .withCenterPath(
+              keepsWindow ? state.selectionCenterPath : picked.centerPath,
+            ),
       );
     }
     if (committedId == null && picked != null) {

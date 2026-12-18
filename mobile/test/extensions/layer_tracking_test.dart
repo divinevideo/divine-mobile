@@ -1,4 +1,5 @@
-// ABOUTME: Tests how a tracked object's path becomes a layer's keyframes.
+// ABOUTME: Tests how a tracked object's path becomes a layer's keyframes
+// ABOUTME: and the path an effect's centre follows.
 
 import 'dart:ui';
 
@@ -207,6 +208,90 @@ void main() {
           target: target(),
           mapping: mapping,
           placementAt: (_) => placement,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('trackedEffectCenterPath', () {
+    test("puts the effect's centre on the object, timed from the effect's "
+        'start', () {
+      final tracked = trackedEffectCenterPath(
+        track: crossing(),
+        target: target(),
+        mapping: mapping,
+        effectStart: ms * 500,
+      )!;
+
+      // A steady crossing needs no place between its two ends.
+      expect(tracked.path.points.map((p) => p.time), [ms * -500, ms * 1500]);
+      expect(
+        tracked.path.points.first.center,
+        offsetNear(const Offset(0.3, 0.5)),
+      );
+      expect(
+        tracked.path.points.last.center,
+        offsetNear(const Offset(0.7, 0.5)),
+      );
+      expect(tracked.marked, offsetNear(const Offset(0.5, 0.5)));
+    });
+
+    test('keeps a place where the object turns a corner', () {
+      final tracked = trackedEffectCenterPath(
+        track: crossing(
+          centerAt: (seconds) => seconds <= 1
+              ? Offset(0.2 + 0.3 * seconds, 0.5)
+              : Offset(0.5, 0.5 - 0.3 * (seconds - 1)),
+        ),
+        target: target(),
+        mapping: mapping,
+        effectStart: Duration.zero,
+      )!;
+
+      expect(tracked.path.points.map((p) => p.time), [
+        Duration.zero,
+        ms * 1000,
+        ms * 2000,
+      ]);
+      expect(tracked.path.at(ms * 1000), offsetNear(const Offset(0.5, 0.5)));
+      expect(tracked.path.at(ms * 2000), offsetNear(const Offset(0.5, 0.2)));
+    });
+
+    test('only follows the object inside the stretch it was tracked for', () {
+      final tracked = trackedEffectCenterPath(
+        track: crossing(),
+        target: target(start: ms * 500, end: ms * 1500),
+        mapping: mapping,
+        effectStart: Duration.zero,
+      )!;
+
+      expect(tracked.path.points.first.time, ms * 500);
+      expect(tracked.path.points.last.time, ms * 1500);
+      expect(
+        tracked.path.at(Duration.zero),
+        offsetNear(const Offset(0.4, 0.5)),
+      );
+    });
+
+    test('gives nothing for a track that stays on the marked frame', () {
+      final track = VideoObjectTrack(
+        anchorTime: ms * 1000,
+        samples: [
+          ObjectTrackSample(
+            time: ms * 1000,
+            center: const Offset(0.5, 0.5),
+            size: const Size(0.2, 0.1),
+          ),
+        ],
+      );
+
+      expect(
+        trackedEffectCenterPath(
+          track: track,
+          target: target(),
+          mapping: mapping,
+          effectStart: Duration.zero,
         ),
         isNull,
       );

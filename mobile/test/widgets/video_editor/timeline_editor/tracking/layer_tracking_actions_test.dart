@@ -1,5 +1,6 @@
 // ABOUTME: Tests pinning a layer to a tracked object: the keyframes it gets,
-// ABOUTME: the progress overlay, and how the result reaches the editor.
+// ABOUTME: the progress overlay, and how the result reaches the editor, for
+// ABOUTME: a layer and for an effect's centre.
 
 import 'dart:async';
 
@@ -13,14 +14,18 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/layer_track_target.dart';
 import 'package:openvine/models/video_editor/track_frame_mapping.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_layer_view.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/tracking/effect_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -38,6 +43,8 @@ class _MockVideoEditorMainBloc
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
+
+class _MockStateManager extends Mock implements StateManager {}
 
 class _FakeLayer extends Fake implements Layer {}
 
@@ -262,7 +269,7 @@ void main() {
         AppLocalizations.of(tester.element(find.byType(Scaffold)));
 
     Future<void> startTracking() =>
-        cubit.track(layerId: 'layer', target: _target(), region: Rect.zero);
+        cubit.track(itemId: 'layer', target: _target(), region: Rect.zero);
 
     group('LayerTrackingProgressOverlay', () {
       testWidgets('shows nothing while nothing is tracked', (tester) async {
@@ -384,6 +391,158 @@ void main() {
             layer: any(named: 'layer'),
           ),
         );
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    });
+
+    group("an effect's centre", () {
+      late _MockStateManager stateManager;
+      late List<Map<String, dynamic>> history;
+      final swirl = EditorVideoEffect.of(
+        id: 'swirl',
+        type: EditorEffectType.swirl,
+        intensity: 0.6,
+        startTime: _ms * 500,
+        endTime: const Duration(seconds: 2),
+      );
+
+      setUp(() {
+        stateManager = _MockStateManager();
+        history = [];
+        when(() => editor.stateManager).thenReturn(stateManager);
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.effectsStateHistoryKey: [swirl.toMap()],
+        });
+        when(() => editor.addHistory(meta: any(named: 'meta'))).thenAnswer((
+          invocation,
+        ) {
+          history.add(
+            invocation.namedArguments[#meta] as Map<String, dynamic>,
+          );
+        });
+      });
+
+      Future<void> trackCentre() => cubit.track(
+        itemId: 'swirl',
+        target: _target(),
+        region: Rect.zero,
+        subject: LayerTrackingSubject.effectCenter,
+      );
+
+      EditorVideoEffect committed() => videoEffectEntriesFromMeta(
+        history.single[VideoEditorConstants.effectsStateHistoryKey],
+      ).single;
+
+      testWidgets('puts the centre on the path as one history step', (
+        tester,
+      ) async {
+        await pump(tester);
+        unawaited(trackCentre());
+        await tester.pump();
+        pending.complete(_track());
+        await tester.pump();
+        await tester.pump();
+
+        final pinned = committed();
+        // Timed from the effect's start at half a second.
+        expect(pinned.centerPath?.points.first.time, _ms * -500);
+        expect(pinned.centerAt(_ms * 1500).dx, closeTo(0.6, 1e-6));
+        // Where the object was marked is where the centre stays without it.
+        expect(
+          pinned.withCenterPath(null).centerAt(Duration.zero).dx,
+          closeTo(0.5, 1e-6),
+        );
+        verifyNever(
+          () => editor.replaceLayer(
+            index: any(named: 'index'),
+            layer: any(named: 'layer'),
+          ),
+        );
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('says the effect holds still once the object got lost', (
+        tester,
+      ) async {
+        await pump(tester);
+        unawaited(trackCentre());
+        await tester.pump();
+        pending.complete(_track(reachedEnd: false));
+        await tester.pump();
+        await tester.pump();
+
+        expect(committed().centerPath, isNotNull);
+        expect(
+          find.text(l10n(tester).videoEditorTrackEffectLostPartway),
+          findsOne,
+        );
+      });
+
+      group('trackEffectCenter', () {
+        final item = TimelineOverlayItem(
+          id: 'swirl',
+          type: TimelineOverlayType.effect,
+          startTime: _ms * 500,
+          endTime: const Duration(seconds: 2),
+          effectType: EditorEffectType.swirl,
+        );
+
+        testWidgets('moves the playhead onto the effect first', (
+          tester,
+        ) async {
+          await pump(
+            tester,
+            playTime: _ms * 3000,
+            onOpen: (context) =>
+                trackEffectCenter(context, 'swirl', item: item),
+          );
+          await tester.tap(find.text('open'));
+          await tester.pump();
+
+          verify(
+            () => mainBloc.add(VideoEditorSeekRequested(_ms * 500)),
+          ).called(1);
+        });
+
+        testWidgets('says when the clip under the playhead cannot be '
+            'tracked', (tester) async {
+          await pump(
+            tester,
+            clips: [
+              DivineVideoClip(
+                id: 'still',
+                video: EditorVideo.file('/docs/still.mp4'),
+                duration: const Duration(seconds: 2),
+                recordedAt: DateTime(2026),
+                targetAspectRatio: model.AspectRatio.square,
+                originalAspectRatio: 1,
+                isFreezeFrame: true,
+              ),
+            ],
+            onOpen: (context) =>
+                trackEffectCenter(context, 'swirl', item: item),
+          );
+          await tester.tap(find.text('open'));
+          await tester.pump();
+
+          expect(
+            find.text(l10n(tester).videoEditorTrackUnavailable),
+            findsOne,
+          );
+          expect(cubit.state.isTracking, isFalse);
+        });
+      });
+
+      testWidgets('leaves an effect deleted meanwhile alone', (tester) async {
+        when(() => stateManager.activeMeta).thenReturn({});
+        await pump(tester);
+        unawaited(trackCentre());
+        await tester.pump();
+        pending.complete(_track());
+        await tester.pump();
+        await tester.pump();
+
+        expect(history, isEmpty);
         expect(find.byType(SnackBar), findsNothing);
       });
     });

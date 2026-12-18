@@ -31,20 +31,21 @@ import pro_video_editor
 /// blur hits; see ``BlurHits`` and
 /// ``ShatteredGlass/breakAt(beatsUs:effectTimeUs:)``. `fadeInUs`, `fadeOutUs`
 /// and `durationUs` fade its strength in and out; see ``EffectFade``.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class ShatteredGlassVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.shatteredGlass"
 
   private let intensity: Double
   private let fade: EffectFade
-  private let center: [Double]
+  private let center: EffectCenter
   private let cracks: Int
   private let beatsUs: [Int64]?
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
-    center = Self.readCenter(params)
+    center = EffectCenter.read(params)
     cracks = ShatteredGlass.cracks(size: Self.readNumber(params, "size", fallback: 1, in: 0.5...2))
     beatsUs = BlurHits.beats(params)
     super.init(function: Self.function, source: Self.source)
@@ -64,7 +65,7 @@ final class ShatteredGlassVideoEffect: ShaderVideoEffect {
       * fade.at(effectTimeUs)
     guard strength > 0 else { return nil }
     let seed = ShatteredGlass.breakAt(beatsUs: beatsUs, effectTimeUs: effectTimeUs)
-    return [strength] + center + [Double(cracks), Double(seed)]
+    return [strength] + center.at(effectTimeUs) + [Double(cracks), Double(seed)]
   }
 
   static let function = "divineShatteredGlass"
