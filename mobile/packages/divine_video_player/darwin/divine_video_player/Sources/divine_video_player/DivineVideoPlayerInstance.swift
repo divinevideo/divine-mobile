@@ -1617,16 +1617,27 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         if spd == 0 {
             playsWhenLeavingEnd = false
             resumesSeekOnForeground = false
-            resumesAfterLoopingRebuild = false
-            if !defersPlaybackForSeek {
-                player?.rate = 0
-            }
-        } else if !defersPlaybackForSeek && mayPlay && (player?.rate ?? 0) > 0 {
-            // Setting AVPlayer.rate starts a paused player too.
-            cancelPendingPreroll()
-            player?.rate = Float(spd)
         }
-        if !defersPlaybackForSeek {
+        if defersPlaybackForSeek {
+            if spd == 0 {
+                resumesAfterLoopingRebuild = false
+            } else if !playbackLifecycle.requiresExplicitPlayback && mayPlay {
+                resumesAfterLoopingRebuild = true
+            }
+        } else if spd == 0 {
+            player?.rate = 0
+            audioOverlayManager.setSpeed(spd)
+        } else {
+            // Setting AVPlayer.rate starts a paused player too, so explicit-Play
+            // hosts only apply a live rate change while already playing.
+            let mayApplyRate =
+                mayPlay
+                && (!playbackLifecycle.requiresExplicitPlayback
+                    || (player?.rate ?? 0) > 0)
+            if mayApplyRate {
+                cancelPendingPreroll()
+                player?.rate = Float(spd)
+            }
             audioOverlayManager.setSpeed(spd)
         }
         // The loop plays the recording at its own rate and has no stretcher
