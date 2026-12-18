@@ -65,35 +65,54 @@ class SeriesPartCutter {
       throw StateError('Series draft ${series.id} has no render');
     }
     final stamp = DateTime.now().microsecondsSinceEpoch;
-    final outputPath = p.join(
-      (await _outputDirectory()).path,
-      '${partId}_$stamp.mp4',
+    final directory = (await _outputDirectory()).path;
+    // One file per part of one render. A retry of a part whose event may be
+    // out already posts this same file again, so the event keeps its address
+    // and replaces the one a relay holds instead of adding a second video.
+    final renderPath = rendered.requireVideo.file?.path;
+    final cutPath = p.join(
+      directory,
+      renderPath == null
+          ? '${partId}_${stamp}_cut.mp4'
+          : '${p.basenameWithoutExtension(renderPath)}_part_'
+                '${window.start.inMilliseconds}-'
+                '${window.end.inMilliseconds}.mp4',
     );
+    var cutReady = File(cutPath).existsSync();
+    final writingPath = p.join(directory, '${partId}_$stamp.mp4');
     final taskId = 'series_part_$stamp';
-    var renderSettled = false;
+    var renderSettled = cutReady;
     var handedOff = false;
-    final render = Future<void>.sync(
-      () => _render(
-        outputPath,
-        VideoRenderData(
-          id: taskId,
-          videoSegments: [VideoSegment(video: rendered.requireVideo)],
-          startTime: window.start,
-          endTime: window.end,
-        ),
-      ),
-    ).whenComplete(() => renderSettled = true);
+    final render = cutReady
+        ? Future<void>.value()
+        : Future<void>.sync(
+            () => _render(
+              writingPath,
+              VideoRenderData(
+                id: taskId,
+                videoSegments: [VideoSegment(video: rendered.requireVideo)],
+                startTime: window.start,
+                endTime: window.end,
+              ),
+            ),
+          ).whenComplete(() => renderSettled = true);
     try {
-      await VideoRenderWatchdog.run(
-        render: render,
-        taskId: taskId,
-        cancelTask: VideoEditorRenderService.cancelTask,
-        timeout: VideoEditorConstants.clipTrimWatchdogTimeout,
-        reason: 'series part cut failed',
-      );
+      if (!cutReady) {
+        await VideoRenderWatchdog.run(
+          render: render,
+          taskId: taskId,
+          cancelTask: VideoEditorRenderService.cancelTask,
+          timeout: VideoEditorConstants.clipTrimWatchdogTimeout,
+          reason: 'series part cut failed',
+        );
+        // Written under a name of its own first, so a cut cut short never
+        // passes for a finished one.
+        File(writingPath).renameSync(cutPath);
+        cutReady = true;
+      }
       final clip = rendered.copyWith(
         id: partId,
-        video: EditorVideo.file(outputPath),
+        video: EditorVideo.file(cutPath),
         duration: window.duration,
         stickerRegions: _regionsInWindow(rendered.stickerRegions, window),
       );
@@ -110,7 +129,10 @@ class SeriesPartCutter {
       throw VideoRenderFailedException.native(error);
     } finally {
       if (!handedOff) {
-        final cleanup = _removeAfterRender(render, outputPath);
+        final cleanup = _removeAfterRender(render, [
+          writingPath,
+          if (cutReady) cutPath,
+        ]);
         if (renderSettled) {
           await cleanup;
         } else {
@@ -129,24 +151,26 @@ class SeriesPartCutter {
 
   Future<void> _removeAfterRender(
     Future<void> render,
-    String outputPath,
+    List<String> paths,
   ) async {
     try {
       await render;
     } on Object {
       // A failed writer may have left a partial file all the same.
     }
-    try {
-      final output = File(outputPath);
-      if (output.existsSync()) output.deleteSync();
-    } on FileSystemException catch (error, stackTrace) {
-      Log.warning(
-        'Could not remove failed series cut $outputPath',
-        name: 'SeriesPartCutter',
-        category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
-      );
+    for (final path in paths) {
+      try {
+        final output = File(path);
+        if (output.existsSync()) output.deleteSync();
+      } on FileSystemException catch (error, stackTrace) {
+        Log.warning(
+          'Could not remove failed series cut $path',
+          name: 'SeriesPartCutter',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 }

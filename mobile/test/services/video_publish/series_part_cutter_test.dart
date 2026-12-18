@@ -71,8 +71,10 @@ void main() {
           final rendered = <(String, VideoRenderData)>[];
           final proven = <(DivineVideoClip, List<DivineVideoClip>, Object)>[];
           final cutter = SeriesPartCutter(
-            render: (outputPath, task) async =>
-                rendered.add((outputPath, task)),
+            render: (outputPath, task) async {
+              File(outputPath).writeAsStringSync('cut');
+              rendered.add((outputPath, task));
+            },
             prove:
                 ({
                   required clip,
@@ -98,7 +100,10 @@ void main() {
             '/tmp/render.mp4',
           );
           expect(part.clip.id, 'publish_1_part2');
-          expect(part.clip.video?.file?.path, outputPath);
+          expect(
+            part.clip.video?.file?.path,
+            path.join(outputDirectory.path, 'render_part_6300-12600.mp4'),
+          );
           expect(part.clip.duration, _window.duration);
           expect(part.proofManifestJson, '{"videoHash":"part"}');
           final (provenClip, sources, history) = proven.single;
@@ -140,7 +145,8 @@ void main() {
           );
           final cutter = SeriesPartCutter(
             outputDirectory: () async => outputDirectory,
-            render: (_, _) async {},
+            render: (outputPath, _) async =>
+                File(outputPath).writeAsStringSync('cut'),
             prove: ({
               required clip,
               required clips,
@@ -305,8 +311,35 @@ void main() {
           outputDirectory: () async => outputDirectory,
         );
         final part = await cutter.cut(_seriesDraft(), _window, 'part');
-        expect(part.clip.video?.file?.path, output.path);
-        expect(output.existsSync(), isTrue);
+        final cut = File(part.clip.video!.file!.path);
+        expect(cut.readAsStringSync(), 'rendered');
+        expect(path.dirname(cut.path), outputDirectory.path);
+        expect(output.existsSync(), isFalse);
+      });
+
+      test('posts the cut of an earlier attempt again', () async {
+        Future<String> cutOnce(RenderSeriesPart render) async {
+          final part = await SeriesPartCutter(
+            render: render,
+            prove: ({
+              required clip,
+              required clips,
+              required editorStateHistory,
+            }) async => null,
+            outputDirectory: () async => outputDirectory,
+          ).cut(_seriesDraft(), _window, 'part');
+          return part.clip.video!.file!.path;
+        }
+
+        final first = await cutOnce(
+          (outputPath, _) async => File(outputPath).writeAsStringSync('first'),
+        );
+        final again = await cutOnce(
+          (_, _) async => fail('cut the same part of the same render twice'),
+        );
+
+        expect(again, first);
+        expect(File(again).readAsStringSync(), 'first');
       });
 
       test('removes the cut when its proof throws', () async {
@@ -327,6 +360,7 @@ void main() {
           throwsStateError,
         );
         expect(output.existsSync(), isFalse);
+        expect(outputDirectory.listSync(), isEmpty);
       });
 
       for (final nativeFails in [false, true]) {
