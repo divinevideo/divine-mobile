@@ -393,8 +393,7 @@ class RetryIdentityTest(unittest.TestCase):
         runner.record_invalid_android_upload(runtime.ledger, saved, 10, [])
         self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
-    def mixed_tick(self, level, state, ledger):
-        candidate = "b" * 40
+    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40):
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
             "GITHUB_REPOSITORY": "owner/repo",
@@ -437,6 +436,54 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual([(a["kind"], a["number"]) for a in live], [("retry-android-upload", 10)])
         self.assertIn("Would android: " + live[0]["kind"], preview)
         self.assertNotIn("Would android: build", preview)
+
+    def test_ledger_recovery_excludes_rejected_build_before_selecting_deferrals(self):
+        rejected = {"number": 10, "status": "deferred", "sha": "a" * 40}
+        for newer in (False, True):
+            with self.subTest(newer=newer):
+                ledger = release_train_fakes.MemoryLedgerStore({
+                    "uploads/android/10.json": rejected,
+                    "uploads/android/10.invalid.json": {
+                        "number": 10, "status": "failed", "reason": "invalid-bundle",
+                    },
+                })
+                if newer:
+                    ledger.files["uploads/android/11.json"] = rejected | {"number": 11}
+                state = {}
+                if newer:
+                    action = rejected | {"kind": "retry-android-upload", "platform": "android"}
+                    state = {
+                        "deferred_android": rejected,
+                        "operations": {runner.operation_key(action): {"action": action, "status": "started"}},
+                    }
+                android, saved, _ = self.mixed_tick("build", state, ledger)
+                self.assertEqual(android, [])
+                self.assertEqual(saved["invalid_android_uploads"], [10])
+                self.assertEqual(saved["resolved_android_uploads"], [10])
+                self.assertEqual(saved.get("deferred_android", {}).get("number"), 11 if newer else None)
+                runner.acknowledge(saved, "android-upload:10", {})
+                saved["last_build_started"]["ios"] = 0
+                android, _, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+                self.assertEqual(len(android), 1)
+                if newer:
+                    self.assertEqual((android[0]["kind"], android[0]["number"]), ("retry-android-upload", 11))
+                else:
+                    self.assertEqual(android[0]["kind"], "build")
+
+    def test_unreadable_rejection_stops_only_android_even_after_acknowledgement(self):
+        path = "uploads/android/10.invalid.json"
+        for level in ("production", "dry-run"):
+            with self.subTest(level=level):
+                ledger = Mock()
+                ledger.paths.return_value = [path]
+                ledger.read_json.side_effect = runner.LedgerError("private diagnostic")
+                state = {"acknowledged": ["android-upload:10"], "invalid_android_uploads": [10]}
+                android, _, output = self.mixed_tick(level, state, ledger)
+                self.assertEqual(android, [])
+                self.assertIn(path, output)
+                self.assertNotIn("private diagnostic", output)
+                self.assertNotIn("Would android:", output)
+                ledger.create_json.assert_not_called()
 
     def test_android_rejection_repair_respects_platform_level_and_allows_ios_build(self):
         for level in ("off", "dry-run", "build", "production"):

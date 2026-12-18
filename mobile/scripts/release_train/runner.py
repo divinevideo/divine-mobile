@@ -301,6 +301,60 @@ def resolve_android_upload(state, number):
         state.pop("deferred_android")
 
 
+def reject_android_upload(state, number):
+    invalid = state.setdefault("invalid_android_uploads", [])
+    if number not in invalid:
+        invalid.append(number)
+    resolve_android_upload(state, number)
+    key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
+    if key in state.get("operations", {}):
+        state["operations"][key]["status"] = "invalid-bundle"
+    if state.get("holds", {}).get("android") == key:
+        state["holds"].pop("android")
+
+
+def discover_android_uploads(ledger, state, snapshot, errors):
+    """Restore terminal decisions before considering the original deferrals."""
+    uploaded = {b["number"] for b in snapshot.get("android", {}).get("internal", [])}
+    path = "uploads/android/"
+    try:
+        paths = [p for p in ledger.paths() if p.startswith("uploads/android/")]
+        for path in sorted(paths, key=lambda p: (not p.endswith(".invalid.json"), p)):
+            record = ledger.read_json(path)
+            number = record.get("number")
+            if type(number) is not int or number <= 0:
+                raise LedgerError("Invalid upload number")
+            if path.endswith(".invalid.json"):
+                if (
+                    path != f"uploads/android/{number}.invalid.json"
+                    or record.get("status") != "failed"
+                    or record.get("reason") != "invalid-bundle"
+                ):
+                    raise LedgerError("Inconsistent bundle rejection")
+                reject_android_upload(state, number)
+                restore_invalid_android_hold(state)
+            elif number in uploaded:
+                resolve_android_upload(state, number)
+            elif record.get("status") == "deferred":
+                if number in state.get("resolved_android_uploads", []):
+                    continue
+                if state.get("deferred_android", {}).get("number", number) != number:
+                    errors.append("android: multiple deferred artifacts require operator reconciliation")
+                    return
+                state["deferred_android"] = {
+                    k: v for k, v in record.items() if k != "release_notes"
+                }
+            elif record.get("status") == "failed":
+                hold = f"android-upload:{number}"
+                existing = state.get("holds", {}).get("android")
+                if hold not in state.get("acknowledged", []) and (
+                    existing is None or (isinstance(existing, str) and existing.startswith("android-upload:"))
+                ):
+                    state.setdefault("holds", {})["android"] = hold
+    except LedgerError:
+        errors.append(f"android: could not verify {path}")
+
+
 def record_invalid_android_upload(ledger, state, number, errors):
     # A rolled-back runner rebuilds upload holds only from failed ledger
     # entries. Keep the original deferred entry immutable, even on rollback.
@@ -391,11 +445,8 @@ def execute_plan(plan, state, snapshot, store, provider):
         except InvalidAndroidBundleError as error:
             # The retained digest matched, so retrying cannot repair these bytes.
             number = action["number"]
-            state.setdefault("invalid_android_uploads", []).append(number)
-            # Previous runners only know the resolved list. Without it a
-            # rollback rediscovers the immutable deferred record forever.
-            resolve_android_upload(state, number)
-            operation.update(status="invalid-bundle", error=str(error))
+            reject_android_upload(state, number)
+            operation["error"] = str(error)
             # Until the failure record exists, even older runners must block
             # direct builds. Their dispatch timeout could erase an upload hold.
             state.setdefault("holds", {})["android"] = f"android-recording:{number}"
@@ -2249,43 +2300,10 @@ def main(env=os.environ):
             ):
                 record_invalid_android_upload(runtime.ledger, planning_state, number, repair_errors)
     if levels["android"] != "off" and not repair_errors:
-        # Discover manual as well as scheduled publishing deferrals, across restarts.
-        uploaded = {
-            b["number"] for b in snapshot.get("android", {}).get("internal", [])
-        }
-        for path in sorted(runtime.ledger.paths()):
-            if path.startswith("uploads/android/"):
-                record = runtime.ledger.read_json(path)
-                if (
-                    record["number"] not in uploaded
-                    and record["number"]
-                    not in planning_state.get("resolved_android_uploads", [])
-                    and record.get("status") == "deferred"
-                ):
-                    if (
-                        planning_state.get("deferred_android")
-                        and planning_state["deferred_android"]["number"] != record["number"]
-                    ):
-                        raise ProviderError(
-                            "Multiple deferred Android artifacts require operator reconciliation"
-                        )
-                    planning_state["deferred_android"] = {
-                        name: value for name, value in record.items() if name != "release_notes"
-                    }
-                elif record["number"] in uploaded:
-                    resolve_android_upload(planning_state, record["number"])
-                elif record.get("status") == "failed" and "android-upload:" + str(
-                    record["number"]
-                ) not in planning_state.get("acknowledged", []):
-                    existing_hold = planning_state.get("holds", {}).get("android")
-                    if existing_hold is None or (
-                        isinstance(existing_hold, str)
-                        and existing_hold.startswith("android-upload:")
-                    ):
-                        planning_state.setdefault("holds", {})["android"] = "android-upload:" + str(
-                            record["number"]
-                        )
-    plan = plan_tick(snapshot, planning_state, levels)
+        discover_android_uploads(runtime.ledger, planning_state, snapshot, repair_errors)
+    # Missing Android evidence must not block unrelated release platforms.
+    plan_levels = levels | {"android": "off"} if repair_errors else levels
+    plan = plan_tick(snapshot, planning_state, plan_levels)
     plan["errors"].extend(repair_errors)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
