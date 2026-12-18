@@ -16,8 +16,8 @@ import 'package:pro_video_editor/pro_video_editor.dart' show ColorFilter;
 /// applies — so an overlap transition can't push a filter (or its leave
 /// animation) past the real video end. A `null` start/end stays un-anchored
 /// (spans the whole video). One [ColorFilter] is emitted per filter matrix.
-/// Highlights, shadows, vibrance and sharpening are left out: their matrix is
-/// the identity, and `adjustVideoEffectsOf` draws them.
+/// Every kind in [adjustVideoEffectKinds] is left out: its matrix is the
+/// identity, and `adjustVideoEffectsOf` draws it.
 List<ColorFilter> buildRenderColorFilters({
   required List<TuneAdjustmentMatrix> tuneAdjustments,
   required List<FilterState> filterStates,

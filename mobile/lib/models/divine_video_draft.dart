@@ -416,7 +416,9 @@ class DivineVideoDraft {
   /// portrait clips in compositions on iOS/macOS, and a dip transition under a
   /// letterbox on every platform, so an earlier final render can carry any of
   /// them.
-  static const currentFinalRenderVersion = 2;
+  /// v3: pro_video_editor 2.62.0 turns a final render louder than -14 LUFS
+  /// down to it (#10252), so an earlier final render can be far louder.
+  static const currentFinalRenderVersion = 3;
 
   /// Whether [finalRenderedClip] was cached by an older renderer and has to
   /// be rendered again before it is restored or published.

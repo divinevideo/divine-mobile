@@ -77,10 +77,10 @@ class DetachedClipRenderPass {
   /// Works out whether [capturedLayers] contains detached clips, and where the
   /// base track render should write as a result.
   ///
-  /// Detached clips are left out when [bodySize] is unknown: their offsets are
-  /// meaningless without the body they were laid out against, and a guessed
-  /// position is worse than none — the same tolerance `buildImageLayers`
-  /// applies. The base render then writes the export itself.
+  /// Detached clips are left out when [bodySize] is `null` or empty: their
+  /// offsets are meaningless without the body they were laid out against, and
+  /// a guessed position is worse than none. The base render then writes the
+  /// export itself.
   static Future<DetachedClipRenderPass> prepare({
     required List<ExportedLayer> capturedLayers,
     required Size? bodySize,
