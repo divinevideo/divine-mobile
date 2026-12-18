@@ -547,6 +547,17 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(actions[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
         self.assertEqual(actions[0]["build"]["version"], f"1.0.{1 + DISTRIBUTION_WINDOW}")
 
+    def test_unsupported_zip_version_does_not_block_direct_apks(self):
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        aab = Path("build/app/outputs/bundle/release/app.aab")
+        aab.write_bytes(release_train_fakes.unsupported_android_bundle())
+        self.publish()
+        self.assertIn("artifacts/android-downloads/123.json", self.ledger.files)
+        artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("play_bundle_error", artifact)
+        self.assertNotIn("play_upload_skipped", artifact)
+        self.assertFalse(self.uploads)
+
     def test_bad_play_bundle_preserves_direct_apks_without_offering_play_retry(self):
         from release_train.runner import Runtime
 

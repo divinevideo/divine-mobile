@@ -2225,8 +2225,10 @@ def main(env=os.environ):
         uploaded = {
             b["number"] for b in snapshot.get("android", {}).get("internal", [])
         }
-        invalid_uploads = state.get("invalid_android_uploads", [])
-        for number in invalid_uploads:
+        for number in state.get("invalid_android_uploads", []):
+            # Backfill the terminal disposition for older states, even if
+            # someone already acknowledged the upload hold.
+            resolve_android_upload(state, number)
             # Repair an interrupted ledger write before a direct build can
             # temporarily replace the upload hold with its own dispatch hold.
             if f"android-upload:{number}" not in state.get("acknowledged", []):
@@ -2238,7 +2240,6 @@ def main(env=os.environ):
                     record["number"] not in uploaded
                     and record["number"]
                     not in state.get("resolved_android_uploads", [])
-                    and record["number"] not in invalid_uploads
                     and record.get("status") == "deferred"
                 ):
                     if (

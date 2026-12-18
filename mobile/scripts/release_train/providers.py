@@ -8,6 +8,7 @@ import http.client
 import io
 import json
 import logging
+import lzma
 import re
 import subprocess
 import tempfile
@@ -287,10 +288,11 @@ def verify_flutter_libraries(path):
     """Check the phone AAB before retention or a deferred Play upload."""
     # ELF class and e_machine. A directory can exist solely for a native plugin.
     targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
+    # zipfile can turn a failed disk read or seek into BadZipFile. Read
+    # first so only errors in the bytes permanently disqualify a build.
+    contents = io.BytesIO(Path(path).read_bytes())
     try:
-        # zipfile can turn a failed disk read or seek into BadZipFile. Read
-        # first so only errors in the bytes permanently disqualify a build.
-        with zipfile.ZipFile(io.BytesIO(Path(path).read_bytes())) as bundle:
+        with zipfile.ZipFile(contents) as bundle:
             for abi, (elf_class, machine) in targets.items():
                 for library in ("libflutter.so", "libapp.so"):
                     name = f"base/lib/{abi}/{library}"
@@ -299,7 +301,9 @@ def verify_flutter_libraries(path):
                             header = stream.read(64)
                     except KeyError:
                         raise InvalidAndroidBundleError(f"Missing Android library: {name}") from None
-                    except (RuntimeError, EOFError, zlib.error):
+                    except (RuntimeError, EOFError, OSError, zlib.error, lzma.LZMAError):
+                        # These reads are from memory. A bzip2 decoder can
+                        # report bad compressed data as OSError.
                         raise InvalidAndroidBundleError(f"Unreadable Android library: {name}") from None
                     if (
                         len(header) < (52 if elf_class == 1 else 64)
@@ -308,7 +312,9 @@ def verify_flutter_libraries(path):
                         or int.from_bytes(header[18:20], "little") != machine
                     ):
                         raise InvalidAndroidBundleError(f"Invalid Android library for {abi}: {name}")
-    except (zipfile.BadZipFile, UnicodeDecodeError):
+    except (zipfile.BadZipFile, NotImplementedError, ValueError, OverflowError):
+        # The central directory itself can require an unsupported extractor
+        # version or contain a malformed filename or ZIP64 offset.
         raise InvalidAndroidBundleError("Unreadable Android app bundle") from None
 
 

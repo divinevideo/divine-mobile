@@ -123,11 +123,13 @@ class PublishBundleTest(unittest.TestCase):
         self.assertFalse(self.play.calls)
 
     def test_unreadable_compressed_library_stops_before_retention(self):
+        import lzma
         import zlib
 
-        with patch.object(zipfile.ZipExtFile, "read", side_effect=zlib.error("bad stream")):
-            with self.assertRaisesRegex(ProviderError, "Unreadable Android library"):
-                self.publish()
+        for error in (zlib.error("deflate"), OSError("bzip2"), lzma.LZMAError("lzma")):
+            with self.subTest(error=error), patch.object(zipfile.ZipExtFile, "read", side_effect=error):
+                with self.assertRaisesRegex(ProviderError, "Unreadable Android library"):
+                    self.publish()
         self.assertFalse(self.ledger.creates)
         self.assertFalse(self.play.calls)
 

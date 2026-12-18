@@ -29,6 +29,13 @@ def android_bundle_bytes(**kwargs):
     return stream.getvalue()
 
 
+def unsupported_android_bundle():
+    data = bytearray(android_bundle_bytes())
+    # The first central directory entry requires an unknown extractor version.
+    data[data.index(b"PK\x01\x02") + 6] = 255
+    return data
+
+
 class MemoryLedgerStore:
     """In-memory LedgerStore that records creates in order."""
 

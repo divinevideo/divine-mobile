@@ -355,23 +355,25 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertEqual(state["operations"][runner.operation_key(action)], prior)
                 self.assertFalse(state.get("holds"))
                 self.assertFalse(state.get("resolved_android_uploads"))
-                self.assertIn("Google Play was not contacted", plan["errors"][0])
+                self.assertIn("Cannot read Android bundle libraries", plan["errors"][0])
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
-    def test_malformed_zip_filename_permanently_excludes_retained_build(self):
-        runtime, action = self.bundle_retry()
+    def test_malformed_zip_directory_permanently_excludes_retained_build(self):
         data = bytearray(release_train_fakes.android_bundle_bytes())
         entry = data.index(b"PK\x01\x02")
         data[entry + 9] |= 8  # Central directory marks this filename as UTF-8.
         data[entry + 46] = 0xff
-        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
-        state = {}
-        execute_plan({"actions": [action]}, state, {}, Store(), runtime)
-        self.assertEqual(state["invalid_android_uploads"], [10])
-        self.assertEqual(state["holds"]["android"], "android-upload:10")
-        runtime.refresh_store_authorization.assert_not_called()
-        runtime.play.upload.assert_not_called()
+        for reason, contents in (("filename", data), ("version", release_train_fakes.unsupported_android_bundle())):
+            with self.subTest(reason=reason):
+                runtime, action = self.bundle_retry()
+                runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(contents)
+                state = {}
+                execute_plan({"actions": [action]}, state, {}, Store(), runtime)
+                self.assertEqual(state["invalid_android_uploads"], [10])
+                self.assertEqual(state["holds"]["android"], "android-upload:10")
+                runtime.refresh_store_authorization.assert_not_called()
+                runtime.play.upload.assert_not_called()
 
     def test_interrupted_rejection_blocks_even_direct_builds_until_recorded(self):
         runtime, action = self.bundle_retry()
@@ -475,8 +477,12 @@ class RetryIdentityTest(unittest.TestCase):
             # A state written by the first guard knows only the invalid list.
             runtime.store.save({k: v for k, v in held.items() if k != "resolved_android_uploads"})
             self.assertEqual(runner.main(env), 1)
-            self.assertNotIn("deferred_android", runtime.store.load())
-            runtime.store.save(held)
+            repaired = runtime.store.load()
+            self.assertNotIn("deferred_android", repaired)
+            self.assertEqual(repaired["resolved_android_uploads"], [10])
+            # Simulate rollback by dropping fields unknown to the old scanner.
+            repaired.pop("invalid_android_uploads")
+            runtime.store.save(repaired)
             self.assertEqual(runner.main(env | {
                 "GITHUB_EVENT_NAME": "workflow_dispatch",
                 "RELEASE_ACKNOWLEDGE": "android-upload:10",
