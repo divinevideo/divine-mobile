@@ -294,7 +294,8 @@ class DesktopRail extends ConsumerWidget {
 
   /// Opens a screen that lives over the tabs, keeping the tabs beneath it so
   /// the feed is still there on the way back. Going from one such screen to
-  /// the other replaces it instead of stacking a page per click.
+  /// the other replaces it instead of stacking a page per click, along with
+  /// any page opened from it, such as one of Settings' own.
   void _openOverTabs(
     GoRouter router,
     String location, {
@@ -304,6 +305,7 @@ class DesktopRail extends ConsumerWidget {
         current == DesktopRailDestination.library ||
         current == DesktopRailDestination.settings;
     if (router.state.matchedLocation == location) return;
+    if (overTabs) _popToFirstPageOverTabs(router);
     runDetached(
       overTabs
           ? router.pushReplacement<void>(location)
@@ -312,6 +314,27 @@ class DesktopRail extends ConsumerWidget {
       logName: 'DesktopRail',
       category: LogCategory.ui,
     );
+  }
+
+  /// Closes the pages pushed over the first one that is over the tabs, so
+  /// replacing that one leaves nothing of where the viewer was beneath the
+  /// new screen. The first stays until it is replaced: taking it away too
+  /// would show the tabs, and start the feed, for a moment.
+  void _popToFirstPageOverTabs(GoRouter router) {
+    final delegate = router.routerDelegate;
+    bool hasPageOverTheFirst() {
+      final matches = delegate.currentConfiguration.matches;
+      return matches.length >= 2 &&
+          matches.last is ImperativeRouteMatch &&
+          matches[matches.length - 2] is ImperativeRouteMatch;
+    }
+
+    // Each pop closes one pushed page, so there are never more to close
+    // than there are pages.
+    var remaining = delegate.currentConfiguration.matches.length;
+    while (remaining-- > 0 && hasPageOverTheFirst()) {
+      router.pop();
+    }
   }
 
   /// Opens the recorder from the root navigator's context: the helpers that
