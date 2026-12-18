@@ -73,7 +73,12 @@ Future<void> trackLayerObject(
     targetAspectRatio: target.targetAspectRatio,
   );
   if (region == null || cubit.isClosed) return;
-  await cubit.track(itemId: layer.id, target: target, region: region);
+  await cubit.track(
+    itemId: layer.id,
+    subject: LayerTrackingSubject.layer,
+    target: target,
+    region: region,
+  );
 }
 
 /// [layer] pinned to the object [track] followed through [target], or

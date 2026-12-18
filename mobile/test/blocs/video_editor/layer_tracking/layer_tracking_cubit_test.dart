@@ -75,8 +75,12 @@ void main() {
             progress: const [0.5],
           ),
         ),
-        act: (cubit) =>
-            cubit.track(itemId: 'layer', target: target, region: region),
+        act: (cubit) => cubit.track(
+          itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        ),
         expect: () => [
           LayerTrackingState(
             status: LayerTrackingStatus.tracking,
@@ -133,8 +137,12 @@ void main() {
         'says when the region could not be followed past its frame',
         build: () =>
             LayerTrackingCubit(trackObject: tracker(() => notFollowed)),
-        act: (cubit) =>
-            cubit.track(itemId: 'layer', target: target, region: region),
+        act: (cubit) => cubit.track(
+          itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        ),
         skip: 1,
         expect: () => [
           isA<LayerTrackingState>()
@@ -152,8 +160,12 @@ void main() {
         build: () => LayerTrackingCubit(
           trackObject: tracker(() => throw const RenderCanceledException()),
         ),
-        act: (cubit) =>
-            cubit.track(itemId: 'layer', target: target, region: region),
+        act: (cubit) => cubit.track(
+          itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        ),
         skip: 1,
         expect: () => [const LayerTrackingState()],
         errors: () => isEmpty,
@@ -166,8 +178,12 @@ void main() {
             () => throw PlatformException(code: 'FRAME_STREAM_ERROR'),
           ),
         ),
-        act: (cubit) =>
-            cubit.track(itemId: 'layer', target: target, region: region),
+        act: (cubit) => cubit.track(
+          itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        ),
         skip: 1,
         expect: () => [
           const LayerTrackingState(
@@ -187,8 +203,12 @@ void main() {
             ),
           ),
         ),
-        act: (cubit) =>
-            cubit.track(itemId: 'layer', target: target, region: region),
+        act: (cubit) => cubit.track(
+          itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        ),
         skip: 1,
         expect: () => [
           const LayerTrackingState(
@@ -204,8 +224,12 @@ void main() {
         build: () => LayerTrackingCubit(
           trackObject: tracker(() => throw StateError('worker died')),
         ),
-        act: (cubit) =>
-            cubit.track(itemId: 'layer', target: target, region: region),
+        act: (cubit) => cubit.track(
+          itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        ),
         skip: 1,
         expect: () => [
           const LayerTrackingState(
@@ -234,10 +258,16 @@ void main() {
         addTearDown(cubit.close);
         final first = cubit.track(
           itemId: 'a',
+          subject: LayerTrackingSubject.layer,
           target: target,
           region: region,
         );
-        await cubit.track(itemId: 'b', target: target, region: region);
+        await cubit.track(
+          itemId: 'b',
+          subject: LayerTrackingSubject.layer,
+          target: target,
+          region: region,
+        );
         expect(calls, 1);
         expect(cubit.state.itemId, 'a');
         pending.complete(followed);
@@ -260,6 +290,7 @@ void main() {
         addTearDown(cubit.close);
         final running = cubit.track(
           itemId: 'layer',
+          subject: LayerTrackingSubject.layer,
           target: target,
           region: region,
         );
@@ -288,7 +319,12 @@ void main() {
           cancelTracking: (taskId) async => cancelled.add(taskId),
         );
         unawaited(
-          cubit.track(itemId: 'layer', target: target, region: region),
+          cubit.track(
+            itemId: 'layer',
+            subject: LayerTrackingSubject.layer,
+            target: target,
+            region: region,
+          ),
         );
         await pumpEventQueue();
         await cubit.close();
@@ -305,7 +341,12 @@ void main() {
         'forgets a result once the editor applied it',
         build: () => LayerTrackingCubit(trackObject: tracker(() => followed)),
         act: (cubit) async {
-          await cubit.track(itemId: 'layer', target: target, region: region);
+          await cubit.track(
+            itemId: 'layer',
+            subject: LayerTrackingSubject.layer,
+            target: target,
+            region: region,
+          );
           cubit.resultHandled();
         },
         skip: 2,
@@ -319,7 +360,12 @@ void main() {
         ),
         act: (cubit) async {
           unawaited(
-            cubit.track(itemId: 'layer', target: target, region: region),
+            cubit.track(
+              itemId: 'layer',
+              subject: LayerTrackingSubject.layer,
+              target: target,
+              region: region,
+            ),
           );
           await pumpEventQueue();
           cubit.resultHandled();

@@ -40,14 +40,13 @@ class LayerTrackingCubit extends Cubit<LayerTrackingState>
   final CancelLayerTrackingFn _cancelTracking;
 
   /// Follows the object in [region] (fractions of the frame) of [target]'s
-  /// clip for the layer [itemId], or, for [LayerTrackingSubject.effectCenter],
-  /// the centre of the video effect [itemId]. Does nothing while another
-  /// track runs.
+  /// clip for what [subject] names: the layer [itemId], or the centre of the
+  /// video effect [itemId]. Does nothing while another track runs.
   Future<void> track({
     required String itemId,
+    required LayerTrackingSubject subject,
     required LayerTrackTarget target,
     required Rect region,
-    LayerTrackingSubject subject = LayerTrackingSubject.layer,
   }) async {
     if (state.isTracking) return;
     emit(

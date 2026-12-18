@@ -268,8 +268,12 @@ void main() {
     AppLocalizations l10n(WidgetTester tester) =>
         AppLocalizations.of(tester.element(find.byType(Scaffold)));
 
-    Future<void> startTracking() =>
-        cubit.track(itemId: 'layer', target: _target(), region: Rect.zero);
+    Future<void> startTracking() => cubit.track(
+      itemId: 'layer',
+      subject: LayerTrackingSubject.layer,
+      target: _target(),
+      region: Rect.zero,
+    );
 
     group('LayerTrackingProgressOverlay', () {
       testWidgets('shows nothing while nothing is tracked', (tester) async {
