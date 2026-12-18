@@ -719,6 +719,20 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
             self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
 
+    def test_ledger_only_hold_cannot_be_acknowledged_before_live_observation(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.invalid.json": {
+                "number": 10, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        for level in ("dry-run", "production"):
+            _, saved, report = self.mixed_tick(
+                level, {}, ledger, acknowledge="android-upload:10",
+            )
+            self.assertIn("observe the hold", report)
+            self.assertNotIn("android-upload:10", saved.get("acknowledged", []))
+            self.assertEqual("android" in saved.get("holds", {}), level == "production")
+
     def test_unverifiable_android_confirmation_does_not_interrupt_ios(self):
         from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
 

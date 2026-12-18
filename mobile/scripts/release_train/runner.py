@@ -2511,6 +2511,14 @@ def main(env=os.environ):
         else:
             acknowledgement_note = "No acknowledgement saved. Check the current Android hold."
         acknowledgement = ""
+    if acknowledgement.startswith("android-upload:") and acknowledgement not in projected:
+        # A preview can discover a ledger-only rejection later in the tick.
+        # Do not acknowledge a hold before a live tick has recorded it.
+        acknowledgement_note = (
+            "Android acknowledgement not applied. Run an active Android tick to "
+            "observe the hold, then check its exact key before acknowledging."
+        )
+        acknowledgement = ""
     if not android_preview:
         state = planning_state
     else:
