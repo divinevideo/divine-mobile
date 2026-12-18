@@ -365,6 +365,35 @@ void main() {
         expect(results, isEmpty);
       });
 
+      testWidgets('locks the form while the series is on its way', (
+        tester,
+      ) async {
+        bool focused(Finder field) => tester
+            .widget<EditableText>(
+              find.descendant(of: field, matching: find.byType(EditableText)),
+            )
+            .focusNode
+            .hasFocus;
+        final name = find.byType(TextField).first;
+        final description = find.byType(TextField).last;
+
+        await openSheet(tester);
+        expect(focused(name), isTrue);
+        await nameAndCreate(tester);
+        expect(focused(name), isFalse);
+
+        await tester.tap(description, warnIfMissed: false);
+        await tester.pump();
+        expect(focused(description), isFalse);
+
+        // A failed create hands the form back.
+        answers.single.complete(null);
+        await tester.pumpAndSettle();
+        await tester.tap(description);
+        await tester.pump();
+        expect(focused(description), isTrue);
+      });
+
       testWidgets('can be closed again once creating failed', (tester) async {
         await openSheet(tester);
         await nameAndCreate(tester);

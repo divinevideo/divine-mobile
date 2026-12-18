@@ -212,12 +212,17 @@ class _HeaderAction extends StatelessWidget {
       isLoading: creating,
       onPressed: series == null || creating
           ? null
-          : () => runDetached(
-              context.read<CreateSeriesCubit>().create(series),
-              'create a series',
-              logName: _logName,
-              category: LogCategory.ui,
-            ),
+          : () {
+              // The request carries what is typed now; the form is locked
+              // until it settles, so nothing typed meanwhile is lost.
+              FocusManager.instance.primaryFocus?.unfocus();
+              runDetached(
+                context.read<CreateSeriesCubit>().create(series),
+                'create a series',
+                logName: _logName,
+                category: LogCategory.ui,
+              );
+            },
     );
   }
 
@@ -266,7 +271,10 @@ class _CreateSeriesBody extends StatelessWidget {
           if (state.status == CreateSeriesStatus.failed)
             ListInfoFailureMessage(context.l10n.videoSeriesNotCreated),
           Expanded(
-            child: NewVideoSeriesForm(scrollController: scrollController),
+            child: AbsorbPointer(
+              absorbing: state.status == CreateSeriesStatus.creating,
+              child: NewVideoSeriesForm(scrollController: scrollController),
+            ),
           ),
         ],
       ),
