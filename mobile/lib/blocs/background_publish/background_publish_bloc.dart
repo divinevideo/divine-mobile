@@ -430,7 +430,8 @@ class BackgroundPublishBloc
     if (sourceDraftId != null &&
         sourceDraftId != draft!.id &&
         sourceDraftId != VideoEditorConstants.autoSaveId &&
-        await _draftStorageService.draftExists(sourceDraftId)) {
+        await _draftStorageService.draftExists(sourceDraftId) &&
+        await _keepSeriesProgress(copyId: draft.id, sourceId: sourceDraftId)) {
       await _deleteDraft(draft.id);
       return;
     }
@@ -440,6 +441,35 @@ class BackgroundPublishBloc
       status: PublishStatus.draft,
       propagateFailure: propagateFailure,
     );
+  }
+
+  /// Moves how far a series got from the publish copy [copyId] onto the
+  /// draft [sourceId] it was copied from, so posting that draft again goes on
+  /// with the next part instead of the first.
+  ///
+  /// Returns whether the copy can go: it posted no part, or the draft now
+  /// holds its progress. A draft this account cannot read keeps the copy.
+  Future<bool> _keepSeriesProgress({
+    required String copyId,
+    required String sourceId,
+  }) async {
+    final copy = await _draftStorageService.getDraftById(copyId);
+    if (copy == null ||
+        (copy.seriesPartsPublished == 0 &&
+            copy.seriesEpisodeNotAdded == null)) {
+      return true;
+    }
+    final source = await _draftStorageService.getDraftById(sourceId);
+    if (source == null) return false;
+    await _draftStorageService.saveDraft(
+      source.copyWith(
+        seriesPartsPublished: copy.seriesPartsPublished,
+        seriesEpisodeNotAdded: copy.seriesEpisodeNotAdded,
+        clearSeriesEpisodeNotAdded: copy.seriesEpisodeNotAdded == null,
+        skipUpdateLastModified: true,
+      ),
+    );
+    return true;
   }
 
   Future<void> _onBackgroundPublishRetryRequested(

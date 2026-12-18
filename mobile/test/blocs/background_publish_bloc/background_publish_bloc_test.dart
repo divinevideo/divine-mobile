@@ -69,6 +69,10 @@ void main() {
     when(
       () => mockDraftStorageService.draftExists(any()),
     ).thenAnswer((_) async => true);
+    // Default: no saved copy carries series progress to move.
+    when(
+      () => mockDraftStorageService.getDraftById(any()),
+    ).thenAnswer((_) async => null);
   });
 
   group('BackgroundPublishState', () {
@@ -987,6 +991,84 @@ void main() {
           );
         },
       );
+
+      group('a series with parts already out', () {
+        DivineVideoDraft seriesDraft(String id, {int partsPublished = 0}) =>
+            DivineVideoDraft.create(
+              id: id,
+              clips: const [],
+              title: '',
+              description: '',
+              hashtags: {},
+              selectedApproach: 'video',
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesPartsPublished: partsPublished,
+            );
+
+        setUp(() {
+          registerFallbackValue(seriesDraft('fallback'));
+          when(() => draft.sourceDraftId).thenReturn('draft_source');
+          when(
+            () => mockDraftStorageService.getDraftById(draftId),
+          ).thenAnswer((_) async => seriesDraft(draftId, partsPublished: 2));
+          when(
+            () => mockDraftStorageService.saveDraft(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        blocTest(
+          'moves them onto the draft it was copied from',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          setUp: () {
+            when(
+              () => mockDraftStorageService.getDraftById('draft_source'),
+            ).thenAnswer((_) async => seriesDraft('draft_source'));
+          },
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            final saved =
+                verify(
+                      () => mockDraftStorageService.saveDraft(captureAny()),
+                    ).captured.single
+                    as DivineVideoDraft;
+            expect(saved.id, 'draft_source');
+            expect(saved.seriesPartsPublished, 2);
+            verify(() => mockDraftStorageService.deleteDraft(draftId))
+                .called(1);
+          },
+        );
+
+        blocTest(
+          "keeps the publish copy when that draft is not this account's",
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+      });
 
       blocTest(
         'parks the publish copy when the draft it was copied from is gone',
