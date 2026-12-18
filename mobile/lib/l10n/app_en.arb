@@ -7958,15 +7958,15 @@
   },
   "videoRecorderFilterOriginal": "Original",
   "@videoRecorderFilterOriginal": {
-    "description": "Name of the picture without a filter in the camera's filter picker, under its tile, and shown over the viewfinder when a swipe across it turns the filter off."
+    "description": "Name of the picture without a filter in the camera's filter picker, under its tile, and shown over the viewfinder when the filter is turned off."
   },
   "videoRecorderCameraSettingsFiltersLabel": "Show filters",
   "@videoRecorderCameraSettingsFiltersLabel": {
-    "description": "Switch on the camera settings page that shows a strip of filters above the record button and lets a swipe across the viewfinder switch the filter."
+    "description": "Switch on the camera settings page that shows a row of filters running through the record button and lets a swipe across the viewfinder switch the filter."
   },
-  "videoRecorderCameraSettingsFilterHint": "Pick a filter above the record button, or swipe across the viewfinder",
+  "videoRecorderCameraSettingsFilterHint": "Pick a filter next to the record button, or swipe across the viewfinder",
   "@videoRecorderCameraSettingsFilterHint": {
-    "description": "Subtitle of the switch that shows the filters in the camera: tapping a filter in the strip above the record button, or a sideways swipe across the live camera picture, picks the filter."
+    "description": "Subtitle of the switch that shows the filters in the camera: scrolling or tapping the row of filters beside the record button, or a sideways swipe across the live camera picture, picks the filter."
   },
   "videoRecorderNextFilterAction": "Next filter",
   "@videoRecorderNextFilterAction": {
@@ -7978,7 +7978,7 @@
   },
   "videoRecorderFilterChangedAnnouncement": "Filter: {name}",
   "@videoRecorderFilterChangedAnnouncement": {
-    "description": "Screen reader announcement after a swipe across the camera picture changed the filter. {name} is the filter's name, which stays in English, or the translated name of the picture without a filter.",
+    "description": "Screen reader announcement after the filter in the camera changed, from the row of filters or a swipe across the camera picture. {name} is the filter's name, which stays in English, or the translated name of the picture without a filter.",
     "placeholders": {
       "name": {
         "type": "String",

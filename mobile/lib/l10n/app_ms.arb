@@ -4948,7 +4948,7 @@
   "videoRecorderCameraSettingsSharpenHint": "Kelihatan dalam penyunting, bukan dalam pemidang tilik",
   "videoRecorderFilterOriginal": "Asal",
   "videoRecorderCameraSettingsFiltersLabel": "Tunjukkan penapis",
-  "videoRecorderCameraSettingsFilterHint": "Pilih penapis di atas butang rakam, atau leret pada pemidang tilik",
+  "videoRecorderCameraSettingsFilterHint": "Pilih penapis di sebelah butang rakam, atau leret pada pemidang tilik",
   "videoRecorderNextFilterAction": "Penapis seterusnya",
   "videoRecorderPreviousFilterAction": "Penapis sebelumnya",
   "videoRecorderFilterChangedAnnouncement": "Penapis: {name}",

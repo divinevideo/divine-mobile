@@ -2845,7 +2845,7 @@
   "videoRecorderCameraSettingsSharpenHint": "Zichtbaar in de editor, niet in de zoeker",
   "videoRecorderFilterOriginal": "Origineel",
   "videoRecorderCameraSettingsFiltersLabel": "Filters tonen",
-  "videoRecorderCameraSettingsFilterHint": "Kies een filter boven de opnameknop of swipe over de zoeker",
+  "videoRecorderCameraSettingsFilterHint": "Kies een filter naast de opnameknop of swipe over de zoeker",
   "videoRecorderNextFilterAction": "Volgende filter",
   "videoRecorderPreviousFilterAction": "Vorige filter",
   "videoRecorderFilterChangedAnnouncement": "Filter: {name}",

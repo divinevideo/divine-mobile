@@ -4948,7 +4948,7 @@
   "videoRecorderCameraSettingsSharpenHint": "ویو فائنڈر میں نہیں، ایڈیٹر میں نظر آتا ہے",
   "videoRecorderFilterOriginal": "اصل",
   "videoRecorderCameraSettingsFiltersLabel": "فلٹرز دکھائیں",
-  "videoRecorderCameraSettingsFilterHint": "ریکارڈ بٹن کے اوپر سے فلٹر چنیں، یا ویو فائنڈر پر سوائپ کریں",
+  "videoRecorderCameraSettingsFilterHint": "ریکارڈ بٹن کے پاس سے فلٹر چنیں، یا ویو فائنڈر پر سوائپ کریں",
   "videoRecorderNextFilterAction": "اگلا فلٹر",
   "videoRecorderPreviousFilterAction": "پچھلا فلٹر",
   "videoRecorderFilterChangedAnnouncement": "فلٹر: {name}",

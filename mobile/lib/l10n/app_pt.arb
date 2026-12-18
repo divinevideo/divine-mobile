@@ -2845,7 +2845,7 @@
   "videoRecorderCameraSettingsSharpenHint": "Aparece no editor, não no visor",
   "videoRecorderFilterOriginal": "Original",
   "videoRecorderCameraSettingsFiltersLabel": "Mostrar filtros",
-  "videoRecorderCameraSettingsFilterHint": "Escolha um filtro acima do botão de gravar ou deslize no visor",
+  "videoRecorderCameraSettingsFilterHint": "Escolha um filtro ao lado do botão de gravar ou deslize no visor",
   "videoRecorderNextFilterAction": "Próximo filtro",
   "videoRecorderPreviousFilterAction": "Filtro anterior",
   "videoRecorderFilterChangedAnnouncement": "Filtro: {name}",

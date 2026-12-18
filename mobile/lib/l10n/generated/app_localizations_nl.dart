@@ -10199,7 +10199,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Kies een filter boven de opnameknop of swipe over de zoeker';
+      'Kies een filter naast de opnameknop of swipe over de zoeker';
 
   @override
   String get videoRecorderNextFilterAction => 'Volgende filter';

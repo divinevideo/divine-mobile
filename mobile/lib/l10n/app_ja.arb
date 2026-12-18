@@ -3927,7 +3927,7 @@
   "videoRecorderCameraSettingsSharpenHint": "ファインダーには表示されず、エディタで反映されます",
   "videoRecorderFilterOriginal": "オリジナル",
   "videoRecorderCameraSettingsFiltersLabel": "フィルターを表示",
-  "videoRecorderCameraSettingsFilterHint": "録画ボタンの上でフィルターを選ぶか、ファインダーをスワイプします",
+  "videoRecorderCameraSettingsFilterHint": "録画ボタンの横でフィルターを選ぶか、ファインダーをスワイプします",
   "videoRecorderNextFilterAction": "次のフィルター",
   "videoRecorderPreviousFilterAction": "前のフィルター",
   "videoRecorderFilterChangedAnnouncement": "フィルター：{name}",

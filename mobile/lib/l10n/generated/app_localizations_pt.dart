@@ -10254,7 +10254,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Escolha um filtro acima do botão de gravar ou deslize no visor';
+      'Escolha um filtro ao lado do botão de gravar ou deslize no visor';
 
   @override
   String get videoRecorderNextFilterAction => 'Próximo filtro';

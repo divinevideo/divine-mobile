@@ -4948,7 +4948,7 @@
   "videoRecorderCameraSettingsSharpenHint": "在编辑器中可见，取景器里看不到",
   "videoRecorderFilterOriginal": "原图",
   "videoRecorderCameraSettingsFiltersLabel": "显示滤镜",
-  "videoRecorderCameraSettingsFilterHint": "在录制按钮上方选择滤镜，或在取景器上滑动",
+  "videoRecorderCameraSettingsFilterHint": "在录制按钮旁选择滤镜，或在取景器上滑动",
   "videoRecorderNextFilterAction": "下一个滤镜",
   "videoRecorderPreviousFilterAction": "上一个滤镜",
   "videoRecorderFilterChangedAnnouncement": "滤镜：{name}",

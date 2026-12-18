@@ -10063,7 +10063,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Kayıt düğmesinin üstünden bir filtre seç ya da vizörde kaydır';
+      'Kayıt düğmesinin yanından bir filtre seç ya da vizörde kaydır';
 
   @override
   String get videoRecorderNextFilterAction => 'Sonraki filtre';

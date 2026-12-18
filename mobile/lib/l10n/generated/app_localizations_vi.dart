@@ -10097,7 +10097,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Chọn bộ lọc phía trên nút quay, hoặc vuốt trên khung ngắm';
+      'Chọn bộ lọc cạnh nút quay, hoặc vuốt trên khung ngắm';
 
   @override
   String get videoRecorderNextFilterAction => 'Bộ lọc tiếp theo';

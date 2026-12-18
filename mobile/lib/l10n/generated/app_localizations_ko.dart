@@ -9669,7 +9669,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      '녹화 버튼 위에서 필터를 고르거나 뷰파인더를 스와이프해요';
+      '녹화 버튼 옆에서 필터를 고르거나 뷰파인더를 스와이프해요';
 
   @override
   String get videoRecorderNextFilterAction => '다음 필터';

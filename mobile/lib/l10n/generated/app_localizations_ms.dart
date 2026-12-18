@@ -10146,7 +10146,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Pilih penapis di atas butang rakam, atau leret pada pemidang tilik';
+      'Pilih penapis di sebelah butang rakam, atau leret pada pemidang tilik';
 
   @override
   String get videoRecorderNextFilterAction => 'Penapis seterusnya';

@@ -3480,7 +3480,7 @@
   "videoRecorderCameraSettingsSharpenHint": "뷰파인더가 아닌 편집기에서 보여요",
   "videoRecorderFilterOriginal": "원본",
   "videoRecorderCameraSettingsFiltersLabel": "필터 표시",
-  "videoRecorderCameraSettingsFilterHint": "녹화 버튼 위에서 필터를 고르거나 뷰파인더를 스와이프해요",
+  "videoRecorderCameraSettingsFilterHint": "녹화 버튼 옆에서 필터를 고르거나 뷰파인더를 스와이프해요",
   "videoRecorderNextFilterAction": "다음 필터",
   "videoRecorderPreviousFilterAction": "이전 필터",
   "videoRecorderFilterChangedAnnouncement": "필터: {name}",

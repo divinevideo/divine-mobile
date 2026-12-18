@@ -9652,7 +9652,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      '録画ボタンの上でフィルターを選ぶか、ファインダーをスワイプします';
+      '録画ボタンの横でフィルターを選ぶか、ファインダーをスワイプします';
 
   @override
   String get videoRecorderNextFilterAction => '次のフィルター';

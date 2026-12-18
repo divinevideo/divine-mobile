@@ -9551,7 +9551,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsFiltersLabel => '显示滤镜';
 
   @override
-  String get videoRecorderCameraSettingsFilterHint => '在录制按钮上方选择滤镜，或在取景器上滑动';
+  String get videoRecorderCameraSettingsFilterHint => '在录制按钮旁选择滤镜，或在取景器上滑动';
 
   @override
   String get videoRecorderNextFilterAction => '下一个滤镜';

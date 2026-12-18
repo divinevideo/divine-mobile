@@ -4948,7 +4948,7 @@
   "videoRecorderCameraSettingsSharpenHint": "Hiện trong trình chỉnh sửa, không hiện ở khung ngắm",
   "videoRecorderFilterOriginal": "Gốc",
   "videoRecorderCameraSettingsFiltersLabel": "Hiện bộ lọc",
-  "videoRecorderCameraSettingsFilterHint": "Chọn bộ lọc phía trên nút quay, hoặc vuốt trên khung ngắm",
+  "videoRecorderCameraSettingsFilterHint": "Chọn bộ lọc cạnh nút quay, hoặc vuốt trên khung ngắm",
   "videoRecorderNextFilterAction": "Bộ lọc tiếp theo",
   "videoRecorderPreviousFilterAction": "Bộ lọc trước",
   "videoRecorderFilterChangedAnnouncement": "Bộ lọc: {name}",

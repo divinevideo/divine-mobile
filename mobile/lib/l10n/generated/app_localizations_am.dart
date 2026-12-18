@@ -9913,7 +9913,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'ከመቅጃ ቁልፉ በላይ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ';
+      'በመቅጃ ቁልፉ አጠገብ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ';
 
   @override
   String get videoRecorderNextFilterAction => 'ቀጣይ ማጣሪያ';

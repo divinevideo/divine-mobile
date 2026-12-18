@@ -10183,7 +10183,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'اختر فلترًا فوق زر التسجيل، أو اسحب على المعاينة';
+      'اختر فلترًا بجانب زر التسجيل، أو اسحب على المعاينة';
 
   @override
   String get videoRecorderNextFilterAction => 'الفلتر التالي';

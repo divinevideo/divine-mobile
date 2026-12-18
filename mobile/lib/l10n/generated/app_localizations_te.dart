@@ -10413,7 +10413,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'రికార్డ్ బటన్ పైన ఫిల్టర్‌ను ఎంచుకోండి, లేదా వ్యూఫైండర్‌పై స్వైప్ చేయండి';
+      'రికార్డ్ బటన్ పక్కన ఫిల్టర్‌ను ఎంచుకోండి, లేదా వ్యూఫైండర్‌పై స్వైప్ చేయండి';
 
   @override
   String get videoRecorderNextFilterAction => 'తదుపరి ఫిల్టర్';

@@ -3490,7 +3490,7 @@
   "videoRecorderCameraSettingsSharpenHint": "በአራሚው ውስጥ ይታያል እንጂ በመመልከቻው ውስጥ አይደለም",
   "videoRecorderFilterOriginal": "ኦሪጅናል",
   "videoRecorderCameraSettingsFiltersLabel": "ማጣሪያዎችን አሳይ",
-  "videoRecorderCameraSettingsFilterHint": "ከመቅጃ ቁልፉ በላይ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ",
+  "videoRecorderCameraSettingsFilterHint": "በመቅጃ ቁልፉ አጠገብ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ",
   "videoRecorderNextFilterAction": "ቀጣይ ማጣሪያ",
   "videoRecorderPreviousFilterAction": "ቀዳሚ ማጣሪያ",
   "videoRecorderFilterChangedAnnouncement": "ማጣሪያ፦ {name}",

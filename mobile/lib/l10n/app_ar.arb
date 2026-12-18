@@ -3927,7 +3927,7 @@
   "videoRecorderCameraSettingsSharpenHint": "يظهر في المحرّر، لا في المعاينة",
   "videoRecorderFilterOriginal": "الأصلي",
   "videoRecorderCameraSettingsFiltersLabel": "إظهار الفلاتر",
-  "videoRecorderCameraSettingsFilterHint": "اختر فلترًا فوق زر التسجيل، أو اسحب على المعاينة",
+  "videoRecorderCameraSettingsFilterHint": "اختر فلترًا بجانب زر التسجيل، أو اسحب على المعاينة",
   "videoRecorderNextFilterAction": "الفلتر التالي",
   "videoRecorderPreviousFilterAction": "الفلتر السابق",
   "videoRecorderFilterChangedAnnouncement": "الفلتر: {name}",

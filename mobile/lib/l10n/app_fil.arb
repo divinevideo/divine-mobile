@@ -2159,7 +2159,7 @@
   "videoRecorderCameraSettingsSharpenHint": "Makikita sa editor, hindi sa viewfinder",
   "videoRecorderFilterOriginal": "Orihinal",
   "videoRecorderCameraSettingsFiltersLabel": "Ipakita ang mga filter",
-  "videoRecorderCameraSettingsFilterHint": "Pumili ng filter sa itaas ng record button, o mag-swipe sa viewfinder",
+  "videoRecorderCameraSettingsFilterHint": "Pumili ng filter sa tabi ng record button, o mag-swipe sa viewfinder",
   "videoRecorderNextFilterAction": "Susunod na filter",
   "videoRecorderPreviousFilterAction": "Nakaraang filter",
   "videoRecorderFilterChangedAnnouncement": "Filter: {name}",

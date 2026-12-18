@@ -10223,7 +10223,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Pumili ng filter sa itaas ng record button, o mag-swipe sa viewfinder';
+      'Pumili ng filter sa tabi ng record button, o mag-swipe sa viewfinder';
 
   @override
   String get videoRecorderNextFilterAction => 'Susunod na filter';

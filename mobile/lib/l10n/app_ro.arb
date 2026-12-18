@@ -2845,7 +2845,7 @@
   "videoRecorderCameraSettingsSharpenHint": "Se vede în editor, nu în vizor",
   "videoRecorderFilterOriginal": "Original",
   "videoRecorderCameraSettingsFiltersLabel": "Afișează filtrele",
-  "videoRecorderCameraSettingsFilterHint": "Alege un filtru deasupra butonului de înregistrare sau glisează pe vizor",
+  "videoRecorderCameraSettingsFilterHint": "Alege un filtru lângă butonul de înregistrare sau glisează pe vizor",
   "videoRecorderNextFilterAction": "Filtrul următor",
   "videoRecorderPreviousFilterAction": "Filtrul anterior",
   "videoRecorderFilterChangedAnnouncement": "Filtru: {name}",

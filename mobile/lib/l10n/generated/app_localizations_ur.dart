@@ -10149,7 +10149,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'ریکارڈ بٹن کے اوپر سے فلٹر چنیں، یا ویو فائنڈر پر سوائپ کریں';
+      'ریکارڈ بٹن کے پاس سے فلٹر چنیں، یا ویو فائنڈر پر سوائپ کریں';
 
   @override
   String get videoRecorderNextFilterAction => 'اگلا فلٹر';

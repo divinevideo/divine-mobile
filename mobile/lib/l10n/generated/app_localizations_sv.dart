@@ -10151,7 +10151,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Välj ett filter ovanför inspelningsknappen eller svep över sökaren';
+      'Välj ett filter vid inspelningsknappen eller svep över sökaren';
 
   @override
   String get videoRecorderNextFilterAction => 'Nästa filter';

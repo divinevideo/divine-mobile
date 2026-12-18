@@ -10234,7 +10234,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Избери филтър над бутона за запис или плъзни по визьора';
+      'Избери филтър до бутона за запис или плъзни по визьора';
 
   @override
   String get videoRecorderNextFilterAction => 'Следващ филтър';

@@ -10382,7 +10382,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Wybierz filtr nad przyciskiem nagrywania albo przesuń po wizjerze';
+      'Wybierz filtr obok przycisku nagrywania albo przesuń po wizjerze';
 
   @override
   String get videoRecorderNextFilterAction => 'Następny filtr';

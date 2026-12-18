@@ -10236,7 +10236,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFilterHint =>
-      'Pick a filter above the record button, or swipe across the viewfinder';
+      'Pick a filter next to the record button, or swipe across the viewfinder';
 
   @override
   String get videoRecorderNextFilterAction => 'Next filter';

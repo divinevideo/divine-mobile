@@ -5694,7 +5694,7 @@
   "videoRecorderCameraSettingsSharpenHint": "వ్యూఫైండర్‌లో కాదు, ఎడిటర్‌లో కనిపిస్తుంది",
   "videoRecorderFilterOriginal": "అసలు",
   "videoRecorderCameraSettingsFiltersLabel": "ఫిల్టర్‌లను చూపించు",
-  "videoRecorderCameraSettingsFilterHint": "రికార్డ్ బటన్ పైన ఫిల్టర్‌ను ఎంచుకోండి, లేదా వ్యూఫైండర్‌పై స్వైప్ చేయండి",
+  "videoRecorderCameraSettingsFilterHint": "రికార్డ్ బటన్ పక్కన ఫిల్టర్‌ను ఎంచుకోండి, లేదా వ్యూఫైండర్‌పై స్వైప్ చేయండి",
   "videoRecorderNextFilterAction": "తదుపరి ఫిల్టర్",
   "videoRecorderPreviousFilterAction": "మునుపటి ఫిల్టర్",
   "videoRecorderFilterChangedAnnouncement": "ఫిల్టర్: {name}",
