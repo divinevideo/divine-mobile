@@ -135,7 +135,7 @@ class PublicationTest(unittest.TestCase):
 
     def test_tag_mismatch_blocks_upload(self):
         self.gh.commit = 'b' * 40
-        with self.assertRaisesRegex(ValueError, 'different commit'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'different commit'):
             self.publish()
         self.assertEqual(self.gh.calls, [])
 
@@ -181,7 +181,7 @@ class PublicationTest(unittest.TestCase):
     def test_draft_with_different_target_cannot_be_published(self):
         self.gh.record = dict(draft=True, prerelease=True, body='', assets=[],
                               target_commitish='b' * 40)
-        with self.assertRaisesRegex(ValueError, 'different commit'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'different commit'):
             self.publish()
         self.assertEqual(self.gh.calls, [])
 
@@ -194,7 +194,7 @@ class PublicationTest(unittest.TestCase):
 
     def test_older_release_cannot_replace_latest(self):
         self.gh.latest_tag = lambda: '2.0.0'
-        with self.assertRaisesRegex(ValueError, 'newer'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'newer'):
             self.publish()
         self.assertEqual(self.gh.calls, [])
 
@@ -204,7 +204,7 @@ class PublicationTest(unittest.TestCase):
             upload(tag, paths)
             self.gh.latest_tag = lambda: '1.2.4'
         self.gh.upload = newer_release
-        with self.assertRaisesRegex(ValueError, 'newer'):
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'newer'):
             self.publish()
         self.assertTrue(self.gh.record['draft'])
         self.assertNotIn('edit', [c[0] for c in self.gh.calls])
@@ -217,6 +217,23 @@ class PublicationTest(unittest.TestCase):
         self.gh.edit = concurrent_release
         self.assertEqual(self.publish(), '1.2.3')
         self.assertEqual(self.gh.latest_tag(), '1.2.4')
+
+    def test_existing_release_with_different_artifacts_is_refused(self):
+        self.publish()
+        self.gh.record['assets'][0]['digest'] = 'sha256:' + '0' * 64
+        self.gh.calls.clear()
+        with self.assertRaisesRegex(release.ReleaseValidationError, 'artifacts differ'):
+            release.publish(self.gh, '1.2.3', SHA, 'PRODUCTION', 'PRODUCTION', self.notes,
+                            [self.asset], preserve_existing=True)
+        self.assertEqual(self.gh.calls, [])
+
+    def test_tag_pointing_at_a_non_commit_is_refused(self):
+        adapter = release.GitHub('owner/repo')
+        objects = [{'object': {'type': 'tag', 'sha': 'c' * 40}},
+                   {'object': {'type': 'tree', 'sha': 'd' * 40}}]
+        with patch.object(adapter, 'api', side_effect=objects):
+            with self.assertRaisesRegex(release.ReleaseValidationError, 'does not point to a commit'):
+                adapter.tag_commit('1.2.3')
 
     def test_invalid_channel_and_version_fail_closed(self):
         for version, channel in [('1.2.3', ''), ('1.2.3-rc', 'PRODUCTION')]:
