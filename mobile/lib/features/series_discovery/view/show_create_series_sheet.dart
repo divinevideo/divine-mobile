@@ -315,9 +315,10 @@ class _CreateSeriesEpisodeStepState extends State<CreateSeriesEpisodeStep> {
         _creation.episodesAdding(
           adding: picker.status == SeriesEpisodePickerStatus.adding,
         );
-        // Some videos can be added while others fail. The series is no
-        // longer empty then, so the empty-series notice no longer applies.
-        if (picker.addedCount > 0) _creation.episodesAdded();
+        // Some videos can land in the series while others, or the cleanup of
+        // a moved video's old series, fail. The series is no longer empty
+        // then, so the empty-series notice no longer applies.
+        if (picker.seriesHoldsEpisodes) _creation.episodesAdded();
         if (picker.status == SeriesEpisodePickerStatus.success) {
           context.popModalIfMounted();
         }

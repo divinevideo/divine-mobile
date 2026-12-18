@@ -190,8 +190,10 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
     final destinationConfirmed =
         result is SeriesEpisodeAppended ||
         result is SeriesEpisodeAlreadyInSeries;
+    final inDestination =
+        destinationConfirmed || result is SeriesEpisodeAppendedLocally;
     final added = <VideoEvent>[];
-    if (destinationConfirmed || result is SeriesEpisodeAppendedLocally) {
+    if (inDestination) {
       for (final video in tagged) {
         final sources = _otherSeriesOf(video);
         final confirmed =
@@ -217,6 +219,9 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
             : SeriesEpisodePickerStatus.failure,
         selected: left,
         addedCount: state.addedCount + added.length,
+        // The append put every tagged video in this series, whether or not
+        // its old series could be cleaned up after.
+        seriesHoldsEpisodes: state.seriesHoldsEpisodes || inDestination,
       ),
     );
   }

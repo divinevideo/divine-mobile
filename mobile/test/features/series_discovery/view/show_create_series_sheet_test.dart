@@ -562,6 +562,7 @@ void main() {
             status: SeriesEpisodePickerStatus.failure,
             selected: [left],
             addedCount: 1,
+            seriesHoldsEpisodes: true,
           ),
         ]),
       );
@@ -569,6 +570,40 @@ void main() {
 
       expect(createCubit.state.hasEpisodes, isTrue);
       expect(createCubit.state.addingEpisodes, isFalse);
+      expect(find.byType(CreateSeriesEpisodeStep), findsOneWidget);
+    });
+
+    testWidgets('counts a moved video whose old series kept it', (
+      tester,
+    ) async {
+      final moved = VideoEvent(
+        id: 'id-three',
+        pubkey: testPubkeyFromSeed(1),
+        eventKind: 34236,
+        addressableDTag: 'three',
+        title: 'Three',
+        content: '',
+        videoUrl: 'https://example.com/three.mp4',
+        createdAt: 1704067200,
+        timestamp: DateTime.utc(2024),
+      );
+      await openStep(
+        tester,
+        Stream.fromIterable([
+          const SeriesEpisodePickerState(
+            status: SeriesEpisodePickerStatus.adding,
+          ),
+          // In this series, but still picked to retry leaving the old one.
+          SeriesEpisodePickerState(
+            status: SeriesEpisodePickerStatus.failure,
+            selected: [moved],
+            seriesHoldsEpisodes: true,
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(createCubit.state.hasEpisodes, isTrue);
       expect(find.byType(CreateSeriesEpisodeStep), findsOneWidget);
     });
 
@@ -603,6 +638,7 @@ void main() {
       expect(find.text(l10n.seriesAddEpisodesFailure(1)), findsOneWidget);
       expect(find.byType(CreateSeriesEpisodeStep), findsOneWidget);
       expect(createCubit.state.addingEpisodes, isFalse);
+      expect(createCubit.state.hasEpisodes, isFalse);
     });
   });
 }
