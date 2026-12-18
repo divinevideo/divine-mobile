@@ -7470,6 +7470,46 @@ class AppLocalizationsMs extends AppLocalizations {
       'Draf dan klip disimpan pada peranti anda, jadi buka Divine pada telefon anda untuk mengurusnya.';
 
   @override
+  String get librarySeriesGuideTitle => 'Cara siri berfungsi';
+
+  @override
+  String get librarySeriesIntro =>
+      'Siri ialah koleksi video anda yang boleh ditonton oleh orang lain mengikut urutan.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nama dan penerangan siri anda boleh dilihat oleh semua orang walaupun sebelum anda menambah episod pertama.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pilih video yang telah anda siarkan mengikut susunan yang anda mahu video itu dimainkan. Jika anda mengalihkan video ke siri lain, video itu akan dikeluarkan daripada siri asal.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya. Siaran episod tidak boleh dijadualkan.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ketik siri untuk mengedit butirannya. Jika anda mengeluarkan episod daripada siri, video itu kekal pada profil anda.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Seret enam titik di sebelah episod untuk mengalihkannya, kemudian ketik tanda semak untuk menyimpan perubahan. Video pertama ialah episod 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Log masuk untuk mencipta dan mengurus siri.';
+
+  @override
+  String get librarySeriesEdit => 'Edit siri';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Tiada draf yang boleh ditambah';
+
+  @override
+  String get librarySeriesAddDrafts => 'Tambah draf';
+
+  @override
   String get libraryTabDrafts => 'Draf';
 
   @override
@@ -13064,6 +13104,21 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorTrackLostPartway =>
       'Hilang jejak di pertengahan jalan. Lapisan kekal diam dari situ.';
+
+  @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Jadikan kesan mengikut sesuatu yang bergerak';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Hilang jejak di pertengahan jalan. Kesan kekal diam dari situ.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Mengikut apa yang anda bingkaikan';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Berhenti mengikut';
 
   @override
   String get videoEditorLoopLabel => 'Jajarkan gelung';

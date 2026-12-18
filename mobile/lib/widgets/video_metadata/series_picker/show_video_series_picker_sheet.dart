@@ -155,18 +155,20 @@ class _ConfirmButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.watch<VideoSeriesPickerCubit>();
+    final pick = cubit.state.pick;
     return ListInfoCheckButton(
       semanticLabel: context.l10n.listDone,
       isSaving: false,
-      onPressed: () => context.popModalIfMounted(
-        VideoSeriesPicked(context.read<VideoSeriesPickerCubit>().state.pick),
-      ),
+      onPressed: pick == null && cubit.publishedEpisode != null
+          ? null
+          : () => context.popModalIfMounted(VideoSeriesPicked(pick)),
     );
   }
 }
 
 /// Picks the series the New series form names, once it has a name. Nothing
-/// is created here; the series is created when the post goes out.
+/// is created until the caller confirms the action.
 class _CreateButton extends StatelessWidget {
   const _CreateButton();
 
@@ -237,7 +239,17 @@ class _SheetPages extends StatelessWidget {
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(context).bottom,
           ),
-          child: const NewVideoSeriesForm(),
+          child: NewVideoSeriesForm(
+            footer:
+                context.read<VideoSeriesPickerCubit>().publishedEpisode == null
+                ? null
+                : Text(
+                    context.l10n.librarySeriesVisibility,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                  ),
+          ),
         ),
       },
     );
@@ -300,6 +312,14 @@ class _SeriesRows extends ConsumerWidget {
     final pick = context.select(
       (VideoSeriesPickerCubit cubit) => cubit.state.pick,
     );
+    final episode = context.read<VideoSeriesPickerCubit>().publishedEpisode;
+    // A partially completed move can leave the video in two series. Let the
+    // creator choose which one to keep and finish removing it from the other.
+    final held = {
+      if (episode != null)
+        for (final list in series)
+          list.authorScopedId: ?list.episodeNumberOf(episode),
+    };
     final hydration = ref.watch(myListsWithThumbnailsProvider);
     final thumbnailsById = {
       if (hydration case AsyncData(isLoading: false, :final value))
@@ -320,10 +340,13 @@ class _SeriesRows extends ConsumerWidget {
           for (final list in series)
             _SeriesRow(
               series: list,
+              existingNumber: held[list.authorScopedId],
+              canPick:
+                  held.length != 1 || !held.containsKey(list.authorScopedId),
               thumbnailUrls: thumbnailsById[list.authorScopedId] ?? const [],
               thumbnailsPending: hydration.isLoading,
             ),
-          _NoSeriesRow(isSelected: pick == null),
+          if (episode == null) _NoSeriesRow(isSelected: pick == null),
         ],
       ),
     );
@@ -335,11 +358,15 @@ class _SeriesRows extends ConsumerWidget {
 class _SeriesRow extends StatelessWidget {
   const _SeriesRow({
     required this.series,
+    required this.existingNumber,
+    required this.canPick,
     required this.thumbnailUrls,
     required this.thumbnailsPending,
   });
 
   final CuratedList series;
+  final int? existingNumber;
+  final bool canPick;
   final List<String> thumbnailUrls;
   final bool thumbnailsPending;
 
@@ -369,13 +396,17 @@ class _SeriesRow extends StatelessWidget {
       // Which episode the post becomes is the point of the row, so it wraps
       // rather than being cut short beside the list's media.
       metaMaxLines: 2,
-      meta: isSelected
+      meta: existingNumber != null
+          ? '$episodes · ${l10n.videoSeriesEpisodeBadge(number.format(existingNumber))}'
+          : isSelected
           ? '$episodes · ${l10n.videoSeriesPickerBecomesEpisode(next)}'
           : '$episodes · ${l10n.videoSeriesPickerWouldBeEpisode(next)}',
       isSelected: isSelected,
-      onTap: () => context.read<VideoSeriesPickerCubit>().picked(
-        ExistingVideoSeries(coordinate, name: series.name),
-      ),
+      onTap: !canPick
+          ? null
+          : () => context.read<VideoSeriesPickerCubit>().picked(
+              ExistingVideoSeries(coordinate, name: series.name),
+            ),
     );
   }
 }

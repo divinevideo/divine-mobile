@@ -7681,6 +7681,46 @@ class AppLocalizationsTe extends AppLocalizations {
       'చిత్తుప్రతులు మరియు క్లిప్‌లు మీ పరికరంలో సేవ్ చేయబడ్డాయి, కాబట్టి వాటిని నిర్వహించడానికి మీ ఫోన్‌లో Divineని తెరవండి.';
 
   @override
+  String get librarySeriesGuideTitle => 'సిరీస్ ఎలా పని చేస్తుంది';
+
+  @override
+  String get librarySeriesIntro =>
+      'సిరీస్ అంటే ఇతరులు వరుసగా చూడగలిగే మీ వీడియోల సమాహారం.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'మీరు మొదటి ఎపిసోడ్‌ను జోడించక ముందే మీ సిరీస్ పేరు, వివరణ అందరికీ కనిపిస్తాయి.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'మీరు ఇప్పటికే పోస్ట్ చేసిన వీడియోలను అవి ప్లే కావాలనుకునే క్రమంలో ఎంచుకోండి. వీడియోను మరో సిరీస్‌కు తరలిస్తే అది మొదటి సిరీస్ నుంచి తొలగిపోతుంది.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '“పోస్ట్ వివరాలు”లో సిరీస్‌ను ఎంచుకోండి. చిత్తుప్రతిని పోస్ట్ చేసినప్పుడే అది ఎపిసోడ్ అవుతుంది. ఎపిసోడ్‌లను షెడ్యూల్ చేయడం కుదరదు.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'సిరీస్ వివరాలను సవరించడానికి దానిపై ట్యాప్ చేయండి. సిరీస్ నుంచి ఎపిసోడ్‌ను తీసివేసినా వీడియో మీ ప్రొఫైల్‌లోనే ఉంటుంది.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'ఎపిసోడ్‌ను తరలించడానికి దాని పక్కన ఉన్న ఆరు చుక్కలను లాగండి. ఆపై మార్పులను సేవ్ చేయడానికి టిక్ గుర్తును ట్యాప్ చేయండి. మొదటి వీడియో ఎపిసోడ్ 1 అవుతుంది.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'సిరీస్‌లను సృష్టించడానికి, నిర్వహించడానికి సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get librarySeriesEdit => 'సిరీస్‌ను సవరించండి';
+
+  @override
+  String get libraryNoDraftsForSeries => 'జోడించడానికి చిత్తుప్రతులు ఏవీ లేవు';
+
+  @override
+  String get librarySeriesAddDrafts => 'చిత్తుప్రతులను జోడించండి';
+
+  @override
   String get libraryTabDrafts => 'చిత్తుప్రతులు';
 
   @override
@@ -13362,6 +13402,21 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorTrackLostPartway =>
       'మధ్యలో కనిపించకుండా పోయింది. అక్కడి నుండి లేయర్ కదలకుండా ఉంటుంది.';
+
+  @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'కదిలే దాన్ని ఎఫెక్ట్ అనుసరించేలా చేయండి';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'మధ్యలో కనిపించకుండా పోయింది. అక్కడి నుండి ఎఫెక్ట్ కదలకుండా ఉంటుంది.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'మీరు ఫ్రేమ్ చేసిన దాన్ని అనుసరిస్తోంది';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'అనుసరించడం ఆపండి';
 
   @override
   String get videoEditorLoopLabel => 'లూప్‌ను సమలేఖనం చేయి';

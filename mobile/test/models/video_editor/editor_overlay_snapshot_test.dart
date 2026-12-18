@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
@@ -679,6 +680,37 @@ void main() {
           result.customEffects.single.shapeMask!.keyframes.single.time,
           _s1,
         );
+      });
+
+      test('keep a centre on the object it followed on the timeline', () {
+        // Its path reaches the right at 5 s on the timeline, 3 s after the
+        // swirl starts.
+        final swirl =
+            EditorVideoEffect.of(
+              id: 'swirl',
+              type: EditorEffectType.swirl,
+              intensity: 0.5,
+              startTime: _s2,
+            ).withCenterPath(
+              EffectCenterPath(const [
+                (time: Duration.zero, center: Offset(0.2, 0.2)),
+                (time: Duration(seconds: 3), center: Offset(0.8, 0.6)),
+              ]),
+            );
+
+        final result = EditorOverlaySnapshot(
+          customEffects: [swirl.custom!],
+        ).windowedTo(start: _s3, end: _s6);
+
+        // The swirl now starts with the clip, and 5 s on the timeline is 2 s
+        // into it.
+        final windowed = EditorVideoEffect.custom(
+          id: 'swirl',
+          custom: result.customEffects.single,
+        );
+        expect(windowed.startTime, Duration.zero);
+        expect(windowed.centerPath?.points.last.time, _s2);
+        expect(windowed.centerAt(_s2), const Offset(0.8, 0.6));
       });
     });
 

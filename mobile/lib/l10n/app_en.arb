@@ -5804,6 +5804,50 @@
   "libraryDeleteConfirm": "Delete",
   "libraryWebUnavailableHeadline": "Library is available in the mobile app",
   "libraryWebUnavailableDescription": "Drafts and clips are saved on your device, so open Divine on your phone to manage them.",
+  "librarySeriesGuideTitle": "How series work",
+  "@librarySeriesGuideTitle": {
+    "description": "Heading for the guide to creating and managing a video series in the Library."
+  },
+  "librarySeriesIntro": "A series is a collection of your videos that people can watch in order.",
+  "@librarySeriesIntro": {
+    "description": "Explains what viewers can do with a series of the creator’s videos."
+  },
+  "librarySeriesVisibility": "Your series name and description are public, even before you add an episode.",
+  "@librarySeriesVisibility": {
+    "description": "Explains which series details are public even when the series is empty."
+  },
+  "librarySeriesAddHelp": "Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.",
+  "@librarySeriesAddHelp": {
+    "description": "Explains how selection order sets playback order and how moving a video changes series membership."
+  },
+  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.",
+  "@librarySeriesPostHelp": {
+    "description": "Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”."
+  },
+  "librarySeriesManageHelp": "Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.",
+  "@librarySeriesManageHelp": {
+    "description": "Explains how to edit a series and what happens to a video when its episode is removed."
+  },
+  "librarySeriesOrderHelp": "Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.",
+  "@librarySeriesOrderHelp": {
+    "description": "Explains how to reorder episodes using the six-dot drag handle and save with the checkmark button labeled “Save changes”. Episode numbers start at 1."
+  },
+  "librarySeriesSignIn": "Sign in to create and manage series.",
+  "@librarySeriesSignIn": {
+    "description": "Message in the Library for signed-out visitors who want to create or manage a series."
+  },
+  "librarySeriesEdit": "Edit series",
+  "@librarySeriesEdit": {
+    "description": "Action to edit the name and description of an existing series."
+  },
+  "libraryNoDraftsForSeries": "No drafts available to add",
+  "@libraryNoDraftsForSeries": {
+    "description": "Empty state when the creator has no drafts available to add to this series."
+  },
+  "librarySeriesAddDrafts": "Add drafts",
+  "@librarySeriesAddDrafts": {
+    "description": "Action to select drafts to add to a series when they are posted."
+  },
   "libraryTabDrafts": "Drafts",
   "libraryTabClips": "Clips",
   "libraryRecordReaction": "Record reaction",
@@ -11098,6 +11142,22 @@
   "videoEditorTrackLostPartway": "Lost sight of it partway. The layer holds still from there.",
   "@videoEditorTrackLostPartway": {
     "description": "Snackbar when tracking lost the object before the end, for example because it left the frame. The layer follows it up to there and then stays still."
+  },
+  "videoEditorTrackEffectButtonSemanticLabel": "Make the effect follow something that moves",
+  "@videoEditorTrackEffectButtonSemanticLabel": {
+    "description": "Accessibility label for the Track button in the bar of a selected video effect in the video editor timeline: pins the effect's centre (a fisheye, a swirl, a shockwave) to a moving object."
+  },
+  "videoEditorTrackEffectLostPartway": "Lost sight of it partway. The effect holds still from there.",
+  "@videoEditorTrackEffectLostPartway": {
+    "description": "Snackbar when tracking lost the object before the end, for example because it left the frame. The effect's centre follows it up to there and then stays still."
+  },
+  "videoEditorEffectFollowsFramed": "Follows what you framed",
+  "@videoEditorEffectFollowsFramed": {
+    "description": "Shown in a video effect's settings in place of its position sliders while its centre follows an object the user framed and tracked."
+  },
+  "videoEditorEffectStopFollowing": "Stop following",
+  "@videoEditorEffectStopFollowing": {
+    "description": "Button in a video effect's settings that stops its centre following the tracked object; it then stays where the object was when it was marked."
   },
   "videoEditorLoopLabel": "Align loop",
   "@videoEditorLoopLabel": {

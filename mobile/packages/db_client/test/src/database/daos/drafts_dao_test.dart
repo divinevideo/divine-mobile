@@ -536,19 +536,23 @@ void main() {
       });
     });
 
-    group('deleteDraft / clearAll remove draft clip rows', () {
-      Future<void> saveDraftWithOneClip(String draftId) {
+    group('draft clip ownership', () {
+      Future<void> saveDraftWithOneClip(
+        String draftId, {
+        String data = '{}',
+        String publishStatus = 'draft',
+      }) {
         return dao.saveDraftWithClips(
           id: draftId,
           title: 'D',
           description: '',
-          publishStatus: 'draft',
+          publishStatus: publishStatus,
           createdAt: DateTime(2026),
           lastModified: DateTime(2026),
           renderedFilePath: null,
           renderedThumbnailPath: null,
           customThumbnailPath: null,
-          data: '{}',
+          data: data,
           clipDataList: [
             DraftClipData(
               id: 'c0',
@@ -560,6 +564,103 @@ void main() {
             ),
           ],
         );
+      }
+
+      const owner =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+      test('addToSeries claims a legacy draft and retains its clip', () async {
+        await saveDraftWithOneClip('legacy');
+        expect((await dao.getDraftSummaries()).single.canAddToSeries, isTrue);
+        expect(
+          await dao.addToSeries(
+            ids: {'legacy'},
+            ownerPubkey: owner,
+            series: {'newName': 'Hiking'},
+          ),
+          isTrue,
+        );
+        final row = (await dao.getDraftById('legacy'))!;
+        expect(row.ownerPubkey, owner);
+        expect((await dao.getDraftSummaries()).single.seriesName, 'Hiking');
+        expect(
+          await database.clipsDao.getClipsByDraftId('legacy'),
+          hasLength(1),
+        );
+      });
+
+      test(
+        'addToSeries changes no draft when one in the batch is stale',
+        () async {
+          await saveDraftWithOneClip('fresh');
+          await saveDraftWithOneClip(
+            'taken',
+            data: jsonEncode({
+              'series': {'newName': 'Home'},
+            }),
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'fresh', 'taken'},
+              ownerPubkey: owner,
+              series: {'newName': 'Hiking'},
+            ),
+            isFalse,
+          );
+          final fresh = (await dao.getDraftSummaries()).singleWhere(
+            (row) => row.id == 'fresh',
+          );
+          expect(fresh.seriesName, isNull);
+          expect(fresh.canAddToSeries, isTrue);
+        },
+      );
+
+      // A publish copy outlives a failed upload, and a retry publishes the
+      // copy and then deletes the source, so a choice saved on the source
+      // would be lost without a word.
+      for (final status in ['publishing', 'scheduled', 'failed']) {
+        test(
+          'addToSeries leaves a source alone while its copy is $status',
+          () async {
+            await saveDraftWithOneClip('src');
+            await saveDraftWithOneClip(
+              'copy',
+              publishStatus: status,
+              data: jsonEncode({'sourceDraftId': 'src'}),
+            );
+            final summaries = await dao.getDraftSummaries();
+            expect(
+              summaries.singleWhere((row) => row.id == 'src').canAddToSeries,
+              isFalse,
+            );
+            expect(
+              await dao.addToSeries(
+                ids: {'src'},
+                ownerPubkey: owner,
+                series: {'newName': 'Hiking'},
+              ),
+              isFalse,
+            );
+          },
+        );
+      }
+
+      for (final key in ['videoReplyContext', 'collabRoomId']) {
+        test('addToSeries leaves a draft with $key alone', () async {
+          await saveDraftWithOneClip('reply', data: jsonEncode({key: 'value'}));
+          expect(
+            (await dao.getDraftSummaries()).single.canAddToSeries,
+            isFalse,
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'reply'},
+              ownerPubkey: owner,
+              series: {'newName': 'Hiking'},
+            ),
+            isFalse,
+          );
+        });
       }
 
       test('deleteDraft also deletes the draft clip rows', () async {

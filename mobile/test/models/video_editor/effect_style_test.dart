@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -101,6 +102,25 @@ void main() {
 
         expect(style.effects.single.shapeMask, isNull);
         expect(style.effects.single.intensity, masked.intensity);
+      });
+
+      test('leaves out the path a centre follows, which tracks one video', () {
+        final following =
+            effect(
+              'a',
+              EditorEffectType.swirl,
+            ).withCenterPath(
+              EffectCenterPath(const [
+                (time: Duration.zero, center: Offset(0.2, 0.3)),
+                (time: Duration(seconds: 1), center: Offset(0.6, 0.7)),
+              ]),
+            );
+        expect(following.centerPath, isNotNull);
+
+        final style = EffectStyle.of([following], videoEnd: s(6));
+
+        expect(style.effects.single.centerPath, isNull);
+        expect(style.effects.single.type, EditorEffectType.swirl);
       });
 
       test('forgets a date stamp showing the day the video was recorded, and '

@@ -7036,6 +7036,42 @@ class AppLocalizationsZh extends AppLocalizations {
       '草稿和片段都保存在你的设备上，打开手机上的 Divine 就能管理它们。';
 
   @override
+  String get librarySeriesGuideTitle => '系列的使用方法';
+
+  @override
+  String get librarySeriesIntro => '你可以把自己的视频放在一个系列里，方便大家按顺序观看。';
+
+  @override
+  String get librarySeriesVisibility => '即使还没添加第一集，所有人也都能看到你的系列名称和简介。';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '按你想要的播放顺序选择你已发布的视频。将视频移到另一个系列后，它就会从原系列中移除。';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。系列中的每一集都不支持定时发布。';
+
+  @override
+  String get librarySeriesManageHelp => '点按系列即可编辑详情。从系列中移除某一集后，视频仍会保留在你的个人主页上。';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      '拖动某一集旁边的六个点来调整位置，然后点按对勾保存更改。第一个视频就是第 1 集。';
+
+  @override
+  String get librarySeriesSignIn => '登录后即可创建和管理系列。';
+
+  @override
+  String get librarySeriesEdit => '编辑系列';
+
+  @override
+  String get libraryNoDraftsForSeries => '没有可添加的草稿';
+
+  @override
+  String get librarySeriesAddDrafts => '添加草稿';
+
+  @override
   String get libraryTabDrafts => '草稿';
 
   @override
@@ -12334,6 +12370,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTrackLostPartway => '中途跟丢了，从那里起图层保持不动。';
+
+  @override
+  String get videoEditorTrackEffectButtonSemanticLabel => '让效果跟随移动的物体';
+
+  @override
+  String get videoEditorTrackEffectLostPartway => '中途跟丢了，从那里起效果保持不动。';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '跟随你框选的物体';
+
+  @override
+  String get videoEditorEffectStopFollowing => '停止跟随';
 
   @override
   String get videoEditorLoopLabel => '对齐循环';

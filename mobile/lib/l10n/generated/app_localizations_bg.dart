@@ -7535,6 +7535,46 @@ class AppLocalizationsBg extends AppLocalizations {
       'Черновите и клиповете се пазят на устройството ти, затова отвори Divine на телефона си, за да ги управляваш.';
 
   @override
+  String get librarySeriesGuideTitle => 'Как работят поредиците';
+
+  @override
+  String get librarySeriesIntro =>
+      'Поредицата събира твои видеа, които хората могат да гледат по ред.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Името и описанието на поредицата ти са публични още преди да добавиш първия епизод.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Избери публикуваните си видеа в реда, в който искаш да се пускат. Ако преместиш видео в друга поредица, то отпада от първата.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш. Не можеш да насрочиш публикуването на епизоди.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Докосни поредица, за да редактираш детайлите ѝ. Ако премахнеш епизод от поредица, видеото остава в профила ти.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Плъзни шестте точки до епизода, за да го преместиш. После докосни отметката, за да запазиш промените. Първото видео е епизод 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Влез, за да създаваш и управляваш поредици.';
+
+  @override
+  String get librarySeriesEdit => 'Редактиране на поредица';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Няма чернови за добавяне';
+
+  @override
+  String get librarySeriesAddDrafts => 'Добави чернови';
+
+  @override
   String get libraryTabDrafts => 'Чернови';
 
   @override
@@ -13165,6 +13205,20 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorTrackLostPartway =>
       'Изгубено по пътя. Оттам слоят остава на място.';
+
+  @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Ефектът да следва нещо, което се движи';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Изгубено по пътя. Оттам ефектът остава на място.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Следва това, което огради';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Спри следването';
 
   @override
   String get videoEditorLoopLabel => 'Подравни цикъла';

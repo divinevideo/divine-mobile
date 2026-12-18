@@ -13,6 +13,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/local_audio_cleanup_service.dart';
@@ -482,6 +483,26 @@ class DraftStorageService {
     );
   }
 
+  /// Saves the local publishing intent only. A new series is created by
+  /// publishing a single draft, so only existing series can take a batch.
+  Future<bool> addToSeries(Set<String> ids, VideoSeriesSelection series) async {
+    final owner = ownerPubkey;
+    if (owner == null ||
+        owner.isEmpty ||
+        owner == anonymousOwnerPubkey ||
+        ids.contains(VideoEditorConstants.autoSaveId) ||
+        (series is NewVideoSeries && ids.length != 1) ||
+        (series is ExistingVideoSeries &&
+            !series.coordinate.startsWith('30005:$owner:'))) {
+      return false;
+    }
+    return _draftsDao.addToSeries(
+      ids: ids,
+      ownerPubkey: owner,
+      series: series.toJson(),
+    );
+  }
+
   /// Points the draft's remembered publish time at [scheduledAt].
   ///
   /// The draft mirrors the intent the creator last expressed, so a move
@@ -764,6 +785,8 @@ class DraftStorageService {
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),
             clipCount: clips.length,
+            canAddToSeries: row.canAddToSeries,
+            seriesName: row.seriesName,
             coverThumbnailPath:
                 resolvePath(row.customThumbnailPath, documentsPath) ??
                 (hasUsableRender

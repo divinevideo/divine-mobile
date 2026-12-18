@@ -36,7 +36,7 @@ lib/widgets/camera_fab.dart	1
 lib/widgets/categories_tab.dart	1
 lib/widgets/circular_icon_button.dart	1
 lib/widgets/content_warning.dart	5
-lib/widgets/library/drafts_tab.dart	3
+lib/widgets/library/drafts_tab.dart	2
 lib/widgets/owner_video_delete_confirmation_dialog.dart	2
 lib/widgets/profile/follow_from_profile_button.dart	1
 lib/widgets/profile/nostr_info_sheet_content.dart	1
