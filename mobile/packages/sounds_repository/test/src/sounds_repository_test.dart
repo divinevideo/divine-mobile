@@ -1037,7 +1037,10 @@ void main() {
           await searching.searchSounds('  Horses #Hooves horses ');
 
           verify(
-            () => funnelcake.searchSounds(query: 'horses hooves'),
+            () => funnelcake.searchSounds(
+              query: 'horses hooves',
+              limit: SoundsRepository.searchPageSize,
+            ),
           ).called(1);
         });
 
@@ -1050,6 +1053,7 @@ void main() {
             () => funnelcake.searchSounds(
               query: 'rain',
               kind: SoundKind.effect,
+              limit: SoundsRepository.searchPageSize,
             ),
           ).called(1);
         });
@@ -1068,12 +1072,14 @@ void main() {
             () => funnelcake.searchSounds(
               query: 'rain',
               sort: SoundListSort.trending,
+              limit: SoundsRepository.searchPageSize,
             ),
           ).called(1);
           verify(
             () => funnelcake.searchSounds(
               query: 'rain',
               sort: SoundListSort.recent,
+              limit: SoundsRepository.searchPageSize,
               cursor: '50',
             ),
           ).called(1);
@@ -1086,8 +1092,31 @@ void main() {
 
           expect(results.source, SoundSearchSource.funnelcake);
           verify(
-            () => funnelcake.searchSounds(query: 'wind', cursor: '50'),
+            () => funnelcake.searchSounds(
+              query: 'wind',
+              limit: SoundsRepository.searchPageSize,
+              cursor: '50',
+            ),
           ).called(1);
+        });
+
+        test('asks Funnelcake for pages of the search page size', () async {
+          answerSearch(const []);
+
+          await searching.searchSounds('wind');
+          await searching.searchSounds('wind', cursor: '20');
+
+          final limits = verify(
+            () => funnelcake.searchSounds(
+              query: 'wind',
+              limit: captureAny(named: 'limit'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).captured;
+          expect(limits, [
+            SoundsRepository.searchPageSize,
+            SoundsRepository.searchPageSize,
+          ]);
         });
 
         for (final (name, failure, reason) in <(String, Exception, String)>[

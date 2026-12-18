@@ -133,6 +133,13 @@ class SoundsRepository {
   /// Default cap on the sounds one [searchSounds] tag query pulls.
   static const int maxSearchResults = 50;
 
+  /// How many sounds [searchSounds] asks Funnelcake for per page by default.
+  ///
+  /// Funnelcake's cost grows with each hit on a query it has not seen yet:
+  /// a page of 20 answers in about half the time of 50. The relays' search
+  /// has no later pages, so it keeps [maxSearchResults].
+  static const int searchPageSize = 20;
+
   /// The `m` tag values every audio query asks the relay for.
   ///
   /// Kind 1063 is NIP-94 *file* metadata, not audio metadata: other clients
@@ -1023,7 +1030,9 @@ class SoundsRepository {
   /// [fetchPopularSounds] does, so it carries the reuse and source-video tags
   /// the picker relies on, and one no relay returns is left out. A page can
   /// therefore hold fewer sounds than [limit], or none, and still not be the
-  /// last: pass its `nextCursor` as [cursor] for the next.
+  /// last: pass its `nextCursor` as [cursor] for the next. Without a
+  /// [limit], a Funnelcake page asks for [searchPageSize] sounds and the
+  /// relays' single page for up to [maxSearchResults].
   ///
   /// When Funnelcake cannot answer the first page, the relays are searched
   /// instead ([SoundSearchSource.relays]), in one page. That covers a client
@@ -1055,7 +1064,7 @@ class SoundsRepository {
     String query, {
     SoundKind? kind,
     SoundListSort? sort,
-    int limit = maxSearchResults,
+    int? limit,
     String? cursor,
   }) async {
     final terms = searchTermsOf(query);
@@ -1077,7 +1086,7 @@ class SoundsRepository {
           terms,
           kind: kind,
           sort: sort,
-          limit: limit,
+          limit: limit ?? searchPageSize,
           cursor: cursor,
         );
       } on Exception catch (e) {
@@ -1091,7 +1100,7 @@ class SoundsRepository {
           terms,
           kind: kind,
           sort: sort,
-          limit: limit,
+          limit: limit ?? searchPageSize,
         );
       } on Exception catch (e) {
         final reason = _failureReason(e);
@@ -1102,7 +1111,12 @@ class SoundsRepository {
         );
       }
     }
-    return _searchRelays(query, terms, kind: kind, limit: limit);
+    return _searchRelays(
+      query,
+      terms,
+      kind: kind,
+      limit: limit ?? maxSearchResults,
+    );
   }
 
   /// A page of Funnelcake's sound search for [terms]; see [searchSounds].
