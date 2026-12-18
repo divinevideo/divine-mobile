@@ -5124,5 +5124,211 @@ void main() {
         });
       });
     });
+
+    group('source lifecycle tags (#8832, #8831)', () {
+      /// Long past: NIP-40 says relays stop serving the event after this.
+      const expiredAt = '1000000000';
+
+      /// Far future: the owner's own expiry, still pending.
+      const pendingExpiry = '4102444800';
+
+      _MockNostrClient lifecycleClient() {
+        final client = _MockNostrClient();
+        when(() => client.publicKey).thenReturn(_ownerPubkey);
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((
+          invocation,
+        ) async {
+          final event = invocation.positionalArguments.first as Event;
+          return _accepted(event: event);
+        });
+        return client;
+      }
+
+      Future<LocalPeopleListsCache> seedCachedSource(
+        List<List<String>> tags,
+      ) async {
+        final cache = LocalPeopleListsCache(openBox: makeOpener());
+        final event = signedEvent(
+          kind: _peopleListKind,
+          tags: tags,
+          createdAt: 1700000000,
+        );
+        await cache.putList(
+          ownerPubkey: _ownerPubkey,
+          list: Nip51PeopleListCodec.decode(event)!,
+          receivedAt: DateTime.now().toUtc(),
+          sourceTags: event.tags,
+          sourceContent: event.content,
+        );
+        return cache;
+      }
+
+      test('refuses a membership edit over a source whose expiration has '
+          'passed', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'expired-list'],
+          ['title', 'Expired'],
+          ['p', _memberA],
+          ['expiration', expiredAt],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.addPubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'expired-list',
+          pubkey: _memberB,
+        );
+
+        expect(result.status, PeopleListPublishStatus.failed);
+        verifyNever(() => client.publishEventAwaitOk(any()));
+      });
+
+      test('keeps a pending expiration through a membership edit', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'temporary-list'],
+          ['title', 'Temporary'],
+          ['p', _memberA],
+          ['expiration', pendingExpiry],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.addPubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'temporary-list',
+          pubkey: _memberB,
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags, contains(equals(['expiration', pendingExpiry])));
+      });
+
+      test('readLists leaves out a list whose expiration has passed', () async {
+        final cache = await seedCachedSource(const [
+          ['d', 'expired-list'],
+          ['title', 'Expired'],
+          ['p', _memberA],
+          ['expiration', expiredAt],
+        ]);
+        final repository = buildRepository(
+          nostrClient: lifecycleClient(),
+          cache: cache,
+        );
+
+        expect(await repository.readLists(ownerPubkey: _ownerPubkey), isEmpty);
+      });
+
+      test('readLists keeps a list whose expiration is pending', () async {
+        final cache = await seedCachedSource(const [
+          ['d', 'temporary-list'],
+          ['title', 'Temporary'],
+          ['p', _memberA],
+          ['expiration', pendingExpiry],
+        ]);
+        final repository = buildRepository(
+          nostrClient: lifecycleClient(),
+          cache: cache,
+        );
+
+        final lists = await repository.readLists(ownerPubkey: _ownerPubkey);
+
+        expect(lists.map((list) => list.id), equals(['temporary-list']));
+      });
+
+      test(
+        'watchLists leaves out a list whose expiration has passed',
+        () async {
+          final cache = await seedCachedSource(const [
+            ['d', 'expired-list'],
+            ['title', 'Expired'],
+            ['p', _memberA],
+            ['expiration', expiredAt],
+          ]);
+          final repository = buildRepository(
+            nostrClient: lifecycleClient(),
+            cache: cache,
+          );
+
+          expect(
+            await repository.watchLists(ownerPubkey: _ownerPubkey).first,
+            isEmpty,
+          );
+        },
+      );
+
+      test('refuses a member removal over a source whose expiration has '
+          'passed', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'expired-list'],
+          ['title', 'Expired'],
+          ['p', _memberA],
+          ['expiration', expiredAt],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.removePubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'expired-list',
+          pubkey: _memberA,
+        );
+
+        expect(result.status, PeopleListPublishStatus.failed);
+        verifyNever(() => client.publishEventAwaitOk(any()));
+      });
+
+      test(
+        'refuses a title edit over a source whose expiration has passed',
+        () async {
+          final client = lifecycleClient();
+          final cache = await seedCachedSource(const [
+            ['d', 'expired-list'],
+            ['title', 'Expired'],
+            ['p', _memberA],
+            ['expiration', expiredAt],
+          ]);
+          final repository = buildRepository(nostrClient: client, cache: cache);
+
+          final result = await repository.updateListInfo(
+            ownerPubkey: _ownerPubkey,
+            listId: 'expired-list',
+            name: 'Renamed',
+          );
+
+          expect(result.status, PeopleListPublishStatus.failed);
+          verifyNever(() => client.publishEventAwaitOk(any()));
+        },
+      );
+
+      test(
+        'refuses updateList over a source whose expiration has passed',
+        () async {
+          final client = lifecycleClient();
+          final cache = await seedCachedSource(const [
+            ['d', 'expired-list'],
+            ['title', 'Expired'],
+            ['p', _memberA],
+            ['expiration', expiredAt],
+          ]);
+          final repository = buildRepository(nostrClient: client, cache: cache);
+
+          final result = await repository.updateList(
+            ownerPubkey: _ownerPubkey,
+            listId: 'expired-list',
+            name: 'Renamed',
+            description: '',
+          );
+
+          expect(result.status, PeopleListPublishStatus.failed);
+          verifyNever(() => client.publishEventAwaitOk(any()));
+        },
+      );
+    });
   });
 }

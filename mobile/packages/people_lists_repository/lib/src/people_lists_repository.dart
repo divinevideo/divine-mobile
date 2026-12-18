@@ -18,13 +18,15 @@ abstract interface class PeopleListsRepository {
   /// Emits the current people lists owned by [ownerPubkey], then re-emits on
   /// every subsequent cache mutation for that owner.
   ///
-  /// Excludes reserved and application-managed machinery lists.
+  /// Excludes reserved and application-managed machinery lists, and lists
+  /// whose NIP-40 expiration has passed.
   Stream<List<UserList>> watchLists({required String ownerPubkey});
 
   /// Reads the current people lists owned by [ownerPubkey] from the cache.
   ///
-  /// Excludes reserved and application-managed machinery lists. Ordinary
-  /// mutations of those protected identifiers return a failed publish result.
+  /// Excludes reserved and application-managed machinery lists, and lists
+  /// whose NIP-40 expiration has passed. Ordinary mutations of any of them
+  /// return a failed publish result.
   Future<List<UserList>> readLists({required String ownerPubkey});
 
   /// Queries relays for kind `30000` events authored by [ownerPubkey] and

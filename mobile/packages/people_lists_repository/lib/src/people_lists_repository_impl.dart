@@ -346,6 +346,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     if (!record.hasPublishSource) {
       return _refuse(
         listId,
@@ -391,6 +394,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     if (!record.hasPublishSource) {
       return _refuse(
         listId,
@@ -446,6 +452,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     final existing = record.list;
     if (existing.pubkeys.contains(pubkey)) {
       return const PeopleListPublishResult.noop();
@@ -496,6 +505,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     final existing = record.list;
     if (!existing.pubkeys.contains(pubkey)) {
       return const PeopleListPublishResult.noop();

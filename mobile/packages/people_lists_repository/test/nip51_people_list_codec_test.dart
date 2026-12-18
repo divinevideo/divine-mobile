@@ -834,5 +834,49 @@ void main() {
         expect(decoded!.pubkeys, isEmpty);
       });
     });
+
+    group('hasExpired', () {
+      final now = DateTime.utc(2027);
+      final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
+
+      test('is true once the expiration timestamp has been reached', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired([
+            ['d', 'l'],
+            ['expiration', '$nowSeconds'],
+          ], now: now),
+          isTrue,
+        );
+      });
+
+      test('is false while the expiration is still ahead', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired([
+            ['d', 'l'],
+            ['expiration', '${nowSeconds + 1}'],
+          ], now: now),
+          isFalse,
+        );
+      });
+
+      test('is false without an expiration tag', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired(const [
+            ['d', 'l'],
+          ], now: now),
+          isFalse,
+        );
+      });
+
+      test('ignores an expiration value that is not a timestamp', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired(const [
+            ['d', 'l'],
+            ['expiration', 'soon'],
+          ], now: now),
+          isFalse,
+        );
+      });
+    });
   });
 }

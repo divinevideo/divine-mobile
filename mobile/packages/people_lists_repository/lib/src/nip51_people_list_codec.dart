@@ -78,6 +78,17 @@ abstract final class Nip51PeopleListCodec {
     'dm-archive',
   };
 
+  /// Whether the NIP-40 `expiration` in [tags] has been reached at [now].
+  ///
+  /// Relays stop serving such an event and refuse it when it is published
+  /// again, so an expired list is gone rather than editable. A missing or
+  /// non-numeric `expiration` never expires.
+  static bool hasExpired(List<List<String>> tags, {required DateTime now}) {
+    final expiration = int.tryParse(_firstTagValue(tags, 'expiration') ?? '');
+    return expiration != null &&
+        expiration <= now.millisecondsSinceEpoch ~/ 1000;
+  }
+
   /// Encodes [list] into a [PeopleListEventPayload].
   ///
   /// When [sourceTags] is supplied, the payload is a membership edit over the

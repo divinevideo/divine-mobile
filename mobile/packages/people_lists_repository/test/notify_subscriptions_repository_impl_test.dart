@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -1304,6 +1305,114 @@ void main() {
           reason: 'a late listener must see the loaded set, not only changes',
         );
       });
+    });
+
+    group('source lifecycle tags (#8832, #8831)', () {
+      Event notifySource(
+        List<List<String>> extra, {
+        int createdAt = 1710000000,
+      }) => Event(
+        ownerPubkey,
+        Nip51PeopleListCodec.kind,
+        [
+          ['d', Nip51PeopleListCodec.notifyDTag],
+          ['title', 'Notify'],
+          ['p', creatorA],
+          ...extra,
+        ],
+        '',
+        createdAt: createdAt,
+      );
+
+      test(
+        'a relay list whose expiration has passed counts as no list',
+        () async {
+          stubRead([
+            notifySource(const [
+              ['expiration', '1710003600'],
+            ]),
+          ]);
+          stubPublishSuccess();
+
+          await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+
+          final published =
+              verify(() => client.publishEvent(captureAny())).captured.single
+                  as Event;
+          expect(_publishedMembers(published), equals([creatorB]));
+          expect(published.tags.where((t) => t.first == 'expiration'), isEmpty);
+          expect(published.createdAt, greaterThan(1710000000));
+        },
+      );
+
+      test('keeps a pending expiration through a subscribe', () async {
+        stubRead([
+          notifySource(const [
+            ['expiration', '4102444800'],
+          ]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.single
+                as Event;
+        expect(_publishedMembers(published), equals([creatorA, creatorB]));
+        expect(
+          published.tags,
+          contains(equals(const ['expiration', '4102444800'])),
+        );
+      });
+
+      test(
+        'does not build on its own publish once that expiration passed',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          stubPublishSuccess();
+          await withClock(Clock.fixed(start), () async {
+            await repository.subscribe(
+              ownerPubkey: ownerPubkey,
+              creatorPubkey: creatorB,
+            );
+          });
+          // Past the expiry the relays stop serving the list.
+          stubRead(const []);
+
+          await withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            return repository.subscribe(
+              ownerPubkey: ownerPubkey,
+              creatorPubkey: creatorC,
+            );
+          });
+
+          final published = verify(
+            () => client.publishEvent(captureAny()),
+          ).captured.cast<Event>();
+          expect(published, hasLength(2));
+          expect(_publishedMembers(published.last), equals([creatorC]));
+          expect(
+            published.last.tags.where((t) => t.first == 'expiration'),
+            isEmpty,
+          );
+          expect(
+            published.last.createdAt,
+            greaterThan(published.first.createdAt),
+          );
+        },
+      );
     });
   });
 }

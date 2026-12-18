@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:people_lists_repository/src/nip51_people_list_codec.dart';
@@ -392,6 +393,14 @@ class NotifySubscriptionsRepositoryImpl
     final loaded = await _readFromRelays(ownerPubkey);
     if (loaded == null || _disposed) return null;
 
+    // This device's own last publish can outlive its NIP-40 expiration. The
+    // relays stopped serving it, so it is no base to build on, but the next
+    // publish must still supersede its revision.
+    final previous = _snapshots[ownerPubkey];
+    if (previous != null && previous.hasExpiredAt(clock.now())) {
+      _publishSnapshot(ownerPubkey, previous.emptied());
+    }
+
     // A relay may still echo a revision replaced by this device. Keep the
     // complete newer source so rapid mutations do not undo one another.
     final current = _snapshots[ownerPubkey];
@@ -457,7 +466,7 @@ class NotifySubscriptionsRepositoryImpl
             );
             return null;
           }
-          return _NotifyListSnapshot(
+          final snapshot = _NotifyListSnapshot(
             creators: members.toSet(),
             series: series.toSet(),
             createdAt: event.createdAt,
@@ -465,6 +474,11 @@ class NotifySubscriptionsRepositoryImpl
             sourceContent: event.content,
             eventId: event.id,
           );
+          // A relay that ignores NIP-40 can still return a list past its
+          // expiration; the others no longer serve it, so it counts as none.
+          return snapshot.hasExpiredAt(clock.now())
+              ? snapshot.emptied()
+              : snapshot;
       }
     } on Object catch (error) {
       Log.warning(
@@ -560,4 +574,19 @@ class _NotifyListSnapshot {
   final List<List<String>>? sourceTags;
   final String? sourceContent;
   final String? eventId;
+
+  /// Whether the NIP-40 expiration of the source event has been reached at
+  /// [now].
+  bool hasExpiredAt(DateTime now) {
+    final tags = sourceTags;
+    return tags != null && Nip51PeopleListCodec.hasExpired(tags, now: now);
+  }
+
+  /// No members and no source, at this snapshot's revision, so the next
+  /// publish starts a fresh list that still replaces this one.
+  _NotifyListSnapshot emptied() => _NotifyListSnapshot(
+    creators: const {},
+    series: const {},
+    createdAt: createdAt,
+  );
 }
