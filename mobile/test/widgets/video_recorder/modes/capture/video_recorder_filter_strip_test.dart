@@ -164,15 +164,27 @@ void main() {
         expect(tester.getCenter(tile(last)).dx, middleOf(tester));
       });
 
-      testWidgets('shows the live camera in every tile', (tester) async {
+      testWidgets('shows the live camera through its filter in every tile', (
+        tester,
+      ) async {
         await pumpStrip(
           tester,
           const VideoRecorderBlocState(showFilters: true),
         );
 
+        final filtered = find.descendant(
+          of: circleOf(firstFilter),
+          matching: find.byType(ColorFiltered),
+        );
+        expect(
+          tester.widget<ColorFiltered>(filtered).colorFilter,
+          ColorFilter.matrix(
+            CaptureLook(filter: firstFilter).previewMatrix!,
+          ),
+        );
         expect(
           find.descendant(
-            of: circleOf(firstFilter),
+            of: filtered,
             matching: find.byType(CameraPreviewWidget),
           ),
           findsOneWidget,
@@ -283,6 +295,38 @@ void main() {
             CaptureLook(filter: CaptureLook.filterChoices[restingIndex]),
           ),
         );
+      });
+
+      testWidgets('a fling still running when a take starts keeps the '
+          "take's filter", (tester) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+        );
+
+        await tester.fling(find.byType(ListView), const Offset(-300, 0), 1500);
+        await tester.pump(const Duration(milliseconds: 50));
+        // The fling is still under way.
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        expect(position.isScrollingNotifier.value, isTrue);
+        clearInteractions(recorderBloc);
+
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            recordingState: VideoRecorderState.recording,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderCaptureLookChanged>()),
+          ),
+        );
+        expect(position.pixels, 0);
       });
 
       testWidgets('tapping a filter picks it and keeps the Adjust values', (

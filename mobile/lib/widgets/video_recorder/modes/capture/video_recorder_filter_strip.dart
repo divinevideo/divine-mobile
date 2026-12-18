@@ -143,6 +143,8 @@ class _FilterRowState extends State<_FilterRow> {
     _middleIndex = index;
     if (_movingTo != null) return;
     final bloc = context.read<VideoRecorderBloc>();
+    // A take keeps the look it was started with.
+    if (_isTakeRunning(bloc.state)) return;
     final look = bloc.state.captureLook;
     final name = _filterNames[index];
     if (look.filterModel?.name == name) return;
@@ -153,6 +155,17 @@ class _FilterRowState extends State<_FilterRow> {
       logName: 'VideoRecorderFilterStrip',
       category: LogCategory.ui,
     );
+  }
+
+  /// Stops the strip where it is heading and puts the picked filter [name]
+  /// back in the middle, so a fling still running when a take starts cannot
+  /// change the take's filter.
+  void _parkOn(String? name) {
+    final index = _filterNames.indexOf(name);
+    if (!_controller.hasClients || index < 0) return;
+    _movingTo = index;
+    _controller.jumpTo(index * _slotWidth);
+    _movingTo = null;
   }
 
   /// Brings the filter [name] to the middle, unless it is there already or
@@ -184,12 +197,22 @@ class _FilterRowState extends State<_FilterRow> {
     final l10n = context.l10n;
     final look = context.select((VideoRecorderBloc b) => b.state.captureLook);
     final picked = look.filterModel?.name;
-    return BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
-      listenWhen: (previous, current) =>
-          previous.captureLook.filterModel?.name !=
-          current.captureLook.filterModel?.name,
-      listener: (context, state) =>
-          _bringToMiddle(state.captureLook.filterModel?.name),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
+          listenWhen: (previous, current) =>
+              previous.captureLook.filterModel?.name !=
+              current.captureLook.filterModel?.name,
+          listener: (context, state) =>
+              _bringToMiddle(state.captureLook.filterModel?.name),
+        ),
+        BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
+          listenWhen: (previous, current) =>
+              !_isTakeRunning(previous) && _isTakeRunning(current),
+          listener: (context, state) =>
+              _parkOn(state.captureLook.filterModel?.name),
+        ),
+      ],
       child: Semantics(
         identifier: SemanticIds.cameraFilterStrip,
         container: true,
