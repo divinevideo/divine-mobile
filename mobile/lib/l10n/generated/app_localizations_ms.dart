@@ -6028,6 +6028,28 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Pilih kulit';
 
   @override
+  String get seriesEditInfoAction => 'Edit maklumat siri';
+
+  @override
+  String get seriesNameLabel => 'Nama Siri';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Benarkan orang lain melihat siri ini';
+
+  @override
+  String get seriesDeleteAction => 'Padam siri';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Padam siri?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ini mengalih keluar siri daripada relay. Video dalam siri tidak akan dipadam.';
+
+  @override
+  String get seriesDeleteFailed => 'Tidak dapat memadam siri';
+
+  @override
   String get seriesEditTitle => 'Edit siri';
 
   @override

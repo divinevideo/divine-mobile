@@ -5684,6 +5684,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesCoverPickerTitle => 'カバーを選択';
 
   @override
+  String get seriesEditInfoAction => 'シリーズ情報を編集';
+
+  @override
+  String get seriesNameLabel => 'シリーズ名';
+
+  @override
+  String get seriesMakePublicSubtitle => '他の人もこのシリーズを見られます';
+
+  @override
+  String get seriesDeleteAction => 'シリーズを削除';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'シリーズを削除する?';
+
+  @override
+  String get seriesDeleteConfirmBody => 'シリーズをリレーから削除するよ。シリーズ内の動画は削除されないよ。';
+
+  @override
+  String get seriesDeleteFailed => 'シリーズを削除できなかったよ';
+
+  @override
   String get seriesEditTitle => 'シリーズを編集';
 
   @override

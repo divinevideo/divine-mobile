@@ -6219,6 +6219,28 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesCoverPickerTitle => 'కవర్‌ను ఎంచుకోండి';
 
   @override
+  String get seriesEditInfoAction => 'సిరీస్ సమాచారాన్ని సవరించండి';
+
+  @override
+  String get seriesNameLabel => 'సిరీస్ పేరు';
+
+  @override
+  String get seriesMakePublicSubtitle => 'ఇతరులు ఈ సిరీస్‌ను చూడనివ్వండి';
+
+  @override
+  String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'సిరీస్‌ను తొలగించాలా?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'ఇది రిలేల నుండి సిరీస్‌ను తీసివేస్తుంది. సిరీస్‌లోని వీడియోలు తొలగించబడవు.';
+
+  @override
+  String get seriesDeleteFailed => 'సిరీస్‌ను తొలగించడం సాధ్యపడలేదు';
+
+  @override
   String get seriesEditTitle => 'సిరీస్‌ను సవరించండి';
 
   @override

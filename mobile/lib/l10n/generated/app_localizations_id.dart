@@ -5954,6 +5954,28 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Pilih sampul';
 
   @override
+  String get seriesEditInfoAction => 'Edit info seri';
+
+  @override
+  String get seriesNameLabel => 'Nama Seri';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Biar orang lain bisa lihat seri ini';
+
+  @override
+  String get seriesDeleteAction => 'Hapus seri';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Hapus seri?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ini menghapus seri dari relay. Video di dalam seri tidak akan dihapus.';
+
+  @override
+  String get seriesDeleteFailed => 'Tidak bisa menghapus seri';
+
+  @override
   String get seriesEditTitle => 'Edit seri';
 
   @override

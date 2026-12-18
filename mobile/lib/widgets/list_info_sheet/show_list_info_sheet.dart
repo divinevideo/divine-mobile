@@ -106,7 +106,10 @@ Future<ListInfoSheetOutcome> showListInfoSheet(
         value: cubit,
         child: sheet,
       ),
-      body: ListInfoForm(key: formKey),
+      body: ListInfoForm(
+        key: formKey,
+        isSeries: existingList?.isSeries ?? false,
+      ),
     );
 
     var settled = cubit.state;

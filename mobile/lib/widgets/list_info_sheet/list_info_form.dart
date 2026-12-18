@@ -29,7 +29,10 @@ import 'package:unified_logger/unified_logger.dart';
 /// and from the fields.
 class ListInfoForm extends StatefulWidget {
   /// Creates the form.
-  const ListInfoForm({super.key});
+  const ListInfoForm({super.key, this.isSeries = false});
+
+  /// Whether the list being edited is a series, which the copy names as such.
+  final bool isSeries;
 
   @override
   State<ListInfoForm> createState() => _ListInfoFormState();
@@ -96,7 +99,10 @@ class _ListInfoFormState extends State<ListInfoForm> {
                       child: Column(
                         spacing: 16,
                         children: [
-                          _NameField(controller: _nameController),
+                          _NameField(
+                            controller: _nameController,
+                            isSeries: widget.isSeries,
+                          ),
                           _DescriptionField(
                             controller: _descriptionController,
                           ),
@@ -106,7 +112,7 @@ class _ListInfoFormState extends State<ListInfoForm> {
                     const ListInfoCoverRow(),
                     const ListInfoCollaboratorsRow(),
                     const ListInfoRowDivider(),
-                    const _VisibilityTile(),
+                    _VisibilityTile(isSeries: widget.isSeries),
                     const ListInfoRowDivider(),
                     const _SeriesPlaybackRow(),
                   ],
@@ -251,9 +257,10 @@ class _ConflictRecovery extends StatelessWidget {
 }
 
 class _NameField extends StatelessWidget {
-  const _NameField({required this.controller});
+  const _NameField({required this.controller, required this.isSeries});
 
   final TextEditingController controller;
+  final bool isSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -262,6 +269,7 @@ class _NameField extends StatelessWidget {
     );
     return ListNameField(
       controller: controller,
+      labelText: isSeries ? context.l10n.seriesNameLabel : null,
       enabled: !isSaving,
       onChanged: context.read<CuratedListInfoCubit>().nameChanged,
     );
@@ -331,7 +339,9 @@ class _ContinuousPlaybackTile extends StatelessWidget {
 }
 
 class _VisibilityTile extends StatelessWidget {
-  const _VisibilityTile();
+  const _VisibilityTile({required this.isSeries});
+
+  final bool isSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -351,7 +361,9 @@ class _VisibilityTile extends StatelessWidget {
         // A private list still shows its name, description, tags and cover,
         // which the owner has to be told before choosing it.
         subtitle: isPublic
-            ? l10n.listMakePublicSubtitle
+            ? (isSeries
+                  ? l10n.seriesMakePublicSubtitle
+                  : l10n.listMakePublicSubtitle)
             : l10n.listPrivateListSubtitle,
         value: isPublic,
         onChanged: isSaving

@@ -6031,6 +6031,28 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Välj ett omslag';
 
   @override
+  String get seriesEditInfoAction => 'Redigera serieinfo';
+
+  @override
+  String get seriesNameLabel => 'Serienamn';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Låt andra se den här serien';
+
+  @override
+  String get seriesDeleteAction => 'Ta bort serie';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Ta bort serien?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Detta tar bort serien från relerna. Videorna i serien tas inte bort.';
+
+  @override
+  String get seriesDeleteFailed => 'Kunde inte ta bort serien';
+
+  @override
   String get seriesEditTitle => 'Redigera serien';
 
   @override

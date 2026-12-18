@@ -6047,6 +6047,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesCoverPickerTitle => 'اختيار غلاف';
 
   @override
+  String get seriesEditInfoAction => 'تعديل معلومات السلسلة';
+
+  @override
+  String get seriesNameLabel => 'اسم السلسلة';
+
+  @override
+  String get seriesMakePublicSubtitle => 'السماح للآخرين برؤية هذه السلسلة';
+
+  @override
+  String get seriesDeleteAction => 'حذف السلسلة';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'حذف السلسلة؟';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'هذا يزيل السلسلة من المحوّلات. لن تُحذف الفيديوهات الموجودة فيها.';
+
+  @override
+  String get seriesDeleteFailed => 'تعذّر حذف السلسلة';
+
+  @override
   String get seriesEditTitle => 'تعديل السلسلة';
 
   @override

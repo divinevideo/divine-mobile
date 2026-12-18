@@ -1110,6 +1110,45 @@ void main() {
         expect(tester.getSize(manageVideosButton()).width, screenWidth - 32);
       });
 
+      testWidgets('a series names its edit and delete actions as a series', (
+        tester,
+      ) async {
+        stubOwnedList();
+        when(() => mockService.getListById('owned-list')).thenReturn(
+          CuratedList(
+            id: 'owned-list',
+            name: 'Owned List',
+            pubkey: 'owned-pubkey',
+            videoEventIds: const [],
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildSubject(listId: 'owned-list', listName: 'Owned List'),
+        );
+        await tester.pump();
+        await tester.pump();
+        await openOwnerSheet(tester);
+
+        expect(find.text(l10n.seriesEditInfoAction), findsOneWidget);
+        expect(find.text(l10n.listEditInfoAction), findsNothing);
+        expect(find.text(l10n.seriesDeleteAction), findsOneWidget);
+        expect(find.text(l10n.listDeleteAction), findsNothing);
+
+        await tester.tap(find.text(l10n.seriesDeleteAction));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.seriesDeleteConfirmTitle), findsOneWidget);
+        expect(find.text(l10n.seriesDeleteConfirmBody), findsOneWidget);
+        expect(find.byType(VineBottomSheetPrompt), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+      });
+
       testWidgets('sheet offers edit and delete; manage and share sit below', (
         tester,
       ) async {

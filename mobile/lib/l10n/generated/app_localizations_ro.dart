@@ -6199,6 +6199,29 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Alege o copertă';
 
   @override
+  String get seriesEditInfoAction => 'Editează informațiile seriei';
+
+  @override
+  String get seriesNameLabel => 'Numele seriei';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Lasă-i pe alții să vadă această serie';
+
+  @override
+  String get seriesDeleteAction => 'Șterge seria';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Ștergi seria?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Asta elimină seria de pe relay-uri. Videoclipurile din serie nu vor fi șterse.';
+
+  @override
+  String get seriesDeleteFailed => 'Nu am putut șterge seria';
+
+  @override
   String get seriesEditTitle => 'Editează seria';
 
   @override

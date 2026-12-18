@@ -5887,6 +5887,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesCoverPickerTitle => 'ሽፋን ይምረጡ';
 
   @override
+  String get seriesEditInfoAction => 'የተከታታይ መረጃ አርትዕ';
+
+  @override
+  String get seriesNameLabel => 'የተከታታይ ስም';
+
+  @override
+  String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
+
+  @override
+  String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'ተከታታዩ ይሰረዝ?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'ይህ ተከታታዩን ከማስተላለፊያዎች ያስወግዳል። በውስጡ ያሉ ቪዲዮዎች አይሰረዙም።';
+
+  @override
+  String get seriesDeleteFailed => 'ተከታታዩን መሰረዝ አልተቻለም';
+
+  @override
   String get seriesEditTitle => 'ተከታታይ አርትዕ';
 
   @override

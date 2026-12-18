@@ -10055,6 +10055,48 @@ abstract class AppLocalizations {
   /// **'Choose a cover'**
   String get seriesCoverPickerTitle;
 
+  /// Owner menu action that opens the sheet editing a series' name, description, cover and visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series info'**
+  String get seriesEditInfoAction;
+
+  /// Label of the name field when editing a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Series Name'**
+  String get seriesNameLabel;
+
+  /// Subtitle of the Make public switch when editing a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Let others see this series'**
+  String get seriesMakePublicSubtitle;
+
+  /// Owner menu action that deletes a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete series'**
+  String get seriesDeleteAction;
+
+  /// Title of the dialog confirming a series deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete series?'**
+  String get seriesDeleteConfirmTitle;
+
+  /// Body of the dialog confirming a series deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the series from relays. Its videos will not be deleted.'**
+  String get seriesDeleteConfirmBody;
+
+  /// Announced when deleting a series fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete series'**
+  String get seriesDeleteFailed;
+
   /// Title of the sheet that edits a series' name, description, cover and who can see it.
   ///
   /// In en, this message translates to:

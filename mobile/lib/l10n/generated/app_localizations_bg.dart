@@ -6092,6 +6092,29 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Избери корица';
 
   @override
+  String get seriesEditInfoAction => 'Редактирай информацията за поредицата';
+
+  @override
+  String get seriesNameLabel => 'Име на поредицата';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Позволи на другите да виждат тази поредица';
+
+  @override
+  String get seriesDeleteAction => 'Изтрий поредицата';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Да изтрием поредицата?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Това премахва поредицата от релетата. Видеата в нея няма да бъдат изтрити.';
+
+  @override
+  String get seriesDeleteFailed => 'Поредицата не можа да бъде изтрита';
+
+  @override
   String get seriesEditTitle => 'Редактирай поредицата';
 
   @override

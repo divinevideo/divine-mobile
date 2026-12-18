@@ -6063,6 +6063,28 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Kies een cover';
 
   @override
+  String get seriesEditInfoAction => 'Serie-info bewerken';
+
+  @override
+  String get seriesNameLabel => 'Serienaam';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Laat anderen deze serie zien';
+
+  @override
+  String get seriesDeleteAction => 'Serie verwijderen';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Serie verwijderen?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Hiermee wordt de serie van de relays verwijderd. Video\'s in de serie worden niet verwijderd.';
+
+  @override
+  String get seriesDeleteFailed => 'Serie verwijderen mislukt';
+
+  @override
   String get seriesEditTitle => 'Serie bewerken';
 
   @override

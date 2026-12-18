@@ -6202,6 +6202,28 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Wybierz okładkę';
 
   @override
+  String get seriesEditInfoAction => 'Edytuj informacje o serii';
+
+  @override
+  String get seriesNameLabel => 'Nazwa serii';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Pozwól innym zobaczyć tę serię';
+
+  @override
+  String get seriesDeleteAction => 'Usuń serię';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Usunąć serię?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'To usunie serię z przekaźników. Filmy z serii nie zostaną usunięte.';
+
+  @override
+  String get seriesDeleteFailed => 'Nie udało się usunąć serii';
+
+  @override
   String get seriesEditTitle => 'Edytuj serię';
 
   @override

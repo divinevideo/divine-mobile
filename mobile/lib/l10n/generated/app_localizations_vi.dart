@@ -5987,6 +5987,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Chọn ảnh bìa';
 
   @override
+  String get seriesEditInfoAction => 'Sửa thông tin loạt video';
+
+  @override
+  String get seriesNameLabel => 'Tên loạt video';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Cho người khác xem loạt video này';
+
+  @override
+  String get seriesDeleteAction => 'Xóa loạt video';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Xóa loạt video?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Thao tác này xóa loạt video khỏi các relay. Video trong loạt sẽ không bị xóa.';
+
+  @override
+  String get seriesDeleteFailed => 'Không xóa được loạt video';
+
+  @override
   String get seriesEditTitle => 'Sửa loạt video';
 
   @override

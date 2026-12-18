@@ -5707,6 +5707,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesCoverPickerTitle => '커버 선택';
 
   @override
+  String get seriesEditInfoAction => '시리즈 정보 편집';
+
+  @override
+  String get seriesNameLabel => '시리즈 이름';
+
+  @override
+  String get seriesMakePublicSubtitle => '다른 사람도 이 시리즈를 볼 수 있어요';
+
+  @override
+  String get seriesDeleteAction => '시리즈 삭제';
+
+  @override
+  String get seriesDeleteConfirmTitle => '시리즈를 삭제할까요?';
+
+  @override
+  String get seriesDeleteConfirmBody => '릴레이에서 시리즈를 지워요. 시리즈에 있는 영상은 삭제되지 않아요.';
+
+  @override
+  String get seriesDeleteFailed => '시리즈를 삭제하지 못했어요';
+
+  @override
   String get seriesEditTitle => '시리즈 편집';
 
   @override

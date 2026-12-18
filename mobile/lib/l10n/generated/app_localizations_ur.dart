@@ -6042,6 +6042,28 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesCoverPickerTitle => 'کور منتخب کریں';
 
   @override
+  String get seriesEditInfoAction => 'سیریز کی معلومات میں ترمیم کریں';
+
+  @override
+  String get seriesNameLabel => 'سیریز کا نام';
+
+  @override
+  String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
+
+  @override
+  String get seriesDeleteAction => 'سیریز حذف کریں';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'سیریز حذف کریں؟';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'اس سے سیریز ریلے سے ہٹ جائے گی۔ سیریز کی ویڈیوز حذف نہیں ہوں گی۔';
+
+  @override
+  String get seriesDeleteFailed => 'سیریز حذف نہیں ہو سکی';
+
+  @override
   String get seriesEditTitle => 'سیریز میں ترمیم کریں';
 
   @override

@@ -5975,6 +5975,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Kapak seç';
 
   @override
+  String get seriesEditInfoAction => 'Seri bilgilerini düzenle';
+
+  @override
+  String get seriesNameLabel => 'Seri Adı';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
+
+  @override
+  String get seriesDeleteAction => 'Seriyi sil';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Seri silinsin mi?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Bu, seriyi rölelerden kaldırır. Serideki videolar silinmez.';
+
+  @override
+  String get seriesDeleteFailed => 'Seri silinemedi';
+
+  @override
   String get seriesEditTitle => 'Seriyi düzenle';
 
   @override

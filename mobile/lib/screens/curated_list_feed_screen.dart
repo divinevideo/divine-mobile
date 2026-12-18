@@ -743,13 +743,17 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       children: [
         ListOwnerActionTile(
           identifier: 'list_edit_info_option',
-          label: context.l10n.listEditInfoAction,
+          label: (_localList()?.isSeries ?? false)
+              ? context.l10n.seriesEditInfoAction
+              : context.l10n.listEditInfoAction,
           icon: DivineIconName.info,
           action: _CuratedListAction.editInfo,
         ),
         ListOwnerActionTile(
           identifier: 'list_delete_option',
-          label: context.l10n.listDeleteAction,
+          label: (_localList()?.isSeries ?? false)
+              ? context.l10n.seriesDeleteAction
+              : context.l10n.listDeleteAction,
           icon: DivineIconName.trash,
           action: _CuratedListAction.delete,
           isDestructive: true,
@@ -794,51 +798,70 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   Future<void> _confirmDeleteList() async {
     final l10n = context.l10n;
-    final shouldDelete = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: context.vineColors.surfaceContainer,
-        title: Text(
-          l10n.curatedListDeleteConfirmTitle,
-          style: VineTheme.titleMediumFont(
-            color: context.vineColors.primaryText,
-          ),
-        ),
-        content: Text(
-          l10n.curatedListDeleteConfirmBody,
-          style: VineTheme.bodyMediumFont(
-            color: context.vineColors.secondaryText,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => dialogContext.popModalIfMounted(false),
-            child: Text(
-              l10n.commonCancel,
-              style: VineTheme.labelMediumFont(
-                color: context.vineColors.secondaryText,
+    final isSeries = _localList()?.isSeries ?? false;
+    final shouldDelete = isSeries
+        ? await _confirmDeleteSeries()
+        : await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              backgroundColor: context.vineColors.surfaceContainer,
+              title: Text(
+                l10n.curatedListDeleteConfirmTitle,
+                style: VineTheme.titleMediumFont(
+                  color: context.vineColors.primaryText,
+                ),
               ),
+              content: Text(
+                l10n.curatedListDeleteConfirmBody,
+                style: VineTheme.bodyMediumFont(
+                  color: context.vineColors.secondaryText,
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => dialogContext.popModalIfMounted(false),
+                  child: Text(
+                    l10n.commonCancel,
+                    style: VineTheme.labelMediumFont(
+                      color: context.vineColors.secondaryText,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => dialogContext.popModalIfMounted(true),
+                  child: Text(
+                    l10n.commonDelete,
+                    style: VineTheme.labelMediumFont(color: VineTheme.error),
+                  ),
+                ),
+              ],
             ),
-          ),
-          TextButton(
-            onPressed: () => dialogContext.popModalIfMounted(true),
-            child: Text(
-              l10n.commonDelete,
-              style: VineTheme.labelMediumFont(color: VineTheme.error),
-            ),
-          ),
-        ],
-      ),
-    );
+          );
 
     if (shouldDelete != true || !mounted) {
       return;
     }
 
-    await _deleteOwnedList();
+    await _deleteOwnedList(isSeries: isSeries);
   }
 
-  Future<void> _deleteOwnedList() async {
+  /// Asks in a sheet, as removing one of its episodes does.
+  Future<bool?> _confirmDeleteSeries() {
+    final l10n = context.l10n;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    return VineBottomSheetPrompt.show<bool>(
+      context: context,
+      sticker: .videoClapBoard,
+      title: l10n.seriesDeleteConfirmTitle,
+      subtitle: l10n.seriesDeleteConfirmBody,
+      primaryButtonText: l10n.commonDelete,
+      onPrimaryPressed: () => navigator.pop(true),
+      secondaryButtonText: l10n.commonCancel,
+      onSecondaryPressed: navigator.pop,
+    );
+  }
+
+  Future<void> _deleteOwnedList({required bool isSeries}) async {
     final service = ref.read(curatedListsStateProvider.notifier).service;
     final didDelete = await service?.deleteOwnedList(widget.listId) ?? false;
 
@@ -847,7 +870,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     }
 
     if (!didDelete) {
-      final message = context.l10n.curatedListDeleteFailed;
+      final message = isSeries
+          ? context.l10n.seriesDeleteFailed
+          : context.l10n.curatedListDeleteFailed;
       announceDetached(
         context,
         message,

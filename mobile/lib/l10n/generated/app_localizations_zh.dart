@@ -5651,6 +5651,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesCoverPickerTitle => '选择封面';
 
   @override
+  String get seriesEditInfoAction => '编辑系列信息';
+
+  @override
+  String get seriesNameLabel => '系列名称';
+
+  @override
+  String get seriesMakePublicSubtitle => '让其他人看到此系列';
+
+  @override
+  String get seriesDeleteAction => '删除系列';
+
+  @override
+  String get seriesDeleteConfirmTitle => '删除系列？';
+
+  @override
+  String get seriesDeleteConfirmBody => '这会从中继移除该系列。系列中的视频不会被删除。';
+
+  @override
+  String get seriesDeleteFailed => '删除系列失败';
+
+  @override
   String get seriesEditTitle => '编辑系列';
 
   @override

@@ -6072,6 +6072,29 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Pumili ng cover';
 
   @override
+  String get seriesEditInfoAction => 'I-edit ang info ng series';
+
+  @override
+  String get seriesNameLabel => 'Pangalan ng Series';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Hayaang makita ng iba ang series na ito';
+
+  @override
+  String get seriesDeleteAction => 'Burahin ang series';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Burahin ang series?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Aalisin nito ang series sa mga relay. Hindi mabubura ang mga video sa series.';
+
+  @override
+  String get seriesDeleteFailed => 'Hindi nabura ang series';
+
+  @override
   String get seriesEditTitle => 'I-edit ang series';
 
   @override

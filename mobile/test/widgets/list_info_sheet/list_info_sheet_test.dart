@@ -549,6 +549,10 @@ void main() {
 
         expect(find.text(l10n.seriesEditTitle), findsOneWidget);
         expect(find.text(l10n.listEditTitle), findsNothing);
+        expect(find.text(l10n.seriesNameLabel), findsOneWidget);
+        expect(find.text(l10n.listNameLabel), findsNothing);
+        expect(find.text(l10n.seriesMakePublicSubtitle), findsOneWidget);
+        expect(find.text(l10n.listMakePublicSubtitle), findsNothing);
       });
 
       testWidgets("the edit form on a private list's own values", (

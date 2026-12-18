@@ -6129,6 +6129,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesCoverPickerTitle => 'Choisir une couverture';
 
   @override
+  String get seriesEditInfoAction => 'Modifier les infos de la série';
+
+  @override
+  String get seriesNameLabel => 'Nom de la série';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Les autres peuvent voir cette série';
+
+  @override
+  String get seriesDeleteAction => 'Supprimer la série';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Supprimer la série ?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ça retire la série des relays. Les vidéos de la série ne seront pas supprimées.';
+
+  @override
+  String get seriesDeleteFailed => 'Impossible de supprimer la série';
+
+  @override
   String get seriesEditTitle => 'Modifier la série';
 
   @override
