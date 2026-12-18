@@ -396,9 +396,24 @@ final _foregroundRetractionEpochProvider = Provider<_ForegroundRetractionEpoch>(
     final tracker = _ForegroundRetractionEpoch(
       isInForeground: ref.read(isAppInForegroundProvider),
     );
-    ref.listen<bool>(isAppInForegroundProvider, (_, isInForeground) {
+    // A background/resume pair can arrive before the next frame. Listen
+    // directly to the lifecycle notifier so a derived provider cannot
+    // coalesce the two transitions and retain permission to prompt.
+    final grant = ref.read(_interactiveReceiveRetractionGrantProvider);
+    final subscription = ref.container.listen<bool>(appForegroundProvider, (
+      _,
+      isInForeground,
+    ) {
       tracker.updateForeground(isInForeground);
+      if (!isInForeground) {
+        grant.clearIfDifferent(null);
+        // The status retry may still be waiting for its first rebuild.
+        grant.lastHandledRetryNonce = ref
+            .read(interactiveAccountEnforcementRetryProvider)
+            .nonce;
+      }
     });
+    ref.onDispose(subscription.close);
     ref.onDispose(tracker.dispose);
     return tracker;
   },
@@ -557,6 +572,7 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   final session = ref.watch(nostrSessionProvider);
   final pubkey = session.pubkey;
   final client = session.client;
+  final foregroundEpoch = ref.read(_foregroundRetractionEpochProvider);
   final grant = ref.read(_interactiveReceiveRetractionGrantProvider);
   final statusRetry = ref.watch(interactiveAccountEnforcementRetryProvider);
   ref.watch(_interactiveReceiveRetractionNonceProvider);
@@ -616,8 +632,7 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     }
     return;
   }
-  final foregroundEpoch = ref.read(_foregroundRetractionEpochProvider)
-    ..updateForeground(isInForeground);
+  foregroundEpoch.updateForeground(isInForeground);
   if (!isInForeground) {
     grant.clearIfDifferent(null);
     return;
