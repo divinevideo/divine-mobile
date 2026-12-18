@@ -1545,15 +1545,20 @@ class Runtime:
             path = f"artifacts/android-downloads/{number}.json"
             if path not in paths:
                 continue
+            checking_play = number in play_window
             try:
                 evidence, record, artifact = self.candidate_evidence(number, path, finished, paths)
-                if (artifact.get("play_upload_skipped") is True
+                # Descending order: an unreadable newer record must not
+                # silently authorize an older Play upload.
+                if (checking_play and not data.get("unreadable_play")
+                        and artifact.get("play_upload_skipped") is True
                         and evidence["ci_verified"] and evidence["build_finished"]):
                     data.setdefault("play_upload_candidates", []).append({
                         field: artifact[field] for field in (
                             "number", "version", "sha", "digest", "build_id", "artifact_name"
                         )
                     })
+                checking_play = False  # APK receipts do not affect Play eligibility.
                 if number not in wanted:
                     continue
                 receipt = None
@@ -1573,7 +1578,7 @@ class Runtime:
                 # change what ships, and reconciliation waits for it.
                 if number in wanted:
                     data.setdefault("unreadable", []).append(number)
-                else:
+                if checking_play:
                     data.setdefault("unreadable_play", []).append(number)
                 continue
             data["downloads"].append(evidence)

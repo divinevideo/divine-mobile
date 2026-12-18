@@ -620,6 +620,9 @@ class OriginalDownloadsTest(unittest.TestCase):
                           if a["kind"] == "retry-android-upload"], [123])
         self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
 
+        # A read failure for 123 cannot authorize the older build 122.
+        self._add_newer_candidate(122, "1.0.0", "f" * 40)
+        snap["android"]["production"] = [{"number": 121, "version": "0.9.9"}]
         original = runtime.candidate_evidence
 
         def unavailable(n, *args):
@@ -630,8 +633,29 @@ class OriginalDownloadsTest(unittest.TestCase):
         with patch.object(runtime, "candidate_evidence", side_effect=unavailable):
             runtime.collect_distribution(snap, state)
         plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertFalse([a for a in plan["actions"] if a["kind"] == "retry-android-upload"])
         self.assertTrue(any("Play" in e and "123" in e for e in plan["errors"]), plan["errors"])
         self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
+    def test_outstanding_apk_operation_cannot_extend_the_play_retry_window(self):
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            self.ledger.files[f"artifacts/android-downloads/{123 + offset}.json"] = {}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        state = {"operations": {"android-distribution:android:123": {
+            "status": "started", "action": {"kind": "android-distribution", "platform": "android",
+                                           "build": {"number": 123}},
+        }}}
+        runtime.collect_distribution(snap, state)
+        self.assertIn(123, [b["number"] for b in snap["distribution"]["downloads"]])
+        self.assertFalse(snap["distribution"].get("play_upload_candidates"))
 
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime
