@@ -48,6 +48,13 @@ def build(**changes):
 
 
 class CoordinatorTest(unittest.TestCase):
+    def test_unrecorded_rejection_explains_why_direct_builds_wait(self):
+        state = {"holds": {"android": "android-recording:123"}}
+        plan = plan_tick(snapshot(), state, {"android": "production"})
+        self.assertIn("android: waiting for the current release train to record the rejection",
+                      plan["errors"])
+        self.assertFalse([a for a in plan["actions"] if a["platform"] == "android"])
+
     def test_off_and_dry_run_do_not_execute(self):
         for mode in ["off", "dry-run"]:
             result = plan_tick(snapshot(), {}, {"ios": mode, "android": mode})

@@ -84,8 +84,9 @@ continues under its own checks. Let the current runner retry the write
 before rolling back. A local read error during library validation leaves
 the upload available for retry.
 
-For older state without a rejection record, active Android ticks retry
-the missing write even after acknowledgement. A failed backfill reports
+If `invalid_android_uploads` in coordinator state lists a rejection with
+no ledger record, active Android ticks retry the missing write even after
+acknowledgement. A failed backfill reports
 an error without reopening the acknowledged hold. Until that write succeeds,
 preserve the coordinator state as the only record of the rejection.
 
@@ -94,7 +95,10 @@ job or resolve the dispatch hold first. Once the upload hold is visible,
 inspect the failed library and dispatch the Store release train with
 `acknowledge` set to `android-upload:<build number>`, `dry_run` off and
 Android at `build` or `production`. With Android at `dry-run`, even a live
-Apple release leaves Android acknowledgements and recovered jobs unsaved.
+Apple release leaves Android acknowledgements, recovered jobs and Play
+observations unsaved. Time on the internal track first seen in a preview
+starts counting on the next active observation. Check the track history
+for interruptions before resuming promotion.
 Acknowledgement clears the hold so another eligible build can proceed. It
 does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.
@@ -134,11 +138,11 @@ the train reported no ledger errors. The previous runner reads the hold
 but cannot rebuild the exclusion from the ledger. Acknowledging it too
 early can send the rejected bundle back to Play without a library check.
 
-For older direct-only builds with just an artifact record, verify
-`play_bundle_error` is present and `play_upload_skipped` is absent.
-These builds have no upload to resolve. The current runner checks that
-artifact on internal. Keep the previous runner's promotion disabled as
-described above.
+A direct artifact with `play_bundle_error` but no matching `.invalid.json`
+is incomplete. The publisher saves the rejection first. Stop rollback and
+restore missing ledger records from verified evidence before resuming.
+The scanner cannot infer missing rejection files from APK manifests.
+With incomplete records, eight rejected builds can hide an older retry.
 
 ### Diagnosing a release that stopped
 
@@ -154,7 +158,10 @@ distribution eligible. The retry checks the digest and libraries in memory
 and sends those same bytes to Play. A local read failure leaves the retry
 pending. HTTP 401, 403 and server errors also leave the upload retryable.
 Check artifact access if authorization errors persist. HTTP 404 or 410
-and a complete download with a different digest stop the upload.
+and a digest mismatch prevent upload. For a deferred Play upload, resolve
+the operation hold after investigating the original artifact. For direct
+builds with `play_upload_skipped`, the train leaves the queue open and
+can retry the same artifact without an acknowledgement.
 
 ## Play upload runbook
 
