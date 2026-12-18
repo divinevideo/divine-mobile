@@ -78,6 +78,9 @@ String timelineOverlayItemLabel(
   return item.label;
 }
 
+/// Whether [color] is light enough to need a dark tile behind it.
+bool _isLightColor(Color color) => color.computeLuminance() > 0.5;
+
 /// The combined stickers [layer] shows, or `null` for any other layer.
 StickerGroupData? _stickerGroupOf(Layer? layer) => layer is WidgetLayer
     ? StickerGroupData.fromMeta(layer.exportConfigs.meta ?? layer.meta)
@@ -128,13 +131,17 @@ class TimelineOverlayItemTile extends StatelessWidget {
 
       case final TextLayer layer:
         foregroundColor = layer.color;
-        backgroundColor = layer.background;
+        // Text without a background sits on the dark timeline, where dark
+        // text disappears, so it gets a white tile like a dark stroke does.
+        backgroundColor = layer.background.a == 0 && !_isLightColor(layer.color)
+            ? VineTheme.whiteText
+            : layer.background;
         fontFamily = layer.textStyle?.fontFamily;
 
       case final PaintLayer layer:
         foregroundColor = layer.item.color;
         // Pick a contrasting background so paint strokes stay visible.
-        backgroundColor = layer.item.color.computeLuminance() > 0.5
+        backgroundColor = _isLightColor(layer.item.color)
             ? VineTheme.onPrimaryButton
             : VineTheme.whiteText;
 

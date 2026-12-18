@@ -21,7 +21,13 @@ import 'package:openvine/models/video_editor/sticker_group.dart';
 import 'package:openvine/widgets/stereo_waveform_painter.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_overlay_item.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show DrawPaintItem, PaintLayer, PaintMode, PaintedModel, WidgetLayer;
+    show
+        DrawPaintItem,
+        PaintLayer,
+        PaintMode,
+        PaintedModel,
+        TextLayer,
+        WidgetLayer;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show ClipTransition, ClipTransitionType, EditorVideo;
 
@@ -615,6 +621,87 @@ void main() {
           );
         });
       }
+    });
+
+    group('text tile', () {
+      Widget buildTile(TextLayer layer) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TimelineOverlayItemTile(
+            item: TimelineOverlayItem(
+              id: 'text-1',
+              type: TimelineOverlayType.layer,
+              startTime: Duration.zero,
+              endTime: const Duration(seconds: 3),
+              label: 'Hello',
+              layer: layer,
+            ),
+            width: 120,
+            height: 40,
+            color: Colors.blue,
+          ),
+        ),
+      );
+
+      Color? tileBackground(WidgetTester tester) {
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text('Hello'),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).color;
+      }
+
+      testWidgets('puts dark text without a background on a white tile', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTile(
+            TextLayer(
+              text: 'Hello',
+              color: const Color(0xFF212121),
+              background: Colors.transparent,
+            ),
+          ),
+        );
+
+        expect(tileBackground(tester), equals(VineTheme.whiteText));
+      });
+
+      testWidgets('keeps light text without a background on the timeline', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTile(
+            TextLayer(
+              text: 'Hello',
+              color: const Color(0xFFFFFFFF),
+              background: Colors.transparent,
+            ),
+          ),
+        );
+
+        expect(tileBackground(tester), equals(Colors.transparent));
+      });
+
+      testWidgets('keeps the background the text was given', (tester) async {
+        const yellow = Color(0xFFFFEB3B);
+        await tester.pumpWidget(
+          buildTile(
+            TextLayer(
+              text: 'Hello',
+              color: const Color(0xFF212121),
+              background: yellow,
+            ),
+          ),
+        );
+
+        expect(tileBackground(tester), equals(yellow));
+      });
     });
 
     group('multi-select overlay', () {
