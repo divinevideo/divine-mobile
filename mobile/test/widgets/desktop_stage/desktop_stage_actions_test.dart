@@ -39,13 +39,15 @@ void main() {
   final viewer = testPubkeyFromSeed(1);
   final creator = testPubkeyFromSeed(2);
 
-  VideoEvent videoBy(String pubkey) => VideoEvent(
-    id: '1' * 64,
-    pubkey: pubkey,
-    createdAt: 1757385263,
-    content: '',
-    timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
-  );
+  VideoEvent videoBy(String pubkey, {String id = '1', String? title}) =>
+      VideoEvent(
+        id: id * 64,
+        pubkey: pubkey,
+        createdAt: 1757385263,
+        content: '',
+        title: title,
+        timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
+      );
 
   group(DesktopStageActions, () {
     late DesktopStageCubit stage;
@@ -100,6 +102,7 @@ void main() {
       WidgetTester tester, {
       String? author,
       bool onStage = true,
+      BrowserContextMenuSwitch? browserContextMenu,
     }) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -141,12 +144,13 @@ void main() {
                 onPreviousVideo: () => calls.add('previous'),
                 onNextVideo: () => calls.add('next'),
                 onInteraction: () => calls.add('interaction'),
-                child: const Column(
+                child: Column(
                   children: [
-                    TextField(),
+                    const TextField(),
                     Expanded(
                       child: DesktopStageContextMenu(
-                        child: Focus(
+                        browserContextMenu: browserContextMenu,
+                        child: const Focus(
                           autofocus: true,
                           child: SizedBox.expand(child: Text('feed')),
                         ),
@@ -315,6 +319,144 @@ void main() {
         await rightClick(tester);
 
         expect(find.text(l10n.desktopCopyLink), findsNothing);
+      });
+
+      testWidgets('closes when another video takes the stage', (tester) async {
+        await pumpStage(tester);
+        await rightClick(tester);
+        expect(find.text(l10n.desktopCopyLink), findsOneWidget);
+
+        stage.itemActivated(
+          DesktopStageItem(
+            video: videoBy(creator, id: '2'),
+            interactions: interactions,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text(l10n.desktopCopyLink), findsNothing);
+      });
+
+      testWidgets('stays open, and still acts, when its video gets newer '
+          'data', (tester) async {
+        await pumpStage(tester);
+        await rightClick(tester);
+
+        stage.itemActivated(
+          stage.state.item!.withVideo(videoBy(creator, title: 'Enriched')),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(l10n.videoActionLikeLabel), findsOneWidget);
+
+        await tester.tap(find.text(l10n.videoActionLikeLabel));
+        await tester.pump();
+
+        verify(
+          () => interactions.add(const VideoInteractionsLikeToggled()),
+        ).called(1);
+      });
+
+      testWidgets('does nothing with a video that took the stage after the '
+          'action was offered', (tester) async {
+        await pumpStage(tester);
+        final offeredFor = stage.state.item!;
+        final context = tester.element(find.text('feed'));
+
+        stage.itemActivated(
+          DesktopStageItem(
+            video: videoBy(creator, id: '2'),
+            interactions: interactions,
+          ),
+        );
+        await tester.pump();
+        Actions.invoke(
+          context,
+          DesktopStageActionIntent(DesktopStageAction.like, item: offeredFor),
+        );
+        await tester.pump();
+
+        verifyNever(() => interactions.add(any()));
+
+        // The same action offered for the video now on the stage is done.
+        Actions.invoke(
+          context,
+          DesktopStageActionIntent(
+            DesktopStageAction.like,
+            item: stage.state.item,
+          ),
+        );
+        await tester.pump();
+
+        verify(
+          () => interactions.add(const VideoInteractionsLikeToggled()),
+        ).called(1);
+      });
+
+      group('in a browser', () {
+        late List<bool> browserMenu;
+
+        Future<void> record({required bool enabled}) async =>
+            browserMenu.add(enabled);
+
+        setUp(() => browserMenu = []);
+
+        Future<TestGesture> mouse(WidgetTester tester) async {
+          final gesture = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await gesture.addPointer(
+            location: tester.getCenter(find.byType(TextField)),
+          );
+          addTearDown(gesture.removePointer);
+          await tester.pump();
+          return gesture;
+        }
+
+        testWidgets("leaves the browser's own menu on until the pointer is "
+            'over the video', (tester) async {
+          await pumpStage(tester, browserContextMenu: record);
+          final gesture = await mouse(tester);
+
+          expect(browserMenu, isEmpty);
+
+          await gesture.moveTo(
+            tester.getCenter(find.byType(DesktopStageContextMenu)),
+          );
+          await tester.pump();
+
+          expect(browserMenu, equals([false]));
+        });
+
+        testWidgets("turns the browser's own menu back on when the pointer "
+            'leaves the video', (tester) async {
+          await pumpStage(tester, browserContextMenu: record);
+          final gesture = await mouse(tester);
+          await gesture.moveTo(
+            tester.getCenter(find.byType(DesktopStageContextMenu)),
+          );
+          await tester.pump();
+
+          await gesture.moveTo(tester.getCenter(find.byType(TextField)));
+          await tester.pump();
+
+          expect(browserMenu, equals([false, true]));
+        });
+
+        testWidgets("turns the browser's own menu back on when the stage "
+            'goes away under the pointer', (tester) async {
+          await pumpStage(tester, browserContextMenu: record);
+          final gesture = await mouse(tester);
+          await gesture.moveTo(
+            tester.getCenter(find.byType(DesktopStageContextMenu)),
+          );
+          await tester.pump();
+
+          await tester.pumpWidget(const SizedBox());
+
+          expect(browserMenu, equals([false, true]));
+        });
       });
     });
   });

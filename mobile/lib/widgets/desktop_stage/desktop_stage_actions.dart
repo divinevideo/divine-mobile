@@ -50,9 +50,15 @@ enum DesktopStageAction {
 
 /// Does [action] with the video on the stage.
 class DesktopStageActionIntent extends Intent {
-  const DesktopStageActionIntent(this.action);
+  const DesktopStageActionIntent(this.action, {this.item});
 
   final DesktopStageAction action;
+
+  /// The item [action] was offered for, as its right-click menu names it.
+  /// Nothing is done once another video has taken the stage: the viewer
+  /// chose the action for this one. Null, as from a key, is whichever video
+  /// is on the stage.
+  final DesktopStageItem? item;
 }
 
 /// Turns the feed's Reactions mode on or off.
@@ -94,7 +100,8 @@ class _DesktopStageActionsState extends State<DesktopStageActions> {
 
   late final Map<Type, Action<Intent>> _actions = {
     DesktopStageActionIntent: _StageAction<DesktopStageActionIntent>(
-      canInvoke: (intent) => _canPerform(intent.action),
+      canInvoke: (intent) =>
+          _isStillOnStage(intent.item) && _canPerform(intent.action),
       onInvoke: (intent) => _perform(intent.action),
     ),
     // What the macOS menu bar's Copy sends: it takes ⌘C before the stage
@@ -128,6 +135,11 @@ class _DesktopStageActionsState extends State<DesktopStageActions> {
   }
 
   DesktopStageItem? get _item => context.read<DesktopStageCubit>().state.item;
+
+  /// Whether [offered], the item an action was offered for, is the one on
+  /// the stage now. An action offered for no item in particular always is.
+  bool _isStillOnStage(DesktopStageItem? offered) =>
+      offered == null || offered.isSameStayAs(_item);
 
   bool _canPerform(DesktopStageAction action) {
     final item = _item;
@@ -358,18 +370,37 @@ class _SaveFeedback extends StatelessWidget {
   }
 }
 
+/// Turns the browser's own right-click menu on or off.
+typedef BrowserContextMenuSwitch = Future<void> Function({
+  required bool enabled,
+});
+
+Future<void> _switchBrowserContextMenu({required bool enabled}) => enabled
+    ? BrowserContextMenu.enableContextMenu()
+    : BrowserContextMenu.disableContextMenu();
+
 /// Opens the menu of the stage's current video where [child] is
 /// right-clicked.
+///
+/// The menu belongs to the video it was opened for: it closes when another
+/// video takes the stage, and what it offers is done only with that video.
 ///
 /// Goes below the [DesktopStageActions] that does what the menu asks.
 class DesktopStageContextMenu extends StatefulWidget {
   const DesktopStageContextMenu({
     required this.child,
     this.onOpen,
+    @visibleForTesting
+    this.browserContextMenu = kIsWeb ? _switchBrowserContextMenu : null,
     super.key,
   });
 
   final VoidCallback? onOpen;
+
+  /// Turns the browser's own menu off while the pointer is over [child],
+  /// where it would open over this one, and back on when it leaves, so the
+  /// rest of the app keeps it. Null where the app does not run in a browser.
+  final BrowserContextMenuSwitch? browserContextMenu;
 
   final Widget child;
 
@@ -381,27 +412,25 @@ class DesktopStageContextMenu extends StatefulWidget {
 class _DesktopStageContextMenuState extends State<DesktopStageContextMenu> {
   final _menu = MenuController();
 
-  @override
-  void initState() {
-    super.initState();
-    // The browser's own menu would open over this one.
-    if (kIsWeb) {
-      _runDetached(
-        BrowserContextMenu.disableContextMenu(),
-        'turn off the browser context menu',
-      );
-    }
-  }
+  /// Whether this has the browser's own menu turned off.
+  bool _browserMenuOff = false;
 
   @override
   void dispose() {
-    if (kIsWeb) {
-      _runDetached(
-        BrowserContextMenu.enableContextMenu(),
-        'turn on the browser context menu',
-      );
-    }
+    _setBrowserMenuOff(false);
     super.dispose();
+  }
+
+  void _setBrowserMenuOff(bool off) {
+    final browserMenu = widget.browserContextMenu;
+    if (browserMenu == null || _browserMenuOff == off) return;
+    _browserMenuOff = off;
+    _runDetached(
+      browserMenu(enabled: !off),
+      off
+          ? 'turn off the browser context menu'
+          : 'turn on the browser context menu',
+    );
   }
 
   void _open(TapUpDetails details) {
@@ -431,8 +460,10 @@ class _DesktopStageContextMenuState extends State<DesktopStageContextMenu> {
         shortcut: shortcut ?? action.shortcut,
         isDestructive: isDestructive,
         semanticIdentifier: 'desktop_stage_menu_${action.name}',
-        onSelected: () =>
-            Actions.invoke(context, DesktopStageActionIntent(action)),
+        onSelected: () => Actions.invoke(
+          context,
+          DesktopStageActionIntent(action, item: item),
+        ),
       );
     }
 
@@ -498,15 +529,35 @@ class _DesktopStageContextMenuState extends State<DesktopStageContextMenu> {
   }
 
   @override
-  Widget build(BuildContext context) => DesktopMenuAnchor(
-    controller: _menu,
-    entriesBuilder: _entries,
-    onOpen: widget.onOpen,
-    child: GestureDetector(
+  Widget build(BuildContext context) {
+    Widget child = GestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
       onSecondaryTapUp: _open,
       child: widget.child,
-    ),
-  );
+    );
+    if (widget.browserContextMenu != null) {
+      child = MouseRegion(
+        opaque: false,
+        onEnter: (_) => _setBrowserMenuOff(true),
+        onExit: (_) => _setBrowserMenuOff(false),
+        child: child,
+      );
+    }
+    return BlocListener<DesktopStageCubit, DesktopStageState>(
+      // The menu names what can be done with one video. Auto, a key or the
+      // feed can put another on the stage while it is open.
+      listenWhen: (previous, current) =>
+          !identical(previous.item?.stay, current.item?.stay),
+      listener: (_, _) {
+        if (_menu.isOpen) _menu.close();
+      },
+      child: DesktopMenuAnchor(
+        controller: _menu,
+        entriesBuilder: _entries,
+        onOpen: widget.onOpen,
+        child: child,
+      ),
+    );
+  }
 }
