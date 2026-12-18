@@ -254,9 +254,7 @@ abstract final class CuratedListConverter {
         id: dTag,
         name: name,
         pubkey: event.pubkey,
-        description:
-            description ??
-            (isPrivate || event.content.isEmpty ? null : event.content),
+        description: description ?? (isPrivate ? null : event.content),
         isPublic: !isPrivate,
         imageUrl: imageUrl,
         videoEventIds: videoEventIds,

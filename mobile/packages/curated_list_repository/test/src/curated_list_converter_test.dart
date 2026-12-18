@@ -204,6 +204,7 @@ void main() {
             ['title', 'Test'],
             ['description', ''],
           ],
+          content: 'Fallback description',
         );
 
         final list = CuratedListConverter.fromEvent(event)!;
@@ -234,7 +235,7 @@ void main() {
               ['title', 'New name'],
               ['description', 'Curated video list: Old name'],
             ],
-            content: 'Curated video list: Old name',
+            content: 'Fallback description',
           );
 
           final list = CuratedListConverter.fromEvent(event)!;
