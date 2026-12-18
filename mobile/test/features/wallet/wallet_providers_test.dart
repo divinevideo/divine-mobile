@@ -20,18 +20,24 @@ import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart'
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
+import 'package:openvine/models/protected_minor_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/wallet_providers.dart';
+import 'package:openvine/repositories/protected_minor_repository.dart';
 import 'package:openvine/screens/settings/account_status_screen.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+
+class _MinorRepository extends Mock implements ProtectedMinorRepository {}
 
 class _MockAndroidSigner extends Mock implements AndroidNostrSigner {}
 
@@ -234,6 +240,137 @@ void main() {
       },
     );
 
+    for (final simulateMinor in [true, false]) {
+      testWidgets(
+        'a simulated ${simulateMinor ? "minor" : "closure"} cannot start '
+        'endpoint retraction or an interactive retry',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final prefs = await SharedPreferences.getInstance();
+          final client = MockNostrClient();
+          final auth = _MockWalletAuthService();
+          when(() => auth.currentPublicKeyHex).thenReturn(pubkey);
+          when(() => client.hasKeys).thenReturn(true);
+          when(() => client.publicKey).thenReturn(pubkey);
+          when(() => auth.authenticationSource)
+              .thenReturn(AuthenticationSource.divineOAuth);
+          var starts = 0;
+          when(() => client.signer).thenAnswer((_) {
+            starts++;
+            throw StateError('stop before signing');
+          });
+          final repository = _MinorRepository();
+          final realStatus = Completer<ProtectedMinorStatus>();
+          when(repository.fetchCurrentStatus)
+              .thenAnswer((_) => realStatus.future);
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              keycastSignalApplicableProvider.overrideWithValue(true),
+              if (simulateMinor)
+                accountEnforcementStatusProvider.overrideWith(
+                  (_) => const AccountEnforcementStatus(
+                    kind: AccountEnforcementKind.noRestrictionReported,
+                  ),
+                ),
+              protectedMinorRepositoryProvider.overrideWithValue(repository),
+              currentAuthStateProvider.overrideWithValue(
+                AuthState.authenticated,
+              ),
+              authServiceProvider.overrideWithValue(auth),
+              activeEnforcementPubkeyProvider.overrideWithValue(pubkey),
+              isAppInForegroundProvider.overrideWithValue(true),
+              if (simulateMinor)
+                isAccountEnforcedProvider.overrideWithValue(false),
+              if (!simulateMinor)
+                isProtectedMinorProvider.overrideWithValue(false),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.nostrReady(
+                    pubkey: pubkey,
+                    client: client,
+                  ),
+                ),
+              ),
+            ],
+          );
+          try {
+            if (simulateMinor) {
+              await container
+                  .read(protectedMinorOverrideServiceProvider)
+                  .setOverride(true);
+            } else {
+              container
+                  .read(accountEnforcementDevOverrideProvider.notifier)
+                  .simulate(
+                    const AccountEnforcementStatus(
+                      kind: AccountEnforcementKind.banned,
+                    ),
+                  );
+            }
+            container.listen(
+              walletReceiveEndpointRetractionProvider,
+              (_, _) {},
+            );
+            await tester.pump();
+            if (simulateMinor) {
+              await container.read(protectedMinorStatusProvider.future);
+            } else {
+              await container.read(accountEnforcementStatusProvider.future);
+            }
+            await tester.pump();
+            expect(
+              container.read(
+                simulateMinor
+                    ? isProtectedMinorProvider
+                    : isAccountEnforcedProvider,
+              ),
+              isTrue,
+            );
+            container.read(walletReceiveEndpointRetractionProvider);
+            await tester.pump();
+            expect(starts, 0);
+            if (simulateMinor) {
+              expect(container.read(protectedMinorClearanceProvider), isFalse);
+            }
+            retryWalletReceiveEndpointRetractionInteractively(container);
+            container.read(walletReceiveEndpointRetractionProvider);
+            await tester.pump();
+            expect(starts, 0);
+            if (simulateMinor) {
+              await container
+                  .read(protectedMinorOverrideServiceProvider)
+                  .clearOverride();
+              container
+                  .read(protectedMinorRecheckProvider.notifier)
+                  .requireFreshAnswer();
+              await tester.pump();
+              expect(
+                container
+                    .read(protectedMinorStickyStoreProvider)
+                    .lastKnownFor(pubkey),
+                isNull,
+              );
+              expect(starts, 0);
+              expect(
+                container.read(protectedMinorStatusProvider).isLoading,
+                isTrue,
+              );
+              realStatus.complete(ProtectedMinorStatus.protected());
+              await container.read(protectedMinorStatusProvider.future);
+              await tester.pump();
+              expect(container.read(protectedMinorRetractionProvider), isTrue);
+              container.read(walletReceiveEndpointRetractionProvider);
+              await tester.pump();
+              expect(starts, 1);
+            }
+          } finally {
+            container.dispose();
+          }
+        },
+      );
+    }
+
     // Enforced accounts and marked minors both stop receiving, whether or not
     // a wallet screen is open.
     for (final (label, isMinor, isEnforced) in [
@@ -296,6 +433,9 @@ void main() {
             authServiceProvider.overrideWithValue(auth),
             activeEnforcementPubkeyProvider.overrideWithValue(account),
             isProtectedMinorProvider.overrideWithValue(isMinor),
+            protectedMinorStatusProvider.overrideWith(
+              (_) => ProtectedMinorStatus.protected(),
+            ),
             isAccountEnforcedProvider.overrideWithValue(isEnforced),
             isAppInForegroundProvider.overrideWithValue(true),
             walletLocalStoreProvider.overrideWithValue(walletStore),
@@ -482,6 +622,9 @@ void main() {
             authServiceProvider.overrideWithValue(auth),
             activeEnforcementPubkeyProvider.overrideWithValue(account),
             isProtectedMinorProvider.overrideWithValue(true),
+            protectedMinorStatusProvider.overrideWith(
+              (_) => ProtectedMinorStatus.protected(),
+            ),
             isAccountEnforcedProvider.overrideWithValue(false),
             isAppInForegroundProvider.overrideWithValue(true),
             walletLocalStoreProvider.overrideWithValue(walletStore),
@@ -1718,6 +1861,9 @@ void main() {
             authServiceProvider.overrideWithValue(auth),
             activeEnforcementPubkeyProvider.overrideWithValue(account),
             isProtectedMinorProvider.overrideWith((_) => isMinor),
+            protectedMinorStatusProvider.overrideWith(
+              (_) => ProtectedMinorStatus.protected(),
+            ),
             protectedMinorClearanceProvider.overrideWith((_) => isMinorCleared),
             isAccountEnforcedProvider.overrideWithValue(false),
             isAccountEnforcementClearedProvider.overrideWithValue(false),
@@ -2009,6 +2155,9 @@ void main() {
                 );
               }),
               isProtectedMinorProvider.overrideWithValue(true),
+              protectedMinorStatusProvider.overrideWith(
+                (_) => ProtectedMinorStatus.protected(),
+              ),
               protectedMinorClearanceProvider.overrideWithValue(false),
               isAccountEnforcedProvider.overrideWithValue(false),
               isAppInForegroundProvider.overrideWithValue(true),

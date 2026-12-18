@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -335,6 +335,23 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
   );
 });
 
+// UI simulations must not authorize a signed retraction. Use this same
+// decision for start, retry, pending UI and every in-flight liveness check.
+final Provider<bool> _receiveRetractionRequiredProvider =
+    Provider.autoDispose<bool>((ref) {
+      final minor = ref.watch(protectedMinorRetractionProvider);
+      final enforced = ref.watch(isAccountEnforcedProvider);
+      final preview =
+          kDebugMode &&
+          ref.watch(accountEnforcementDevOverrideProvider) != null;
+      return shouldRetractWalletReceiveEndpoints(
+        isAuthenticated: true,
+        isNostrSessionReady: true,
+        isProtectedMinor: minor,
+        isAccountEnforced: enforced && !preview,
+      );
+    });
+
 class _RetractionAttempt {
   _RetractionAttempt({
     required this.client,
@@ -407,12 +424,7 @@ class _RetractionRegistry {
     if (_ref.read(activeEnforcementPubkeyProvider) != pubkey) {
       return false;
     }
-    return shouldRetractWalletReceiveEndpoints(
-      isAuthenticated: true,
-      isNostrSessionReady: true,
-      isProtectedMinor: _ref.read(isProtectedMinorProvider),
-      isAccountEnforced: _ref.read(isAccountEnforcedProvider),
-    );
+    return _ref.read(_receiveRetractionRequiredProvider);
   }
 
   bool isLiveFor(
@@ -507,12 +519,7 @@ final walletReceiveEndpointRetractionPendingProvider = Provider<bool>((ref) {
       !session.isReadyForActiveClient) {
     return false;
   }
-  final shouldRetract = shouldRetractWalletReceiveEndpoints(
-    isAuthenticated: true,
-    isNostrSessionReady: true,
-    isProtectedMinor: ref.watch(isProtectedMinorProvider),
-    isAccountEnforced: ref.watch(isAccountEnforcedProvider),
-  );
+  final shouldRetract = ref.watch(_receiveRetractionRequiredProvider);
   if (!shouldRetract) return false;
   return identical(incomplete[pubkey], client);
 });
@@ -537,12 +544,7 @@ void retryWalletReceiveEndpointRetractionInteractively(
       pubkey != container.read(activeEnforcementPubkeyProvider)) {
     return;
   }
-  final shouldRetract = shouldRetractWalletReceiveEndpoints(
-    isAuthenticated: true,
-    isNostrSessionReady: true,
-    isProtectedMinor: container.read(isProtectedMinorProvider),
-    isAccountEnforced: container.read(isAccountEnforcedProvider),
-  );
+  final shouldRetract = container.read(_receiveRetractionRequiredProvider);
   if (!shouldRetract) return;
   container.read(_interactiveReceiveRetractionGrantProvider).grant(pubkey);
   container.read(_interactiveReceiveRetractionNonceProvider.notifier).bump();
@@ -600,12 +602,7 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     grant.grant(pubkey);
   }
 
-  final shouldRetract = shouldRetractWalletReceiveEndpoints(
-    isAuthenticated: true,
-    isNostrSessionReady: true,
-    isProtectedMinor: ref.watch(isProtectedMinorProvider),
-    isAccountEnforced: ref.watch(isAccountEnforcedProvider),
-  );
+  final shouldRetract = ref.watch(_receiveRetractionRequiredProvider);
   final isInForeground = ref.watch(isAppInForegroundProvider);
   if (!shouldRetract) {
     retractions.remove(pubkey)?.cancel();

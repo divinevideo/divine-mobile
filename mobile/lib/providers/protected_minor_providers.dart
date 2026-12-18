@@ -37,6 +37,12 @@ final protectedMinorRepositoryProvider = Provider<ProtectedMinorRepository>((
   );
 });
 
+// Keep developer previews distinguishable from a Keycast answer even if
+// the override is cleared while providers still retain the old value.
+final class _SimulatedMinorStatus extends ProtectedMinorStatus {
+  const _SimulatedMinorStatus({required super.kind});
+}
+
 /// Non-blocking protected-minor state for the authenticated account.
 ///
 /// Unauthenticated accounts are never protected. In debug builds a local
@@ -71,9 +77,11 @@ final protectedMinorStatusProvider = FutureProvider<ProtectedMinorStatus>((
         .watch(protectedMinorOverrideServiceProvider)
         .getOverride();
     if (override != null) {
-      return override
-          ? ProtectedMinorStatus.protected()
-          : ProtectedMinorStatus.notProtected();
+      return _SimulatedMinorStatus(
+        kind: override
+            ? ProtectedMinorStatusKind.protected
+            : ProtectedMinorStatusKind.notProtected,
+      );
     }
   }
 
@@ -141,6 +149,7 @@ final isProtectedMinorProvider = Provider<bool>((ref) {
     live: live,
   );
   if (trusted != null) {
+    if (trusted is _SimulatedMinorStatus) return trusted.isProtectedMinor;
     // Persist trusted transitions for future cold starts (fire-and-forget).
     runProviderDetached(
       store.applyLiveStatus(pubkey, trusted),
@@ -152,6 +161,18 @@ final isProtectedMinorProvider = Provider<bool>((ref) {
   }
   // Untrusted / unknown -> last-known persisted value (sticky).
   return store.isProtectedMinorFor(pubkey);
+});
+
+/// Public wallet changes must never be authorized by a developer preview.
+/// Older debug builds could also persist previews in the sticky store, so
+/// require an actual live answer in debug. Release keeps its offline policy.
+final protectedMinorRetractionProvider = Provider<bool>((ref) {
+  if (!ref.watch(isProtectedMinorProvider)) return false;
+  if (!kDebugMode) return true;
+  final live = ref.watch(protectedMinorStatusProvider).unwrapPrevious().value;
+  return live != null &&
+      live is! _SimulatedMinorStatus &&
+      live.isProtectedMinor;
 });
 
 class _AuthSessionResetCounter {
@@ -380,6 +401,9 @@ final protectedMinorClearanceProvider = Provider<bool>((ref) {
     live: live,
   );
   if (trusted != null) {
+    if (trusted is _SimulatedMinorStatus) {
+      return trusted.isConfirmedNotProtected;
+    }
     // Same fire-and-forget persistence as isProtectedMinorProvider (idempotent
     // there and here; whichever seam resolves first records the verdict).
     runProviderDetached(
