@@ -3750,6 +3750,34 @@ void main() {
         expect(again, shown);
       });
 
+      test('a read started again keeps the name Funnelcake gave', () async {
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) async => [indexed('daily')]);
+        answerFromRelays(const []);
+        final shown =
+            (await indexedRepository
+                    .watchAcceptedBadgesForProfile(_pubkey(2))
+                    .toList())
+                .last;
+        expect(shown.single.displayName, 'Indexed daily');
+        // Funnelcake does not answer this time, and the relays hold the list
+        // but not the badge's definition.
+        when(
+          () => api.getUserBadges(_pubkey(2)),
+        ).thenAnswer((_) => Completer<List<UserBadge>>().future);
+        answerFromRelays([
+          listOf(['daily']),
+        ]);
+
+        final again = await indexedRepository
+            .watchAcceptedBadgesForProfile(_pubkey(2), showing: shown)
+            .take(2)
+            .last;
+
+        expect(again.single.displayName, 'Indexed daily');
+      });
+
       test(
         'keeps its badges when no relay answers, whatever is saved',
         () async {

@@ -28,6 +28,30 @@ VideoEvent _video(String name, DateTime postedAt) => VideoEvent(
 void main() {
   setUpAll(() => registerFallbackValue(DateTime(2026)));
 
+  group(NewProfileVideosState, () {
+    group('calendarDaysSince', () {
+      test('counts midnights, so last night is yesterday', () {
+        expect(
+          NewProfileVideosState.calendarDaysSince(
+            DateTime(2026, 12, 9, 23, 30),
+            now: DateTime(2026, 12, 10, 0, 15),
+          ),
+          1,
+        );
+      });
+
+      test('is never negative when the device clock was set back', () {
+        expect(
+          NewProfileVideosState.calendarDaysSince(
+            DateTime(2026, 12, 12),
+            now: DateTime(2026, 12, 10),
+          ),
+          0,
+        );
+      });
+    });
+  });
+
   group(NewProfileVideosCubit, () {
     late _MockVisitsRepository visits;
     late _MockVideosRepository videos;

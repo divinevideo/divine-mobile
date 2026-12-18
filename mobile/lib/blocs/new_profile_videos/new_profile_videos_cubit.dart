@@ -1,6 +1,8 @@
 // ABOUTME: Finds the videos someone posted since the viewer's last visit to
 // ABOUTME: their profile that the viewer has not watched yet.
 
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';

@@ -1058,7 +1058,10 @@ class _NewVideos extends StatelessWidget {
                         ),
                         Text(
                           context.l10n.profileCardSinceLastVisit(
-                            _calendarDaysSince(since),
+                            NewProfileVideosState.calendarDaysSince(
+                              since,
+                              now: clock.now(),
+                            ),
                           ),
                           style: VineTheme.bodySmallFont(
                             color: colors.secondaryText,
@@ -1078,17 +1081,6 @@ class _NewVideos extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// Midnights between [moment] and now, so last night is yesterday.
-  static int _calendarDaysSince(DateTime moment) {
-    final now = clock.now();
-    // UTC dates, so a clock change never shortens a day.
-    return DateTime.utc(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(DateTime.utc(moment.year, moment.month, moment.day)).inDays;
   }
 }
 

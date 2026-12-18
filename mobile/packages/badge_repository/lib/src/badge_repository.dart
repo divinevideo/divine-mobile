@@ -1875,18 +1875,22 @@ class BadgeRepository {
     return List.unmodifiable(badges);
   }
 
-  /// [fromRelays], with the definition already shown for any badge whose
-  /// definition the relays did not return: a definition read can come back
-  /// short, and what was shown stays.
+  /// [fromRelays], with the definition and Funnelcake's data already shown
+  /// for any badge the relays and this read did not describe: a definition
+  /// read can come back short, and what was shown stays.
   List<ProfileBadgeViewData> _keepShownDefinitions(
     List<ProfileBadgeViewData> fromRelays, {
     required List<ProfileBadgeViewData> shown,
     Map<String, IndexedProfileBadge?> index = const {},
   }) {
     final shownDefinitions = <String, Nip58BadgeDefinition>{};
+    final shownIndexed = <String, IndexedProfileBadge>{};
     for (final badge in shown) {
       if (badge.definition case final definition?) {
         shownDefinitions[badge.definitionCoordinate] ??= definition;
+      }
+      if (badge.indexed case final indexed?) {
+        shownIndexed[badge.definitionCoordinate] ??= indexed;
       }
     }
     return [
@@ -1896,7 +1900,9 @@ class BadgeRepository {
           definition:
               badge.definition ?? shownDefinitions[badge.definitionCoordinate],
           award: badge.award,
-          indexed: index[badge.definitionCoordinate],
+          indexed:
+              index[badge.definitionCoordinate] ??
+              shownIndexed[badge.definitionCoordinate],
         ),
     ];
   }
