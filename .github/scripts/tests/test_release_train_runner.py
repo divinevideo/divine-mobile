@@ -1668,6 +1668,41 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         runner.reconcile_android_uploads(unacknowledged, snap, ledger)
         self.assertEqual(unacknowledged["holds"]["android"], "android-upload:950")
 
+    def test_scheduled_tick_retires_a_superseded_upload_hold(self):
+        source = {
+            "now": 100, "candidate": None, "ci_passed": False, "changes": {},
+            "cm": [], "ios": {}, "macos": {},
+            "android": {"lifecycle_complete": True, "production": [{"number": 993}]},
+        }
+        state = {"holds": {"android": "android-upload:950"}}
+        runtime = Mock()
+        runtime.snapshot.return_value = source
+        runtime.store.load.return_value = state
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.json": {"number": 950, "status": "failed"},
+        })
+        runtime.audit_observations.return_value = []
+        env = {
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_REPOSITORY": "synthetic/repository",
+            "GITHUB_WORKFLOW_REF": "synthetic/repository/.github/workflows/release_train.yml@refs/heads/main",
+            "GITHUB_SHA": "a" * 40,
+            "GITHUB_WORKFLOW_SHA": "a" * 40,
+            "RELEASE_TRAIN_ANDROID": "production",
+        }
+        with (
+            patch.object(runner, "Runtime", return_value=runtime),
+            patch.object(runner.subprocess, "check_output", return_value="a" * 40),
+            patch.object(runner, "reconcile"),
+            patch.object(runner, "publish_release_drafts", return_value=[]),
+            redirect_stdout(io.StringIO()),
+        ):
+            runner.main(env)
+        saved = runtime.store.save.call_args_list[-1].args[0]
+        self.assertNotIn("android", saved.get("holds", {}))
+        self.assertEqual(saved["resolved_android_uploads"], [950])
+
     def test_retry_observation_cannot_clear_a_hold_on_incomplete_play_read(self):
         action = {"kind": "retry-android-upload", "platform": "android", "number": 950}
         state = {
