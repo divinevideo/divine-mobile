@@ -37,6 +37,7 @@ DivineVideoDraft _seriesDraft({
   List<Duration> seriesCuts = const [],
   int seriesPartsPublished = 0,
   String? seriesEpisodeNotAdded,
+  Duration? seriesPublishedUntil,
   bool rendered = true,
 }) => DivineVideoDraft(
   id: 'publish_1',
@@ -61,6 +62,7 @@ DivineVideoDraft _seriesDraft({
   seriesCuts: seriesCuts,
   seriesPartsPublished: seriesPartsPublished,
   seriesEpisodeNotAdded: seriesEpisodeNotAdded,
+  seriesPublishedUntil: seriesPublishedUntil,
 );
 
 const _windows = [
@@ -525,12 +527,19 @@ void main() {
           (part) async => const PublishSuccess(),
         );
 
-        final saved = verify(() => drafts.saveDraft(captureAny())).captured;
+        final saved = verify(
+          () => drafts.saveDraft(captureAny()),
+        ).captured.cast<DivineVideoDraft>();
         expect(
           saved.map(
-            (draft) => (draft as DivineVideoDraft).seriesPartsPublished,
+            (draft) => (draft.seriesPartsPublished, draft.seriesPublishedUntil),
           ),
-          [1, 2, 3, 4],
+          const [
+            (1, Duration(seconds: 6)),
+            (2, Duration(seconds: 12)),
+            (3, Duration(seconds: 18)),
+            (4, Duration(seconds: 20)),
+          ],
         );
       });
 
@@ -610,10 +619,16 @@ void main() {
           ).captured.cast<DivineVideoDraft>();
           expect(
             saved.map(
-              (draft) =>
-                  (draft.seriesPartsPublished, draft.seriesEpisodeNotAdded),
+              (draft) => (
+                draft.seriesPartsPublished,
+                draft.seriesEpisodeNotAdded,
+                draft.seriesPublishedUntil,
+              ),
             ),
-            [(1, null), (1, episode)],
+            [
+              (1, null, const Duration(seconds: 6)),
+              (1, episode, const Duration(seconds: 12)),
+            ],
           );
         });
 
@@ -702,6 +717,32 @@ void main() {
         });
 
         expect(published, ['publish_1_part3', 'publish_1_part4']);
+      });
+
+      test('cuts the rest from where the parts out end when a cut moved '
+          'since', () async {
+        when(() => drafts.getDraftById('publish_1')).thenAnswer(
+          (_) async => _seriesDraft(
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          ),
+        );
+        final published = <String>[];
+
+        await publisher().publish(
+          _seriesDraft(seriesCuts: const [Duration(milliseconds: 6300)]),
+          (part) async {
+            published.add(part.id);
+            return const PublishSuccess();
+          },
+        );
+
+        expect(published, [
+          'publish_1_part2',
+          'publish_1_part3',
+          'publish_1_part4',
+        ]);
+        expect(cuts.map((cut) => cut.$1).first, _windows[1]);
       });
 
       test("reports a part's progress as its share of the series", () async {

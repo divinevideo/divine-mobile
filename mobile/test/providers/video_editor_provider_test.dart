@@ -4291,6 +4291,7 @@ void main() {
               maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
               seriesPartsPublished: 2,
               seriesEpisodeNotAdded: '34236:owner:part-3',
+              seriesPublishedUntil: const Duration(seconds: 18),
             ),
           );
 
@@ -4300,6 +4301,7 @@ void main() {
           final draft = notifier.getActiveDraft();
           expect(draft.seriesPartsPublished, 2);
           expect(draft.seriesEpisodeNotAdded, '34236:owner:part-3');
+          expect(draft.seriesPublishedUntil, const Duration(seconds: 18));
         });
 
         test('drops a series chosen earlier when the draft has none', () async {

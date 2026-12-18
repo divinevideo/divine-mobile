@@ -76,6 +76,7 @@ class VideoEditorProviderState {
     this.seriesParts = const {},
     this.seriesPartsPublished = 0,
     this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
@@ -418,6 +419,10 @@ class VideoEditorProviderState {
   /// its series yet; see [DivineVideoDraft.seriesEpisodeNotAdded].
   final String? seriesEpisodeNotAdded;
 
+  /// Where the parts already out end in the rendered video; see
+  /// [DivineVideoDraft.seriesPublishedUntil].
+  final Duration? seriesPublishedUntil;
+
   /// Whether the video is valid and ready to be posted.
   ///
   /// Returns true if:
@@ -556,6 +561,8 @@ class VideoEditorProviderState {
     int? seriesPartsPublished,
     String? seriesEpisodeNotAdded,
     bool clearSeriesEpisodeNotAdded = false,
+    Duration? seriesPublishedUntil,
+    bool clearSeriesPublishedUntil = false,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
     // false below, so passing either as `true` in the same call would be
@@ -662,6 +669,9 @@ class VideoEditorProviderState {
       seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
           ? null
           : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+      seriesPublishedUntil: clearSeriesPublishedUntil
+          ? null
+          : (seriesPublishedUntil ?? this.seriesPublishedUntil),
     );
   }
 }

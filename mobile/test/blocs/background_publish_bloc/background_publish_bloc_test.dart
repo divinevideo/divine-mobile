@@ -1003,6 +1003,9 @@ void main() {
               selectedApproach: 'video',
               maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
               seriesPartsPublished: partsPublished,
+              seriesPublishedUntil: partsPublished == 0
+                  ? null
+                  : Duration(seconds: 6 * partsPublished),
             );
 
         setUp(() {
@@ -1041,6 +1044,7 @@ void main() {
                     as DivineVideoDraft;
             expect(saved.id, 'draft_source');
             expect(saved.seriesPartsPublished, 2);
+            expect(saved.seriesPublishedUntil, const Duration(seconds: 12));
             verify(() => mockDraftStorageService.deleteDraft(draftId))
                 .called(1);
           },

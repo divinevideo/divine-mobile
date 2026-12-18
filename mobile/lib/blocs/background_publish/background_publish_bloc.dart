@@ -466,6 +466,7 @@ class BackgroundPublishBloc
         seriesPartsPublished: copy.seriesPartsPublished,
         seriesEpisodeNotAdded: copy.seriesEpisodeNotAdded,
         clearSeriesEpisodeNotAdded: copy.seriesEpisodeNotAdded == null,
+        seriesPublishedUntil: copy.seriesPublishedUntil,
         skipUpdateLastModified: true,
       ),
     );
