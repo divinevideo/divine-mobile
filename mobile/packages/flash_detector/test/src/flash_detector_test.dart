@@ -649,7 +649,7 @@ void main() {
           paused: (f) => f >= 24 && f < 45,
         );
 
-        // The first run stays above the threshold until frame 35, and the
+        // The first run stays above the threshold until frame 32, and the
         // second crosses at frame 66; its changes are new again by 87.
         expect(classifier.seconds.map((s) => _indexOf(s.last)), [
           for (final f in [21, 22, 66, 67, 87]) f % 64,
