@@ -295,6 +295,7 @@ class SeriesPartsPublish {
     final partId = seriesPartDraftId(series.id, index);
     final window = windows[index];
     DivineVideoClip? partClip;
+    var published = false;
     try {
       final video = await cut(series, window, partId);
       partClip = video.clip;
@@ -304,9 +305,11 @@ class SeriesPartsPublish {
         index: index,
         count: windows.length,
       );
-      return await publishPart(
+      final result = await publishPart(
         seriesPartDraft(series, index: index, window: window, video: video),
       );
+      published = result is PublishSuccess;
+      return result;
     } on VideoRenderFailedException catch (error, stackTrace) {
       Log.error(
         'Cutting part ${index + 1} of series ${series.id} failed',
@@ -321,10 +324,16 @@ class SeriesPartsPublish {
       );
     } finally {
       _active = null;
-      // The part's row goes, and with it the file cut for it; the recording
-      // and the cover stay with the series draft, which still holds them.
-      await _drafts.deleteDraft(partId);
-      await _deleteCutFile(partClip);
+      // A failed part whose row was saved keeps its row and its cut: its
+      // event may have reached a relay whose answer was lost, and a retry
+      // posting the same file again replaces it rather than adding a second
+      // one. A leftover row goes at the next start. Otherwise the part's row
+      // goes, and with it the file cut for it; the recording and the cover
+      // stay with the series draft, which still holds them.
+      if (published || !await _drafts.draftExists(partId)) {
+        await _drafts.deleteDraft(partId);
+        await _deleteCutFile(partClip);
+      }
     }
   }
 
