@@ -50,7 +50,7 @@ void main() {
     });
 
     testWidgets('renders caret down icon', (tester) async {
-      await tester.pumpWidget(buildWidget());
+      await tester.pumpWidget(buildWidget(onTap: () {}));
 
       expect(
         find.byWidgetPredicate(
@@ -61,13 +61,17 @@ void main() {
     });
 
     testWidgets('has semantics button with semanticsLabel', (tester) async {
-      await tester.pumpWidget(buildWidget(semanticsLabel: 'Select expiration'));
+      await tester.pumpWidget(
+        buildWidget(semanticsLabel: 'Select expiration', onTap: () {}),
+      );
 
       expect(
         tester.getSemantics(find.byType(VideoMetadataSelectionTile)),
         matchesSemantics(
           isButton: true,
+          hasTapAction: true,
           label: 'Select expiration',
+          value: 'Value',
         ),
       );
     });
@@ -82,13 +86,23 @@ void main() {
       expect(tapped, isTrue);
     });
 
-    testWidgets('does not crash when onTap is null', (tester) async {
-      await tester.pumpWidget(buildWidget());
+    testWidgets('only shows the value when onTap is null', (tester) async {
+      await tester.pumpWidget(buildWidget(semanticsLabel: 'Series'));
 
       await tester.tap(find.byType(VideoMetadataSelectionTile));
       await tester.pump();
 
-      // No exception thrown — widget silently ignores taps when onTap is null.
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is DivineIcon && w.icon == DivineIconName.caretDown,
+        ),
+        findsNothing,
+      );
+      expect(
+        tester.getSemantics(find.byType(VideoMetadataSelectionTile)),
+        matchesSemantics(label: 'Series', value: 'Value'),
+      );
     });
 
     testWidgets('updates displayed value when value prop changes', (
