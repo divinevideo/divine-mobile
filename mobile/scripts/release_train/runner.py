@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import copy
 import http.client
 import json
 import math
@@ -124,10 +123,12 @@ def observed_android_uploads(android):
     return numbers
 
 
-def reconcile_operations(state, snapshot):
+def reconcile_operations(state, snapshot, *, apple_only=False):
     for key, operation in state.get("operations", {}).items():
         action = operation["action"]
         platform = action["platform"]
+        if apple_only and platform not in APPLE_PLATFORMS:
+            continue
         kind = action["kind"]
         if kind == "android-distribution":
             from release_train.android_distribution import reconcile_distribution
@@ -289,7 +290,8 @@ def reconcile_operations(state, snapshot):
             elif operation["status"] in {"started", "ambiguous"}:
                 state.setdefault("holds", {})[platform] = key
 
-    restore_invalid_android_hold(state)
+    if not apple_only:
+        restore_invalid_android_hold(state)
 
 
 def restore_invalid_android_hold(state):
@@ -545,7 +547,7 @@ def execute_plan(plan, state, snapshot, store, provider):
         store.save(state)
 
 
-def acknowledge(state, item, snapshot):
+def acknowledge(state, item, snapshot, *, apple_only=False):
     upload_verified = item.endswith(VERIFIED_UPLOAD_SUFFIX)
     target = item.removesuffix(VERIFIED_UPLOAD_SUFFIX)
     if upload_verified:
@@ -602,7 +604,8 @@ def acknowledge(state, item, snapshot):
                 .setdefault(action["sha"], {"count": action["attempt"]})
             )
             attempt["status"] = "failed"
-    restore_invalid_android_hold(state)
+    if not apple_only:
+        restore_invalid_android_hold(state)
 
 
 REJECTION_ISSUE_LABEL = "release-train-rejection"
@@ -2373,11 +2376,25 @@ def main(env=os.environ):
         return 0
     state = runtime.store.load()
     snapshot = runtime.snapshot(state, levels)
-    state = observe(snapshot, state)
-    reconcile_operations(state, snapshot)
+    # Reconciliation can replace a dispatch hold when a timed-out job appears.
+    # Keep the saved state for dry-run reporting. A mixed tick must persist
+    # only the Apple observations and operations, even before ledger discovery.
+    android_preview = dry or levels["android"] == "dry-run"
+    planning_state = observe(snapshot, state)
+    reconcile_operations(planning_state, snapshot)
     acknowledgement = env.get("RELEASE_ACKNOWLEDGE", "")
+    if not android_preview:
+        state = planning_state
+    elif not dry:
+        state = observe(snapshot | {"android": {}}, state)
+        reconcile_operations(state, snapshot, apple_only=True)
+        android_ack = acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX) or acknowledgement in {
+            planning_state.get("holds", {}).get(p) for p in ("android", *SIGNING_KINDS)
+        }
+        if acknowledgement and not android_ack:
+            acknowledge(state, acknowledgement, snapshot, apple_only=True)
     if acknowledgement:
-        acknowledge(state, acknowledgement, snapshot)
+        acknowledge(planning_state, acknowledgement, snapshot)
     # Repair claims after an accepted store mutation, including manual releases.
     if not dry:
         for platform in ["ios", "macos", "android"]:
@@ -2409,10 +2426,6 @@ def main(env=os.environ):
                 )
     repair_errors, backfill_errors = [], []
     android_active = not dry and levels["android"] in {"build", "production"}
-    # A preview needs the same deferred uploads as production, but its
-    # discoveries must not be persisted by a live tick on another platform.
-    android_preview = dry or levels["android"] == "dry-run"
-    planning_state = copy.deepcopy(state) if android_preview else state
     if levels["android"] != "off":
         for number in planning_state.get("invalid_android_uploads", []):
             # Backfill the terminal disposition for older states, even if

@@ -566,6 +566,31 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertNotIn("Queue held: android", output)
         self.assertEqual(ledger.creates, [])
 
+    def test_dispatch_recovery_is_only_saved_on_an_active_android_tick(self):
+        action = {"kind": "build", "platform": "android", "sha": "a" * 40,
+                  "attempt": 1, "skip_play_upload": True}
+        dispatch = runner.operation_key(action)
+        state = {
+            "holds": {"android": dispatch},
+            "operations": {dispatch: {"action": action, "status": "ambiguous"}},
+            "invalid_android_uploads": [10], "resolved_android_uploads": [10],
+        }
+        extra = {"cm": [action | {"id": "123", "status": "finished"}]}
+        ledger = release_train_fakes.MemoryLedgerStore()
+        dry = self.mixed_tick("production", state, ledger, extra=extra, dry=True)
+        _, saved, mixed = self.mixed_tick("dry-run", state, ledger, extra=extra)
+        for report in (dry, mixed):
+            self.assertIn("projected queue hold android-upload:10", report)
+            self.assertIn(f"Queue held: android ({dispatch})", report)
+            self.assertNotIn("Queue held: android (android-upload:10)", report)
+        self.assertEqual(saved["holds"]["android"], dispatch)
+        self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
+        self.assertNotIn("android", saved.get("attempts", {}))
+        self.assertNotIn("play_publication", saved)
+        _, live, _ = self.mixed_tick("production", state, ledger, extra=extra)
+        self.assertEqual(live["holds"]["android"], "android-upload:10")
+        self.assertEqual(live["operations"][dispatch]["status"], "done")
+
     def test_preview_recovers_written_rejection_before_proposing_direct_build(self):
         ledger = release_train_fakes.MemoryLedgerStore({
             "uploads/android/10.invalid.json": {
