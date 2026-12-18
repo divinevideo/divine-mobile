@@ -140,7 +140,7 @@ def _wait_for_release(gh, tag, *, sleep=time.sleep):
         if attempt + 1 < attempts:
             sleep(delay)
             delay *= 2
-    raise ReleaseValidationError('New GitHub draft not visible after five reads; refusing upload')
+    raise ReleaseValidationError(f'New GitHub draft not visible after {attempts} reads; refusing upload')
 
 
 def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_existing=False, sleep=time.sleep):
