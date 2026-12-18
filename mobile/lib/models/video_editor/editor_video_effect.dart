@@ -2436,11 +2436,6 @@ List<double> _renderedSoundLevels(
   ];
 }
 
-/// Where the centre of [effect] is over its window, as its two shares of the
-/// frame one place after the other, every [EffectCenterPath.step] from its
-/// start up to and past its end, on the time its renderer counts in, laid out
-/// as [_renderedSoundLevels] lays out the levels; `null` when its centre
-/// follows no object.
 /// [params] of a custom effect whose start moves [shift] earlier, with the
 /// path its centre follows (see [EditorVideoEffect.centerPath]) [shift]
 /// later, so the centre stays on the frames the object was tracked on, as
@@ -2459,6 +2454,11 @@ Map<String, Object?> customVideoEffectParamsShiftedBy(
   };
 }
 
+/// Where the centre of [effect] is over its window, as its two shares of the
+/// frame one place after the other, every [EffectCenterPath.step] from its
+/// start up to and past its end, on the time its renderer counts in, laid out
+/// as [_renderedSoundLevels] lays out the levels; `null` when its centre
+/// follows no object.
 List<double>? _renderedCenterPath(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
