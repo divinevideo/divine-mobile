@@ -441,7 +441,7 @@ class RetryIdentityTest(unittest.TestCase):
         state = {"deferred_android": action}
         execute_plan({"actions": [action]}, state, {}, store, runtime)
         self.assertEqual(state["holds"]["android"], key)
-        snapshot = {"android": {"releases": [
+        snapshot = {"android": {"lifecycle_complete": True, "releases": [
             {"track": "internal", "status": "IN_REVIEW", "builds": [{"number": 10}]},
         ]}}
         reconcile_operations(state, snapshot)
@@ -694,6 +694,25 @@ class RetryIdentityTest(unittest.TestCase):
                 else:
                     self.assertEqual(android[0]["kind"], "build")
 
+    def test_only_healthy_play_supersession_retires_a_bundle_rejection(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/9.invalid.json": {"number": 9, "status": "failed", "reason": "invalid-bundle"},
+            "uploads/android/9.json": {"number": 9, "status": "deferred"},
+        })
+        action = {"kind": "retry-android-upload", "platform": "android", "number": 9}
+        operation = {"action": action, "status": "invalid-bundle"}
+        state = {"operations": {runner.operation_key(action): operation}}
+        production = {"production": [{"number": 10}]}
+        runner.reconcile_android_uploads(state, {"android": production}, ledger)
+        self.assertEqual(state["holds"]["android"], "android-upload:9")
+        runner.reconcile_android_uploads(state, {"android": production | {"lifecycle_complete": True}}, ledger)
+        runner.reconcile_operations(state, {})
+        runner.reconcile_android_uploads(state, {}, ledger)
+        self.assertNotIn("android", state["holds"])
+        self.assertEqual(operation["status"], "superseded")
+        self.assertEqual(state["resolved_android_uploads"], [9])
+        self.assertNotIn("deferred_android", state)
+
     def test_unreadable_rejection_stops_only_android_even_after_acknowledgement(self):
         path = "uploads/android/10.invalid.json"
         for level in ("production", "dry-run"):
@@ -719,9 +738,9 @@ class RetryIdentityTest(unittest.TestCase):
         ledger.files["uploads/android/10.json"] = old | {"number": 10}
         # A previous runner could save the first record of an interrupted scan.
         state = {"deferred_android": old}
-        errors = []
-        runner.discover_android_uploads(ledger, state, {"android": {"internal": [old]}}, errors)
-        self.assertEqual(errors, [])
+        runner.reconcile_android_uploads(
+            state, {"android": {"lifecycle_complete": True, "internal": [old]}}, ledger,
+        )
         self.assertEqual(state["resolved_android_uploads"], [9])
         self.assertEqual(state["deferred_android"]["number"], 10)
         android, _, _ = self.mixed_tick("production", state, ledger)
@@ -885,8 +904,8 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertEqual(held["resolved_android_uploads"], [10])
             self.assertEqual(held["invalid_android_uploads"], [10])
             runtime.execute = Mock(return_value={})
-            # A previous runner only knows failed upload ledger entries.
-            # It clears the dispatch hold when it discovers the direct build.
+            # Recover the dispatch on the current runner before rollback, even
+            # if a restored state has lost the invalid upload list.
             direct = {"kind": "build", "platform": "android", "sha": "c" * 40,
                       "attempt": 1, "skip_play_upload": True}
             legacy = copy.deepcopy(held)

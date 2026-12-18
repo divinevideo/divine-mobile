@@ -267,7 +267,10 @@ def reconcile_operations(state, snapshot, *, apple_only=False):
                     for r in snapshot.get(platform, {}).get("review_submissions", [])
                 )
             elif kind == "retry-android-upload":
-                observed = build["number"] in observed_android_uploads(snapshot.get("android", {}))
+                android = snapshot.get("android", {})
+                if not _play_healthy(android):
+                    continue
+                observed = build["number"] in observed_android_uploads(android)
             elif kind == "play-production":
                 observed = any(
                     b["number"] == build["number"] for b in snapshot.get("android", {}).get("production", [])
@@ -305,7 +308,7 @@ def restore_invalid_android_hold(state):
             return
 
 
-def resolve_android_upload(state, number):
+def exclude_android_upload(state, number):
     resolved = state.setdefault("resolved_android_uploads", [])
     if number not in resolved:
         resolved.append(number)
@@ -313,11 +316,23 @@ def resolve_android_upload(state, number):
         state.pop("deferred_android")
 
 
+def resolve_android_upload(state, number):
+    exclude_android_upload(state, number)
+    if state.get("holds", {}).get("android") == f"android-upload:{number}":
+        state["holds"].pop("android")
+    if number in state.get("invalid_android_uploads", []):
+        state["invalid_android_uploads"].remove(number)
+    key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
+    operation = state.get("operations", {}).get(key, {})
+    if operation.get("status") == "invalid-bundle":
+        operation["status"] = "superseded"
+
+
 def reject_android_upload(state, number):
     invalid = state.setdefault("invalid_android_uploads", [])
     if number not in invalid:
         invalid.append(number)
-    resolve_android_upload(state, number)
+    exclude_android_upload(state, number)
     key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
     if key in state.get("operations", {}):
         state["operations"][key]["status"] = "invalid-bundle"
@@ -332,61 +347,95 @@ def finish_android_rejection(state, number):
     restore_invalid_android_hold(state)
 
 
-def discover_android_uploads(ledger, state, snapshot, errors):
-    """Restore terminal decisions before considering the original deferrals."""
-    uploaded = observed_android_uploads(snapshot.get("android", {}))
-    deferred = {}
-    cached = state.get("deferred_android")
-    if cached:
-        deferred[cached["number"]] = cached
-    path = "uploads/android/"
-    try:
-        paths = [p for p in ledger.paths() if p.startswith("uploads/android/")]
-        for path in sorted(paths, key=lambda p: (not p.endswith(".invalid.json"), p)):
+def _play_healthy(android):
+    return (
+        bool(android.get("lifecycle_complete"))
+        and not android.get("play_rejected")
+        and not android.get("error")
+    )
+
+
+def reconcile_android_uploads(state, snapshot, ledger):
+    """Retire, defer or hold private Android upload records against Play tracks.
+
+    A record retires only on a healthy Play read, when its build is on internal
+    or numbered at or below the newest production build. Raises ProviderError
+    when two different deferred uploads are pending.
+    """
+    android = snapshot.get("android", {})
+    healthy = _play_healthy(android)
+    uploaded = observed_android_uploads(android)
+    highest_published = max(
+        (b["number"] for b in android.get("production", [])), default=0
+    )
+    # Retire uploaded or superseded records before checking for conflicting deferrals.
+    # Ledger paths sort lexically, so build 1000 can precede build 950.
+    pending = []
+    paths = [p for p in ledger.paths() if p.startswith("uploads/android/")]
+    # Restore rejection records first, even if an original deferral is unreadable.
+    for path in sorted(paths, key=lambda p: (not p.endswith(".invalid.json"), p)):
+        try:
             record = ledger.read_json(path)
-            number = record.get("number")
-            if type(number) is not int or number <= 0:
-                raise LedgerError("Invalid upload number")
-            if path.endswith(".invalid.json"):
-                if (
-                    path != f"uploads/android/{number}.invalid.json"
-                    or record.get("status") != "failed"
-                    or record.get("reason") != "invalid-bundle"
-                ):
-                    raise LedgerError("Inconsistent bundle rejection")
+        except LedgerError:
+            raise LedgerError(f"could not verify {path}") from None
+        number = record.get("number")
+        if type(number) is not int or number <= 0:
+            raise LedgerError(f"Invalid upload number in {path}")
+        rejected = path.endswith(".invalid.json")
+        if rejected and (
+            path != f"uploads/android/{number}.invalid.json"
+            or record.get("status") != "failed"
+            or record.get("reason") != "invalid-bundle"
+        ):
+            raise LedgerError(f"Inconsistent bundle rejection in {path}")
+        if healthy and (number in uploaded or number <= highest_published):
+            resolve_android_upload(state, number)
+        elif rejected:
+            # A legacy state may retain only the rejected operation. A healthy
+            # observation supersedes it permanently, even if Play later rolls forward.
+            key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
+            if (number not in state.get("resolved_android_uploads", [])
+                    or number in state.get("invalid_android_uploads", [])
+                    or state.get("operations", {}).get(key, {}).get("status") == "invalid-bundle"):
                 reject_android_upload(state, number)
                 finish_android_rejection(state, number)
-            elif record.get("status") == "deferred":
-                deferred[number] = {k: v for k, v in record.items() if k != "release_notes"}
-            elif number in uploaded:
-                resolve_android_upload(state, number)
-            elif record.get("status") == "failed":
-                hold = f"android-upload:{number}"
-                existing = state.get("holds", {}).get("android")
-                if hold not in state.get("acknowledged", []) and (
-                    existing is None or (isinstance(existing, str) and existing.startswith("android-upload:"))
-                ):
-                    state.setdefault("holds", {})["android"] = hold
-    except LedgerError:
-        errors.append(f"android: could not verify {path}")
-        return
+        elif number not in state.get("resolved_android_uploads", []):
+            pending.append(record)
 
-    # Do not commit a partial selection. A cached deferral can already be on
-    # Play even if its record sorts after a newly deferred build.
-    for number in deferred.keys() & uploaded:
-        resolve_android_upload(state, number)
-    pending = deferred.keys() - set(state.get("resolved_android_uploads", []))
-    if len(pending) > 1:
-        errors.append("android: multiple deferred artifacts require operator reconciliation")
-    elif pending:
-        state["deferred_android"] = deferred[pending.pop()]
-    else:
-        state.pop("deferred_android", None)
+    # A build Play already lists on internal is never retried or newly held,
+    # even while an unhealthy read keeps its record unresolved.
+    if state.get("deferred_android", {}).get("number") in uploaded:
+        state.pop("deferred_android")
+    deferred = state.get("deferred_android")
+    for record in pending:
+        if record["number"] in uploaded:
+            continue
+        if record.get("status") == "deferred":
+            if deferred and deferred["number"] != record["number"]:
+                raise ProviderError(
+                    "Multiple deferred Android artifacts require operator reconciliation"
+                )
+            deferred = {
+                name: value for name, value in record.items() if name != "release_notes"
+            }
+        elif record.get("status") == "failed" and "android-upload:" + str(
+            record["number"]
+        ) not in state.get("acknowledged", []):
+            existing_hold = state.get("holds", {}).get("android")
+            if existing_hold is None or (
+                isinstance(existing_hold, str)
+                and existing_hold.startswith("android-upload:")
+            ):
+                state.setdefault("holds", {})["android"] = "android-upload:" + str(
+                    record["number"]
+                )
+    if deferred:
+        state["deferred_android"] = deferred
 
 
 def record_invalid_android_upload(ledger, state, number, errors):
-    # A rolled-back runner rebuilds upload holds only from failed ledger
-    # entries. Keep the original deferred entry immutable, even on rollback.
+    # Keep the original deferred entry immutable. Recovery must be able to
+    # restore the rejection after a coordinator state backup is restored.
     path = f"uploads/android/{number}.invalid.json"
     failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
     holds = state.setdefault("holds", {})
@@ -2431,7 +2480,7 @@ def main(env=os.environ):
         for number in planning_state.get("invalid_android_uploads", []):
             # Backfill the terminal disposition for older states, even if
             # someone already acknowledged the upload hold.
-            resolve_android_upload(planning_state, number)
+            exclude_android_upload(planning_state, number)
             # Repair an interrupted ledger write before a direct build can
             # temporarily replace the upload hold with its own dispatch hold.
             if android_active:
@@ -2443,7 +2492,13 @@ def main(env=os.environ):
                     backfill_errors if acknowledged else repair_errors,
                 )
     if levels["android"] != "off" and not repair_errors:
-        discover_android_uploads(runtime.ledger, planning_state, snapshot, repair_errors)
+        try:
+            reconcile_android_uploads(planning_state, snapshot, runtime.ledger)
+        except LedgerError as error:
+            repair_errors.append(f"android: {error}" if str(error).startswith("could not verify uploads/android/")
+                                 else "android: could not verify the upload ledger")
+        except ProviderError:
+            repair_errors.append("android: multiple deferred artifacts require operator reconciliation")
     if repair_errors:
         snapshot = snapshot | {"android_upload_errors": repair_errors}
     if android_preview:

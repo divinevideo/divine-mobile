@@ -65,8 +65,8 @@ before uploading.
 
 The train saves the resolved build number and writes a separate failed
 upload record at `uploads/android/<number>.invalid.json`. This preserves
-the original deferred record and lets the previous runner restore the
-upload hold after a direct build dispatch timeout. The current runner reads
+the original deferred record. The current runner restores the upload hold
+after a direct build dispatch timeout. It reads
 these rejections before choosing a deferred upload, so restoring older
 coordinator state cannot requeue a rejection recorded in the ledger.
 If the initial write is interrupted, `android-recording:<number>` temporarily
@@ -91,6 +91,13 @@ does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.
 
 ### Before rolling back the coordinator
+
+Keep the current coordinator active until any timed-out direct dispatch
+is reconciled and the upload hold has been reviewed and acknowledged.
+The previous runner skips failure records for resolved numbers. If it
+clears a dispatch hold, it can start a fresh build without restoring the
+upload hold. It still excludes the rejected number. Verify that no dispatch
+or upload hold remains before switching runners.
 
 The previous runner treats the highest resolved number as a successful
 upload. If a rejected bundle has a higher number than a valid direct build
