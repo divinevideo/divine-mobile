@@ -768,7 +768,8 @@ class CuratedListService extends ChangeNotifier {
   /// A null field is left unchanged. Passing an empty [description] clears it
   /// back to unset, which is how the edit dialog expresses "I emptied this
   /// field": stored as `''` it would render an empty description block on the
-  /// list card and publish empty event content.
+  /// list card and publish empty event content. An empty [imageUrl] clears the
+  /// image the same way.
   Future<bool> updateList({
     required String listId,
     String? name,
