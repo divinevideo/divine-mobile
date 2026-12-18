@@ -159,7 +159,8 @@ class CuratedList extends Equatable {
   /// with this prefix counts as filler too.
   static bool _isGeneratedDescription(String description) =>
       description.startsWith(_generatedDescriptionPrefix) &&
-      !description.contains('\n');
+      !description.contains('\n') &&
+      !description.contains('\r');
 
   static String? _ownDescription(String? description) =>
       description == null ||

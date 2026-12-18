@@ -770,6 +770,12 @@ void main() {
         expect(createSubject(description: own).description, equals(own));
       });
 
+      test('keeps a CR-delimited description that starts like the filler', () {
+        const own = 'Curated video list: road trips\rShot on the coast';
+
+        expect(createSubject(description: own).description, equals(own));
+      });
+
       test('keeps a description written by the owner', () {
         expect(
           createSubject(description: 'Best of 2025').description,
