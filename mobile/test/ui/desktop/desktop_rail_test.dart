@@ -40,6 +40,8 @@ class _MockDmUnreadCountCubit extends MockCubit<int>
 class _MockNotificationBadgeCubit extends MockCubit<int>
     implements NotificationBadgeCubit {}
 
+class _MockGoRouterDelegate extends Mock implements GoRouterDelegate {}
+
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final viewer = testPubkeyFromSeed(7);
@@ -124,6 +126,12 @@ void main() {
       whenListen(dmUnread, const Stream<int>.empty(), initialState: 0);
       whenListen(activityUnread, const Stream<int>.empty(), initialState: 0);
       router = MockGoRouter();
+      // Nothing is open over the tabs unless a test opens it.
+      final delegate = _MockGoRouterDelegate();
+      when(
+        () => delegate.currentConfiguration,
+      ).thenReturn(RouteMatchList.empty);
+      when(() => router.routerDelegate).thenReturn(delegate);
       popups = RootPopupRouteObserver();
       homeRetap = HomeFeedRetapCubit();
       profileRetap = ProfileTabRetapCubit();
@@ -453,8 +461,86 @@ void main() {
             () => router.pushReplacement<void>(RoutePaths.settings),
           ).called(1);
           verifyNever(() => router.push<void>(any()));
+          verifyNever(() => router.pop<Object?>(any()));
         },
       );
+
+      testWidgets('going to Library from a page of Settings leaves only the '
+          'tabs beneath it', (tester) async {
+        const tabs = '/tabs';
+        const settingsPage = '/a-page-of-settings';
+        final real = GoRouter(
+          initialLocation: tabs,
+          routes: [
+            for (final path in [
+              tabs,
+              RoutePaths.settings,
+              settingsPage,
+              RoutePaths.libraryClips,
+            ])
+              GoRoute(path: path, builder: (_, _) => Text('at $path')),
+          ],
+        );
+        addTearDown(real.dispose);
+        List<String> open() => [
+          for (final match in real.routerDelegate.currentConfiguration.matches)
+            match.matchedLocation,
+        ];
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<DmUnreadCountCubit>.value(value: dmUnread),
+              BlocProvider<NotificationBadgeCubit>.value(
+                value: activityUnread,
+              ),
+            ],
+            child: testProviderScope(
+              nostrSession: NostrSessionReadiness.identityKnown(
+                pubkey: viewer,
+              ),
+              additionalOverrides: [
+                pageContextProvider.overrideWithValue(
+                  const AsyncValue.data(
+                    RouteContext(type: RouteType.settings),
+                  ),
+                ),
+                userProfileReactiveProvider(
+                  viewer,
+                ).overrideWith((ref) => Stream.value(null)),
+                goRouterProvider.overrideWithValue(real),
+                rootPopupRouteObserverProvider.overrideWithValue(popups),
+              ],
+              child: MaterialApp.router(
+                routerConfig: real,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                // As in the app: the rail beside the navigator, not in it.
+                builder: (context, child) => Row(
+                  children: [
+                    const DesktopRail(),
+                    Expanded(child: child!),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        real.push<void>(RoutePaths.settings).ignore();
+        await tester.pumpAndSettle();
+        real.push<void>(settingsPage).ignore();
+        await tester.pumpAndSettle();
+        expect(open(), equals([tabs, RoutePaths.settings, settingsPage]));
+
+        await tester.tap(find.text(l10n.desktopRailLibrary));
+        await tester.pumpAndSettle();
+
+        expect(open(), equals([tabs, RoutePaths.libraryClips]));
+        expect(find.text('at ${RoutePaths.libraryClips}'), findsOneWidget);
+      });
 
       testWidgets('clicking the screen already open opens nothing', (
         tester,
