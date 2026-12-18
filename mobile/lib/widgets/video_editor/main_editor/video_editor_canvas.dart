@@ -1686,6 +1686,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       if (!_playsStopMotionNatively) _awaitsStopMotionVideo.value = false;
       return;
     }
+    // Before the check below: it also cancels an assembly of stills the
+    // composition has left, which would replace the video about to play.
+    _stopMotionPreviews.ensureRendered(clips);
     if (_stopMotionPreviews.hasStandIns(clips)) {
       _runDetached(
         _enterNativeStopMotionPlayback(),
@@ -1693,7 +1696,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       );
       return;
     }
-    _stopMotionPreviews.ensureRendered(clips);
     if (showsWait && _stopMotionPreviews.pendingRenders.value > 0) {
       _awaitsStopMotionVideo.value = true;
     }

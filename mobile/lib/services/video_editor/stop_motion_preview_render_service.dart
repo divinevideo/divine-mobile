@@ -108,13 +108,19 @@ class StopMotionPreviewRenderService {
   /// Starts assembling the stand-ins [clips] lack. Idempotent: a clip whose
   /// stand-in is finished, being assembled or failed for its current stills
   /// is skipped, so it is safe to call on every change. An older assembly of
-  /// a clip whose stills changed is cancelled.
+  /// a clip whose stills changed is cancelled, as is one running for a clip
+  /// that is back on the stills of its finished stand-in.
   void ensureRendered(List<DivineVideoClip> clips) {
     if (_disposed || _suspended) return;
     for (final clip in clips) {
       final key = keyOf(clip);
       if (key == null) continue;
-      if (_standIns[clip.id]?.key == key) continue;
+      if (_standIns[clip.id]?.key == key) {
+        // Back on stills it has a video of (an undo, say): an assembly of
+        // the stills it left would replace, and delete, that video.
+        _cancel(clip.id);
+        continue;
+      }
       if (_inFlight[clip.id]?.key == key) continue;
       if (_failedKeys[clip.id] == key) continue;
       _cancel(clip.id);

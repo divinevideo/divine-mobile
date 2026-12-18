@@ -105,9 +105,12 @@ void main() {
       }
       StopMotionRenderService.assemblePreviewOverride =
           ({required frames, required aspectRatio, required taskId}) async {
+            // A file of its own per assembly, as the real one writes, so
+            // deleting a superseded video cannot remove the new one.
+            final file = File(
+              '${tempDir.path}/stand_in_${assembled.length}.mp4',
+            )..writeAsBytesSync(const [0]);
             assembled.add(frames);
-            final file = File('${tempDir.path}/stand_in.mp4')
-              ..writeAsBytesSync(const [0]);
             return file.path;
           };
     });
@@ -287,7 +290,7 @@ void main() {
         );
         final clips = (setClips.arguments as Map)['clips'] as List;
         expect(clips, hasLength(1));
-        expect((clips.single as Map)['uri'], '${tempDir.path}/stand_in.mp4');
+        expect((clips.single as Map)['uri'], '${tempDir.path}/stand_in_0.mp4');
         final setFrameEffects = playerCalls.lastWhere(
           (call) => call.method == 'setFrameEffects',
         );
@@ -377,6 +380,56 @@ void main() {
 
         expect(assembled.last.first.path, transformed.path);
         expect(createdPlayers, 2);
+        expect(tester.takeException(), isNull);
+
+        await unmount(tester);
+      });
+
+      testWidgets('keeps playing the video of the stills an undo brings back '
+          'while the edited ones are still assembling', (tester) async {
+        final blocked = Completer<void>();
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) async {
+              final index = assembled.length;
+              assembled.add(frames);
+              if (index == 1) await blocked.future;
+              return (File(
+                '${tempDir.path}/stand_in_$index.mp4',
+              )..writeAsBytesSync(const [0])).path;
+            };
+        await pumpCanvas(tester);
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(createdPlayers, 1);
+
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final original = clipManager.state.clips.single;
+        clipManager.seed([
+          original.copyWith(
+            duration: const Duration(milliseconds: 100),
+            stopMotionFrames: [original.stopMotionFrames!.first],
+          ),
+        ]);
+        await settle(tester);
+        expect(assembled, hasLength(2));
+
+        // Undo before the edited stills are assembled.
+        clipManager.seed([original]);
+        await settle(tester);
+        blocked.complete();
+        await settle(tester);
+
+        final playing = File('${tempDir.path}/stand_in_0.mp4');
+        final setClips = playerCalls.lastWhere(
+          (call) => call.method == 'setClips',
+        );
+        final clips = (setClips.arguments as Map)['clips'] as List;
+        expect((clips.single as Map)['uri'], playing.path);
+        expect(playing.existsSync(), isTrue);
         expect(tester.takeException(), isNull);
 
         await unmount(tester);

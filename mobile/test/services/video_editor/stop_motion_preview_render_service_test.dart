@@ -184,6 +184,31 @@ void main() {
         expect(File(first).existsSync(), isFalse);
       });
 
+      test('keeps the stand-in of stills the clip is back on, and cancels '
+          'the assembly of the stills it left', () async {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        final first = outputFile('first');
+        assemblies.single.result.complete(first);
+        await pumpEventQueue();
+
+        final edited = _framesClip('c', aspectRatio: model.AspectRatio.square);
+        service.ensureRendered([edited]);
+        final left = assemblies.last;
+
+        // Undo: the clip is back on the stills it has a video of.
+        service.ensureRendered([clip]);
+
+        expect(cancelledTasks, [left.taskId]);
+        expect(service.pendingRenders.value, 0);
+
+        left.result.complete(outputFile('left'));
+        await pumpEventQueue();
+
+        expect(service.standInFor(clip)?.video?.file?.path, first);
+        expect(File(first).existsSync(), isTrue);
+      });
+
       test('cancels a running assembly whose stills changed, and discards '
           'its file', () async {
         service.ensureRendered([_framesClip('c')]);
