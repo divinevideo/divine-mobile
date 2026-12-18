@@ -2300,5 +2300,15 @@ void main() {
         });
       }
     });
+
+    group('hasAnyEvents', () {
+      test('returns false when table is empty and true after insert', () async {
+        expect(await dao.hasAnyEvents(), isFalse);
+
+        await dao.upsertEvent(createEvent());
+
+        expect(await dao.hasAnyEvents(), isTrue);
+      });
+    });
   });
 }

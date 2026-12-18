@@ -7,7 +7,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart'
+    show compute, kIsWeb, visibleForTesting;
 import 'package:openvine/observability/performance_phase_timer.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,7 +88,7 @@ class SeenVideoMetrics {
 /// instance.
 class SeenVideosService {
   SeenVideosService({
-    @visibleForTesting Duration? saveDebounceDuration,
+    Duration? saveDebounceDuration,
     AppDatabase? database,
     @visibleForTesting SharedPreferences? prefsOverride,
     PerformanceTraceMonitor performanceMonitor =
@@ -97,6 +98,24 @@ class SeenVideosService {
        _database = database,
        _prefsOverride = prefsOverride,
        _performanceMonitor = performanceMonitor;
+
+  /// Production debounce window for rewriting the bounded SharedPreferences
+  /// metrics blob (`seen_video_metrics`, up to ~200 KB at 1000 entries).
+  ///
+  /// The Drift `seen_videos` table already persists each view immediately on
+  /// the database isolate, and [dispose] / [clearSeenVideos] flush any pending
+  /// save. Coalescing the SharedPreferences rewrite to 2 seconds avoids
+  /// re-encoding and fsyncing ~200 KB on every feed swipe while scrolling.
+  static const Duration productionSaveDebounceDuration = Duration(seconds: 2);
+
+  /// Minimum JSON payload size (chars) decoded on a background isolate.
+  static const int _backgroundJsonDecodeThreshold = 4096;
+
+  /// Minimum metrics list length encoded on a background isolate.
+  static const int _backgroundJsonEncodeThreshold = 64;
+
+  /// Maximum Drift rows merged per UI event-loop turn before yielding.
+  static const int _dbMergeChunkSize = 2000;
 
   /// Legacy id-only list, read once and removed after migrating to metrics.
   ///
@@ -117,7 +136,8 @@ class SeenVideosService {
   static const int _maxSeenVideos = 1000;
 
   final Map<String, SeenVideoMetrics> _seenVideos = {};
-  final Map<String, DateTime> _seenLastSeen = {};
+  final Map<String, int> _seenLastSeenUs = {};
+  final Set<String> _unseenDuringInit = {};
   final Duration _saveDebounceDuration;
   final AppDatabase? _database;
   final SharedPreferences? _prefsOverride;
@@ -127,12 +147,19 @@ class SeenVideosService {
   Future<void>? _initializeFuture;
   Timer? _saveDebounceTimer;
   Completer<void>? _pendingSaveCompleter;
+  Future<void> _saveWriteChain = Future<void>.value();
 
   /// Set by [suspend] for the length of an account switch.
   bool _suspended = false;
 
+  /// True while [_loadSeenVideos] is reading/decoding persisted preferences, so
+  /// concurrent cold-start writes cannot overwrite the stored metrics blob with
+  /// a partial in-memory map before the existing history is merged.
+  bool _isLoadingPrefs = false;
+  bool _saveDeferredDuringLoad = false;
+
   bool get isInitialized => _isInitialized;
-  int get seenVideoCount => _seenLastSeen.length;
+  int get seenVideoCount => _seenLastSeenUs.length;
   AppDatabase? get _effectiveDb => _database;
 
   Future<void> initialize() {
@@ -189,7 +216,7 @@ class SeenVideosService {
       }
       _isInitialized = true;
       Log.info(
-        '📱️ SeenVideosService initialized with ${_seenLastSeen.length} seen videos (${_seenVideos.length} with metrics)',
+        '📱️ SeenVideosService initialized with ${_seenLastSeenUs.length} seen videos (${_seenVideos.length} with metrics)',
         name: 'SeenVideosService',
         category: LogCategory.system,
       );
@@ -205,11 +232,25 @@ class SeenVideosService {
     } finally {
       phases.finishPhase();
       trace
-        ..setMetric('seen_count', _seenLastSeen.length)
+        ..setMetric('seen_count', _seenLastSeenUs.length)
         ..setMetric('metrics_count', _seenVideos.length);
       unawaited(trace.stop());
+      _unseenDuringInit.clear();
       if (!_isInitialized) _initializeFuture = null;
     }
+  }
+
+  static List<SeenVideoMetrics> _decodeSeenMetricsJson(String rawJson) {
+    final metricsList = jsonDecode(rawJson) as List<dynamic>;
+    return [
+      for (final json in metricsList)
+        SeenVideoMetrics.fromJson(json as Map<String, dynamic>),
+    ];
+  }
+
+  static String _encodeSeenMetricsJson(List<SeenVideoMetrics> metrics) {
+    final encoded = [for (final item in metrics) item.toJson()];
+    return jsonEncode(encoded);
   }
 
   Future<void> _loadSeenVideos(
@@ -218,20 +259,34 @@ class SeenVideosService {
   ) async {
     if (_prefs == null) return;
     try {
+      _isLoadingPrefs = true;
       phases.startPhase('preferences_decode_ms');
       final metricsJson = _prefs!.getString(seenVideosMetricsStorageKey);
       if (metricsJson != null) {
         trace.setMetric('preferences_json_chars', metricsJson.length);
-        final metricsList = jsonDecode(metricsJson) as List<dynamic>;
-        _seenVideos.clear();
-        _seenLastSeen.clear();
-        for (final json in metricsList) {
-          final metrics = SeenVideoMetrics.fromJson(
-            json as Map<String, dynamic>,
-          );
-          _seenVideos[metrics.videoId] = metrics;
-          _seenLastSeen[metrics.videoId] = metrics.lastSeenAt;
+        final decodedMetrics =
+            !kIsWeb && metricsJson.length >= _backgroundJsonDecodeThreshold
+            ? await compute(_decodeSeenMetricsJson, metricsJson)
+            : _decodeSeenMetricsJson(metricsJson);
+        // Merge decoded history without clearing so views recorded on cold
+        // start while the worker isolate was decoding are preserved.
+        for (final metrics in decodedMetrics) {
+          if (_unseenDuringInit.contains(metrics.videoId)) {
+            _saveDeferredDuringLoad = true;
+            continue;
+          }
+          final existing = _seenVideos[metrics.videoId];
+          if (existing == null ||
+              metrics.lastSeenAt.isAfter(existing.lastSeenAt)) {
+            _seenVideos[metrics.videoId] = metrics;
+          }
+          final decodedUs = metrics.lastSeenAt.microsecondsSinceEpoch;
+          final existingUs = _seenLastSeenUs[metrics.videoId];
+          if (existingUs == null || decodedUs > existingUs) {
+            _seenLastSeenUs[metrics.videoId] = decodedUs;
+          }
         }
+        _isLoadingPrefs = false;
         Log.debug(
           '📱 Loaded ${_seenVideos.length} seen videos with metrics',
           name: 'SeenVideosService',
@@ -240,17 +295,24 @@ class SeenVideosService {
       } else {
         final legacyList = _prefs!.getStringList(legacySeenVideosStorageKey);
         if (legacyList != null && legacyList.isNotEmpty) {
-          _seenVideos.clear();
-          _seenLastSeen.clear();
           final now = DateTime.now();
+          final nowUs = now.microsecondsSinceEpoch;
           for (final videoId in legacyList) {
-            _seenVideos[videoId] = SeenVideoMetrics(
-              videoId: videoId,
-              firstSeenAt: now,
-              lastSeenAt: now,
+            if (_unseenDuringInit.contains(videoId)) {
+              _saveDeferredDuringLoad = true;
+              continue;
+            }
+            _seenVideos.putIfAbsent(
+              videoId,
+              () => SeenVideoMetrics(
+                videoId: videoId,
+                firstSeenAt: now,
+                lastSeenAt: now,
+              ),
             );
-            _seenLastSeen[videoId] = now;
+            _seenLastSeenUs.putIfAbsent(videoId, () => nowUs);
           }
+          _isLoadingPrefs = false;
           Log.info(
             '📱 Migrated ${_seenVideos.length} videos from legacy format',
             name: 'SeenVideosService',
@@ -264,7 +326,13 @@ class SeenVideosService {
           if (!_suspended) {
             await _prefs!.remove(legacySeenVideosStorageKey);
           }
+        } else {
+          _isLoadingPrefs = false;
         }
+      }
+      if (_saveDeferredDuringLoad && !_suspended) {
+        _saveDeferredDuringLoad = false;
+        unawaited(_scheduleSeenVideosSave());
       }
       if (_effectiveDb != null) {
         try {
@@ -272,13 +340,18 @@ class SeenVideosService {
           final dbRows = await _effectiveDb!.seenVideosDao.getAll();
           phases.startPhase('database_merge_ms');
           trace.setMetric('database_rows', dbRows.length);
-          for (final row in dbRows) {
-            final lastSeen = DateTime.fromMillisecondsSinceEpoch(
-              row.lastSeenAt,
-            );
-            final existing = _seenLastSeen[row.videoId];
-            if (existing == null || lastSeen.isAfter(existing)) {
-              _seenLastSeen[row.videoId] = lastSeen;
+          for (var i = 0; i < dbRows.length; i++) {
+            final row = dbRows[i];
+            if (!_unseenDuringInit.contains(row.videoId)) {
+              final rowLastSeenUs =
+                  row.lastSeenAt * Duration.microsecondsPerMillisecond;
+              final existingUs = _seenLastSeenUs[row.videoId];
+              if (existingUs == null || rowLastSeenUs > existingUs) {
+                _seenLastSeenUs[row.videoId] = rowLastSeenUs;
+              }
+            }
+            if ((i + 1) % _dbMergeChunkSize == 0 && i + 1 < dbRows.length) {
+              await Future<void>.delayed(Duration.zero);
             }
           }
           // Keep what was read, so a switch that rolls back keeps it, but do
@@ -296,7 +369,7 @@ class SeenVideosService {
             await _prefs!.setBool(seenVideosMigratedStorageKey, true);
           }
           Log.debug(
-            '📱 Seen DB hydrated: ${dbRows.length} rows, merged to ${_seenLastSeen.length} total',
+            '📱 Seen DB hydrated: ${dbRows.length} rows, merged to ${_seenLastSeenUs.length} total',
             name: 'SeenVideosService',
             category: LogCategory.system,
           );
@@ -312,6 +385,7 @@ class SeenVideosService {
         }
       }
     } catch (e) {
+      _isLoadingPrefs = false;
       trace
         ..putAttribute('completion', 'partial')
         ..putAttribute('failed_phase', phases.currentPhase ?? 'finalize');
@@ -363,8 +437,22 @@ class SeenVideosService {
   Future<void> _saveSeenVideosNow({
     PerformanceTrace? initializationTrace,
     PerformancePhaseTimer? initializationPhases,
+  }) {
+    final write = _saveWriteChain.then(
+      (_) => _performSeenVideosSave(
+        initializationTrace: initializationTrace,
+        initializationPhases: initializationPhases,
+      ),
+    );
+    _saveWriteChain = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> _performSeenVideosSave({
+    PerformanceTrace? initializationTrace,
+    PerformancePhaseTimer? initializationPhases,
   }) async {
-    if (_prefs == null || _suspended) return;
+    if (_prefs == null || _suspended || _isLoadingPrefs) return;
     try {
       final sortedVideos = _seenVideos.values.toList()
         ..sort((a, b) => b.lastSeenAt.compareTo(a.lastSeenAt));
@@ -377,13 +465,27 @@ class SeenVideosService {
           _seenVideos[metrics.videoId] = metrics;
         }
       }
-      final metricsList = videosToSave.map((m) => m.toJson()).toList();
-      await _prefs!.setString(
-        seenVideosMetricsStorageKey,
-        jsonEncode(metricsList),
-      );
+      // Snapshot before awaiting an isolate so concurrent in-memory updates
+      // cannot mutate elements while the worker encodes them.
+      final snapshot = [
+        for (final m in videosToSave)
+          SeenVideoMetrics(
+            videoId: m.videoId,
+            firstSeenAt: m.firstSeenAt,
+            lastSeenAt: m.lastSeenAt,
+            loopCount: m.loopCount,
+            totalWatchDuration: m.totalWatchDuration,
+            lastWatchDuration: m.lastWatchDuration,
+          ),
+      ];
+      final encoded =
+          !kIsWeb && snapshot.length >= _backgroundJsonEncodeThreshold
+          ? await compute(_encodeSeenMetricsJson, snapshot)
+          : _encodeSeenMetricsJson(snapshot);
+      if (_prefs == null || _suspended) return;
+      await _prefs!.setString(seenVideosMetricsStorageKey, encoded);
       Log.debug(
-        '📱 Saved ${videosToSave.length} seen videos with metrics (seen set: ${_seenLastSeen.length})',
+        '📱 Saved ${snapshot.length} seen videos with metrics (seen set: ${_seenLastSeenUs.length})',
         name: 'SeenVideosService',
         category: LogCategory.system,
       );
@@ -403,6 +505,10 @@ class SeenVideosService {
   }
 
   Future<void> _scheduleSeenVideosSave() {
+    if (_isLoadingPrefs || (_initializeFuture != null && _prefs == null)) {
+      _saveDeferredDuringLoad = true;
+      return Future.value();
+    }
     if (_prefs == null) return Future.value();
     _saveDebounceTimer?.cancel();
     final completer = _pendingSaveCompleter ??= Completer<void>();
@@ -427,11 +533,15 @@ class SeenVideosService {
     }
   }
 
-  bool hasSeenVideo(String videoId) => _seenLastSeen.containsKey(videoId);
+  bool hasSeenVideo(String videoId) => _seenLastSeenUs.containsKey(videoId);
 
   /// When the video was last watched, or null when it never was.
-  DateTime? lastSeenAt(String videoId) => _seenLastSeen[videoId];
-  Set<String> getSeenVideoIds() => _seenLastSeen.keys.toSet();
+  DateTime? lastSeenAt(String videoId) {
+    final us = _seenLastSeenUs[videoId];
+    return us == null ? null : DateTime.fromMicrosecondsSinceEpoch(us);
+  }
+
+  Set<String> getSeenVideoIds() => _seenLastSeenUs.keys.toSet();
   SeenVideoMetrics? getVideoMetrics(String videoId) => _seenVideos[videoId];
   Future<void> markVideoAsSeen(String videoId) async =>
       recordVideoView(videoId);
@@ -441,6 +551,7 @@ class SeenVideosService {
     int? loopCount,
     Duration? watchDuration,
   }) async {
+    _unseenDuringInit.remove(videoId);
     final now = DateTime.now();
     final existing = _seenVideos[videoId];
     if (existing != null) {
@@ -469,7 +580,7 @@ class SeenVideosService {
         category: LogCategory.system,
       );
     }
-    _seenLastSeen[videoId] = now;
+    _seenLastSeenUs[videoId] = now.microsecondsSinceEpoch;
     await Future.wait([
       _persistSeenVideo(
         videoId,
@@ -483,9 +594,13 @@ class SeenVideosService {
   Future<void> markVideosAsSeen(List<String> videoIds) async {
     var hasChanges = false;
     final now = DateTime.now();
+    final nowMs = now.millisecondsSinceEpoch;
+    final nowUs = now.microsecondsSinceEpoch;
     for (final videoId in videoIds) {
-      if (!_seenLastSeen.containsKey(videoId)) {
-        _seenLastSeen[videoId] = now;
+      _unseenDuringInit.remove(videoId);
+      final existingUs = _seenLastSeenUs[videoId];
+      if (existingUs == null) {
+        _seenLastSeenUs[videoId] = nowUs;
         _seenVideos.putIfAbsent(
           videoId,
           () => SeenVideoMetrics(
@@ -498,16 +613,16 @@ class SeenVideosService {
       } else if (!_seenVideos.containsKey(videoId)) {
         _seenVideos[videoId] = SeenVideoMetrics(
           videoId: videoId,
-          firstSeenAt: _seenLastSeen[videoId]!,
+          firstSeenAt: DateTime.fromMicrosecondsSinceEpoch(existingUs),
           lastSeenAt: now,
         );
-        _seenLastSeen[videoId] = now;
+        _seenLastSeenUs[videoId] = nowUs;
         hasChanges = true;
       }
     }
     if (hasChanges) {
       await Future.wait([
-        _persistSeenVideos(videoIds, nowMs: now.millisecondsSinceEpoch),
+        _persistSeenVideos(videoIds, nowMs: nowMs),
         _scheduleSeenVideosSave(),
       ]);
     }
@@ -561,9 +676,10 @@ class SeenVideosService {
   }
 
   List<String> getVideosNotSeenSince(Duration duration) {
-    final cutoff = DateTime.now().subtract(duration);
-    return _seenLastSeen.entries
-        .where((e) => e.value.isBefore(cutoff))
+    final cutoffUs =
+        DateTime.now().microsecondsSinceEpoch - duration.inMicroseconds;
+    return _seenLastSeenUs.entries
+        .where((e) => e.value < cutoffUs)
         .map((e) => e.key)
         .toList();
   }
@@ -572,10 +688,11 @@ class SeenVideosService {
     String videoId, {
     Duration within = const Duration(hours: 24),
   }) {
-    final lastSeen = _seenLastSeen[videoId];
-    if (lastSeen == null) return false;
-    final cutoff = DateTime.now().subtract(within);
-    return lastSeen.isAfter(cutoff);
+    final lastSeenUs = _seenLastSeenUs[videoId];
+    if (lastSeenUs == null) return false;
+    final cutoffUs =
+        DateTime.now().microsecondsSinceEpoch - within.inMicroseconds;
+    return lastSeenUs > cutoffUs;
   }
 
   Future<void> clearSeenVideos() async {
@@ -586,8 +703,9 @@ class SeenVideosService {
       category: LogCategory.system,
     );
     _seenVideos.clear();
-    _seenLastSeen.clear();
+    _seenLastSeenUs.clear();
     await _flushPendingSeenVideosSave();
+    await _saveWriteChain;
     if (_prefs != null) {
       await _prefs!.remove(seenVideosMetricsStorageKey);
       await _prefs!.remove(legacySeenVideosStorageKey);
@@ -599,13 +717,18 @@ class SeenVideosService {
   }
 
   Future<void> markVideoAsUnseen(String videoId) async {
-    if (!_seenLastSeen.containsKey(videoId)) return;
+    final initInProgress = _initializeFuture != null && !_isInitialized;
+    if (initInProgress) {
+      _unseenDuringInit.add(videoId);
+    }
+    final wasInMemory = _seenLastSeenUs.containsKey(videoId);
+    if (!wasInMemory && !initInProgress) return;
     Log.debug(
       '📱️ Marking video as unseen: $videoId',
       name: 'SeenVideosService',
       category: LogCategory.system,
     );
-    _seenLastSeen.remove(videoId);
+    _seenLastSeenUs.remove(videoId);
     _seenVideos.remove(videoId);
     if (_effectiveDb != null && !_suspended) {
       try {
@@ -614,7 +737,9 @@ class SeenVideosService {
         // best-effort cleanup: remove failure is non-fatal
       }
     }
-    await _scheduleSeenVideosSave();
+    if (wasInMemory) {
+      await _scheduleSeenVideosSave();
+    }
   }
 
   Map<String, dynamic> getStatistics() {
@@ -627,7 +752,7 @@ class SeenVideosService {
       (sum, metrics) => sum + metrics.totalWatchDuration,
     );
     return {
-      'totalSeen': _seenLastSeen.length,
+      'totalSeen': _seenLastSeenUs.length,
       'metricsCount': _seenVideos.length,
       'storageLimit': _maxSeenVideos,
       'percentageFull': (_seenVideos.length / _maxSeenVideos * 100)
@@ -654,5 +779,8 @@ class SeenVideosService {
   /// signed in.
   void resume() => _suspended = false;
 
-  Future<void> dispose() => _flushPendingSeenVideosSave();
+  Future<void> dispose() async {
+    await _flushPendingSeenVideosSave();
+    await _saveWriteChain;
+  }
 }

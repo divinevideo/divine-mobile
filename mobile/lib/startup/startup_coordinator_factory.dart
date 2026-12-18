@@ -24,6 +24,7 @@ import 'package:openvine/providers/shorebird_availability_provider.dart';
 import 'package:openvine/providers/startup_performance_provider.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/bandwidth_tracker_service.dart';
+import 'package:openvine/services/classic_viner_seed_preload_service.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/notification_helpers.dart'
     show fcmPayloadWithMessageId, parseFcmPayload;
@@ -243,6 +244,7 @@ StartupCoordinator createStartupCoordinator(
   );
 
   if (!kIsWeb) {
+    final classicVinerSeedPreload = ClassicVinerSeedPreloadService();
     // On web, loading the bundled seed JSON is an HTTP download and `compute`
     // decodes it on the main thread, both on the first-boot path.
     coordinator.registerService(
@@ -252,6 +254,7 @@ StartupCoordinator createStartupCoordinator(
         container,
         startupPerformance: startupPerformance,
         crashReporting: crashReporting,
+        classicVinerService: classicVinerSeedPreload,
       ),
       optional: true,
     );
@@ -269,14 +272,17 @@ StartupCoordinator createStartupCoordinator(
       initialize: () => initializeSeedMediaMaintenance(
         startupPerformance: startupPerformance,
         crashReporting: crashReporting,
+        classicVinerService: classicVinerSeedPreload,
       ),
       optional: true,
     );
   }
 
+  // Critical phase (in-memory only): stores credentials for lazy native SDK
+  // initialization so early support/report calls never race deferred startup.
   coordinator.registerService(
     name: 'ZendeskSupport',
-    phase: StartupPhase.deferred,
+    phase: StartupPhase.critical,
     initialize: () => initializeZendeskSupport(
       startupPerformance: startupPerformance,
       crashReporting: crashReporting,

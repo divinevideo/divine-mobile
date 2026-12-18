@@ -253,13 +253,17 @@ Future<void> sweepC2paDebris() async {
     getApplicationDocumentsDirectory(),
     getTemporaryDirectory(),
   ]);
-  directories.forEach(C2paDebrisJanitor.deleteStaleDebris);
+  await Future.wait([
+    for (final directory in directories)
+      C2paDebrisJanitor.deleteStaleDebrisInBackground(directory),
+  ]);
 }
 
 Future<void> initializeSeedDataPreload(
   ProviderContainer container, {
   required StartupPerformanceService startupPerformance,
   required CrashReportingService crashReporting,
+  ClassicVinerSeedPreloadService? classicVinerService,
 }) async {
   await runTimedStartupTask(
     startupPerformance: startupPerformance,
@@ -269,7 +273,10 @@ Future<void> initializeSeedDataPreload(
     task: () async {
       try {
         final db = container.read(databaseProvider);
-        await SeedDataPreloadService.loadSeedDataIfNeeded(db);
+        await SeedDataPreloadService.loadSeedDataIfNeeded(
+          db,
+          classicVinerService: classicVinerService,
+        );
       } catch (e, stack) {
         Log.error(
           '[SEED] Data preload failed (non-critical): $e',
@@ -289,6 +296,7 @@ Future<void> initializeSeedDataPreload(
 Future<void> initializeSeedMediaMaintenance({
   required StartupPerformanceService startupPerformance,
   required CrashReportingService crashReporting,
+  ClassicVinerSeedPreloadService? classicVinerService,
 }) async {
   await runTimedStartupTask(
     startupPerformance: startupPerformance,
@@ -298,7 +306,9 @@ Future<void> initializeSeedMediaMaintenance({
     task: () async {
       try {
         await SeedMediaCleanupService().cleanUpStrandedSeedMediaIfNeeded();
-        await ClassicVinerSeedPreloadService().preloadAvatarImagesIfNeeded(
+        final vinerService =
+            classicVinerService ?? ClassicVinerSeedPreloadService();
+        await vinerService.preloadAvatarImagesIfNeeded(
           cacheWriter:
               ({
                 required String cacheKey,
@@ -336,26 +346,29 @@ Future<void> initializeZendeskSupport({
     startupPerformance: startupPerformance,
     crashReporting: crashReporting,
     phaseName: 'zendesk',
-    initializationStep: 'Initializing Zendesk Support SDK',
+    initializationStep: 'Configuring Zendesk Support SDK',
     task: () async {
       try {
-        final zendeskInitialized = await ZendeskSupportService.initialize(
+        // Configure credentials only; defer native SDK initialization until
+        // the user opens support or files a report so the native main thread
+        // is not blocked during startup.
+        final zendeskConfigured = ZendeskSupportService.configure(
           appId: ZendeskConfig.appId,
           clientId: ZendeskConfig.clientId,
           zendeskUrl: ZendeskConfig.zendeskUrl,
         );
-        if (zendeskInitialized) {
+        if (zendeskConfigured) {
           Log.info(
-            '[STARTUP] Zendesk Support SDK initialized successfully',
+            '[STARTUP] Zendesk Support SDK configured for lazy initialization',
             name: 'Main',
             category: LogCategory.system,
           );
           crashReporting.logInitializationStep(
-            '✓ Zendesk initialized',
+            '✓ Zendesk configured (lazy init)',
           );
         } else {
           Log.info(
-            '[STARTUP] Zendesk Support SDK not initialized (credentials not configured)',
+            '[STARTUP] Zendesk Support SDK not configured (credentials missing)',
             name: 'Main',
             category: LogCategory.system,
           );
@@ -365,7 +378,7 @@ Future<void> initializeZendeskSupport({
         }
       } catch (e) {
         Log.warning(
-          '[STARTUP] Zendesk initialization failed: $e',
+          '[STARTUP] Zendesk configuration failed: $e',
           name: 'Main',
           category: LogCategory.system,
         );

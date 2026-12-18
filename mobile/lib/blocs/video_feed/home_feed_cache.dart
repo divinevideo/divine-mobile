@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:cache_sync/cache_sync.dart';
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:models/models.dart';
 
 /// Maximum age of a cached home feed before it is considered stale.
@@ -19,6 +20,12 @@ const homeFeedCacheMaxAge = Duration(hours: 6);
 /// (a few seconds), so it is deliberately small. It also bounds
 /// the per-swipe write cost.
 const _forwardWindowSize = 30;
+
+/// Minimum serialized JSON length (chars) decoded on a background isolate.
+const _backgroundDecodeThreshold = 4096;
+
+/// Minimum video count encoded on a background isolate.
+const _backgroundEncodeThreshold = 4;
 
 /// Reads and writes the cached Home videos for cold-start resume.
 ///
@@ -54,13 +61,30 @@ class HomeFeedCache {
     required String? pubkey,
     required String mode,
   }) async {
+    final key = _videosKey(pubkey, mode);
+    String? rawJson;
     try {
-      final entry = await CacheSync.readEntry<List<VideoEvent>>(
-        key: _videosKey(pubkey, mode),
-        fromJson: _decodeVideos,
+      final entry = await CacheSync.readEntry<String>(
+        key: key,
+        fromJson: _identityJson,
       );
-      return entry?.data;
+      rawJson = entry?.data;
     } on Object {
+      return null;
+    }
+    if (rawJson == null) return null;
+    try {
+      return !kIsWeb && rawJson.length >= _backgroundDecodeThreshold
+          ? await compute(_decodeVideos, rawJson)
+          : _decodeVideos(rawJson);
+    } on Object {
+      // Evict corrupt entries so subsequent cold starts do not repeatedly
+      // fail decoding (matching CacheSync.readEntry's on-error eviction).
+      try {
+        await CacheSync.invalidate(key);
+      } on Object {
+        // Best-effort eviction.
+      }
       return null;
     }
   }
@@ -80,10 +104,13 @@ class HomeFeedCache {
         ? videos.sublist(0, _forwardWindowSize)
         : videos;
     try {
-      await CacheSync.write<List<VideoEvent>>(
+      final encoded = !kIsWeb && capped.length >= _backgroundEncodeThreshold
+          ? await compute(_encodeVideos, capped)
+          : _encodeVideos(capped);
+      await CacheSync.write<String>(
         key: _videosKey(pubkey, mode),
-        value: capped,
-        toJson: _encodeVideos,
+        value: encoded,
+        toJson: _identityJson,
         ttl: homeFeedCacheMaxAge,
       );
     } on Object {
@@ -106,6 +133,8 @@ class HomeFeedCache {
       // Best-effort; ignore failures.
     }
   }
+
+  static String _identityJson(String raw) => raw;
 
   static String _encodeVideos(List<VideoEvent> videos) =>
       jsonEncode({'videos': videos.map((v) => v.toJson()).toList()});

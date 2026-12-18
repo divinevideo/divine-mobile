@@ -1428,5 +1428,116 @@ void main() {
       final (manager, _) = build(maxCacheSizeBytes: 4096);
       expect(manager.getCacheStats()['maxCacheSizeBytes'], 4096);
     });
+
+    test(
+      'initialize does not resurrect keys removed or cleared while scanning',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const nameA = 'vid_a_1723600000000000_1.mp4';
+        const nameB = 'vid_b_1723600000000000_2.mp4';
+        writeFile(dir, nameA, 10);
+        writeFile(dir, nameB, 10);
+
+        when(repo.getAllObjects).thenAnswer((_) => gate.future);
+        when(() => repo.get(any())).thenAnswer((_) async => null);
+
+        final initFuture = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        await manager.removeCachedFile('key_$nameA');
+
+        gate.complete([obj(nameA, id: 1), obj(nameB, id: 2)]);
+        await initFuture;
+
+        expect(manager.getCachedFileSync('key_$nameA'), isNull);
+        expect(manager.getCachedFileSync('key_$nameB'), isNotNull);
+      },
+    );
+
+    test(
+      'initialize skips populating manifest when clearCache runs mid-init',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const name = 'vid_c_1723600000000000_3.mp4';
+        writeFile(dir, name, 10);
+
+        var getAllCalls = 0;
+        when(repo.getAllObjects).thenAnswer((_) {
+          getAllCalls++;
+          return getAllCalls == 1 ? gate.future : Future.value([]);
+        });
+
+        final initFuture = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        await manager.clearCache();
+
+        gate.complete([obj(name, id: 1)]);
+        await initFuture;
+
+        expect(manager.getCachedFileSync('key_$name'), isNull);
+      },
+    );
+
+    test(
+      'initialize does not populate manifest after close() mid-init',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const name = 'vid_d_1723600000000000_4.mp4';
+        writeFile(dir, name, 10);
+
+        when(repo.getAllObjects).thenAnswer((_) => gate.future);
+
+        final initFuture = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        final closing = manager.close();
+
+        gate.complete([obj(name, id: 1)]);
+        await Future.wait([initFuture, closing]);
+
+        expect(manager.getCachedFileSync('key_$name'), isNull);
+      },
+    );
+
+    test(
+      'initialize drops aliases targeting a key removed mid-init and '
+      'deduplicates concurrent initialize() calls',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const nameA = 'vid_alias_a_1723600000000000_5.mp4';
+        const nameB = 'vid_alias_b_1723600000000000_6.mp4';
+        writeFile(dir, nameA, 10);
+        writeFile(dir, nameB, 10);
+        final aliasFile = File('${dir.path}/aliases.json')
+          ..writeAsStringSync(
+            '{"alias_a":"key_$nameA","alias_b":"key_$nameB"}',
+          );
+
+        var getAllCalls = 0;
+        when(repo.getAllObjects).thenAnswer((_) {
+          getAllCalls++;
+          return gate.future;
+        });
+        when(() => repo.get(any())).thenAnswer((_) async => null);
+
+        final firstInit = manager.initialize();
+        final secondInit = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        await manager.removeCachedFile('key_$nameA');
+
+        gate.complete([obj(nameA, id: 1), obj(nameB, id: 2)]);
+        await Future.wait([firstInit, secondInit]);
+        await manager.waitForPendingAliasWrites();
+
+        expect(getAllCalls, 1);
+        expect(manager.getCachedFileSync('key_$nameA'), isNull);
+        expect(manager.getCachedFileSync('alias_a'), isNull);
+        expect(manager.getCachedFileSync('key_$nameB'), isNotNull);
+        expect(manager.getCachedFileSync('alias_b'), isNotNull);
+        expect(aliasFile.readAsStringSync(), isNot(contains('alias_a')));
+      },
+    );
   });
 }

@@ -30,7 +30,7 @@ class ClassicVinerSeedPreloadService {
 
   final AssetBundle _assetBundle;
   final Future<Directory> Function() _markerDirectoryProvider;
-  _ClassicVinerSeedManifest? _cachedManifest;
+  Future<_ClassicVinerSeedManifest>? _manifestFuture;
 
   Future<void> importProfilesIfNeeded({
     required UserProfilesDao userProfilesDao,
@@ -130,14 +130,23 @@ class ClassicVinerSeedPreloadService {
     }
   }
 
-  Future<_ClassicVinerSeedManifest> _loadManifest() async {
-    final cached = _cachedManifest;
-    if (cached != null) return cached;
+  Future<_ClassicVinerSeedManifest> _loadManifest() {
+    final existing = _manifestFuture;
+    if (existing != null) return existing;
+    final future = _readAndDecodeManifest();
+    _manifestFuture = future;
+    return future.catchError((Object error, StackTrace stackTrace) {
+      if (identical(_manifestFuture, future)) {
+        _manifestFuture = null;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+  }
+
+  Future<_ClassicVinerSeedManifest> _readAndDecodeManifest() async {
     final manifestJson = await _assetBundle.loadString(manifestAssetPath);
     final decoded = jsonDecode(manifestJson) as Map<String, dynamic>;
-    final manifest = _ClassicVinerSeedManifest.fromJson(decoded);
-    _cachedManifest = manifest;
-    return manifest;
+    return _ClassicVinerSeedManifest.fromJson(decoded);
   }
 
   Future<File> _markerFile({

@@ -163,6 +163,7 @@ SeenVideosService seenVideosService(Ref ref) {
     db = null;
   }
   final service = SeenVideosService(
+    saveDebounceDuration: SeenVideosService.productionSaveDebounceDuration,
     database: db,
     performanceMonitor: ref.watch(performanceMonitoringServiceProvider),
   );

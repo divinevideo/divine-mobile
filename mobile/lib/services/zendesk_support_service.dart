@@ -53,6 +53,28 @@ class ZendeskSupportService {
 
   static bool _initialized = false;
   static Completer<void> _initializationCompleter = Completer<void>();
+  static bool _configuredForLazyInit = false;
+  static String? _configuredAppId;
+  static String? _configuredClientId;
+  static String? _configuredZendeskUrl;
+  static Future<bool>? _inFlightInitialize;
+  static bool _hasPendingNativeIdentityClear = false;
+  static bool _needsIdentityReconcileAfterLazyInit = false;
+  static int _nativeIdentitySyncedGeneration = -1;
+
+  static bool get _hasConfiguredCredentials =>
+      _configuredAppId != null &&
+      _configuredClientId != null &&
+      _configuredZendeskUrl != null;
+
+  static bool get _hasUnsyncedNativeIdentityChange =>
+      _nativeIdentitySyncedGeneration != -1 &&
+      _nativeIdentitySyncedGeneration != _identityGeneration;
+
+  static bool get _needsNativeIdentitySync =>
+      _hasPendingNativeIdentityClear ||
+      _needsIdentityReconcileAfterLazyInit ||
+      _hasUnsyncedNativeIdentityChange;
 
   /// Check if Zendesk is available (credentials configured and initialized)
   static bool get isAvailable => _initialized;
@@ -80,6 +102,14 @@ class ZendeskSupportService {
   static void resetForTesting() {
     _identityGeneration++;
     _initialized = false;
+    _configuredForLazyInit = false;
+    _configuredAppId = null;
+    _configuredClientId = null;
+    _configuredZendeskUrl = null;
+    _inFlightInitialize = null;
+    _hasPendingNativeIdentityClear = false;
+    _needsIdentityReconcileAfterLazyInit = false;
+    _nativeIdentitySyncedGeneration = -1;
     _userName = null;
     _userEmail = null;
     _userNpub = null;
@@ -121,10 +151,52 @@ class ZendeskSupportService {
     ];
   }
 
+  /// Store Zendesk credentials for lazy native SDK initialization.
+  ///
+  /// Native Zendesk initialization runs synchronously on the Android and iOS
+  /// main threads (~500-1800ms p90-p99), which freezes the home feed when run
+  /// during deferred startup. Calling [configure] records the credentials in
+  /// memory so the native SDK only initializes on the first actual support or
+  /// reporting call.
+  ///
+  /// Returns `true` when non-empty credentials were stored, or `false` when
+  /// credentials are missing (email fallback).
+  static bool configure({
+    required String appId,
+    required String clientId,
+    required String zendeskUrl,
+  }) {
+    if (appId.isEmpty || clientId.isEmpty || zendeskUrl.isEmpty) {
+      _configuredForLazyInit = false;
+      _configuredAppId = null;
+      _configuredClientId = null;
+      _configuredZendeskUrl = null;
+      _needsIdentityReconcileAfterLazyInit = false;
+      Log.info(
+        'Zendesk credentials not configured - bug reports will use email fallback',
+        category: LogCategory.system,
+      );
+      _completeInitialization();
+      return false;
+    }
+
+    _configuredAppId = appId;
+    _configuredClientId = clientId;
+    _configuredZendeskUrl = zendeskUrl;
+    _configuredForLazyInit = true;
+    if (!_initialized) {
+      _needsIdentityReconcileAfterLazyInit = true;
+    }
+    // Wake any caller that entered _ensureInitialized() before configure() ran
+    // so it proceeds directly to lazy initialization instead of timing out.
+    _completeInitialization();
+    return true;
+  }
+
   /// Initialize Zendesk SDK
   ///
-  /// Call once at app startup. Returns true if initialization successful.
-  /// Returns false if credentials missing or initialization fails.
+  /// Call directly or lazily via [configure]. Returns true if initialization
+  /// successful. Returns false if credentials missing or initialization fails.
   /// App continues to work with email fallback when returns false.
   static Future<bool> initialize({
     required String appId,
@@ -141,6 +213,38 @@ class ZendeskSupportService {
       return false;
     }
 
+    _configuredAppId = appId;
+    _configuredClientId = clientId;
+    _configuredZendeskUrl = zendeskUrl;
+
+    final existing = _inFlightInitialize;
+    if (existing != null) return existing;
+
+    if (_initialized) {
+      _completeInitialization();
+      return true;
+    }
+
+    final initFuture = _initializeNative(
+      appId: appId,
+      clientId: clientId,
+      zendeskUrl: zendeskUrl,
+    );
+    _inFlightInitialize = initFuture;
+    try {
+      return await initFuture;
+    } finally {
+      if (identical(_inFlightInitialize, initFuture)) {
+        _inFlightInitialize = null;
+      }
+    }
+  }
+
+  static Future<bool> _initializeNative({
+    required String appId,
+    required String clientId,
+    required String zendeskUrl,
+  }) async {
     try {
       final result = await _channel.invokeMethod('initialize', {
         'appId': appId,
@@ -155,6 +259,20 @@ class ZendeskSupportService {
           '✅ Zendesk initialized successfully',
           category: LogCategory.system,
         );
+        if (_hasPendingNativeIdentityClear ||
+            (_needsIdentityReconcileAfterLazyInit && _userNpub == null)) {
+          final clearGeneration = _identityGeneration;
+          final cleared = await _clearNativeIdentityBestEffort();
+          if (cleared && clearGeneration == _identityGeneration) {
+            _hasPendingNativeIdentityClear = false;
+            if (_userNpub == null) {
+              _nativeIdentitySyncedGeneration = clearGeneration;
+              _needsIdentityReconcileAfterLazyInit = false;
+            } else {
+              _nativeIdentitySyncedGeneration = -1;
+            }
+          }
+        }
       } else {
         Log.warning(
           'Zendesk initialization failed - bug reports will use email fallback',
@@ -164,6 +282,16 @@ class ZendeskSupportService {
 
       _completeInitialization();
       return _initialized;
+    } on MissingPluginException {
+      Log.info(
+        'Zendesk native plugin unavailable on this platform - using fallback',
+        category: LogCategory.system,
+      );
+      _initialized = false;
+      _configuredForLazyInit = false;
+      _needsIdentityReconcileAfterLazyInit = false;
+      _completeInitialization();
+      return false;
     } on PlatformException catch (e) {
       Log.error(
         'Zendesk initialization failed: ${e.code} - ${e.message}',
@@ -180,6 +308,42 @@ class ZendeskSupportService {
       _initialized = false;
       _completeInitialization();
       return false;
+    }
+  }
+
+  /// Ensures the native SDK has finished initializing before an SDK call.
+  ///
+  /// When [configure] recorded credentials lazily at startup, this triggers
+  /// native initialization on first demand (and retries after transient native
+  /// failures) while deduplicating concurrent callers. Otherwise it waits on
+  /// any pending [configure] or in-flight direct [initialize] call.
+  static Future<void> _ensureInitialized() async {
+    final inFlight = _inFlightInitialize;
+    if (inFlight != null) {
+      await inFlight;
+      return;
+    }
+    if (_initialized) return;
+    if (_configuredForLazyInit && _hasConfiguredCredentials) {
+      await initialize(
+        appId: _configuredAppId!,
+        clientId: _configuredClientId!,
+        zendeskUrl: _configuredZendeskUrl!,
+      );
+      return;
+    }
+    await _awaitInitialization();
+    final afterWaitInFlight = _inFlightInitialize;
+    if (afterWaitInFlight != null) {
+      await afterWaitInFlight;
+      return;
+    }
+    if (!_initialized && _configuredForLazyInit && _hasConfiguredCredentials) {
+      await initialize(
+        appId: _configuredAppId!,
+        clientId: _configuredClientId!,
+        zendeskUrl: _configuredZendeskUrl!,
+      );
     }
   }
 
@@ -208,10 +372,10 @@ class ZendeskSupportService {
 
   /// Store user identity for Zendesk tickets.
   ///
-  /// Call this after user login. Stores name/email/npub locally.
-  /// After calling this, call setAnonymousIdentityWithUserInfo() to set
-  /// the native SDK identity, then setJwtIdentity() to upgrade to
-  /// authenticated identity. See zendeskIdentitySync provider.
+  /// Call this after user login alongside [storeAuthContext]. Stores
+  /// name/email/npub locally so the native SDK is lazily initialized and
+  /// synchronized (JWT first, anonymous fallback if JWT refresh fails) on the
+  /// first support or reporting action. See `zendeskIdentitySync` provider.
   ///
   /// Returns true always (local storage only).
   static bool setUserIdentity({
@@ -219,7 +383,10 @@ class ZendeskSupportService {
     String? displayName,
     String? nip05,
   }) {
-    if (_userNpub != npub) _identityGeneration++;
+    if (_userNpub != npub) {
+      _identityGeneration++;
+      _lastJwtRefreshAt = null;
+    }
     _userNpub = npub;
 
     // Determine display name: prefer displayName, fall back to NIP-05, then npub
@@ -250,10 +417,12 @@ class ZendeskSupportService {
   /// after login without a network call. JWT identity upgrade happens
   /// asynchronously afterward and overrides this when successful.
   static Future<bool> setAnonymousIdentityWithUserInfo() async {
+    final generation = _identityGeneration;
     // Races startup for the same reason setJwtIdentity does: this is the
     // fallback identity the JWT upgrade is allowed to fail back to, so it
     // must not be the one that silently loses the race.
-    await _awaitInitialization();
+    await _ensureInitialized();
+    if (generation != _identityGeneration) return false;
 
     if (!_initialized) return false;
     if (_userName == null || _userEmail == null) return false;
@@ -263,9 +432,13 @@ class ZendeskSupportService {
         'name': _userName,
         'email': _userEmail,
       });
+      if (generation != _identityGeneration) return false;
       // The SDK no longer holds the last JWT, so the next action must set one
       // again rather than reuse it.
       _lastJwtRefreshAt = null;
+      _nativeIdentitySyncedGeneration = generation;
+      _hasPendingNativeIdentityClear = false;
+      _needsIdentityReconcileAfterLazyInit = false;
       Log.info(
         'Zendesk SDK: anonymous identity set with user info',
         category: LogCategory.system,
@@ -280,23 +453,45 @@ class ZendeskSupportService {
     }
   }
 
+  static Future<bool> _clearNativeIdentityBestEffort() async {
+    if (!_initialized) return false;
+    try {
+      await _channel.invokeMethod('clearUserIdentity');
+      Log.info('Zendesk user identity cleared', category: LogCategory.system);
+      return true;
+    } catch (e) {
+      Log.warning(
+        'Error clearing Zendesk identity: $e',
+        category: LogCategory.system,
+      );
+      return false;
+    }
+  }
+
   /// Clear user identity (call on logout)
   static Future<void> clearUserIdentity() async {
-    _identityGeneration++;
+    final generation = ++_identityGeneration;
     _userName = null;
     _userEmail = null;
     _userNpub = null;
     _clearAuthContext();
     if (_initialized) {
-      try {
-        await _channel.invokeMethod('clearUserIdentity');
-        Log.info('Zendesk user identity cleared', category: LogCategory.system);
-      } catch (e) {
-        Log.warning(
-          'Error clearing Zendesk identity: $e',
-          category: LogCategory.system,
-        );
+      final cleared = await _clearNativeIdentityBestEffort();
+      if (generation == _identityGeneration) {
+        if (cleared) {
+          _hasPendingNativeIdentityClear = false;
+          _needsIdentityReconcileAfterLazyInit = false;
+          _nativeIdentitySyncedGeneration = generation;
+        } else {
+          _hasPendingNativeIdentityClear = true;
+          _nativeIdentitySyncedGeneration = -1;
+        }
       }
+    } else {
+      // Native SDK persists the previous session's identity on disk until
+      // cleared; defer the native clear until lazy initialization completes.
+      _nativeIdentitySyncedGeneration = -1;
+      _hasPendingNativeIdentityClear = true;
     }
   }
 
@@ -305,11 +500,17 @@ class ZendeskSupportService {
   /// Sets a plain anonymous identity without name/email so Zendesk widget works.
   /// Should be called before showing ticket screens if user is not logged in.
   static Future<bool> setAnonymousIdentity() async {
-    await _awaitInitialization();
+    final generation = _identityGeneration;
+    await _ensureInitialized();
+    if (generation != _identityGeneration) return false;
     if (!_initialized) return false;
     try {
       await _channel.invokeMethod('setAnonymousIdentity');
+      if (generation != _identityGeneration) return false;
       _lastJwtRefreshAt = null;
+      _nativeIdentitySyncedGeneration = generation;
+      _hasPendingNativeIdentityClear = false;
+      _needsIdentityReconcileAfterLazyInit = false;
       Log.info(
         'Zendesk anonymous identity set',
         category: LogCategory.system,
@@ -383,6 +584,9 @@ class ZendeskSupportService {
       if (generation != _identityGeneration) return false;
       if (result) {
         _lastJwtRefreshAt = _now();
+        _nativeIdentitySyncedGeneration = generation;
+        _hasPendingNativeIdentityClear = false;
+        _needsIdentityReconcileAfterLazyInit = false;
         Log.info(
           'Zendesk JWT refreshed before SDK action',
           category: LogCategory.system,
@@ -480,7 +684,7 @@ class ZendeskSupportService {
     required String relayManagerUrl,
   }) async {
     final generation = _identityGeneration;
-    await _awaitInitialization();
+    await _ensureInitialized();
     if (generation != _identityGeneration) return false;
 
     if (!_initialized) {
@@ -504,6 +708,9 @@ class ZendeskSupportService {
 
       if (generation != _identityGeneration) return false;
       if (result == true) {
+        _nativeIdentitySyncedGeneration = generation;
+        _hasPendingNativeIdentityClear = false;
+        _needsIdentityReconcileAfterLazyInit = false;
         Log.info(
           'Zendesk JWT: Identity set with pre-auth token',
           category: LogCategory.system,
@@ -544,7 +751,7 @@ class ZendeskSupportService {
     String? description,
     List<String>? tags,
   }) async {
-    await _awaitInitialization();
+    await _ensureInitialized();
     if (!_initialized) {
       Log.warning(
         'Zendesk not initialized - cannot show ticket screen',
@@ -553,7 +760,14 @@ class ZendeskSupportService {
       return false;
     }
 
-    await _ensureFreshJwt();
+    final jwtReady = await _ensureFreshJwt();
+    if (!jwtReady && _needsNativeIdentitySync) {
+      final identitySet = await _setAvailableAnonymousIdentity();
+      if (!identitySet && _needsNativeIdentitySync) {
+        await _clearNativeIdentityBestEffort();
+        return false;
+      }
+    }
 
     final sanitizedSubject = subject != null
         ? sanitizeDiagnosticText(subject)
@@ -617,7 +831,7 @@ class ZendeskSupportService {
   /// If the native SDK returns a `NO_IDENTITY` error, this method
   /// automatically falls back to anonymous identity and retries once.
   static Future<bool> showTicketListScreen() async {
-    await _awaitInitialization();
+    await _ensureInitialized();
     if (!_initialized) {
       Log.warning(
         'Zendesk not initialized - cannot show ticket list',
@@ -628,7 +842,11 @@ class ZendeskSupportService {
 
     final jwtReady = await _ensureFreshJwt();
     if (!jwtReady) {
-      await _setAvailableAnonymousIdentity();
+      final identitySet = await _setAvailableAnonymousIdentity();
+      if (!identitySet && _needsNativeIdentitySync) {
+        await _clearNativeIdentityBestEffort();
+        return false;
+      }
     }
 
     try {
@@ -728,7 +946,7 @@ class ZendeskSupportService {
         generation == _identityGeneration &&
         (expectedNpub == null || expectedNpub == _userNpub);
     if (!ownsTicket()) return failed;
-    await _awaitInitialization();
+    await _ensureInitialized();
     if (!ownsTicket()) return failed;
     if (!_initialized) {
       Log.warning(
@@ -741,8 +959,16 @@ class ZendeskSupportService {
     // Refresh the JWT before the SDK action. The pre-auth token has a 5-minute
     // TTL and a refresh is reused for 4 minutes, so an older token is replaced
     // here.
-    await _ensureFreshJwt();
+    final jwtReady = await _ensureFreshJwt();
     if (!ownsTicket()) return failed;
+    if (!jwtReady && _needsNativeIdentitySync) {
+      final identitySet = await _setAvailableAnonymousIdentity();
+      if (!ownsTicket()) return failed;
+      if (!identitySet && _needsNativeIdentitySync) {
+        await _clearNativeIdentityBestEffort();
+        return failed;
+      }
+    }
 
     final sanitizedSubject = sanitizeDiagnosticText(subject);
     final sanitizedDescription = sanitizeDiagnosticText(description);
@@ -1237,7 +1463,8 @@ class ZendeskSupportService {
       }); // Expected Behavior
     }
 
-    // Try native SDK first (iOS/Android) - this links tickets to user identity
+    // Try native SDK first (iOS/Android) - this links tickets to user identity.
+    await _ensureInitialized();
     if (_initialized) {
       Log.info(
         '🎫 Using native SDK for bug report (enables View Past Messages)',
@@ -1428,7 +1655,8 @@ class ZendeskSupportService {
       }); // When would you use this?
     }
 
-    // Try native SDK first (iOS/Android) - this links tickets to user identity
+    // Try native SDK first (iOS/Android) - this links tickets to user identity.
+    await _ensureInitialized();
     if (_initialized) {
       Log.info(
         '💡 Using native SDK for feature request (enables View Past Messages)',
