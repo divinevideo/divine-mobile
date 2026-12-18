@@ -137,6 +137,16 @@ void main() {
         ],
       );
 
+      test('ignores episodes that settle after the sheet closed', () async {
+        // The sheet's content outlives the cubit while the sheet animates
+        // away, and an add can settle then.
+        final cubit = CreateSeriesCubit(createSeries: (_) async => created);
+        await cubit.create(request);
+        await cubit.close();
+
+        expect(() => cubit.episodesAdding(adding: false), returnsNormally);
+      });
+
       blocTest<CreateSeriesCubit, CreateSeriesState>(
         'ignores episodes before the series exists',
         build: () => CreateSeriesCubit(createSeries: (_) async => created),
