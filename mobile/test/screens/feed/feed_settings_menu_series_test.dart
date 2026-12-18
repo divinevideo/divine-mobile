@@ -1,6 +1,8 @@
 // ABOUTME: Exercises adding a published video from its owner's fullscreen menu.
 // ABOUTME: Covers the real series picker, move confirmation and publication.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,13 +28,18 @@ class _Publisher extends Mock implements VideoSeriesTagPublisher {}
 class _Volume extends MockCubit<VideoVolumeState> implements VideoVolumeCubit {}
 
 class _LoadedLists extends CuratedListsState {
-  _LoadedLists(this.service);
+  _LoadedLists(this.service, this.ready);
+
+  final Future<void>? ready;
 
   @override
   final CuratedListService service;
 
   @override
-  Future<List<CuratedList>> build() async => service.lists;
+  Future<List<CuratedList>> build() async {
+    await ready;
+    return service.lists;
+  }
 }
 
 void main() {
@@ -99,6 +106,8 @@ void main() {
       WidgetTester tester, {
       VideoEvent? showing,
       bool enabled = true,
+      Future<void>? ready,
+      ValueNotifier<VideoEvent>? current,
     }) async {
       await tester.binding.setSurfaceSize(const Size(375, 812));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -109,7 +118,9 @@ void main() {
           mockAuthService: auth,
           additionalOverrides: [
             canPostIntoSeriesProvider.overrideWithValue(enabled),
-            curatedListsStateProvider.overrideWith(() => _LoadedLists(service)),
+            curatedListsStateProvider.overrideWith(
+              () => _LoadedLists(service, ready),
+            ),
             myListsWithThumbnailsProvider.overrideWith((ref) async => const []),
             videoSeriesTagPublisherProvider.overrideWithValue(publisher),
           ],
@@ -118,7 +129,13 @@ void main() {
             child: Scaffold(
               body: Align(
                 alignment: Alignment.topRight,
-                child: FeedSettingsMenu(video: showing ?? video),
+                child: current == null
+                    ? FeedSettingsMenu(video: showing ?? video)
+                    : ValueListenableBuilder<VideoEvent>(
+                        valueListenable: current,
+                        builder: (_, value, _) =>
+                            FeedSettingsMenu(video: value),
+                      ),
               ),
             ),
           ),
@@ -168,6 +185,37 @@ void main() {
         await openMenu(tester, showing: showing, enabled: enabled);
         expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
       });
+    }
+
+    for (final navigate in [false, true]) {
+      testWidgets(
+        'discards a slow picker after ${navigate ? 'navigation' : 'a swipe'}',
+        (tester) async {
+          final ready = Completer<void>();
+          final current = ValueNotifier(video);
+          addTearDown(current.dispose);
+          await openMenu(tester, current: current, ready: ready.future);
+          await tester.tap(find.text(l10n.videoSeriesPickerTitle));
+          await tester.pumpAndSettle();
+          expect(find.text(destination.name), findsNothing);
+          if (navigate) {
+            final context = tester.element(find.byType(FeedSettingsMenu));
+            Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+            );
+          } else {
+            current.value = video.copyWith(
+              id: 'b' * 64,
+              addressableDTag: 'other',
+            );
+          }
+          await tester.pumpAndSettle();
+          ready.complete();
+          await tester.pumpAndSettle();
+          expect(find.text(destination.name), findsNothing);
+          verifyZeroInteractions(publisher);
+        },
+      );
     }
 
     testWidgets('adds the current video by address', (tester) async {

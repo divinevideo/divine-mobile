@@ -22,8 +22,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// multi-video picker. Keep the account's lists alive until publication ends.
 Future<void> addPublishedVideoToSeries(
   BuildContext context,
-  VideoEvent video,
-) async {
+  VideoEvent video, {
+  required bool Function() isCurrentVideo,
+}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final session = container.read(curatedListEditorSessionProvider);
   final episode = video.addressableId;
@@ -31,6 +32,11 @@ Future<void> addPublishedVideoToSeries(
       session.currentOwnerPubkey == video.pubkey &&
       container.read(canPostIntoSeriesProvider);
   if (episode == null || !canPost()) return;
+
+  // The feed reuses the menu across videos. Loading lists can outlive
+  // either this video or the route where the creator opened the menu.
+  bool stillShowing() =>
+      isCurrentVideo() && ModalRoute.isCurrentOf(context) == true;
 
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.of(context);
@@ -49,7 +55,7 @@ Future<void> addPublishedVideoToSeries(
   overlay.setBottomSheetOpenForOwner(owner, isOpen: true);
   try {
     await container.read(curatedListsStateProvider.future);
-    if (!context.mounted || !canPost()) return;
+    if (!context.mounted || !stillShowing() || !canPost()) return;
     final service = session.service;
     if (service == null || !service.isCurrentSession) {
       report(l10n.listErrorLoading);
@@ -77,6 +83,7 @@ Future<void> addPublishedVideoToSeries(
     }
     if (selection == null ||
         !context.mounted ||
+        !stillShowing() ||
         !canPost() ||
         !service.isCurrentSession) {
       return;
@@ -92,6 +99,7 @@ Future<void> addPublishedVideoToSeries(
     if (sources.isNotEmpty) {
       if (!await confirmEpisodeMove(context, 1) ||
           !context.mounted ||
+          !stillShowing() ||
           !canPost() ||
           !service.isCurrentSession) {
         return;

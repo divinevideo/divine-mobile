@@ -24,6 +24,44 @@ import 'package:openvine/widgets/list_info_sheet/list_info_sheet.dart';
 class SeriesTab extends ConsumerWidget {
   const SeriesTab({super.key});
 
+  Future<void> _add(BuildContext context, CuratedList series) async {
+    final added = await AddSeriesEpisodesRouteData(
+      pubkey: series.pubkey!,
+      listId: series.id,
+    ).push<int>(context);
+    if (!context.mounted || added == null || added == 0) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        context.l10n.seriesAddEpisodesSuccess(added),
+      ),
+    );
+  }
+
+  Future<void> _manage(
+    BuildContext context,
+    WidgetRef ref,
+    CuratedList series,
+  ) async {
+    if (!ref.read(isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes))) {
+      await CuratedListByAuthorRouteData(
+        pubkey: series.pubkey!,
+        listId: series.id,
+        $extra: CuratedListRouteExtra(listName: series.name, list: series),
+      ).push<void>(context);
+      return;
+    }
+    final saved = await ManageSeriesEpisodesRouteData(
+      pubkey: series.pubkey!,
+      listId: series.id,
+    ).push<bool>(context);
+    if (!context.mounted || saved != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        context.l10n.seriesManageEpisodesSuccess,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -60,7 +98,7 @@ class SeriesTab extends ConsumerWidget {
         MediaQuery.paddingOf(context).bottom + 16,
       ),
       itemCount: 1 + series.length,
-      itemBuilder: (context, index) {
+      itemBuilder: (_, index) {
         if (index == 0) {
           return Column(
             spacing: 8,
@@ -117,7 +155,12 @@ class SeriesTab extends ConsumerWidget {
           );
         }
         final list = series[index - 1];
+        // Sync can move a card out of view while its picker is open.
+        // Keep actions attached to the tab for the lifetime of the selection.
         return _SeriesCard(
+          onAdd: () => _add(context, list),
+          onManage: () => _manage(context, ref, list),
+          onAddDrafts: () => showAddDraftsToSeries(context, ref, list),
           key: ValueKey(list.authorScopedId),
           series: list,
           thumbnailUrls: thumbnails[list.authorScopedId] ?? const [],
@@ -128,53 +171,25 @@ class SeriesTab extends ConsumerWidget {
   }
 }
 
-class _SeriesCard extends ConsumerWidget {
+class _SeriesCard extends StatelessWidget {
   const _SeriesCard({
     required this.series,
+    required this.onAdd,
+    required this.onManage,
+    required this.onAddDrafts,
     required this.thumbnailUrls,
     required this.pending,
     super.key,
   });
   final CuratedList series;
+  final VoidCallback onAdd;
+  final VoidCallback onManage;
+  final VoidCallback onAddDrafts;
   final List<String> thumbnailUrls;
   final bool pending;
 
-  Future<void> _add(BuildContext context) async {
-    final added = await AddSeriesEpisodesRouteData(
-      pubkey: series.pubkey!,
-      listId: series.id,
-    ).push<int>(context);
-    if (!context.mounted || added == null || added == 0) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        context.l10n.seriesAddEpisodesSuccess(added),
-      ),
-    );
-  }
-
-  Future<void> _manage(BuildContext context, WidgetRef ref) async {
-    if (!ref.read(isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes))) {
-      await CuratedListByAuthorRouteData(
-        pubkey: series.pubkey!,
-        listId: series.id,
-        $extra: CuratedListRouteExtra(listName: series.name, list: series),
-      ).push<void>(context);
-      return;
-    }
-    final saved = await ManageSeriesEpisodesRouteData(
-      pubkey: series.pubkey!,
-      listId: series.id,
-    ).push<bool>(context);
-    if (!context.mounted || saved != true) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        context.l10n.seriesManageEpisodesSuccess,
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.vineColors;
     final l10n = context.l10n;
     final episodes = series.seriesEpisodes.length;
@@ -253,14 +268,13 @@ class _SeriesCard extends ConsumerWidget {
                       size: DivineButtonSize.small,
                       type: DivineButtonType.secondary,
                       leadingIcon: DivineIconName.plus,
-                      onPressed: () => _add(context),
+                      onPressed: onAdd,
                     ),
                     DivineButton(
                       label: l10n.librarySeriesAddDrafts,
                       size: DivineButtonSize.small,
                       type: DivineButtonType.outline,
-                      onPressed: () =>
-                          showAddDraftsToSeries(context, ref, series),
+                      onPressed: onAddDrafts,
                     ),
                   ],
                   if (episodes > 0)
@@ -268,7 +282,7 @@ class _SeriesCard extends ConsumerWidget {
                       label: l10n.listManageButton,
                       size: DivineButtonSize.small,
                       type: DivineButtonType.quiet,
-                      onPressed: () => _manage(context, ref),
+                      onPressed: onManage,
                     ),
                 ],
               ),

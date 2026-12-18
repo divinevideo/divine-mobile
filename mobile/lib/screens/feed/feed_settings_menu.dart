@@ -123,7 +123,12 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
     _close();
     setState(() => _addingToSeries = true);
     runDetached(
-      addPublishedVideoToSeries(context, video).whenComplete(() {
+      addPublishedVideoToSeries(
+        context,
+        video,
+        isCurrentVideo: () =>
+            widget.video?.addressableId == video.addressableId,
+      ).whenComplete(() {
         if (mounted) setState(() => _addingToSeries = false);
       }),
       'add published video to series',

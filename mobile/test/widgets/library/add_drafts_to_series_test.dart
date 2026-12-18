@@ -2,7 +2,6 @@
 // ABOUTME: Covers picking, cancellation, account changes and series gating.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,8 +19,8 @@ import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
-import 'package:openvine/widgets/library/add_drafts_to_series.dart';
 import 'package:openvine/widgets/library/drafts_tab.dart';
+import 'package:openvine/widgets/library/series_tab.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
@@ -119,13 +118,7 @@ void main() {
                   DraftsLibraryBloc(draftStorageService: storage)
                     ..add(const DraftsLibraryLoadRequested()),
               child: seriesTab
-                  ? Consumer(
-                      builder: (context, ref, _) => TextButton(
-                        onPressed: () =>
-                            showAddDraftsToSeries(context, ref, series),
-                        child: Text(l10n.librarySeriesAddDrafts),
-                      ),
-                    )
+                  ? const SeriesTab()
                   : const DraftsTab(
                       showRecordButton: false,
                       showScheduledSection: true,
@@ -166,6 +159,37 @@ void main() {
       expect(find.text(l10n.libraryDraftActionPost), findsOneWidget);
       expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
     });
+
+    testWidgets(
+      'keeps a draft selection when its series card leaves the viewport',
+      (tester) async {
+        when(() => lists.myLists).thenReturn([
+          series,
+          for (var i = 0; i < 30; i++)
+            series.copyWith(
+              id: 'loop-$i',
+              name: 'Loop $i',
+              updatedAt: DateTime(2025),
+            ),
+        ]);
+        await pumpLibrary(tester, seriesTab: true);
+        final trigger = find.text(l10n.librarySeriesAddDrafts).first;
+        final row = tester.element(trigger);
+        final position = Scrollable.of(row).position;
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('First'));
+        await tester.pumpAndSettle();
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(row.mounted, isFalse);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.librarySeriesAddDrafts).last,
+        );
+        await tester.pumpAndSettle();
+        verify(() => storage.addToSeries({'First'}, choice)).called(1);
+      },
+    );
 
     testWidgets('adds several eligible drafts from a series in one write', (
       tester,
