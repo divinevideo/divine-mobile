@@ -459,6 +459,23 @@ void main() {
 
         await unmount(tester);
       });
+
+      testWidgets('deletes the assembled video when the editor closes', (
+        tester,
+      ) async {
+        await pumpCanvas(tester);
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        final standIn = File('${tempDir.path}/stand_in_0.mp4');
+        expect(standIn.existsSync(), isTrue);
+
+        await unmount(tester);
+        await tester.runAsync(pumpEventQueue);
+
+        expect(standIn.existsSync(), isFalse);
+      });
     });
   });
 }
