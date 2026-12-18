@@ -1285,13 +1285,18 @@ class _SendBar extends ConsumerWidget {
           ),
           sendDraft: sendDraft,
           sendSticker: (sticker, createdAt) {
-            final name = DmSticker.fromAssetPath(sticker.assetPath);
-            if (name == null) return;
+            final content = DmSticker.fromStickerData(sticker);
+            if (content == null) return;
             conversation.add(
               ConversationMessageSent(
                 recipientPubkeys: participantPubkeys,
-                content: DmSticker.contentFor(name),
-                additionalTags: [DmSticker.emojiTagFor(name)],
+                content: DmSticker.contentFor(content.name),
+                additionalTags: [
+                  DmSticker.emojiTagFor(
+                    content.name,
+                    animated: content.animated,
+                  ),
+                ],
                 createdAt: createdAt,
               ),
             );

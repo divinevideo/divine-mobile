@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart'
-    show LocalizedText, StickerData, StickerPackData;
+    show LocalizedText, StickerAnimation, StickerData, StickerPackData;
 import 'package:openvine/blocs/dm/composer/dm_composer_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart' show PublishStatus;
@@ -15,6 +15,9 @@ import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachme
 import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/services/draft_dm_sender.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
+
+import '../../../../helpers/animated_sticker_fixture.dart';
 
 const _balloonDog = StickerData(
   assetPath: 'assets/divine_stickers/balloon_dog.webp',
@@ -72,6 +75,23 @@ void main() {
         'assets/divine_stickers/balloon_dog.webp',
       ),
     );
+
+    testWidgets('shows a sticker picked moving as the moving one', (
+      tester,
+    ) async {
+      serveAnimatedStickers();
+      addTearDown(stopServingAnimatedStickers);
+      cubit.addSticker(
+        _balloonDog.copyWith(
+          animation: const StickerAnimation(width: 512, height: 512),
+        ),
+      );
+      await pumpRow(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorSticker), findsOneWidget);
+      expect(sticker(), findsOneWidget);
+    });
 
     testWidgets('grows a new pick into the row', (tester) async {
       await pumpRow(tester);

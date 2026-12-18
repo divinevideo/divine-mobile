@@ -1,5 +1,5 @@
 // ABOUTME: The DM composer's sticker sheet: the Divine sticker set in a grid,
-// ABOUTME: closing on the sticker picked, which then waits in the field.
+// ABOUTME: still or moving, closing on the sticker picked for the field.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Opens the sticker sheet and resolves to the sticker picked, or null.
@@ -90,19 +91,9 @@ class DmStickerGrid extends StatelessWidget {
     return CustomScrollView(
       controller: scrollController,
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(
-              context.l10n.videoEditorStickersDivineOriginals,
-              style: VineTheme.titleSmallFont(
-                color: context.vineColors.onSurfaceMuted,
-              ),
-            ),
-          ),
-        ),
+        const SliverToBoxAdapter(child: DivineOriginalsStickerHeader()),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
           sliver: BlocBuilder<VideoEditorStickerBloc, VideoEditorStickerState>(
             builder: (context, state) => switch (state) {
               VideoEditorStickerLoaded(:final stickers)
@@ -117,10 +108,16 @@ class DmStickerGrid extends StatelessWidget {
                   itemCount: stickers.length,
                   itemBuilder: (context, index) {
                     final sticker = stickers[index];
-                    return VideoEditorSticker(
+                    final cell = VideoEditorSticker(
                       sticker: sticker,
                       onTap: () => onSelected(context, sticker),
                     );
+                    return sticker.animation == null
+                        ? cell
+                        : StickerMovesOnScreen(
+                            key: ValueKey(sticker.assetPath),
+                            child: cell,
+                          );
                   },
                 ),
               VideoEditorStickerLoaded() ||

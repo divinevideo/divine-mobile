@@ -12,6 +12,7 @@ import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 
 /// The attachments from the [DmComposerCubit] above, or nothing when none
 /// wait.
@@ -360,6 +361,9 @@ class _AttachmentPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (attachment) {
+      DmComposerSticker(:final sticker) when sticker.animation != null =>
+        // The tile names the attachment already.
+        ExcludeSemantics(child: VideoEditorSticker(sticker: sticker)),
       DmComposerSticker(:final sticker) => Image.asset(
         sticker.assetPath!,
         fit: BoxFit.contain,

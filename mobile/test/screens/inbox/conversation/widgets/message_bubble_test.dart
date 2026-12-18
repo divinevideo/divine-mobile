@@ -20,6 +20,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/hashtag_screen_router.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
@@ -2967,18 +2968,31 @@ void main() {
     });
 
     group('sticker message', () {
-      Widget bubble({bool isSent = false}) => MaterialApp(
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: MessageBubble(
-            message: ':balloon_dog:',
-            timestamp: '2:30 PM',
-            isSent: isSent,
-            sticker: DivineStickerName.balloonDog,
-          ),
-        ),
-      );
+      Widget bubble({bool isSent = false, bool animated = false}) =>
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MessageBubble(
+                message: ':balloon_dog:',
+                timestamp: '2:30 PM',
+                isSent: isSent,
+                sticker: (
+                  name: DivineStickerName.balloonDog,
+                  animated: animated,
+                ),
+              ),
+            ),
+          );
+
+      testWidgets('draws a moving sticker as the moving one', (tester) async {
+        await tester.pumpWidget(bubble(animated: true));
+
+        expect(
+          tester.widget<DmStickerImage>(find.byType(DmStickerImage)).sticker,
+          equals((name: DivineStickerName.balloonDog, animated: true)),
+        );
+      });
 
       testWidgets('draws the sticker instead of its shortcode', (
         tester,
