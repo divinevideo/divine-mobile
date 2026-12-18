@@ -36,6 +36,7 @@ class CreateSeriesState extends Equatable {
     this.status = CreateSeriesStatus.editing,
     this.series,
     this.addingEpisodes = false,
+    this.hasEpisodes = false,
   });
 
   /// Where creating the series stands.
@@ -48,8 +49,12 @@ class CreateSeriesState extends Equatable {
   /// open until they are.
   final bool addingEpisodes;
 
+  /// Whether at least one episode was added to the created series, even when
+  /// others failed. The series is then no longer empty.
+  final bool hasEpisodes;
+
   @override
-  List<Object?> get props => [status, series, addingEpisodes];
+  List<Object?> get props => [status, series, addingEpisodes, hasEpisodes];
 }
 
 /// Creates one series, empty, through [CreateSeries].
@@ -89,6 +94,22 @@ class CreateSeriesCubit extends Cubit<CreateSeriesState>
         status: state.status,
         series: state.series,
         addingEpisodes: adding,
+        hasEpisodes: state.hasEpisodes,
+      ),
+    );
+  }
+
+  /// Records that the created series holds at least one episode.
+  void episodesAdded() {
+    if (state.status != CreateSeriesStatus.created || state.hasEpisodes) {
+      return;
+    }
+    emitIfOpen(
+      CreateSeriesState(
+        status: state.status,
+        series: state.series,
+        addingEpisodes: state.addingEpisodes,
+        hasEpisodes: true,
       ),
     );
   }

@@ -154,5 +154,46 @@ void main() {
         expect: () => <CreateSeriesState>[],
       );
     });
+
+    group('episodesAdded', () {
+      blocTest<CreateSeriesCubit, CreateSeriesState>(
+        'marks the created series as holding episodes, and keeps it',
+        build: () => CreateSeriesCubit(createSeries: (_) async => created),
+        act: (cubit) async {
+          await cubit.create(request);
+          cubit
+            ..episodesAdding(adding: true)
+            ..episodesAdded()
+            ..episodesAdding(adding: false)
+            ..episodesAdded();
+        },
+        skip: 2,
+        expect: () => [
+          CreateSeriesState(
+            status: CreateSeriesStatus.created,
+            series: created,
+            addingEpisodes: true,
+          ),
+          CreateSeriesState(
+            status: CreateSeriesStatus.created,
+            series: created,
+            addingEpisodes: true,
+            hasEpisodes: true,
+          ),
+          CreateSeriesState(
+            status: CreateSeriesStatus.created,
+            series: created,
+            hasEpisodes: true,
+          ),
+        ],
+      );
+
+      blocTest<CreateSeriesCubit, CreateSeriesState>(
+        'ignores episodes before the series exists',
+        build: () => CreateSeriesCubit(createSeries: (_) async => created),
+        act: (cubit) => cubit.episodesAdded(),
+        expect: () => <CreateSeriesState>[],
+      );
+    });
   });
 }

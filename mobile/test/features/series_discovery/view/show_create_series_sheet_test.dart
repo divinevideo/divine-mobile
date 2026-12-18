@@ -338,6 +338,70 @@ void main() {
         expect(requests, isEmpty);
       });
 
+      testWidgets('cannot be closed while the series is on its way', (
+        tester,
+      ) async {
+        await openSheet(tester);
+        await nameAndCreate(tester);
+
+        final close = tester.widget<DivineIconButton>(
+          find.ancestor(
+            of: find.bySemanticsLabel(l10n.commonClose),
+            matching: find.byType(DivineIconButton),
+          ),
+        );
+        expect(close.onPressed, isNull);
+        await Navigator.of(
+          tester.element(find.text(l10n.videoSeriesNameLabel)),
+        ).maybePop();
+        // The Next spinner keeps animating while the series is on its way.
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text(l10n.videoSeriesNewSeries), findsOneWidget);
+
+        // Slow to arrive, the series still ends on Skip or Done.
+        answers.single.complete(created);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.seriesAddEpisodesAction), findsOneWidget);
+        expect(results, isEmpty);
+      });
+
+      testWidgets('can be closed again once creating failed', (tester) async {
+        await openSheet(tester);
+        await nameAndCreate(tester);
+        answers.single.complete(null);
+        await tester.pumpAndSettle();
+
+        await Navigator.of(
+          tester.element(find.text(l10n.videoSeriesNameLabel)),
+        ).maybePop();
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoSeriesNewSeries), findsNothing);
+        expect(results, [null]);
+      });
+
+      testWidgets('offers Done instead of Skip once it holds an episode', (
+        tester,
+      ) async {
+        await openSheet(tester);
+        await nameAndCreate(tester);
+        answers.single.complete(created);
+        await tester.pumpAndSettle();
+
+        tester
+            .element(find.text(l10n.seriesAddEpisodesAction))
+            .read<CreateSeriesCubit>()
+            .episodesAdded();
+        await tester.pumpAndSettle();
+
+        expect(button(l10n.seriesCreateSkip), findsNothing);
+        await tester.tap(button(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.seriesCreateEmptyTitle), findsNothing);
+        expect(results, [created]);
+      });
+
       testWidgets('waits for a series still on its way when closed', (
         tester,
       ) async {
@@ -472,6 +536,40 @@ void main() {
 
       expect(find.byType(CreateSeriesEpisodeStep), findsNothing);
       expect(createCubit.state.addingEpisodes, isFalse);
+    });
+
+    testWidgets('counts a partly added series as holding episodes', (
+      tester,
+    ) async {
+      final left = VideoEvent(
+        id: 'id-two',
+        pubkey: testPubkeyFromSeed(1),
+        eventKind: 34236,
+        addressableDTag: 'two',
+        title: 'Two',
+        content: '',
+        videoUrl: 'https://example.com/two.mp4',
+        createdAt: 1704067200,
+        timestamp: DateTime.utc(2024),
+      );
+      await openStep(
+        tester,
+        Stream.fromIterable([
+          const SeriesEpisodePickerState(
+            status: SeriesEpisodePickerStatus.adding,
+          ),
+          SeriesEpisodePickerState(
+            status: SeriesEpisodePickerStatus.failure,
+            selected: [left],
+            addedCount: 1,
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(createCubit.state.hasEpisodes, isTrue);
+      expect(createCubit.state.addingEpisodes, isFalse);
+      expect(find.byType(CreateSeriesEpisodeStep), findsOneWidget);
     });
 
     testWidgets('says which videos were not added, and stays', (

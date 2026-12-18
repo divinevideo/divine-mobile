@@ -62,11 +62,12 @@ Future<ExistingVideoSeries?> showCreateSeriesSheet(
               current.status == CreateSeriesStatus.created,
           listener: (_, _) => _grow(sheetSize),
           child: BlocSelector<CreateSeriesCubit, CreateSeriesState, bool>(
-            selector: (state) => state.status == CreateSeriesStatus.created,
-            builder: (_, created) => PopScope<void>(
-              // After publishing, leave via Skip (with its visibility notice)
-              // or the successful episode add, even while the picker loads.
-              canPop: !created,
+            selector: _canLeaveFreely,
+            builder: (_, canLeave) => PopScope<void>(
+              // Once Next is tapped, leave via Skip (with its visibility
+              // notice), Done or the successful episode add, even while the
+              // series is still on its way or the picker loads.
+              canPop: canLeave,
               child: _GrowWithKeyboard(sheetSize: sheetSize, child: sheet),
             ),
           ),
@@ -133,6 +134,13 @@ class _GrowWithKeyboardState extends State<_GrowWithKeyboard> {
 bool _isPicking(CreateSeriesCubit cubit) =>
     cubit.state.status == CreateSeriesStatus.created;
 
+/// Whether the sheet may close without Skip or Done: only before Next, or
+/// after creating the series failed.
+bool _canLeaveFreely(CreateSeriesState state) => switch (state.status) {
+  CreateSeriesStatus.editing || CreateSeriesStatus.failed => true,
+  CreateSeriesStatus.creating || CreateSeriesStatus.created => false,
+};
+
 /// New series while it is named, Add episodes once it exists.
 class _Title extends StatelessWidget {
   const _Title();
@@ -148,30 +156,44 @@ class _Title extends StatelessWidget {
   }
 }
 
-/// Closes the sheet before the series exists. After that, Skip leaves it.
+/// Closes the sheet before the series exists, and is off while it is on its
+/// way. After that, Skip or Done leaves it.
 class _CloseButton extends StatelessWidget {
   const _CloseButton();
 
   @override
   Widget build(BuildContext context) {
     if (context.select(_isPicking)) return const SizedBox.shrink();
+    final canLeave = context.select(
+      (CreateSeriesCubit cubit) => _canLeaveFreely(cubit.state),
+    );
     return DivineIconButton(
       icon: DivineIconName.x,
       type: DivineIconButtonType.secondary,
       size: DivineIconButtonSize.small,
       semanticLabel: context.l10n.commonClose,
-      onPressed: () => context.popModalIfMounted(),
+      onPressed: canLeave ? () => context.popModalIfMounted() : null,
     );
   }
 }
 
-/// Next while the series is named, Skip while its episodes are picked.
+/// Next while the series is named, then Skip while its episodes are picked,
+/// or Done once it holds one.
 class _HeaderAction extends StatelessWidget {
   const _HeaderAction();
 
   @override
   Widget build(BuildContext context) {
     final state = context.select((CreateSeriesCubit cubit) => cubit.state);
+    if (state.status == CreateSeriesStatus.created && state.hasEpisodes) {
+      return DivineButton(
+        label: context.l10n.listDone,
+        size: DivineButtonSize.small,
+        onPressed: state.addingEpisodes
+            ? null
+            : () => context.popModalIfMounted(),
+      );
+    }
     if (state.status == CreateSeriesStatus.created) {
       return DivineButton(
         label: context.l10n.seriesCreateSkip,
@@ -293,6 +315,9 @@ class _CreateSeriesEpisodeStepState extends State<CreateSeriesEpisodeStep> {
         _creation.episodesAdding(
           adding: picker.status == SeriesEpisodePickerStatus.adding,
         );
+        // Some videos can be added while others fail. The series is no
+        // longer empty then, so the empty-series notice no longer applies.
+        if (picker.addedCount > 0) _creation.episodesAdded();
         if (picker.status == SeriesEpisodePickerStatus.success) {
           context.popModalIfMounted();
         }
