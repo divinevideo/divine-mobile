@@ -2064,7 +2064,7 @@ class Runtime:
             require_publisher('^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
                               "skipping Play uploads")
         # A direct build can later be offered to Play, even after rollback.
-        require_publisher("^[[:space:]]*verify_flutter_libraries(path)$",
+        require_publisher("^[[:space:]]*verify_flutter_libraries(payload)$",
                           "Flutter library validation")
 
     def prepare_build(self, action, snapshot):
@@ -2436,17 +2436,24 @@ def main(env=os.environ):
     planning_state = observe(snapshot, state)
     reconcile_operations(planning_state, snapshot)
     acknowledgement = env.get("RELEASE_ACKNOWLEDGE", "")
+    preview_note = None
     if not android_preview:
         state = planning_state
     else:
         # Apple diagnostics reflect recovered jobs even on a global dry run.
         state = observe(snapshot | {"android": {}}, state)
         reconcile_operations(state, snapshot, apple_only=True)
-        android_ack = acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX) or acknowledgement in {
-            planning_state.get("holds", {}).get(p) for p in ("android", *SIGNING_KINDS)
-        }
-        if acknowledgement and not android_ack:
-            acknowledge(state, acknowledgement, snapshot, apple_only=True)
+        if acknowledgement:
+            scopes = ("android", *SIGNING_KINDS)
+            saved = {state.get("holds", {}).get(p) for p in scopes}
+            projected = {planning_state.get("holds", {}).get(p) for p in scopes}
+            if acknowledgement in saved - projected:
+                preview_note = "The requested hold already recovered in the Android preview. Saved state is unchanged."
+                acknowledgement = ""
+            elif acknowledgement in projected or acknowledgement.endswith(VERIFIED_UPLOAD_SUFFIX):
+                preview_note = "Android acknowledgement is preview-only. Saved state is unchanged."
+            else:
+                acknowledge(state, acknowledgement, snapshot, apple_only=True)
     if acknowledgement:
         acknowledge(planning_state, acknowledgement, snapshot)
     # Repair claims after an accepted store mutation, including manual releases.
@@ -2516,6 +2523,8 @@ def main(env=os.environ):
         except ProviderError:
             snapshot = snapshot | {"android_publisher_unavailable": True}
     plan = plan_tick(snapshot, planning_state, levels)
+    if preview_note:
+        plan["reasons"].append(preview_note)
     plan["errors"].extend(backfill_errors)
     screen_android_build_preview(plan, runtime, dry)
     store_review_approval = (

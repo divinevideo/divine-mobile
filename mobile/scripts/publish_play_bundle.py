@@ -39,9 +39,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     if len(artifacts) != 1:
         raise ProviderError("Expected exactly one signed AAB")
     path = artifacts[0]
+    payload = path.read_bytes()
     bundle_error = None
     try:
-        verify_flutter_libraries(path)
+        verify_flutter_libraries(payload)
     except InvalidAndroidBundleError as error:
         if not skip_play_upload:
             raise
@@ -54,8 +55,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             "SHOREBIRD_PROVENANCE_REPOSITORY", "divinevideo/divine-release-provenance"
         )
     )
-    with path.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    digest = hashlib.sha256(payload).hexdigest()
     record = {
         "schema": 1,
         "number": number,
@@ -113,7 +113,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     try:
         # A manual build has an operator who can submit the pending edit.
         # The train must keep recording this error as a Play upload failure.
-        play.upload(path, number, digest, notes=notes, allow_console_review=not scheduled)
+        play.upload(payload, number, digest, notes=notes, allow_console_review=not scheduled)
         result = "uploaded"
     except DeferredReview:
         result = "deferred"

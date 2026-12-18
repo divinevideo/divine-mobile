@@ -514,13 +514,14 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.play.upload.assert_not_called()
 
     def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None, dry=False,
-                   publisher_error=None):
+                   publisher_error=None, acknowledge=""):
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
             "GITHUB_REPOSITORY": "owner/repo",
             "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/release_train.yml@refs/heads/main",
             "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate,
             "RELEASE_TRAIN_IOS": "build", "RELEASE_TRAIN_ANDROID": level,
+            "RELEASE_ACKNOWLEDGE": acknowledge,
             "RELEASE_DRY_RUN": "true" if dry else "false",
         }
         runtime = Mock()
@@ -625,6 +626,10 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
         self.assertNotIn("android", saved.get("attempts", {}))
         self.assertNotIn("play_publication", saved)
+        _, saved, report = self.mixed_tick("dry-run", state, ledger, extra=extra, acknowledge=dispatch)
+        self.assertEqual(saved["holds"]["android"], dispatch)
+        self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
+        self.assertIn("already recovered in the Android preview", report)
         _, live, _ = self.mixed_tick("production", state, ledger, extra=extra)
         self.assertEqual(live["holds"]["android"], "android-upload:10")
         self.assertEqual(live["operations"][dispatch]["status"], "done")

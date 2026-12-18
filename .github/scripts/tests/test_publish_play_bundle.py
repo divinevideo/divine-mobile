@@ -1,5 +1,6 @@
 """The native Android artifact retains one source-bound localized note bundle."""
 import copy
+import hashlib
 import json
 import os
 import sys
@@ -74,6 +75,21 @@ class PublishBundleTest(unittest.TestCase):
         ])
         self.play = Play("synthetic", request=request)
         return request
+
+    def test_play_receives_the_checked_bytes_even_if_the_file_is_replaced(self):
+        expected = self.aab.read_bytes()
+        request = Mock(side_effect=[{"id": "edit"}, {"versionCode": 123}, {}, {}])
+        self.play = Play("fixture", request=request)
+        check = publish_play_bundle.verify_flutter_libraries
+
+        def replace_after_check(source):
+            check(source)
+            write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+
+        with patch.object(publish_play_bundle, "verify_flutter_libraries", replace_after_check):
+            self.publish()
+        self.assertEqual(request.call_args_list[1].args[3], expected)
+        self.assertEqual(self.ledger.files["artifacts/android/123.json"]["digest"], hashlib.sha256(expected).hexdigest())
 
     def test_missing_engine_or_app_blocks_publication_before_retention(self):
         for abi in ("armeabi-v7a", "arm64-v8a", "x86_64"):
