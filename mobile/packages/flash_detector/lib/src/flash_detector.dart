@@ -93,8 +93,9 @@ class FlashDetector {
   /// dismissed the run's first frames, must exceed to count as flashing.
   final double minRejudgeScore;
 
-  /// How many seconds the [classifier] judges at most; a video that crosses
-  /// a threshold more often without one judged flashing is not flagged.
+  /// How many seconds the [classifier] judges at most in a video. Once they
+  /// are spent, a crossing is no longer judged and flags the video only when
+  /// its flashing is too fast for the classifier's frames to show.
   final int maxClassifications;
 
   // The [classifier]'s frames of about the last second, with their times.
