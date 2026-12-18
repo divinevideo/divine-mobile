@@ -360,6 +360,31 @@ void main() {
       expect(find.text(l10n.videoSeriesNotCreated), findsOneWidget);
     });
 
+    testWidgets('an account switch while creating the series adds nothing', (
+      tester,
+    ) async {
+      lists.clear();
+      when(() => service.createSeries(destination.name)).thenAnswer((_) async {
+        when(() => auth.currentPublicKeyHex).thenReturn(testPubkeyFromSeed(2));
+        return SeriesCreated(destination);
+      });
+      await nameSeries(tester);
+      verify(() => service.createSeries(destination.name)).called(1);
+      verifyZeroInteractions(publisher);
+      verifyNever(() => service.appendAllToSeries(any(), any()));
+    });
+
+    testWidgets('refuses a destination the account does not own', (
+      tester,
+    ) async {
+      when(() => service.isOwnedList(target)).thenReturn(false);
+      await openPicker(tester);
+      await choose(tester);
+      verifyZeroInteractions(publisher);
+      verifyNever(() => service.appendAllToSeries(any(), any()));
+      expect(find.text(l10n.seriesAddEpisodesFailure(1)), findsOneWidget);
+    });
+
     testWidgets('cancelling a move to a new series publishes nothing', (
       tester,
     ) async {

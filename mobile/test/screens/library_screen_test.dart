@@ -6,7 +6,8 @@ import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -814,6 +815,50 @@ void main() {
           en.soundsTitle,
         ]);
       });
+
+      // Series sits between Drafts and Clips, so the flag turning on or off
+      // shifts every later tab. The open clip grid must stay open.
+      for (final startsOn in [false, true]) {
+        testWidgets(
+          'keeps Clips open when Series ${startsOn ? 'hides' : 'appears'}',
+          (tester) async {
+            final seriesOn = ValueNotifier<bool>(startsOn);
+            addTearDown(seriesOn.dispose);
+            await tester.pumpWidget(
+              buildWidget(
+                extraOverrides: [
+                  canPostIntoSeriesProvider.overrideWith((ref) {
+                    void changed() => ref.invalidateSelf();
+                    seriesOn.addListener(changed);
+                    ref.onDispose(() => seriesOn.removeListener(changed));
+                    return seriesOn.value;
+                  }),
+                ],
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(en.libraryTabClips));
+            await tester.pumpAndSettle();
+            expect(find.byType(ClipsTab), findsOneWidget);
+
+            seriesOn.value = !startsOn;
+            await tester.pumpAndSettle();
+
+            expect(
+              tabLabels(tester).contains(en.seriesShelfTitle),
+              !startsOn,
+            );
+            final controller = tester
+                .widget<TabBar>(find.byType(TabBar))
+                .controller!;
+            expect(
+              tabLabels(tester)[controller.index],
+              en.libraryTabClips,
+            );
+            expect(find.byType(ClipsTab), findsOneWidget);
+          },
+        );
+      }
 
       testWidgets('omits Sounds and Series in recorder mode', (tester) async {
         await tester.pumpWidget(

@@ -589,6 +589,32 @@ void main() {
         );
       });
 
+      test(
+        'addToSeries changes no draft when one in the batch is stale',
+        () async {
+          await saveDraftWithOneClip('fresh');
+          await saveDraftWithOneClip(
+            'taken',
+            data: jsonEncode({
+              'series': {'newName': 'Home'},
+            }),
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'fresh', 'taken'},
+              ownerPubkey: owner,
+              series: {'newName': 'Hiking'},
+            ),
+            isFalse,
+          );
+          final fresh = (await dao.getDraftSummaries()).singleWhere(
+            (row) => row.id == 'fresh',
+          );
+          expect(fresh.seriesName, isNull);
+          expect(fresh.canAddToSeries, isTrue);
+        },
+      );
+
       // A publish copy outlives a failed upload, and a retry publishes the
       // copy and then deletes the source, so a choice saved on the source
       // would be lost without a word.

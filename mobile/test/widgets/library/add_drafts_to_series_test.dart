@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
+import 'package:openvine/models/video_publish/video_publish_state.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
@@ -38,8 +39,11 @@ class _LoadedLists extends CuratedListsState {
 }
 
 class _Publisher extends VideoPublishNotifier {
+  _Publisher([this.publishState = .idle]);
+  final VideoPublishState publishState;
   @override
-  VideoPublishProviderState build() => const VideoPublishProviderState();
+  VideoPublishProviderState build() =>
+      VideoPublishProviderState(publishState: publishState);
 }
 
 void main() {
@@ -94,6 +98,7 @@ void main() {
       WidgetTester tester, {
       bool seriesTab = false,
       bool enabled = true,
+      VideoPublishState publishState = .idle,
     }) async {
       final auth = createMockAuthService();
       when(() => auth.currentPublicKeyHex).thenAnswer((_) => currentOwner);
@@ -110,7 +115,7 @@ void main() {
             canPostIntoSeriesProvider.overrideWithValue(enabled),
             draftStorageServiceProvider.overrideWithValue(storage),
             scheduledPostsRepositoryProvider.overrideWithValue(null),
-            videoPublishProvider.overrideWith(_Publisher.new),
+            videoPublishProvider.overrideWith(() => _Publisher(publishState)),
           ],
           home: Scaffold(
             body: BlocProvider(
@@ -235,6 +240,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.libraryNoDraftsForSeries), findsOneWidget);
       expect(find.byType(DraftListTile), findsNothing);
+    });
+
+    // While a post is preparing, its publish copy is not saved yet, so the
+    // copy would go out without a series picked for its source draft.
+    testWidgets('saves no series choice while a post is preparing', (
+      tester,
+    ) async {
+      await pumpLibrary(
+        tester,
+        seriesTab: true,
+        publishState: VideoPublishState.preparing,
+      );
+      await tester.tap(find.text(l10n.librarySeriesAddDrafts));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('First'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(l10n.librarySeriesAddDrafts).last);
+      await tester.pumpAndSettle();
+      verifyNever(() => storage.addToSeries(any(), choice));
+      expect(find.text(l10n.commonSomethingWentWrong), findsOneWidget);
     });
 
     testWidgets('discards a selection when the account changes', (
