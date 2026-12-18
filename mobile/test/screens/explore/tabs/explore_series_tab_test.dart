@@ -742,6 +742,37 @@ void main() {
         expect(find.text(_l10n.exploreTabPopular), findsOneWidget);
       });
 
+      testWidgets('keeps Popular when a block changes', (tester) async {
+        when(
+          () => repository.discoverSeries(
+            limit: any(named: 'limit'),
+            order: SeriesDiscoveryOrder.popular,
+          ),
+        ).thenAnswer(
+          (_) => Stream.value(const SeriesDiscoveryPage(series: [])),
+        );
+        await tester.pumpWidget(buildTab(selector: true));
+        await tester.pump();
+        await tester.tap(icon(DivineIconName.trendUp));
+        await tester.pumpAndSettle();
+        clearInteractions(repository);
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(ExploreSeriesTab)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => repository.discoverSeries(
+            limit: any(named: 'limit'),
+            order: SeriesDiscoveryOrder.popular,
+          ),
+        ).called(1);
+        verifyNever(
+          () => repository.discoverSeries(limit: any(named: 'limit')),
+        );
+      });
+
       testWidgets('keeps the create button off while no series can be made', (
         tester,
       ) async {
