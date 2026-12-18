@@ -63,6 +63,7 @@ import 'package:openvine/services/video_editor/layer_capture_resolution.dart';
 import 'package:openvine/services/video_editor/preview_composition.dart';
 import 'package:openvine/services/video_editor/sound_speed_ramp_render_service.dart';
 import 'package:openvine/services/video_editor/stop_motion_audio_preview.dart';
+import 'package:openvine/services/video_editor/stop_motion_preview_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/await_push_transition.dart';
@@ -870,6 +871,31 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// [_stopMotionClock] instead. Created lazily by [_syncStopMotionAudio].
   StopMotionAudioPreview? _stopMotionAudio;
 
+  /// Assembles the videos the native player plays in place of a frames-only
+  /// stop-motion composition while an effect only that player draws is on.
+  late final _stopMotionPreviews = StopMotionPreviewRenderService(
+    onSettled: _onStopMotionPreviewSettled,
+  );
+
+  /// Whether a frames-only stop-motion composition plays on the native player,
+  /// from the videos [_stopMotionPreviews] assembled, instead of on
+  /// [_stopMotionClock]. Set from the moment the switch starts.
+  bool _playsStopMotionNatively = false;
+
+  /// Whether the preview shows the native player's picture of a stop-motion
+  /// composition: from its first frame on, so the switch never shows the
+  /// thumbnail placeholder.
+  final _showsNativeStopMotion = ValueNotifier<bool>(false);
+
+  /// Whether the preview shows an effect only the native player draws, so a
+  /// stop-motion composition has to play there; see
+  /// [_syncStopMotionPlayback].
+  bool _stopMotionNeedsNativePlayer = false;
+
+  /// Whether a picked effect waits for its stop-motion video to be assembled,
+  /// which the preview covers with a spinner.
+  final _awaitsStopMotionVideo = ValueNotifier<bool>(false);
+
   /// Plans the dips of the sounds that duck under the voice-over, the same
   /// ones the export bakes in.
   final VideoEditorAudioDucking _audioDucking = VideoEditorAudioDucking();
@@ -1009,7 +1035,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // audio engine needs its own initial sync for sounds restored from a
     // draft. Post-frame: _isStopMotionComposition reads providers/blocs.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_isStopMotionComposition) return;
+      if (!mounted || !_usesStopMotionClock) return;
       _runDetached(_syncAudioTracks(), 'sync restored audio tracks');
     });
   }
@@ -1075,7 +1101,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   Future<void> _applyLiveEqualizer(LiveEqualizer live) async {
     final player = _videoPlayer;
-    if (player == null || !_isPlayerInitialized || _isStopMotionComposition) {
+    if (player == null || !_isPlayerInitialized || _usesStopMotionClock) {
       return;
     }
     final equalizer = live.settings.toPlayerEqualizer();
@@ -1131,7 +1157,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   Future<void> _applyLiveVolume(LiveVolume live) async {
     final player = _videoPlayer;
-    if (player == null || !_isPlayerInitialized || _isStopMotionComposition) {
+    if (player == null || !_isPlayerInitialized || _usesStopMotionClock) {
       return;
     }
     if (live.clipId case final clipId?) {
@@ -1153,6 +1179,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     runDetached: _runDetached,
     onSeamRendered: _resyncPlayerClips,
     onSpeedClipRendered: _resyncSpeedClipsWhenIdle,
+    stopMotionStandIn: (clip) => _stopMotionPreviews.standInFor(clip),
   );
 
   /// Detached clips play a ramped clip from the same speed body as the
@@ -1242,6 +1269,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     _liveEqualizerNotifier?.removeListener(_onLiveEqualizerChanged);
     _isPlayerReadyNotifier.dispose();
     _composition.dispose();
+    _stopMotionPreviews.dispose();
+    _showsNativeStopMotion.dispose();
+    _awaitsStopMotionVideo.dispose();
     _soundRampRenders.clear();
     super.dispose();
   }
@@ -1451,7 +1481,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles playback restart requests from BLoC.
   void _onPlaybackRestartRequested() {
-    if (_isStopMotionComposition) {
+    if (_usesStopMotionClock) {
       _stopMotionClock.play(from: Duration.zero);
       return;
     }
@@ -1479,7 +1509,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles playback toggle requests from BLoC.
   void _onPlaybackToggleRequested() {
-    if (_isStopMotionComposition) {
+    if (_usesStopMotionClock) {
       _toggleStopMotionPlayback();
       return;
     }
@@ -1508,7 +1538,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles external pause requests from BLoC.
   void _onExternalPauseChanged({required bool isPaused}) {
-    if (_isStopMotionComposition) {
+    if (_usesStopMotionClock) {
       if (isPaused) {
         _stopMotionClock.pause();
       } else {
@@ -1561,7 +1591,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// volume — a stop-motion composition carries its sounds on the widget-driven
   /// engine, which the same re-sync covers.
   void _onVoiceOverPreviewChanged({required bool isActive}) {
-    if (!_isStopMotionComposition) {
+    if (!_usesStopMotionClock) {
       final player = _videoPlayer;
       if (player != null) {
         _runDetached(
@@ -1581,6 +1611,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// instead.
   bool get _isStopMotionComposition =>
       isStopMotionComposition(ref.read(clipManagerProvider).clips);
+
+  /// Whether playback runs on [_stopMotionClock]: a frames-only stop-motion
+  /// composition, unless it plays on the native player for an effect only
+  /// that player draws (see [_syncStopMotionPlayback]).
+  bool get _usesStopMotionClock =>
+      _isStopMotionComposition && !_playsStopMotionNatively;
 
   /// Wall-clock length of the stop-motion loop (sum of clip playback
   /// durations), read from the [ClipEditorBloc] the timeline also scales to.
@@ -1623,6 +1659,163 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final bloc = context.read<VideoEditorMainBloc>();
     if (!isPlaying && !bloc.state.isPlaying) return;
     bloc.add(VideoEditorPlaybackChanged(isPlaying: isPlaying));
+  }
+
+  // -- Stop-motion on the native player ---------------------------------------
+
+  /// Moves a frames-only stop-motion composition onto the native player while
+  /// [hasFrameEffects].
+  ///
+  /// Divine's own effects and the Adjust editor's highlights, shadows,
+  /// vibrance and sharpening are drawn only by the native player, so on
+  /// [_stopMotionClock] the preview never showed them; only the export did.
+  /// The native player plays the stills from videos [_stopMotionPreviews]
+  /// assembles in the background, and the switch waits for them behind a
+  /// spinner unless [showsWait] is off. Once there, the composition stays
+  /// until its stills change, even with the effects removed, so picking
+  /// through effects does not rebuild the player on every tap.
+  void _syncStopMotionPlayback({
+    required bool hasFrameEffects,
+    bool showsWait = true,
+  }) {
+    _stopMotionNeedsNativePlayer = hasFrameEffects;
+    final clips = ref.read(clipManagerProvider).clips;
+    if (!hasFrameEffects ||
+        _playsStopMotionNatively ||
+        !isStopMotionComposition(clips)) {
+      if (!_playsStopMotionNatively) _awaitsStopMotionVideo.value = false;
+      return;
+    }
+    if (_stopMotionPreviews.hasStandIns(clips)) {
+      _runDetached(
+        _enterNativeStopMotionPlayback(),
+        'play stop-motion on the native player',
+      );
+      return;
+    }
+    _stopMotionPreviews.ensureRendered(clips);
+    if (showsWait && _stopMotionPreviews.pendingRenders.value > 0) {
+      _awaitsStopMotionVideo.value = true;
+    }
+  }
+
+  /// Switches to the native player once the videos a picked effect waits for
+  /// are assembled; a failed assembly leaves the preview on the stills.
+  void _onStopMotionPreviewSettled({required bool rendered}) {
+    if (!mounted) return;
+    if (!rendered) {
+      _awaitsStopMotionVideo.value = false;
+      Log.warning(
+        'Stop-motion preview video failed; effects show only in the export',
+        name: 'VideoEditorCanvas',
+        category: LogCategory.video,
+      );
+      return;
+    }
+    _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+  }
+
+  /// Plays the stop-motion composition on a native player from its assembled
+  /// videos, where [_stopMotionClock] left off, and shows that player's
+  /// picture once its first frame is in.
+  Future<void> _enterNativeStopMotionPlayback() async {
+    if (_playsStopMotionNatively || _isMetadataRouteActive) {
+      _awaitsStopMotionVideo.value = false;
+      return;
+    }
+    final bloc = context.read<VideoEditorMainBloc>();
+    final wasPlaying = bloc.state.isPlaying;
+    final position = bloc.state.currentPosition;
+    _playsStopMotionNatively = true;
+    try {
+      _stopMotionClock.pause();
+      // The native player carries the sounds now; a stop-motion sync still in
+      // flight must not bring the stop-motion engine back.
+      _audioSyncGeneration++;
+      final stopMotionAudio = _stopMotionAudio;
+      _stopMotionAudio = null;
+      await stopMotionAudio?.dispose();
+      if (!mounted || !_playsStopMotionNatively) return;
+      Log.info(
+        '🎞️ Stop-motion moves to the native player for its effects',
+        name: 'VideoEditorCanvas',
+        category: LogCategory.video,
+      );
+      await _initializePlayer(
+        ref.read(clipManagerProvider).clips,
+        startPosition: position,
+      );
+    } finally {
+      // The stills stay on screen until the player's first frame, so nothing
+      // is left to wait for.
+      if (mounted) _awaitsStopMotionVideo.value = false;
+    }
+    final player = _videoPlayer;
+    if (!mounted || !_playsStopMotionNatively || player == null) return;
+    if (!_isPlayerReadyNotifier.value) {
+      // The videos would not load: back to the stills, without the effects.
+      await _leaveNativeStopMotionPlayback();
+      return;
+    }
+    if (wasPlaying) await player.play();
+    if (!await player.firstFrameRendered) return;
+    if (!mounted || !identical(_videoPlayer, player)) return;
+    _showsNativeStopMotion.value = true;
+  }
+
+  /// Returns the stop-motion composition to [_stopMotionClock] and its audio
+  /// engine, where the native player left off.
+  Future<void> _leaveNativeStopMotionPlayback() async {
+    if (!_playsStopMotionNatively) return;
+    final bloc = context.read<VideoEditorMainBloc>();
+    final wasPlaying = bloc.state.isPlaying;
+    final position = bloc.state.currentPosition;
+    _playsStopMotionNatively = false;
+    _showsNativeStopMotion.value = false;
+    await _releasePlayer();
+    if (!mounted || _playsStopMotionNatively) return;
+    _stopMotionClock.seek(position);
+    await _syncStopMotionAudio();
+    if (!mounted || _playsStopMotionNatively) return;
+    if (wasPlaying) _stopMotionClock.play(from: position);
+  }
+
+  /// Follows a change to the stills of the stop-motion composition: the
+  /// native player's videos no longer show them, so the composition goes
+  /// back to [_stopMotionClock] until new ones are assembled, which happens
+  /// at once while an effect needs them.
+  void _onStopMotionFramesChanged() {
+    final clips = ref.read(clipManagerProvider).clips;
+    final isStopMotion = isStopMotionComposition(clips);
+    if (_playsStopMotionNatively && !isStopMotion) {
+      // Footage joined the stills: the player is the composition's own now,
+      // which the clip-path listener reloads.
+      _playsStopMotionNatively = false;
+      _showsNativeStopMotion.value = false;
+      return;
+    }
+    if (_playsStopMotionNatively && !_stopMotionPreviews.hasStandIns(clips)) {
+      _runDetached(
+        _leaveNativeStopMotionPlayback(),
+        'return stop-motion to its stills',
+      );
+    }
+    if (isStopMotion) {
+      // Editing stills shows them at once; their effects follow when the
+      // new videos land, without covering the edit with a spinner.
+      _syncStopMotionPlayback(
+        hasFrameEffects: _stopMotionNeedsNativePlayer,
+        showsWait: false,
+      );
+    }
+  }
+
+  /// Starts assembling the stop-motion composition's videos as soon as an
+  /// editor opens whose effects need them, so a picked effect rarely waits.
+  void _prepareStopMotionVideos() {
+    final clips = ref.read(clipManagerProvider).clips;
+    if (!isStopMotionComposition(clips)) return;
+    _stopMotionPreviews.ensureRendered(clips);
   }
 
   /// Coalesces volume-history writes from clip and audio revision changes.
@@ -1681,7 +1874,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     Duration position, {
     Duration? playTimePosition,
   }) async {
-    if (_isStopMotionComposition) {
+    if (_usesStopMotionClock) {
       _stopMotionClock.seek(position);
       return;
     }
@@ -1909,9 +2102,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   void _initializeController() {
     _proVideoController =
         ProVideoController(
-          videoPlayer: ValueListenableBuilder(
-            valueListenable: _isPlayerReadyNotifier,
-            builder: (_, isPlayerReady, _) {
+          videoPlayer: ListenableBuilder(
+            listenable: Listenable.merge([
+              _isPlayerReadyNotifier,
+              _showsNativeStopMotion,
+            ]),
+            builder: (_, _) {
               return Consumer(
                 builder: (context, ref, _) {
                   final clip = ref.watch(
@@ -1925,6 +2121,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                       VideoEditorClipPreview(
                         clip: clip,
                         controller: _videoPlayer,
+                        playsStopMotionAsVideo: _showsNativeStopMotion.value,
                         bodySize: widget.bodySize,
                         renderSize: widget.renderSize,
                         playTime: VideoEditorScope.of(context).playTimeNotifier,
@@ -1935,12 +2132,19 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                           child: VideoEditorEffectsPreview(child: frame),
                         ),
                       ),
+                      // A transition seam, or the video a stop-motion
+                      // composition needs for a picked effect, on its way.
                       Positioned.fill(
-                        child: ValueListenableBuilder<int>(
-                          valueListenable: _composition.pendingSeamRenders,
-                          builder: (_, count, _) => AnimatedSwitcher(
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _composition.pendingSeamRenders,
+                            _awaitsStopMotionVideo,
+                          ]),
+                          builder: (_, _) => AnimatedSwitcher(
                             duration: const Duration(milliseconds: 200),
-                            child: count == 0
+                            child:
+                                _composition.pendingSeamRenders.value == 0 &&
+                                    !_awaitsStopMotionVideo.value
                                 ? const SizedBox.shrink()
                                 : const ColoredBox(
                                     color: Color.fromARGB(140, 0, 0, 0),
@@ -2267,11 +2471,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Unlike in the export, the effects run through every clip, also past
   /// where the export stops (see `TransitionTimelineMap.throughAllClips`).
   void _syncFrameEffects() {
-    final player = _videoPlayer;
-    if (player == null || !mounted) return;
+    if (!mounted) return;
     final state = context.read<VideoEditorEffectsCubit>().state;
-    final clips = context.read<ClipEditorBloc>().state.clips;
-    final timelineMap = TransitionTimelineMap.fromClips(clips).throughAllClips;
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;
@@ -2288,6 +2489,13 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             : null,
       ),
     ];
+    // Only the native player draws these; a frames-only stop-motion
+    // composition moves there while any is on.
+    _syncStopMotionPlayback(hasFrameEffects: effects.isNotEmpty);
+    final player = _videoPlayer;
+    if (player == null) return;
+    final clips = context.read<ClipEditorBloc>().state.clips;
+    final timelineMap = TransitionTimelineMap.fromClips(clips).throughAllClips;
     final soundLevels = context
         .read<VideoEditorAudioVisualizerCubit>()
         .state
@@ -2384,7 +2592,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   Future<void> _syncAudioTracks() async {
     // Frames-only composition: no native player exists to carry the tracks —
     // schedule them on the stop-motion audio engine instead.
-    if (_isStopMotionComposition) {
+    if (_usesStopMotionClock) {
       await _syncStopMotionAudio();
       return;
     }
@@ -3040,7 +3248,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // A stop-motion composition has no native player — its playback is
     // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
-    final wasPlaying = _isStopMotionComposition
+    final wasPlaying = _usesStopMotionClock
         ? context.read<VideoEditorMainBloc>().state.isPlaying
         : (_videoPlayer?.state.isPlaying ?? false);
     final resumePosition = context
@@ -3050,11 +3258,13 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // The stop-motion clock (and its audio engine) is widget-driven, not part
     // of the native player teardown below — without this the sounds keep
     // playing under the metadata screen.
-    if (_isStopMotionComposition) _stopMotionClock.pause();
+    if (_usesStopMotionClock) _stopMotionClock.pause();
     ref.read(videoEditorProvider.notifier).setProcessing(true);
     // Seams and speed bodies only serve the preview; still encoding, they hold
     // the export back on platforms that run one encode at a time (#10142).
+    // So do the videos a stop-motion composition plays for its effects.
     _composition.suspendRenders();
+    _stopMotionPreviews.suspendRenders();
     final scope = VideoEditorScope.of(context);
     // Until the capture is in, the layers show what goes into the frames: a
     // countdown its date rather than the time left it counts down on the
@@ -3109,7 +3319,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
     // guard below would take as "nothing to resume"); restarting
     // [_stopMotionClock] is the whole resume, apart from the detached clips.
-    if (_isStopMotionComposition && wasPlaying) {
+    if (_usesStopMotionClock && wasPlaying) {
       _stopMotionClock.play(from: resumePosition);
     }
     final isLatestDone = await VideoEditorCanvas.isLatestDoneAfterRender(
@@ -3127,7 +3337,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // Like the players, the preview renders wait for the export to finish;
     // [_initializePlayer] asks for them again.
     _composition.resumeRenders();
-    if (_isStopMotionComposition || _clipPaths.isEmpty) return;
+    _stopMotionPreviews.resumeRenders();
+    if (_usesStopMotionClock) {
+      // An assembly the export cancelled starts again.
+      _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+      return;
+    }
+    // A stop-motion composition on the native player comes back to it, from
+    // the videos it already played.
+    if (_clipPaths.isEmpty && !_playsStopMotionNatively) return;
     await _initializePlayer(
       ref.read(clipManagerProvider).clips,
       startPosition: resumePosition,
@@ -3250,6 +3468,18 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         if (listEquals(prevSorted, currSorted)) return;
 
         _onClipPathsChanged(clipPaths);
+      },
+    );
+
+    // A stop-motion composition on the native player plays videos of its
+    // stills, which an edit to them outdates.
+    ref.listen<List<String?>>(
+      clipManagerProvider.select(
+        (s) => s.clips.map(StopMotionPreviewRenderService.keyOf).toList(),
+      ),
+      (previous, current) {
+        if (listEquals(previous, current)) return;
+        _onStopMotionFramesChanged();
       },
     );
 
@@ -3431,6 +3661,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   .previewCustomEffects
                   .any((effect) => effect.shapeMask != null),
           listener: (context, state) => _syncFrameEffects(),
+        ),
+        // A stop-motion composition plays these editors' effects on the
+        // native player, from videos assembled ahead of the first pick.
+        BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
+          listenWhen: (previous, current) =>
+              previous.openSubEditor != current.openSubEditor &&
+              (current.openSubEditor == SubEditorType.effects ||
+                  current.openSubEditor == SubEditorType.tune),
+          listener: (context, state) => _prepareStopMotionVideos(),
         ),
         // The Adjust editor previews its highlights, shadows, vibrance and
         // sharpening sliders on the native player while it is open.
