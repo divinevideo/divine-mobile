@@ -212,6 +212,9 @@ class VideoEditorClipLibrarySaveService {
           parameters: parameters,
           editorStateHistory: draft.editorStateHistory,
           taskId: renderId,
+          // A library clip is material for another edit, whose export turns
+          // the mix down; turning it down here too would only cost time.
+          maxLoudness: null,
         );
 
     final (rendered, proofJson) = chooseMissingStickers == null

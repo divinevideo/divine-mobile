@@ -234,6 +234,7 @@ In the feed the player draws social and interactive stickers again over the vide
 ## Export
 
 - 1080p at 8 Mbps. If the encoder fails, the render tries 1080p once more after a 0.8 s pause, then 720p at 4 Mbps.
+- A mix louder than −14 LUFS (integrated, ITU-R BS.1770) is turned down to it, so a boosted song does not play far louder than the videos around it; a quieter mix keeps its level ([#10252](https://github.com/divinevideo/divine-mobile/issues/10252)).
 - ProofMode signing, which can be retried if it fails.
 - One progress indicator for render, stop-motion assembly and signing, with a retry if it fails. A watchdog stops a render after 5 minutes.
 - Cover image picked from a frame of the video.
@@ -244,7 +245,7 @@ In the feed the player draws social and interactive stickers again over the vide
 
 Open feature requests for things the editor does not do yet:
 
-- Audio: evening out loudness between videos ([#3789](https://github.com/divinevideo/divine-mobile/issues/3789)) and within the exported video ([#10252](https://github.com/divinevideo/divine-mobile/issues/10252)), a larger sound library and sound suggestions per video ([#8338](https://github.com/divinevideo/divine-mobile/issues/8338)).
+- Audio: evening out loudness between videos ([#3789](https://github.com/divinevideo/divine-mobile/issues/3789)), a larger sound library and sound suggestions per video ([#8338](https://github.com/divinevideo/divine-mobile/issues/8338)).
 - Clips: ghost mode for smoother transitions and loops ([#9573](https://github.com/divinevideo/divine-mobile/issues/9573)), a smoother jump when the video loops back to its start ([#9587](https://github.com/divinevideo/divine-mobile/issues/9587); Align loop covers part of it).
 - Stickers: NIP-30 stickers ([#2265](https://github.com/divinevideo/divine-mobile/issues/2265)).
 - Frames around the video ([#7099](https://github.com/divinevideo/divine-mobile/issues/7099)).
