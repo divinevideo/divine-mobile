@@ -381,6 +381,13 @@ void retryAccountEnforcementStatus(ProviderContainer container) {
   container.invalidate(accountEnforcementStatusProvider);
 }
 
+/// Refreshes a settled status when the user opens Account Status again.
+/// The short-lived interactive result is reserved for resume invalidation.
+void refreshAccountEnforcementOnVisit(ProviderContainer container) {
+  container.read(_interactiveStatusRetryProvider).clearSettled();
+  container.invalidate(accountEnforcementStatusProvider);
+}
+
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
   // Drop the in-flight interactive read as well as the settled one: it was
   // sent before the restriction, so joining it or adopting its answer could

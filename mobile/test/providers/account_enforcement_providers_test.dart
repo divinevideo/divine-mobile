@@ -449,6 +449,26 @@ void main() {
       },
     );
 
+    test(
+      'a fresh Account Status visit does not reuse a settled retry',
+      () async {
+        final harness = _FlipHarness();
+        addTearDown(harness.container.dispose);
+        expect((await harness.read()).isEnforced, isFalse);
+
+        retryAccountEnforcementStatus(harness.container);
+        await harness.interactiveStarted.future;
+        harness.release();
+        expect((await harness.read()).isEnforced, isFalse);
+
+        // The interactive result remains available for a nearby resume, but
+        // reopening Account Status explicitly requests a new server answer.
+        refreshAccountEnforcementOnVisit(harness.container);
+        expect((await harness.read()).isEnforced, isTrue);
+        expect(harness.requests, 3);
+      },
+    );
+
     group('a restriction reported during an interactive read', () {
       test('is not overwritten when the stale read settles before the '
           'rebuild', () async {

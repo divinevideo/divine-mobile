@@ -74,7 +74,9 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
       // fetch is left alone, since invalidating would discard and repeat it.
       final current = ref.read(accountEnforcementStatusProvider);
       if (!current.isLoading) {
-        ref.invalidate(accountEnforcementStatusProvider);
+        refreshAccountEnforcementOnVisit(
+          ProviderScope.containerOf(context, listen: false),
+        );
       }
     });
   }
