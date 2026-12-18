@@ -275,6 +275,10 @@ class _PeopleListRows extends StatelessWidget {
       child: CustomScrollView(
         key: ValueKey((state.activeOwnerPubkey, pubkey)),
         controller: scrollController,
+        // CustomScrollView, unlike ListView.builder, does not tell screen
+        // readers how many items it holds. Only the rows count; the
+        // explainer above them carries no semantic index.
+        semanticChildCount: editableLists.length,
         slivers: [
           const SliverToBoxAdapter(child: _PeopleListExplainer()),
           SliverList.builder(

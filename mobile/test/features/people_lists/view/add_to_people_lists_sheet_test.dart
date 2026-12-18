@@ -333,6 +333,37 @@ void main() {
       );
 
       testWidgetsWithSurfaceSize(
+        'tells screen readers how many lists there are, not counting the '
+        'explainer',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          when(() => bloc.state).thenReturn(
+            _stateWith(
+              lists: [
+                _buildList(id: 'list-1', name: 'Close Friends'),
+                _buildList(id: 'list-2', name: 'Skaters'),
+                _buildList(id: 'list-3', name: 'Musicians'),
+              ],
+            ),
+          );
+
+          await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
+
+          final counts = <int?>[];
+          bool visit(SemanticsNode node) {
+            final data = node.getSemanticsData();
+            if (data.scrollExtentMax != null) counts.add(data.scrollChildCount);
+            node.visitChildren(visit);
+            return true;
+          }
+
+          visit(tester.getSemantics(find.byType(CustomScrollView)));
+          expect(counts, equals([3]));
+          semantics.dispose();
+        },
+      );
+
+      testWidgetsWithSurfaceSize(
         'rows carry the collage, the member count, and a check on each '
         'list that already holds the person',
         (tester) async {
