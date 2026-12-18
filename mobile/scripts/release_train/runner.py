@@ -318,8 +318,12 @@ def reconcile_android_uploads(state, snapshot, ledger):
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
 
+    # A build Play already lists on internal is never retried, even while an
+    # unhealthy read keeps its record unresolved.
+    if state.get("deferred_android", {}).get("number") in uploaded:
+        state.pop("deferred_android")
     for record in pending:
-        if record.get("status") == "deferred":
+        if record.get("status") == "deferred" and record["number"] not in uploaded:
             if (
                 state.get("deferred_android")
                 and state["deferred_android"]["number"] != record["number"]

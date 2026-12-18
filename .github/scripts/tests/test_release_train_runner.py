@@ -1615,6 +1615,23 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         with self.assertRaisesRegex(ProviderError, "Multiple deferred"):
             runner.reconcile_android_uploads({}, snap, ledger)
 
+    def test_deferral_already_on_internal_is_not_retried_during_a_play_rejection(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            f"uploads/android/{n}.json": {"number": n, "status": "deferred"}
+            for n in (950, 1000)
+        })
+        snap = {"android": {
+            "lifecycle_complete": True, "play_rejected": [{"track": "production", "builds": []}],
+            "error": "Google Play release rejected; resolve the provider rejection",
+            "internal": [{"number": 950}], "production": [{"number": 940}],
+        }}
+        for prior in ({}, {"deferred_android": {"number": 950}}):
+            with self.subTest(prior=prior):
+                state = copy.deepcopy(prior)
+                runner.reconcile_android_uploads(state, snap, ledger)
+                self.assertEqual(state["deferred_android"]["number"], 1000)
+                self.assertNotIn(950, state.get("resolved_android_uploads", []))
+
     def test_retry_observation_cannot_clear_a_hold_on_incomplete_play_read(self):
         action = {"kind": "retry-android-upload", "platform": "android", "number": 950}
         state = {
