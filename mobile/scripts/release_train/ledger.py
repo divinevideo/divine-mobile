@@ -54,7 +54,7 @@ class LedgerError(RuntimeError):
 
 
 class LedgerStore(Protocol):
-    def paths(self) -> frozenset[str]: ...
+    def paths(self, *, refresh=False) -> frozenset[str]: ...
 
     def read_json(self, path: str) -> dict: ...
 
@@ -113,8 +113,8 @@ class GhLedgerStore:
             ["gh", "api", *args], capture_output=True, text=True, check=False, **kwargs
         )
 
-    def paths(self) -> frozenset[str]:
-        if self._paths is None:
+    def paths(self, *, refresh=False) -> frozenset[str]:
+        if refresh or self._paths is None:
             result = self._gh(
                 f"repos/{self._repository}/git/trees/{self._branch}?recursive=1"
             )

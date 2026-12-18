@@ -843,6 +843,43 @@ class RetryIdentityTest(unittest.TestCase):
             self.assertTrue(actions[0]["skip_play_upload"])
             state["last_build_started"] = {}
 
+    def test_promotion_refreshes_the_ledger_after_planning(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.refresh_store_authorization = Mock()
+        runtime.play, runtime.claim, runtime.deploy = Mock(), Mock(), Mock()
+        action = {"kind": "play-production", "platform": "android",
+                  "build": {"number": 10, "sha": "a" * 40},
+                  "release_notes": release_train_fakes.release_notes_bundle("android")}
+        rejected = {"tree": [{"path": "uploads/android/10.invalid.json"}]}
+        for result in (Mock(returncode=0, stdout=json.dumps(rejected)), runner.LedgerError("unavailable")):
+            with self.subTest(result=result):
+                runtime.ledger = runner.GhLedgerStore("fixture")
+                runtime.ledger._paths = frozenset()
+                runtime.ledger._gh = Mock(side_effect=[result])
+                plan = {"actions": [action]}
+                state = {}
+                execute_plan(plan, state, {"now": 3600}, Store(), runtime)
+                runtime.play.promote.assert_not_called()
+                self.assertTrue(plan["errors"])
+                self.assertFalse(state.get("holds"))
+                self.assertFalse(state.get("operations"))
+
+    def test_production_draft_cannot_clear_an_ordinary_upload_failure(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": {"number": 10, "status": "failed"},
+        })
+        android = {"lifecycle_complete": True, "internal": [], "production": [{"number": 9}]}
+        hold = {"android": "android-upload:10"}
+        state = {"holds": hold.copy()}
+        for releases in ([{"status": "draft", "builds": [{"number": 10}]}], []):
+            android["releases"] = releases
+            runner.reconcile_android_uploads(state, {"android": android}, ledger)
+            self.assertEqual(state["holds"], hold)
+            self.assertNotIn(10, state.get("resolved_android_uploads", []))
+        android["internal"] = [{"number": 10}]
+        runner.reconcile_android_uploads(state, {"android": android}, ledger)
+        self.assertNotIn("android", state["holds"])
+
     def test_unreadable_internal_artifact_blocks_promotion_but_not_direct_builds(self):
         from test_release_train_coordinator import snapshot
 
@@ -1432,6 +1469,7 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
             return {'id': 'edit'}
 
         runtime = Runtime.__new__(Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore()
         runtime.env = {'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON': 'protected-credentials'}
         runtime.play = Play('snapshot-play', request=http)
         original_client = runtime.play
@@ -1800,6 +1838,7 @@ class BeforeStoreMutationFailureTest(unittest.TestCase):
                   'build': {'id': '10', 'number': 10, 'sha': 'a' * 40},
                   'release_notes': release_notes_bundle('android')}
         runtime = Runtime.__new__(Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore()
         runtime.env = {'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON': 'test-credentials'}
         store_calls = []
 

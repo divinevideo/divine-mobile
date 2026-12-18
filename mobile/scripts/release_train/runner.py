@@ -367,6 +367,7 @@ def reconcile_android_uploads(state, snapshot, ledger):
     android = snapshot.get("android", {})
     healthy = _play_healthy(android)
     uploaded = observed_android_uploads(android)
+    internal = {b["number"] for b in android.get("internal", [])}
     highest_published = max(
         (b["number"] for b in android.get("production", [])), default=0
     )
@@ -402,7 +403,10 @@ def reconcile_android_uploads(state, snapshot, ledger):
             if number < state.get("healthy_android_production", 0):
                 resolve_android_upload(state, number)
             continue
-        if healthy and (number in uploaded or number <= highest_published):
+        # A draft proves binary delivery but cannot clear an ordinary
+        # failure hold. It may disappear without ever reaching testers.
+        delivered = internal if record.get("status") == "failed" else uploaded
+        if healthy and (number in delivered or number <= highest_published):
             resolve_android_upload(state, number)
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
@@ -425,7 +429,9 @@ def reconcile_android_uploads(state, snapshot, ledger):
         state.pop("deferred_android")
     deferred = state.get("deferred_android")
     for record in pending:
-        if record["number"] in uploaded:
+        if record["number"] in internal or (
+            record.get("status") == "deferred" and record["number"] in uploaded
+        ):
             continue
         if record.get("status") == "deferred":
             if deferred and deferred["number"] != record["number"]:
@@ -2218,7 +2224,21 @@ class Runtime:
             bundle = self.prepared_bundle(action)
             notes = notes_for(bundle, "google_play")
             self.refresh_store_authorization(platform)
-            self.play.promote(build["number"], notes=notes)
+            # Planning and promotion can be minutes apart. A publisher
+            # may have recorded a rejection since the cached ledger scan.
+            number = build["number"]
+            try:
+                paths = self.ledger.paths(refresh=True)
+                artifact = f"artifacts/android/{number}.json"
+                if f"uploads/android/{number}.invalid.json" in paths or (
+                    artifact in paths and self.ledger.read_json(artifact).get("play_bundle_error")
+                ):
+                    raise BeforeStoreMutationError(f"Cannot promote rejected Android build {number}")
+            except LedgerError:
+                raise BeforeStoreMutationError(
+                    f"Cannot verify Android build {number} before promotion"
+                ) from None
+            self.play.promote(number, notes=notes)
             self.claim(build, "play-production")
             state["last_play_promotion"] = snapshot["now"]
             self.deploy("android-play-production", build, "in_progress", state)

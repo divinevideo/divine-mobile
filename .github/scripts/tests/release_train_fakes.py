@@ -43,7 +43,7 @@ class MemoryLedgerStore:
         self.files = copy.deepcopy(files or {})
         self.creates = []
 
-    def paths(self):
+    def paths(self, *, refresh=False):
         return frozenset(self.files)
 
     def read_json(self, path):
