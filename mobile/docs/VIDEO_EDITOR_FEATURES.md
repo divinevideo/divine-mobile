@@ -234,7 +234,7 @@ In the feed the player draws social and interactive stickers again over the vide
 ## Export
 
 - 1080p at 8 Mbps. If the encoder fails, the render tries 1080p once more after a 0.8 s pause, then 720p at 4 Mbps.
-- A mix louder than −14 LUFS (integrated, ITU-R BS.1770) is turned down to it, so a boosted song does not play far louder than the videos around it; a quieter mix keeps its level ([#10252](https://github.com/divinevideo/divine-mobile/issues/10252)). The web export keeps every level.
+- A mix louder than −14 LUFS (integrated, ITU-R BS.1770) is turned down to it, so a boosted song does not play far louder than the videos around it; a quieter mix keeps its level ([#10252](https://github.com/divinevideo/divine-mobile/issues/10252)).
 - ProofMode signing, which can be retried if it fails.
 - One progress indicator for render, stop-motion assembly and signing, with a retry if it fails. A watchdog stops a render after 5 minutes.
 - Cover image picked from a frame of the video.
