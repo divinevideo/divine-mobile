@@ -268,9 +268,10 @@ class VideoEditorProviderState {
 
   /// Content warnings the edit makes mandatory, which the creator cannot turn
   /// off: flashing lights when the final render's flash check found it
-  /// flashing beyond WCAG 2.3.1, or, until the render holds a current check,
-  /// while the video has a flashing effect on the timeline, or
-  /// [finalRenderedClip] has one baked in or shows a flash transition.
+  /// flashing beyond WCAG 2.3.1, or, until the render holds a check that
+  /// decides (see [flashCheckDecides]), while the video has a flashing
+  /// effect on the timeline, or [finalRenderedClip] has one baked in or
+  /// shows a flash transition.
   Set<ContentLabel> get requiredContentWarnings => {
     ...effectContentWarnings,
     ...measuredContentWarnings,
@@ -279,10 +280,11 @@ class VideoEditorProviderState {
   /// Content warnings the video's effects make mandatory: flashing lights
   /// while it has a flashing effect, or [finalRenderedClip] has one baked in
   /// from a clip or a video layer or shows a flash transition (see
-  /// [bakedEffectContentWarningsFor]), and holds no current flash check. Once it does, the measurement decides
-  /// instead; see [hasCurrentFlashCheck].
+  /// [bakedEffectContentWarningsFor]), and holds no flash check that decides
+  /// alone. Once it does, the measurement decides instead; see
+  /// [flashCheckDecides].
   Set<ContentLabel> get effectContentWarnings =>
-      hasCurrentFlashCheck(finalRenderedClip)
+      flashCheckDecides(finalRenderedClip)
       ? const {}
       : {
           ...?editorEditingParameters?.requiredContentWarnings,
@@ -290,12 +292,12 @@ class VideoEditorProviderState {
         };
 
   /// Content warnings the edit makes mandatory until [finalRenderedClip]
-  /// holds a current flash check: [effectContentWarnings], plus flashing
-  /// lights while the export of [clips] shows a flash transition (see
-  /// [transitionContentWarningsFor]). The clips live in the clip manager, not
-  /// in this state.
+  /// holds a flash check that decides alone (see [flashCheckDecides]):
+  /// [effectContentWarnings], plus flashing lights while the export of
+  /// [clips] shows a flash transition (see [transitionContentWarningsFor]).
+  /// The clips live in the clip manager, not in this state.
   Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
-      hasCurrentFlashCheck(finalRenderedClip)
+      flashCheckDecides(finalRenderedClip)
       ? const {}
       : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
 

@@ -146,6 +146,23 @@ void main() {
         expect(stale.requiredContentWarnings, {ContentLabel.flashingLights});
       });
 
+      test('keeps the warning of a flashing effect when the classifier '
+          'passed over a crossing', () {
+        final burst = measured(
+          const ClipFlashCheck(passedOver: true),
+          editorEditingParameters: strobe,
+        );
+
+        expect(burst.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('adds nothing for a render without flashing effects whose '
+          'classifier passed over a crossing', () {
+        final stopMotion = measured(const ClipFlashCheck(passedOver: true));
+
+        expect(stopMotion.requiredContentWarnings, isEmpty);
+      });
+
       test('adds nothing for a render within the limits', () {
         final calm = measured(const ClipFlashCheck());
 

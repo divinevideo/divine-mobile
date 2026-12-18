@@ -115,7 +115,10 @@ class FlashCheckService {
         name: 'FlashCheckService',
         category: .video,
       );
-      return ClipFlashCheck(kind: result.kind);
+      return ClipFlashCheck(
+        kind: result.kind,
+        passedOver: result.dismissedCount > 0,
+      );
     } finally {
       worker?.dispose();
     }
