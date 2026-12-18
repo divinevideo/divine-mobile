@@ -10,9 +10,9 @@ import 'package:pro_image_editor/features/filter_editor/utils/combine_color_matr
 import 'package:pro_image_editor/pro_image_editor.dart'
     show FilterMatrix, FilterModel, TuneAdjustmentItem;
 
-/// The look the camera settings page sets before a take: one of the editor's
-/// filters, and contrast, saturation and sharpness, each in the units of the
-/// editor's Adjust slider of the same kind.
+/// The look set on the camera before a take: one of the editor's filters, and
+/// contrast, saturation and sharpness, each in the units of the editor's
+/// Adjust slider of the same kind.
 ///
 /// Neither camera API offers these for video, so the recording stays the raw
 /// camera picture. Each take carries the look instead

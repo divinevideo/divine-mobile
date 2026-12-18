@@ -366,8 +366,9 @@ class VideoRecorderBlocState extends Equatable {
   /// Which picture settings the active camera supports.
   final CameraPictureCapabilities pictureCapabilities;
 
-  /// The filter, contrast, saturation and sharpness set on the camera
-  /// settings page, the filter also by a swipe across the viewfinder.
+  /// The filter, contrast, saturation and sharpness the next takes carry: the
+  /// filter is picked on the filter strip or by a swipe across the
+  /// viewfinder, the rest on the camera settings page.
   ///
   /// Kept until the recorder closes, across camera flips, lens changes and
   /// trips to the editor or the library, since it lives here rather than on

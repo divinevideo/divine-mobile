@@ -419,7 +419,8 @@ final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
 /// Sets the filter, contrast, saturation and sharpness the takes recorded
 /// from now on carry into the editor; see [VideoRecorderBlocState.captureLook].
 ///
-/// Sent on every slider tick while dragging; the latest one wins.
+/// Sent on every slider tick while dragging and for each filter the strip
+/// picks; the latest one wins.
 final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
   const VideoRecorderCaptureLookChanged(this.look);
 
