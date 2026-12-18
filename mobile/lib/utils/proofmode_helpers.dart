@@ -42,4 +42,25 @@ extension ProofModeHelpers on VideoEvent {
   bool get shouldShowProofModeBadge {
     return hasProofMode && !countsAsArchiveVine;
   }
+
+  /// Whether the backend verified this video's proof, at the mobile or the
+  /// web level.
+  ///
+  /// The `verification` tag does not count on its own: its publisher wrote
+  /// it, and [VideoEvent.isVerifiedMobile] and [VideoEvent.isVerifiedWeb]
+  /// take their word. Use this where the app says "Verified" in its own
+  /// voice.
+  bool get hasVerifiedProof =>
+      hasVerifiedMobileProof || _verifiedProofLevel == 'verified_web';
+
+  /// Whether the backend verified this video's proof at the mobile level:
+  /// recorded with the app's camera and attested by the device.
+  bool get hasVerifiedMobileProof => _verifiedProofLevel == 'verified_mobile';
+
+  /// The level of the proof the backend verified, or null when it has not
+  /// verified one, whatever the video's own tags say.
+  String? get _verifiedProofLevel {
+    final summary = proofSummary;
+    return summary != null && summary.isVerified ? summary.level : null;
+  }
 }
