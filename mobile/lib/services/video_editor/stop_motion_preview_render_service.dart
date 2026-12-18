@@ -165,7 +165,7 @@ class StopMotionPreviewRenderService {
 
     // Cancelled, superseded by newer stills, suspended or disposed meanwhile.
     if (!identical(_inFlight[clip.id], assembly)) {
-      if (outputPath != null) await _deleteQuietly(outputPath);
+      if (outputPath != null) _deleteQuietly(outputPath);
       return;
     }
     _inFlight.remove(clip.id);
@@ -181,7 +181,7 @@ class StopMotionPreviewRenderService {
     final previous = _standIns[clip.id];
     _standIns[clip.id] = _StandIn(key: key, path: outputPath);
     _failedKeys.remove(clip.id);
-    if (previous != null) unawaited(_deleteQuietly(previous.path));
+    if (previous != null) _deleteQuietly(previous.path);
     _onSettled(rendered: true);
   }
 
@@ -212,7 +212,7 @@ class StopMotionPreviewRenderService {
     [..._inFlight.keys].forEach(_cancel);
     _disposed = true;
     for (final standIn in _standIns.values) {
-      unawaited(_deleteQuietly(standIn.path));
+      _deleteQuietly(standIn.path);
     }
     _standIns.clear();
     _pendingRenders.dispose();
@@ -223,10 +223,13 @@ class StopMotionPreviewRenderService {
     _pendingRenders.value = _inFlight.length;
   }
 
-  Future<void> _deleteQuietly(String path) async {
+  /// Deletes [path] before returning, so a replaced or discarded stand-in is
+  /// gone when the caller moves on; it is one short video in the temporary
+  /// directory.
+  void _deleteQuietly(String path) {
     try {
       final file = File(path);
-      if (file.existsSync()) await file.delete();
+      if (file.existsSync()) file.deleteSync();
     } catch (e) {
       // Best-effort: the file sits in the temporary directory, which the
       // system clears in time.
