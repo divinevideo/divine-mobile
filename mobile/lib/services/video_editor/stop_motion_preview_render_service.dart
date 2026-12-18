@@ -1,0 +1,254 @@
+// ABOUTME: Assembles frames-only stop-motion clips into temporary videos the
+// ABOUTME: editor's native player plays, so it can draw Divine's own effects
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
+import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_editor/video_render_watchdog.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show EditorVideo, RenderCanceledException;
+import 'package:unified_logger/unified_logger.dart';
+
+/// Assembles [frames] under [taskId] into a video file, returning its path or
+/// `null` when the assembly failed.
+typedef StopMotionPreviewAssembler = Future<String?> Function({
+  required List<StopMotionClipFrame> frames,
+  required model.AspectRatio aspectRatio,
+  required String taskId,
+});
+
+/// Renders the videos the editor's native player plays in place of
+/// frames-only stop-motion clips.
+///
+/// Divine's own effects and the Adjust editor's highlights, shadows, vibrance
+/// and sharpening are drawn by the native player, which needs a video file.
+/// A frames-only stop-motion clip has none until the export assembles one,
+/// so without a stand-in the preview never showed them. Each stand-in plays
+/// the clip's stills once, held as long as the timeline holds them.
+///
+/// One stand-in is kept per clip, for the stills and aspect ratio it was
+/// assembled from; any change to them asks for a new one, and the old file is
+/// deleted once that lands. Assemblies run in the background, and a failed
+/// one is not retried until the stills change.
+class StopMotionPreviewRenderService {
+  StopMotionPreviewRenderService({
+    required void Function({required bool rendered}) onSettled,
+    StopMotionPreviewAssembler? assemble,
+    Future<void> Function(String taskId)? cancelTask,
+  }) : _onSettled = onSettled,
+       _assemble = assemble ?? StopMotionRenderService.assemblePreview,
+       _cancelTask = cancelTask ?? VideoEditorRenderService.cancelTask;
+
+  static const _logName = 'StopMotionPreviewRenderService';
+
+  /// Told when an assembly ends, whether a stand-in [rendered] or not. One
+  /// this service cancelled or superseded is not reported.
+  final void Function({required bool rendered}) _onSettled;
+  final StopMotionPreviewAssembler _assemble;
+  final Future<void> Function(String taskId) _cancelTask;
+
+  /// The finished stand-in of each clip, by clip id.
+  final _standIns = <String, _StandIn>{};
+
+  /// The running assembly of each clip, by clip id.
+  final _inFlight = <String, _Assembly>{};
+
+  /// The stills an assembly failed for, by clip id, so the same stills are not
+  /// assembled again on every effect change.
+  final _failedKeys = <String, String>{};
+
+  final _pendingRenders = ValueNotifier<int>(0);
+  var _taskCount = 0;
+  var _suspended = false;
+  var _disposed = false;
+
+  /// How many stand-ins are being assembled.
+  ValueListenable<int> get pendingRenders => _pendingRenders;
+
+  /// What a stand-in is assembled from: the aspect ratio and each still with
+  /// its hold. `null` for a clip that needs no stand-in.
+  static String? keyOf(DivineVideoClip clip) {
+    final frames = clip.stopMotionFrames;
+    if (!clip.isStopMotion || frames == null) return null;
+    return [
+      clip.targetAspectRatio.name,
+      for (final frame in frames)
+        '${frame.path}@${frame.duration.inMicroseconds}',
+    ].join('|');
+  }
+
+  /// [clip] as the native player plays it: for a frames-only stop-motion clip
+  /// with a finished stand-in, a plain video clip of the stand-in's file,
+  /// framed like it; otherwise `null`.
+  DivineVideoClip? standInFor(DivineVideoClip clip) {
+    final key = keyOf(clip);
+    final standIn = _standIns[clip.id];
+    if (key == null || standIn == null || standIn.key != key) return null;
+    return clip.copyWith(
+      video: EditorVideo.file(standIn.path),
+      // The stills are cropped to the target shape when assembled.
+      videoAspectRatio: clip.targetAspectRatio.value,
+      clearStopMotionFrames: true,
+    );
+  }
+
+  /// Whether every frames-only stop-motion clip in [clips] has a finished
+  /// stand-in, so the native player can play all of them.
+  bool hasStandIns(List<DivineVideoClip> clips) => clips.every(
+    (clip) => keyOf(clip) == null || standInFor(clip) != null,
+  );
+
+  /// Starts assembling the stand-ins [clips] lack. Idempotent: a clip whose
+  /// stand-in is finished, being assembled or failed for its current stills
+  /// is skipped, so it is safe to call on every change. An older assembly of
+  /// a clip whose stills changed is cancelled, as is one running for a clip
+  /// that is back on the stills of its finished stand-in.
+  void ensureRendered(List<DivineVideoClip> clips) {
+    if (_disposed || _suspended) return;
+    for (final clip in clips) {
+      final key = keyOf(clip);
+      if (key == null) continue;
+      if (_standIns[clip.id]?.key == key) {
+        // Back on stills it has a video of (an undo, say): an assembly of
+        // the stills it left would replace, and delete, that video.
+        _cancel(clip.id);
+        continue;
+      }
+      if (_inFlight[clip.id]?.key == key) continue;
+      if (_failedKeys[clip.id] == key) continue;
+      _cancel(clip.id);
+      unawaited(_render(clip, key));
+    }
+  }
+
+  Future<void> _render(DivineVideoClip clip, String key) async {
+    final taskId =
+        'stop_motion_preview_${_taskCount++}_'
+        '${DateTime.now().microsecondsSinceEpoch}';
+    final assembly = _Assembly(key: key, taskId: taskId);
+    _inFlight[clip.id] = assembly;
+    _updatePending();
+
+    String? outputPath;
+    var canceled = false;
+    try {
+      // Bounded: an assembly that never settles would keep the preview
+      // waiting for a stand-in that cannot come.
+      outputPath = await VideoRenderWatchdog.run(
+        render: _assemble(
+          frames: clip.stopMotionFrames!,
+          aspectRatio: clip.targetAspectRatio,
+          taskId: taskId,
+        ),
+        taskId: taskId,
+        cancelTask: _cancelTask,
+        timeout: VideoEditorConstants.previewRenderWatchdogTimeout,
+        reason: 'stop-motion preview assembly timed out',
+      );
+    } on RenderCanceledException {
+      canceled = true;
+    } catch (e) {
+      Log.warning(
+        '⚠️ Stop-motion preview assembly failed: $e',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      outputPath = null;
+    }
+
+    // Cancelled, superseded by newer stills, suspended or disposed meanwhile.
+    if (!identical(_inFlight[clip.id], assembly)) {
+      if (outputPath != null) await _deleteQuietly(outputPath);
+      return;
+    }
+    _inFlight.remove(clip.id);
+    _updatePending();
+
+    if (outputPath == null) {
+      // A cancellation this service did not ask for (the app went to the
+      // background, say) is no reason to give up on these stills.
+      if (!canceled) _failedKeys[clip.id] = key;
+      _onSettled(rendered: false);
+      return;
+    }
+    final previous = _standIns[clip.id];
+    _standIns[clip.id] = _StandIn(key: key, path: outputPath);
+    _failedKeys.remove(clip.id);
+    if (previous != null) unawaited(_deleteQuietly(previous.path));
+    _onSettled(rendered: true);
+  }
+
+  void _cancel(String clipId) {
+    final assembly = _inFlight.remove(clipId);
+    if (assembly == null) return;
+    _updatePending();
+    unawaited(_cancelTask(assembly.taskId));
+  }
+
+  /// Cancels the running assemblies and starts no new ones until
+  /// [resumeRenders]; finished stand-ins stay.
+  ///
+  /// The export needs the encoder to itself, as in
+  /// `PreviewComposition.suspendRenders`.
+  void suspendRenders() {
+    if (_disposed) return;
+    _suspended = true;
+    [..._inFlight.keys].forEach(_cancel);
+  }
+
+  /// Lets [ensureRendered] start assemblies again.
+  void resumeRenders() => _suspended = false;
+
+  /// Cancels the running assemblies and deletes every stand-in.
+  void dispose() {
+    if (_disposed) return;
+    [..._inFlight.keys].forEach(_cancel);
+    _disposed = true;
+    for (final standIn in _standIns.values) {
+      unawaited(_deleteQuietly(standIn.path));
+    }
+    _standIns.clear();
+    _pendingRenders.dispose();
+  }
+
+  void _updatePending() {
+    if (_disposed) return;
+    _pendingRenders.value = _inFlight.length;
+  }
+
+  Future<void> _deleteQuietly(String path) async {
+    try {
+      final file = File(path);
+      if (file.existsSync()) await file.delete();
+    } catch (e) {
+      // Best-effort: the file sits in the temporary directory, which the
+      // system clears in time.
+      Log.debug(
+        '⚠️ Failed to delete stop-motion preview $path: $e',
+        name: _logName,
+        category: LogCategory.video,
+      );
+    }
+  }
+}
+
+class _StandIn {
+  const _StandIn({required this.key, required this.path});
+
+  final String key;
+  final String path;
+}
+
+class _Assembly {
+  const _Assembly({required this.key, required this.taskId});
+
+  final String key;
+  final String taskId;
+}

@@ -67,6 +67,16 @@ class StopMotionRenderService {
   @visibleForTesting
   static Future<Duration?> Function(String outputPath)? probeDurationOverride;
 
+  /// Test-only override for [assemblePreview], as [assembleOverride] is for
+  /// [assemble]. Reset to `null` in `tearDown`.
+  @visibleForTesting
+  static Future<String?> Function({
+    required List<StopMotionClipFrame> frames,
+    required model.AspectRatio aspectRatio,
+    required String taskId,
+  })?
+  assemblePreviewOverride;
+
   /// Assembles [frames] (captured stills with their hold times, in order)
   /// into a single silent mp4 using pro_video_editor's stop-motion encoder.
   ///
@@ -103,11 +113,56 @@ class StopMotionRenderService {
 
     if (frames.isEmpty) return null;
 
+    final outputDir = await getApplicationDocumentsDirectory();
     return _renderToFile(
-      frames: frames,
+      frames: framesForMinOutputDuration(frames),
       aspectRatio: aspectRatio,
       frameRate: frameRate,
       taskId: taskId,
+      outputPath: path.join(
+        outputDir.path,
+        'stop_motion_${DateTime.now().microsecondsSinceEpoch}.mp4',
+      ),
+      kind: 'stop_motion',
+    );
+  }
+
+  /// Assembles [frames] into a temporary mp4 the editor preview plays when an
+  /// effect only the native player draws is on.
+  ///
+  /// Unlike [assemble], the stills play once, exactly as long as the timeline
+  /// shows them, so the preview's positions are the timeline's; the player
+  /// loops them itself. The resolution is the export's, as effects measure in
+  /// the frame's pixels. The file goes to the temporary directory: the caller
+  /// deletes it, and the system may too.
+  ///
+  /// Returns the output file path, or null if rendering failed.
+  ///
+  /// Throws [RenderCanceledException] when the assembly is cancelled under
+  /// [taskId].
+  static Future<String?> assemblePreview({
+    required List<StopMotionClipFrame> frames,
+    required model.AspectRatio aspectRatio,
+    required String taskId,
+  }) async {
+    final override = assemblePreviewOverride;
+    if (override != null) {
+      return override(frames: frames, aspectRatio: aspectRatio, taskId: taskId);
+    }
+
+    if (frames.isEmpty) return null;
+
+    final outputDir = await getTemporaryDirectory();
+    return _renderToFile(
+      frames: frames,
+      aspectRatio: aspectRatio,
+      frameRate: defaultFrameRate,
+      taskId: taskId,
+      outputPath: path.join(
+        outputDir.path,
+        'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}.mp4',
+      ),
+      kind: 'stop_motion_preview',
     );
   }
 
@@ -315,24 +370,20 @@ class StopMotionRenderService {
     return [for (var i = 0; i < loops; i++) ...frames];
   }
 
+  /// Encodes [frames], each held for its own duration, into [outputPath];
+  /// [kind] names the render in the [InterruptedRenderMonitor] marker.
   static Future<String?> _renderToFile({
     required List<StopMotionClipFrame> frames,
     required model.AspectRatio aspectRatio,
     required double frameRate,
+    required String outputPath,
+    required String kind,
     String? taskId,
   }) async {
-    final outputDir = await getApplicationDocumentsDirectory();
-    final outputPath = path.join(
-      outputDir.path,
-      'stop_motion_${DateTime.now().microsecondsSinceEpoch}.mp4',
-    );
-
-    final renderedFrames = framesForMinOutputDuration(frames);
-
     final data = StopMotionRenderData(
       id: taskId,
       frames: [
-        for (final frame in renderedFrames)
+        for (final frame in frames)
           StopMotionFrame(
             image: EditorLayerImage.file(frame.path),
             duration: frame.duration,
@@ -347,8 +398,8 @@ class StopMotionRenderService {
 
     try {
       Log.debug(
-        '🎞️ Assembling ${frames.length} stop-motion frame(s) '
-        '(rendered: ${renderedFrames.length}, fps: $frameRate)',
+        '🎞️ Assembling ${frames.length} stop-motion frame(s) for $kind '
+        '(fps: $frameRate)',
         name: _logName,
         category: LogCategory.video,
       );
@@ -359,7 +410,7 @@ class StopMotionRenderService {
       final result = await NativeRenderTaskRegistry.track(data.id, () {
         return InterruptedRenderMonitor.track(
           taskId: data.id,
-          kind: 'stop_motion',
+          kind: kind,
           details: describeStopMotionRender(data),
           operation: () => ProVideoEditor.instance.renderStopMotionToFile(
             outputPath,
