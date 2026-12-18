@@ -232,7 +232,7 @@ void main() {
         );
       });
 
-      testWidgets('outside taps leave the created series sheet open', (
+      testWidgets('requires explicit Skip or Add after creation', (
         tester,
       ) async {
         await openSheet(tester);
@@ -241,6 +241,12 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.seriesAddEpisodesAction), findsOneWidget);
+        await Navigator.of(
+          tester.element(find.text(l10n.seriesAddEpisodesAction)),
+        ).maybePop();
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.seriesAddEpisodesAction), findsOneWidget);
@@ -404,16 +410,28 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pump();
 
       expect(createCubit.state.addingEpisodes, isTrue);
-      await Navigator.of(
-        tester.element(find.byType(CreateSeriesEpisodeStep)),
-      ).maybePop();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-
       expect(find.byType(CreateSeriesEpisodeStep), findsOneWidget);
+    });
+
+    testWidgets('clears the busy state if the picker is removed', (
+      tester,
+    ) async {
+      final updates = StreamController<SeriesEpisodePickerState>();
+      addTearDown(updates.close);
+      await openStep(tester, updates.stream);
+
+      updates.add(
+        const SeriesEpisodePickerState(
+          status: SeriesEpisodePickerStatus.adding,
+        ),
+      );
+      await tester.pump();
+      expect(createCubit.state.addingEpisodes, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(createCubit.state.addingEpisodes, isFalse);
     });
 
     testWidgets('closes the sheet once the episodes are added', (

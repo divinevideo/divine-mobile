@@ -83,7 +83,7 @@ class CreateSeriesCubit extends Cubit<CreateSeriesState>
   /// Records whether episodes are being added to the created series.
   void episodesAdding({required bool adding}) {
     if (state.status != CreateSeriesStatus.created) return;
-    emit(
+    emitIfOpen(
       CreateSeriesState(
         status: state.status,
         series: state.series,

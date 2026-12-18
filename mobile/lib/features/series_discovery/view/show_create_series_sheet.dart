@@ -61,7 +61,15 @@ Future<ExistingVideoSeries?> showCreateSeriesSheet(
               previous.status != current.status &&
               current.status == CreateSeriesStatus.created,
           listener: (_, _) => _grow(sheetSize),
-          child: _GrowWithKeyboard(sheetSize: sheetSize, child: sheet),
+          child: BlocSelector<CreateSeriesCubit, CreateSeriesState, bool>(
+            selector: (state) => state.status == CreateSeriesStatus.created,
+            builder: (_, created) => PopScope<void>(
+              // After publishing, leave via Skip (with its visibility notice)
+              // or the successful episode add, even while the picker loads.
+              canPop: !created,
+              child: _GrowWithKeyboard(sheetSize: sheetSize, child: sheet),
+            ),
+          ),
         ),
       ),
       buildScrollBody: (scrollController) =>
@@ -247,9 +255,31 @@ class _CreateSeriesBody extends StatelessWidget {
 /// Picks the first episodes, over the nearest [CreateSeriesCubit],
 /// [SeriesEpisodePickerCubit] and the owner's profile feed, and closes the
 /// sheet once they are added.
-class CreateSeriesEpisodeStep extends StatelessWidget {
+class CreateSeriesEpisodeStep extends StatefulWidget {
   @visibleForTesting
   const CreateSeriesEpisodeStep({super.key});
+
+  @override
+  State<CreateSeriesEpisodeStep> createState() =>
+      _CreateSeriesEpisodeStepState();
+}
+
+class _CreateSeriesEpisodeStepState extends State<CreateSeriesEpisodeStep> {
+  late final CreateSeriesCubit _creation;
+
+  @override
+  void initState() {
+    super.initState();
+    _creation = context.read<CreateSeriesCubit>();
+  }
+
+  @override
+  void dispose() {
+    // If the list becomes unavailable, the picker is removed and can no
+    // longer report its outcome. Keep the explicit Skip exit available.
+    _creation.episodesAdding(adding: false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -260,30 +290,27 @@ class CreateSeriesEpisodeStep extends StatelessWidget {
     return BlocListener<SeriesEpisodePickerCubit, SeriesEpisodePickerState>(
       listenWhen: (previous, current) => previous.status != current.status,
       listener: (context, picker) {
-        context.read<CreateSeriesCubit>().episodesAdding(
+        _creation.episodesAdding(
           adding: picker.status == SeriesEpisodePickerStatus.adding,
         );
         if (picker.status == SeriesEpisodePickerStatus.success) {
           context.popModalIfMounted();
         }
       },
-      child: PopScope<void>(
-        canPop: status != SeriesEpisodePickerStatus.adding,
-        child: Column(
-          children: [
-            if (status == SeriesEpisodePickerStatus.failure)
-              ListInfoFailureMessage(
-                context.l10n.seriesAddEpisodesFailure(left),
-              ),
-            Expanded(
-              child: AbsorbPointer(
-                absorbing: status == SeriesEpisodePickerStatus.adding,
-                child: const SeriesEpisodePickerGrid(),
-              ),
+      child: Column(
+        children: [
+          if (status == SeriesEpisodePickerStatus.failure)
+            ListInfoFailureMessage(
+              context.l10n.seriesAddEpisodesFailure(left),
             ),
-            const SeriesEpisodePickerAddBar(),
-          ],
-        ),
+          Expanded(
+            child: AbsorbPointer(
+              absorbing: status == SeriesEpisodePickerStatus.adding,
+              child: const SeriesEpisodePickerGrid(),
+            ),
+          ),
+          const SeriesEpisodePickerAddBar(),
+        ],
       ),
     );
   }
