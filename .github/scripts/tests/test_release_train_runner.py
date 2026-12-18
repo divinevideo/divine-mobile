@@ -741,6 +741,38 @@ class RetryIdentityTest(unittest.TestCase):
                 else:
                     self.assertEqual(android[0]["kind"], "build")
 
+    def test_a_rejected_bundle_on_internal_is_never_promoted(self):
+        from test_release_train_coordinator import snapshot
+
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"]["production"] = [{"number": 940, "version": "1.0.39"}]
+        snap["android"]["internal"] = [
+            {"number": 950, "version": "1.0.40", "sha": "a" * 40, "ci_verified": True},
+        ]
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.invalid.json": {
+                "number": 950, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        state = runner.observe(snap, {})
+        runner.reconcile_android_uploads(state, snap, ledger)
+        self.assertEqual(state["holds"]["android"], "android-upload:950")
+        runner.acknowledge(state, "android-upload:950", snap)
+        snap["now"] += 72 * 3600
+        state = runner.observe(snap, state)
+        runner.reconcile_android_uploads(state, snap, ledger)
+        levels = {"android": "production"}
+        self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
+        # Positive control: the same fully soaked build would otherwise qualify.
+        clean = state | {"invalid_android_uploads": []}
+        self.assertEqual(runner.plan_tick(snap, clean, levels)["actions"][0]["kind"], "play-production")
+        direct = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android/950.json": {"play_bundle_error": "Missing Android library"},
+        })
+        runner.reconcile_android_uploads(clean, snap, direct)
+        self.assertFalse(runner.plan_tick(snap, clean, levels)["actions"])
+
     def test_only_healthy_play_supersession_retires_a_bundle_rejection(self):
         ledger = release_train_fakes.MemoryLedgerStore({
             "uploads/android/9.invalid.json": {"number": 9, "status": "failed", "reason": "invalid-bundle"},

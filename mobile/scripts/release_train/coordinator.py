@@ -835,6 +835,8 @@ def plan_tick(snapshot, state, levels):
                 b
                 for b in data.get("internal", [])
                 if b.get("ci_verified")
+                and not b.get("play_bundle_rejected")
+                and b["number"] not in state.get("invalid_android_uploads", [])
                 and periods.get(str(b["number"]), {}).get("completed")
                 and parse_version(b["version"]) > highest
             ]

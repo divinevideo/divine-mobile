@@ -48,7 +48,9 @@ Before recording a Play-bound AAB or uploading it, `publish_play_bundle.py`
 checks for `libflutter.so` and `libapp.so` under each `base/lib/<abi>/`.
 It checks ELF header length, architecture, word size, byte order and shared
 object type. This does not test loadability on a phone. Promotion of a build
-already on Play does not download or recheck its contents.
+already on Play does not download or recheck its contents. A build
+previously rejected by the library check remains ineligible for promotion,
+even after acknowledgement or if it appears on the internal track.
 
 When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
 built ARM APKs and their matching release identity. A bundle that fails the

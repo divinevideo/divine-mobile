@@ -302,6 +302,8 @@ def restore_invalid_android_hold(state):
     if state.get("holds", {}).get("android") is not None:
         return
     for number in state.get("invalid_android_uploads", []):
+        if number < state.get("healthy_android_production", 0):
+            continue
         hold = f"android-upload:{number}"
         if hold not in state.get("acknowledged", []):
             state.setdefault("holds", {})["android"] = hold
@@ -366,10 +368,13 @@ def reconcile_android_uploads(state, snapshot, ledger):
     highest_published = max(
         (b["number"] for b in android.get("production", [])), default=0
     )
+    if healthy and highest_published > state.get("healthy_android_production", 0):
+        state["healthy_android_production"] = highest_published
     # Retire uploaded or superseded records before checking for conflicting deferrals.
     # Ledger paths sort lexically, so build 1000 can precede build 950.
     pending = []
-    paths = [p for p in ledger.paths() if p.startswith("uploads/android/")]
+    ledger_paths = ledger.paths()
+    paths = [p for p in ledger_paths if p.startswith("uploads/android/")]
     # Restore rejection records first, even if an original deferral is unreadable.
     for path in sorted(paths, key=lambda p: (not p.endswith(".invalid.json"), p)):
         try:
@@ -387,24 +392,25 @@ def reconcile_android_uploads(state, snapshot, ledger):
         ):
             raise LedgerError(f"Inconsistent bundle rejection in {path}")
         if rejected:
-            # Repair a restored pre-rejection journal before retiring the
-            # upload, so its retry hold cannot survive a newer Play release.
-            key = operation_key({"kind": "retry-android-upload", "platform": "android", "number": number})
-            if (number not in state.get("resolved_android_uploads", [])
-                    or number in state.get("invalid_android_uploads", [])
-                    or state.get("operations", {}).get(key, {}).get("status") in {
-                        "started", "ambiguous", "invalid-bundle",
-                    }):
-                reject_android_upload(state, number)
-                finish_android_rejection(state, number)
+            reject_android_upload(state, number)
+            finish_android_rejection(state, number)
+        # Observing an upload proves delivery, not that the bundle is safe.
+        # A newer production build retires the hold, never the exclusion.
+        if number in state.get("invalid_android_uploads", []):
+            if number < state.get("healthy_android_production", 0):
+                resolve_android_upload(state, number)
+            continue
         if healthy and (number in uploaded or number <= highest_published):
             resolve_android_upload(state, number)
-            # Supersession can clear the hold, but only seeing the rejection
-            # record proves a previously interrupted backfill is complete.
-            if rejected and number in state.get("invalid_android_uploads", []):
-                state["invalid_android_uploads"].remove(number)
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
+
+    # A direct-only publisher records a library error on the artifact itself.
+    # If someone later puts that AAB on internal, do not promote it.
+    for build in android.get("internal", []):
+        path = f"artifacts/android/{build['number']}.json"
+        if path in ledger_paths and ledger.read_json(path).get("play_bundle_error"):
+            build["play_bundle_rejected"] = True
 
     # A build Play already lists on internal is never retried or newly held,
     # even while an unhealthy read keeps its record unresolved.
