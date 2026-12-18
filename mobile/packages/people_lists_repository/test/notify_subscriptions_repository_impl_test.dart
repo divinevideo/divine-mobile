@@ -1413,6 +1413,25 @@ void main() {
           );
         },
       );
+
+      test('a subscribe drops the source client tag', () async {
+        stubRead([
+          notifySource(const [
+            ['client', 'Another App'],
+          ]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.single
+                as Event;
+        expect(published.tags.where((t) => t.first == 'client'), isEmpty);
+      });
     });
   });
 }

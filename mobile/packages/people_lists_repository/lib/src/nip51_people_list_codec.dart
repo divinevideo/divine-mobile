@@ -3,6 +3,7 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 
 /// Raw Nostr event payload produced by [Nip51PeopleListCodec.encode].
@@ -23,7 +24,8 @@ class PeopleListEventPayload extends Equatable {
   /// Ordered tags for the event.
   ///
   /// For an existing list this preserves every untouched source tag and all
-  /// of its positions. A new member receives a minimal `p` tag.
+  /// of its positions, except a `client` tag. A new member receives a
+  /// minimal `p` tag.
   final List<List<String>> tags;
 
   /// Event content, preserved verbatim from an existing list.
@@ -97,6 +99,10 @@ abstract final class Nip51PeopleListCodec {
   /// appended as minimal `p` tags. [sourceContent] is carried through without
   /// interpretation so private items written by another client survive.
   ///
+  /// A source `client` tag is dropped: it names the app that published the
+  /// source, and the signing path adds Divine's own only while the user's
+  /// attribution setting is on.
+  ///
   /// With no source, this creates a new list with `d`, `title`, optional
   /// metadata, and minimal `p` tags. The source arguments must either both be
   /// present or both be absent.
@@ -150,8 +156,9 @@ abstract final class Nip51PeopleListCodec {
   /// the `d` tag when the source has none. The `description` tag is rewritten
   /// to [UserList.description] in place, added after the title when the
   /// source has none, or dropped when the description is empty. Any further
-  /// `title` or `description` tag is dropped, since each names one value.
-  /// Every other source tag is kept verbatim in its position and
+  /// `title` or `description` tag is dropped, since each names one value, and
+  /// so is a `client` tag, as in [encode]. Every other source tag is kept
+  /// verbatim in its position and
   /// [sourceContent] passes through without interpretation, so members, the
   /// image and private items written by another client survive the edit.
   ///
@@ -177,7 +184,7 @@ abstract final class Nip51PeopleListCodec {
     var descriptionWritten = descriptionTag == null;
     final tags = <List<String>>[];
 
-    for (final tag in sourceTags) {
+    for (final tag in Nip89ClientTag.withoutClientTag(sourceTags)) {
       switch (tag.firstOrNull) {
         case 'title':
           if (!titleWritten) {
@@ -217,8 +224,9 @@ abstract final class Nip51PeopleListCodec {
   /// and produces an event with `d` and `title` but no `p` tags.
   ///
   /// When [sourceTags] is supplied, membership is edited over the complete
-  /// source event and [sourceContent] passes through verbatim. The source
-  /// arguments must either both be present or both be absent.
+  /// source event as in [encode], which also drops a `client` tag, and
+  /// [sourceContent] passes through verbatim. The source arguments must
+  /// either both be present or both be absent.
   ///
   /// [addresses], when given, are the list's `a` tags: event coordinates
   /// such as a series' `30005:<pubkey>:<d>`. They are edited the way
@@ -370,7 +378,7 @@ abstract final class Nip51PeopleListCodec {
     final sourced = {for (final name in members.keys) name: <String>{}};
     final tags = <List<String>>[];
 
-    for (final tag in sourceTags) {
+    for (final tag in Nip89ClientTag.withoutClientTag(sourceTags)) {
       final kept = tag.length < 2 ? null : wanted[tag[0]];
       if (kept == null || tag[1].isEmpty) {
         tags.add(List<String>.of(tag));

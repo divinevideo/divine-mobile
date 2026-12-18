@@ -571,7 +571,8 @@ void main() {
               ..sig = signed.sig;
             return _accepted(event: outgoing);
           });
-          final repository = buildRepository(nostrClient: client);
+          final cache = LocalPeopleListsCache(openBox: makeOpener());
+          final repository = buildRepository(nostrClient: client, cache: cache);
 
           expect(
             (await repository.addPubkey(
@@ -581,26 +582,25 @@ void main() {
             )).submitted,
             isTrue,
           );
-          expect(
-            (await repository.addPubkey(
-              ownerPubkey: _ownerPubkey,
-              listId: 'shared-list',
-              pubkey: _memberC,
-            )).submitted,
-            isTrue,
-          );
 
-          final published = verify(
-            () => client.publishEventAwaitOk(captureAny()),
-          ).captured.cast<Event>();
-          // The second edit is built from the source cached by the first. If
-          // that source were the pre-publish payload, the tag the relay holds
-          // would be missing here and the cached nostrEventId would belong to
-          // an event the cached tags cannot reproduce.
+          final published =
+              verify(
+                    () => client.publishEventAwaitOk(captureAny()),
+                  ).captured.single
+                  as Event;
+          final record = await cache.readRecord(
+            ownerPubkey: _ownerPubkey,
+            listId: 'shared-list',
+          );
+          // If the cached source were the pre-publish payload, the tag the
+          // relay holds would be missing and the cached nostrEventId would
+          // belong to an event the cached tags cannot reproduce.
+          expect(record!.sourceTags, equals(published.tags));
           expect(
-            published.last.tags,
+            record.sourceTags,
             contains(equals(const ['client', 'Divine'])),
           );
+          expect(record.list.nostrEventId, equals(published.id));
         },
       );
 
@@ -5241,6 +5241,58 @@ void main() {
         expect(lists.map((list) => list.id), equals(['temporary-list']));
       });
 
+      test('a membership edit drops the source client tag, so attribution '
+          'follows the current setting', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'shared-list'],
+          ['title', 'Shared'],
+          ['p', _memberA],
+          ['client', 'Another App', '31990:abc:app', 'wss://relay.example'],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.addPubkey(
+          ownerPubkey: _ownerPubkey,
+          listId: 'shared-list',
+          pubkey: _memberB,
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+      });
+
+      test(
+        'a membership edit with no source client tag publishes none',
+        () async {
+          final client = lifecycleClient();
+          final cache = await seedCachedSource(const [
+            ['d', 'plain-list'],
+            ['title', 'Plain'],
+            ['p', _memberA],
+          ]);
+          final repository = buildRepository(nostrClient: client, cache: cache);
+
+          await repository.addPubkey(
+            ownerPubkey: _ownerPubkey,
+            listId: 'plain-list',
+            pubkey: _memberB,
+          );
+
+          final published =
+              verify(
+                    () => client.publishEventAwaitOk(captureAny()),
+                  ).captured.single
+                  as Event;
+          expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+        },
+      );
+
       test(
         'watchLists leaves out a list whose expiration has passed',
         () async {
@@ -5329,6 +5381,58 @@ void main() {
           verifyNever(() => client.publishEventAwaitOk(any()));
         },
       );
+
+      test('a title edit drops the source client tag', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'shared-list'],
+          ['title', 'Shared'],
+          ['p', _memberA],
+          ['client', 'Another App'],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.updateListInfo(
+          ownerPubkey: _ownerPubkey,
+          listId: 'shared-list',
+          name: 'Renamed',
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+        expect(published.tags, contains(equals(const ['title', 'Renamed'])));
+      });
+
+      test('updateList drops the source client tag', () async {
+        final client = lifecycleClient();
+        final cache = await seedCachedSource(const [
+          ['d', 'shared-list'],
+          ['title', 'Shared'],
+          ['p', _memberA],
+          ['client', 'Another App'],
+        ]);
+        final repository = buildRepository(nostrClient: client, cache: cache);
+
+        final result = await repository.updateList(
+          ownerPubkey: _ownerPubkey,
+          listId: 'shared-list',
+          name: 'Renamed',
+          description: '',
+        );
+
+        expect(result.status, PeopleListPublishStatus.submitted);
+        final published =
+            verify(
+                  () => client.publishEventAwaitOk(captureAny()),
+                ).captured.single
+                as Event;
+        expect(published.tags.where((tag) => tag.first == 'client'), isEmpty);
+      });
     });
   });
 }

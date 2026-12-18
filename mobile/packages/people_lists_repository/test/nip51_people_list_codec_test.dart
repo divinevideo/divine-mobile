@@ -878,5 +878,59 @@ void main() {
         );
       });
     });
+
+    group('client tag', () {
+      final list = UserList(
+        id: 'shared',
+        name: 'Renamed',
+        pubkeys: const [memberPubkeyA],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      const source = [
+        ['d', 'shared'],
+        ['title', 'Shared'],
+        ['client', 'Another App', '31990:abc:app'],
+        ['p', memberPubkeyA],
+      ];
+
+      test('a membership edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encode(
+          list,
+          sourceTags: source,
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+        expect(payload.tags, contains(equals(const ['title', 'Shared'])));
+      });
+
+      test('an info edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encodeInfoEdit(
+          list,
+          sourceTags: source,
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+        expect(payload.tags, contains(equals(const ['title', 'Renamed'])));
+      });
+
+      test('a reserved list edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyA],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['client', 'Another App'],
+            ['p', memberPubkeyA],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+      });
+    });
   });
 }

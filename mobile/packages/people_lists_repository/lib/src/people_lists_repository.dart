@@ -52,7 +52,9 @@ abstract interface class PeopleListsRepository {
   });
 
   /// Updates the public title and description, preserving membership and all
-  /// other source tags/content. An empty [description] removes that tag.
+  /// other source tags/content except a `client` tag, which the signing path
+  /// re-adds per the attribution setting. An empty [description] removes that
+  /// tag.
   Future<PeopleListPublishResult> updateList({
     required String ownerPubkey,
     required String listId,
@@ -61,7 +63,7 @@ abstract interface class PeopleListsRepository {
   });
 
   /// Updates the list's name and optional description while preserving all
-  /// other source tags, their positions, and opaque content.
+  /// other source tags except `client`, their positions, and opaque content.
   ///
   /// An absent or blank [description] removes that tag. Writes share the
   /// owner's acknowledged mutation queue with [updateList] and membership
