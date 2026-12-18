@@ -6,6 +6,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_span_builder.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_support.dart';
@@ -51,6 +52,11 @@ class _NotificationCommentQuoteState
 
   @override
   Widget build(BuildContext context) {
+    final sticker = DmSticker.nameOfShortcode(widget.text);
+    if (sticker != null) {
+      _replaceCurrentBodySpans(const []);
+      return _QuotedSticker(sticker: sticker, timestamp: widget.timestamp);
+    }
     final bodyStyle = VineTheme.bodyMediumFont(
       color: context.vineColors.primaryText,
     );
@@ -133,5 +139,43 @@ class _NotificationCommentQuoteState
   void dispose() {
     LinkifiedTextSupport.disposeSpans(_currentBodySpans);
     super.dispose();
+  }
+}
+
+/// The size of a sticker a notification quotes.
+const double _quotedStickerSize = 40;
+
+/// A quoted comment that is a Divine sticker, shown as its still image
+/// rather than its `:shortcode:`: a notification keeps no tags, so whether it
+/// moved is not known here.
+class _QuotedSticker extends StatelessWidget {
+  const _QuotedSticker({required this.sticker, required this.timestamp});
+
+  final DivineStickerName sticker;
+  final String? timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final ts = timestamp;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        Semantics(
+          image: true,
+          label: context.l10n.dmSticker,
+          child: ExcludeSemantics(
+            child: DivineSticker(sticker: sticker, size: _quotedStickerSize),
+          ),
+        ),
+        if (ts != null && ts.isNotEmpty)
+          Text(
+            ts,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.onSurfaceMuted,
+            ),
+          ),
+      ],
+    );
   }
 }

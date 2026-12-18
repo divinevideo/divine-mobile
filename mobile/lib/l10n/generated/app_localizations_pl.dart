@@ -2562,6 +2562,41 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Nie ma innych filmów do dodania';
 
   @override
+  String get seriesManageEpisodesTitle => 'Zarządzaj odcinkami';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Nie ma już odcinków';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Odcinki zaktualizowane';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Nie udało się zapisać zmian. Spróbuj ponownie.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Opublikowano $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Usuń odcinek $episode z serii';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Usunąć odcinek $episode z serii?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Zniknie z serii, gdy zapiszesz zmiany. Sam film nie zostanie usunięty.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Usuń z serii';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Przenieść do tej serii?';
 
   @override
@@ -2585,6 +2620,17 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nazwa serii';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Odtwarzaj jako jeden film';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Odcinki płynnie przechodzą jeden w drugi';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Jeden odcinek naraz, przesuń, by obejrzeć następny';
 
   @override
   String videoStickerAddYoursJoined(int count) {

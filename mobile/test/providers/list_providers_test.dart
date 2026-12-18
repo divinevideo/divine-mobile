@@ -793,6 +793,45 @@ void main() {
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     });
 
+    test('stored series editor reads uncached private episodes only from '
+        'relays', () async {
+      final refs = ['34236:$_ownerA:first', '34236:$_ownerA:next'];
+      final episode = _video(
+        id: missingVideoId,
+        pubkey: _ownerA,
+        dTag: 'first',
+      ).copyWith(eventKind: 34236);
+      when(
+        () => videosRepository.watchVideosForList(
+          refs,
+          includeFeedShape: false,
+          relayOnly: true,
+          prioritizeFirstPage: true,
+        ),
+      ).thenAnswer((_) => Stream.value([episode]));
+      final container = ProviderContainer(
+        overrides: [
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+        ],
+      );
+      addTearDown(container.dispose);
+      final provider = storedListVideoEventsByIdsProvider(refs);
+      final subscription = container.listen(provider, (_, _) {});
+      addTearDown(subscription.close);
+
+      expect(await container.read(provider.future), [episode]);
+      await pumpEventQueue();
+      expect(container.read(videoEventsByIdsSettledProvider(refs)), isTrue);
+      verifyNever(
+        () => videosRepository.watchVideosForList(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+          prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+        ),
+      );
+    });
+
     void answerRepository(Stream<List<VideoEvent>> answer) {
       when(
         () => videosRepository.watchVideosForList(

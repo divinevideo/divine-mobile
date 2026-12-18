@@ -2324,6 +2324,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '没有其他可添加的视频';
 
   @override
+  String get seriesManageEpisodesTitle => '管理剧集';
+
+  @override
+  String get seriesManageEpisodesEmpty => '没有剩余剧集';
+
+  @override
+  String get seriesManageEpisodesSuccess => '剧集已更新';
+
+  @override
+  String get seriesManageEpisodesFailure => '无法保存你的更改。请重试。';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '发布于 $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return '移除第 $episode 集';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '移除第 $episode 集？';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody => '保存后，它会从该系列中移除。视频不会被删除。';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => '移除';
+
+  @override
   String get seriesMoveEpisodesTitle => '移到这个系列？';
 
   @override
@@ -2344,6 +2377,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => '系列名称';
+
+  @override
+  String get videoSeriesContinuousLabel => '作为一个视频播放';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => '各集无缝衔接，连续播放';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => '一次播放一集，滑动查看下一集';
 
   @override
   String videoStickerAddYoursJoined(int count) {

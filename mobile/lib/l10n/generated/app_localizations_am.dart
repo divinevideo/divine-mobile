@@ -2435,6 +2435,40 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'የሚታከል ሌላ ቪዲዮ የለም';
 
   @override
+  String get seriesManageEpisodesTitle => 'ክፍሎችን ያስተዳድሩ';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'ምንም ክፍል አልቀረም';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'ክፍሎቹ ተዘምነዋል';
+
+  @override
+  String get seriesManageEpisodesFailure => 'ለውጦችዎን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'የተለጠፈው $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'ክፍል $episodeን ያስወግዱ';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'ክፍል $episode ይወገድ?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'ለውጦቹን ሲያስቀምጡ ከተከታታዩ ይወጣል። ቪዲዮው አይሰረዝም።';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'ያስወግዱ';
+
+  @override
   String get seriesMoveEpisodesTitle => 'ወደዚህ ተከታታይ ይዛወር?';
 
   @override
@@ -2456,6 +2490,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'የተከታታዩ ስም';
+
+  @override
+  String get videoSeriesContinuousLabel => 'እንደ አንድ ቪዲዮ ማጫወት';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => 'ክፍሎቹ ያለ ክፍተት ተያይዘው ይጫወታሉ';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => 'አንድ ክፍል በአንድ ጊዜ፣ ለቀጣዩ ያንሸራትቱ';
 
   @override
   String videoStickerAddYoursJoined(int count) {

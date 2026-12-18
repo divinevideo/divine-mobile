@@ -34,6 +34,7 @@ sealed class VideoSeriesSelection {
       description: description is String && description.trim().isNotEmpty
           ? description
           : null,
+      continuous: json[_continuousKey] == true,
     );
   }
 
@@ -41,6 +42,7 @@ sealed class VideoSeriesSelection {
   static const _seriesNameKey = 'name';
   static const _nameKey = 'newName';
   static const _descriptionKey = 'newDescription';
+  static const _continuousKey = 'newContinuous';
 
   /// A series address, `30005:<64 hex pubkey>:<d-tag>`, as a video's series
   /// tag carries it.
@@ -88,27 +90,37 @@ final class ExistingVideoSeries extends VideoSeriesSelection {
 /// [ExistingVideoSeries] for its address, so a retry adds the video to that
 /// series rather than creating another one.
 final class NewVideoSeries extends VideoSeriesSelection {
-  const NewVideoSeries({required this.name, this.description});
+  const NewVideoSeries({
+    required this.name,
+    this.description,
+    this.continuous = false,
+  });
 
   final String name;
 
   /// What the series is about, or null when the creator wrote nothing.
   final String? description;
 
+  /// Whether the series plays as one video, its episodes running on into
+  /// each other, rather than one episode at a time.
+  final bool continuous;
+
   @override
   Map<String, dynamic> toJson() => {
     VideoSeriesSelection._nameKey: name,
     if (description != null) VideoSeriesSelection._descriptionKey: description,
+    if (continuous) VideoSeriesSelection._continuousKey: true,
   };
 
   @override
   bool operator ==(Object other) =>
       other is NewVideoSeries &&
       other.name == name &&
-      other.description == description;
+      other.description == description &&
+      other.continuous == continuous;
 
   @override
-  int get hashCode => Object.hash(name, description);
+  int get hashCode => Object.hash(name, description, continuous);
 
   @override
   String toString() => 'NewVideoSeries($name)';

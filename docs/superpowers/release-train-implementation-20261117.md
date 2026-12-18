@@ -103,15 +103,17 @@ time or guarantee completion before expiry. Native operations fail when their
 scoped token expires; use the partial-result recovery procedure below before
 any new dispatch. Token refresh does not repair a previous external mutation.
 
-Start manual builds through `iOS TestFlight Release` or `Android Store Release`
-on GitHub Actions `main`. Both retain `default_env`, `release_channel`, and
-`publish_to_github` inputs; production publication requires the production
-backend. The scheduled coordinator remains the Android production-promotion
-entrypoint. Direct Codemagic UI/API native starts are retired: the first source
-step requires the exact expected SHA supplied by a controlled GitHub dispatch,
-and stops with the replacement workflow names when it is absent. Do not copy
-an expected SHA into a direct start to evade this check. Other manual workflows
-(including publishing an existing release) retain their existing credentials.
+Start a [manual release](../../mobile/docs/SHOREBIRD_CODE_PUSH.md#cutting-a-release)
+on `main` from GitHub Actions or a Codemagic **Start** workflow. Each launcher
+uses the existing `github_credentials` group for GitHub repository dispatch
+(contents write permission). Only the request build ID travels in the payload.
+The GitHub driver reads that build from Codemagic and verifies the app,
+platform workflow, main commit and selected inputs. Repeated deliveries of the
+same request use the same build label. A new launcher run is a new request.
+
+Only GitHub starts signing workers. Do not supply an expected SHA manually or
+retry workers from Codemagic. The scheduled coordinator remains the Android
+production-promotion entry point.
 
 Repository variables:
 
@@ -321,7 +323,9 @@ once Apple passes a newer build of that platform, so acknowledge one only to
 clear it without that, for example after Apple reverses its decision, or to let
 rebuilds of the rejected source back into review. Rebuilds of a source stay out
 until every beta rejection of it is acknowledged. When the train sees a rebuild,
-the run summary lists the outstanding acknowledgements.
+the run summary lists the outstanding acknowledgements. An `android-upload:<n>`
+hold clears itself once a complete Play read with no rejection shows build n on
+internal, or a production build numbered n or higher.
 For an App Store rejection, use the [App Review reply template](../../mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection)
 to address each finding and tell the reviewer how to verify the fix. Reply in
 App Store Connect before acknowledging a rejection that requires resubmission.
@@ -340,7 +344,10 @@ only positive accepted-review evidence completes the mutation journal. When an
 error stopped after version edits, acknowledge the current rejected version and
 the named operation hold after checking the provider state. A manual accepted
 submission of the same or a newer version supersedes an older interrupted intent,
-so the old artifact is not replayed.
+so the old artifact is not replayed. The train never resubmits the live App Store
+build, or any build numbered at or below it, even after an acknowledgement. A
+rejection fix can attach a build whose marketing version is newer than the
+listing's, so the live build is matched by its App Store Connect id.
 
 A failed build is retried once. The shared allocator reuses only an unspent
 identity and verifies the previous scheduled builder is terminal; spent

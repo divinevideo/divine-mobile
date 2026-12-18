@@ -47,6 +47,7 @@ import 'package:openvine/services/challenges/challenge_video_success_store.dart'
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
+import 'package:openvine/services/play_in_app_update_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/startup/upload_failure_listener.dart';
@@ -57,6 +58,7 @@ import 'package:openvine/widgets/email_confirmation/email_confirmation_sync.dart
 import 'package:openvine/widgets/geo_blocking_gate.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permissions_service/permissions_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Provides every app-wide repository, bloc and global listener, then renders
 /// [child] beneath them.
@@ -240,9 +242,12 @@ class AppCompositionRoot extends ConsumerWidget {
           sharedPreferences: ref.read(sharedPreferencesProvider),
           currentVersion: packageInfo.version,
           // Real install source resolved at startup (Play / App Store
-          // / TestFlight / Zapstore / sideload) — drives the correct
-          // download URL for update nudges. Was hardcoded `sideload`.
+          // / TestFlight / Zapstore / sideload) — decides whether Update
+          // runs Play's in-app update or opens a store link.
           installSource: ref.read(installSourceProvider),
+          inAppUpdater: const PlayInAppUpdateService(),
+          openStoreLink: (uri) =>
+              launchUrl(uri, mode: LaunchMode.externalApplication),
         ),
       )..add(const AppUpdateCheckRequested()),
       child: UpdateDialogListener(child: scopedApp),

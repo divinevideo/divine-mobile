@@ -7,6 +7,9 @@ import 'package:openvine/constants/text_scale_limits.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mentions/mention_suggestion.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
+import 'package:openvine/models/dm_sticker.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/widgets/mentions/mention_overlay.dart';
 
 /// Input widget for posting new top-level comments.
@@ -31,6 +34,9 @@ class CommentInput extends StatefulWidget {
     this.onMentionQuery,
     this.onMentionSelected,
     this.onVideoReplyPressed,
+    this.onStickerPressed,
+    this.pendingSticker,
+    this.onRemoveSticker,
     super.key,
   });
 
@@ -76,6 +82,15 @@ class CommentInput extends StatefulWidget {
 
   /// Callback fired when the user wants to record a video comment.
   final VoidCallback? onVideoReplyPressed;
+
+  /// Callback fired when the user wants to pick a sticker to send.
+  final VoidCallback? onStickerPressed;
+
+  /// The sticker waiting in the field, sent with the next send.
+  final DmStickerContent? pendingSticker;
+
+  /// Callback fired when the waiting sticker is taken out of the field.
+  final VoidCallback? onRemoveSticker;
 
   @override
   State<CommentInput> createState() => _CommentInputState();
@@ -197,6 +212,13 @@ class _CommentInputState extends State<CommentInput> {
     final isReplying = widget.replyToDisplayName != null;
     final isEditing = widget.isEditing;
     final showKeyboardDismiss = _focusNode.hasFocus;
+    final pendingSticker = widget.pendingSticker;
+    final canSend = _hasText || pendingSticker != null;
+    // One sticker waits at a time, and never while a comment is edited as
+    // text. Like a video reply, it is offered while nothing is typed.
+    final showStickerButton =
+        !canSend && !isEditing && widget.onStickerPressed != null;
+    final showVideoReplyButton = !canSend && widget.onVideoReplyPressed != null;
 
     return TextFieldTapRegion(
       child: Column(
@@ -231,6 +253,14 @@ class _CommentInputState extends State<CommentInput> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (pendingSticker != null)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _PendingSticker(
+                                sticker: pendingSticker,
+                                onRemove: widget.onRemoveSticker,
+                              ),
+                            ),
                           Flexible(
                             child: _CommentTextField(
                               controller: widget.controller,
@@ -252,16 +282,20 @@ class _CommentInputState extends State<CommentInput> {
                       ),
                     ),
                   ),
-                  if (widget.onVideoReplyPressed != null ||
+                  if (showStickerButton ||
+                      showVideoReplyButton ||
                       showKeyboardDismiss ||
-                      _hasText) ...[
+                      canSend) ...[
                     const SizedBox(width: 8),
-                    if (!_hasText && widget.onVideoReplyPressed != null)
+                    if (showStickerButton)
+                      _StickerButton(onPressed: widget.onStickerPressed!),
+                    if (showStickerButton && showVideoReplyButton)
+                      const SizedBox(width: 4),
+                    if (showVideoReplyButton)
                       _VideoReplyButton(
                         onPressed: widget.onVideoReplyPressed!,
                       ),
-                    if (!_hasText &&
-                        widget.onVideoReplyPressed != null &&
+                    if ((showVideoReplyButton || showStickerButton) &&
                         showKeyboardDismiss)
                       const SizedBox(width: 4),
                     // Keep an explicit in-field dismiss affordance visible while
@@ -269,9 +303,9 @@ class _CommentInputState extends State<CommentInput> {
                     // only actionable control on compact screens.
                     if (showKeyboardDismiss)
                       _KeyboardDismissButton(onPressed: _focusNode.unfocus),
-                    if (showKeyboardDismiss && _hasText)
+                    if (showKeyboardDismiss && canSend)
                       const SizedBox(width: 4),
-                    if (_hasText) _SendButton(onSubmit: widget.onSubmit),
+                    if (canSend) _SendButton(onSubmit: widget.onSubmit),
                   ],
                 ],
               ),
@@ -279,6 +313,71 @@ class _CommentInputState extends State<CommentInput> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The sticker waiting in the field, with an X that takes it out.
+class _PendingSticker extends StatelessWidget {
+  const _PendingSticker({required this.sticker, required this.onRemove});
+
+  final DmStickerContent sticker;
+  final VoidCallback? onRemove;
+
+  static const double _size = 64;
+
+  /// The X's tap area, centred on the sticker's top end corner, reaches this
+  /// far past it, so the tile makes room for it.
+  static const double _overhang = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _size + _overhang,
+      height: _size + _overhang,
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            start: 0,
+            top: _overhang,
+            width: _size,
+            height: _size,
+            child: Semantics(
+              image: true,
+              label: context.l10n.dmSticker,
+              child: ExcludeSemantics(
+                child: DmStickerImage(sticker: sticker, size: _size),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            child: ComposerRemoveButton(onPressed: onRemove),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StickerButton extends StatelessWidget {
+  const _StickerButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DivineIconButton(
+      icon: DivineIconName.sticker,
+      onPressed: onPressed,
+      size: DivineIconButtonSize.small,
+      // The same circle as the video reply button beside it.
+      backgroundColor: context.vineColors.containerLow,
+      foregroundColor: context.vineColors.primaryText,
+      showShadow: false,
+      semanticLabel: context.l10n.dmAttachSticker,
+      semanticIdentifier: 'comment_sticker_button',
     );
   }
 }

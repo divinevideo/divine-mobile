@@ -2538,6 +2538,41 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Aucune autre vidéo à ajouter';
 
   @override
+  String get seriesManageEpisodesTitle => 'Gérer les épisodes';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Plus aucun épisode';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Épisodes mis à jour';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Impossible d’enregistrer tes modifications. Réessaie.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Publié le $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Retirer l’épisode $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Retirer l’épisode $episode ?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Il quittera la série quand tu enregistreras. La vidéo ne sera pas supprimée.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Retirer';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Déplacer vers cette série ?';
 
   @override
@@ -2563,6 +2598,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nom de la série';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Lire comme une seule vidéo';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Les épisodes s’enchaînent sans coupure';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Un épisode à la fois, glisse pour le suivant';
 
   @override
   String videoStickerAddYoursJoined(int count) {

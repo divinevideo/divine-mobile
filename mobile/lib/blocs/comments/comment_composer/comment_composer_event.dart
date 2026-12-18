@@ -26,7 +26,7 @@ final class CommentReplyToggled extends CommentComposerEvent {
   final String commentId;
 }
 
-/// Submit a comment (main or reply).
+/// Submit the text and/or sticker in the composer (main or reply).
 ///
 /// If [parentCommentId] is null, submits a new top-level comment.
 /// If [parentCommentId] is provided, submits a reply to that comment.
@@ -38,6 +38,22 @@ final class CommentSubmitted extends CommentComposerEvent {
 
   /// Parent comment author's pubkey (for Nostr threading).
   final String? parentAuthorPubkey;
+}
+
+/// Put a picked sticker in the field, in place of any already there.
+final class CommentStickerPicked extends CommentComposerEvent {
+  const CommentStickerPicked({required this.content, required this.emojiTag});
+
+  /// The sticker's `:shortcode:`.
+  final String content;
+
+  /// The NIP-30 `emoji` tag pointing at the sticker's image.
+  final List<String> emojiTag;
+}
+
+/// Take the waiting sticker out of the field without sending it.
+final class CommentStickerRemoved extends CommentComposerEvent {
+  const CommentStickerRemoved();
 }
 
 /// Clear any error message.

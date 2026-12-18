@@ -228,6 +228,24 @@ void main() {
         }
       });
 
+      test('the manage-episodes location matches RoutePaths', () {
+        for (final id in _awkwardIds) {
+          expect(
+            ManageSeriesEpisodesRouteData(
+              pubkey: syntheticOtherTestPubkey,
+              listId: id,
+            ).location,
+            equals(
+              RoutePaths.seriesManageEpisodesFor(
+                pubkey: syntheticOtherTestPubkey,
+                listId: id,
+              ),
+            ),
+            reason: id,
+          );
+        }
+      });
+
       test("a creator's series location matches RoutePaths", () {
         for (final creator in [
           syntheticOtherTestPubkey,

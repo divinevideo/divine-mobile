@@ -437,6 +437,40 @@ class CoordinatorTest(unittest.TestCase):
         s["ios"]["builds"] = [build()]
         self.assertNotIn("public_available", observe(s, {}))
 
+    def test_apple_replacement_build_cannot_be_submitted_again(self):
+        for platform in ("ios", "macos"):
+            for status in ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION"):
+                with self.subTest(platform=platform, status=status):
+                    s = snapshot()
+                    levels = {"ios": "off", "macos": "off", "android": "off"}
+                    levels[platform] = "app-store"
+                    s["changes"][platform] = False
+                    live = build(default_env="PRODUCTION") | {
+                        "version": "1.0.39", "number": 979, "id": "attached",
+                    }
+                    s[platform] = {
+                        "versions": [{"version": "1.0.38", "state": status, "id": "listing",
+                                      "build_id": live["id"]}],
+                        "builds": [live, live | {"id": "older", "number": 978}],
+                        "group_valid": True,
+                    }
+                    resume = {"operations": {"prior": {
+                        "status": "acknowledged",
+                        "action": {"kind": "app-store", "platform": platform, "build": live},
+                    }}}
+
+                    def candidates(state):
+                        return [a["build"]["number"] for a in plan_tick(s, state, levels)["actions"]
+                                if a["kind"] == "app-store"]
+
+                    self.assertEqual(candidates({}), [])
+                    self.assertEqual(candidates(resume), [])
+                    s[platform]["builds"].append(live | {
+                        "number": 980, "id": "next", "version": "1.0.40", "sha": "b" * 40,
+                    })
+                    self.assertEqual(candidates({}), [980])
+                    self.assertEqual(candidates(resume), [980])
+
     def test_app_store_waiting_live_rejected_and_ack(self):
         s = snapshot()
         s["changes"]["ios"] = False

@@ -14,6 +14,8 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/container_swap_host.dart';
@@ -134,6 +136,7 @@ void main() {
           previousAllowedCollaborators: any(
             named: 'previousAllowedCollaborators',
           ),
+          continuousPlayback: any(named: 'continuousPlayback'),
         ),
       ).thenAnswer((invocation) {
         (invocation.namedArguments[#onLocalSaved] as void Function()?)?.call();
@@ -1052,6 +1055,86 @@ void main() {
     }
 
     group('editing', () {
+      final continuousOffered = [
+        isFeatureEnabledProvider(
+          FeatureFlag.seriesContinuousPlayback,
+        ).overrideWithValue(true),
+      ];
+
+      CuratedList series({bool continuous = false}) => list()
+          .copyWith(
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          )
+          .withContinuousPlayback(continuous: continuous);
+
+      testWidgets(
+        'offers no one-video playback on a list that is not a series',
+        (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            existingList: list(),
+            overrides: continuousOffered,
+          );
+
+          expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
+        },
+      );
+
+      testWidgets('offers no one-video playback while it is off', (
+        tester,
+      ) async {
+        await openSheet(tester, existingList: series(continuous: true));
+
+        expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
+      });
+
+      testWidgets('shows how a series plays', (tester) async {
+        await openSheet(
+          tester,
+          existingList: series(continuous: true),
+          overrides: continuousOffered,
+        );
+
+        expect(find.text(l10n.videoSeriesContinuousLabel), findsOneWidget);
+        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
+      });
+
+      testWidgets('saves a series switched to play as one video', (
+        tester,
+      ) async {
+        stubUpdate(() async => true);
+        await openSheet(
+          tester,
+          existingList: series(),
+          overrides: continuousOffered,
+        );
+        expect(
+          find.text(l10n.videoSeriesContinuousOffSubtitle),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
+        await tester.pump();
+        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
+        await tester.tap(saveButton(editing: true));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: any(named: 'name'),
+            description: any(named: 'description'),
+            continuousPlayback: true,
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).called(1);
+      });
+
       for (final locale in const [Locale('en'), Locale('es')]) {
         testWidgets(
           'private size rejection preserves drafts in ${locale.languageCode}',

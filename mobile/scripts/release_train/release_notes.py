@@ -212,12 +212,14 @@ def production_build(platform, data):
         if not live:
             raise ReleaseNotesError("No numbered production App Store release found")
         version = max(live, key=lambda v: parse_version(v["version"]))
-        matches = [
-            b
-            for b in data.get("builds", [])
-            if b.get("id") == version.get("build_id")
-            and b.get("version") == version["version"]
-        ]
+        # A rejection fix can attach a build newer than the listing's version,
+        # so match the live build by its App Store Connect id.
+        build_id = version.get("build_id")
+        matches = (
+            [b for b in data.get("builds", []) if b.get("id") == build_id]
+            if build_id
+            else []
+        )
         build = matches[0] if len(matches) == 1 else {}
     elif platform == "android":
         live = data.get("production", [])
@@ -333,8 +335,18 @@ def _production_data(platform, env, ledger):
     build = apple.call("GET", "/appStoreVersions/" + item["id"] + "/build").get("data")
     if not build:
         raise ReleaseNotesError("Live App Store version has no build")
+    # The listing's versionString can lag a replacement build, so bind the
+    # ledger record to the attached build's own marketing version.
+    prerelease = apple.call(
+        "GET", "/builds/" + build["id"] + "/preReleaseVersion"
+    ).get("data")
+    if not prerelease:
+        raise ReleaseNotesError("Live App Store build has no marketing version")
     identity = _identity(
-        ledger, platform, int(build["attributes"]["version"]), attrs["versionString"]
+        ledger,
+        platform,
+        int(build["attributes"]["version"]),
+        prerelease["attributes"]["version"],
     )
     return {
         "versions": [{

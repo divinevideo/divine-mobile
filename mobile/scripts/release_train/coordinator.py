@@ -726,12 +726,24 @@ def plan_tick(snapshot, state, levels):
                         f"acknowledged or superseded by a newer {platform} build that Apple passes"
                     )
                 blocked = blocked or rejected
+                # A replacement build can carry a later marketing version
+                # than its listing. Never submit it or an older build again,
+                # even when an earlier operation was acknowledged for retry.
+                live_ids = {
+                    v["build_id"] for v in versions
+                    if v["state"] in {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
+                    and v.get("build_id")
+                }
+                live_number = max(
+                    (b["number"] for b in builds if b["id"] in live_ids), default=0
+                )
                 resumable = {
                     o["action"]["build"]["number"]
                     for o in state.get("operations", {}).values()
                     if o.get("status") == "acknowledged"
                     and o["action"]["kind"] == "app-store"
                     and o["action"].get("platform", "ios") == platform
+                    and o["action"]["build"]["number"] > live_number
                 }
                 submitted = [
                     r["attributes"]["submittedDate"]
@@ -765,6 +777,7 @@ def plan_tick(snapshot, state, levels):
                         and b.get("version") == "1.0.30"
                         and str(b.get("number")) == "916"
                     )
+                    and b["number"] > live_number
                     and b.get("valid")
                     and b.get("ci_verified")
                     and is_production_build(platform, b)

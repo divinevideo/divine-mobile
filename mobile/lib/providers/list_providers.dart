@@ -354,19 +354,49 @@ Stream<List<VideoEvent>> videoEventsByIds(Ref ref, List<String> videoIds) {
   // Lives as long as this read, so a screen that asks after it ended knows.
   ref.listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
 
-  return _videoEventsByIds(videoIds, _LiveDeps(ref));
+  return _videoEventsByIds(
+    videoIds,
+    _LiveDeps(ref),
+    logName: 'VideoEventsByIds',
+  );
 }
 
 Stream<List<VideoEvent>> _videoEventsByIds(
   List<String> videoIds,
-  _LiveDeps live,
-) async* {
+  _LiveDeps live, {
+  required String logName,
+  bool relayOnly = false,
+}) async* {
   yield* _listVideos(
     videoRefs: videoIds,
     live: live,
-    logName: 'VideoEventsByIds',
+    logName: logName,
+    relayOnly: relayOnly,
   );
   live.settleVideoEventsByIds(videoIds);
+}
+
+/// The videos of some of the items of a stored list, read from the relays
+/// alone as [curatedListVideoEvents] reads a whole one: a private list's
+/// decrypted contents must not reach Funnelcake as one request.
+///
+/// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
+/// does for [videoEventsByIds].
+@riverpod
+Stream<List<VideoEvent>> storedListVideoEventsByIds(
+  Ref ref,
+  List<String> videoIds,
+) {
+  ref
+    ..watch(blocklistVersionProvider)
+    ..listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
+
+  return _videoEventsByIds(
+    videoIds,
+    _LiveDeps(ref),
+    logName: 'StoredListVideoEventsByIds',
+    relayOnly: true,
+  );
 }
 
 /// Whether [videoEventsByIds] has finished reading these ids, so a video it

@@ -136,6 +136,13 @@ enum FeatureFlag {
         'its name and description (#11408).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesContinuousPlayback(
+    'Series as One Video',
+    'Let a creator set a series to play as one video, its episodes running '
+        'into each other, and play such a series that way. Needs the series '
+        'flags on too (#8105).',
+    audience: FeatureFlagAudience.internal,
+  ),
   dmPushNotify(
     'DM Alerts For Contacts',
     'After a Divine relay stores a message to someone who gave you a push '
@@ -167,6 +174,13 @@ enum FeatureFlag {
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '
         'series while posting. Needs Series Player on too (#11402).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  manageSeriesEpisodes(
+    'Manage Series Episodes',
+    "Manage opens a list of your series' episodes to drag into order, take "
+        'out or add to, instead of the grid where you pick videos to remove '
+        '(#11408).',
     audience: FeatureFlagAudience.internal,
   );
 

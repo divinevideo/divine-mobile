@@ -53,11 +53,13 @@ class CommentOptionsModal {
   /// Shows the options modal for the current user's own comment.
   ///
   /// Displays Edit and Delete options. Requires [commentId] and
-  /// [commentContent] for the edit flow.
+  /// [commentContent] for the edit flow. Edit is left out when [canEdit] is
+  /// false, for a comment that is not text, such as a sticker.
   static Future<CommentOptionResult?> showForOwnComment(
     BuildContext modalContext, {
     required String commentId,
     required String commentContent,
+    bool canEdit = true,
   }) {
     final navigator = Navigator.of(modalContext);
     return VineBottomSheet.show<CommentOptionResult>(
@@ -73,15 +75,19 @@ class CommentOptionsModal {
       body: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _OptionTile(
-            identifier: 'edit_comment_option',
-            label: modalContext.l10n.profileEditLabel,
-            semanticLabel: modalContext.l10n.commentOptionsEditSemanticLabel,
-            iconPath: DivineIconName.pencilSimple.assetPath,
-            onTap: () => navigator.pop(
-              CommentEditResult(commentId: commentId, content: commentContent),
+          if (canEdit)
+            _OptionTile(
+              identifier: 'edit_comment_option',
+              label: modalContext.l10n.profileEditLabel,
+              semanticLabel: modalContext.l10n.commentOptionsEditSemanticLabel,
+              iconPath: DivineIconName.pencilSimple.assetPath,
+              onTap: () => navigator.pop(
+                CommentEditResult(
+                  commentId: commentId,
+                  content: commentContent,
+                ),
+              ),
             ),
-          ),
           _OptionTile(
             identifier: 'delete_comment_option',
             label: modalContext.l10n.commonDelete,

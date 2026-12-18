@@ -4109,6 +4109,60 @@ abstract class AppLocalizations {
   /// **'No other videos to add'**
   String get seriesAddEpisodesEmpty;
 
+  /// Title of the list where a creator drags the episodes of their series into order, takes some out and adds others.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage episodes'**
+  String get seriesManageEpisodesTitle;
+
+  /// Shown on the Manage episodes list when the creator has taken every episode out.
+  ///
+  /// In en, this message translates to:
+  /// **'No episodes left'**
+  String get seriesManageEpisodesEmpty;
+
+  /// Confirmation shown on the series after saving the new order or removals.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes updated'**
+  String get seriesManageEpisodesSuccess;
+
+  /// Shown on the Manage episodes list when the new order or removals could not be saved. They stay on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your changes. Try again.'**
+  String get seriesManageEpisodesFailure;
+
+  /// Under an episode's title on the Manage episodes list: the day its video came out, such as 'Nov 7'.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted {date}'**
+  String seriesEpisodePosted(String date);
+
+  /// Screen reader label of the X that takes an episode out of the series on the Manage episodes list. The video stays published.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove episode {episode}'**
+  String seriesRemoveEpisodeSemanticLabel(String episode);
+
+  /// Title of the question asked before the X takes an episode out of the series on the Manage episodes list.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove episode {episode}?'**
+  String seriesRemoveEpisodeConfirmTitle(String episode);
+
+  /// Body of the question asked before taking an episode out of the series. Removals on this list only happen when the creator saves.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves the series when you save. This doesn\'t delete the video.'**
+  String get seriesRemoveEpisodeConfirmBody;
+
+  /// Button that takes the episode out of the series. Avoid a word that reads as deleting the video, which stays published.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get seriesRemoveEpisodeConfirmButton;
+
   /// Title of the question asked before adding videos that are already in another of the creator's series.
   ///
   /// In en, this message translates to:
@@ -4138,6 +4192,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Series name'**
   String get videoSeriesNameLabel;
+
+  /// Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Play as one video'**
+  String get videoSeriesContinuousLabel;
+
+  /// Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes run into each other with no gap'**
+  String get videoSeriesContinuousOnSubtitle;
+
+  /// Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next.
+  ///
+  /// In en, this message translates to:
+  /// **'One episode at a time, swipe for the next'**
+  String get videoSeriesContinuousOffSubtitle;
 
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
@@ -7409,13 +7481,13 @@ abstract class AppLocalizations {
   /// **'Draft'**
   String get dmComposerAttachmentDraft;
 
-  /// Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own.
+  /// Label of the DM composer button that opens the sheet of Divine stickers, of the same button in the comment field, and that sheet's title. A picked sticker waits in the message or comment field and is sent as a message or comment of its own.
   ///
   /// In en, this message translates to:
   /// **'Add a sticker'**
   String get dmAttachSticker;
 
-  /// Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
   ///
   /// In en, this message translates to:
   /// **'Sticker'**
@@ -7511,7 +7583,7 @@ abstract class AppLocalizations {
   /// **'Sending…'**
   String get dmPendingVideoSending;
 
-  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it.
+  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it, and of the X on a sticker waiting in the comment field.
   ///
   /// In en, this message translates to:
   /// **'Remove'**

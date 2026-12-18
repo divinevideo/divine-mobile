@@ -2465,6 +2465,41 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Tiada video lain untuk ditambah';
 
   @override
+  String get seriesManageEpisodesTitle => 'Urus episod';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Tiada episod lagi';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Episod dikemas kini';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Tidak dapat menyimpan perubahan anda. Cuba lagi.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Disiarkan pada $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Alih keluar episod $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Alih keluar episod $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Episod ini keluar daripada siri apabila anda menyimpan. Videonya tidak akan dipadam.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Alih keluar';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Alihkan ke siri ini?';
 
   @override
@@ -2486,6 +2521,16 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nama siri';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Main sebagai satu video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => 'Episod bersambung tanpa jeda';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Satu episod pada satu masa, leret untuk seterusnya';
 
   @override
   String videoStickerAddYoursJoined(int count) {

@@ -694,6 +694,70 @@ void main() {
       });
     });
 
+    group('clipPosition and clipDuration', () {
+      test('are the position and duration of a single clip the platform '
+          'does not report them for', () {
+        const state = DivineVideoPlayerState(
+          position: Duration(seconds: 1),
+          duration: Duration(seconds: 6),
+          clipCount: 1,
+        );
+
+        expect(state.clipPosition, equals(const Duration(seconds: 1)));
+        expect(state.clipDuration, equals(const Duration(seconds: 6)));
+      });
+
+      test('are unknown for several clips the platform does not report '
+          'them for', () {
+        const state = DivineVideoPlayerState(
+          position: Duration(seconds: 7),
+          duration: Duration(seconds: 12),
+          currentClipIndex: 1,
+          clipCount: 2,
+        );
+
+        expect(state.clipPosition, isNull);
+        expect(state.clipDuration, isNull);
+      });
+
+      test('are where the current clip is when the platform reports them', () {
+        final state = DivineVideoPlayerState.fromMap({
+          'status': 'playing',
+          'positionMs': 7000,
+          'durationMs': 12000,
+          'currentClipIndex': 1,
+          'clipCount': 2,
+          'clipPositionMs': 1000,
+          'clipDurationMs': 6000,
+        });
+
+        expect(state.position, equals(const Duration(seconds: 7)));
+        expect(state.clipPosition, equals(const Duration(seconds: 1)));
+        expect(state.clipDuration, equals(const Duration(seconds: 6)));
+        expect(state.toString(), contains('clipPosition: 0:00:01.000000'));
+        expect(state.toString(), contains('clipDuration: 0:00:06.000000'));
+      });
+
+      test('tell states apart and survive a copy', () {
+        const clips = DivineVideoPlayerState(clipCount: 2);
+        final placed = clips.copyWith(
+          clipPosition: const Duration(milliseconds: 500),
+          clipDuration: const Duration(seconds: 6),
+        );
+
+        expect(placed, isNot(equals(clips)));
+        expect(placed.hashCode, isNot(equals(clips.hashCode)));
+        expect(
+          placed.copyWith(position: const Duration(seconds: 1)).clipPosition,
+          equals(const Duration(milliseconds: 500)),
+        );
+        expect(
+          placed.copyWith(status: PlaybackStatus.paused).clipDuration,
+          equals(const Duration(seconds: 6)),
+        );
+      });
+    });
+
     group('isPictureAdvancing', () {
       test('follows playing on a platform that does not report it', () {
         expect(

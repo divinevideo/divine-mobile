@@ -2486,6 +2486,41 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Inga andra videor att lägga till';
 
   @override
+  String get seriesManageEpisodesTitle => 'Hantera avsnitt';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Inga avsnitt kvar';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Avsnitten uppdaterade';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Det gick inte att spara dina ändringar. Försök igen.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Publicerat den $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Ta bort avsnitt $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Ta bort avsnitt $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Det lämnar serien när du sparar. Själva videon raderas inte.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Ta bort';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Flytta till den här serien?';
 
   @override
@@ -2508,6 +2543,17 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Seriens namn';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Spela som en video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Avsnitten går rakt in i varandra utan glapp';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Ett avsnitt i taget, svep för nästa';
 
   @override
   String videoStickerAddYoursJoined(int count) {

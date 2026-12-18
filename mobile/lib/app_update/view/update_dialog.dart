@@ -7,7 +7,6 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Shows a dialog when the update urgency is moderate or urgent.
 ///
@@ -78,7 +77,6 @@ class _UpdateDialogListenerState extends State<UpdateDialogListener> {
           child: _UpdateDialog(
             urgency: state.urgency,
             latestVersion: state.latestVersion ?? '',
-            downloadUrl: state.downloadUrl ?? '',
             highlights: state.releaseHighlights,
           ),
         ),
@@ -130,13 +128,11 @@ class _UpdateDialog extends StatelessWidget {
   const _UpdateDialog({
     required this.urgency,
     required this.latestVersion,
-    required this.downloadUrl,
     required this.highlights,
   });
 
   final UpdateUrgency urgency;
   final String latestVersion;
-  final String downloadUrl;
   final List<String> highlights;
 
   @override
@@ -204,12 +200,9 @@ class _UpdateDialog extends StatelessWidget {
           ),
         ),
         FilledButton(
-          onPressed: () async {
-            final uri = Uri.tryParse(downloadUrl);
-            if (uri != null) {
-              await launchUrl(uri, mode: LaunchMode.externalApplication);
-            }
-          },
+          onPressed: () => context.read<AppUpdateBloc>().add(
+            const AppUpdateStartRequested(),
+          ),
           style: FilledButton.styleFrom(backgroundColor: VineTheme.vineGreen),
           child: Text(context.l10n.updateAction),
         ),

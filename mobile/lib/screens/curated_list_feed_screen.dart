@@ -259,14 +259,17 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         isOwned &&
         (series?.isPublic ?? false) &&
         ref.watch(canPostIntoSeriesProvider);
-    // Managing posts needs loaded content, and something to do with it: an
-    // empty list has nothing to remove, but an empty series can be added to.
-    // hasError, not just a value check: an error kept a previous value in
-    // the AsyncValue, but the body routes it to the error view regardless.
-    final canManagePosts =
-        !videosAsync.hasError &&
-        videosAsync.hasValue &&
-        (canAddEpisodes || videosAsync.requireValue.isNotEmpty);
+    // The editor can remove unavailable episodes by their stored references.
+    // Only the grid requires successfully loaded video tiles.
+    final useEpisodeEditor =
+        isOwned &&
+        series != null &&
+        ref.watch(isFeatureEnabledProvider(FeatureFlag.manageSeriesEpisodes));
+    final canManagePosts = useEpisodeEditor
+        ? canAddEpisodes || series.seriesEpisodes.isNotEmpty
+        : !videosAsync.hasError &&
+              videosAsync.hasValue &&
+              (canAddEpisodes || videosAsync.requireValue.isNotEmpty);
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -337,7 +340,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           type: DivineButtonType.secondary,
           leadingIcon: DivineIconName.listChecks,
           expanded: true,
-          onPressed: canManagePosts ? _enterManageMode : null,
+          onPressed: canManagePosts
+              ? (useEpisodeEditor ? _openEpisodeEditor : _enterManageMode)
+              : null,
         ),
       if (canFollow)
         FollowListButton(
@@ -503,6 +508,40 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       logName: 'CuratedListFeedScreen',
       category: LogCategory.ui,
     );
+  }
+
+  void _openEpisodeEditor() {
+    runDetached(
+      _manageEpisodes(),
+      'manage the episodes of a series',
+      logName: 'CuratedListFeedScreen',
+      category: LogCategory.ui,
+    );
+  }
+
+  Future<void> _manageEpisodes() async {
+    final list = _localList();
+    final author = list?.pubkey;
+    if (list == null || author == null) return;
+    final saved = await ManageSeriesEpisodesRouteData(
+      pubkey: author,
+      listId: list.id,
+    ).push<bool>(context);
+    if (!mounted) return;
+    if (!listEquals(list.videoEventIds, _localList()?.videoEventIds)) {
+      _refreshListVideos();
+    }
+    if (saved != true) return;
+    final message = context.l10n.seriesManageEpisodesSuccess;
+    announceDetached(
+      context,
+      message,
+      description: 'announce arranged episodes',
+      logName: 'CuratedListFeedScreen',
+    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message));
   }
 
   void _enterManageMode() {
@@ -1016,6 +1055,9 @@ class _ListBody extends ConsumerWidget {
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
             contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
                 ContentFilterPreference.show,
+        continuousPlaybackEnabled: ref.watch(
+          isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
+        ),
       );
     }
 

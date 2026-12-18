@@ -2039,6 +2039,57 @@
   "@seriesAddEpisodesEmpty": {
     "description": "Shown on the Add episodes screen when every video of the creator is already in the series, or there is none."
   },
+  "seriesManageEpisodesTitle": "Manage episodes",
+  "@seriesManageEpisodesTitle": {
+    "description": "Title of the list where a creator drags the episodes of their series into order, takes some out and adds others."
+  },
+  "seriesManageEpisodesEmpty": "No episodes left",
+  "@seriesManageEpisodesEmpty": {
+    "description": "Shown on the Manage episodes list when the creator has taken every episode out."
+  },
+  "seriesManageEpisodesSuccess": "Episodes updated",
+  "@seriesManageEpisodesSuccess": {
+    "description": "Confirmation shown on the series after saving the new order or removals."
+  },
+  "seriesManageEpisodesFailure": "Couldn't save your changes. Try again.",
+  "@seriesManageEpisodesFailure": {
+    "description": "Shown on the Manage episodes list when the new order or removals could not be saved. They stay on screen."
+  },
+  "seriesEpisodePosted": "Posted {date}",
+  "@seriesEpisodePosted": {
+    "description": "Under an episode's title on the Manage episodes list: the day its video came out, such as 'Nov 7'.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesRemoveEpisodeSemanticLabel": "Remove episode {episode}",
+  "@seriesRemoveEpisodeSemanticLabel": {
+    "description": "Screen reader label of the X that takes an episode out of the series on the Manage episodes list. The video stays published.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesRemoveEpisodeConfirmTitle": "Remove episode {episode}?",
+  "@seriesRemoveEpisodeConfirmTitle": {
+    "description": "Title of the question asked before the X takes an episode out of the series on the Manage episodes list.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesRemoveEpisodeConfirmBody": "It leaves the series when you save. This doesn't delete the video.",
+  "@seriesRemoveEpisodeConfirmBody": {
+    "description": "Body of the question asked before taking an episode out of the series. Removals on this list only happen when the creator saves."
+  },
+  "seriesRemoveEpisodeConfirmButton": "Remove",
+  "@seriesRemoveEpisodeConfirmButton": {
+    "description": "Button that takes the episode out of the series. Avoid a word that reads as deleting the video, which stays published."
+  },
   "seriesMoveEpisodesTitle": "Move to this series?",
   "@seriesMoveEpisodesTitle": {
     "description": "Title of the question asked before adding videos that are already in another of the creator's series."
@@ -2063,6 +2114,18 @@
   "videoSeriesNameLabel": "Series name",
   "@videoSeriesNameLabel": {
     "description": "Label of the name field in the New series form."
+  },
+  "videoSeriesContinuousLabel": "Play as one video",
+  "@videoSeriesContinuousLabel": {
+    "description": "Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts."
+  },
+  "videoSeriesContinuousOnSubtitle": "Episodes run into each other with no gap",
+  "@videoSeriesContinuousOnSubtitle": {
+    "description": "Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them."
+  },
+  "videoSeriesContinuousOffSubtitle": "One episode at a time, swipe for the next",
+  "@videoSeriesContinuousOffSubtitle": {
+    "description": "Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next."
   },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
@@ -3423,11 +3486,11 @@
   },
   "dmAttachSticker": "Add a sticker",
   "@dmAttachSticker": {
-    "description": "Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own."
+    "description": "Label of the DM composer button that opens the sheet of Divine stickers, of the same button in the comment field, and that sheet's title. A picked sticker waits in the message or comment field and is sent as a message or comment of its own."
   },
   "dmSticker": "Sticker",
   "@dmSticker": {
-    "description": "Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
+    "description": "Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
   },
   "dmStickerLabel": "Sticker: {name}",
   "@dmStickerLabel": {
@@ -3504,7 +3567,7 @@
   },
   "dmPendingVideoRemove": "Remove",
   "@dmPendingVideoRemove": {
-    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it."
+    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it, and of the X on a sticker waiting in the comment field."
   },
   "dmPendingVideoSemantics": "Sending video, {percent}",
   "@dmPendingVideoSemantics": {

@@ -1182,6 +1182,19 @@ class ArtifactDownloadHostAndPlayDecouplingTest(unittest.TestCase):
         self.assertNotIn("secret123", summary)
         self.assertNotIn("storage.googleapis.com", summary)
 
+        summary = publisher.safe_error_summary(ProviderError(
+            "Download failed for HTTPS://example.invalid/file with ghp_synthetic"
+        ))
+        self.assertIn("Download failed for <redacted-url> with <redacted-token>", summary)
+
+    def test_only_publisher_validation_reasons_are_logged_for_value_errors(self):
+        publisher = importlib.import_module("publish_approved_android")
+        summary = publisher.safe_error_summary(ValueError("untrusted provider data"))
+        self.assertNotIn("untrusted provider data", summary)
+        self.assertIn("(ValueError)", summary)
+        reason = "Existing release artifacts differ; refusing modification"
+        self.assertIn(reason, publisher.safe_error_summary(publisher.ReleaseValidationError(reason)))
+
     def test_play_rejection_or_upload_hold_schedules_direct_android_build_without_play_upload(self):
         from test_release_train_coordinator import NOW, snapshot
 

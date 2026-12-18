@@ -34,9 +34,15 @@ abstract final class CuratedListDraftReconciler {
         value[field] = after[field];
       }
     }
+    final desired = CuratedList.fromJson(value..remove('localEditDraft'));
     return CuratedListEditDraft(
       baseline: draft?.baseline ?? previous.copyWith(pubkey: updated.pubkey),
-      desired: CuratedList.fromJson(value..remove('localEditDraft')),
+      // The playback tag is the one preserved tag the app edits.
+      desired: previous.playsContinuously == updated.playsContinuously
+          ? desired
+          : desired.withContinuousPlayback(
+              continuous: updated.playsContinuously,
+            ),
       canReplay: draft?.canReplay ?? true,
     );
   }
@@ -175,11 +181,16 @@ abstract final class CuratedListDraftReconciler {
       return null;
     }
     result.remove('localEditDraft');
-    return CuratedList.fromJson(result).copyWith(
+    final merged = CuratedList.fromJson(result);
+    // A boolean edit cannot conflict: the remote holds either side of it.
+    final reconciled = baseline.playsContinuously == desired.playsContinuously
+        ? merged
+        : merged.withContinuousPlayback(continuous: desired.playsContinuously);
+    return reconciled.copyWith(
       pendingRepublish: true,
       localEditDraft: CuratedListEditDraft(
         baseline: remote,
-        desired: CuratedList.fromJson(result),
+        desired: reconciled,
       ),
     );
   }

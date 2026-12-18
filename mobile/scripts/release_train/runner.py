@@ -256,6 +256,8 @@ def reconcile_operations(state, snapshot):
                 android = snapshot.get("android", {})
                 observed_builds = android.get("production", [])
                 if kind == "retry-android-upload":
+                    if not _play_healthy(android):
+                        continue
                     observed_builds = observed_builds + android.get("internal", [])
                 observed = any(b["number"] == build["number"] for b in observed_builds)
             if observed:
@@ -283,6 +285,73 @@ def resolve_android_upload(state, number):
         resolved.append(number)
     if state.get("deferred_android", {}).get("number") == number:
         state.pop("deferred_android")
+    if state.get("holds", {}).get("android") == f"android-upload:{number}":
+        state["holds"].pop("android")
+
+
+def _play_healthy(android):
+    return (
+        bool(android.get("lifecycle_complete"))
+        and not android.get("play_rejected")
+        and not android.get("error")
+    )
+
+
+def reconcile_android_uploads(state, snapshot, ledger):
+    """Retire, defer or hold private Android upload records against Play tracks.
+
+    A record retires only on a healthy Play read, when its build is on internal
+    or numbered at or below the newest production build. Raises ProviderError
+    when two different deferred uploads are pending.
+    """
+    android = snapshot.get("android", {})
+    healthy = _play_healthy(android)
+    uploaded = {b["number"] for b in android.get("internal", [])}
+    highest_published = max(
+        (b["number"] for b in android.get("production", [])), default=0
+    )
+    # Retire uploaded or superseded records before checking for conflicting deferrals.
+    # Ledger paths sort lexically, so build 1000 can precede build 950.
+    pending = []
+    for path in sorted(ledger.paths()):
+        if not path.startswith("uploads/android/"):
+            continue
+        record = ledger.read_json(path)
+        number = record["number"]
+        if healthy and (number in uploaded or number <= highest_published):
+            resolve_android_upload(state, number)
+        elif number not in state.get("resolved_android_uploads", []):
+            pending.append(record)
+
+    # A build Play already lists on internal is never retried or newly held,
+    # even while an unhealthy read keeps its record unresolved.
+    if state.get("deferred_android", {}).get("number") in uploaded:
+        state.pop("deferred_android")
+    for record in pending:
+        if record["number"] in uploaded:
+            continue
+        if record.get("status") == "deferred":
+            if (
+                state.get("deferred_android")
+                and state["deferred_android"]["number"] != record["number"]
+            ):
+                raise ProviderError(
+                    "Multiple deferred Android artifacts require operator reconciliation"
+                )
+            state["deferred_android"] = {
+                name: value for name, value in record.items() if name != "release_notes"
+            }
+        elif record.get("status") == "failed" and "android-upload:" + str(
+            record["number"]
+        ) not in state.get("acknowledged", []):
+            existing_hold = state.get("holds", {}).get("android")
+            if existing_hold is None or (
+                isinstance(existing_hold, str)
+                and existing_hold.startswith("android-upload:")
+            ):
+                state.setdefault("holds", {})["android"] = "android-upload:" + str(
+                    record["number"]
+                )
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -2161,42 +2230,7 @@ def main(env=os.environ):
                     ],
                     now=datetime.now(UTC),
                 )
-        # Discover manual as well as scheduled publishing deferrals, across restarts.
-        uploaded = {
-            b["number"] for b in snapshot.get("android", {}).get("internal", [])
-        }
-        for path in sorted(runtime.ledger.paths()):
-            if path.startswith("uploads/android/"):
-                record = runtime.ledger.read_json(path)
-                if (
-                    record["number"] not in uploaded
-                    and record["number"]
-                    not in state.get("resolved_android_uploads", [])
-                    and record.get("status") == "deferred"
-                ):
-                    if (
-                        state.get("deferred_android")
-                        and state["deferred_android"]["number"] != record["number"]
-                    ):
-                        raise ProviderError(
-                            "Multiple deferred Android artifacts require operator reconciliation"
-                        )
-                    state["deferred_android"] = {
-                        name: value for name, value in record.items() if name != "release_notes"
-                    }
-                elif record["number"] in uploaded:
-                    resolve_android_upload(state, record["number"])
-                elif record.get("status") == "failed" and "android-upload:" + str(
-                    record["number"]
-                ) not in state.get("acknowledged", []):
-                    existing_hold = state.get("holds", {}).get("android")
-                    if existing_hold is None or (
-                        isinstance(existing_hold, str)
-                        and existing_hold.startswith("android-upload:")
-                    ):
-                        state.setdefault("holds", {})["android"] = "android-upload:" + str(
-                            record["number"]
-                        )
+        reconcile_android_uploads(state, snapshot, runtime.ledger)
     plan = plan_tick(snapshot, state, levels)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")

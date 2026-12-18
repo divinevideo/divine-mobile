@@ -2526,6 +2526,41 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Keine weiteren Videos zum Hinzufügen';
 
   @override
+  String get seriesManageEpisodesTitle => 'Folgen verwalten';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Keine Folgen mehr';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Folgen aktualisiert';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Deine Änderungen konnten nicht gespeichert werden. Versuch es noch mal.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Veröffentlicht am $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Folge $episode entfernen';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Folge $episode entfernen?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Sie verlässt die Serie, sobald du speicherst. Das Video wird dabei nicht gelöscht.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Entfernen';
+
+  @override
   String get seriesMoveEpisodesTitle => 'In diese Serie verschieben?';
 
   @override
@@ -2549,6 +2584,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Name der Serie';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Als ein Video abspielen';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Die Folgen gehen ohne Lücke ineinander über';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Eine Folge nach der anderen, wischen für die nächste';
 
   @override
   String videoStickerAddYoursJoined(int count) {

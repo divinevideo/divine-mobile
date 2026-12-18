@@ -142,11 +142,14 @@ extension _CuratedListDraftRecovery on CuratedListService {
   /// it was saved. Signed in, an offline draft is saved but not sent, and
   /// returns false. An edit no relay took stays queued for the next sync; with
   /// [queueUnsent] false it is saved only once a relay accepted it, so a
-  /// failure or a closed app leaves nothing to replay.
+  /// failure or a closed app leaves nothing to replay. Editors that can
+  /// discard the failed edit use [rollbackOnStorageError] to keep an
+  /// unpersisted candidate out of the sync queue.
   Future<bool> _commitListMutation(
     CuratedList updatedList, {
     bool confirmed = false,
     bool queueUnsent = true,
+    bool rollbackOnStorageError = false,
   }) async {
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
@@ -201,11 +204,27 @@ extension _CuratedListDraftRecovery on CuratedListService {
           localEditDraft: draft,
         );
     _lists[listIndex] = locallySaved;
-    if (!await _saveLists(
-      ownershipClaims: previous.pubkey == null && ownedUpdate.pubkey != null
-          ? {ownedUpdate.authorScopedId: previous}
-          : const {},
-    )) {
+    final bool stored;
+    try {
+      stored = await _saveLists(
+        ownershipClaims: previous.pubkey == null && ownedUpdate.pubkey != null
+            ? {ownedUpdate.authorScopedId: previous}
+            : const {},
+      );
+    } on Object {
+      // A thrown initial write must not leave an edit in the sync queue
+      // after the creator discards it. Leave a newer or durable row alone.
+      if (rollbackOnStorageError &&
+          _isCurrent(owner) &&
+          identical(getListById(locallySaved.authorScopedId), locallySaved) &&
+          _cacheStore.acknowledgedList(locallySaved.authorScopedId) !=
+              locallySaved) {
+        intent.rollback();
+        _restoreList(previous);
+      }
+      rethrow;
+    }
+    if (!stored) {
       intent.rollback();
       if (_isCurrent(owner) &&
           _prefs.getString(CuratedListService.listsStorageKey) != null &&

@@ -2419,6 +2419,41 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Tidak ada video lain untuk ditambahkan';
 
   @override
+  String get seriesManageEpisodesTitle => 'Kelola episode';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Tidak ada episode tersisa';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Episode diperbarui';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Tidak bisa menyimpan perubahanmu. Coba lagi.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Diposting pada $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Keluarkan episode $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Keluarkan episode $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Episode ini keluar dari seri saat kamu menyimpan. Videonya tidak akan dihapus.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Keluarkan';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Pindahkan ke seri ini?';
 
   @override
@@ -2440,6 +2475,16 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nama seri';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Putar sebagai satu video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => 'Episode menyambung tanpa jeda';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Satu episode tiap kali, geser untuk lanjut';
 
   @override
   String videoStickerAddYoursJoined(int count) {

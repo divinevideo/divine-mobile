@@ -1,6 +1,8 @@
 name: macOS TestFlight Release
 
 on:
+  repository_dispatch:
+    types: [codemagic-macos-release]
   workflow_dispatch:
     inputs:
       source_sha:
@@ -53,6 +55,7 @@ jobs:
           CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
           PROVENANCE_TOKEN: ${{ steps.provenance.outputs.token }}
           PUBLIC_PEOPLE_LIST_POLICY: ${{ vars.DIVINE_PUBLIC_PEOPLE_LIST_EXCLUDED_D_TAGS }}
+          CODEMAGIC_REQUEST_ID: ${{ github.event.client_payload.build_id }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           NATIVE_DEFAULT_ENV: ${{ inputs.default_env }}
         run: python3 mobile/scripts/start_macos_release.py

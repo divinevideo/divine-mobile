@@ -429,20 +429,43 @@ def recover_ios_testflight(
     )
 
 
+def native_request(env, platform, source, request):
+    """Only the launcher ID crosses the dispatch boundary. Read intent from Codemagic."""
+    defaults = {'DEFAULT_ENV': 'PRODUCTION'} if platform == 'macos' else INPUTS
+    if env.get('GITHUB_EVENT_NAME') != 'repository_dispatch':
+        inputs = {key: env.get('NATIVE_' + key) or default for key, default in defaults.items()}
+        identity = env['GITHUB_RUN_ID']
+    else:
+        launcher = build_id(env.get('CODEMAGIC_REQUEST_ID'))
+        build = request('GET', 'https://codemagic.io/api/v3/builds/' + launcher,
+                        env['CODEMAGIC_API_TOKEN'])['data']
+        if (build.get('id') != launcher or build.get('app_id') != APP_ID
+                or (build.get('workflow') or {}).get('id') != platform + '-release-request'
+                or build.get('branch') != 'main' or build.get('tag')
+                or (build.get('commit') or {}).get('hash') != source
+                or build.get('status') not in {'building', 'publishing', 'finishing', 'finished'}):
+            raise ReleaseError('Codemagic request does not match this main release. No build started.')
+        inputs = build.get('build_inputs')
+        if not isinstance(inputs, dict) or set(inputs) != set(defaults):
+            raise ReleaseError('Incomplete Codemagic release inputs. No build started.')
+        # Repeated delivery must follow the same build even across GitHub run IDs.
+        identity = 'cm-' + launcher
+    for key, choices in {'DEFAULT_ENV': {'PRODUCTION', 'STAGING', 'POC'},
+                         'RELEASE_CHANNEL': {'BETA', 'PRODUCTION'},
+                         'PUBLISH_TO_GITHUB': {'NO', 'YES'}}.items():
+        if key in defaults and inputs[key] not in choices:
+            raise ReleaseError('Invalid ' + key + '; no build started.')
+    if inputs['DEFAULT_ENV'] != 'PRODUCTION' and inputs.get('RELEASE_CHANNEL') == 'PRODUCTION':
+        raise ReleaseError('Production publishing requires the production backend.')
+    return inputs, identity
+
+
 def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.sleep,
                 monotonic=time.monotonic, timeout=4800, notes_generator=None, ledger=None,
                 apple_request=None, apple_token_factory=None):
     platform = env.get('RELEASE_PLATFORM', 'ios')
     if platform not in {'ios', 'android'}:
         raise ReleaseError('RELEASE_PLATFORM must be ios or android.')
-    inputs = {key: env.get('NATIVE_' + key) or default for key, default in INPUTS.items()}
-    for key, choices in {'DEFAULT_ENV': {'PRODUCTION', 'STAGING', 'POC'},
-                         'RELEASE_CHANNEL': {'BETA', 'PRODUCTION'},
-                         'PUBLISH_TO_GITHUB': {'NO', 'YES'}}.items():
-        if inputs[key] not in choices:
-            raise ReleaseError('Invalid ' + key + '; no build started.')
-    if inputs['DEFAULT_ENV'] != 'PRODUCTION' and inputs['RELEASE_CHANNEL'] == 'PRODUCTION':
-        raise ReleaseError('Production publishing requires the production backend.')
     for name in ['CODEMAGIC_API_TOKEN', 'GH_TOKEN', 'GITHUB_REPOSITORY', 'GITHUB_RUN_ID',
                  'PROVENANCE_TOKEN', 'PUBLIC_PEOPLE_LIST_POLICY']:
         if not env.get(name):
@@ -459,6 +482,7 @@ def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.s
     if (not sha(checked_out_sha) or checked_out_sha != env.get('GITHUB_SHA')
             or checked_out_sha != env.get('GITHUB_WORKFLOW_SHA')):
         raise ReleaseError('Checked-out script and workflow must be the dispatched main commit.')
+    inputs, identity = native_request(env, platform, checked_out_sha, request)
     requested = env.get('SOURCE_SHA', '')
     if requested and not sha(requested):
         raise ReleaseError('source_sha must be a full 40-character lowercase hexadecimal commit SHA.')
@@ -520,7 +544,7 @@ def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.s
         return upload_only_sources[cache_key]
 
     lane = 'ios-testflight' if platform == 'ios' else 'android-store'
-    label = f'github:{repo}:{env["GITHUB_RUN_ID"]}:{lane}:{source}'
+    label = f'github:{repo}:{identity}:{lane}:{source}'
     # Scan all statuses: the API's status filter omits some active states.
     cursor = None
     seen_cursors = set()

@@ -126,6 +126,7 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
               comment.authorPubkey != _rootAuthorPubkey &&
               !comment.hasVideo &&
               comment.content.trim().isNotEmpty &&
+              !_isCustomEmojiOnly(comment) &&
               !comment.id.startsWith(commentPlaceholderIdPrefix) &&
               !comment.createdAt.isAfter(latestPlausible),
         )
@@ -336,4 +337,17 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
     await _loopSubscription.cancel();
     return super.close();
   }
+}
+
+final RegExp _loneShortcode = RegExp(r'^:([A-Za-z0-9_+-]+):$');
+
+/// Whether [comment] is a single NIP-30 custom emoji, such as a Divine
+/// sticker: the speech bubble over the video draws text only, so it would
+/// show the `:shortcode:` instead of the image.
+bool _isCustomEmojiOnly(Comment comment) {
+  final shortcode = _loneShortcode.firstMatch(comment.content.trim())?.group(1);
+  if (shortcode == null) return false;
+  return comment.emojiTags.any(
+    (tag) => tag.length >= 3 && tag[1] == shortcode,
+  );
 }

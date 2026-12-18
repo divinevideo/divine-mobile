@@ -8506,6 +8506,42 @@ void main() {
           );
         });
 
+        testWidgets('sends a sticker picked moving pointing at its moving '
+            'version', (tester) async {
+          await attachSticker(
+            tester,
+            balloonDog.copyWith(
+              animation: const StickerAnimation(width: 512, height: 512),
+            ),
+          );
+
+          await tapSend(tester);
+
+          verify(
+            () => mockBloc.add(
+              any(
+                that: isA<ConversationMessageSent>()
+                    .having(
+                      (event) => event.content,
+                      'content',
+                      ':balloon_dog:',
+                    )
+                    .having(
+                      (event) => event.additionalTags,
+                      'additionalTags',
+                      equals([
+                        [
+                          'emoji',
+                          'balloon_dog',
+                          '${DmSticker.animatedPublicUrlBase}balloon_dog.webp',
+                        ],
+                      ]),
+                    ),
+              ),
+            ),
+          ).called(1);
+        });
+
         testWidgets('dates the text sent with it a second after it', (
           tester,
         ) async {

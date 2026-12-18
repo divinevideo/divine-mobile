@@ -2490,6 +2490,41 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Wala nang ibang video na maidadagdag';
 
   @override
+  String get seriesManageEpisodesTitle => 'Pamahalaan ang mga episode';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Wala nang natitirang episode';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Na-update ang mga episode';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Hindi ma-save ang mga pagbabago mo. Subukan ulit.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Na-post noong $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Alisin ang episode $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Alisin ang episode $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Aalis ito sa series kapag nag-save ka. Hindi nito mabubura ang video.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Alisin';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Ilipat sa series na ito?';
 
   @override
@@ -2512,6 +2547,17 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Pangalan ng series';
+
+  @override
+  String get videoSeriesContinuousLabel => 'I-play bilang isang video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Tuloy-tuloy ang mga episode, walang puwang';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Isang episode kada play, mag-swipe para sa susunod';
 
   @override
   String videoStickerAddYoursJoined(int count) {

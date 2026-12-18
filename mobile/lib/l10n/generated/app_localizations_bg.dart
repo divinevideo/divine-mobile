@@ -2521,6 +2521,41 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Няма други видеа за добавяне';
 
   @override
+  String get seriesManageEpisodesTitle => 'Управление на епизодите';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Не останаха епизоди';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Епизодите са обновени';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Промените не можаха да се запазят. Опитай пак.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Публикувано на $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Премахни епизод $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Премахване на епизод $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Ще излезе от поредицата, когато запазиш промените. Самото видео няма да бъде изтрито.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Премахни';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Преместване в тази поредица?';
 
   @override
@@ -2543,6 +2578,17 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Име на поредицата';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Пускане като едно видео';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Епизодите преминават един в друг без пауза';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'По един епизод, плъзни за следващия';
 
   @override
   String videoStickerAddYoursJoined(int count) {

@@ -2552,6 +2552,41 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu mai sunt alte videoclipuri de adăugat';
 
   @override
+  String get seriesManageEpisodesTitle => 'Gestionează episoadele';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Nu a mai rămas niciun episod';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Episoade actualizate';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Nu am putut salva modificările. Încearcă din nou.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Publicat pe $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Scoate episodul $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Scoți episodul $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Iese din serie când salvezi. Videoclipul nu va fi șters.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Scoate';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Muți în această serie?';
 
   @override
@@ -2576,6 +2611,17 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Numele seriei';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Redă ca un singur videoclip';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Episoadele curg unul în altul, fără pauză';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Câte un episod, glisează pentru următorul';
 
   @override
   String videoStickerAddYoursJoined(int count) {

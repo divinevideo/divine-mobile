@@ -1070,6 +1070,42 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             f"{missing}",
         )
 
+    def test_release_launchers_dispatch_only_the_build_id_from_main(self):
+        workflows = self._resolved_config()["workflows"]
+        with tempfile.TemporaryDirectory() as directory:
+            gh = Path(directory) / "gh"
+            gh.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+            gh.chmod(0o755)
+            for platform in ("ios", "android", "macos"):
+                with self.subTest(platform=platform):
+                    launcher = workflows[platform + "-release-request"]
+                    self.assertNotIn("publishing", launcher)
+                    self.assertEqual(launcher["environment"]["groups"], ["github_credentials"])
+                    self.assertEqual(launcher["triggering"]["events"], [])
+                    self.assertEqual(len(launcher["scripts"]), 1)
+                    worker = workflows[platform + "-build"]
+                    self.assertEqual(set(launcher["inputs"]), set(worker["inputs"]))
+                    for name, choice in launcher["inputs"].items():
+                        self.assertEqual(choice["options"], worker["inputs"][name]["options"])
+                        self.assertEqual(choice["default"], worker["inputs"][name]["default"])
+                    script = launcher["scripts"][0]["script"]
+                    for branch, tag, success in [("main", "", True), ("feature", "", False),
+                                                  ("main", "candidate", False)]:
+                        env = dict(PATH=directory + os.pathsep + os.environ["PATH"],
+                                   CM_BRANCH=branch, CM_TAG=tag, CM_BUILD_ID="a" * 24,
+                                   GITHUB_TOKEN="synthetic")
+                        result = subprocess.run(["bash", "-c", script], env=env,
+                                                cwd=CODEMAGIC_PATH.parent / launcher["working_directory"],
+                                                capture_output=True, text=True)
+                        self.assertEqual(result.returncode == 0, success, result.stderr)
+                        if success:
+                            self.assertIn("repos/divinevideo/divine-mobile/dispatches", result.stdout)
+                            self.assertIn("event_type=codemagic-" + platform + "-release", result.stdout)
+                            self.assertIn("client_payload[build_id]=" + "a" * 24, result.stdout)
+                            self.assertNotIn("synthetic", result.stdout + result.stderr)
+                        else:
+                            self.assertNotIn("dispatches", result.stdout)
+
     def test_store_release_source_guard_requires_the_expected_checkout(self) -> None:
         steps = self._resolved_config()["workflows"]["ios-build"]["scripts"]
         guard = next(step["script"] for step in steps

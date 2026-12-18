@@ -2493,6 +2493,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'No other videos to add';
 
   @override
+  String get seriesManageEpisodesTitle => 'Manage episodes';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'No episodes left';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Episodes updated';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Couldn\'t save your changes. Try again.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Posted $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Remove episode $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Remove episode $episode?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'It leaves the series when you save. This doesn\'t delete the video.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Remove';
+
+  @override
   String get seriesMoveEpisodesTitle => 'Move to this series?';
 
   @override
@@ -2514,6 +2549,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Series name';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Play as one video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Episodes run into each other with no gap';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'One episode at a time, swipe for the next';
 
   @override
   String videoStickerAddYoursJoined(int count) {

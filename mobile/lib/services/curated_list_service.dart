@@ -43,6 +43,7 @@ part 'curated_lists/curated_list_playlist.dart';
 part 'curated_lists/curated_list_publication.dart';
 part 'curated_lists/curated_list_recovery_service.dart';
 part 'curated_lists/curated_list_series_append.dart';
+part 'curated_lists/curated_list_series_arrange.dart';
 
 /// A metadata update's bounded rejection reason.
 enum CuratedListUpdateRejection { failed, privateListFull }
@@ -464,14 +465,15 @@ class CuratedListService extends ChangeNotifier {
   }
 
   /// Creates an empty public series named [name] and described by
-  /// [description] (#8105).
+  /// [description] (#8105), which plays as one video when [continuous].
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
-  }) => _queueSeriesCreation(name, description);
+    bool continuous = false,
+  }) => _queueSeriesCreation(name, description, continuous: continuous);
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
@@ -496,6 +498,25 @@ class CuratedListService extends ChangeNotifier {
     }
     return _appendToSeries(seriesId, episodeCoordinates);
   }
+
+  /// Saves the owner's new order of the series [seriesId] in one revision:
+  /// its episodes go from [before] to [after], which can leave some out
+  /// (#11408). After reading the series from the relays, [resolveRemovedAliases]
+  /// finds other names that revision holds a removed episode by.
+  ///
+  /// Returns true once this device saved it, even while no relay has it yet:
+  /// the next sync sends it.
+  Future<bool> arrangeSeries(
+    String seriesId, {
+    required List<String> before,
+    required List<String> after,
+    ResolveRemovedAliases? resolveRemovedAliases,
+  }) => _arrangeSeries(
+    seriesId,
+    before: before,
+    after: after,
+    resolveRemovedAliases: resolveRemovedAliases,
+  );
 
   /// Unreadable accepted evidence must be repaired before changing lists.
   bool get recoveryNeedsRepair {
@@ -657,53 +678,6 @@ class CuratedListService extends ChangeNotifier {
     cancelled: false,
   );
 
-  Future<bool> _removeVideoFromList(
-    String listId,
-    String videoEventId, {
-    bool queued = true,
-  }) async {
-    try {
-      final listIndex = _listIndex(listId);
-      if (listIndex == -1) {
-        Log.warning(
-          'List not found: $listId',
-          name: 'CuratedListService',
-          category: LogCategory.system,
-        );
-        return false;
-      }
-
-      final list = _lists[listIndex];
-      final updatedVideoIds = list.videoEventIds
-          .where((id) => id != videoEventId)
-          .toList();
-
-      final updatedList = list.copyWith(
-        videoEventIds: updatedVideoIds,
-        updatedAt: clock.now(),
-      );
-
-      if (!await _commitListMutation(updatedList, queueUnsent: queued)) {
-        return false;
-      }
-
-      Log.debug(
-        '➖ Removed video from list "${list.name}": $videoEventId',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-
-      return true;
-    } catch (e) {
-      Log.error(
-        'Failed to remove video from list: $e',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      return false;
-    }
-  }
-
   /// Reads the series [seriesId] again and returns whether it can still take
   /// episodes: another device can have made it private or an ordinary list.
   /// False when its current version cannot be read, or when a change to who
@@ -813,6 +787,7 @@ class CuratedListService extends ChangeNotifier {
     List<String>? previousAllowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
+    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) {
@@ -855,6 +830,7 @@ class CuratedListService extends ChangeNotifier {
         previousAllowedCollaborators: collaboratorBaseline,
         thumbnailEventId: thumbnailEventId,
         playOrder: playOrder,
+        continuousPlayback: continuousPlayback,
         onLocalSaved: onLocalSaved,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
       ),
@@ -875,6 +851,7 @@ class CuratedListService extends ChangeNotifier {
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
+    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) async {
@@ -937,6 +914,9 @@ class CuratedListService extends ChangeNotifier {
             allowedCollaborators: collaborators,
             thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
             playOrder: playOrder ?? list.playOrder,
+            preservedTags: list.tagsWithPlayback(
+              continuous: continuousPlayback,
+            ),
             updatedAt: clock.now(),
           )
           .withoutLapsedCover();

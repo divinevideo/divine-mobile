@@ -148,6 +148,9 @@ class MainActivity : FlutterFragmentActivity() {
     // Nostr bridge per-frame origin attestation plugin (#4105)
     private var nostrBridgeAttestationPlugin: NostrBridgeAttestationPlugin? = null
 
+    // Google Play in-app updates, resumed in onResume.
+    private var playAppUpdatePlugin: PlayAppUpdatePlugin? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         allowRotationForLargeScreenLayout()
         super.onCreate(savedInstanceState)
@@ -201,6 +204,9 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Hands a video to Instagram's story composer.
         flutterEngine.plugins.add(InstagramStorySharePlugin())
+
+        // Installs an update from Google Play without leaving the app.
+        playAppUpdatePlugin = PlayAppUpdatePlugin().also { flutterEngine.plugins.add(it) }
 
         // Divine's own video effects, for the editor preview and the export (#9708).
         // An effect limited to a shape draws it in the preview as the export
@@ -282,6 +288,11 @@ class MainActivity : FlutterFragmentActivity() {
         // GeneratedPluginRegistrant) — WebViewFlutterAndroidExternalApi.getWebView
         // returns null until that plugin is registered.
         nostrBridgeAttestationPlugin = NostrBridgeAttestationPlugin(flutterEngine)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        playAppUpdatePlugin?.resumeInterruptedUpdate()
     }
 
     @Suppress("DEPRECATION")
@@ -435,6 +446,7 @@ class MainActivity : FlutterFragmentActivity() {
         navigationChannel = null
         nostrSignerPlugin = null
         nostrBridgeAttestationPlugin = null
+        playAppUpdatePlugin = null
         // Unregister callback when activity is destroyed
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback!!)

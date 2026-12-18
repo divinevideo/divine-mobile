@@ -12654,3 +12654,130 @@ final class InstagramStoryShareChannelTests: XCTestCase {
     XCTAssertTrue(queryable?.contains("instagram-stories") ?? false, "\(queryable ?? [])")
   }
 }
+
+/// Stands in for webview_flutter's own `WKUIDelegate`, which the sandbox file
+/// panel wraps.
+private final class RecordingUIDelegate: NSObject, WKUIDelegate {
+  var closedWebViews = 0
+
+  func webViewDidClose(_ webView: WKWebView) {
+    closedWebViews += 1
+  }
+}
+
+/// The open-panel hook that keeps a sandboxed app from receiving a picked
+/// photo's GPS and device metadata on iOS and macOS (#9074).
+final class NostrSandboxFilePanelTests: XCTestCase {
+  private static let openPanelSelector = NSSelectorFromString(
+    "webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:"
+  )
+
+  func testDelegateClaimsTheOpenPanelSoWebKitStopsUsingItsOwn() {
+    let delegate = NostrSandboxFilePanelDelegate(
+      forwardingTo: nil
+    ) { _, _, _ in }
+
+    XCTAssertTrue(delegate.responds(to: Self.openPanelSelector))
+  }
+
+  func testDelegateForwardsOtherCallbacksToTheWrappedDelegate() {
+    let original = RecordingUIDelegate()
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: original) { _, _, _ in }
+
+    XCTAssertTrue(delegate.responds(to: #selector(WKUIDelegate.webViewDidClose(_:))))
+    (delegate as WKUIDelegate).webViewDidClose?(WKWebView())
+
+    XCTAssertEqual(original.closedWebViews, 1)
+  }
+
+  func testDelegateDoesNotClaimCallbacksTheWrappedDelegateLacks() {
+    let original = RecordingUIDelegate()
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: original) { _, _, _ in }
+
+    withExtendedLifetime(original) {
+      XCTAssertFalse(
+        delegate.responds(
+          to: #selector(
+            WKUIDelegate.webView(_:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:)
+          )
+        )
+      )
+    }
+  }
+
+  func testOpenPanelAsksForFilesWithThePanelFlags() {
+    var received: (multiple: Bool, directories: Bool)?
+    let picked = [URL(fileURLWithPath: "/tmp/stripped.jpg")]
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: nil) {
+      multiple, directories, completion in
+      received = (multiple, directories)
+      completion(picked)
+    }
+
+    var answered: [URL]?
+    delegate.openPanel(allowsMultipleSelection: true, allowsDirectories: false) {
+      answered = $0
+    }
+
+    XCTAssertEqual(received?.multiple, true)
+    XCTAssertEqual(received?.directories, false)
+    XCTAssertEqual(answered, picked)
+  }
+
+  func testOpenPanelAnswersWebKitExactlyOnce() {
+    let delegate = NostrSandboxFilePanelDelegate(forwardingTo: nil) { _, _, completion in
+      completion([URL(fileURLWithPath: "/tmp/a.jpg")])
+      completion(nil)
+    }
+
+    var answers = 0
+    delegate.openPanel(allowsMultipleSelection: false, allowsDirectories: false) { _ in
+      answers += 1
+    }
+
+    XCTAssertEqual(answers, 1)
+  }
+
+  func testAttachWrapsTheWebViewDelegateAndDetachRestoresIt() {
+    let webView = WKWebView()
+    let original = RecordingUIDelegate()
+    webView.uiDelegate = original
+    let plugin = NostrSandboxFilePanelPlugin(
+      resolveWebView: { $0 == 3 ? webView : nil },
+      requestFiles: { _, _, _, completion in completion(nil) },
+      openPanelHookAvailable: true
+    )
+
+    XCTAssertEqual(plugin.attach(webViewId: 3), "picker")
+    XCTAssertTrue(webView.uiDelegate is NostrSandboxFilePanelDelegate)
+
+    plugin.detach(webViewId: 3)
+    XCTAssertTrue(webView.uiDelegate === original)
+  }
+
+  func testAttachInstallsNothingWithoutTheOpenPanelHook() {
+    let webView = WKWebView()
+    let original = RecordingUIDelegate()
+    webView.uiDelegate = original
+    let plugin = NostrSandboxFilePanelPlugin(
+      resolveWebView: { _ in webView },
+      requestFiles: { _, _, _, completion in completion(nil) },
+      openPanelHookAvailable: false
+    )
+
+    XCTAssertEqual(plugin.attach(webViewId: 3), "unsupported")
+
+    XCTAssertTrue(webView.uiDelegate === original)
+    XCTAssertTrue(webView.configuration.userContentController.userScripts.isEmpty)
+  }
+
+  func testAttachWithoutAWebViewInstallsNothing() {
+    let plugin = NostrSandboxFilePanelPlugin(
+      resolveWebView: { _ in nil },
+      requestFiles: { _, _, _, completion in completion(nil) },
+      openPanelHookAvailable: true
+    )
+
+    XCTAssertNil(plugin.attach(webViewId: 3))
+  }
+}
