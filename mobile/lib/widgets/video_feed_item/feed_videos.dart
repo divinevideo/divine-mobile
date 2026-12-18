@@ -1644,6 +1644,13 @@ class __OverlayState extends ConsumerState<_Overlay> {
     final autoAdvanceAvailable =
         !MediaQuery.disableAnimationsOf(context) && !reactionsEnabled;
 
+    // The comments beside the desktop stage hold the viewer on this video:
+    // the next one would replace them with its own and drop a comment being
+    // written. Nullable: only the desktop stage provides the cubit.
+    final commentsHoldViewer = context.select<DesktopStageCubit?, bool>(
+      (cubit) => cubit?.state.tab == DesktopStageTab.comments,
+    );
+
     // Watch the kill-switch so the blur re-evaluates on a flip, and start
     // prefetching if it flips on for an already-mounted overlay (initState's
     // prefetch is a no-op while the flag is off). #5720 M3.
@@ -1790,6 +1797,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
           videoId: video.id,
           isActive: widget.isActive,
           isAutoAdvanceActive: effectiveAutoActive,
+          holdsViewer: commentsHoldViewer,
           onSkipBrokenVideo: widget.onAutomaticSkipToNextVideo,
           confirmAndMarkMissing: deadMediaGuard == null
               ? null

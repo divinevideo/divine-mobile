@@ -4135,10 +4135,12 @@ void main() {
     );
 
     /// Pumps a two-video feed with Auto on, under a desktop stage whose
-    /// panel shows [tab], and returns it after the first video looped once.
-    Future<InfiniteVideoFeedState> pumpLoopedStageFeed(
+    /// panel shows [tab], with the first video's playback reporting [status].
+    Future<({InfiniteVideoFeedState feed, DesktopStageCubit stage})>
+    pumpStageFeed(
       WidgetTester tester, {
       required DesktopStageTab tab,
+      PlaybackStatus status = PlaybackStatus.ready,
     }) async {
       final auto = FeedAutoAdvanceCubit()..setEnabled(enabled: true);
       final stage = DesktopStageCubit()..showTab(tab);
@@ -4162,8 +4164,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final playback = _MockVideoPlaybackStatusCubit()
-        ..stub(PlaybackStatus.ready, video.id);
+      final playback = _MockVideoPlaybackStatusCubit()..stub(status, video.id);
       final volume = _MockVideoVolumeCubit()..stub();
       addTearDown(playback.close);
       addTearDown(volume.close);
@@ -4192,42 +4193,107 @@ void main() {
         ),
       );
       await tester.pump(const Duration(seconds: 4));
-      final feed = tester.state<InfiniteVideoFeedState>(
-        find.byType(InfiniteVideoFeed),
+      return (
+        feed: tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        ),
+        stage: stage,
       );
-      expect(feed.currentIndex, 0);
+    }
 
+    /// Lets a page change the feed already asked for run to its end.
+    Future<void> settlePageChange(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+    }
+
+    /// Reports that the first video finished a loop.
+    Future<void> completeFirstLoop(WidgetTester tester) async {
       tester
           .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
           .onVideoLoopCompleted!(0);
-      await tester.pump();
+      await settlePageChange(tester);
+    }
+
+    /// Unmounts the feed and lets its timers run out.
+    Future<void> unmountFeed(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 4));
-      return feed;
     }
 
     testWidgets('a loop moves on to the next video while About shows', (
       tester,
     ) async {
-      final feed = await pumpLoopedStageFeed(
+      final (:feed, stage: _) = await pumpStageFeed(
         tester,
         tab: DesktopStageTab.about,
       );
+      expect(feed.currentIndex, 0);
+
+      await completeFirstLoop(tester);
 
       expect(feed.currentIndex, 1);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 4));
+      await unmountFeed(tester);
     });
 
     testWidgets('a loop stays on the video while its comments show, so a '
         'comment being written is not dropped', (tester) async {
-      final feed = await pumpLoopedStageFeed(
+      final (:feed, stage: _) = await pumpStageFeed(
         tester,
         tab: DesktopStageTab.comments,
       );
 
+      await completeFirstLoop(tester);
+
       expect(feed.currentIndex, 0);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 4));
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a video that fails to play is skipped while About shows', (
+      tester,
+    ) async {
+      final (:feed, stage: _) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.about,
+        status: PlaybackStatus.generic,
+      );
+
+      await settlePageChange(tester);
+
+      expect(feed.currentIndex, 1);
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a video that fails to play stays while its comments show, '
+        'so a comment being written is not dropped', (tester) async {
+      final (:feed, stage: _) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.comments,
+        status: PlaybackStatus.generic,
+      );
+
+      await settlePageChange(tester);
+
+      expect(feed.currentIndex, 0);
+      await unmountFeed(tester);
+    });
+
+    testWidgets('a video that fails to play is skipped once its comments are '
+        'left', (tester) async {
+      final (:feed, :stage) = await pumpStageFeed(
+        tester,
+        tab: DesktopStageTab.comments,
+        status: PlaybackStatus.generic,
+      );
+      await settlePageChange(tester);
+      expect(feed.currentIndex, 0);
+
+      stage.showTab(DesktopStageTab.about);
+      await settlePageChange(tester);
+      await settlePageChange(tester);
+
+      expect(feed.currentIndex, 1);
+      await unmountFeed(tester);
     });
   });
 
