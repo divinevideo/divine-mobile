@@ -57,9 +57,11 @@ If saving the rejection fails, keep the build off Play and verify the
 record before resuming production promotion.
 
 When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
-built ARM APKs and their matching release identity. A bundle that fails the
-library check gets a `play_bundle_error` and no Play retry flag. The APKs
-remain eligible for direct distribution through the usual checks.
+built ARM APKs and their matching release identity. It records any AAB
+rejection before checking the APKs, even if an APK is missing. If both
+APKs pass their checks, the artifact record for a rejected AAB contains
+`play_bundle_error` and no Play retry flag. The APKs remain eligible for
+direct distribution.
 
 On retry the train verifies the retained digest and repeats the library check
 before refreshing upload authorization. A rejected build stays excluded
@@ -75,7 +77,8 @@ the original deferred record. The current runner restores the upload hold
 after a direct build dispatch timeout. It reads
 these rejections before choosing a deferred upload, so restoring older
 coordinator state cannot requeue a rejection recorded in the ledger.
-If the initial write is interrupted, `android-recording:<number>` temporarily
+If the coordinator's retry rejection write is interrupted,
+`android-recording:<number>` temporarily
 blocks new direct builds too. Distribution of previously verified APKs
 continues under its own checks. Let the current runner retry the write
 before rolling back. A local read error during library validation leaves
@@ -123,12 +126,19 @@ Keep the rejected number resolved throughout.
 If you restored coordinator state from before the rejection, keep the
 previous runner disabled. Run the current train with Android at `build`
 and dry run off so it can read the rejection records and save the repaired
-state. Verify each rejected number is in `resolved_android_uploads` and
+state. For each `.invalid.json` record, verify that its number is in
+`resolved_android_uploads` and
 absent from `deferred_android` before enabling the previous runner or
 acknowledging an upload hold. Check that the rejection record exists and
 the train reported no ledger errors. The previous runner reads the hold
 but cannot rebuild the exclusion from the ledger. Acknowledging it too
 early can send the rejected bundle back to Play without a library check.
+
+For older direct-only builds with just an artifact record, verify
+`play_bundle_error` is present and `play_upload_skipped` is absent.
+These builds have no upload to resolve. The current runner checks that
+artifact on internal. Keep the previous runner's promotion disabled as
+described above.
 
 ### Diagnosing a release that stopped
 

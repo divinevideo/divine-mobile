@@ -50,10 +50,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     try:
         verify_flutter_libraries(payload)
     except InvalidAndroidBundleError as error:
+        # Provenance already exists. Exclude this build from promotion
+        # even if the separate APK retention step below fails.
+        record_android_rejection(ledger, number)
         if not skip_play_upload:
-            # Provenance already exists. A separate internal-track upload
-            # must not make this build eligible for production promotion.
-            record_android_rejection(ledger, number)
             raise
         # Direct APKs are built separately. Preserve their matching release
         # identity without offering this AAB for a future Play upload.

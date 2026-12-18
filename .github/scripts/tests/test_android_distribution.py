@@ -569,6 +569,7 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertFalse(self.uploads)
         self.assertNotIn("uploads/android/123.json", self.ledger.files)
         artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("uploads/android/123.invalid.json", self.ledger.files)
         self.assertIn("x86_64", artifact["play_bundle_error"])
         self.assertFalse(artifact.get("play_upload_skipped"))  # old runners use this as eligibility
         self.assertEqual(artifact["digest"], hashlib.sha256(aab.read_bytes()).hexdigest())

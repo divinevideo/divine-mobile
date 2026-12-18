@@ -99,12 +99,23 @@ class PublishBundleTest(unittest.TestCase):
         })
 
     def test_rejected_initial_upload_cannot_be_promoted_from_internal(self):
-        from release_train import runner
-        from test_release_train_coordinator import snapshot
-
         write_android_bundle(self.aab, omit="base/lib/armeabi-v7a/libflutter.so")
         with self.assertRaisesRegex(ProviderError, "libflutter.so"):
             self.publish()
+        self.assert_rejected_on_internal()
+
+    def test_direct_build_rejection_survives_missing_apk(self):
+        self.env.update(RELEASE_TRAIN_SCHEDULED="true", SKIP_PLAY_UPLOAD="true")
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "Both original signed ARM APKs"):
+            self.publish()
+        self.assert_only_rejection_recorded()
+        self.assert_rejected_on_internal()
+
+    def assert_rejected_on_internal(self):
+        from release_train import runner
+        from test_release_train_coordinator import snapshot
+
         snap = snapshot()
         snap["changes"]["android"] = False
         snap["android"]["production"] = [{"number": 122, "version": "1.0.0"}]
