@@ -429,9 +429,9 @@ final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
   List<Object?> get props => [look];
 }
 
-/// Moves the look's filter [step] places along the filter picker, as a swipe
-/// across the viewfinder does: 1 to the next filter, -1 to the one before;
-/// see [CaptureLook.withFilterStep].
+/// Moves the look's filter [step] places along the filter strip's order, as a
+/// swipe across the viewfinder does: 1 to the next filter, -1 to the one
+/// before; see [CaptureLook.withFilterStep].
 ///
 /// Ignored while the recorder offers no filters (see
 /// [VideoRecorderBlocState.offersFilters]), and while a take or a stop-motion
