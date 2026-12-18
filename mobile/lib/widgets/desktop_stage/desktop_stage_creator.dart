@@ -366,16 +366,38 @@ class _FollowButton extends ConsumerWidget {
     final isFollowing = context.select(
       (MyFollowingBloc bloc) => bloc.state.isFollowing(pubkey),
     );
-    return BlocListener<MyFollowingBloc, MyFollowingState>(
-      listenWhen: (previous, current) =>
-          current.status == MyFollowingStatus.toggleFailure &&
-          previous.status != MyFollowingStatus.toggleFailure,
-      listener: (context, _) => ScaffoldMessenger.of(context).showSnackBar(
-        DivineSnackbarContainer.snackBar(
-          l10n.followersUpdateFollowFailed,
-          error: true,
+    return MultiBlocListener(
+      listeners: [
+        // The creator's count follows what the button shows: up when the
+        // viewer's follow lands in their own list, down when they unfollow,
+        // and back again when either fails and the list takes it back. Only
+        // for a change made here: the list loading is not a new follow.
+        BlocListener<MyFollowingBloc, MyFollowingState>(
+          listenWhen: (previous, current) =>
+              current.hasLocalFollowEdit &&
+              previous.isFollowing(pubkey) != current.isFollowing(pubkey),
+          listener: (context, state) {
+            final viewer = ref.read(nostrSessionProvider).signedInPubkey;
+            if (viewer == null) return;
+            context.read<OthersFollowersBloc>().add(
+              state.isFollowing(pubkey)
+                  ? OthersFollowersIncrementRequested(viewer)
+                  : OthersFollowersDecrementRequested(viewer),
+            );
+          },
         ),
-      ),
+        BlocListener<MyFollowingBloc, MyFollowingState>(
+          listenWhen: (previous, current) =>
+              current.status == MyFollowingStatus.toggleFailure &&
+              previous.status != MyFollowingStatus.toggleFailure,
+          listener: (context, _) => ScaffoldMessenger.of(context).showSnackBar(
+            DivineSnackbarContainer.snackBar(
+              l10n.followersUpdateFollowFailed,
+              error: true,
+            ),
+          ),
+        ),
+      ],
       child: DivineButton(
         label: isFollowing
             ? l10n.profileFollowingLabel
@@ -392,21 +414,11 @@ class _FollowButton extends ConsumerWidget {
                 _confirmUnfollow(context, ref),
                 'confirm unfollow',
               )
-            : () => _follow(context, ref),
+            : () => context.read<MyFollowingBloc>().add(
+                MyFollowingFollowRequested(pubkey, targetVideoId: videoId),
+              ),
       ),
     );
-  }
-
-  void _follow(BuildContext context, WidgetRef ref) {
-    context.read<MyFollowingBloc>().add(
-      MyFollowingFollowRequested(pubkey, targetVideoId: videoId),
-    );
-    final viewer = ref.read(nostrSessionProvider).signedInPubkey;
-    if (viewer != null) {
-      context.read<OthersFollowersBloc>().add(
-        OthersFollowersIncrementRequested(viewer),
-      );
-    }
   }
 
   Future<void> _confirmUnfollow(BuildContext context, WidgetRef ref) async {
@@ -418,12 +430,6 @@ class _FollowButton extends ConsumerWidget {
     );
     if (confirmed != true || !context.mounted) return;
     context.read<MyFollowingBloc>().add(MyFollowingUnfollowRequested(pubkey));
-    final viewer = ref.read(nostrSessionProvider).signedInPubkey;
-    if (viewer != null) {
-      context.read<OthersFollowersBloc>().add(
-        OthersFollowersDecrementRequested(viewer),
-      );
-    }
   }
 }
 
