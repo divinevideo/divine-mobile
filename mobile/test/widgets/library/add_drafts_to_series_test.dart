@@ -216,6 +216,67 @@ void main() {
       verify(() => storage.addToSeries({'First', 'Second'}, choice)).called(1);
     });
 
+    group("the series' episode tags", () {
+      setUp(() {
+        when(
+          () => lists.myLists,
+        ).thenReturn([
+          series.copyWith(tags: const ['vanlife']),
+        ]);
+        when(
+          () => storage.addToSeries(
+            any(),
+            choice,
+            episodeTags: any(named: 'episodeTags'),
+          ),
+        ).thenAnswer((_) async => true);
+      });
+
+      testWidgets('go to a draft that picks the series', (tester) async {
+        await pumpLibrary(tester);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionMoreOptions).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoSeriesPickerTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Travel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => storage.addToSeries(
+            {'First'},
+            choice,
+            episodeTags: const ['vanlife'],
+          ),
+        ).called(1);
+      });
+
+      testWidgets('go to every draft added from the series', (tester) async {
+        await pumpLibrary(tester, seriesTab: true);
+        await tester.tap(find.text(l10n.librarySeriesAddDrafts));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('First'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Second'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsLabel(l10n.librarySeriesAddDrafts).last,
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => storage.addToSeries(
+            {'First', 'Second'},
+            choice,
+            episodeTags: const ['vanlife'],
+          ),
+        ).called(1);
+      });
+    });
+
     testWidgets('cancelling a selection keeps drafts unchanged', (
       tester,
     ) async {

@@ -151,10 +151,14 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
 
   /// Adds a series to the current payloads, without rewriting clips or
   /// restoring stale editor data. A stale pick cancels the entire batch.
+  ///
+  /// A draft with an entry in [hashtags] gets those as its hashtags in the
+  /// same update; the others keep theirs.
   Future<bool> addToSeries({
     required Set<String> ids,
     required String ownerPubkey,
     required Map<String, dynamic> series,
+    Map<String, List<String>> hashtags = const {},
   }) async {
     if (ids.isEmpty) return false;
     final now = DateTime.now();
@@ -168,7 +172,15 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
           AND EXISTS (SELECT 1 FROM clips WHERE draft_id = drafts.id)
       )
       UPDATE drafts
-      SET data = json_set(data, '\$.series', json(?3), '\$.lastModified', ?4),
+      SET data = CASE
+            WHEN EXISTS (SELECT 1 FROM json_each(?7) WHERE key = drafts.id)
+            THEN json_set(
+              data, '\$.series', json(?3), '\$.lastModified', ?4,
+              '\$.hashtags',
+              json((SELECT value FROM json_each(?7) WHERE key = drafts.id))
+            )
+            ELSE json_set(data, '\$.series', json(?3), '\$.lastModified', ?4)
+          END,
           last_modified = ?5, owner_pubkey = ?2
       WHERE id IN (SELECT id FROM eligible)
         AND (SELECT count(*) FROM eligible) = ?6
@@ -180,6 +192,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         Variable.withString(now.toIso8601String()),
         Variable.withDateTime(now),
         Variable.withInt(ids.length),
+        Variable.withString(jsonEncode(hashtags)),
       ],
       updates: {drafts},
       updateKind: UpdateKind.update,

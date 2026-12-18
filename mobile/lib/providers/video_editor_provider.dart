@@ -711,6 +711,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// The tags the previous pick filled in go first, so switching series does
   /// not leave the other series' tags behind. The creator's own tags stay,
   /// including one they typed as a hashtag after the series filled it in.
+  ///
+  /// Which tags a series filled in is not saved with a draft, so a restored
+  /// draft's tags all count as the creator's own: switching series after
+  /// reopening one keeps the first series' tags, as it does for a draft the
+  /// Library added to a series.
   Future<void> pickSeries(VideoSeriesSelection? selection) async {
     if (state.seriesSelection == selection) return;
     final filled = state.seriesTags.difference(

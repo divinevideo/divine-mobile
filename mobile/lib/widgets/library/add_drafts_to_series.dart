@@ -1,5 +1,6 @@
 // ABOUTME: Pick a series from one Library draft, or pick several drafts from
-// ABOUTME: a series. Both paths save the choice locally until each post goes out.
+// ABOUTME: a series. Both paths save the choice, and the series' episode tags,
+// ABOUTME: locally until each post goes out.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -107,15 +108,22 @@ Future<void> _pickAndSave(
     }
 
     if (!active()) return;
-    final available = switch (selection) {
+    // The tags the series gives its new episodes, or null when the series
+    // picked is gone.
+    final episodeTags = switch (selection) {
       ExistingVideoSeries(:final coordinate) =>
-        picker.state.seriesAt(coordinate) != null,
-      NewVideoSeries() => true,
+        picker.state.seriesAt(coordinate)?.tags,
+      NewVideoSeries(:final tags) => tags,
     };
     final saved =
-        available &&
+        episodeTags != null &&
         ref.read(videoPublishProvider).publishState != .preparing &&
-        await library.addToSeries(owner: owner, ids: ids, series: selection);
+        await library.addToSeries(
+          owner: owner,
+          ids: ids,
+          series: selection,
+          episodeTags: episodeTags,
+        );
     report(
       saved
           ? l10n.uploadFailureSheetSavedToDraftsSnackbar

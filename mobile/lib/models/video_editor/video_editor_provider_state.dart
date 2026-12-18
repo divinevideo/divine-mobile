@@ -155,7 +155,7 @@ class VideoEditorProviderState {
 
   /// The part of [tags] the picked series filled in, which goes again when
   /// another series is picked. A tag the creator removes or had already is
-  /// not part of it.
+  /// not part of it. Not saved with a draft.
   final Set<String> seriesTags;
 
   /// Whether the audio from the original video can be reused in other videos.

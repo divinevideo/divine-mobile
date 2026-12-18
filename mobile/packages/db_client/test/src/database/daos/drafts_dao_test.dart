@@ -590,6 +590,44 @@ void main() {
       });
 
       test(
+        'addToSeries sets the hashtags given for a draft and keeps the rest',
+        () async {
+          await saveDraftWithOneClip(
+            'tagged',
+            data: jsonEncode({
+              'hashtags': ['dinner'],
+            }),
+          );
+          await saveDraftWithOneClip(
+            'kept',
+            data: jsonEncode({
+              'hashtags': ['lunch'],
+            }),
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'tagged', 'kept'},
+              ownerPubkey: owner,
+              series: {'newName': 'Kitchen'},
+              hashtags: {
+                'tagged': ['dinner', 'cooking'],
+              },
+            ),
+            isTrue,
+          );
+          Future<Object?> hashtagsOf(String id) async =>
+              (jsonDecode((await dao.getDraftById(id))!.data)
+                  as Map<String, dynamic>)['hashtags'];
+          expect(await hashtagsOf('tagged'), ['dinner', 'cooking']);
+          expect(await hashtagsOf('kept'), ['lunch']);
+          expect(
+            (await dao.getDraftSummaries()).map((row) => row.seriesName),
+            everyElement('Kitchen'),
+          );
+        },
+      );
+
+      test(
         'addToSeries changes no draft when one in the batch is stale',
         () async {
           await saveDraftWithOneClip('fresh');

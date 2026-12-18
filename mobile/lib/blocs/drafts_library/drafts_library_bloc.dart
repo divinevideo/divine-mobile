@@ -94,13 +94,21 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
 
   /// The storage service is bound to the account that opened the Library.
   /// The draft table change will refresh any visible rows.
+  ///
+  /// The drafts also get [episodeTags], the tags the series gives its new
+  /// episodes.
   Future<bool> addToSeries({
     required String owner,
     required Set<String> ids,
     required VideoSeriesSelection series,
+    List<String> episodeTags = const [],
   }) async {
     if (isClosed || _draftStorageService.ownerPubkey != owner) return false;
-    return _draftStorageService.addToSeries(ids, series);
+    return _draftStorageService.addToSeries(
+      ids,
+      series,
+      episodeTags: episodeTags,
+    );
   }
 
   /// Fetch current content only when Post is selected; never retain it in state.
