@@ -114,6 +114,13 @@ def operation_key(action):
     )
 
 
+def observed_android_uploads(android):
+    """A version on a track proves upload, even while publication is pending."""
+    numbers = {b["number"] for track in ("internal", "production") for b in android.get(track, [])}
+    numbers.update(b["number"] for release in android.get("releases", []) for b in release["builds"])
+    return numbers
+
+
 def reconcile_operations(state, snapshot):
     for key, operation in state.get("operations", {}).items():
         action = operation["action"]
@@ -255,12 +262,12 @@ def reconcile_operations(state, snapshot):
                     and any(i.get("version_id") in ids for i in r.get("items", []))
                     for r in snapshot.get(platform, {}).get("review_submissions", [])
                 )
-            elif kind in {"play-production", "retry-android-upload"}:
-                android = snapshot.get("android", {})
-                observed_builds = android.get("production", [])
-                if kind == "retry-android-upload":
-                    observed_builds = observed_builds + android.get("internal", [])
-                observed = any(b["number"] == build["number"] for b in observed_builds)
+            elif kind == "retry-android-upload":
+                observed = build["number"] in observed_android_uploads(snapshot.get("android", {}))
+            elif kind == "play-production":
+                observed = any(
+                    b["number"] == build["number"] for b in snapshot.get("android", {}).get("production", [])
+                )
             if observed:
                 if is_public_beta_release(action):
                     operation.setdefault(
@@ -322,9 +329,7 @@ def finish_android_rejection(state, number):
 
 def discover_android_uploads(ledger, state, snapshot, errors):
     """Restore terminal decisions before considering the original deferrals."""
-    android = snapshot.get("android", {})
-    uploaded = {b["number"] for track in ("internal", "production") for b in android.get(track, [])}
-    uploaded.update(b["number"] for release in android.get("releases", []) for b in release["builds"])
+    uploaded = observed_android_uploads(snapshot.get("android", {}))
     deferred = {}
     cached = state.get("deferred_android")
     if cached:
@@ -468,9 +473,16 @@ def execute_plan(plan, state, snapshot, store, provider):
             state.setdefault("last_build_started", {})[action["platform"]] = (
                 snapshot.get("now", int(time.time()))
             )
-        store.save(state)
+        retry = action["kind"] == "retry-android-upload"
+        if not retry:
+            store.save(state)
         try:
-            result = provider.execute(action, state, snapshot)
+            if retry:
+                # Local validation can be repeated safely after a crash. Only
+                # journal this attempt once the verified file is ready to send.
+                result = provider.execute(action, state, snapshot, store.save)
+            else:
+                result = provider.execute(action, state, snapshot)
             state["operations"][key]["status"] = (
                 "deferred" if action["kind"] in SIGNING_KINDS else "done")
             state["operations"][key]["result"] = result
@@ -1992,7 +2004,7 @@ class Runtime:
         configure_build_credentials(self.cm, self.env["PROVENANCE_TOKEN"],
                                     self.env["PUBLIC_PEOPLE_LIST_POLICY"])
 
-    def execute(self, action, state, snapshot):
+    def execute(self, action, state, snapshot, save_upload_intent=None):
         kind = action["kind"]
         platform = action["platform"]
         build = action.get("build")
@@ -2140,6 +2152,13 @@ class Runtime:
 
                 notes = notes_for(bundle, "google_play")
                 self.refresh_store_authorization(platform)
+                if save_upload_intent is not None:
+                    try:
+                        save_upload_intent(state)
+                    except (ProviderError, LedgerError, OSError):
+                        raise BeforeStoreMutationError(
+                            "Cannot save Android upload intent. Google Play was not contacted"
+                        ) from None
                 self.play.upload(
                     path, record["number"], record["digest"], notes=notes,
                 )

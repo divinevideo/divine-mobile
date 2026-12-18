@@ -399,6 +399,74 @@ class RetryIdentityTest(unittest.TestCase):
         runner.record_invalid_android_upload(runtime.ledger, saved, 10, [])
         self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
+    def test_failed_rejection_save_leaves_no_ambiguous_play_intent(self):
+        runtime, action = self.bundle_retry()
+        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(b"bad zip")
+        store = Store()
+        store.save({})
+        save = store.save
+
+        def fail_on_rejection(state):
+            if state.get("invalid_android_uploads"):
+                raise runner.ProviderError("state write failed")
+            save(state)
+
+        with patch.object(store, "save", side_effect=fail_on_rejection), self.assertRaisesRegex(
+            runner.ProviderError, "state write failed"
+        ):
+            execute_plan({"actions": [action]}, {}, {}, store, runtime)
+        restarted = copy.deepcopy(store.saves[-1])
+        reconcile_operations(restarted, {})
+        self.assertFalse(restarted.get("holds"))
+        self.assertFalse(runtime.ledger.creates)
+        execute_plan({"actions": [action]}, restarted, {}, store, runtime)
+        self.assertEqual(restarted["holds"]["android"], "android-upload:10")
+        runtime.play.upload.assert_not_called()
+
+    def test_verified_retry_is_journaled_before_play_and_reconciles_while_in_review(self):
+        runtime, action = self.bundle_retry()
+        data = release_train_fakes.android_bundle_bytes()
+        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
+        action["digest"] = "a" * 64
+        store = Store()
+        key = runner.operation_key(action)
+
+        def timeout(path, *args, **kwargs):
+            self.assertEqual(path.read_bytes(), data)
+            self.assertEqual(store.saves[-1]["operations"][key]["status"], "started")
+            raise ProviderError("timeout")
+
+        runtime.play.upload.side_effect = timeout
+        state = {"deferred_android": action}
+        execute_plan({"actions": [action]}, state, {}, store, runtime)
+        self.assertEqual(state["holds"]["android"], key)
+        snapshot = {"android": {"releases": [
+            {"track": "internal", "status": "IN_REVIEW", "builds": [{"number": 10}]},
+        ]}}
+        reconcile_operations(state, snapshot)
+        self.assertEqual(state["operations"][key]["status"], "done")
+        self.assertFalse(state["holds"])
+        self.assertNotIn("deferred_android", state)
+        promotion = {"kind": "play-production", "platform": "android", "build": {"number": 10}}
+        key = runner.operation_key(promotion)
+        state["operations"][key] = {"action": promotion, "status": "ambiguous"}
+        reconcile_operations(state, snapshot)
+        self.assertEqual(state["holds"]["android"], key)
+
+    def test_upload_does_not_begin_if_saving_verified_intent_fails(self):
+        runtime, action = self.bundle_retry()
+        data = release_train_fakes.android_bundle_bytes()
+        runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(data)
+        store = Mock()
+        store.save.side_effect = [runner.ProviderError("outage"), None]
+        state = {}
+        plan = {"actions": [action]}
+        execute_plan(plan, state, {}, store, runtime)
+        runtime.play.upload.assert_not_called()
+        self.assertIn("Cannot save Android upload intent", plan["errors"][0])
+        self.assertFalse(state.get("operations"))
+        self.assertFalse(state.get("holds"))
+
     def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None):
         env = {
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
@@ -478,7 +546,6 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertNotIn("Would android: build", preview)
 
     def test_ledger_recovery_excludes_rejected_build_before_selecting_deferrals(self):
-        # Lexical order puts 10.json before 9.invalid.json. Rejections must win.
         rejected = {"number": 9, "status": "deferred", "sha": "a" * 40}
         for newer in (False, True):
             with self.subTest(newer=newer):
@@ -561,6 +628,18 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertFalse(android)
         self.assertNotIn("deferred_android", saved)
         self.assertIn("multiple deferred artifacts", output)
+
+    def test_incomplete_scan_restores_known_rejection_before_reading_deferrals(self):
+        rejection = "uploads/android/9.invalid.json"
+        ledger = release_train_fakes.MemoryLedgerStore({
+            rejection: {"number": 9, "status": "failed", "reason": "invalid-bundle"},
+        })
+        # The unreadable deferral sorts first lexically.
+        with patch.object(ledger, "paths", return_value=["uploads/android/10.json", rejection]):
+            android, saved, _ = self.mixed_tick("production", {"deferred_android": {"number": 9}}, ledger)
+        self.assertFalse(android)
+        self.assertEqual(saved["resolved_android_uploads"], [9])
+        self.assertNotIn("deferred_android", saved)
 
     def test_android_rejection_repair_respects_platform_level_and_allows_ios_build(self):
         for level in ("off", "dry-run", "build", "production"):
@@ -1258,10 +1337,10 @@ class NotesPreparationJournalTest(unittest.TestCase):
                         if action["kind"] != "android-distribution":
                             runtime.prepare_action(action, snapshot)
 
-                    def execute(self, action, state, snapshot):
+                    def execute(self, action, state, snapshot, save_upload_intent=None):
                         if action["kind"] == "android-distribution":
                             return sign(action["build"]["number"])
-                        return runtime.execute(action, state, snapshot)
+                        return runtime.execute(action, state, snapshot, save_upload_intent)
 
                 state = {}
                 plan = {"actions": [retry, direct]}

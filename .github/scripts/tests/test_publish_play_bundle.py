@@ -98,6 +98,7 @@ class PublishBundleTest(unittest.TestCase):
                 (arm64, b""),
                 (arm64, header[:20]),
                 (arm64, header[:63]),
+                (arm32, bundle.read(arm32)[:51]),
                 (arm64, bundle.read(arm32)),
                 (arm32, bundle.read(arm64)),
                 (arm64, bundle.read(x86_64)),
