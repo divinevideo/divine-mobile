@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -490,6 +491,32 @@ void main() {
         expect(service.getListById(cached.id)!.hasRelayConflict, isFalse);
         expect(published, hasLength(2));
         expect(lastPublishedVideos(), [firstVideo]);
+      });
+
+      test('treats it as a conflict once the replacement is no longer '
+          'recent', () async {
+        var now = clock.now();
+        await withClock(Clock(() => now), () async {
+          expect(
+            await service.removeVideoFromList(cached.id, addedVideo),
+            isTrue,
+          );
+          expect(published, hasLength(1));
+
+          // A relay still serving the replaced revision this long after may
+          // have refused the replacement.
+          now = now.add(
+            CuratedListRelayEvidence.replacedRevisionGrace +
+                const Duration(seconds: 1),
+          );
+
+          expect(
+            await service.removeVideoFromList(cached.id, remoteVideo),
+            isFalse,
+          );
+          expect(service.getListById(cached.id)!.hasRelayConflict, isTrue);
+          expect(published, hasLength(1));
+        });
       });
     });
 

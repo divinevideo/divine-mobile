@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
+
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
@@ -56,7 +58,7 @@ class CuratedListRelayEvidence {
   final _observed = <String, _ObservedRevision>{};
   final _decodedRaw = <String, ({Object? raw, Event? event})>{};
   final _unknownCoordinates = <String>{};
-  final _replacedRevisionIds = <String>{};
+  final _replacedAt = <String, DateTime>{};
   bool _unknownOwnerEvidence = false;
 
   static bool _older(Event incoming, Event existing) =>
@@ -372,17 +374,33 @@ class CuratedListRelayEvidence {
     }
   }
 
+  /// How long a relay answering with a revision this device replaced is
+  /// taken to be behind. Relays have been seen serving the prior revision for
+  /// a second or two after accepting its replacement.
+  ///
+  /// Ordinary sends commit before any relay accepts them, so the window stays
+  /// short: past it, a relay still serving the prior revision may have
+  /// refused the replacement, and the existing conflict rules apply again.
+  static const replacedRevisionGrace = Duration(seconds: 30);
+
   /// Records that this device committed a replacement for [eventId].
   /// Ordinary sends commit after a socket write, while confirmed sends wait
   /// for a relay acknowledgement.
-  void replaced(String eventId) => _replacedRevisionIds.add(eventId);
+  void replaced(String eventId) => _replacedAt[eventId] = clock.now();
 
-  /// Whether this device has committed a replacement for [eventId].
+  /// Whether this device committed a replacement for [eventId] within the
+  /// last [replacedRevisionGrace].
   ///
   /// A relay can keep answering with the prior revision after a replacement
   /// was sent. That exact revision carries no new edit from another device,
   /// even when it holds videos the replacement removed.
-  bool wasReplaced(String eventId) => _replacedRevisionIds.contains(eventId);
+  bool wasReplaced(String eventId) {
+    final at = _replacedAt[eventId];
+    if (at == null) return false;
+    if (clock.now().difference(at) < replacedRevisionGrace) return true;
+    _replacedAt.remove(eventId);
+    return false;
+  }
 
   bool allows(CuratedList list) {
     if (!_isCurrentSession()) return false;
