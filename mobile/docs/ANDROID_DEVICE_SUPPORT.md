@@ -51,8 +51,12 @@ object type. This does not test loadability on a phone. Promotion of a build
 already on Play does not download or recheck its contents. A build
 previously rejected by the library check remains ineligible for promotion,
 even after acknowledgement or if it appears on the internal track.
-On an initial Play-bound rejection the publisher saves only the failure
-record described below. It retains neither the AAB nor scheduled downloads.
+Before accepting or rejecting a build, the publisher binds its number to
+one identity in `artifacts/android-identities/<number>.json`. Concurrent
+publishers must match the same source, version, build ID, filename and
+bundle digest. Existing artifact and upload records must also match, even
+after a partial ledger restore. An initial Play-bound rejection saves the
+identity and failure record only, without the AAB or scheduled downloads.
 If saving the rejection fails, keep the build off Play and verify the
 record before resuming production promotion.
 

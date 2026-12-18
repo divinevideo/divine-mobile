@@ -59,12 +59,26 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     }
     remote = f"artifacts/android/{number}.json"
 
+    claim = f"artifacts/android-identities/{number}.json"
+    receipt = f"uploads/android/{number}.json"
+    fields = ("number", "version", "sha", "digest", "build_id", "artifact_name")
+    binding = {key: record[key] for key in fields}
+
     def check_identity(prior):
-        if any(prior.get(k) != record[k]
-               for k in ("number", "version", "sha", "digest", "build_id", "artifact_name")):
+        if any(prior.get(k) != value for k, value in binding.items()):
             raise ProviderError("Artifact identity is already spent; do not rebuild it")
 
-    prior = ledger.read_json(remote) if remote in ledger.paths() else None
+    paths = ledger.paths(refresh=True)
+    prior = ledger.read_json(remote) if remote in paths else None
+    # Older builds can have only a receipt after a partial ledger restore.
+    if receipt in paths:
+        check_identity(ledger.read_json(receipt))
+
+    def claim_identity():
+        # Acceptance and rejection must compete for the same create-only path.
+        if claim in paths or not ledger.create_json(claim, binding, f"Bind Android build {number}"):
+            check_identity(ledger.read_json(claim))
+
     bundle_error = None
     try:
         verify_flutter_libraries(payload)
@@ -74,6 +88,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             check_identity(prior)
         # Provenance already exists. Exclude this build from promotion
         # even if the separate APK retention step below fails.
+        claim_identity()
         record_android_rejection(ledger, number)
         if not skip_play_upload:
             raise
@@ -106,11 +121,13 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     if prior is not None:
         # A later production release cannot change notes on the retained AAB.
         record = retained_record(prior)
-    retain_downloads(env, ledger, source, version, number)
-    if prior is None:
+    else:
         record["release_notes"] = bundle_from_env(env, source, "android")
-        if not ledger.create_json(remote, record, f"Record signed Android artifact {number}"):
-            record = retained_record(ledger.read_json(remote))
+    if not bundle_error:
+        claim_identity()
+    retain_downloads(env, ledger, source, version, number)
+    if prior is None and not ledger.create_json(remote, record, f"Record signed Android artifact {number}"):
+        record = retained_record(ledger.read_json(remote))
     notes = notes_for(record["release_notes"], "google_play")
     if skip_play_upload:
         status = "invalid_play_bundle" if bundle_error else "skipped_play_blocked"
@@ -119,10 +136,9 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         )
         if bundle_error:
             print(f"Play bundle excluded from upload: {bundle_error}")
-        print(
-            "Google Play upload skipped while Play is blocked; "
-            "signed APKs and artifact identity retained for direct distribution."
-        )
+        else:
+            print("Google Play upload skipped while Play is blocked.")
+        print("Signed APKs and artifact identity retained for direct distribution.")
         return
     play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
     # Retention and authorization can outlive the initial ledger snapshot.
@@ -137,13 +153,13 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         result = "deferred"
     except ProviderError as error:
         ledger.create_json(
-            f"uploads/android/{number}.json",
+            receipt,
             record | {"status": "failed", "error": str(error), "diagnostic": error.diagnostic},
             f"Record Android upload failure {number}",
         )
         raise
     ledger.create_json(
-        f"uploads/android/{number}.json",
+        receipt,
         record | {"status": result},
         f"Record Android upload {result} {number}",
     )

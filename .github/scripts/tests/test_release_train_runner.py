@@ -658,6 +658,24 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertNotIn("Queue held: ios", output)
         self.assertNotIn("dispatch timeout", output)
 
+    def test_queued_ack_for_an_already_recovered_dispatch_preserves_the_new_hold(self):
+        action = {"kind": "build", "platform": "android", "sha": "a" * 40,
+                  "attempt": 1, "skip_play_upload": True}
+        dispatch = runner.operation_key(action)
+        for level in ("off", "dry-run", "production"):
+            with self.subTest(level=level):
+                state = {
+                    "holds": {"android": "android-upload:10"},
+                    "operations": {dispatch: {"action": action, "status": "done"}},
+                }
+                _, saved, report = self.mixed_tick(
+                    level, state, release_train_fakes.MemoryLedgerStore(), acknowledge=dispatch,
+                )
+                self.assertIn("already recovered", report)
+                self.assertEqual(saved["holds"]["android"], "android-upload:10")
+                self.assertEqual(saved["operations"][dispatch]["status"], "done")
+                self.assertNotIn(dispatch, saved.get("acknowledged", []))
+
     def test_dispatch_recovery_is_only_saved_on_an_active_android_tick(self):
         action = {"kind": "build", "platform": "android", "sha": "a" * 40,
                   "attempt": 1, "skip_play_upload": True}

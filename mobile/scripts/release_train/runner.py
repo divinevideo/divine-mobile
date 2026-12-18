@@ -2496,9 +2496,16 @@ def main(env=os.environ):
     saved = {state.get("holds", {}).get(p) for p in scopes}
     projected = {planning_state.get("holds", {}).get(p) for p in scopes}
     target = acknowledgement.removesuffix(VERIFIED_UPLOAD_SUFFIX)
-    completed = planning_state.get("operations", {}).get(target, {}).get("status") == "done"
+    operation = planning_state.get("operations", {}).get(target, {})
+    completed = operation.get("status") == "done"
     recovered_upload = target == state.get("holds", {}).get(CATCH_UP)
-    if target and target in saved - projected and (target == acknowledgement or recovered_upload):
+    if (target and target == acknowledgement and completed
+            and operation.get("action", {}).get("platform") == "android"
+            and target not in saved and target not in projected):
+        # The job recovered on an earlier tick while the request was queued.
+        acknowledgement_note = "The requested Android hold already recovered. No acknowledgement saved."
+        acknowledgement = ""
+    elif target and target in saved - projected and (target == acknowledgement or recovered_upload):
         # The visible hold can change without the original failure resolving.
         # Never transfer an acknowledgement to the replacement hold.
         if completed:

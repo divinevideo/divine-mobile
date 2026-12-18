@@ -92,11 +92,59 @@ class PublishBundleTest(unittest.TestCase):
         self.assertEqual(self.ledger.files["artifacts/android/123.json"]["digest"], hashlib.sha256(expected).hexdigest())
 
     def assert_only_rejection_recorded(self):
-        self.assertEqual(self.ledger.files, {
-            "uploads/android/123.invalid.json": {
-                "number": 123, "status": "failed", "reason": "invalid-bundle",
-            },
+        claim = "artifacts/android-identities/123.json"
+        self.assertEqual(self.ledger.files[claim]["number"], 123)
+        self.assertEqual(set(self.ledger.files), {claim, "uploads/android/123.invalid.json"})
+        self.assertEqual(self.ledger.files["uploads/android/123.invalid.json"], {
+            "number": 123, "status": "failed", "reason": "invalid-bundle",
         })
+
+    def test_overlapping_publishers_cannot_disagree_about_a_number(self):
+        valid = self.aab.read_bytes()
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        invalid = self.aab.read_bytes()
+        verify = publish_play_bundle.verify_flutter_libraries
+        for winner, loser in ((valid, invalid), (invalid, valid)):
+            with self.subTest(valid_wins=winner == valid):
+                self.ledger = MemoryLedgerStore()
+                self.play.calls.clear()
+                self.aab.write_bytes(loser)
+
+                def interleave(payload):
+                    if payload == loser:
+                        self.aab.write_bytes(winner)
+                        if winner == valid:
+                            self.publish()
+                        else:
+                            with self.assertRaisesRegex(ProviderError, "libflutter.so"):
+                                self.publish()
+                    verify(payload)
+
+                with patch.object(publish_play_bundle, "verify_flutter_libraries", interleave):
+                    with self.assertRaisesRegex(ProviderError, "identity is already spent|already rejected"):
+                        self.publish()
+                if winner == valid:
+                    self.assertNotIn("uploads/android/123.invalid.json", self.ledger.files)
+                    self.assertEqual(self.ledger.files["uploads/android/123.json"]["status"], "uploaded")
+                    self.assertEqual(len(self.play.calls), 1)
+                else:
+                    self.assert_only_rejection_recorded()
+                    self.assertFalse(self.play.calls)
+
+    def test_legacy_upload_receipt_protects_a_partially_restored_ledger(self):
+        self.publish()
+        path = "uploads/android/123.json"
+        receipt = self.ledger.read_json(path)
+        self.ledger = MemoryLedgerStore({path: receipt})
+        self.env["CM_BUILD_ID"] = "different-build"
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
+        self.env["CM_BUILD_ID"] = receipt["build_id"]
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
+        self.assertFalse(self.ledger.creates)
+        self.assertEqual(len(self.play.calls), 1)
 
     def test_rejected_initial_upload_cannot_be_promoted_from_internal(self):
         write_android_bundle(self.aab, omit="base/lib/armeabi-v7a/libflutter.so")
@@ -114,10 +162,19 @@ class PublishBundleTest(unittest.TestCase):
         self.assertEqual(len(self.play.calls), 1)
 
     def test_rejection_during_retention_blocks_the_first_play_upload(self):
+        cached = self.ledger.paths()
+
+        def paths(*, refresh=False):
+            nonlocal cached
+            if refresh:
+                cached = frozenset(self.ledger.files)
+            return cached
+
         def retain(*args):
             publish_play_bundle.record_android_rejection(self.ledger, 123)
 
-        with patch.object(publish_play_bundle, "retain_downloads", side_effect=retain):
+        with (patch.object(self.ledger, "paths", paths),
+              patch.object(publish_play_bundle, "retain_downloads", side_effect=retain)):
             with self.assertRaisesRegex(ProviderError, "already rejected"):
                 self.publish()
         self.assertFalse(self.play.calls)
@@ -167,6 +224,7 @@ class PublishBundleTest(unittest.TestCase):
             for library in ("libflutter.so", "libapp.so"):
                 name = f"base/lib/{abi}/{library}"
                 with self.subTest(name=name):
+                    self.ledger = MemoryLedgerStore()
                     write_android_bundle(self.aab, omit=name)
                     with self.assertRaisesRegex(ProviderError, name):
                         self.publish()
@@ -193,6 +251,7 @@ class PublishBundleTest(unittest.TestCase):
             )
         for name, data in cases:
             with self.subTest(name=name, header=data[:20]):
+                self.ledger = MemoryLedgerStore()
                 write_android_bundle(self.aab, replace={name: data})
                 with self.assertRaisesRegex(ProviderError, name):
                     self.publish()
