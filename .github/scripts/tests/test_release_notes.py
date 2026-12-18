@@ -533,6 +533,7 @@ class AppleProductionReaderTests(unittest.TestCase):
             "older": {"id": "old-build", "attributes": {"version": "101"}},
             "current": {"id": "live-build", "attributes": {"version": "102"}},
         }
+        self.marketing = {"old-build": "1.0.9", "live-build": "1.0.10"}
 
     def read(self, platform="ios"):
         owner = self
@@ -542,7 +543,12 @@ class AppleProductionReaderTests(unittest.TestCase):
                 return owner.versions
 
             def call(self, method, path):
-                return {"data": owner.builds[path.split("/")[2]]}
+                _, kind, identifier, relation = path.split("/")
+                if (method, kind, relation) == ("GET", "builds", "preReleaseVersion"):
+                    version = owner.marketing.get(identifier)
+                    return {"data": version and {"attributes": {"version": version}}}
+                assert (method, kind, relation) == ("GET", "appStoreVersions", "build")
+                return {"data": owner.builds[identifier]}
 
         with patch.object(self.notes, "_apple", return_value=AppleReader()):
             return self.notes._production_data(platform, {}, self.ledger)
@@ -587,6 +593,7 @@ class AppleProductionReaderTests(unittest.TestCase):
             "patchable": False, "pkg_sha256": "c" * 64,
         }
         self.ledger.files["releases/macos/1.0.11+102.json"] = record
+        self.marketing["live-build"] = "1.0.11"
         data = self.read("macos")
         self.assertEqual(self.notes.production_baseline("macos", data),
                          {"version": "1.0.11", "sha": "b" * 40})
@@ -618,6 +625,7 @@ class AppleProductionReaderTests(unittest.TestCase):
             }
         ]
         self.builds = {"current": {"id": "live-build-103", "attributes": {"version": "103"}}}
+        self.marketing = {"live-build-103": "1.0.39"}
         data = self.read()
         self.assertEqual(
             self.notes.production_baseline("ios", data),
@@ -627,6 +635,16 @@ class AppleProductionReaderTests(unittest.TestCase):
             self.notes.production_build("ios", data)["number"],
             103,
         )
+
+    def test_ledger_version_must_match_the_live_builds_own_marketing_version(self):
+        self.marketing["live-build"] = "1.0.11"
+        with self.assertRaisesRegex(ValueError, "conflicts with provider identity"):
+            self.read()
+
+    def test_live_build_without_a_marketing_version_stops_release_notes(self):
+        del self.marketing["live-build"]
+        with self.assertRaisesRegex(ValueError, "Live App Store build has no marketing version"):
+            self.read()
 
 
 if __name__ == "__main__":
