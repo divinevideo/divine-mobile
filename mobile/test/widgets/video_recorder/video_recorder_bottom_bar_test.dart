@@ -10,19 +10,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_bottom_bar.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
+import 'package:pro_video_editor/core/models/video/editor_video_model.dart';
 
 class _MockClipLibraryService extends Mock implements ClipLibraryService {}
+
+class _ClipManagerHolding extends ClipManagerNotifier {
+  _ClipManagerHolding(this._state);
+
+  final ClipManagerState _state;
+
+  @override
+  ClipManagerState build() {
+    super.build();
+    return _state;
+  }
+}
 
 class _MockVideoRecorderBloc
     extends MockBloc<VideoRecorderEvent, VideoRecorderBlocState>
@@ -46,9 +63,14 @@ void main() {
       bool dmRestricted = false,
       bool seriesOn = true,
       bool sixtySecondSeriesOn = true,
+      ClipManagerState? clipManagerState,
     }) {
       return ProviderScope(
         overrides: [
+          if (clipManagerState != null)
+            clipManagerProvider.overrideWith(
+              () => _ClipManagerHolding(clipManagerState),
+            ),
           clipLibraryServiceProvider.overrideWithValue(mockClipLibrary),
           isDmRestrictedProvider.overrideWithValue(dmRestricted),
           isFeatureEnabledProvider(
@@ -193,9 +215,52 @@ void main() {
 
         verify(
           () => recorderBloc.add(
-            const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+            const VideoRecorderRecorderModeSet(
+              VideoRecorderMode.capture,
+              keepAutosavedDraft: true,
+            ),
           ),
         ).called(1);
+      });
+
+      testWidgets('keeps a 60s recording begun before 60s series were turned '
+          'off', (tester) async {
+        when(() => recorderBloc.state).thenReturn(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.sixtySeconds,
+          ),
+        );
+        when(() => recorderBloc.isClosed).thenReturn(false);
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            sixtySecondSeriesOn: false,
+            clipManagerState: ClipManagerState(
+              clips: [
+                DivineVideoClip(
+                  id: 'take',
+                  video: EditorVideo.file('/test/take.mp4'),
+                  duration: const Duration(seconds: 20),
+                  recordedAt: DateTime(2026),
+                  targetAspectRatio: .vertical,
+                  originalAspectRatio: 9 / 16,
+                ),
+              ],
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        verifyNever(
+          () => recorderBloc.add(
+            const VideoRecorderRecorderModeSet(
+              VideoRecorderMode.capture,
+              keepAutosavedDraft: true,
+            ),
+          ),
+        );
+        expect(offeredModes(tester), contains(VideoRecorderMode.sixtySeconds));
       });
     });
 
