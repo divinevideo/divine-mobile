@@ -255,7 +255,10 @@ def _sanitize_error_detail(error):
 
 
 def safe_error_summary(error):
-    """Report controlled diagnostics only. Other exceptions may echo arbitrary input."""
+    """Log project-raised diagnostics with URLs and tokens redacted.
+
+    Other exceptions may echo arbitrary input, so only their type is logged.
+    """
     if isinstance(error, ProviderError):
         detail = _sanitize_error_detail(error)
         if detail:
