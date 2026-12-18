@@ -213,6 +213,9 @@ class VideoEditorClipLibrarySaveService {
           parameters: parameters,
           editorStateHistory: draft.editorStateHistory,
           taskId: renderId,
+          // A 60s draft keeps its whole minute.
+          maxOutputDuration:
+              draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
           // A library clip is material for another edit, whose export turns
           // the mix down; turning it down here too would only cost time.
           maxLoudness: null,
