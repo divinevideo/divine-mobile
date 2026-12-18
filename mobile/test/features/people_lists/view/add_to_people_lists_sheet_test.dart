@@ -333,6 +333,33 @@ void main() {
       );
 
       testWidgetsWithSurfaceSize(
+        'says anyone can see who is on a list, between the explainer and the '
+        'lists',
+        (tester) async {
+          when(() => bloc.state).thenReturn(
+            _stateWith(
+              lists: [_buildList(id: 'list-1', name: 'Close Friends')],
+            ),
+          );
+
+          await tester.pumpWidget(buildSubject(pubkey: _targetPubkey));
+
+          final notice = find.text(l10n.peopleListsPublicNotice);
+          expect(notice, findsOneWidget);
+          expect(
+            tester.getTopLeft(notice).dy,
+            greaterThanOrEqualTo(
+              tester.getBottomLeft(find.text(l10n.peopleListsExplainer)).dy,
+            ),
+          );
+          expect(
+            tester.getBottomLeft(notice).dy,
+            lessThan(tester.getTopLeft(find.byType(PeopleListRow)).dy),
+          );
+        },
+      );
+
+      testWidgetsWithSurfaceSize(
         'tells screen readers how many lists there are, not counting the '
         'explainer',
         (tester) async {

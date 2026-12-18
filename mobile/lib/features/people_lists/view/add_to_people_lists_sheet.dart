@@ -300,19 +300,26 @@ class _PeopleListRows extends StatelessWidget {
   }
 }
 
-/// Says what adding someone to a list does, above the lists to pick from.
+/// Says what adding someone to a list does, above the lists to pick from,
+/// and that anyone can see who is on them: ticking a list publishes the
+/// person's name on it.
 class _PeopleListExplainer extends StatelessWidget {
   const _PeopleListExplainer();
 
   @override
   Widget build(BuildContext context) {
+    final style = VineTheme.bodyMediumFont(
+      color: context.vineColors.secondaryText,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Text(
-        context.l10n.peopleListsExplainer,
-        style: VineTheme.bodyMediumFont(
-          color: context.vineColors.secondaryText,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(context.l10n.peopleListsExplainer, style: style),
+          Text(context.l10n.peopleListsPublicNotice, style: style),
+        ],
       ),
     );
   }
