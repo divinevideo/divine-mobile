@@ -1059,6 +1059,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       seriesCuts: _clipManager.postsAsSeries
           ? _clipManager.seriesCuts
           : const [],
+      seriesPartsPublished: _clipManager.postsAsSeries
+          ? state.seriesPartsPublished
+          : 0,
+      seriesEpisodeNotAdded: _clipManager.postsAsSeries
+          ? state.seriesEpisodeNotAdded
+          : null,
     );
   }
 
@@ -1720,6 +1726,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       customThumbnailPath: draft.customThumbnailPath,
       clearCustomThumbnailPath: draft.customThumbnailPath == null,
       seriesParts: draft.seriesParts,
+      // Parts already out stay out: posting the draft again goes on after them.
+      seriesPartsPublished: draft.seriesPartsPublished,
+      seriesEpisodeNotAdded: draft.seriesEpisodeNotAdded,
+      clearSeriesEpisodeNotAdded: draft.seriesEpisodeNotAdded == null,
     );
 
     // Restoring is read-only: don't autosave here. An autosave would bump the

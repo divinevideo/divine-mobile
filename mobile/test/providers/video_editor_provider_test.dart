@@ -4285,6 +4285,23 @@ void main() {
           );
         });
 
+        test('keeps the parts of a 60s draft already out', () async {
+          when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
+            (_) async => draftWith(null).copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesPartsPublished: 2,
+              seriesEpisodeNotAdded: '34236:owner:part-3',
+            ),
+          );
+
+          final notifier = container.read(videoEditorProvider.notifier);
+          await notifier.restoreDraft('draft-series');
+
+          final draft = notifier.getActiveDraft();
+          expect(draft.seriesPartsPublished, 2);
+          expect(draft.seriesEpisodeNotAdded, '34236:owner:part-3');
+        });
+
         test('drops a series chosen earlier when the draft has none', () async {
           final notifier = container.read(videoEditorProvider.notifier)
             ..setSeriesSelection(const NewVideoSeries(name: 'Earlier'));

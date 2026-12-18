@@ -74,6 +74,8 @@ class VideoEditorProviderState {
     this.thumbnailTimestamp,
     this.customThumbnailPath,
     this.seriesParts = const {},
+    this.seriesPartsPublished = 0,
+    this.seriesEpisodeNotAdded,
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
@@ -407,6 +409,15 @@ class VideoEditorProviderState {
   /// [title], [description] and the cover above.
   final Map<int, VideoSeriesPartDetails> seriesParts;
 
+  /// How many parts of a 60s recording are already out, kept from the draft
+  /// it was opened from so posting it again goes on with the next part; see
+  /// [DivineVideoDraft.seriesPartsPublished].
+  final int seriesPartsPublished;
+
+  /// The part after the [seriesPartsPublished] ones when it is out but not in
+  /// its series yet; see [DivineVideoDraft.seriesEpisodeNotAdded].
+  final String? seriesEpisodeNotAdded;
+
   /// Whether the video is valid and ready to be posted.
   ///
   /// Returns true if:
@@ -542,6 +553,9 @@ class VideoEditorProviderState {
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
     Map<int, VideoSeriesPartDetails>? seriesParts,
+    int? seriesPartsPublished,
+    String? seriesEpisodeNotAdded,
+    bool clearSeriesEpisodeNotAdded = false,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
     // false below, so passing either as `true` in the same call would be
@@ -644,6 +658,10 @@ class VideoEditorProviderState {
           ? null
           : (customThumbnailPath ?? this.customThumbnailPath),
       seriesParts: seriesParts ?? this.seriesParts,
+      seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
+      seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
+          ? null
+          : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
     );
   }
 }
