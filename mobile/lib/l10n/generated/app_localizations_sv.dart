@@ -7493,6 +7493,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Tryck på en serie för att redigera uppgifterna om den. Om du tar bort ett avsnitt från en serie finns videon kvar på din profil.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Dra i de sex prickarna bredvid ett avsnitt för att flytta det. Tryck sedan på bocken för att spara ändringarna. Den första videon är avsnitt 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Logga in för att skapa och hantera serier.';
+
+  @override
   String get librarySeriesEdit => 'Redigera serie';
 
   @override

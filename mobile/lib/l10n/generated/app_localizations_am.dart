@@ -7323,6 +7323,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'የተከታታዩን ዝርዝሮች ለማርትዕ ተከታታዩን ይንኩ። አንድን ክፍል ከተከታታዩ ቢያስወግዱም ቪዲዮው በመገለጫዎ ላይ ይቆያል።';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'አንድን ክፍል ለማንቀሳቀስ ከጎኑ ያሉትን ስድስት ነጥቦች ይጎትቱ። ከዚያ ለውጦቹን ለማስቀመጥ የማረጋገጫ ምልክቱን ይንኩ። የመጀመሪያው ቪዲዮ ክፍል 1 ነው።';
+
+  @override
+  String get librarySeriesSignIn => 'ተከታታዮችን ለመፍጠርና ለማስተዳደር ይግቡ።';
+
+  @override
   String get librarySeriesEdit => 'ተከታታይ ያርትዑ';
 
   @override

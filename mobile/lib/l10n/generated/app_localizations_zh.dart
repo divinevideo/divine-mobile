@@ -7056,6 +7056,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get librarySeriesManageHelp => '点按系列即可编辑详情。从系列中移除某一集后，视频仍会保留在你的个人主页上。';
 
   @override
+  String get librarySeriesOrderHelp =>
+      '拖动某一集旁边的六个点来调整位置，然后点按对勾保存更改。第一个视频就是第 1 集。';
+
+  @override
+  String get librarySeriesSignIn => '登录后即可创建和管理系列。';
+
+  @override
   String get librarySeriesEdit => '编辑系列';
 
   @override

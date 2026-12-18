@@ -7679,6 +7679,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Atinge o serie ca să-i editezi detaliile. Dacă scoți un episod dintr-o serie, videoclipul rămâne pe profilul tău.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Trage de cele șase puncte de lângă un episod ca să-l muți, apoi atinge bifa ca să salvezi modificările. Primul videoclip este episodul 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Autentifică-te ca să creezi și să gestionezi serii.';
+
+  @override
   String get librarySeriesEdit => 'Editează seria';
 
   @override

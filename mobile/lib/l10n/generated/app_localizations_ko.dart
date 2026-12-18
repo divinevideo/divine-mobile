@@ -7130,6 +7130,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '시리즈를 탭하면 세부 정보를 수정할 수 있어요. 시리즈에서 에피소드를 빼도 영상은 프로필에 남아 있어요.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      '에피소드 옆의 점 여섯 개를 드래그해 순서를 바꾼 다음 체크 표시를 탭해 변경사항을 저장하세요. 첫 번째 영상이 1화가 돼요.';
+
+  @override
+  String get librarySeriesSignIn => '시리즈를 만들고 관리하려면 로그인하세요.';
+
+  @override
   String get librarySeriesEdit => '시리즈 수정';
 
   @override

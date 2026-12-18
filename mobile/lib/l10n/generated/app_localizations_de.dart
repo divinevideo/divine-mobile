@@ -7592,6 +7592,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tippe auf eine Serie, um ihre Details zu bearbeiten. Wenn du eine Folge aus einer Serie entfernst, bleibt das Video auf deinem Profil.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Zieh an den sechs Punkten neben einer Folge, um sie zu verschieben. Tippe dann auf das Häkchen, um die Änderungen zu speichern. Das erste Video ist Folge 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Melde dich an, um Serien zu erstellen und zu verwalten.';
+
+  @override
   String get librarySeriesEdit => 'Serie bearbeiten';
 
   @override

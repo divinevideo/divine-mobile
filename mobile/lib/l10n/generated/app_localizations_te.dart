@@ -7704,6 +7704,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'సిరీస్ వివరాలను సవరించడానికి దానిపై ట్యాప్ చేయండి. సిరీస్ నుంచి ఎపిసోడ్‌ను తీసివేసినా వీడియో మీ ప్రొఫైల్‌లోనే ఉంటుంది.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'ఎపిసోడ్‌ను తరలించడానికి దాని పక్కన ఉన్న ఆరు చుక్కలను లాగండి. ఆపై మార్పులను సేవ్ చేయడానికి టిక్ గుర్తును ట్యాప్ చేయండి. మొదటి వీడియో ఎపిసోడ్ 1 అవుతుంది.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'సిరీస్‌లను సృష్టించడానికి, నిర్వహించడానికి సైన్ ఇన్ చేయండి.';
+
+  @override
   String get librarySeriesEdit => 'సిరీస్‌ను సవరించండి';
 
   @override

@@ -7581,6 +7581,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Sign in to create and manage series.';
+
+  @override
   String get librarySeriesEdit => 'Edit series';
 
   @override

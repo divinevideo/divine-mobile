@@ -7587,6 +7587,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Tocca una serie per modificarne i dettagli. Se rimuovi un episodio da una serie, il video resta sul tuo profilo.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Trascina i sei puntini accanto a un episodio per spostarlo, poi tocca il segno di spunta per salvare le modifiche. Il primo video è l’episodio 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Accedi per creare e gestire le serie.';
+
+  @override
   String get librarySeriesEdit => 'Modifica serie';
 
   @override

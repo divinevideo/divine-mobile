@@ -2470,6 +2470,8 @@
   "librarySeriesAddHelp": "Wähle deine veröffentlichten Videos in der Reihenfolge aus, in der sie laufen sollen. Wenn du ein Video in eine andere Serie verschiebst, fällt es aus der ersten heraus.",
   "librarySeriesPostHelp": "Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.",
   "librarySeriesManageHelp": "Tippe auf eine Serie, um ihre Details zu bearbeiten. Wenn du eine Folge aus einer Serie entfernst, bleibt das Video auf deinem Profil.",
+  "librarySeriesOrderHelp": "Zieh an den sechs Punkten neben einer Folge, um sie zu verschieben. Tippe dann auf das Häkchen, um die Änderungen zu speichern. Das erste Video ist Folge 1.",
+  "librarySeriesSignIn": "Melde dich an, um Serien zu erstellen und zu verwalten.",
   "librarySeriesEdit": "Serie bearbeiten",
   "libraryNoDraftsForSeries": "Keine Entwürfe zum Hinzufügen verfügbar",
   "librarySeriesAddDrafts": "Entwürfe hinzufügen",

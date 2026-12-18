@@ -7540,6 +7540,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'I-tap ang series para i-edit ang mga detalye nito. Kahit alisin mo ang episode sa series, mananatili ang video sa profile mo.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'I-drag ang anim na tuldok sa tabi ng episode para ilipat ito. Pagkatapos, i-tap ang checkmark para i-save ang mga pagbabago. Ang unang video ang episode 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Mag-sign in para gumawa at mamahala ng mga series.';
+
+  @override
   String get librarySeriesEdit => 'I-edit ang series';
 
   @override

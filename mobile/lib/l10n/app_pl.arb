@@ -2470,6 +2470,8 @@
   "librarySeriesAddHelp": "Wybierz swoje opublikowane filmy w kolejności, w jakiej mają być odtwarzane. Gdy przeniesiesz film do innej serii, zniknie z poprzedniej.",
   "librarySeriesPostHelp": "Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu. Nie można zaplanować publikacji odcinków.",
   "librarySeriesManageHelp": "Dotknij serii, aby edytować jej szczegóły. Jeśli usuniesz odcinek z serii, film pozostanie na twoim profilu.",
+  "librarySeriesOrderHelp": "Przeciągnij sześć kropek obok odcinka, aby go przenieść, a następnie dotknij znacznika wyboru, aby zapisać zmiany. Pierwszy film to odcinek 1.",
+  "librarySeriesSignIn": "Zaloguj się, żeby tworzyć serie i nimi zarządzać.",
   "librarySeriesEdit": "Edytuj serię",
   "libraryNoDraftsForSeries": "Brak wersji roboczych do dodania",
   "librarySeriesAddDrafts": "Dodaj wersje robocze",

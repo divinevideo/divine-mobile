@@ -7107,6 +7107,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'シリーズをタップすると詳細を編集できます。シリーズからエピソードを外しても、動画はプロフィールに残ります。';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'エピソードの横にある6つの点をドラッグして移動し、チェックマークをタップして変更を保存してください。最初の動画が第1話になります。';
+
+  @override
+  String get librarySeriesSignIn => 'シリーズを作成・管理するにはサインインしてください。';
+
+  @override
   String get librarySeriesEdit => 'シリーズを編集';
 
   @override

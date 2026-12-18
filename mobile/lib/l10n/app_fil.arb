@@ -1843,6 +1843,8 @@
   "librarySeriesAddHelp": "Piliin ang mga video na na-post mo na ayon sa pagkakasunod na gusto mong i-play. Kapag inilipat mo ang video sa ibang series, mawawala ito sa una.",
   "librarySeriesPostHelp": "Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito. Hindi puwedeng mag-schedule ng mga episode.",
   "librarySeriesManageHelp": "I-tap ang series para i-edit ang mga detalye nito. Kahit alisin mo ang episode sa series, mananatili ang video sa profile mo.",
+  "librarySeriesOrderHelp": "I-drag ang anim na tuldok sa tabi ng episode para ilipat ito. Pagkatapos, i-tap ang checkmark para i-save ang mga pagbabago. Ang unang video ang episode 1.",
+  "librarySeriesSignIn": "Mag-sign in para gumawa at mamahala ng mga series.",
   "librarySeriesEdit": "I-edit ang series",
   "libraryNoDraftsForSeries": "Walang draft na maidaragdag",
   "librarySeriesAddDrafts": "Magdagdag ng mga draft",

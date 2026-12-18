@@ -2470,6 +2470,8 @@
   "librarySeriesAddHelp": "Alege videoclipurile pe care le-ai publicat deja în ordinea în care vrei să fie redate. Dacă muți un videoclip în altă serie, acesta dispare din prima.",
   "librarySeriesPostHelp": "Alege o serie în „Detalii postare”. O ciornă devine episod doar când o publici. Nu poți programa publicarea episoadelor.",
   "librarySeriesManageHelp": "Atinge o serie ca să-i editezi detaliile. Dacă scoți un episod dintr-o serie, videoclipul rămâne pe profilul tău.",
+  "librarySeriesOrderHelp": "Trage de cele șase puncte de lângă un episod ca să-l muți, apoi atinge bifa ca să salvezi modificările. Primul videoclip este episodul 1.",
+  "librarySeriesSignIn": "Autentifică-te ca să creezi și să gestionezi serii.",
   "librarySeriesEdit": "Editează seria",
   "libraryNoDraftsForSeries": "Nu ai ciorne pe care să le adaugi",
   "librarySeriesAddDrafts": "Adaugă ciorne",

@@ -7493,6 +7493,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Ketik siri untuk mengedit butirannya. Jika anda mengeluarkan episod daripada siri, video itu kekal pada profil anda.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Seret enam titik di sebelah episod untuk mengalihkannya, kemudian ketik tanda semak untuk menyimpan perubahan. Video pertama ialah episod 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Log masuk untuk mencipta dan mengurus siri.';
+
+  @override
   String get librarySeriesEdit => 'Edit siri';
 
   @override

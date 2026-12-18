@@ -7512,6 +7512,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'يمكنك تعديل تفاصيل السلسلة بالضغط عليها. عند إزالة حلقة من السلسلة، يبقى الفيديو على ملفك الشخصي.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'يمكنك نقل الحلقة بسحب النقاط الست بجانبها، ثم الضغط على علامة الصح لحفظ التغييرات. الفيديو الأول هو الحلقة ١.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'يلزم تسجيل الدخول لإنشاء السلاسل وإدارتها.';
+
+  @override
   String get librarySeriesEdit => 'تعديل السلسلة';
 
   @override

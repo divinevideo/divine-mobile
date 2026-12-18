@@ -7685,6 +7685,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Dotknij serii, aby edytować jej szczegóły. Jeśli usuniesz odcinek z serii, film pozostanie na twoim profilu.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Przeciągnij sześć kropek obok odcinka, aby go przenieść, a następnie dotknij znacznika wyboru, aby zapisać zmiany. Pierwszy film to odcinek 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Zaloguj się, żeby tworzyć serie i nimi zarządzać.';
+
+  @override
   String get librarySeriesEdit => 'Edytuj serię';
 
   @override

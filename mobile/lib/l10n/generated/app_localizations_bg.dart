@@ -7558,6 +7558,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Докосни поредица, за да редактираш детайлите ѝ. Ако премахнеш епизод от поредица, видеото остава в профила ти.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Плъзни шестте точки до епизода, за да го преместиш. После докосни отметката, за да запазиш промените. Първото видео е епизод 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Влез, за да създаваш и управляваш поредици.';
+
+  @override
   String get librarySeriesEdit => 'Редактиране на поредица';
 
   @override

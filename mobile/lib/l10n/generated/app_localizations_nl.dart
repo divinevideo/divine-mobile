@@ -7532,6 +7532,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tik op een serie om de details te bewerken. Als je een aflevering uit een serie haalt, blijft de video op je profiel staan.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Versleep de zes stippen naast een aflevering om die te verplaatsen. Tik daarna op het vinkje om je wijzigingen op te slaan. De eerste video is aflevering 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Log in om series te maken en te beheren.';
+
+  @override
   String get librarySeriesEdit => 'Serie bewerken';
 
   @override

@@ -7501,6 +7501,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'سیریز کی تفصیلات میں تبدیلی کے لیے اس پر ٹیپ کریں۔ سیریز سے قسط ہٹانے کے بعد بھی ویڈیو آپ کی پروفائل پر رہتی ہے۔';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'قسط کو منتقل کرنے کے لیے اس کے ساتھ والے چھ نقطوں کو گھسیٹیں، پھر تبدیلیاں محفوظ کرنے کے لیے ٹک کے نشان پر ٹیپ کریں۔ پہلی ویڈیو قسط 1 ہے۔';
+
+  @override
+  String get librarySeriesSignIn =>
+      'سیریز بنانے اور ان کا انتظام کرنے کے لیے سائن ان کریں۔';
+
+  @override
   String get librarySeriesEdit => 'سیریز میں ترمیم کریں';
 
   @override

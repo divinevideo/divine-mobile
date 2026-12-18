@@ -7448,6 +7448,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chạm vào một loạt video để chỉnh sửa thông tin. Khi bạn gỡ một tập khỏi loạt video, video đó vẫn còn trên trang cá nhân của bạn.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Kéo sáu chấm bên cạnh một tập để di chuyển tập đó, rồi chạm vào dấu tích để lưu thay đổi. Video đầu tiên là tập 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Đăng nhập để tạo và quản lý các loạt video.';
+
+  @override
   String get librarySeriesEdit => 'Chỉnh sửa loạt video';
 
   @override

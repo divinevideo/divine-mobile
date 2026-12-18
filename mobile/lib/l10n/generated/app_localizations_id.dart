@@ -7412,6 +7412,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Ketuk seri untuk mengedit detailnya. Kalau kamu mengeluarkan episode dari seri, videonya tetap ada di profilmu.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Seret enam titik di samping episode untuk memindahkannya, lalu ketuk tanda centang untuk menyimpan perubahan. Video pertama adalah episode 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Masuk untuk membuat dan mengelola seri.';
+
+  @override
   String get librarySeriesEdit => 'Edit seri';
 
   @override

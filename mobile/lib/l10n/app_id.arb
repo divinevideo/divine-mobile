@@ -2467,6 +2467,8 @@
   "librarySeriesAddHelp": "Pilih video yang sudah kamu posting sesuai urutan putar yang kamu mau. Kalau kamu memindahkan video ke seri lain, video itu akan keluar dari seri pertama.",
   "librarySeriesPostHelp": "Pilih seri di “Detail postingan”. Draf baru menjadi episode saat kamu mempostingnya. Kamu tidak bisa menjadwalkan penayangan episode.",
   "librarySeriesManageHelp": "Ketuk seri untuk mengedit detailnya. Kalau kamu mengeluarkan episode dari seri, videonya tetap ada di profilmu.",
+  "librarySeriesOrderHelp": "Seret enam titik di samping episode untuk memindahkannya, lalu ketuk tanda centang untuk menyimpan perubahan. Video pertama adalah episode 1.",
+  "librarySeriesSignIn": "Masuk untuk membuat dan mengelola seri.",
   "librarySeriesEdit": "Edit seri",
   "libraryNoDraftsForSeries": "Tidak ada draf yang bisa ditambahkan",
   "librarySeriesAddDrafts": "Tambah draf",

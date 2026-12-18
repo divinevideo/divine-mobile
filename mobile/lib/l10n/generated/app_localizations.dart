@@ -12575,6 +12575,18 @@ abstract class AppLocalizations {
   /// **'Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.'**
   String get librarySeriesManageHelp;
 
+  /// Explains how to reorder episodes using the six-dot drag handle and save with the checkmark button labeled “Save changes”. Episode numbers start at 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.'**
+  String get librarySeriesOrderHelp;
+
+  /// Message in the Library for signed-out visitors who want to create or manage a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to create and manage series.'**
+  String get librarySeriesSignIn;
+
   /// Action to edit the name and description of an existing series.
   ///
   /// In en, this message translates to:

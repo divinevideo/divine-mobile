@@ -7427,6 +7427,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ayrıntılarını düzenlemek için seriye dokun. Bir bölümü seriden çıkardığında video profilinde kalır.';
 
   @override
+  String get librarySeriesOrderHelp =>
+      'Bir bölümü taşımak için yanındaki altı noktayı sürükle, ardından değişiklikleri kaydetmek için onay işaretine dokun. İlk video 1. bölüm olur.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Seri oluşturmak ve serilerini yönetmek için giriş yap.';
+
+  @override
   String get librarySeriesEdit => 'Seriyi düzenle';
 
   @override
