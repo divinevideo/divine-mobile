@@ -109,6 +109,24 @@ void main() {
           ..itemActivated(first),
         expect: () => [DesktopStageState(item: first)],
       );
+
+      test('shows newer data for the video on the stage, on the same '
+          'stay', () {
+        final cubit = DesktopStageCubit();
+        addTearDown(cubit.close);
+        final enriched = _video('1');
+        final newer = first.withVideo(enriched);
+
+        cubit
+          ..itemActivated(first)
+          ..itemActivated(newer);
+
+        expect(cubit.state.item, same(newer));
+        expect(cubit.state.item!.video, same(enriched));
+        expect(cubit.state.item!.interactions, same(first.interactions));
+        expect(newer.isSameStayAs(first), isTrue);
+        expect(second.isSameStayAs(first), isFalse);
+      });
     });
 
     group('itemDeactivated', () {
@@ -118,6 +136,18 @@ void main() {
         act: (cubit) => cubit
           ..itemActivated(first)
           ..itemDeactivated(first),
+        expect: () => [
+          DesktopStageState(item: first),
+          const DesktopStageState(),
+        ],
+      );
+
+      blocTest<DesktopStageCubit, DesktopStageState>(
+        'takes the video off when asked with other data of the same stay',
+        build: DesktopStageCubit.new,
+        act: (cubit) => cubit
+          ..itemActivated(first)
+          ..itemDeactivated(first.withVideo(_video('1'))),
         expect: () => [
           DesktopStageState(item: first),
           const DesktopStageState(),

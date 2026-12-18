@@ -54,7 +54,8 @@ class DesktopStagePanel extends StatelessWidget {
                       : _PanelBody(
                           // Another video starts over: its own details, and
                           // comments not loaded until their tab is opened.
-                          key: ObjectKey(item),
+                          // Newer data for the same video keeps its place.
+                          key: ObjectKey(item.stay),
                           item: item,
                           tab: state.tab,
                           commentsPanel: commentsPanel,

@@ -26,13 +26,23 @@ enum DesktopStageTab {
 /// panel and the actions beside the video never disagree.
 ///
 /// Compared by identity: a feed item that is built again is another item.
+/// Newer data for the same video arrives as [withVideo], which keeps the
+/// [stay].
 @immutable
 class DesktopStageItem {
-  const DesktopStageItem({
+  DesktopStageItem({
     required this.video,
     required this.interactions,
     this.loopCounts,
     this.saves,
+  }) : stay = Object();
+
+  const DesktopStageItem._({
+    required this.video,
+    required this.interactions,
+    required this.loopCounts,
+    required this.saves,
+    required this.stay,
   });
 
   final VideoEvent video;
@@ -46,6 +56,24 @@ class DesktopStageItem {
   /// Whether [video] is in the viewer's saved videos, and the way to change
   /// it. Closed when its feed item leaves the stage.
   final VideoSaveCubit? saves;
+
+  /// One feed item's time on the stage. [withVideo] keeps it, so the panel
+  /// keeps what the viewer was doing; an item reported anew has another.
+  final Object stay;
+
+  /// This item with newer data for its video, such as a title or proof tags
+  /// that arrived after it went on the stage.
+  DesktopStageItem withVideo(VideoEvent video) => DesktopStageItem._(
+    video: video,
+    interactions: interactions,
+    loopCounts: loopCounts,
+    saves: saves,
+    stay: stay,
+  );
+
+  /// Whether [other] is this item during the same [stay] on the stage.
+  bool isSameStayAs(DesktopStageItem? other) =>
+      other != null && identical(other.stay, stay);
 }
 
 class DesktopStageState extends Equatable {
@@ -74,7 +102,8 @@ class DesktopStageCubit extends Cubit<DesktopStageState> {
     emit(DesktopStageState(tab: tab, item: state.item));
   }
 
-  /// Puts [item] on the stage: its feed item became the current one.
+  /// Puts [item] on the stage: its feed item became the current one, or has
+  /// newer data for the video already there ([DesktopStageItem.withVideo]).
   void itemActivated(DesktopStageItem item) {
     if (isClosed || identical(state.item, item)) return;
     emit(DesktopStageState(tab: state.tab, item: item));
@@ -83,7 +112,7 @@ class DesktopStageCubit extends Cubit<DesktopStageState> {
   /// Takes [item] off the stage: its feed item stopped being current or was
   /// disposed. Ignored once another item has taken its place.
   void itemDeactivated(DesktopStageItem item) {
-    if (isClosed || !identical(state.item, item)) return;
+    if (isClosed || !item.isSameStayAs(state.item)) return;
     emit(DesktopStageState(tab: state.tab));
   }
 }

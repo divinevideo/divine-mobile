@@ -60,7 +60,13 @@ class _DesktopStageItemReporterState
   @override
   void didUpdateWidget(DesktopStageItemReporter oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.video.id != widget.video.id) _withdraw();
+    if (oldWidget.video.id != widget.video.id) {
+      _withdraw();
+    } else if (!identical(oldWidget.video, widget.video)) {
+      // Two videos with one id compare equal, so only identity tells that
+      // the feed filled in more of this one.
+      _refresh();
+    }
     _sync();
   }
 
@@ -92,6 +98,20 @@ class _DesktopStageItemReporterState
     _reported = item;
     // After the frame: the panel listens to the cubit and would be marked
     // dirty while this item builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(_reported, item)) stage.itemActivated(item);
+    });
+  }
+
+  /// Hands the stage the newer data the feed has for the video it shows,
+  /// such as a title or proof tags that arrived after it went on. The item
+  /// keeps its blocs and its stay, so the panel keeps its place.
+  void _refresh() {
+    final stage = _stage;
+    final current = _reported;
+    if (stage == null || current == null) return;
+    final item = current.withVideo(widget.video);
+    _reported = item;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (identical(_reported, item)) stage.itemActivated(item);
     });

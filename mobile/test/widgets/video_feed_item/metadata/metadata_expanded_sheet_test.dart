@@ -4021,7 +4021,17 @@ void main() {
       ).thenAnswer((_) async => const RepostersPage(pubkeys: []));
     });
 
-    Future<void> pumpPanel(WidgetTester tester, VideoEvent video) async {
+    /// Shows the panel for [video], or for whichever video [shown] holds
+    /// when it is given.
+    Future<void> pumpPanel(
+      WidgetTester tester,
+      VideoEvent video, {
+      _ShownVideo? shown,
+    }) async {
+      Widget panel(VideoEvent video) => VideoMetadataPanel(
+        video: video,
+        interactionsBloc: mockInteractionsBloc,
+      );
       await tester.pumpWidget(
         buildSubject(
           providerOverrides: [
@@ -4046,10 +4056,12 @@ void main() {
               (ref) async => _makeProfile(_creatorPubkey, 'Creator'),
             ),
           ],
-          child: VideoMetadataPanel(
-            video: video,
-            interactionsBloc: mockInteractionsBloc,
-          ),
+          child: shown == null
+              ? panel(video)
+              : ListenableBuilder(
+                  listenable: shown,
+                  builder: (_, _) => panel(shown.video),
+                ),
         ),
       );
       await tester.pumpAndSettle();
@@ -4104,6 +4116,25 @@ void main() {
     );
 
     testWidgetsWithSurfaceSize(
+      'shows what the feed fills in for the same video, without starting '
+      'over',
+      (tester) async {
+        final shown = _ShownVideo(_makeVideo());
+        addTearDown(shown.dispose);
+        await pumpPanel(tester, shown.video, shown: shown);
+        final state = tester.state(find.byType(VideoMetadataPanel));
+        expect(find.text('Filled in later'), findsNothing);
+
+        shown.video = _makeVideo(title: 'Filled in later', hashtags: ['late']);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Filled in later'), findsOneWidget);
+        expect(find.text('late'), findsOneWidget);
+        expect(tester.state(find.byType(VideoMetadataPanel)), same(state));
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
       "reads its counts from the feed item's interactions",
       (tester) async {
         await pumpPanel(tester, _makeVideo(title: 'Counted'));
@@ -4118,6 +4149,22 @@ void main() {
       },
     );
   });
+}
+
+/// The video a test shows, which it can replace with newer data for the same
+/// video. Two videos with one id are equal, so a [ValueNotifier] would tell
+/// its listeners nothing.
+class _ShownVideo extends ChangeNotifier {
+  _ShownVideo(this._video);
+
+  VideoEvent _video;
+
+  VideoEvent get video => _video;
+
+  set video(VideoEvent value) {
+    _video = value;
+    notifyListeners();
+  }
 }
 
 void testWidgetsWithSurfaceSize(
