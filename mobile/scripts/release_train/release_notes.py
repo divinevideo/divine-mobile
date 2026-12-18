@@ -212,11 +212,8 @@ def production_build(platform, data):
         if not live:
             raise ReleaseNotesError("No numbered production App Store release found")
         version = max(live, key=lambda v: parse_version(v["version"]))
-        # App Store Connect allows attaching a newer provenanced build (e.g.
-        # 1.0.39+979) to an existing store listing version (e.g. 1.0.38) when
-        # resolving a rejection. Match the attached build by its unique App
-        # Store Connect build ID rather than requiring its marketing version to
-        # equal the listing string; verified source provenance is still checked.
+        # A rejection fix can attach a build newer than the listing's version,
+        # so match the live build by its App Store Connect id.
         build_id = version.get("build_id")
         matches = (
             [b for b in data.get("builds", []) if b.get("id") == build_id]
