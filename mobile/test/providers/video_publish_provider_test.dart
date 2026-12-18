@@ -1019,6 +1019,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renderCalls++;
               // Stop the publish here; the render call is the assertion.
@@ -1067,6 +1068,7 @@ void main() {
                   required editorStateHistory,
                   parameters,
                   taskId,
+                  maxOutputDuration,
                 }) async {
                   steps.add('render');
                   // Stop the publish here; the order is the assertion.
@@ -1107,6 +1109,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderCalls++;
                 throw const VideoRenderFailedException(
@@ -1145,6 +1148,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderCalls++;
                 // Stop the publish here; reaching the render is the point.
@@ -1191,6 +1195,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 steps.add('render');
                 throw const VideoRenderFailedException(
@@ -1317,6 +1322,7 @@ void main() {
                   required editorStateHistory,
                   parameters,
                   taskId,
+                  maxOutputDuration,
                 }) async {
                   renderCalls++;
                   throw const VideoRenderFailedException(
@@ -1363,6 +1369,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderCalls++;
                 // Stop the publish here; reaching the render is the point.
@@ -1406,6 +1413,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (clip(), null);
         final proofCalls = <List<C2paEditSource>?>[];
         NativeProofModeService.proofFileOverride =
@@ -1449,6 +1457,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               rendered = clips;
               // Stop the publish here; the clips rendered are the assertion.
@@ -1490,6 +1499,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renderCalls++;
               throw const VideoRenderFailedException(
@@ -1527,6 +1537,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renderCalls++;
               // Stop the publish here; the render call is the assertion.
@@ -1563,6 +1574,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.nativeRender,
             );
@@ -1597,6 +1609,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) => hung.future;
         VideoEditorRenderService.crashReporterOverride = (_, _) {};
 
@@ -1633,6 +1646,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.insufficientStorage,
             );
@@ -1791,6 +1805,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.tooManyDetachedClips,
             );
@@ -1822,6 +1837,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.stopMotionAssembly,
             );
@@ -1873,6 +1889,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renderCalls++;
               throw const VideoRenderFailedException(
@@ -1937,6 +1954,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderCalls++;
                 throw const VideoRenderFailedException(
@@ -1987,6 +2005,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderCalls++;
                 throw const VideoRenderFailedException(

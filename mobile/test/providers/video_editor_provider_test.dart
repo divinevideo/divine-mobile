@@ -1023,6 +1023,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (rendered, null);
         final pending = flashChecks.pending = Completer();
 
@@ -1239,6 +1240,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               rendered = clips;
               return (clips.single, null);
@@ -1263,6 +1265,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renders++;
               return (
@@ -1302,6 +1305,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 rendered = true;
                 return (clips.single, null);
@@ -1346,6 +1350,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (renderedClip, null);
 
         await notifier.startRenderVideo();
@@ -1375,6 +1380,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.nativeRender,
             );
@@ -1418,6 +1424,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.insufficientStorage,
             );
@@ -1439,6 +1446,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw Exception('proof step hung');
 
         await notifier.startRenderVideo();
@@ -1577,6 +1585,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw Exception('C2PA network failure'); // hung proof
 
         await notifier.startRenderVideo();
@@ -1604,6 +1613,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (renderedClip, null);
 
         await notifier.startRenderVideo();
@@ -1637,6 +1647,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) {
               callCount++;
               // First call = slow render, second call = fast render
@@ -1710,6 +1721,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) {
               callCount++;
               return callCount == 1
@@ -1777,6 +1789,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               capturedTaskId = taskId;
               throw const VideoRenderFailedException(
@@ -1813,6 +1826,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               capturedTaskId = taskId;
               throw const VideoRenderFailedException(
@@ -1857,6 +1871,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) => hung.future;
 
           unawaited(notifier.startRenderVideo());
@@ -2065,6 +2080,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               reRendered = true;
               throw const VideoRenderFailedException(
@@ -2336,6 +2352,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderedHistories.add(editorStateHistory);
                 return (
@@ -2458,6 +2475,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 final (clip, proof) = await render(
                   clips: clips,
@@ -2507,6 +2525,7 @@ void main() {
                   required editorStateHistory,
                   parameters,
                   taskId,
+                  maxOutputDuration,
                 }) async {
                   renderedClips.add(clips);
                   await gate.future;
@@ -2675,6 +2694,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) {
                 callCount++;
                 return callCount == 1
@@ -2740,6 +2760,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) {
                 callCount++;
                 return callCount == 1
@@ -2786,6 +2807,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (clips.single, null);
 
         await notifier.startRenderVideo();
@@ -2840,6 +2862,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async => (clips.single, null);
 
           await pendingContainer
@@ -2859,6 +2882,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw failure;
       }
 
@@ -2955,6 +2979,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw StateError('render boom');
 
         await notifier.startRenderVideo();
@@ -3061,6 +3086,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) {
                 renderStarted.complete();
                 return renderCompleter.future;

@@ -868,20 +868,24 @@ void main() {
       late LayerRasterizer rasterizer;
       late List<DivineVideoClip> renderedClips;
       late CompleteParameters? renderedParameters;
+      late Duration? renderedLength;
 
       setUp(() {
         rasterizer = LayerRasterizer();
         renderedClips = [];
         renderedParameters = null;
+        renderedLength = null;
         VideoEditorRenderService.renderVideoToClipOverride =
             ({
               required clips,
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renderedClips = clips;
               renderedParameters = parameters;
+              renderedLength = maxOutputDuration;
               return (
                 _createClip(id: 'clip-rendered').copyWith(
                   video: EditorVideo.file('/documents/rendered.mp4'),
@@ -955,6 +959,20 @@ void main() {
         expect(result.clip.hasBakedFlashingEffects, isTrue);
       });
 
+      test('keeps the whole minute of a 60s draft', () async {
+        await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+          draft: draft(
+            clips: [_createClip()],
+          ).copyWith(maxOutputDuration: VideoEditorConstants.seriesMaxDuration),
+          renderParameters: DraftRenderParametersService(
+            rasterizer: rasterizer,
+          ),
+          renderId: 'convert-60s',
+        );
+
+        expect(renderedLength, VideoEditorConstants.seriesMaxDuration);
+      });
+
       test(
         'uses the still fallback only for the derived library clip',
         () async {
@@ -975,6 +993,7 @@ void main() {
               ({
                 required clips,
                 required editorStateHistory,
+                maxOutputDuration,
                 parameters,
                 taskId,
               }) async {
@@ -1108,6 +1127,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => (
               _createClip(thumbnailPath: clips.first.thumbnailPath).copyWith(
                 video: EditorVideo.file(video.path),
@@ -1201,6 +1221,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => (
               _createClip(id: 'clip-rendered').copyWith(
                 video: EditorVideo.file('/documents/rendered.mp4'),

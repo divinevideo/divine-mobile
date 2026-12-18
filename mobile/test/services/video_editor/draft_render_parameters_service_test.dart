@@ -168,6 +168,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 expect(parameters!.capturedLayers, hasLength(1));
                 expect(
@@ -205,6 +206,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async {
             rendered = clips;
             return (_clip(), null);
@@ -233,6 +235,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async {
             rendered = true;
             return (_clip(), null);
