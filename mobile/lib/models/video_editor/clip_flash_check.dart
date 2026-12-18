@@ -13,15 +13,26 @@ import 'package:flutter/foundation.dart';
 class ClipFlashCheck {
   /// Creates a [ClipFlashCheck]; [kind] is null for a video that stays
   /// within both thresholds.
-  const ClipFlashCheck({this.kind, this.version = currentVersion});
+  const ClipFlashCheck({
+    this.kind,
+    this.passedOver = false,
+    this.version = currentVersion,
+  });
 
   /// The version of the check this app runs. Raise it when the check
   /// changes, so a render measured by an older one is measured again before
   /// it is posted.
-  static const currentVersion = 1;
+  ///
+  /// Version 2 no longer counts a changing picture as flashing: a moving one
+  /// is followed, and a classifier must judge the flashing to be light.
+  static const currentVersion = 2;
 
   /// The threshold the video exceeds, or null when it stays within both.
   final FlashKind? kind;
+
+  /// Whether the video crossed a threshold somewhere the classifier judged a
+  /// changing picture rather than flashing light.
+  final bool passedOver;
 
   /// The version of the check that measured it.
   final int version;
@@ -37,6 +48,7 @@ class ClipFlashCheck {
   Map<String, dynamic> toJson() => {
     'version': version,
     if (kind case final kind?) 'kind': kind.name,
+    if (passedOver) 'passedOver': true,
   };
 
   /// Reads a check written by [toJson], or null for anything else, so a
@@ -45,20 +57,28 @@ class ClipFlashCheck {
     if (raw is! Map) return null;
     final version = raw['version'];
     if (version is! int) return null;
+    final passedOver = raw['passedOver'] == true;
     final name = raw['kind'];
-    if (name == null) return ClipFlashCheck(version: version);
+    if (name == null) {
+      return ClipFlashCheck(passedOver: passedOver, version: version);
+    }
     final kind = FlashKind.values.where((k) => k.name == name).firstOrNull;
     if (kind == null) return null;
-    return ClipFlashCheck(kind: kind, version: version);
+    return ClipFlashCheck(kind: kind, passedOver: passedOver, version: version);
   }
 
   @override
   bool operator ==(Object other) =>
-      other is ClipFlashCheck && other.kind == kind && other.version == version;
+      other is ClipFlashCheck &&
+      other.kind == kind &&
+      other.passedOver == passedOver &&
+      other.version == version;
 
   @override
-  int get hashCode => Object.hash(kind, version);
+  int get hashCode => Object.hash(kind, passedOver, version);
 
   @override
-  String toString() => 'ClipFlashCheck(kind: ${kind?.name}, v$version)';
+  String toString() =>
+      'ClipFlashCheck(kind: ${kind?.name}, passedOver: $passedOver, '
+      'v$version)';
 }

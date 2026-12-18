@@ -64,6 +64,31 @@ void main() {
         );
       });
 
+      test('marks a check whose classifier passed over a changing '
+          'picture', () async {
+        // A band that changes every third frame, as stop-motion does.
+        const steps = [90, 160, 100, 170, 110, 180, 120, 190];
+        final service = FlashCheckService(
+          readFrames: (_) => Stream.fromIterable([
+            for (var i = 0; i < 2 * fps; i++)
+              ColorFrame(
+                time: Duration(microseconds: i * 1000000 ~/ fps),
+                width: width,
+                height: height,
+                bytes: Uint8List(width * height * 3)
+                  ..fillRange(0, width * height * 3, 100)
+                  ..fillRange(0, 6 * height * 3, steps[(i ~/ 3) % 8]),
+                progress: i / (2 * fps),
+              ),
+          ]),
+        );
+
+        expect(
+          await service.check(video),
+          const ClipFlashCheck(passedOver: true),
+        );
+      });
+
       test('throws for a video without frames', () async {
         final service = FlashCheckService(
           readFrames: (_) => const Stream.empty(),

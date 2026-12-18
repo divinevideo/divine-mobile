@@ -4,8 +4,9 @@ import 'package:flash_detector/src/flash_detector.dart';
 ///
 /// The defaults are WCAG 2.3.1's general flash and red flash thresholds,
 /// with the 10 degree visual field worked out for a phone held upright at
-/// about 30 cm with the video filling its width. [spotWidthShare] and
-/// [changeSpread] are this detector's own choices for filmed video.
+/// about 30 cm with the video filling its width. [spotWidthShare],
+/// [changeSpread], [motionSearchShare] and [maxMotionMismatch] are this
+/// detector's own choices for filmed video.
 class FlashThresholds {
   /// Creates [FlashThresholds]; see the class for where the defaults come
   /// from.
@@ -20,6 +21,8 @@ class FlashThresholds {
     this.fieldWidthShare = 0.75,
     this.maxFlashingFieldShare = 0.25,
     this.changeSpread = const Duration(milliseconds: 50),
+    this.motionSearchShare = 1 / 8,
+    this.maxMotionMismatch = 0.03,
   }) : assert(maxFlashesPerSecond > 0, 'A flash rate must be positive');
 
   /// How far the relative luminance (0 to 1) must move between a brighter
@@ -75,6 +78,23 @@ class FlashThresholds {
   /// changing together: a light seldom brightens every part of the picture
   /// past the threshold in the same frame.
   final Duration changeSpread;
+
+  /// How far a spot's picture is looked for in the previous frame, as a
+  /// share of the frame's width, before a change of the spot counts.
+  ///
+  /// A shaking camera or a quick move can brighten or darken an area as a
+  /// whole, for example where a bright screen slides out of it. When the
+  /// spot's new picture sat this close by in the previous frame, the picture
+  /// moved rather than flashed, and the spot starts over from its new value.
+  /// A flash changes the picture in place, so no shift of the previous frame
+  /// matches it. 0 turns the search off.
+  final double motionSearchShare;
+
+  /// How closely a shifted part of the previous frame must match a spot's
+  /// new picture for the spot to count as moved: the mean difference in
+  /// relative luminance (0 to 1) around the spot, which must also be under
+  /// half the difference without the shift.
+  final double maxMotionMismatch;
 
   /// The number of opposing changes within a second that make a field flash
   /// more than [maxFlashesPerSecond] times.
