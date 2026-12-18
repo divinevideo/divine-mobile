@@ -658,6 +658,37 @@ void main() {
         expect(tags.any((tag) => tag.first == 'thumbnail'), isFalse);
       });
 
+      test("toPrivateMetadataTags omits a chosen cover's image but keeps "
+          "an ordinary list's", () {
+        const image = 'https://media.example/cover.jpg';
+        final owner = 'a' * 64;
+        final ordinary = listWith(
+          const ['abc123'],
+        ).copyWith(pubkey: owner, imageUrl: image);
+        final episode = '34236:$owner:clip';
+        final series = ordinary.copyWith(
+          videoEventIds: [episode],
+          thumbnailEventId: episode,
+          preservedPrivateTags: const [
+            ['series', 'true'],
+          ],
+        );
+
+        expect(series.hasChosenCover, isTrue);
+        expect(
+          CuratedListConverter.toPrivateMetadataTags(series),
+          isNot(contains(equals(['image', image]))),
+        );
+        expect(
+          CuratedListConverter.toPublicMetadataTags(series),
+          contains(equals(['image', image])),
+        );
+        expect(
+          CuratedListConverter.toPrivateMetadataTags(ordinary),
+          contains(equals(['image', image])),
+        );
+      });
+
       test('only exact NIP-44 envelopes are classified as sealed', () {
         expect(CuratedListConverter.isNip44Payload(_sealedPayload), isTrue);
         expect(

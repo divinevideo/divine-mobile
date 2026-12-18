@@ -264,6 +264,21 @@ void main() {
         expect(copied.createdAt, equals(list.createdAt));
       });
 
+      test('clears imageUrl and thumbnailEventId only when asked', () {
+        final list = createSubject(
+          imageUrl: 'https://a.b/c.jpg',
+        ).copyWith(thumbnailEventId: 'thumb');
+
+        expect(list.copyWith(name: 'Renamed').imageUrl, 'https://a.b/c.jpg');
+        expect(list.copyWith(name: 'Renamed').thumbnailEventId, 'thumb');
+        final cleared = list.copyWith(
+          clearImageUrl: true,
+          clearThumbnailEventId: true,
+        );
+        expect(cleared.imageUrl, isNull);
+        expect(cleared.thumbnailEventId, isNull);
+      });
+
       test('keeps nostrEventId when it is not passed', () {
         final list = createSubject(nostrEventId: 'event-123');
         expect(
@@ -564,6 +579,50 @@ void main() {
 
       test('is null without episodes', () {
         expect(series(episodes: const []).coverEpisode, isNull);
+      });
+
+      group('withoutLapsedCover', () {
+        const image = 'https://media.example/second.jpg';
+
+        test('keeps a public series cover it still holds', () {
+          final list = series(chosen: second).copyWith(imageUrl: image);
+
+          expect(list.withoutLapsedCover(), same(list));
+        });
+
+        test('drops the cover of a private series', () {
+          final list = series(
+            chosen: second,
+          ).copyWith(imageUrl: image, isPublic: false);
+
+          final dropped = list.withoutLapsedCover();
+
+          expect(dropped.thumbnailEventId, isNull);
+          expect(dropped.imageUrl, isNull);
+          expect(dropped.videoEventIds, equals(list.videoEventIds));
+        });
+
+        test('drops a cover whose episode left the series', () {
+          final list = series(
+            chosen: second,
+            episodes: [first],
+          ).copyWith(imageUrl: image);
+
+          final dropped = list.withoutLapsedCover();
+
+          expect(dropped.thumbnailEventId, isNull);
+          expect(dropped.imageUrl, isNull);
+        });
+
+        test('keeps the image and thumbnail of a list with no chosen '
+            'cover', () {
+          final list = series(
+            chosen: 'b' * 64,
+            tags: const [],
+          ).copyWith(imageUrl: image, isPublic: false);
+
+          expect(list.withoutLapsedCover(), same(list));
+        });
       });
     });
 

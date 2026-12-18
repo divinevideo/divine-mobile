@@ -920,21 +920,23 @@ class CuratedListService extends ChangeNotifier {
           ? collaborators.isNotEmpty
           : isCollaborative ?? list.isCollaborative;
 
-      final updatedList = list.copyWith(
-        pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
-        name: name ?? list.name,
-        description: description ?? list.description,
-        clearDescription: description != null && description.isEmpty,
-        imageUrl: imageUrl ?? list.imageUrl,
-        isPublic: isPublic ?? list.isPublic,
-        clearPendingVisibility: isPublic != null,
-        tags: tags ?? list.tags,
-        isCollaborative: collaborative,
-        allowedCollaborators: collaborators,
-        thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
-        playOrder: playOrder ?? list.playOrder,
-        updatedAt: clock.now(),
-      );
+      final updatedList = list
+          .copyWith(
+            pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
+            name: name ?? list.name,
+            description: description ?? list.description,
+            clearDescription: description != null && description.isEmpty,
+            imageUrl: imageUrl ?? list.imageUrl,
+            isPublic: isPublic ?? list.isPublic,
+            clearPendingVisibility: isPublic != null,
+            tags: tags ?? list.tags,
+            isCollaborative: collaborative,
+            allowedCollaborators: collaborators,
+            thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
+            playOrder: playOrder ?? list.playOrder,
+            updatedAt: clock.now(),
+          )
+          .withoutLapsedCover();
       if (!hasValidCuratedListVisibility(
         updatedList.isPublic,
         updatedList.isCollaborative,

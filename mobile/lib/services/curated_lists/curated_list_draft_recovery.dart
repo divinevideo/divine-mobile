@@ -159,9 +159,12 @@ extension _CuratedListDraftRecovery on CuratedListService {
         !_relayGateway.privateItemPayloadFits(updatedList)) {
       return false;
     }
-    final ownedUpdate = updatedList.copyWith(
-      pubkey: updatedList.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
-    );
+    final ownedUpdate = updatedList
+        .copyWith(
+          pubkey:
+              updatedList.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
+        )
+        .withoutLapsedCover();
     final owner = _relayGateway.currentAuthenticatedPubkey();
     _publishClock.observe(previous);
     final changesPermissions =
