@@ -132,6 +132,8 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
 
   // A publish keeps the source draft until its separate upload finishes.
   // Exclude both rows, and never replace an existing choice or post time.
+  // A failed upload keeps its copy, and a retry publishes the copy and then
+  // deletes the source, so the source stays excluded until that resolves.
   static const _seriesCandidate = r'''
     publish_status = 'draft'
     AND json_extract(data, '$.scheduledAt') IS NULL
@@ -142,7 +144,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     AND json_extract(data, '$.publishedVideoEvent') IS NULL
     AND id NOT IN (
       SELECT json_extract(data, '$.sourceDraftId') FROM drafts
-      WHERE publish_status IN ('publishing', 'scheduled')
+      WHERE publish_status IN ('publishing', 'scheduled', 'failed')
         AND json_valid(data) AND json_extract(data, '$.sourceDraftId') IS NOT NULL
     )
   ''';

@@ -537,12 +537,16 @@ void main() {
     });
 
     group('draft clip ownership', () {
-      Future<void> saveDraftWithOneClip(String draftId, {String data = '{}'}) {
+      Future<void> saveDraftWithOneClip(
+        String draftId, {
+        String data = '{}',
+        String publishStatus = 'draft',
+      }) {
         return dao.saveDraftWithClips(
           id: draftId,
           title: 'D',
           description: '',
-          publishStatus: 'draft',
+          publishStatus: publishStatus,
           createdAt: DateTime(2026),
           lastModified: DateTime(2026),
           renderedFilePath: null,
@@ -584,6 +588,36 @@ void main() {
           hasLength(1),
         );
       });
+
+      // A publish copy outlives a failed upload, and a retry publishes the
+      // copy and then deletes the source, so a choice saved on the source
+      // would be lost without a word.
+      for (final status in ['publishing', 'scheduled', 'failed']) {
+        test(
+          'addToSeries leaves a source alone while its copy is $status',
+          () async {
+            await saveDraftWithOneClip('src');
+            await saveDraftWithOneClip(
+              'copy',
+              publishStatus: status,
+              data: jsonEncode({'sourceDraftId': 'src'}),
+            );
+            final summaries = await dao.getDraftSummaries();
+            expect(
+              summaries.singleWhere((row) => row.id == 'src').canAddToSeries,
+              isFalse,
+            );
+            expect(
+              await dao.addToSeries(
+                ids: {'src'},
+                ownerPubkey: owner,
+                series: {'newName': 'Hiking'},
+              ),
+              isFalse,
+            );
+          },
+        );
+      }
 
       for (final key in ['videoReplyContext', 'collabRoomId']) {
         test('addToSeries leaves a draft with $key alone', () async {
