@@ -1,10 +1,11 @@
 # Flash classifier training
 
-`TrainedFlashClassifier` decides, for every second that crosses a WCAG 2.3.1
-threshold, whether the flashing is light (a strobe, lightning, an edit that
-inserts white or negative frames) or a picture that changes (stop-motion, a
-photo walk, a camera swinging past a window, a shadow on paper). These scripts
-train it and write its weights into `lib/src/flash_classifier_weights.dart`.
+`TrainedFlashClassifier` decides, for the seconds crossing a WCAG 2.3.1
+threshold that the detector asks about (see "When the detector asks" below),
+whether the flashing is light (a strobe, lightning, an edit that inserts white
+or negative frames) or a picture that changes (stop-motion, a photo walk, a
+camera swinging past a window, a shadow on paper). These scripts train it and
+write its weights into `lib/src/flash_classifier_weights.dart`.
 
 ## The network
 
