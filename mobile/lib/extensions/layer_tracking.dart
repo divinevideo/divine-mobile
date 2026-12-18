@@ -110,13 +110,17 @@ List<LayerKeyframe>? trackedLayerKeyframes({
 /// settings are measured in as well. The path is cut down as a layer's is
 /// (see [trackedLayerKeyframes]), to as few places as keep the centre within
 /// [tolerance] canvas pixels of it, measured on the canvas [mapping] lays the
-/// frame out on. Its times count from [effectStart]; before and after the
-/// tracked stretch the centre holds the first and last place.
+/// frame out on. Its times count from [effectStart]. As for a layer's
+/// keyframes, places of the [earlier] path inside the tracked stretch give
+/// way to the track's, and those outside it stay, so tracking the object
+/// again in another clip or after it was lost adds to the path. Before and
+/// after its places the centre holds the first and last one.
 ({EffectCenterPath path, Offset marked})? trackedEffectCenterPath({
   required VideoObjectTrack track,
   required LayerTrackTarget target,
   required TrackFrameMapping mapping,
   required Duration effectStart,
+  EffectCenterPath? earlier,
   double tolerance = VideoEditorConstants.trackingKeyframeTolerance,
 }) {
   final marked = track.anchor ?? _closestTo(track.samples, track.anchorTime);
@@ -148,8 +152,14 @@ List<LayerKeyframe>? trackedLayerKeyframes({
     tolerance: tolerance,
     referenceSize: VideoEditorConstants.trackingKeyframeReferenceSize,
   );
+  final from =
+      poses.first.time - effectStart - VideoEditorConstants.keyframeTolerance;
+  final to =
+      poses.last.time - effectStart + VideoEditorConstants.keyframeTolerance;
   return (
     path: EffectCenterPath([
+      for (final point in earlier?.points ?? const <EffectCenterPoint>[])
+        if (point.time < from || point.time > to) point,
       for (final pose in kept)
         (time: pose.time - effectStart, center: centers[pose.time]!),
     ]),

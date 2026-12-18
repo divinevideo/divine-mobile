@@ -94,11 +94,12 @@ Future<void> trackEffectCenter(
 /// [target], or `null` when the track covers too little of the effect's
 /// stretch to move it.
 ///
-/// Its centre follows the path (see [EditorVideoEffect.centerPath]), and its
-/// `centerX` and `centerY` settings move to where the object was on the
-/// marked frame, which is where the centre stays should it stop following.
-/// [mapping] lays the frame out on the canvas as it is now, which the path
-/// is simplified on.
+/// Its centre follows the path (see [EditorVideoEffect.centerPath]), which
+/// keeps the places of an earlier one outside the tracked stretch (see
+/// [trackedEffectCenterPath]), and its `centerX` and `centerY` settings move
+/// to where the object was on the marked frame, which is where the centre
+/// stays should it stop following. [mapping] lays the frame out on the
+/// canvas as it is now, which the path is simplified on.
 EditorVideoEffect? effectPinnedToTrack(
   EditorVideoEffect effect, {
   required VideoObjectTrack track,
@@ -111,6 +112,7 @@ EditorVideoEffect? effectPinnedToTrack(
     target: target,
     mapping: mapping,
     effectStart: effect.startTime ?? Duration.zero,
+    earlier: effect.centerPath,
   );
   if (pinned == null) return null;
   return effect.withCenter(pinned.marked).withCenterPath(pinned.path);
