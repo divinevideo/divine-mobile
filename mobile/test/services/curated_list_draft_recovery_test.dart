@@ -491,7 +491,47 @@ void main() {
         expect(service.getListById(cached.id)!.hasRelayConflict, isFalse);
         expect(published, hasLength(2));
         expect(lastPublishedVideos(), [firstVideo]);
+
+        expect(
+          await service.removeVideoFromList(cached.id, firstVideo),
+          isTrue,
+        );
+        expect(service.getListById(cached.id)!.hasRelayConflict, isFalse);
+        expect(published, hasLength(3));
+        expect(lastPublishedVideos(), isEmpty);
       });
+
+      test(
+        'detects an unseen conflicting revision during the grace period',
+        () async {
+          expect(
+            await service.removeVideoFromList(cached.id, addedVideo),
+            isTrue,
+          );
+          final competing = await signedCuratedListFixture(
+            cached.copyWith(
+              name: 'Edited elsewhere',
+              videoEventIds: [firstVideo, remoteVideo, addedVideo],
+              updatedAt: replaced.createdAtDateTime.add(
+                const Duration(seconds: 1),
+              ),
+            ),
+            LocalNostrSigner('1'.padLeft(64, '0')),
+          );
+          answer(
+            () async => (events: [competing], timedOut: false, noRelays: false),
+          );
+
+          expect(
+            await service.removeVideoFromList(cached.id, remoteVideo),
+            isFalse,
+          );
+
+          expect(service.getListById(cached.id)!.hasRelayConflict, isTrue);
+          expect(published, hasLength(1));
+          expect(lastPublishedVideos(), [firstVideo, remoteVideo]);
+        },
+      );
 
       test('treats it as a conflict once the replacement is no longer '
           'recent', () async {
