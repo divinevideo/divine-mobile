@@ -18055,7 +18055,7 @@
   "@desktopProvenanceVerified": {
     "description": "Pill beside \"Human-Made\" on the desktop provenance card: the video's proof was verified."
   },
-  "desktopProvenanceRecordedInDivine": "Recorded in the Divine camera and signed on the device. Nothing here was generated.",
+  "desktopProvenanceRecordedInDivine": "Recorded in the Divine camera and signed on the device.",
   "@desktopProvenanceRecordedInDivine": {
     "description": "Explains the proof of a video recorded on a phone with Divine's own camera, on the desktop provenance card."
   },
