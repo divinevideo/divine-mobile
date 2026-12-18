@@ -1812,12 +1812,15 @@ class Runtime:
             ) from None
 
     def retry_artifact_record(self, action):
-        record = self.ledger.read_json(
-            "artifacts/android/" + str(action["number"]) + ".json"
-        )
+        try:
+            record = self.ledger.read_json(f"artifacts/android/{action['number']}.json")
+        except LedgerError:
+            raise BeforeStoreMutationError(
+                f"Cannot read retained Android artifact {action['number']}. Google Play was not contacted"
+            ) from None
         for field in ["number", "version", "sha", "digest", "build_id", "artifact_name"]:
             if record.get(field) != action.get(field):
-                raise ProviderError(
+                raise BeforeStoreMutationError(
                     "Deferred AAB identity conflicts with build-recorded signed artifact"
                 )
         return record

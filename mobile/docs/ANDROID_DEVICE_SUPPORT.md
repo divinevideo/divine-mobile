@@ -56,8 +56,8 @@ library check gets a `play_bundle_error` and no Play retry flag. The APKs
 remain eligible for direct distribution through the usual checks.
 
 On retry the train verifies the retained digest and repeats the library check
-before refreshing upload authorization. An invalid build is permanently
-excluded from retries, including after rollback. The release train's Android
+before refreshing upload authorization. A rejected build stays excluded
+from retries while the resolved build numbers are preserved. The release train's Android
 hold blocks its uploads, promotions and ordinary builds. Scheduled direct
 builds can continue at the `production` level. A separate manual Android
 Store Release can still start a fresh build and checks its own bundle
@@ -87,6 +87,18 @@ inspect the failed library and dispatch the Store release train with
 Acknowledgement clears the hold so another eligible build can proceed. It
 does not make the rejected bundle eligible again. Preserve the signed
 artifact and build number for diagnosis.
+
+### Rolling back after a state restore
+
+If you restored coordinator state from before the rejection, keep the
+previous runner disabled. Run the current train with Android at `build`
+and dry run off so it can read the rejection records and save the repaired
+state. Verify each rejected number is in `resolved_android_uploads` and
+absent from `deferred_android` before enabling the previous runner or
+acknowledging an upload hold. Check that the rejection record exists and
+the train reported no ledger errors. The previous runner reads the hold
+but cannot rebuild the exclusion from the ledger. Acknowledging it too
+early can send the rejected bundle back to Play without a library check.
 
 ## Play upload runbook
 

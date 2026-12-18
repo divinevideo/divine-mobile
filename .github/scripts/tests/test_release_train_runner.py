@@ -462,7 +462,16 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertEqual(saved["invalid_android_uploads"], [10])
                 self.assertEqual(saved["resolved_android_uploads"], [10])
                 self.assertEqual(saved.get("deferred_android", {}).get("number"), 11 if newer else None)
+                # Only roll back after the current runner has saved the
+                # exclusion. The old scanner knows only the resolved list.
+                saved.pop("invalid_android_uploads")
                 runner.acknowledge(saved, "android-upload:10", {})
+                old_retries = [
+                    record["number"] for record in ledger.files.values()
+                    if record["status"] == "deferred"
+                    and record["number"] not in saved["resolved_android_uploads"]
+                ]
+                self.assertEqual(old_retries, [11] if newer else [])
                 saved["last_build_started"]["ios"] = 0
                 android, _, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
                 self.assertEqual(len(android), 1)
@@ -1156,6 +1165,48 @@ class NotesPreparationJournalTest(unittest.TestCase):
         self.assertFalse(state.get('operations'))
         self.assertFalse(state.get('holds'))
         self.assertIn('identity conflicts', plan['errors'][0])
+
+    def test_unreadable_retry_artifact_keeps_apk_distribution_and_retry_eligible(self):
+        record = {
+            "number": 10, "sha": "a" * 40, "version": "1.0.1", "digest": "b" * 64,
+            "build_id": "123", "artifact_name": "app.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        retry = record | {"kind": "retry-android-upload", "platform": "android"}
+        direct = {"kind": "android-distribution", "platform": "android", "build": {"number": 11}}
+        for reads in (1, 2):
+            with self.subTest(reads=reads):
+                runtime = runner.Runtime.__new__(runner.Runtime)
+                runtime.env = {}
+                runtime.ledger = Mock()
+                runtime.ledger.read_json.side_effect = (
+                    [record] * (reads - 1) + [runner.LedgerError("private diagnostic")]
+                )
+                runtime.refresh_store_authorization = Mock()
+                runtime.play = Mock()
+                sign = Mock(return_value={})
+
+                class ProviderWithSigning:
+                    def prepare_action(self, action, snapshot):
+                        if action["kind"] != "android-distribution":
+                            runtime.prepare_action(action, snapshot)
+
+                    def execute(self, action, state, snapshot):
+                        if action["kind"] == "android-distribution":
+                            return sign(action["build"]["number"])
+                        return runtime.execute(action, state, snapshot)
+
+                state = {}
+                plan = {"actions": [retry, direct]}
+                execute_plan(plan, state, {}, Store(), ProviderWithSigning())
+                sign.assert_called_once_with(11)
+                self.assertEqual(runtime.ledger.read_json.call_count, reads)
+                self.assertNotIn(runner.operation_key(retry), state["operations"])
+                self.assertFalse(state.get("holds"))
+                self.assertIn("Cannot read retained Android artifact", plan["errors"][0])
+                self.assertNotIn("private diagnostic", str(plan))
+                runtime.refresh_store_authorization.assert_not_called()
+                runtime.play.upload.assert_not_called()
 
     def test_store_failure_still_holds_after_notes_are_prepared(self):
         from unittest.mock import patch
