@@ -404,6 +404,8 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual(saved["holds"]["android"], "android-upload:10")
 
     def test_failed_rejection_save_leaves_no_ambiguous_play_intent(self):
+        from test_release_train_coordinator import snapshot
+
         runtime, action = self.bundle_retry(b"bad zip")
         store = Store()
         store.save({})
@@ -421,9 +423,21 @@ class RetryIdentityTest(unittest.TestCase):
         restarted = copy.deepcopy(store.saves[-1])
         reconcile_operations(restarted, {})
         self.assertFalse(restarted.get("holds"))
-        self.assertFalse(runtime.ledger.creates)
-        execute_plan({"actions": [action]}, restarted, {}, store, runtime)
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"].update(production=[], internal=[
+            {"number": 10, "version": "1.0.31", "sha": "a" * 40, "ci_verified": True},
+        ])
+        restarted = runner.observe(snap, restarted)
+        runner.reconcile_android_uploads(restarted, snap, runtime.ledger)
         self.assertEqual(restarted["holds"]["android"], "android-upload:10")
+        runner.acknowledge(restarted, "android-upload:10", snap)
+        snap["now"] += 72 * 3600
+        restarted = runner.observe(snap, restarted)
+        plan = runner.plan_tick(snap, restarted, {"android": "production"})
+        self.assertFalse(plan["actions"])
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "rejected"):
+            runtime.check_play_rejection(10)
         runtime.play.upload.assert_not_called()
 
     def test_rejection_restored_during_download_prevents_retry_intent(self):

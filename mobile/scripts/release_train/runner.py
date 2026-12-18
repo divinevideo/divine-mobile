@@ -572,9 +572,13 @@ def execute_plan(plan, state, snapshot, store, provider):
             # Until the failure record exists, even older runners must block
             # direct builds. Their dispatch timeout could erase an upload hold.
             state.setdefault("holds", {})["android"] = f"android-recording:{number}"
-            store.save(state)
             errors = plan.setdefault("errors", [])
-            record_invalid_android_upload(provider.ledger, state, number, errors)
+            try:
+                store.save(state)
+            finally:
+                # Preserve the immutable exclusion even if the coordinator
+                # write failed. The state error still aborts this tick.
+                record_invalid_android_upload(provider.ledger, state, number, errors)
             errors.append(f"android: build {number}: {error}")
             plan["actions"].remove(raw)
         except BeforeStoreMutationError as error:
