@@ -76,9 +76,9 @@ Within a run it asks about one frame again once all the changes behind the
 crossing came after the last frame it asked about, and that second must
 score above 0.7; at most 12 times a video. The rule was chosen by simulating
 it on out-of-fold scores of every crossing in the labelled set: asking again
-at 0.5 flagged 19 changing pictures instead of 12 without finding a flash
-more, at 0.7 it flags 10. `train.py` reports a quick check over the first
-eight crossings instead.
+at 0.5 flagged 19 changing pictures without finding a flash more, at 0.7 it
+flags 10. `train.py` reports a quick check over the first eight crossings
+instead.
 
 ## Results of the shipped networks
 
