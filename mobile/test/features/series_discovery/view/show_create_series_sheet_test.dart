@@ -20,6 +20,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
+import 'package:openvine/widgets/video_metadata/series_picker/new_video_series_form.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
@@ -109,6 +110,28 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    double sheetTop(WidgetTester tester, String title) =>
+        tester.getTopLeft(find.text(title)).dy;
+
+    /// Drags the form down, which shrinks the sheet it scrolls.
+    Future<void> dragSheetDown(WidgetTester tester) async {
+      await tester.dragFrom(
+        tester.getBottomLeft(find.byType(NewVideoSeriesForm)) +
+            const Offset(40, -40),
+        const Offset(0, 150),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// Raises a keyboard covering the lower 40% of the screen.
+    double openKeyboard(WidgetTester tester) {
+      final height = tester.view.physicalSize.height * 0.4;
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      addTearDown(tester.view.resetViewInsets);
+      return tester.view.physicalSize.height / tester.view.devicePixelRatio -
+          height / tester.view.devicePixelRatio;
+    }
+
     Future<void> nameAndCreate(WidgetTester tester) async {
       await tester.enterText(find.byType(TextField).first, 'Night markets');
       await tester.pump();
@@ -132,6 +155,38 @@ void main() {
         expect(
           buttonWidget(tester, l10n.seriesCreateNext).onPressed,
           isNotNull,
+        );
+      });
+    });
+
+    group('keyboard', () {
+      testWidgets('keeps the name field above the keyboard', (tester) async {
+        final keyboardTop = openKeyboard(tester);
+        await openSheet(tester);
+
+        expect(
+          tester.getBottomLeft(find.byType(TextField).first).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
+      testWidgets('grows when the keyboard opens on a dragged-down sheet', (
+        tester,
+      ) async {
+        await openSheet(tester);
+        await dragSheetDown(tester);
+        final draggedTop = sheetTop(tester, l10n.videoSeriesNewSeries);
+
+        final keyboardTop = openKeyboard(tester);
+        await tester.pumpAndSettle();
+
+        expect(
+          sheetTop(tester, l10n.videoSeriesNewSeries),
+          lessThan(draggedTop),
+        );
+        expect(
+          tester.getBottomLeft(find.byType(TextField).first).dy,
+          lessThanOrEqualTo(keyboardTop),
         );
       });
     });
@@ -160,20 +215,21 @@ void main() {
         expect(results, isEmpty);
       });
 
-      testWidgets('grows to make room for the videos', (tester) async {
+      testWidgets('grows back to make room for the videos', (tester) async {
         await openSheet(tester);
-        final namingTop = tester.getTopLeft(
-          find.text(l10n.videoSeriesNewSeries),
-        );
+        final fullTop = sheetTop(tester, l10n.videoSeriesNewSeries);
+        await dragSheetDown(tester);
+        final draggedTop = sheetTop(tester, l10n.videoSeriesNewSeries);
+        expect(draggedTop, greaterThan(fullTop));
 
         await nameAndCreate(tester);
         answers.single.complete(created);
         await tester.pumpAndSettle();
 
-        final pickingTop = tester.getTopLeft(
-          find.text(l10n.seriesAddEpisodesAction),
+        expect(
+          sheetTop(tester, l10n.seriesAddEpisodesAction),
+          lessThan(draggedTop),
         );
-        expect(pickingTop.dy, lessThan(namingTop.dy));
       });
 
       testWidgets('Skip asks first and stays put when cancelled', (

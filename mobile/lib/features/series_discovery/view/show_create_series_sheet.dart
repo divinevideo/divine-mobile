@@ -20,9 +20,10 @@ import 'package:unified_logger/unified_logger.dart';
 
 const String _logName = 'CreateSeriesSheet';
 
-/// How much of the screen the sheet takes while episodes are picked: the
-/// sheet's largest size.
-const double _pickingSize = 0.9;
+/// How much of the screen the sheet takes while the name is typed and while
+/// episodes are picked: the sheet's largest size. The keyboard covers the
+/// lower part of the screen, so a smaller sheet would sit under it.
+const double _fullSize = 0.9;
 
 /// Shows the New series sheet, the same form a post offers. Next creates the
 /// series it names through [createSeries]; the sheet then grows to pick the
@@ -45,6 +46,7 @@ Future<ExistingVideoSeries?> showCreateSeriesSheet(
       leading: const _CloseButton(),
       trailing: const _HeaderAction(),
       draggableController: sheetSize,
+      initialChildSize: _fullSize,
       contentWrapper: (_, sheet) => MultiBlocProvider(
         providers: [
           BlocProvider<NewVideoSeriesFormCubit>.value(value: form),
@@ -55,7 +57,7 @@ Future<ExistingVideoSeries?> showCreateSeriesSheet(
               previous.status != current.status &&
               current.status == CreateSeriesStatus.created,
           listener: (_, _) => _grow(sheetSize),
-          child: sheet,
+          child: _GrowWithKeyboard(sheetSize: sheetSize, child: sheet),
         ),
       ),
       buildScrollBody: (scrollController) =>
@@ -75,12 +77,45 @@ Future<ExistingVideoSeries?> showCreateSeriesSheet(
   }
 }
 
-/// Grows the sheet to make room for the grid of videos. It jumps rather than
-/// animates: the form whose scroll view keeps the sheet's controller attached
-/// is replaced by the grid in the next frame, and an animation driven by its
-/// ticker would stop there.
+/// Grows the sheet back to its full size, for the keyboard or the grid of
+/// videos. It jumps rather than animates: the form whose scroll view keeps
+/// the sheet's controller attached is replaced by the grid in the next frame,
+/// and an animation driven by its ticker would stop there.
 void _grow(DraggableScrollableController sheetSize) {
-  if (sheetSize.isAttached) sheetSize.jumpTo(_pickingSize);
+  if (sheetSize.isAttached && sheetSize.size < _fullSize) {
+    sheetSize.jumpTo(_fullSize);
+  }
+}
+
+/// Grows the sheet whenever the keyboard opens, so a sheet dragged smaller
+/// does not leave the field being typed in under the keyboard.
+class _GrowWithKeyboard extends StatefulWidget {
+  const _GrowWithKeyboard({required this.sheetSize, required this.child});
+
+  final DraggableScrollableController sheetSize;
+  final Widget child;
+
+  @override
+  State<_GrowWithKeyboard> createState() => _GrowWithKeyboardState();
+}
+
+class _GrowWithKeyboardState extends State<_GrowWithKeyboard> {
+  bool _keyboardOpen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final open = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (open && !_keyboardOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _grow(widget.sheetSize);
+      });
+    }
+    _keyboardOpen = open;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 bool _isPicking(CreateSeriesCubit cubit) =>
@@ -188,14 +223,19 @@ class _CreateSeriesBody extends StatelessWidget {
         child: const CreateSeriesEpisodeStep(),
       );
     }
-    return Column(
-      children: [
-        if (state.status == CreateSeriesStatus.failed)
-          ListInfoFailureMessage(context.l10n.videoSeriesNotCreated),
-        Expanded(
-          child: NewVideoSeriesForm(scrollController: scrollController),
-        ),
-      ],
+    // The form ends at the keyboard rather than running behind it, so the
+    // field being typed in is scrolled into view above it.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        children: [
+          if (state.status == CreateSeriesStatus.failed)
+            ListInfoFailureMessage(context.l10n.videoSeriesNotCreated),
+          Expanded(
+            child: NewVideoSeriesForm(scrollController: scrollController),
+          ),
+        ],
+      ),
     );
   }
 }
