@@ -24,9 +24,9 @@ typedef ColorFrameReader = Stream<ColorFrame> Function(ColorFrameConfigs);
 /// [FlashDetector] in a worker isolate, across the point where the video loops
 /// too. Brightness alone also crosses the thresholds for stop-motion, fast
 /// edits, a camera swinging past a window or a hand's shadow on paper, so a
-/// [TrainedFlashClassifier] judges each second that crosses them, and only
-/// flashing light flags the video. Reading stops once the worker reports a
-/// frame that exceeds a threshold.
+/// [TrainedFlashClassifier] judges seconds that cross them, at the moments
+/// [FlashDetector] describes, and only flashing light flags the video. Reading
+/// stops once the worker reports a frame that exceeds a threshold.
 class FlashCheckService {
   /// Creates a [FlashCheckService]; [readFrames] defaults to the platform's
   /// color frame stream.
