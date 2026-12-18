@@ -76,6 +76,19 @@ void main() {
           const NewVideoSeries(name: 'Road trip', description: 'Day one'),
         );
       });
+
+      test('keeps a series set to play as one video', () {
+        final form = NewVideoSeriesFormCubit(
+          name: 'Road trip',
+          continuous: true,
+        );
+        addTearDown(form.close);
+
+        expect(
+          form.series,
+          const NewVideoSeries(name: 'Road trip', continuous: true),
+        );
+      });
     });
 
     group('typing', () {
