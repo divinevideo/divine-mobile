@@ -420,7 +420,7 @@ class _AgeReviewClosurePaths extends StatelessWidget {
         ),
         const SizedBox(height: 32),
         Text(
-          l10n.accountStatusAgeClosureMistakeHeading,
+          l10n.accountAppealHeading,
           style: VineTheme.titleMediumFont(color: colors.primaryText),
         ),
         const SizedBox(height: 8),

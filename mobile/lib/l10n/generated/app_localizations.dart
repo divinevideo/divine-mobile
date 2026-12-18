@@ -28957,12 +28957,6 @@ abstract class AppLocalizations {
   /// **'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.'**
   String get accountStatusAgeClosureFamilyBody;
 
-  /// Heading above the support contact on an age-review closure.
-  ///
-  /// In en, this message translates to:
-  /// **'Think we got this wrong?'**
-  String get accountStatusAgeClosureMistakeHeading;
-
   /// Routes an age-review closure dispute to a parent, or to the account holder if they are 16 or older and were closed by mistake.
   ///
   /// In en, this message translates to:
@@ -29023,16 +29017,16 @@ abstract class AppLocalizations {
   /// **'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.'**
   String get accountStatusKeysUnaffectedBody;
 
-  /// Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision.
+  /// Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen, including an age-review closure, and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision.
   ///
   /// In en, this message translates to:
   /// **'Think we got this wrong?'**
   String get accountAppealHeading;
 
-  /// Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without promising a reversal, and implies no formal appeals process or independent reviewer. "Contact support" names the Contact Support action below it. The approved #8239 wording; keep the promise language when translating.
+  /// Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without committing to it or to a reversal, and implies no formal appeals process or independent reviewer. "May" is deliberate: this also shows for adult suspensions and bans, including ones that cannot be reversed, so it must not promise a second look. "Contact support" names the Contact Support action below it. Adapted from the approved #8239 wording; keep both hedges when translating.
   ///
   /// In en, this message translates to:
-  /// **'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.'**
+  /// **'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.'**
   String get accountAppealBody;
 
   /// Button opening the account portability page.

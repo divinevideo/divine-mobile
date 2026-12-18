@@ -304,18 +304,14 @@ void main() {
           category: AccountEnforcementCategory.ageReview,
         );
 
-        expect(
-          find.text(l10n.accountStatusAgeClosureMistakeHeading),
-          findsOneWidget,
-        );
+        // One heading: the closure's own dispute section, not a second,
+        // generic appeal section beside it.
+        expect(find.text(l10n.accountAppealHeading), findsOneWidget);
         expect(
           find.text(l10n.accountStatusAgeClosureMistakeBody),
           findsOneWidget,
         );
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
-        // The shared appeal heading has the same English as the closure's
-        // mistake heading, so the single match above already shows the generic
-        // appeal section is absent; its body is the distinguishing line.
         expect(find.text(l10n.accountAppealBody), findsNothing);
       });
 

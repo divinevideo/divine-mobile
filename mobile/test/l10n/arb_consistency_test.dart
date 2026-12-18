@@ -859,7 +859,6 @@ const _knownUntranslatedDebt = <String>{
   // Age-review closure copy (support-trust-safety#260). Kid-facing policy copy,
   // approved by support in English; it waits for the same translation pass.
   'accountStatusAgeClosureHeading',
-  'accountStatusAgeClosureMistakeHeading',
   'accountStatusAgeClosureMistakeBody',
   // Divine Greenlight retirement: 16+ account copy (English-only by policy
   // until a translation pass). The terms confirmation is legal consent copy.

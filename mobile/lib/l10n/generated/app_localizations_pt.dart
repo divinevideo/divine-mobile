@@ -17466,10 +17466,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
-
-  @override
   String get accountStatusAgeClosureMistakeBody =>
       'Ask a parent or guardian to contact us. If you\'re 16 or older, you can contact us yourself.';
 
@@ -17513,7 +17509,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get accountAppealBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';

@@ -15087,10 +15087,6 @@
   "@accountStatusAgeClosureFamilyBody": {
     "description": "The way back after an age-review closure: use a parent's or guardian's account with the family, or return at 16. Followed by a link to the kids policy page."
   },
-  "accountStatusAgeClosureMistakeHeading": "Think we got this wrong?",
-  "@accountStatusAgeClosureMistakeHeading": {
-    "description": "Heading above the support contact on an age-review closure."
-  },
   "accountStatusAgeClosureMistakeBody": "Ask a parent or guardian to contact us. If you're 16 or older, you can contact us yourself.",
   "@accountStatusAgeClosureMistakeBody": {
     "description": "Routes an age-review closure dispute to a parent, or to the account holder if they are 16 or older and were closed by mistake."
@@ -15133,11 +15129,11 @@
   },
   "accountAppealHeading": "Think we got this wrong?",
   "@accountAppealHeading": {
-    "description": "Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision."
+    "description": "Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen, including an age-review closure, and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision."
   },
-  "accountAppealBody": "Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.",
+  "accountAppealBody": "Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.",
   "@accountAppealBody": {
-    "description": "Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without promising a reversal, and implies no formal appeals process or independent reviewer. \"Contact support\" names the Contact Support action below it. The approved #8239 wording; keep the promise language when translating."
+    "description": "Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without committing to it or to a reversal, and implies no formal appeals process or independent reviewer. \"May\" is deliberate: this also shows for adult suspensions and bans, including ones that cannot be reversed, so it must not promise a second look. \"Contact support\" names the Contact Support action below it. Adapted from the approved #8239 wording; keep both hedges when translating."
   },
   "accountStatusMoveAccount": "Move your account",
   "@accountStatusMoveAccount": {
