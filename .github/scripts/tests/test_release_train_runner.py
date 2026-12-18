@@ -1691,17 +1691,20 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
             "GITHUB_WORKFLOW_SHA": "a" * 40,
             "RELEASE_TRAIN_ANDROID": "production",
         }
+        output = io.StringIO()
         with (
             patch.object(runner, "Runtime", return_value=runtime),
             patch.object(runner.subprocess, "check_output", return_value="a" * 40),
             patch.object(runner, "reconcile"),
             patch.object(runner, "publish_release_drafts", return_value=[]),
-            redirect_stdout(io.StringIO()),
+            redirect_stdout(output),
         ):
             runner.main(env)
         saved = runtime.store.save.call_args_list[-1].args[0]
         self.assertNotIn("android", saved.get("holds", {}))
         self.assertEqual(saved["resolved_android_uploads"], [950])
+        # The hold clears before planning, so this tick does not ask for it.
+        self.assertNotIn("acknowledge android-upload:950", output.getvalue())
 
     def test_retry_observation_cannot_clear_a_hold_on_incomplete_play_read(self):
         action = {"kind": "retry-android-upload", "platform": "android", "number": 950}
