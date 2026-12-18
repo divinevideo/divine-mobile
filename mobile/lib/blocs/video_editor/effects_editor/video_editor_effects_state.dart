@@ -67,6 +67,7 @@ class VideoEditorEffectsState extends Equatable {
     this.settingValues = const {},
     this.onBeat = false,
     this.soundBand,
+    this.stopsFollowing = false,
     this.isSettingsOpen = false,
     this.isPickingFromPicture = false,
     this.startedPlayback = false,
@@ -115,6 +116,11 @@ class VideoEditorEffectsState extends Equatable {
   /// [EditorEffectType.canFollowSound].
   final EffectSoundBand? soundBand;
 
+  /// Whether the user stopped the centre of the edited effect following the
+  /// object it was pinned to, so it stays where its `centerX` and `centerY`
+  /// settings put it; see [selectionCenterPath].
+  final bool stopsFollowing;
+
   /// Whether the settings of the picked effect show in place of the effects
   /// picker.
   final bool isSettingsOpen;
@@ -152,6 +158,20 @@ class VideoEditorEffectsState extends Equatable {
   EffectSoundBand? get selectionSoundBand =>
       selectedType?.canFollowSound ?? false ? soundBand : null;
 
+  /// The path the centre of the picked effect follows an object along, or
+  /// `null` when it stays put: the edited effect's (see
+  /// [EditorVideoEffect.centerPath]), with its times from the edited
+  /// effect's start, while the picked type's centre can follow one (see
+  /// [EditorEffectType.canFollowObject]) and the user has not
+  /// [stopsFollowing]. Like the part of the sound an effect follows, it says
+  /// what the video does rather than how one effect looks, so it stays when
+  /// another effect is picked.
+  EffectCenterPath? get selectionCenterPath {
+    final type = selectedType;
+    if (type == null || !type.canFollowObject || stopsFollowing) return null;
+    return applied.where((e) => e.id == editingId).firstOrNull?.centerPath;
+  }
+
   /// Every setting of the picked effect, the user's or its default; empty
   /// when nothing is picked.
   EffectSettingValues get selectedSettings {
@@ -183,12 +203,14 @@ class VideoEditorEffectsState extends Equatable {
     final type = selectedType;
     if (type == null) return null;
     final window = _selectionWindow(type);
-    // An edited effect keeps the shape it is limited to, its motion on the
-    // frames it was set on wherever the preview places the selection.
+    // An edited effect keeps the shape it is limited to, and the path its
+    // centre follows, their motion on the frames they were set on wherever
+    // the preview places the selection.
     final edited = applied.where((e) => e.id == editingId).firstOrNull;
-    final mask = edited?.shapeMask?.shiftedBy(
-      (edited.startTime ?? Duration.zero) - (window.startTime ?? Duration.zero),
-    );
+    final shift =
+        (edited?.startTime ?? Duration.zero) -
+        (window.startTime ?? Duration.zero);
+    final mask = edited?.shapeMask?.shiftedBy(shift);
     return EditorVideoEffect.of(
       id: editingId ?? _pickedId,
       type: type,
@@ -198,7 +220,7 @@ class VideoEditorEffectsState extends Equatable {
       onBeat: selectionOnBeat,
       soundBand: selectionSoundBand,
       settings: settingsFor(type),
-    ).withShapeMask(mask);
+    ).withShapeMask(mask).withCenterPath(selectionCenterPath?.shiftedBy(shift));
   }
 
   ({Duration? startTime, Duration? endTime}) _selectionWindow(
@@ -357,6 +379,7 @@ class VideoEditorEffectsState extends Equatable {
     bool? onBeat,
     EffectSoundBand? soundBand,
     bool clearSoundBand = false,
+    bool? stopsFollowing,
     bool? isSettingsOpen,
     bool? isPickingFromPicture,
     bool? startedPlayback,
@@ -379,6 +402,7 @@ class VideoEditorEffectsState extends Equatable {
       settingValues: settingValues ?? this.settingValues,
       onBeat: onBeat ?? this.onBeat,
       soundBand: clearSoundBand ? null : (soundBand ?? this.soundBand),
+      stopsFollowing: stopsFollowing ?? this.stopsFollowing,
       isSettingsOpen: isSettingsOpen ?? this.isSettingsOpen,
       isPickingFromPicture: isPickingFromPicture ?? this.isPickingFromPicture,
       startedPlayback: startedPlayback ?? this.startedPlayback,
@@ -402,6 +426,7 @@ class VideoEditorEffectsState extends Equatable {
     settingValues,
     onBeat,
     soundBand,
+    stopsFollowing,
     isSettingsOpen,
     isPickingFromPicture,
     startedPlayback,

@@ -80,6 +80,8 @@ abstract final class RoutePaths {
   static const libraryClips = '/clips';
   static const libraryClipsOnly = '/clips-only';
   static const libraryDrafts = '/drafts';
+  static const librarySeriesGuide = '/library/series-guide';
+  static const libraryNewSeries = '/library/new-series';
   static const librarySounds = '/sounds';
   static const addSound = '$librarySounds/$addSoundSubpath';
   static const addSoundSubpath = 'add';

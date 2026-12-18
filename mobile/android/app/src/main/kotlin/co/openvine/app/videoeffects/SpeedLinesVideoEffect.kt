@@ -35,6 +35,7 @@ import kotlin.math.roundToLong
  * of cycles fits so the lines loop without a jump, and, for an effect on the
  * beat, `beatsUs`: the beats, in microseconds after the effect's start.
  * `fadeInUs` and `fadeOutUs` fade them in and out; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class SpeedLinesVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -42,7 +43,7 @@ class SpeedLinesVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
 
     private val fade = EffectFade.of(params)
 
-    private val center = centerOf(params)
+    private val center = EffectCenter.of(params)
 
     private val color = colorOf(params, "color", DEFAULT_COLOR)
 
@@ -62,7 +63,7 @@ class SpeedLinesVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
         val burst = SpeedLines.burst(beatsUs, effectTimeUs)
         val shows = beatsUs == null || burst[0] in 0f..SpeedLines.LAST_BURST_SECONDS
         shader.setFloat("uIntensity", if (shows) intensity * fade.at(effectTimeUs) else 0f)
-        shader.setFloats("uCenter", center)
+        shader.setFloats("uCenter", center.at(effectTimeUs))
         shader.setFloat("uLines", lines)
         shader.setFloats("uColor", color)
         shader.setFloat("uWidth", width)

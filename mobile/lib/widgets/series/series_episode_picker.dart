@@ -14,6 +14,7 @@ import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
+import 'package:openvine/widgets/series/confirm_episode_move.dart';
 
 /// Provides the [SeriesEpisodePickerCubit] for the series [listId] of
 /// [ownerPubkey], and the owner's [ProfileFeedCubit], above [child].
@@ -236,20 +237,10 @@ class SeriesEpisodePickerAddBar extends StatelessWidget {
   static Future<void> _add(BuildContext context) async {
     final cubit = context.read<SeriesEpisodePickerCubit>();
     final moves = cubit.movesToConfirm;
-    if (moves.isNotEmpty) {
-      final navigator = Navigator.of(context, rootNavigator: true);
-      final confirmed = await VineBottomSheetPrompt.show<bool>(
-        context: context,
-        sticker: .alert,
-        title: context.l10n.seriesMoveEpisodesTitle,
-        subtitle: context.l10n.seriesMoveEpisodesBody(moves.length),
-        primaryButtonText: context.l10n.seriesMoveEpisodesAction,
-        onPrimaryPressed: () => navigator.pop(true),
-        secondaryButtonText: context.l10n.commonCancel,
-        onSecondaryPressed: () => navigator.pop(false),
-      );
-      if (confirmed != true || cubit.isClosed) return;
+    if (moves.isNotEmpty && !await confirmEpisodeMove(context, moves.length)) {
+      return;
     }
+    if (cubit.isClosed) return;
     await cubit.addSelected(confirmedMoves: moves);
   }
 }

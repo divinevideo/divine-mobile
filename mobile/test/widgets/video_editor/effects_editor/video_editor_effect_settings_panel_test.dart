@@ -15,6 +15,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
@@ -339,6 +340,64 @@ void main() {
           cubit.state.selectedSettings[HitTimingSettings.repeatParam],
           isTrue,
         );
+      });
+    });
+
+    group('follows an object', () {
+      Future<void> pumpFollowing(WidgetTester tester) async {
+        final swirl =
+            EditorVideoEffect.of(
+              id: 'swirl',
+              type: EditorEffectType.swirl,
+              intensity: 0.6,
+              startTime: const Duration(seconds: 1),
+              endTime: const Duration(seconds: 3),
+            ).withCenterPath(
+              EffectCenterPath(const [
+                (time: Duration.zero, center: Offset(0.2, 0.2)),
+                (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+              ]),
+            );
+        cubit
+          ..syncApplied([swirl])
+          ..startEditing(effectId: 'swirl')
+          ..setSettingsOpen(open: true);
+        await tester.pumpWidget(buildWidget(height: 600));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('says so in place of where the centre sits', (tester) async {
+        await pumpFollowing(tester);
+
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorEffectHitHorizontal),
+          findsNothing,
+        );
+      });
+
+      testWidgets('stops following, and offers where the centre sits again', (
+        tester,
+      ) async {
+        await pumpFollowing(tester);
+
+        await tester.tap(find.text(l10n.videoEditorEffectStopFollowing));
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selectionCenterPath, isNull);
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorEffectHitHorizontal),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('says nothing for an effect that follows nothing', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.swirl);
+
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsNothing);
       });
     });
 

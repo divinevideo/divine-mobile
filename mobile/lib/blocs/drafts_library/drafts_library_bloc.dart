@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -82,6 +83,24 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     return draft.publishStatus != PublishStatus.published &&
         draft.publishStatus != PublishStatus.publishing &&
         draft.publishStatus != PublishStatus.scheduled;
+  }
+
+  /// The Series tab can be opened before the Drafts tab has loaded.
+  Future<List<DraftSummary>> loadSeriesCandidates(String owner) async {
+    if (isClosed || _draftStorageService.ownerPubkey != owner) return const [];
+    final drafts = await _draftStorageService.getDraftSummaries();
+    return drafts.where((d) => d.canAddToSeries && _isListable(d)).toList();
+  }
+
+  /// The storage service is bound to the account that opened the Library.
+  /// The draft table change will refresh any visible rows.
+  Future<bool> addToSeries({
+    required String owner,
+    required Set<String> ids,
+    required VideoSeriesSelection series,
+  }) async {
+    if (isClosed || _draftStorageService.ownerPubkey != owner) return false;
+    return _draftStorageService.addToSeries(ids, series);
   }
 
   /// Fetch current content only when Post is selected; never retain it in state.

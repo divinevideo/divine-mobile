@@ -8,6 +8,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
@@ -3789,6 +3790,184 @@ void main() {
             builtIn.withShapeMask(null),
           ], compressed).single.shapeMask,
           isNull,
+        );
+      });
+    });
+  });
+
+  group('centre that follows an object', () {
+    DivineVideoClip clip(String id) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+      duration: const Duration(seconds: 3),
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+    );
+
+    // Two 3 s clips, so 6 s of editor timeline and of exported video.
+    final plain = TransitionTimelineMap.fromClips([clip('a'), clip('b')]);
+
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+    const step = EffectCenterPath.step;
+
+    // From the top left to the right over the effect's first second.
+    final path = EffectCenterPath(const [
+      (time: Duration.zero, center: Offset(0.2, 0.2)),
+      (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+    ]);
+
+    EditorVideoEffect swirl() => EditorVideoEffect.of(
+      id: 'swirl',
+      type: EditorEffectType.swirl,
+      intensity: 0.7,
+      startTime: const Duration(seconds: 1),
+      endTime: const Duration(seconds: 4),
+    ).withCenterPath(path);
+
+    group('canFollowObject', () {
+      test('is offered by each effect with a centre to move', () {
+        expect(
+          EditorEffectType.values.where((type) => type.canFollowObject),
+          unorderedEquals([
+            EditorEffectType.fisheye,
+            EditorEffectType.pinch,
+            EditorEffectType.swirl,
+            EditorEffectType.ripple,
+            EditorEffectType.shatteredGlass,
+            EditorEffectType.zoomBlur,
+            EditorEffectType.spinBlur,
+            EditorEffectType.speedLines,
+            EditorEffectType.shockwave,
+            EditorEffectType.subwoofer,
+            EditorEffectType.slowZoom,
+            EditorEffectType.plasma,
+            EditorEffectType.energyWave,
+            EditorEffectType.smokeBurst,
+          ]),
+        );
+      });
+    });
+
+    group('withCenterPath', () {
+      test('is kept and read back', () {
+        final effect = swirl();
+
+        expect(effect.centerPath, path);
+        expect(
+          EditorVideoEffect.fromMap(effect.toMap(), fallbackId: 'other'),
+          effect,
+        );
+        expect(effect.withCenterPath(null).centerPath, isNull);
+        expect(
+          effect.withCenterPath(null).custom?.params,
+          isNot(contains(EditorVideoEffect.centerPathParam)),
+        );
+      });
+
+      test('is not kept by an effect without a centre to move', () {
+        final rainbow = EditorVideoEffect.of(
+          id: 'rainbow',
+          type: EditorEffectType.rainbowCycle,
+          intensity: 0.7,
+        ).withCenterPath(path);
+
+        expect(rainbow.centerPath, isNull);
+        expect(
+          rainbow.custom?.params,
+          isNot(contains(EditorVideoEffect.centerPathParam)),
+        );
+      });
+    });
+
+    group('centerAt', () {
+      test('follows the path while there is one', () {
+        final center = swirl().centerAt(ms(500));
+
+        expect(center.dx, closeTo(0.5, 1e-9));
+        expect(center.dy, closeTo(0.4, 1e-9));
+      });
+
+      test('sits where its settings put it without one', () {
+        final still = swirl()
+            .withCenterPath(null)
+            .withCenter(const Offset(0.3, 0.7));
+
+        expect(still.centerAt(ms(500)), const Offset(0.3, 0.7));
+      });
+    });
+
+    group('retimed', () {
+      test('moves the path along with a moved effect', () {
+        final moved = swirl().retimed(
+          startTime: const Duration(seconds: 2),
+          endTime: const Duration(seconds: 5),
+        );
+
+        expect(moved.centerPath, path);
+      });
+
+      test('keeps the path on its frames when the start is trimmed', () {
+        final trimmed = swirl().retimed(
+          startTime: ms(1500),
+          endTime: const Duration(seconds: 4),
+          keepsMaskOnFrames: true,
+        );
+
+        // The place at 2 s on the timeline is half a second from the new
+        // start.
+        expect(trimmed.centerPath?.points.last.time, ms(500));
+        expect(trimmed.centerAt(Duration.zero), path.at(ms(500)));
+      });
+    });
+
+    group('customVideoEffectRenderParams', () {
+      test('hands the renderer where the centre is over its window instead '
+          'of the path', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+        )!;
+        final centers =
+            params[EditorVideoEffect.renderedCenterPathParam]! as List<double>;
+
+        expect(params, isNot(contains(EditorVideoEffect.centerPathParam)));
+        expect(
+          params[EditorVideoEffect.centerPathStepParam],
+          step.inMicroseconds,
+        );
+        // 3 s of window, a place every step up to and past its end.
+        expect(centers, hasLength(2 * 182));
+        expect(centers.take(2), [0.2, 0.2]);
+        expect(centers[2 * 30], closeTo(0.5, 1e-3));
+        expect(centers[2 * 30 + 1], closeTo(0.4, 1e-3));
+        expect(centers.skip(centers.length - 2), [0.8, 0.6]);
+      });
+
+      test('lays the places out on the player when one maps the timeline', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+          toPlayer: (editorTime) => editorTime * 2,
+          fromPlayer: (playerTime) => playerTime ~/ 2,
+        )!;
+        final centers =
+            params[EditorVideoEffect.renderedCenterPathParam]! as List<double>;
+
+        // Twice as long on the player, so twice as many steps.
+        expect(centers, hasLength(2 * 362));
+        expect(centers[2 * 60], closeTo(0.5, 1e-3));
+        expect(centers[2 * 60 + 1], closeTo(0.4, 1e-3));
+      });
+
+      test('leaves an effect whose centre stays put as it is', () {
+        final still = swirl().withCenterPath(null).custom!;
+
+        expect(
+          customVideoEffectRenderParams(still, plain, const []),
+          still.params,
         );
       });
     });

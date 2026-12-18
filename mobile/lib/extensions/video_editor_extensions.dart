@@ -240,8 +240,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// started), otherwise a new undo point is created. [listIndex] moves the
   /// effect to that position in the list, which is the order overlapping
   /// effects combine in and the timeline stacks them in. A [trimmedStart]
-  /// leaves the motion of the effect's shape mask on the frames it was set
-  /// on; see [EditorVideoEffect.retimed]. No-op when [id] is unknown.
+  /// leaves the motion of the effect's shape mask, and the path its centre
+  /// follows, on the frames they were set on; see [EditorVideoEffect.retimed].
+  /// No-op when [id] is unknown.
   void setVideoEffectTimeline({
     required String id,
     required Duration startTime,

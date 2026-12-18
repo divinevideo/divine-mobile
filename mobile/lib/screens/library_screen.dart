@@ -26,6 +26,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/draft_clip_conversions_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/library/library.dart';
 import 'package:openvine/widgets/library/library_reaction_progress_host.dart';
+import 'package:openvine/widgets/library/series_tab.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -58,7 +60,7 @@ bool _coversCreationSession(BuildContext context) {
 
 /// Which tabs the library shows.
 enum LibraryTabsMode {
-  /// Drafts, Clips, From others and Sounds — the standalone library.
+  /// Drafts, Series, Clips, From others and Sounds — the standalone library.
   allTabs,
 
   /// Drafts, Clips and From others. Opened from the recorder, where a saved
@@ -66,34 +68,42 @@ enum LibraryTabsMode {
   withoutSounds,
 }
 
-/// A tab the library can show, in bar order. [LibraryScreen.initialTabIndex]
-/// indexes this order.
+/// Stable indices for [LibraryScreen.initialTabIndex]. The displayed order
+/// is independent, so existing links keep opening the same tab.
 enum _LibraryTab {
   drafts,
   clips,
   fromOthers,
-  sounds;
+  sounds,
+  series;
 
   /// Whose clips the grid shows on this tab, or `null` for a tab without
   /// the clip grid.
   ClipOwnershipScope? get clipScope => switch (this) {
     _LibraryTab.clips => ClipOwnershipScope.own,
     _LibraryTab.fromOthers => ClipOwnershipScope.fromOthers,
-    _LibraryTab.drafts || _LibraryTab.sounds => null,
+    _LibraryTab.drafts || _LibraryTab.sounds || _LibraryTab.series => null,
   };
 }
 
 /// Tabs the library shows, in bar order.
 ///
 /// Selection mode renders inside a sheet that only adds clips, so it keeps
-/// just the two clip tabs; the other modes differ only in the Sounds tab.
+/// just the two clip tabs. Series and Sounds belong to the standalone screen.
 List<_LibraryTab> _libraryTabs({
   required bool selectionMode,
   required LibraryTabsMode tabsMode,
+  required bool showSeries,
 }) {
   if (selectionMode) return const [_LibraryTab.clips, _LibraryTab.fromOthers];
   return switch (tabsMode) {
-    LibraryTabsMode.allTabs => _LibraryTab.values,
+    LibraryTabsMode.allTabs => [
+      _LibraryTab.drafts,
+      if (showSeries) _LibraryTab.series,
+      _LibraryTab.clips,
+      _LibraryTab.fromOthers,
+      _LibraryTab.sounds,
+    ],
     LibraryTabsMode.withoutSounds => const [
       _LibraryTab.drafts,
       _LibraryTab.clips,
@@ -241,10 +251,19 @@ class LibraryScreen extends ConsumerWidget {
 
     final clipLibraryService = ref.watch(clipLibraryServiceProvider);
     final draftStorageService = ref.watch(draftStorageServiceProvider);
-    final tabs = _libraryTabs(selectionMode: selectionMode, tabsMode: tabsMode);
+    final showSeries =
+        !selectionMode &&
+        tabsMode == LibraryTabsMode.allTabs &&
+        ref.watch(canPostIntoSeriesProvider);
+    final tabs = _libraryTabs(
+      selectionMode: selectionMode,
+      tabsMode: tabsMode,
+      showSeries: showSeries,
+    );
     final initialTab = tabs[_initialTabPosition(tabs, initialTabIndex)];
 
     final view = _LibraryView(
+      showSeries: showSeries,
       initialTabIndex: initialTabIndex,
       selectionMode: selectionMode,
       tabsMode: tabsMode,
@@ -359,6 +378,7 @@ bool _offersGalleryImport({required bool selectionMode}) =>
 
 class _LibraryView extends ConsumerStatefulWidget {
   const _LibraryView({
+    required this.showSeries,
     required this.initialTabIndex,
     required this.selectionMode,
     required this.tabsMode,
@@ -369,6 +389,7 @@ class _LibraryView extends ConsumerStatefulWidget {
   final int initialTabIndex;
   final bool selectionMode;
   final LibraryTabsMode tabsMode;
+  final bool showSeries;
 
   final List<DivineVideoClip> editorClips;
   final ScrollController? scrollController;
@@ -392,6 +413,7 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
 
   /// Tabs of the current mode, in bar order. See [_libraryTabs].
   List<_LibraryTab> get _tabs => _libraryTabs(
+    showSeries: widget.showSeries,
     selectionMode: widget.selectionMode,
     tabsMode: widget.tabsMode,
   );
@@ -440,9 +462,16 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
   @override
   void didUpdateWidget(_LibraryView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // selectionMode and tabsMode decide the tab count, so a flip needs a
-    // matching controller before build renders the TabBar against it.
-    if (syncTabController()) _activeTabIndex = tabController.index;
+    // Inserting or hiding Series must not change which clip grid is open.
+    final previous = _libraryTabs(
+      selectionMode: oldWidget.selectionMode,
+      tabsMode: oldWidget.tabsMode,
+      showSeries: oldWidget.showSeries,
+    )[_activeTabIndex];
+    final next = _tabs.indexOf(previous);
+    if (syncTabController(index: next < 0 ? 0 : next)) {
+      _activeTabIndex = tabController.index;
+    }
   }
 
   @override
@@ -1243,6 +1272,7 @@ class _LibraryContent extends StatelessWidget {
                   _LibraryTab.clips => context.l10n.libraryTabClips,
                   _LibraryTab.fromOthers => context.l10n.libraryTabFromOthers,
                   _LibraryTab.sounds => context.l10n.soundsTitle,
+                  _LibraryTab.series => context.l10n.seriesShelfTitle,
                 },
               ),
           ],
@@ -1603,6 +1633,7 @@ class _TabBodyState extends State<_TabBody> {
                 offersRecordReaction: widget.offersRecordReaction,
               ),
               _LibraryTab.sounds => const SoundsTab(),
+              _LibraryTab.series => const SeriesTab(),
             },
         ],
       ),

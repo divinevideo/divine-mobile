@@ -2,7 +2,9 @@
 // ABOUTME: Full drafts are loaded separately when an action needs their content.
 
 import 'package:equatable/equatable.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_selection.dart';
 
 class DraftSummary extends Equatable {
   const DraftSummary({
@@ -12,7 +14,9 @@ class DraftSummary extends Equatable {
     required this.publishStatus,
     required this.clipCount,
     this.coverThumbnailPath,
-  });
+    this.seriesName,
+    bool canAddToSeries = true,
+  }) : _canAddToSeries = canAddToSeries;
 
   factory DraftSummary.fromDraft(DivineVideoDraft draft) => DraftSummary(
     id: draft.id,
@@ -20,6 +24,18 @@ class DraftSummary extends Equatable {
     lastModified: draft.lastModified,
     publishStatus: draft.publishStatus,
     clipCount: draft.clips.length,
+    canAddToSeries:
+        draft.seriesSelection == null &&
+        draft.scheduledAt == null &&
+        draft.videoReplyContext == null &&
+        draft.collabRoomId == null &&
+        draft.sourceDraftId == null &&
+        draft.publishedVideoEvent == null,
+    seriesName: switch (draft.seriesSelection) {
+      ExistingVideoSeries(:final name) => name,
+      NewVideoSeries(:final name) => name,
+      null => null,
+    },
     coverThumbnailPath: draft.coverThumbnailPath,
   );
 
@@ -29,6 +45,15 @@ class DraftSummary extends Equatable {
   final PublishStatus publishStatus;
   final int clipCount;
   final String? coverThumbnailPath;
+  final String? seriesName;
+  final bool _canAddToSeries;
+
+  bool get canAddToSeries =>
+      _canAddToSeries &&
+      seriesName == null &&
+      id != VideoEditorConstants.autoSaveId &&
+      clipCount > 0 &&
+      publishStatus == PublishStatus.draft;
 
   bool get canPost => clipCount > 0 && publishStatus != PublishStatus.published;
 
@@ -40,5 +65,7 @@ class DraftSummary extends Equatable {
     publishStatus,
     clipCount,
     coverThumbnailPath,
+    seriesName,
+    canAddToSeries,
   ];
 }

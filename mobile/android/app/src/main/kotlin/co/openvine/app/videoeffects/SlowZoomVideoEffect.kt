@@ -22,6 +22,7 @@ import kotlin.math.pow
  * with the time since the effect started, so it is zoomed as far in the
  * preview as in the export at the same moment. `fadeInUs` and `fadeOutUs`
  * fade it in and out, zoom and all; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class SlowZoomVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -31,13 +32,21 @@ class SlowZoomVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMEN
 
     private val windowUs = (params[EffectFade.DURATION_PARAM] as? Number)?.toLong() ?: 0L
 
-    private val zoom = centerOf(params).let { (x, y) ->
+    private val center = EffectCenter.of(params)
+
+    private val zoom = center.at(0L).let { (x, y) ->
         SlowZoom(directionOf(params) > 0f, x.toDouble(), y.toDouble())
     }
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         val strength = (intensity * fade.at(effectTimeUs)).toDouble()
-        val at = zoom.at(SlowZoom.progressOf(effectTimeUs, windowUs), strength)
+        val (x, y) = center.at(effectTimeUs)
+        val at = zoom.at(
+            SlowZoom.progressOf(effectTimeUs, windowUs),
+            strength,
+            x.toDouble(),
+            y.toDouble(),
+        )
         shader.setFloat("uZoom", at[0].toFloat())
         shader.setFloats("uFocus", floatArrayOf(at[1].toFloat(), at[2].toFloat()))
     }
@@ -95,8 +104,15 @@ class SlowZoom(
      * shows, as shares of the frame's width from its left edge and of its
      * height from its top edge, [progress] of the way through the move at
      * [strength], from 0 to 1: how far it zooms grows with it, up to [REACH].
+     * It zooms towards [x] and [y], the point it was made with unless a
+     * followed object has moved it.
      */
-    fun at(progress: Double, strength: Double): DoubleArray {
+    fun at(
+        progress: Double,
+        strength: Double,
+        x: Double = centerX,
+        y: Double = centerY,
+    ): DoubleArray {
         val p = progress.coerceIn(0.0, 1.0)
         val eased = p * p * (3 - 2 * p)
         val share = if (zoomIn) eased else 1 - eased
@@ -104,8 +120,8 @@ class SlowZoom(
         val half = 0.5 / furthest
         return doubleArrayOf(
             furthest.pow(share),
-            0.5 + share * (centerX.coerceIn(half, 1 - half) - 0.5),
-            0.5 + share * (centerY.coerceIn(half, 1 - half) - 0.5),
+            0.5 + share * (x.coerceIn(half, 1 - half) - 0.5),
+            0.5 + share * (y.coerceIn(half, 1 - half) - 0.5),
         )
     }
 

@@ -31,6 +31,17 @@ class SlowZoomTest {
     }
 
     @Test
+    fun zoomsTowardsAPointAFollowedObjectMovedItTo() {
+        val zoom = SlowZoom(true, 0.5, 0.5)
+
+        assertArrayEquals(
+            SlowZoom(true, 0.1, 0.9).at(0.6, 1.0),
+            zoom.at(0.6, 1.0, 0.1, 0.9),
+            1e-12,
+        )
+    }
+
+    @Test
     fun zoomsInFromTheWholeFrameOrOutToIt() {
         val zoomIn = SlowZoom(true, 0.6, 0.4)
         val zoomOut = SlowZoom(false, 0.6, 0.4)

@@ -70,6 +70,8 @@ final _locations = <String, List<String>>{
   'libraryClips': [RoutePaths.libraryClips],
   'libraryClipsOnly': [RoutePaths.libraryClipsOnly],
   'libraryDrafts': [RoutePaths.libraryDrafts],
+  'librarySeriesGuide': [RoutePaths.librarySeriesGuide],
+  'libraryNewSeries': [RoutePaths.libraryNewSeries],
   'librarySounds': [RoutePaths.librarySounds],
   'messageRequests': [RoutePaths.messageRequests],
   'minorAccountReview': [RoutePaths.minorAccountReview],

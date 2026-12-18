@@ -2,12 +2,14 @@
 // ABOUTME: the timeline can move, trim, edit and delete it.
 
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
@@ -1587,6 +1589,15 @@ class EditorEffectType {
   /// `RainbowCycle`. See [EditorVideoEffect.soundBand].
   bool get canFollowSound => canFade && customId != rainbowCycleVideoEffectId;
 
+  /// Whether the centre of an effect of this type can follow an object
+  /// tracked in the video (#11691): every one whose centre can be moved
+  /// both ways, by the `centerX` and `centerY` settings. See
+  /// [EditorVideoEffect.centerPath].
+  bool get canFollowObject =>
+      customId != null &&
+      effectSettingOf(this, EffectSettingKeys.centerX) != null &&
+      effectSettingOf(this, EffectSettingKeys.centerY) != null;
+
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at
   /// 120 beats a minute, as the built-in zoom pulse punches; the heartbeat
@@ -1839,6 +1850,24 @@ class EditorVideoEffect extends Equatable {
   /// [fadeInParam] stores its fade in.
   static const fadeOutParam = 'fadeOutUs';
 
+  /// The param a custom effect stores the path its centre follows under (see
+  /// [centerPath]), as [EffectCenterPath.toParam] writes it; left out when
+  /// its centre stays where `centerX` and `centerY` put it. Rendered, it
+  /// reads [renderedCenterPathParam] instead; see
+  /// [customVideoEffectRenderParams].
+  static const centerPathParam = 'centerTrack';
+
+  /// The param a custom effect whose centre follows an object reads where
+  /// its centre is from, when it is rendered: its two shares of the frame,
+  /// one place after the other, every [centerPathStepParam] microseconds
+  /// from the start of its window on the time its renderer counts in. See
+  /// [customVideoEffectRenderParams].
+  static const renderedCenterPathParam = 'centerPath';
+
+  /// The param that says how far apart the places of
+  /// [renderedCenterPathParam] lie, in microseconds.
+  static const centerPathStepParam = 'centerPathStepUs';
+
   /// Identifies the effect on the timeline and across undo steps.
   final String id;
 
@@ -1878,18 +1907,18 @@ class EditorVideoEffect extends Equatable {
 
   /// Returns a copy placed at [startTime] until [endTime].
   ///
-  /// The motion of its [shapeMask] moves along, as a moved layer's does,
-  /// unless [keepsMaskOnFrames]: then it stays on the frames it was set on,
-  /// as it does on a clip whose start is trimmed or on the second part of a
+  /// The motion of its [shapeMask] and the path its centre follows (see
+  /// [centerPath]) move along, as a moved layer's keyframes do, unless
+  /// [keepsMaskOnFrames]: then they stay on the frames they were set on, as
+  /// they do on a clip whose start is trimmed or on the second part of a
   /// split.
   EditorVideoEffect retimed({
     required Duration startTime,
     required Duration? endTime,
     bool keepsMaskOnFrames = false,
   }) {
-    final mask = keepsMaskOnFrames
-        ? shapeMask?.shiftedBy((this.startTime ?? Duration.zero) - startTime)
-        : shapeMask;
+    final shift = (this.startTime ?? Duration.zero) - startTime;
+    final mask = keepsMaskOnFrames ? shapeMask?.shiftedBy(shift) : shapeMask;
     if (effect case final builtIn?) {
       return EditorVideoEffect(
         id: id,
@@ -1910,10 +1939,85 @@ class EditorVideoEffect extends Equatable {
       id: id,
       custom: CustomVideoEffect(
         id: custom.id,
-        params: custom.params,
+        params: keepsMaskOnFrames
+            ? customVideoEffectParamsShiftedBy(custom.params, shift)
+            : custom.params,
         startTime: startTime,
         endTime: endTime,
         shapeMask: mask,
+      ),
+    );
+  }
+
+  /// The path the effect's centre follows an object along (#11691), or
+  /// `null` when it stays where its `centerX` and `centerY` settings put it;
+  /// only for a type that [EditorEffectType.canFollowObject]. See
+  /// [withCenterPath].
+  ///
+  /// It is measured in the same frame as those settings, and its times count
+  /// from the effect's start on the editor timeline. Like the motion of a
+  /// [shapeMask], it moves along when the effect moves (see [retimed]).
+  EffectCenterPath? get centerPath => type.canFollowObject
+      ? EffectCenterPath.fromParam(_params[centerPathParam])
+      : null;
+
+  /// Returns a copy whose centre follows [path], or, for `null`, stays where
+  /// its `centerX` and `centerY` settings put it, in the same place. A type
+  /// that cannot follow an object (see [EditorEffectType.canFollowObject])
+  /// gets no path.
+  EditorVideoEffect withCenterPath(EffectCenterPath? path) {
+    final custom = this.custom;
+    if (custom == null) return this;
+    final kept = type.canFollowObject ? path : null;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: {
+          for (final MapEntry(:key, :value) in custom.params.entries)
+            if (key != centerPathParam) key: value,
+          if (kept != null) centerPathParam: kept.toParam(),
+        },
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
+      ),
+    );
+  }
+
+  /// Where the effect's centre is [time] after the effect starts: on its
+  /// [centerPath] when it follows an object, and otherwise where its
+  /// `centerX` and `centerY` settings put it. In shares of the frame's width
+  /// from its left edge and of its height from its top edge.
+  Offset centerAt(Duration time) {
+    if (centerPath case final path?) return path.at(time);
+    final values = effectSettingValuesOf(type, _params);
+    double share(String key) =>
+        (values[key] as num? ?? 0.5).toDouble().clamp(0.0, 1.0);
+    return Offset(
+      share(EffectSettingKeys.centerX),
+      share(EffectSettingKeys.centerY),
+    );
+  }
+
+  /// Returns a copy whose `centerX` and `centerY` settings put its centre at
+  /// [center], in the same place; one whose type cannot follow an object
+  /// (see [EditorEffectType.canFollowObject]) stays as it is.
+  EditorVideoEffect withCenter(Offset center) {
+    final custom = this.custom;
+    if (custom == null || !type.canFollowObject) return this;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: {
+          ...custom.params,
+          EffectSettingKeys.centerX: center.dx.clamp(0.0, 1.0),
+          EffectSettingKeys.centerY: center.dy.clamp(0.0, 1.0),
+        },
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
       ),
     );
   }
@@ -2227,6 +2331,14 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// without one the levels are laid out as on the exported video. Without
 /// [soundLevels], before the sound has been read, it keeps its strength.
 ///
+/// An effect whose centre follows an object (see
+/// [EditorVideoEffect.centerPath]) gets where its centre is instead of the
+/// path it stores, under [EditorVideoEffect.renderedCenterPathParam], one
+/// place every [EditorVideoEffect.centerPathStepParam] microseconds of the
+/// time its renderer counts in from the start of its window, laid out as the
+/// sound levels are; its renderer moves its centre between them in straight
+/// lines and holds the last one after them.
+///
 /// Returns `null` for an effect on the beat without a beat in its window, or
 /// a flashing one without a strike, which is left out, as a built-in one is.
 Map<String, Object?>? customVideoEffectRenderParams(
@@ -2272,9 +2384,21 @@ Map<String, Object?>? customVideoEffectRenderParams(
           toPlayer: fromPlayer == null ? null : toPlayer,
           fromPlayer: fromPlayer,
         );
-  if (fades == null && levels == null) return params;
+  final path = _renderedCenterPath(
+    effect,
+    timelineMap,
+    toPlayer: fromPlayer == null ? null : toPlayer,
+    fromPlayer: fromPlayer,
+  );
+  if (fades == null && levels == null && path == null) return params;
   return {
-    ...params,
+    for (final MapEntry(:key, :value) in params.entries)
+      if (path == null || key != EditorVideoEffect.centerPathParam) key: value,
+    if (path != null) ...{
+      EditorVideoEffect.renderedCenterPathParam: path,
+      EditorVideoEffect.centerPathStepParam:
+          EffectCenterPath.step.inMicroseconds,
+    },
     if (fades != null) ...{
       EditorVideoEffect.fadeInParam: fades.fadeIn.inMicroseconds,
       EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
@@ -2320,6 +2444,60 @@ List<double> _renderedSoundLevels(
   return [
     for (var index = 0; index < count; index++)
       soundLevels.at(band, outputTimeAt(renderedStart + step * index)),
+  ];
+}
+
+/// [params] of a custom effect whose start moves [shift] earlier, with the
+/// path its centre follows (see [EditorVideoEffect.centerPath]) [shift]
+/// later, so the centre stays on the frames the object was tracked on, as
+/// the keyframes of a shape mask do; [params] as they are without a path.
+Map<String, Object?> customVideoEffectParamsShiftedBy(
+  Map<String, Object?> params,
+  Duration shift,
+) {
+  final path = EffectCenterPath.fromParam(
+    params[EditorVideoEffect.centerPathParam],
+  );
+  if (path == null || shift == Duration.zero) return params;
+  return {
+    ...params,
+    EditorVideoEffect.centerPathParam: path.shiftedBy(shift).toParam(),
+  };
+}
+
+/// Where the centre of [effect] is over its window, as its two shares of the
+/// frame one place after the other, every [EffectCenterPath.step] from its
+/// start up to and past its end, on the time its renderer counts in, laid out
+/// as [_renderedSoundLevels] lays out the levels; `null` when its centre
+/// follows no object.
+List<double>? _renderedCenterPath(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap, {
+  Duration Function(Duration editorTime)? toPlayer,
+  Duration Function(Duration playerTime)? fromPlayer,
+}) {
+  final type = EditorEffectType.byName(effect.id);
+  if (type == null || !type.canFollowObject) return null;
+  final path = EffectCenterPath.fromParam(
+    effect.params[EditorVideoEffect.centerPathParam],
+  );
+  if (path == null) return null;
+  final (:start, :end) = _outputWindow(effect, timelineMap);
+  const step = EffectCenterPath.step;
+  final editorStart = effect.startTime ?? Duration.zero;
+  final renderedStart = toPlayer?.call(editorStart) ?? start;
+  final renderedEnd = toPlayer?.call(timelineMap.outputToEditor(end)) ?? end;
+  final window = math.max(0, (renderedEnd - renderedStart).inMicroseconds);
+  final count = (window + step.inMicroseconds - 1) ~/ step.inMicroseconds + 1;
+  Duration editorTimeAt(Duration rendered) => fromPlayer == null
+      ? timelineMap.outputToEditor(rendered)
+      : fromPlayer(rendered);
+  final centers = [
+    for (var index = 0; index < count; index++)
+      path.at(editorTimeAt(renderedStart + step * index) - editorStart),
+  ];
+  return [
+    for (final center in centers) ...[center.dx, center.dy],
   ];
 }
 
