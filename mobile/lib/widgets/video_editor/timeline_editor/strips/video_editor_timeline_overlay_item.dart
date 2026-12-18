@@ -78,8 +78,31 @@ String timelineOverlayItemLabel(
   return item.label;
 }
 
-/// Whether [color] is light enough to need a dark tile behind it.
-bool _isLightColor(Color color) => color.computeLuminance() > 0.5;
+/// The contrast a text label needs against what is behind it (WCAG AA).
+const double _minTextContrast = 4.5;
+
+/// The tile behind a text that has no background of its own.
+///
+/// The timeline sits on [ground], which is dark in Dark appearance and
+/// off-white in Light, so the tile stays clear while [text] reads on it and
+/// otherwise turns white or dark green, whichever [text] reads better on.
+Color _textTileBackground(Color text, {required Color ground}) {
+  if (_contrastRatio(text, ground) >= _minTextContrast) {
+    return VineTheme.transparent;
+  }
+  return _contrastRatio(text, VineTheme.whiteText) >=
+          _contrastRatio(text, VineTheme.onPrimaryButton)
+      ? VineTheme.whiteText
+      : VineTheme.onPrimaryButton;
+}
+
+/// The WCAG contrast ratio between [a] and [b], from 1 to 21.
+double _contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final (lighter, darker) = la > lb ? (la, lb) : (lb, la);
+  return (lighter + 0.05) / (darker + 0.05);
+}
 
 /// The combined stickers [layer] shows, or `null` for any other layer.
 StickerGroupData? _stickerGroupOf(Layer? layer) => layer is WidgetLayer
@@ -131,17 +154,18 @@ class TimelineOverlayItemTile extends StatelessWidget {
 
       case final TextLayer layer:
         foregroundColor = layer.color;
-        // Text without a background sits on the dark timeline, where dark
-        // text disappears, so it gets a white tile like a dark stroke does.
-        backgroundColor = layer.background.a == 0 && !_isLightColor(layer.color)
-            ? VineTheme.whiteText
+        backgroundColor = layer.background.a == 0
+            ? _textTileBackground(
+                layer.color,
+                ground: context.vineColors.surfaceContainerHigh,
+              )
             : layer.background;
         fontFamily = layer.textStyle?.fontFamily;
 
       case final PaintLayer layer:
         foregroundColor = layer.item.color;
         // Pick a contrasting background so paint strokes stay visible.
-        backgroundColor = _isLightColor(layer.item.color)
+        backgroundColor = layer.item.color.computeLuminance() > 0.5
             ? VineTheme.onPrimaryButton
             : VineTheme.whiteText;
 

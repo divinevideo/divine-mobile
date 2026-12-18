@@ -624,7 +624,8 @@ void main() {
     });
 
     group('text tile', () {
-      Widget buildTile(TextLayer layer) => MaterialApp(
+      Widget buildTile(TextLayer layer, {ThemeData? theme}) => MaterialApp(
+        theme: theme,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
@@ -656,36 +657,44 @@ void main() {
         return (box.decoration as BoxDecoration).color;
       }
 
+      TextLayer textWithoutBackground(Color color) => TextLayer(
+        text: 'Hello',
+        color: color,
+        background: Colors.transparent,
+      );
+
       testWidgets('puts dark text without a background on a white tile', (
         tester,
       ) async {
         await tester.pumpWidget(
-          buildTile(
-            TextLayer(
-              text: 'Hello',
-              color: const Color(0xFF212121),
-              background: Colors.transparent,
-            ),
-          ),
+          buildTile(textWithoutBackground(const Color(0xFF212121))),
         );
 
         expect(tileBackground(tester), equals(VineTheme.whiteText));
       });
 
-      testWidgets('keeps light text without a background on the timeline', (
+      testWidgets('keeps a mid-tone that reads on the dark timeline clear', (
+        tester,
+      ) async {
+        // Brand green reads at 9:1 on the dark timeline but at 2.2:1 on white.
+        await tester.pumpWidget(
+          buildTile(textWithoutBackground(const Color(0xFF27C58B))),
+        );
+
+        expect(tileBackground(tester), equals(VineTheme.transparent));
+      });
+
+      testWidgets('puts light text on a dark tile in Light appearance', (
         tester,
       ) async {
         await tester.pumpWidget(
           buildTile(
-            TextLayer(
-              text: 'Hello',
-              color: const Color(0xFFFFFFFF),
-              background: Colors.transparent,
-            ),
+            textWithoutBackground(const Color(0xFFF9F7F6)),
+            theme: VineTheme.lightTheme,
           ),
         );
 
-        expect(tileBackground(tester), equals(Colors.transparent));
+        expect(tileBackground(tester), equals(VineTheme.onPrimaryButton));
       });
 
       testWidgets('keeps the background the text was given', (tester) async {
