@@ -13,7 +13,6 @@ import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:unified_logger/unified_logger.dart';
 
 /// Mounts [child] only when [video] can be previewed without a warning.
 /// Keep all media, including the blurhash, inside [child].
