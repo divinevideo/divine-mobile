@@ -509,6 +509,9 @@ class _MessageInputBarState extends State<MessageInputBar>
   Widget build(BuildContext context) {
     final panelActive =
         _emojiOpen || _awaitingKeyboard || _panelController.value > 0;
+    final fieldStyle = VineTheme.bodyLargeFont(
+      color: context.vineColors.primaryText,
+    );
     final expanded =
         widget.enabled &&
         (_focusNode.hasFocus ||
@@ -549,62 +552,62 @@ class _MessageInputBarState extends State<MessageInputBar>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ?widget.attachments,
-                          // Field honours font scaling (#4620): no
-                          // withNoTextScaling.
                           Flexible(
-                            child: _FieldSemantics(
-                              identifier: widget.fieldSemanticIdentifier,
-                              label: widget.fieldSemanticLabel,
-                              hint: widget.fieldSemanticHint,
-                              child: TextField(
-                                controller: _controller,
-                                focusNode: _focusNode,
-                                enabled: widget.enabled,
-                                // Read-only keeps the keyboard down while the emoji
-                                // panel stands in for it; the cursor stays.
-                                readOnly: _emojiOpen && _hasSoftKeyboard,
-                                showCursor: true,
-                                onTap: _emojiOpen ? _showKeyboard : null,
-                                onChanged: widget.onChanged,
-                                style: VineTheme.bodyLargeFont(
-                                  color: context.vineColors.primaryText,
-                                ),
-                                cursorColor: context.vineColors.accentPositive,
-                                keyboardType: TextInputType.multiline,
-                                textCapitalization: widget.textCapitalization,
-                                // DMs: Return = newline; send via button only
-                                // (#4620).
-                                textInputAction: widget.sendsOnEnter
-                                    ? TextInputAction.send
-                                    : TextInputAction.newline,
-                                onSubmitted: widget.sendsOnEnter
-                                    ? (_) => _handleSend()
-                                    : null,
-                                // A raw TextField leaves spell check off unless a
-                                // config is passed.
-                                spellCheckConfiguration: widget.checksSpelling
-                                    ? DivineTextField
-                                          .defaultSpellCheckConfiguration
-                                    : null,
-                                minLines: 1,
-                                maxLines: 5,
-                                maxLength: widget.maxLength,
-                                buildCounter: _buildCounter,
-                                contextMenuBuilder: widget.offersFormatting
-                                    ? _buildContextMenu
-                                    : _buildPlainContextMenu,
-                                decoration: InputDecoration(
-                                  hintText:
-                                      widget.hintText ??
-                                      context.l10n.dmMessageInputHint,
-                                  hintStyle: VineTheme.bodyLargeFont(
-                                    color: context.vineColors.onSurfaceMuted,
-                                  ),
-                                  border: InputBorder.none,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 12,
+                            child: _ComposerTextRegion(
+                              attachments: widget.attachments,
+                              style: fieldStyle,
+                              fieldBuilder: (verticalPadding) => _FieldSemantics(
+                                identifier: widget.fieldSemanticIdentifier,
+                                label: widget.fieldSemanticLabel,
+                                hint: widget.fieldSemanticHint,
+                                child: TextField(
+                                  controller: _controller,
+                                  focusNode: _focusNode,
+                                  enabled: widget.enabled,
+                                  // Read-only keeps the keyboard down while the emoji
+                                  // panel stands in for it; the cursor stays.
+                                  readOnly: _emojiOpen && _hasSoftKeyboard,
+                                  showCursor: true,
+                                  onTap: _emojiOpen ? _showKeyboard : null,
+                                  onChanged: widget.onChanged,
+                                  style: fieldStyle,
+                                  cursorColor:
+                                      context.vineColors.accentPositive,
+                                  keyboardType: TextInputType.multiline,
+                                  textCapitalization: widget.textCapitalization,
+                                  // DMs: Return = newline; send via button only
+                                  // (#4620).
+                                  textInputAction: widget.sendsOnEnter
+                                      ? TextInputAction.send
+                                      : TextInputAction.newline,
+                                  onSubmitted: widget.sendsOnEnter
+                                      ? (_) => _handleSend()
+                                      : null,
+                                  // A raw TextField leaves spell check off unless a
+                                  // config is passed.
+                                  spellCheckConfiguration: widget.checksSpelling
+                                      ? DivineTextField
+                                            .defaultSpellCheckConfiguration
+                                      : null,
+                                  minLines: 1,
+                                  maxLines: 5,
+                                  maxLength: widget.maxLength,
+                                  buildCounter: _buildCounter,
+                                  contextMenuBuilder: widget.offersFormatting
+                                      ? _buildContextMenu
+                                      : _buildPlainContextMenu,
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        widget.hintText ??
+                                        context.l10n.dmMessageInputHint,
+                                    hintStyle: VineTheme.bodyLargeFont(
+                                      color: context.vineColors.onSurfaceMuted,
+                                    ),
+                                    border: InputBorder.none,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: verticalPadding,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1145,6 +1148,54 @@ class _ComposerBottomRoom extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Gives the attachment its natural height while leaving room for at least
+/// one line of text; in a tight composer, the attachment and padding compact.
+class _ComposerTextRegion extends StatelessWidget {
+  const _ComposerTextRegion({
+    required this.attachments,
+    required this.style,
+    required this.fieldBuilder,
+  });
+
+  final Widget? attachments;
+  final TextStyle style;
+  final Widget Function(double verticalPadding) fieldBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final lineHeight = painter.preferredLineHeight;
+    painter.dispose();
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (attachments != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, constraints.maxHeight - lineHeight),
+              ),
+              child: attachments,
+            ),
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, constraints) => fieldBuilder(
+                ((constraints.maxHeight - lineHeight) / 2).clamp(0.0, 12.0),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

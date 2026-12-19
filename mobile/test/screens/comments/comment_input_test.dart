@@ -187,8 +187,8 @@ void main() {
         (const Size(320, 568), 236.0, true, false, false),
         (const Size(320, 568), 236.0, false, true, false),
         (const Size(320, 568), 236.0, true, true, false),
-        (const Size(320, 568), 236.0, true, false, true),
-        (const Size(320, 568), 236.0, true, true, true),
+        (const Size(320, 568), 210.0, true, false, true),
+        (const Size(320, 568), 210.0, true, true, true),
       ]) {
         testWidgets(
           'keeps composer usable at $size (sticker: $sticker, '
@@ -262,6 +262,89 @@ void main() {
           },
         );
       }
+
+      testWidgets(
+        'keeps a sticker reply editable in the actual sheet',
+        (
+          tester,
+        ) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.padding = const FakeViewPadding(top: 20);
+          tester.view.viewPadding = const FakeViewPadding(top: 20);
+          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetPadding);
+          addTearDown(tester.view.resetViewPadding);
+          addTearDown(tester.view.resetViewInsets);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+          var submitted = false;
+          controller.text = sixLines;
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () async {
+                        await VineBottomSheet.show<void>(
+                          context: context,
+                          title: const Text('Comments'),
+                          leading: const SizedBox(width: 48, height: 24),
+                          trailing: const SizedBox(width: 48, height: 24),
+                          children: const [],
+                          initialChildSize: 0.93,
+                          maxChildSize: 0.93,
+                          showBottomInputDivider: false,
+                          bottomInput: CommentInput(
+                            controller: controller,
+                            focusNode: focusNode,
+                            pendingSticker: _balloonDog,
+                            onRemoveSticker: () {},
+                            replyToDisplayName: 'Alice',
+                            onCancelReply: () {},
+                            onSubmit: () => submitted = true,
+                          ),
+                        );
+                      },
+                      child: const Text('Open comments'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Open comments'));
+          await tester.pumpAndSettle();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+          await focus(tester);
+
+          expect(tester.takeException(), isNull);
+          final editable = tester
+              .state<EditableTextState>(find.byType(EditableText))
+              .renderEditable;
+          expect(
+            editable.size.height,
+            greaterThanOrEqualTo(editable.preferredLineHeight),
+          );
+          expect(
+            find.byType(ComposerRemoveButton).hitTestable(),
+            findsOneWidget,
+          );
+          expect(_send().hitTestable(), findsOneWidget);
+          expect(
+            tester.getBottomRight(_send()).dy,
+            lessThanOrEqualTo(568 - 236),
+          );
+
+          await tester.tap(_send());
+          expect(submitted, isTrue);
+        },
+      );
 
       testWidgets('keeps five lines visible when there is room for them', (
         tester,

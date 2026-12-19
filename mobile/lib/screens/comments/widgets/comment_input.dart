@@ -268,37 +268,44 @@ class _PendingSticker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Starts where the DM composer's attachments do.
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 12),
-        child: SizedBox(
-          width: _size + _overhang,
-          height: _size + _overhang,
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                start: 0,
-                top: _overhang,
-                width: _size,
-                height: _size,
-                child: Semantics(
-                  image: true,
-                  label: context.l10n.dmSticker,
-                  child: ExcludeSemantics(
-                    child: DmStickerImage(sticker: sticker, size: _size),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = math.min(_size + _overhang, constraints.maxHeight);
+        final size = math.min(_size, height);
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            child: SizedBox(
+              width: _size + _overhang,
+              height: height,
+              child: Stack(
+                children: [
+                  PositionedDirectional(
+                    start: 0,
+                    top: height - size,
+                    width: size,
+                    height: size,
+                    child: Semantics(
+                      image: true,
+                      label: context.l10n.dmSticker,
+                      child: ExcludeSemantics(
+                        child: DmStickerImage(sticker: sticker, size: size),
+                      ),
+                    ),
                   ),
-                ),
+                  PositionedDirectional(
+                    end: 0,
+                    top: 0,
+                    child: ComposerRemoveButton(onPressed: onRemove),
+                  ),
+                ],
               ),
-              PositionedDirectional(
-                end: 0,
-                top: 0,
-                child: ComposerRemoveButton(onPressed: onRemove),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
