@@ -2595,8 +2595,9 @@ class FunnelcakeApiClient {
   /// Badges [pubkey] accepted onto their profile, newest award first.
   ///
   /// A badge awarded more than once comes back once per award, and an award
-  /// may be signed by someone other than the badge's creator. Throws a
-  /// [FunnelcakeException] on an HTTP failure or a malformed response.
+  /// may be signed by someone other than the badge's creator. A malformed
+  /// entry is skipped with a warning. Throws a [FunnelcakeException] on an
+  /// HTTP failure or a malformed response.
   Future<List<UserBadge>> getUserBadges(String pubkey) async {
     if (!isAvailable) throw const FunnelcakeNotConfiguredException();
     final uri = Uri.parse(
@@ -2612,10 +2613,16 @@ class FunnelcakeApiClient {
         );
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      return [
-        for (final badge in data['badges'] as List<dynamic>)
-          ?_userBadgeOrNull(badge),
-      ];
+      final entries = data['badges'] as List<dynamic>;
+      final badges = [for (final badge in entries) ?_userBadgeOrNull(badge)];
+      final dropped = entries.length - badges.length;
+      if (dropped > 0) {
+        // Dropping every entry would otherwise look like no badges at all.
+        warningLogger(
+          'Dropped $dropped of ${entries.length} user badges as malformed',
+        );
+      }
+      return badges;
     } on TimeoutException {
       throw FunnelcakeTimeoutException(uri.toString());
     } on FunnelcakeException {

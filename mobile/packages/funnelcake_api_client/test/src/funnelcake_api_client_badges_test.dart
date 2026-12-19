@@ -456,6 +456,14 @@ void main() {
       return client;
     }
 
+    List<String> captureWarnings() {
+      final warnings = <String>[];
+      final originalLogger = FunnelcakeApiClient.warningLogger;
+      addTearDown(() => FunnelcakeApiClient.warningLogger = originalLogger);
+      FunnelcakeApiClient.warningLogger = warnings.add;
+      return warnings;
+    }
+
     test('reads the badges someone accepted', () async {
       final paths = <String>[];
       final client = clientAnswering({
@@ -509,7 +517,8 @@ void main() {
       ('without an award', badge(fields: {'award_event_id': ''})),
       ('that is not an object', 'daily'),
     ]) {
-      test('skips a badge $problem and keeps the rest', () async {
+      test('skips a badge $problem, keeps the rest and says so', () async {
+        final warnings = captureWarnings();
         final client = clientAnswering({
           'badges': [broken, badge()],
         });
@@ -517,8 +526,19 @@ void main() {
         final result = await client.getUserBadges(holder);
 
         expect(result.single.coordinate, '30009:$_issuer:daily');
+        expect(warnings, [contains('Dropped 1 of 2')]);
       });
     }
+
+    test('warns of nothing when every badge reads', () async {
+      final warnings = captureWarnings();
+      final client = clientAnswering({
+        'badges': [badge()],
+      });
+
+      expect(await client.getUserBadges(holder), hasLength(1));
+      expect(warnings, isEmpty);
+    });
 
     test('reports an HTTP failure', () async {
       await expectLater(
