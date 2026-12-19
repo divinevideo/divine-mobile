@@ -675,39 +675,59 @@ void main() {
     );
   });
 
-  group('retryNow', () {
-    test('resets a failed slot to a fresh retry and re-drives', () async {
-      await seed(status: PendingProfileSaveStatus.failed, retryCount: 3);
-      when(
-        () => repository.drivePendingSave(
-          pubkey,
-          expectedGeneration: any(named: 'expectedGeneration'),
-        ),
-      ).thenAnswer((_) async {
-        await dao.clear(pubkey);
-        return PendingSaveDriveOutcome.confirmed;
-      });
+  group('manual retry of a failed save', () {
+    test(
+      'a failed save re-queued with a new generation is driven again',
+      () async {
+        await seed(status: PendingProfileSaveStatus.failed, retryCount: 3);
+        final failed = await dao.get(pubkey);
+        final slotCleared = Completer<void>();
+        when(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).thenAnswer((_) async {
+          await dao.clear(pubkey);
+          if (!slotCleared.isCompleted) slotCleared.complete();
+          return PendingSaveDriveOutcome.confirmed;
+        });
 
-      await buildService().retryNow();
+        final service = ProfileSaveRetryService(
+          crashReporting: CrashReportingService(),
+          profileRepository: repository,
+          pendingProfileSavesDao: dao,
+          userPubkey: pubkey,
+          appForegroundStream: foreground.stream,
+          retryTriggerStream: retryTrigger.stream,
+          retryConfig: const ProfileSaveRetryConfig(
+            maxRetries: 3,
+            initialDelay: Duration(milliseconds: 5),
+            maxDelay: Duration(milliseconds: 40),
+          ),
+        );
+        addTearDown(service.dispose);
+        await service.initialize();
 
-      verify(
-        () => repository.drivePendingSave(
-          pubkey,
-          expectedGeneration: any(named: 'expectedGeneration'),
-        ),
-      ).called(1);
-      expect(await dao.get(pubkey), isNull);
-    });
+        // What ProfileRepository.retryFailedPendingSave writes.
+        await dao.upsert(
+          PendingProfileSaveEntry(
+            userPubkey: pubkey,
+            payloadJson: failed!.payloadJson,
+            claimConfirmed: failed.claimConfirmed,
+            queuedAt: DateTime.utc(2026, 7, 14),
+          ),
+        );
 
-    test('is a no-op when there is no slot', () async {
-      await buildService().retryNow();
-      verifyNever(
-        () => repository.drivePendingSave(
-          any(),
-          expectedGeneration: any(named: 'expectedGeneration'),
-        ),
-      );
-    });
+        await slotCleared.future;
+        verify(
+          () => repository.drivePendingSave(
+            pubkey,
+            expectedGeneration: any(named: 'expectedGeneration'),
+          ),
+        ).called(1);
+      },
+    );
   });
 
   group('self-scheduled retry (relay-recovery)', () {

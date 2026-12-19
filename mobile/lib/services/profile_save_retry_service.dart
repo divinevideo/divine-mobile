@@ -79,7 +79,8 @@ class ProfileSaveRetryConfig {
 /// **Terminal state:** once [ProfileSaveRetryConfig.maxRetries] is reached, or
 /// the divine.video username claim fails permanently (taken, reserved, or
 /// invalid format), the slot is marked `failed` and left for the user to retry
-/// manually via [retryNow].
+/// from the profile, through `ProfileRepository.retryFailedPendingSave`, whose
+/// new generation wakes this service through the slot watcher.
 class ProfileSaveRetryService {
   ProfileSaveRetryService({
     required ProfileRepository profileRepository,
@@ -212,28 +213,8 @@ class ProfileSaveRetryService {
     _isInitialized = false;
   }
 
-  /// Reset a `failed` slot back to `pending` (fresh retry budget) and sweep.
-  /// Wired to the UI's manual "retry" affordance.
-  Future<void> retryNow() async {
-    final entry = await _dao.get(_userPubkey);
-    if (entry == null) return;
-    // Re-upsert resets retryCount → 0, status → pending, lastError → null and
-    // mints a fresh generation. Record it as the last woken generation so the
-    // watcher doesn't fire a redundant backstop sweep for our own re-enqueue —
-    // the explicit sweep below already drives it.
-    _lastWakeGeneration = await _dao.upsert(
-      PendingProfileSaveEntry(
-        userPubkey: entry.userPubkey,
-        payloadJson: entry.payloadJson,
-        claimConfirmed: entry.claimConfirmed,
-        queuedAt: _now(),
-      ),
-    );
-    await sweep();
-  }
-
-  /// Drive the pending-save slot to a resting point. Public so tests and the
-  /// manual-retry path can drive it directly.
+  /// Drive the pending-save slot to a resting point. Public so tests can drive
+  /// it directly.
   ///
   /// Runs [_runSweepOnce] in a loop that drains [_sweepAgain]: a trigger that
   /// arrives while a pass is in flight (an enqueue, a completed older drive that
