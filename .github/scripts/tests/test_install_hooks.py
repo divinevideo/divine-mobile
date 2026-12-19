@@ -449,6 +449,40 @@ class InstallHooksTest(unittest.TestCase):
             ],
         )
 
+    def test_pre_push_runs_files_whose_tag_only_contains_integration(self):
+        # Dart joins adjacent string literals, so these tags are
+        # `integration_smoke` and `smoke_integration`.
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        for tags in ("'integration' '_smoke'", "'smoke_' 'integration'"):
+            with self.subTest(tags=tags):
+                (self.root / "mobile" / path).write_text(
+                    f"@Tags([{tags}])\nlibrary;\n"
+                )
+
+                result, runs = self.push_test_runs()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(
+                    runs,
+                    [
+                        "tests in mobile: exec -- flutter test --exclude-tags "
+                        "integration test/example_test.dart"
+                    ],
+                )
+
+    def test_pre_push_leaves_out_files_tagged_with_a_raw_integration_string(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "@Tags(['skip_very_good_optimization', r'integration'])\nlibrary;\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(runs, [])
+
     def test_pre_push_runs_files_whose_integration_tag_is_not_on_the_first_directive(self):
         # package:test reads suite tags from the first directive only, so this
         # file's tests run under --exclude-tags integration.
