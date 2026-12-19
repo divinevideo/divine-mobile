@@ -508,11 +508,51 @@ void main() {
         registerFallbackValue(_episode('fallback'));
         when(() => communityLabels.prefetch(any())).thenAnswer((_) async {});
         when(() => communityLabels.warnLabelsFor(any())).thenReturn({});
+        when(() => communityLabels.remainingValidity(any())).thenReturn(
+          const Duration(minutes: 5),
+        );
         answerSeries([_series('story', 3)]);
         when(
           () =>
               videosRepository.getVideosForList(any(), includeFeedShape: false),
         ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
+      });
+
+      testWidgets('a chosen cover needs a current successful warning lookup', (
+        tester,
+      ) async {
+        answerSeries([
+          _series('story', 2).copyWith(
+            thumbnailEventId: '34236:$_creator:story-2',
+          ),
+        ]);
+        final read = Completer<void>();
+        Duration? validity;
+        when(() => communityLabels.remainingValidity(any())).thenAnswer(
+          (_) => validity,
+        );
+        when(() => communityLabels.prefetch(any()))
+            .thenAnswer((_) => read.future);
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+
+        validity = const Duration(minutes: 5);
+        read.complete();
+        await tester.pump();
+        await tester.pump();
+        final shown = tester.widget<VideoThumbnailWidget>(
+          find.byType(VideoThumbnailWidget),
+        );
+        expect(shown.video.id, equals('story-2-event'));
+
+        // Expiry followed by an unavailable lookup must cover it again.
+        validity = null;
+        await tester.pump(const Duration(minutes: 5));
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+        verify(() => communityLabels.prefetch(any())).called(2);
       });
 
       testWidgets('fetches the warnings of the episode that covers the card', (
