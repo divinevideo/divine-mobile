@@ -680,7 +680,6 @@ void main() {
       'a failed save re-queued with a new generation is driven again',
       () async {
         await seed(status: PendingProfileSaveStatus.failed, retryCount: 3);
-        final failed = await dao.get(pubkey);
         final slotCleared = Completer<void>();
         when(
           () => repository.drivePendingSave(
@@ -709,15 +708,9 @@ void main() {
         addTearDown(service.dispose);
         await service.initialize();
 
-        // What ProfileRepository.retryFailedPendingSave writes.
-        await dao.upsert(
-          PendingProfileSaveEntry(
-            userPubkey: pubkey,
-            payloadJson: failed!.payloadJson,
-            claimConfirmed: failed.claimConfirmed,
-            queuedAt: DateTime.utc(2026, 7, 14),
-          ),
-        );
+        // The actual atomic write used by retryFailedPendingSave must wake
+        // the worker through its slot watcher.
+        expect(await dao.retryFailed(pubkey), isTrue);
 
         await slotCleared.future;
         verify(
