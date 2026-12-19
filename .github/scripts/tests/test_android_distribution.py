@@ -589,6 +589,35 @@ class OriginalDownloadsTest(unittest.TestCase):
         with self.assertRaisesRegex(ProviderError, "identity is already spent"):
             self.publish()
 
+    def test_unreadable_aab_identity_does_not_block_verified_apks(self):
+        from release_train.ledger import LedgerError
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        read_json = self.ledger.read_json
+
+        def read(path):
+            if path == "artifacts/android-identities/123.json":
+                raise LedgerError("AAB identity unavailable")
+            return read_json(path)
+
+        for rejected in (False, True):
+            with self.subTest(rejected=rejected):
+                snap = approved_snapshot()
+                snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+                state = {"invalid_android_uploads": [123]} if rejected else {}
+                with patch.object(self.ledger, "read_json", side_effect=read):
+                    runtime.collect_distribution(snap, state)
+                data = snap["distribution"]
+                self.assertEqual(data.get("unreadable_play", []), [] if rejected else [123])
+                self.assertFalse(data.get("play_upload_candidates"))
+                plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+                self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+
     def test_rejected_play_bundles_do_not_displace_a_valid_retry_from_the_apk_window(self):
         from release_train.runner import DISTRIBUTION_WINDOW, Runtime, reconcile_android_uploads
 

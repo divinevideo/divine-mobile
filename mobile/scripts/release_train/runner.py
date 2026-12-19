@@ -1608,24 +1608,32 @@ class Runtime:
                 evidence, record, artifact = self.candidate_evidence(number, path, finished, paths)
                 # Descending order: an unreadable newer record must not
                 # silently authorize an older Play upload.
-                identity_path = f"artifacts/android-identities/{number}.json"
-                identity = self.ledger.read_json(identity_path) if identity_path in paths else None
-                if identity is not None and any(
-                    identity.get(field) != artifact.get(field)
-                    for field in ANDROID_IDENTITY_FIELDS
-                ):
-                    raise ProviderError("Retained Android artifact conflicts with build-recorded identity")
                 if (checking_play and not data.get("unreadable_play")
                         and artifact.get("play_upload_skipped") is True
                         and f"uploads/android/{number}.json" not in paths
-                        and (identity is None or identity.get("play_upload_skipped") is True)
                         and evidence["ci_verified"] and evidence["build_finished"]):
-                    candidate = {field: artifact[field] for field in ANDROID_IDENTITY_FIELDS}
-                    # Keep the reason for retrying even if records change after planning.
-                    candidate["play_upload_skipped"] = True
-                    candidate["skip_identity_required"] = identity is not None
-                    candidate["manifest_sha256"] = evidence["manifest_sha256"]
-                    data.setdefault("play_upload_candidates", []).append(candidate)
+                    try:
+                        identity_path = f"artifacts/android-identities/{number}.json"
+                        identity = self.ledger.read_json(identity_path) if identity_path in paths else None
+                        candidate = {field: artifact[field] for field in ANDROID_IDENTITY_FIELDS}
+                        if identity is not None and any(
+                            identity.get(field) != value for field, value in candidate.items()
+                        ):
+                            raise ProviderError("Retained Android artifact conflicts with build-recorded identity")
+                    except (LedgerError, ProviderError, KeyError, TypeError, ValueError):
+                        # The AAB identity gates Play alone. The APK manifest and
+                        # original build evidence were verified independently.
+                        data.setdefault("unreadable_play", []).append(number)
+                    else:
+                        if identity is None or (
+                            identity.get("play_upload_skipped") is True
+                            and not identity.get("play_bundle_error")
+                        ):
+                            # Preserve the reason for retrying even if records change after planning.
+                            candidate["play_upload_skipped"] = True
+                            candidate["skip_identity_required"] = identity is not None
+                            candidate["manifest_sha256"] = evidence["manifest_sha256"]
+                            data.setdefault("play_upload_candidates", []).append(candidate)
                 checking_play = False  # APK receipts do not affect Play eligibility.
                 if number not in wanted:
                     continue

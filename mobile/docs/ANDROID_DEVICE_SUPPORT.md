@@ -100,8 +100,11 @@ built ARM APKs and their matching release identity. It records any AAB
 rejection before checking the APKs, even if an APK is missing. If both
 APKs pass their checks, the artifact record for a rejected AAB contains
 `play_bundle_error` and no Play retry flag. The APKs remain eligible for
-direct distribution. Retention checks that both expected files are
-nonempty regular files. Distribution checks their recorded hashes.
+direct distribution. If the separate AAB identity cannot be read, the
+train pauses Play retries that depend on it. APK distribution still
+requires the original build and the matching APK manifest and artifact
+record. Retention checks that both expected files are nonempty regular
+files. Distribution checks their recorded hashes.
 Neither step tests the APKs on a device.
 
 On retry the train verifies the retained digest and repeats the library check
