@@ -182,23 +182,24 @@ void main() {
 
       // The room the comments sheet leaves its composer above the keyboard:
       // 93% of the screen, less the header and the keyboard with its gap.
-      for (final (size, room, sticker, suggestions, reply) in [
-        (const Size(375, 667), 284.0, true, false, false),
-        (const Size(320, 568), 236.0, true, false, false),
-        (const Size(320, 568), 236.0, false, true, false),
-        (const Size(320, 568), 236.0, true, true, false),
-        (const Size(320, 568), 210.0, true, false, true),
-        (const Size(320, 568), 210.0, true, true, true),
+      for (final (size, room, keyboard, sticker, suggestions, reply) in [
+        (const Size(375, 667), 284.0, 270.0, true, false, false),
+        (const Size(320, 568), 236.0, 216.0, true, false, false),
+        (const Size(320, 568), 236.0, 216.0, false, true, false),
+        (const Size(320, 568), 236.0, 216.0, true, true, false),
+        (const Size(320, 568), 210.0, 216.0, true, false, true),
+        (const Size(320, 568), 210.0, 216.0, true, true, true),
+        (const Size(320, 568), 192.0, 260.0, true, false, true),
+        (const Size(320, 568), 172.0, 280.0, true, false, true),
+        (const Size(320, 568), 152.0, 300.0, true, false, false),
       ]) {
         testWidgets(
-          'keeps composer usable at $size (sticker: $sticker, '
+          'keeps composer usable at $size with $room dp (sticker: $sticker, '
           'suggestions: $suggestions, reply: $reply)',
           (tester) async {
             tester.view.devicePixelRatio = 1;
             tester.view.physicalSize = size;
-            tester.view.viewInsets = FakeViewPadding(
-              bottom: size.height == 667 ? 270 : 216,
-            );
+            tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
             addTearDown(tester.view.resetDevicePixelRatio);
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetViewInsets);
@@ -264,7 +265,7 @@ void main() {
       }
 
       testWidgets(
-        'keeps a sticker reply editable in the actual sheet',
+        'keeps a sticker reply editable during keyboard and emoji transitions',
         (
           tester,
         ) async {
@@ -341,6 +342,36 @@ void main() {
             lessThanOrEqualTo(568 - 236),
           );
 
+          await tester.tap(_emoji());
+          await tester.pump();
+          tester.view.viewInsets = FakeViewPadding.zero;
+          for (final elapsed in [0, 16, 32, 80, 64]) {
+            await tester.pump(Duration(milliseconds: elapsed));
+            expect(tester.takeException(), isNull);
+            expect(_send().hitTestable(), findsOneWidget);
+            expect(
+              editable.size.height,
+              greaterThanOrEqualTo(editable.preferredLineHeight),
+            );
+          }
+          await tester.pumpAndSettle();
+          await tester.tap(_emoji());
+          await tester.pump();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+          for (final elapsed in [0, 16, 32, 80, 64]) {
+            await tester.pump(Duration(milliseconds: elapsed));
+            expect(tester.takeException(), isNull);
+            expect(_send().hitTestable(), findsOneWidget);
+            expect(
+              tester.getBottomRight(_send()).dy,
+              lessThanOrEqualTo(568 - 236),
+            );
+            expect(
+              editable.size.height,
+              greaterThanOrEqualTo(editable.preferredLineHeight),
+            );
+          }
+          await tester.pumpAndSettle();
           await tester.tap(_send());
           expect(submitted, isTrue);
         },

@@ -34,22 +34,48 @@ class VineKeyboardAwareFooter extends StatelessWidget {
   /// Whether to apply the platform bottom inset around [child].
   final bool includeSafeArea;
 
+  /// Bottom padding currently applied by the closest footer, including any
+  /// keyboard clearance. Composers with their own keyboard-replacement panel
+  /// use this animated value to share the space with the footer.
+  static double? appliedKeyboardPaddingOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_KeyboardFooterPadding>()
+      ?.bottomPadding;
+
   @override
   Widget build(BuildContext context) {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final paddedChild = AnimatedPadding(
+    final targetPadding = keyboardInset > 0
+        ? keyboardInset + keyboardClearance
+        : keyboardInset;
+    final paddedChild = TweenAnimationBuilder<double>(
+      tween: Tween(begin: targetPadding, end: targetPadding),
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(
-        bottom: keyboardInset > 0
-            ? keyboardInset + keyboardClearance
-            : keyboardInset,
-      ),
       child: child,
+      builder: (context, padding, child) => Padding(
+        padding: EdgeInsets.only(bottom: padding),
+        child: _KeyboardFooterPadding(
+          bottomPadding: padding,
+          child: child!,
+        ),
+      ),
     );
 
     if (!includeSafeArea) return paddedChild;
 
     return SafeArea(top: false, child: paddedChild);
   }
+}
+
+class _KeyboardFooterPadding extends InheritedWidget {
+  const _KeyboardFooterPadding({
+    required this.bottomPadding,
+    required super.child,
+  });
+
+  final double bottomPadding;
+
+  @override
+  bool updateShouldNotify(_KeyboardFooterPadding oldWidget) =>
+      bottomPadding != oldWidget.bottomPadding;
 }

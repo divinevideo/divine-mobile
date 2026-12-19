@@ -258,6 +258,11 @@ class _MessageInputBarState extends State<MessageInputBar>
   /// scaffold above this bar takes it out of the bar's [MediaQuery].
   double _keyboardInset = 0;
 
+  /// The animated padding a sheet footer has actually applied, if present.
+  double? _footerKeyboardPadding;
+
+  double get _keyboardRoom => _footerKeyboardPadding ?? _keyboardInset;
+
   /// The bottom of the screen the system keeps clear, such as the home
   /// indicator, whatever the keyboard is doing.
   double _systemBottomInset = 0;
@@ -316,6 +321,12 @@ class _MessageInputBarState extends State<MessageInputBar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _readViewInsets();
+    _footerKeyboardPadding = VineKeyboardAwareFooter.appliedKeyboardPaddingOf(
+      context,
+    );
+    if (_awaitingKeyboard && _keyboardRoom >= _panelHeight) {
+      _finishKeyboardReturn(animate: false);
+    }
   }
 
   @override
@@ -384,7 +395,7 @@ class _MessageInputBarState extends State<MessageInputBar>
     // Only the emoji panel's room depends on the inset; without it the
     // scaffold already moves the bar with the keyboard.
     if (_panelController.value > 0) setState(() {});
-    if (_awaitingKeyboard && _keyboardInset >= _panelHeight) {
+    if (_awaitingKeyboard && _keyboardRoom >= _panelHeight) {
       // The keyboard now covers all the room the panel kept for it.
       _finishKeyboardReturn(animate: false);
       return;
@@ -640,7 +651,10 @@ class _MessageInputBarState extends State<MessageInputBar>
               _ComposerBottomRoom(
                 panel: _panel,
                 panelHeight: _panelHeight,
-                keyboardInset: _keyboardInset,
+                // A sheet footer animates the padding it reserves for the
+                // keyboard. Share its applied room to avoid reserving both
+                // the departing keyboard and the replacement panel.
+                keyboardInset: _keyboardRoom,
                 child: panelActive
                     ? ComposerEmojiPanel(
                         controller: _controller,
