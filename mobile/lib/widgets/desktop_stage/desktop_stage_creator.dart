@@ -29,6 +29,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/utils/user_identifier_line_resolver.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text.dart';
 import 'package:openvine/widgets/profile/own_follow_count_listener.dart';
 import 'package:openvine/widgets/profile/profile_more_actions.dart';
@@ -36,7 +37,6 @@ import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_name.dart';
-import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 
 /// Who made the video on the stage, with what their profile leads with, so
 /// the viewer can meet them without leaving the loop.
@@ -687,7 +687,6 @@ class _LoopTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statsVisibility = ref.watch(statsVisibilityPreferencesProvider);
-    final withholdPoster = shouldWithholdPoster(ref, video);
     final loops = video.totalLoops;
     final title = video.title;
     return Semantics(
@@ -709,9 +708,13 @@ class _LoopTile extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ProfileTabThumbnail(
-                    thumbnailUrl: withholdPoster ? null : video.thumbnailUrl,
-                    blurhash: withholdPoster ? null : video.blurhash,
+                  CommunityWarningPreview(
+                    video: video,
+                    placeholder: const ProfileTabThumbnail(thumbnailUrl: null),
+                    child: ProfileTabThumbnail(
+                      thumbnailUrl: video.thumbnailUrl,
+                      blurhash: video.blurhash,
+                    ),
                   ),
                   ListenableBuilder(
                     listenable: statsVisibility,
