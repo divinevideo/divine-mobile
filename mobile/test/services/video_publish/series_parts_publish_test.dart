@@ -754,6 +754,47 @@ void main() {
         expect(saved!.remainingSeriesPlan.windows, isEmpty);
       });
 
+      test(
+        'finishes a retry once the footage still to post was deleted',
+        () async {
+          const six = Duration(seconds: 6);
+          final a = _clip('a', six);
+          final b = _clip('b', six);
+          DivineVideoDraft? saved;
+          when(() => drafts.saveDraft(any())).thenAnswer((call) async {
+            saved = call.positionalArguments.first as DivineVideoDraft;
+          });
+          await publisher().publish(
+            _seriesDraft().copyWith(
+              clips: [a, b],
+              finalRenderedClip: _clip('original', six * 2),
+            ),
+            (part) async => part.id == 'publish_1_part1'
+                ? const PublishSuccess()
+                : const PublishError(PublishErrorKind.generic),
+          );
+          expect(saved!.seriesPartsPublished, 1);
+          final edited = DivineVideoDraft.fromJson(
+            saved!.toJson(),
+            '/tmp',
+          ).copyWith(clips: [a], finalRenderedClip: _clip('shorter', six));
+          cuts.clear();
+          final published = <String>[];
+
+          final retry = await publisher().publish(
+            DivineVideoDraft.fromJson(edited.toJson(), '/tmp'),
+            (part) async {
+              published.add(part.id);
+              return const PublishSuccess();
+            },
+          );
+
+          expect(retry, isA<PublishSuccess>());
+          expect(published, isEmpty);
+          expect(cuts, isEmpty);
+        },
+      );
+
       test('posts all of the remaining clip at its original episode index after a deletion', () async {
         final remaining = _clip('remaining', const Duration(seconds: 6));
         final retry = _seriesDraft(
