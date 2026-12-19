@@ -83,6 +83,8 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   bool _precached = false;
   bool _manualPlayRequested = false;
   bool _playbackEligible = true;
+  bool _hostPolicyPending =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   bool _requiresExplicitPlayback =
       !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
@@ -182,6 +184,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
         !_isControlled &&
         !reduceMotion &&
         _playbackEligible &&
+        !_hostPolicyPending &&
         (WidgetsBinding.instance.lifecycleState == null ||
             WidgetsBinding.instance.lifecycleState ==
                 AppLifecycleState.resumed) &&
@@ -240,8 +243,13 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   @override
   Widget build(BuildContext context) {
     if (widget.frames.isEmpty) return const SizedBox.shrink();
+    final explicitPolicy = ref.watch(explicitPlaybackRequiredProvider);
+    _hostPolicyPending =
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        explicitPolicy.isLoading;
     _requiresExplicitPlayback =
-        ref.watch(explicitPlaybackRequiredProvider).asData?.value ??
+        explicitPolicy.asData?.value ??
         (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     _playbackEligible = ref.watch(playbackEligibleProvider);
     if (!_playbackEligible) _manualPlayRequested = false;

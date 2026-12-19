@@ -1218,7 +1218,9 @@ class __OverlayState extends ConsumerState<_Overlay> {
   @override
   void didUpdateWidget(covariant _Overlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.controller, widget.controller)) {
+    if (!identical(oldWidget.controller, widget.controller) ||
+        (_controllerReadySubscription != null) !=
+            (widget.controller?.requiresExplicitPlayback ?? false)) {
       _syncControllerReadySubscription();
     }
     if (oldWidget.video.id != widget.video.id) {

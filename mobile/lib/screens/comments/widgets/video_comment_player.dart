@@ -43,6 +43,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
   bool _isInitializing = false;
   bool _isPlaying = false;
   bool _isMuted = true;
+  int _foregroundEpoch = 0;
 
   @override
   void initState() {
@@ -87,6 +88,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
     // Stop decoding when the app leaves the foreground; the native guard keeps
     // frame delivery safe, this just avoids burning battery on a hidden video.
     if (!playbackEligibleForLifecycleState(state)) {
+      _foregroundEpoch++;
       final controller = _controller;
       if (controller != null) {
         runDetached(
@@ -121,6 +123,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
     )) {
       return;
     }
+    final epoch = _foregroundEpoch;
 
     setState(() => _isInitializing = true);
     final controller = DivineVideoPlayerController(
@@ -138,9 +141,11 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       // lifecycle handler cannot pause a controller that isn't assigned yet.
       // If the app left the foreground while the awaits above ran, abort
       // instead of starting playback in the background.
-      final leftForeground = !playbackEligibleForLifecycleState(
-        WidgetsBinding.instance.lifecycleState,
-      );
+      final leftForeground =
+          _foregroundEpoch != epoch ||
+          !playbackEligibleForLifecycleState(
+            WidgetsBinding.instance.lifecycleState,
+          );
       if (!mounted || leftForeground) {
         await controller.dispose();
         if (mounted) setState(() => _isInitializing = false);
