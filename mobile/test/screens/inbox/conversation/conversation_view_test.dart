@@ -8562,11 +8562,15 @@ void main() {
 
         Future<void> attachSticker(
           WidgetTester tester,
-          StickerData? picked,
-        ) async {
+          StickerData? picked, {
+          List<String>? counterparties,
+          DmRestoreStatusState? restoreStatus,
+        }) async {
           await tester.pumpWidget(
             buildSubject(
               sharedPreferences: preferences,
+              counterparties: counterparties,
+              restoreStatus: restoreStatus,
               state: const ConversationState(
                 status: ConversationStatus.loaded,
               ),
@@ -8686,6 +8690,42 @@ void main() {
           expect(sent.first.createdAt, isNotNull);
           expect(sent.last.createdAt, equals(sent.first.createdAt! + 1));
         });
+
+        for (final isGroup in [false, true]) {
+          testWidgets(
+            'only group sends flag incomplete history for a sticker and text '
+            '(group: $isGroup)',
+            (tester) async {
+              const secondMember =
+                  'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+              if (isGroup) stubNobodyHiddenFromDms();
+              await attachSticker(
+                tester,
+                balloonDog,
+                counterparties: [otherPubkey, if (isGroup) secondMember],
+                restoreStatus: const DmRestoreStatusState(isRestoring: true),
+              );
+              await tester.enterText(composerField(), 'Look at this');
+              await tester.pumpAndSettle();
+
+              await tapSend(tester);
+
+              final sent = verify(
+                () => mockBloc.add(
+                  captureAny(that: isA<ConversationMessageSent>()),
+                ),
+              ).captured.cast<ConversationMessageSent>();
+              expect(sent.map((event) => event.content), [
+                ':balloon_dog:',
+                'Look at this',
+              ]);
+              expect(
+                sent.map((event) => event.historyMayBeIncomplete),
+                [isGroup, isGroup],
+              );
+            },
+          );
+        }
 
         testWidgets('leaves text sent alone undated', (tester) async {
           await attachSticker(tester, null);
