@@ -156,6 +156,20 @@ abstract final class CuratedListConverter {
 
   static const _tagEquality = ListEquality<String>();
 
+  // Last value wins, including an empty string. A tag without a value
+  // leaves the previous tag in effect.
+  static String? _descriptionTag(Event event) {
+    for (final tag in event.tags.reversed) {
+      if (tag.length > 1 && tag.first == 'description') return tag[1];
+    }
+    return null;
+  }
+
+  /// Text older clients cached for a public list before the model began
+  /// normalizing empty descriptions and hiding generated content.
+  static String legacyPublicDescriptionSource(Event event) =>
+      _descriptionTag(event) ?? event.content;
+
   /// Parses a Nostr [Event] into a [CuratedList].
   ///
   /// Returns `null` if the event cannot be parsed (e.g. missing d-tag).
@@ -177,7 +191,6 @@ abstract final class CuratedListConverter {
       if (dTag == null) return null;
 
       String? title;
-      String? description;
       String? imageUrl;
       String? thumbnailEventId;
       String? playOrderStr;
@@ -213,8 +226,6 @@ abstract final class CuratedListConverter {
         switch (tag[0]) {
           case 'title':
             if (tag.length > 1) title = tag[1];
-          case 'description':
-            if (tag.length > 1) description = tag[1];
           case 'image':
             if (tag.length > 1) imageUrl = tag[1];
           case 'thumbnail':
@@ -254,7 +265,13 @@ abstract final class CuratedListConverter {
         id: dTag,
         name: name,
         pubkey: event.pubkey,
-        description: description ?? (isPrivate ? null : event.content),
+        // Only the content fallback was generated. A description tag
+        // takes precedence even when the event content differs.
+        description:
+            _descriptionTag(event) ??
+            (isPrivate
+                ? null
+                : CuratedList.legacyPublicDescription(event.content)),
         isPublic: !isPrivate,
         imageUrl: imageUrl,
         videoEventIds: videoEventIds,

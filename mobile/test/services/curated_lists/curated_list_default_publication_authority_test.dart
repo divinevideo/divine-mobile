@@ -619,15 +619,53 @@ void main() {
         expect(h.service.getDefaultList()!.videoEventIds, [_video]);
       },
     );
+    for (final olderBuildContent in [false, true]) {
+      test(
+        'a public default without a description stays editable once its own relay revision is read back (older build: $olderBuildContent)',
+        () async {
+          final row = _cached(owner, items: [_video]).copyWith(isPublic: true);
+          final revision = await signedCuratedListFixture(
+            row,
+            signer,
+            olderBuildContent: olderBuildContent,
+          );
+          h.close();
+          SharedPreferences.setMockInitialValues({
+            CuratedListService.listsStorageKey: jsonEncode([
+              row.copyWith(nostrEventId: revision.id).toJson()
+                ..['description'] = olderBuildContent ? revision.content : null,
+            ]),
+          });
+          h = await _makeHarness(
+            await SharedPreferences.getInstance(),
+            owner,
+            signer,
+            relayTimeout: const Duration(seconds: 1),
+          );
+          h.relay = (invocation) =>
+              completedOwnedListSnapshot(invocation, [revision]);
+          await h.settle();
+          expect(h.service.getDefaultList()!.description, isNull);
+          expect(await h.service.addVideoToList(_defaultId, 'c' * 64), isTrue);
+        },
+      );
+    }
     test(
-      'a public default without a description stays editable once its own relay revision is read back',
+      'restores an explicit description from the matching signed default',
       () async {
         final row = _cached(owner, items: [_video]).copyWith(isPublic: true);
-        final revision = await signedCuratedListFixture(row, signer);
+        const text = 'Curated video list: favourite loops';
+        final revision = await signedCuratedListFixture(
+          row.copyWith(description: text),
+          signer,
+        );
+        expect(revision.content, text);
+        expect(revision.tags, contains(equals(['description', text])));
         h.close();
         SharedPreferences.setMockInitialValues({
           CuratedListService.listsStorageKey: jsonEncode([
-            row.copyWith(nostrEventId: revision.id).toJson(),
+            row.copyWith(nostrEventId: revision.id).toJson()
+              ..['description'] = text,
           ]),
         });
         h = await _makeHarness(
@@ -639,7 +677,34 @@ void main() {
         h.relay = (invocation) =>
             completedOwnedListSnapshot(invocation, [revision]);
         await h.settle();
-        expect(h.service.getDefaultList()!.description, isNull);
+        expect(h.service.getDefaultList()!.description, text);
+        expect(await h.service.addVideoToList(_defaultId, 'c' * 64), isTrue);
+      },
+    );
+    test(
+      'a public default cached with an empty description stays editable once its relay revision is read back',
+      () async {
+        final row = _cached(owner, items: [_video]).copyWith(isPublic: true);
+        final revision = await signedCuratedListFixture(row, signer);
+        // Older builds cached empty content, as Divine Web writes it, as ''.
+        expect(revision.content, isEmpty);
+        h.close();
+        SharedPreferences.setMockInitialValues({
+          CuratedListService.listsStorageKey: jsonEncode([
+            row.copyWith(nostrEventId: revision.id).toJson()
+              ..['description'] = '',
+          ]),
+        });
+        h = await _makeHarness(
+          await SharedPreferences.getInstance(),
+          owner,
+          signer,
+          relayTimeout: const Duration(seconds: 1),
+        );
+        h.relay = (invocation) =>
+            completedOwnedListSnapshot(invocation, [revision]);
+        await h.settle();
+        expect(h.service.getDefaultList()!.nostrEventId, revision.id);
         expect(await h.service.addVideoToList(_defaultId, 'c' * 64), isTrue);
       },
     );

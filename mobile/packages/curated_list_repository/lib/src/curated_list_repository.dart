@@ -753,7 +753,7 @@ class CuratedListRepository {
             : CuratedListConverter.untitledListName,
         pubkey: card.pubkey,
         videoEventIds: const [],
-        description: card.description.isNotEmpty ? card.description : null,
+        description: CuratedList.legacyPublicDescription(card.description),
         createdAt: card.updatedAt,
         updatedAt: card.updatedAt,
       ),
@@ -841,7 +841,7 @@ class CuratedListRepository {
             : CuratedListConverter.untitledListName,
         pubkey: card.pubkey,
         videoEventIds: const [],
-        description: card.description.isNotEmpty ? card.description : null,
+        description: CuratedList.legacyPublicDescription(card.description),
         createdAt: card.updatedAt,
         updatedAt: card.updatedAt,
       );

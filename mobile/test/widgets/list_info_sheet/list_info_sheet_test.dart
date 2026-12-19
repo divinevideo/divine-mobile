@@ -1303,6 +1303,31 @@ void main() {
         },
       );
 
+      testWidgets('clears the description when the owner erases it', (
+        tester,
+      ) async {
+        stubUpdate(() async => true);
+        await openSheet(
+          tester,
+          existingList: list().copyWith(description: 'Strings attached'),
+        );
+        expect(find.text('Strings attached'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField).last, '');
+        await tester.pump();
+        await tester.tap(saveButton(editing: true));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: 'Puppets',
+            description: '',
+            onLocalSaved: any(named: 'onLocalSaved'),
+          ),
+        ).called(1);
+      });
+
       testWidgets('asks before publishing a private list', (tester) async {
         stubUpdate(() async => true);
         await openSheet(tester, existingList: list(isPublic: false));
@@ -1324,7 +1349,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: '',
             isPublic: true,
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
@@ -1466,7 +1490,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: '',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -1519,7 +1542,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: '',
             isPublic: true,
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
@@ -1631,7 +1653,6 @@ void main() {
         () => service.updateListWithResult(
           listId: _listIdentity,
           name: name,
-          description: '',
           isPublic: isPublic,
           isCollaborative: isCollaborative,
           allowedCollaborators: allowedCollaborators,

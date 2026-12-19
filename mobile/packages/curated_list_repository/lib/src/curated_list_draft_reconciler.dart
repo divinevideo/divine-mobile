@@ -22,6 +22,15 @@ abstract final class CuratedListDraftReconciler {
     'playOrder',
   ];
 
+  // These fields came from decoded models. Only old cache rows need the
+  // legacy content heuristic, even if the edit changed visibility.
+  static CuratedList _fromFields(Map<String, dynamic> fields) =>
+      CuratedList.fromJson(
+        fields
+          ..remove('localEditDraft')
+          ..['explicitDescription'] = true,
+      );
+
   /// Extends existing intent with only changes made by the latest operation.
   static CuratedListEditDraft stage(CuratedList previous, CuratedList updated) {
     final draft = previous.localEditDraft;
@@ -34,7 +43,10 @@ abstract final class CuratedListDraftReconciler {
         value[field] = after[field];
       }
     }
-    final desired = CuratedList.fromJson(value..remove('localEditDraft'));
+    if (previous.unresolvedDescription != updated.unresolvedDescription) {
+      value.remove('unresolvedDescription');
+    }
+    final desired = _fromFields(value);
     return CuratedListEditDraft(
       baseline: draft?.baseline ?? previous.copyWith(pubkey: updated.pubkey),
       // The playback tag is the one preserved tag the app edits.
@@ -50,20 +62,20 @@ abstract final class CuratedListDraftReconciler {
   static bool _isPublicSeries(CuratedList list) =>
       list.isSeries && list.isPublic;
 
-  static Map<String, dynamic> _publicationValue(CuratedList list) {
-    final value = list.toJson();
-    if (list.isPublic &&
-        list.description == 'Curated video list: ${list.name}') {
-      value['description'] = null;
-    }
-    return value;
-  }
+  /// Old rows copied the tag or, absent a tag, the signed content. A
+  /// different value on a pending row was entered locally.
+  static String? resolvePendingDescription(
+    String unresolved,
+    CuratedList remote,
+    String legacyDescription,
+  ) => unresolved == legacyDescription ? remote.description : unresolved;
 
   /// Returns the fresh revision plus only proven local deltas.
   static CuratedList? reconcile(
     CuratedListEditDraft draft,
-    CuratedList remote,
-  ) {
+    CuratedList remote, {
+    String? legacyDescription,
+  }) {
     if (!draft.canReplay) return null;
     final baseline = draft.baseline;
     final desired = draft.desired;
@@ -92,14 +104,50 @@ abstract final class CuratedListDraftReconciler {
         return null;
       }
     }
-    final before = _publicationValue(baseline);
-    final after = _publicationValue(desired);
-    // An unchanged fallback remains implicit when the owner changes the name.
-    if (baseline.description == desired.description &&
-        before['description'] == null) {
-      after['description'] = null;
+    // A draft staged on a pending pre-draft row already contains local
+    // edits on both sides. Only its exact signed revision can supply the
+    // original fields. Never infer a permission change from this snapshot.
+    final pendingBaseline =
+        baseline.pendingRepublish && baseline.nostrEventId != null;
+    final after = desired.toJson();
+    if (pendingBaseline) {
+      if (baseline.nostrEventId != remote.nostrEventId ||
+          CuratedListVisibility.fromList(baseline) !=
+              CuratedListVisibility.fromList(remote)) {
+        return null;
+      }
+      final unresolved = desired.unresolvedDescription;
+      if (unresolved != null) {
+        final source = legacyDescription ?? remote.description;
+        if (source == null) return null;
+        after['description'] = resolvePendingDescription(
+          unresolved,
+          remote,
+          source,
+        );
+      }
     }
-    final result = _publicationValue(remote);
+    final before = (pendingBaseline ? remote : baseline).toJson();
+    // An explicit clear of hidden cache text looks like null on both sides.
+    // Compare against the original text so a later remote edit still conflicts.
+    if (!pendingBaseline &&
+        baseline.unresolvedDescription != null &&
+        desired.unresolvedDescription == null &&
+        desired.description == null) {
+      before['description'] = baseline.unresolvedDescription;
+    }
+    // Older drafts stored both signed tags and generated content as text.
+    // Only the identical signed revision can disambiguate that baseline
+    // without hiding an intervening remote clear.
+    if (baseline.isPublic &&
+        baseline.nostrEventId != null &&
+        baseline.nostrEventId == remote.nostrEventId &&
+        baseline.description != desired.description &&
+        CuratedList.legacyPublicDescription(remote.description) == null &&
+        CuratedList.legacyPublicDescription(baseline.description) == null) {
+      before['description'] = remote.description;
+    }
+    final result = remote.toJson();
     final localPermissionsChanged =
         CuratedListVisibility.fromList(baseline) !=
         CuratedListVisibility.fromList(desired);
@@ -180,10 +228,9 @@ abstract final class CuratedListDraftReconciler {
     if (result['isPublic'] == false && result['isCollaborative'] == true) {
       return null;
     }
-    result.remove('localEditDraft');
     // Another copy may have taken the chosen cover's episode out or made the
     // series private while this draft waited, or the reverse.
-    final merged = CuratedList.fromJson(result).withoutLapsedCover();
+    final merged = _fromFields(result).withoutLapsedCover();
     // A boolean edit cannot conflict: the remote holds either side of it.
     final reconciled = baseline.playsContinuously == desired.playsContinuously
         ? merged

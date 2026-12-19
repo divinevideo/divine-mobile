@@ -742,9 +742,7 @@ class CuratedListService extends ChangeNotifier {
   ///
   /// A null field is left unchanged. Passing an empty [description] clears it
   /// back to unset, which is how the edit dialog expresses "I emptied this
-  /// field": stored as `''` it would render an empty description block on the
-  /// list card and publish empty event content. An empty [imageUrl] clears the
-  /// image the same way.
+  /// field". An empty [imageUrl] clears the image the same way.
   Future<bool> updateList({
     required String listId,
     String? name,
@@ -1695,11 +1693,20 @@ class CuratedListService extends ChangeNotifier {
         }
         final draft = confirmsTarget
             ? CuratedListEditDraft(
-                baseline: existing.localEditDraft!.baseline,
+                // This signed echo confirms the exact in-flight payload,
+                // even if the previous row still had pending edits.
+                baseline: decoded,
                 desired: target,
               )
             : existing.localEditDraft!;
-        final merged = CuratedListDraftReconciler.reconcile(draft, decoded);
+        final merged = CuratedListDraftReconciler.reconcile(
+          draft,
+          decoded,
+          legacyDescription:
+              decoded.isPublic && draft.desired.unresolvedDescription != null
+              ? CuratedListConverter.legacyPublicDescriptionSource(event)
+              : null,
+        );
         if (merged == null) {
           final retained = target == null
               ? existing

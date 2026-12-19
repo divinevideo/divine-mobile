@@ -163,7 +163,8 @@ void main() {
       return (result as SeriesCreated).series;
     }
 
-    /// The series as another of the owner's devices published it, holding
+    /// The series as an older build on another of the owner's devices
+    /// published it, with the filler as its content, holding
     /// [episodes], one second after this device's newest revision. Unless
     /// [marked], that device made it an ordinary list.
     Future<Event> publishedElsewhere(

@@ -730,6 +730,170 @@ void main() {
       });
     });
 
+    group('generated description', () {
+      test('keeps a private description in an older cache row', () {
+        const own = 'Curated video list: Road trip';
+        final json = createSubject(isPublic: false).toJson()
+          ..['description'] = own;
+        expect(CuratedList.fromJson(json).description, own);
+      });
+
+      test('an unpublished list keeps text from an older app', () {
+        const own = 'Curated video list: short films';
+        final row = createSubject().toJson()..['description'] = own;
+        expect(CuratedList.fromJson(row).description, own);
+      });
+
+      test('drops public filler when it carries an older name', () {
+        final json = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = 'Curated video list: Old name';
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('keeps private and explicitly edited legacy draft text', () {
+        const text = 'Curated video list: Old name';
+        final row = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        for (final baseline in [
+          {...row, 'isPublic': false},
+          {...row, 'description': 'Original'},
+          {...row, 'explicitDescription': true},
+        ]) {
+          final restored = CuratedList.fromJson({
+            ...row,
+            'pendingRepublish': true,
+            'localEditDraft': {
+              'version': 1,
+              'baseline': baseline,
+              'desired': row,
+            },
+          });
+          expect(restored.description, text);
+          expect(restored.unresolvedDescription, isNull);
+          expect(restored.localEditDraft!.desired.description, text);
+        }
+      });
+
+      test('keeps unchanged legacy draft text unresolved across restarts', () {
+        const text = 'Curated video list: Old name';
+        final baseline = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        final desired = {...baseline, 'name': 'New name'};
+        final restored = CuratedList.fromJson({
+          ...desired,
+          'pendingRepublish': true,
+          'localEditDraft': {
+            'version': 1,
+            'baseline': baseline,
+            'desired': desired,
+          },
+        });
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        expect(restored.toJson(), isNot(contains('explicitDescription')));
+        final reloaded = CuratedList.fromJson(restored.toJson());
+        expect(reloaded, restored);
+        expect(reloaded.localEditDraft!.baseline.unresolvedDescription, text);
+        expect(reloaded.localEditDraft!.desired.unresolvedDescription, text);
+      });
+
+      test('a pending rename without draft snapshots cannot prove intent', () {
+        const text = 'Curated video list: Old name';
+        final row = createSubject(
+          pendingRepublish: true,
+          nostrEventId: 'a' * 64,
+        ).toJson()..['description'] = text;
+        final restored = CuratedList.fromJson(row);
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        expect(restored.toJson(), isNot(contains('explicitDescription')));
+        expect(CuratedList.fromJson(restored.toJson()), restored);
+
+        for (final known in [
+          {...row, 'explicitDescription': true},
+          {...row, 'isPublic': false},
+          {...row, 'nostrEventId': null},
+        ]) {
+          final list = CuratedList.fromJson(known);
+          expect(list.description, text);
+          expect(list.unresolvedDescription, isNull);
+        }
+      });
+
+      test('preserves ambiguous text only until an explicit edit', () {
+        const text = 'Curated video list: Old name';
+        final oldRow = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        final cached = CuratedList.fromJson(oldRow);
+        final renamed = cached.copyWith(name: 'New name');
+        final restored = CuratedList.fromJson(renamed.toJson());
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        for (final edit in [
+          restored.copyWith(clearDescription: true),
+          restored.copyWith(description: text),
+        ]) {
+          final reloaded = CuratedList.fromJson({
+            ...renamed.toJson(),
+            ...edit.toJson(),
+          });
+          expect(reloaded.unresolvedDescription, isNull);
+          expect(reloaded.description, edit.description);
+        }
+      });
+
+      test('keeps an explicit edit matching the old placeholder', () {
+        const own = 'Curated video list: Test List';
+        final list = createSubject(
+          description: null,
+        ).copyWith(description: own);
+        expect(list.description, own);
+        expect(CuratedList.fromJson(list.toJson()).description, own);
+      });
+
+      test('drops the filler a cached list was saved with', () {
+        final json = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = 'Curated video list: Test List';
+
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('keeps a multi-line description that starts like the filler', () {
+        const own = 'Curated video list: road trips\nShot on the coast';
+
+        expect(createSubject(description: own).description, equals(own));
+      });
+
+      test('keeps a CR-delimited description that starts like the filler', () {
+        const own = 'Curated video list: road trips\rShot on the coast';
+
+        expect(createSubject(description: own).description, equals(own));
+      });
+
+      test('keeps a description written by the owner', () {
+        expect(
+          createSubject(description: 'Best of 2025').description,
+          equals('Best of 2025'),
+        );
+      });
+    });
+
+    group('empty description', () {
+      test('reads as no description from a cached list', () {
+        final json = createSubject().toJson()..['description'] = '';
+
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('reads as no description when a copy sets it', () {
+        final list = createSubject(
+          description: 'Best of 2025',
+        ).copyWith(description: '');
+
+        expect(list.description, isNull);
+      });
+    });
+
     group('UTF-16 well-formedness', () {
       // The headless flutter_tester does not throw on a lone surrogate — only
       // the real engine does — so this asserts the model value rather than a

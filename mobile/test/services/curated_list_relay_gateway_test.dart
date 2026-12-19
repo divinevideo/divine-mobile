@@ -556,6 +556,28 @@ void main() {
         );
       });
 
+      test('signs a public list without a description with empty '
+          'content', () async {
+        final event = await gateway.signList(
+          _list(isPublic: true),
+          ownerPubkey: _ownerPubkey,
+          createdAt: () => 1786000000,
+        );
+
+        expect(event, isNotNull);
+        expect(event!.content, isEmpty);
+      });
+
+      test('signs a public list with its description as content', () async {
+        final event = await gateway.signList(
+          _list(isPublic: true).copyWith(description: 'Best of 2025'),
+          ownerPubkey: _ownerPubkey,
+          createdAt: () => 1786000000,
+        );
+
+        expect(event!.content, equals('Best of 2025'));
+      });
+
       for (final isPublic in [false, true]) {
         test(
           'rejects foreign ${isPublic ? 'public' : 'private'} record before signing or sealing',
