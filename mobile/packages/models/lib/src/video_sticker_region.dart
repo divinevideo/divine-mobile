@@ -1,5 +1,5 @@
 // ABOUTME: An area of a published video a viewer can tap: a sticker that opens
-// ABOUTME: a page, profile, hashtag, list, sound, place or replies, or answers.
+// ABOUTME: a page, profile, list, challenge, sound or the like, or answers.
 
 import 'dart:math' as math;
 
@@ -68,7 +68,11 @@ enum VideoStickerKind {
   rsvp,
 
   /// Several people at once, by their hex pubkeys. A tap lists them.
-  crew;
+  crew,
+
+  /// A Divine challenge, by the address of its definition,
+  /// `31923:<pubkey>:<d>`, shown by its title. A tap opens the challenge.
+  challenge;
 
   /// Whether a viewer votes on the sticker rather than opening something.
   bool get isPoll => this == poll || this == quiz || this == slider;
@@ -175,9 +179,9 @@ class VideoStickerRegion extends Equatable {
   /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies];
   /// for a [VideoStickerKind.rsvp], the address of its calendar event, or
   /// empty before it is published; for a [VideoStickerKind.crew], the hex
-  /// pubkeys of its people, separated by a space (see [crewPubkeys]); and for
-  /// a [VideoStickerKind.playlist],
-  /// the address of its list.
+  /// pubkeys of its people, separated by a space (see [crewPubkeys]); for a
+  /// [VideoStickerKind.playlist], the address of its list; and for a
+  /// [VideoStickerKind.challenge], the address of its definition.
   final String target;
 
   /// The sticker's centre, as a fraction of the frame's width.
@@ -213,10 +217,10 @@ class VideoStickerRegion extends Equatable {
   /// one per line; for a poll or a quiz, its question and then its answers,
   /// one per line; for a slider, its question and then its emoji; a
   /// question's question; a prompt's prompt and then its hashtag, without
-  /// its `#`, one per line; the title of a replies sticker or a playlist; for
-  /// an RSVP, its title and then the Unix time in seconds it starts at, one
-  /// per line; for a crew, the name of each of its people, one per line, in
-  /// the order of its target.
+  /// its `#`, one per line; the title of a replies sticker, a playlist or a
+  /// challenge; for an RSVP, its title and then the Unix time in seconds it
+  /// starts at, one per line; for a crew, the name of each of its people, one
+  /// per line, in the order of its target.
   final String? label;
 
   /// Who may answer a prompt or replies sticker;
@@ -275,6 +279,15 @@ class VideoStickerRegion extends Equatable {
     final parts = target.split(':');
     if (parts.length < 3) return null;
     return (pubkey: parts[1], listId: parts.skip(2).join(':'));
+  }
+
+  /// The organizer, as lowercase hex, and the d-tag of the challenge a
+  /// [VideoStickerKind.challenge] opens, or `null` for any other kind.
+  ({String pubkey, String identifier})? get challengeCoordinate {
+    if (kind != VideoStickerKind.challenge) return null;
+    final parts = target.split(':');
+    if (parts.length < 3) return null;
+    return (pubkey: parts[1], identifier: parts.skip(2).join(':'));
   }
 
   /// The lines of [label], which a poll, quiz or slider shows: its question
@@ -352,8 +365,9 @@ class VideoStickerRegion extends Equatable {
 
   /// The region [tag] publishes, or `null` when it is no sticker tag or
   /// names something a viewer could not safely open, is a poll, quiz or
-  /// slider whose label lays out no vote, a playlist without its title on
-  /// one line, or a crew whose label does not name each of its people.
+  /// slider whose label lays out no vote, a playlist or challenge without its
+  /// title on one line, or a crew whose label does not name each of its
+  /// people.
   static VideoStickerRegion? fromTag(List<String> tag) {
     if (tag.length < 5 || tag[0] != tagName) return null;
     final kind = VideoStickerKind.values.asNameMap()[tag[1]];
@@ -390,7 +404,8 @@ class VideoStickerRegion extends Equatable {
       return null;
     }
     if ((kind == VideoStickerKind.replies ||
-            kind == VideoStickerKind.playlist) &&
+            kind == VideoStickerKind.playlist ||
+            kind == VideoStickerKind.challenge) &&
         !_isOneLine(label)) {
       return null;
     }
@@ -494,7 +509,8 @@ class VideoStickerRegion extends Equatable {
   }
 
   /// Whether [value] is the address of a time-based calendar event,
-  /// `31923:<pubkey>:<d>`, the way an RSVP names its event.
+  /// `31923:<pubkey>:<d>`, the way an RSVP names its event and a challenge
+  /// sticker the definition of its challenge.
   static bool isCalendarEventAddress(String value) {
     final parts = value.split(':');
     if (parts.length < 3 || value.length > maxVideoAddressLength) return false;
@@ -538,8 +554,9 @@ class VideoStickerRegion extends Equatable {
   /// video, a question or a replies sticker always by nothing, an RSVP by
   /// the address of its calendar event, or by nothing before that is
   /// published, a playlist only by the address of a video list, its pubkey
-  /// lowercased, and a crew only by [minCrewSize] to [maxCrewSize] different
-  /// pubkeys.
+  /// lowercased, a challenge only by the address of its definition, its
+  /// pubkey lowercased, and a crew only by [minCrewSize] to [maxCrewSize]
+  /// different pubkeys.
   static String? _target(VideoStickerKind kind, String raw) {
     final value = raw.trim();
     switch (kind) {
@@ -619,6 +636,15 @@ class VideoStickerRegion extends Equatable {
           ...parts.skip(2),
         ].join(':');
         return isVideoListAddress(address) ? address : null;
+      case VideoStickerKind.challenge:
+        final parts = value.split(':');
+        if (parts.length < 3) return null;
+        final address = [
+          parts[0],
+          parts[1].toLowerCase(),
+          ...parts.skip(2),
+        ].join(':');
+        return isCalendarEventAddress(address) ? address : null;
     }
   }
 

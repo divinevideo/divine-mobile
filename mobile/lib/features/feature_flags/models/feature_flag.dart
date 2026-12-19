@@ -192,6 +192,12 @@ enum FeatureFlag {
         'Series tab, as on the Lists tab (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  thirtyDaysOfDivine(
+    '30 Days of Divine',
+    'Read 30 Days of Divine progress and report app-confirmed quests. Off '
+        'until the quest service is deployed (#11627).',
+    audience: FeatureFlagAudience.internal,
+  ),
   desktopLayout(
     'Desktop Layout',
     'On a computer or in a wide browser window, show Divine with a side '

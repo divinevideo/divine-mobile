@@ -2104,6 +2104,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'چیلنج اسٹیکر، $title کھولتا ہے';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ذکر اسٹیکر، پروفائل کھولتا ہے';
 
@@ -13540,6 +13545,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'دیکھنے والے نجی فہرستیں نہیں دیکھ سکتے۔ یہاں منتخب کرنے کے لیے اپنے پروفائل میں کسی فہرست کو عوامی کریں۔';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'چیلنج';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'دیکھنے والے اسے ٹیپ کر کے چیلنج کھولتے ہیں اور اس میں حصہ لے سکتے ہیں۔';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'انٹرایکٹو';

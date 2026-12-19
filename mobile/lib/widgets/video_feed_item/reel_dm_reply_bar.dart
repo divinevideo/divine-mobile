@@ -20,6 +20,7 @@ import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
@@ -27,6 +28,7 @@ import 'package:openvine/screens/inbox/conversation/widgets/reaction_picker_over
     show kDefaultDmReactionEmojis;
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_gate.dart';
+import 'package:quest_repository/quest_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Constants for the reel reply bar.
@@ -72,6 +74,9 @@ class ReelDmReplyBarHost extends ConsumerWidget {
     final ownerPubkey =
         ref.watch(authServiceProvider).currentPublicKeyHex ?? '';
 
+    // A send can finish after the player closes, and still counts.
+    final creditQuest = ref.read(startQuestActionProvider)();
+
     return MultiBlocProvider(
       // Record key over the captured deps: a new signer / account flips
       // identity, recreating both cubits with the fresh dependencies.
@@ -86,6 +91,7 @@ class ReelDmReplyBarHost extends ConsumerWidget {
           create: (_) => InlineReelReplyCubit(
             dmRepository: dmRepository,
             replyContext: dmReplyContext,
+            onMessageSent: () => creditQuest(QuestAppAction.messageSent),
           ),
         ),
         BlocProvider<ConversationReactionsCubit>(

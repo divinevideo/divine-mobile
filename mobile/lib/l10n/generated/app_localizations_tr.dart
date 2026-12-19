@@ -2038,6 +2038,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Meydan okuma çıkartması, $title sayfasını açar';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Bahsetme çıkartması, profili açar';
 
@@ -13445,6 +13450,13 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'İzleyenler özel listeleri göremez. Burada seçmek için profilinde birini herkese açık yap.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Meydan okuma';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'İzleyenler dokunup meydan okumayı açar ve katılabilir.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Etkileşimli';

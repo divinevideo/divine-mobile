@@ -2072,6 +2072,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Nhãn dán thử thách, mở $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'Nhãn dán nhắc đến, mở hồ sơ';
 
   @override
@@ -13480,6 +13485,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Người xem không thấy danh sách riêng tư. Hãy đặt một danh sách thành công khai trên hồ sơ để chọn ở đây.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Thử thách';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Người xem chạm vào để mở thử thách và tham gia.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Tương tác';

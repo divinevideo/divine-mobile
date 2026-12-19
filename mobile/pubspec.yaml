@@ -89,6 +89,7 @@ workspace:
   - packages/publishing_suggestions
   - packages/profile_repository
   - packages/quest_api_client
+  - packages/quest_repository
   - packages/reposts_repository
   - packages/rsvp_repository
   - packages/sound_service
@@ -362,6 +363,7 @@ dependencies:
     path: packages/loop_alignment_repository
   likes_repository:
   media_cache:
+  quest_repository:
   reposts_repository:
 
   # Flash Detector - WCAG 2.3.1 flashing check of exported videos

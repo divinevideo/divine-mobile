@@ -1,5 +1,5 @@
-// ABOUTME: The link, list and note marks social stickers draw by their text,
-// ABOUTME: as paths, so a phone's own emoji style never shows on a video.
+// ABOUTME: The link, list, trophy and note marks social stickers draw by their
+// ABOUTME: text, as paths, so a phone's own emoji style never shows on a video.
 
 import 'dart:typed_data';
 
@@ -128,6 +128,29 @@ enum SocialStickerMark {
     'C16.5356 16.625 16.8694 16.4867 17.1156 16.2406 '
     'C17.3617 15.9944 17.5 15.6606 17.5 15.3125Z',
     Offset(3.7502, 6.3750),
+  ),
+
+  /// The challenge sticker's trophy, as the bold trophy of Phosphor, the
+  /// set Divine's icons are drawn from, draws it.
+  challenge(
+    'M28.5 3 L26 3 L26 1.5 C26 0.6716 25.3284 0 24.5 0 L6.5 0 '
+    'C5.6716 0 5 0.6716 5 1.5 L5 3 L2.5 3 C1.1193 3 0 4.1193 0 5.5 '
+    'L0 7.5 C0.0034 10.5361 2.4639 12.9966 5.5 13 L5.5963 13 '
+    'C6.9019 16.6788 10.1369 19.3326 14 19.8938 L14 22 L11.5 22 '
+    'C10.6716 22 10 22.6716 10 23.5 C10 24.3284 10.6716 25 11.5 25 '
+    'L19.5 25 C20.3284 25 21 24.3284 21 23.5 '
+    'C21 22.6716 20.3284 22 19.5 22 L17 22 L17 19.8888 '
+    'C20.8675 19.325 24.0663 16.6138 25.375 13 L25.5 13 '
+    'C28.5361 12.9966 30.9966 10.5361 31 7.5 L31 5.5 '
+    'C31 4.1193 29.8807 3 28.5 3ZM3 7.5 L3 6 L5 6 L5 9.5 '
+    'C5 9.6512 5 9.8012 5.0113 9.9512 '
+    'C3.8422 9.7182 3.0002 8.6921 3 7.5ZM23 9.3875 '
+    'C23 13.5538 19.6612 16.9688 15.5575 17 '
+    'C13.5584 17.0153 11.636 16.2319 10.217 14.8237 '
+    'C8.798 13.4155 7.9999 11.4991 8 9.5 L8 3 L23 3ZM28 7.5 '
+    'C28 8.6937 27.1561 9.7209 25.985 9.9525 '
+    'C25.995 9.765 26 9.5775 26 9.3875 L26 6 L28 6Z',
+    Offset(0.5, 4.5),
   ),
 
   /// The note sound credit's note, as `assets/icon/music_note.svg` draws it.

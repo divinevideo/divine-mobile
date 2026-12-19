@@ -2097,6 +2097,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'ملصق تحدٍّ، يفتح $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ملصق إشارة، يفتح الملف الشخصي';
 
@@ -13562,6 +13567,13 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'لا تظهر القوائم الخاصة للمشاهدين. يمكن جعل إحداها عامة في الملف الشخصي لاختيارها هنا.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'تحدٍّ';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'عند لمسه يفتح المشاهدون التحدي ويمكنهم المشاركة فيه.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'تفاعلية';

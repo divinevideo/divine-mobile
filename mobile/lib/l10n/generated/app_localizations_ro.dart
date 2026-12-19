@@ -2157,6 +2157,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Sticker cu provocare, deschide $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker cu menționare, deschide profilul';
 
@@ -13795,6 +13800,13 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Cei care se uită nu văd listele private. Fă una publică în profilul tău ca s-o alegi aici.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Provocare';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Cei care se uită ating stickerul, deschid provocarea și se pot alătura.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';

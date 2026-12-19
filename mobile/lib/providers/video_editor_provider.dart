@@ -164,6 +164,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _challengeContext = context;
   }
 
+  /// The challenge the video is recorded for, or `null` when it is recorded
+  /// for none.
+  ChallengeRecordingContext? get challengeContext => _challengeContext;
+
   String? _draftId;
   String get draftId => _draftId ?? VideoEditorConstants.autoSaveId;
   set draftId(String? id) {

@@ -14,10 +14,12 @@ import 'package:models/models.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/widgets/video_feed_item/reel_dm_reply_bar.dart';
+import 'package:quest_repository/quest_repository.dart';
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -1338,6 +1340,7 @@ void main() {
         ),
       );
 
+      final reported = <QuestAppAction>[];
       final barVisible = ValueNotifier(true);
       addTearDown(barVisible.dispose);
       final dmContext = context();
@@ -1376,6 +1379,7 @@ void main() {
             dmRepositoryProvider.overrideWithValue(dmRepo),
             dmReactionsRepositoryProvider.overrideWithValue(reactionsRepo),
             authServiceProvider.overrideWithValue(auth),
+            reportQuestActionProvider.overrideWithValue(reported.add),
             contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
           ],
           child: MaterialApp.router(
@@ -1405,6 +1409,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('conversation convo-id'), findsOneWidget);
+      expect(reported, [QuestAppAction.messageSent]);
     });
   });
 }

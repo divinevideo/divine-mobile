@@ -3586,6 +3586,12 @@ abstract class AppLocalizations {
   /// **'Playlist sticker, opens {title}'**
   String videoStickerPlaylistSemanticLabel(String title);
 
+  /// Screen reader label for the invisible button over a challenge sticker on a playing video; tapping it opens the challenge whose title it shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge sticker, opens {title}'**
+  String videoStickerChallengeSemanticLabel(String title);
+
   /// Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile.
   ///
   /// In en, this message translates to:
@@ -23042,6 +23048,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Viewers can\'t see private lists. Make one public on your profile to pick it here.'**
   String get videoEditorSocialStickerPlaylistPrivateNote;
+
+  /// Name of the challenge sticker in the video editor's sticker sheet: a sticker that points to the Divine challenge the video is recorded for, which viewers open with a tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge'**
+  String get videoEditorSocialStickerChallenge;
+
+  /// Help line in the challenge sticker sheet: in the player, tapping the sticker opens the challenge the video is recorded for, where viewers can enter a video of their own.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers tap it to open the challenge and join in.'**
+  String get videoEditorSocialStickerChallengeNote;
 
   /// Heading above the row of interactive stickers (countdown, reply, poll, quiz, slider) in the video editor's sticker sheet: stickers viewers can tap in the Divine player.
   ///

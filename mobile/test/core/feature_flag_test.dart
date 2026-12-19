@@ -115,6 +115,22 @@ void main() {
       );
     });
 
+    test('thirtyDaysOfDivine is internal and off by default', () {
+      // The quest service is not deployed yet (#11627), so the quest reads
+      // and reports nothing until it is switched on.
+      expect(FeatureFlag.thirtyDaysOfDivine.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.thirtyDaysOfDivine),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.thirtyDaysOfDivine,
+        ),
+        'FF_THIRTY_DAYS_OF_DIVINE',
+      );
+    });
+
     test('desktopLayout is internal and off by default', () {
       // The desktop layout covers a few screens only, so nobody gets it
       // until every screen has one.

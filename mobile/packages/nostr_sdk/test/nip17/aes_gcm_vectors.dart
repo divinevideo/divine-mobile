@@ -38,8 +38,8 @@ class AesGcmVector {
 
 /// The vectors in `fixtures/aes_gcm.vectors.json`, by name.
 ///
-/// The package's own run starts in the package and the app's pre-push hook
-/// in `mobile/`, so the fixture is looked for from both.
+/// A run can start in the package or in `mobile/`, so the fixture is looked
+/// for from both.
 Map<String, AesGcmVector> loadAesGcmVectors() {
   const path = 'test/nip17/fixtures/aes_gcm.vectors.json';
   final file = [

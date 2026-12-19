@@ -1,5 +1,5 @@
 // ABOUTME: A playing video's tappable stickers (link, mention, crew, playlist,
-// ABOUTME: sound, place, reply, poll, RSVP and the like), drawn over its frames.
+// ABOUTME: challenge, sound, place, poll, RSVP and more), drawn over its frames.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -12,8 +12,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart'
     show VideoEvent, VideoStickerKind, VideoStickerRegion;
 import 'package:openvine/blocs/countdown_reminder/countdown_reminder_cubit.dart';
+import 'package:openvine/features/challenges/challenge_link.dart';
+import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/router/routes/challenge_routes.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
@@ -42,7 +45,7 @@ typedef VideoStickerOpener = void Function(
 );
 
 /// Opens what [region] on [video] points to: a profile, the people a crew
-/// names, a hashtag's feed, a video list, a sound, a link through
+/// names, a hashtag's feed, a video list, a challenge, a sound, a link through
 /// [openVideoLink], a place in a map app, or what the video replies to; a
 /// countdown sets or removes a reminder instead. A poll, quiz or slider takes
 /// votes on its answers instead; see [PollStickerOverlay]. A question, Add
@@ -84,6 +87,17 @@ void openVideoSticker(
           ).location,
         ),
         'open the list of a playlist sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
+    case VideoStickerKind.challenge:
+      final link = _challengeLinkOf(region);
+      if (link == null) return;
+      runDetached(
+        context.pushWithVideoPause(
+          ChallengeRouteData(naddr: link.naddr).location,
+        ),
+        'open the challenge of a challenge sticker',
         logName: 'VideoStickerTapAreas',
         category: LogCategory.ui,
       );
@@ -151,6 +165,18 @@ void openVideoSticker(
   }
 }
 
+/// The link to the challenge a challenge sticker [region] opens, or `null`
+/// when it names none a link can.
+ChallengeLink? _challengeLinkOf(VideoStickerRegion region) {
+  final challenge = region.challengeCoordinate;
+  return challenge == null
+      ? null
+      : ChallengeLink.ofCoordinate(
+          pubkey: challenge.pubkey,
+          identifier: challenge.identifier,
+        );
+}
+
 /// The rect a video of [aspectRatio] fills in [box], the way the feed fits
 /// it: covering the box, centered, unless it is square or
 /// [shouldPortraitExpand] is off, when it is contained in it at
@@ -197,6 +223,7 @@ class VideoStickerTapAreas extends StatefulWidget {
     this.shouldPortraitExpand = true,
     this.onOpen = openVideoSticker,
     this.canSetReminders = !kIsWeb,
+    this.opensChallenges = challengesTestEnabled,
     this.isActive = true,
     this.isCurrent = true,
     this.isAddYoursSeries = false,
@@ -216,6 +243,10 @@ class VideoStickerTapAreas extends StatefulWidget {
   /// Whether a tap on a countdown can set a reminder, which the web cannot;
   /// without, a countdown is drawn with its time left and is no button.
   final bool canSetReminders;
+
+  /// Whether a challenge sticker opens its challenge: only in a build that
+  /// offers challenges. Elsewhere it shows only as it is in the frames.
+  final bool opensChallenges;
 
   /// Whether the video is the one the feed plays, whose stickers take taps.
   final bool isActive;
@@ -324,10 +355,14 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   /// quiz or slider needs its poll's id, and a look its copy is drawn in; an
   /// RSVP needs its calendar event, published by whoever posted the video; a
   /// playlist needs a list of the video author's own, since one of anyone
-  /// else's, under a title the author typed, could pass for theirs.
+  /// else's, under a title the author typed, could pass for theirs; a
+  /// challenge needs a build that opens challenges, see
+  /// [VideoStickerTapAreas.opensChallenges], and a link to it.
   bool _opensSomething(VideoStickerRegion region) => switch (region.kind) {
     VideoStickerKind.playlist =>
       region.listCoordinate?.pubkey == widget.video.pubkey.toLowerCase(),
+    VideoStickerKind.challenge =>
+      widget.opensChallenges && _challengeLinkOf(region) != null,
     VideoStickerKind.sound =>
       region.target.isNotEmpty || widget.video.audioEventId != null,
     VideoStickerKind.poll || VideoStickerKind.quiz || VideoStickerKind.slider =>
@@ -495,6 +530,8 @@ class _StickerTapArea extends StatelessWidget {
     VideoStickerKind.playlist => context.l10n.videoStickerPlaylistSemanticLabel(
       region.label ?? '',
     ),
+    VideoStickerKind.challenge =>
+      context.l10n.videoStickerChallengeSemanticLabel(region.label ?? ''),
     VideoStickerKind.sound => context.l10n.videoStickerSoundSemanticLabel,
     VideoStickerKind.place => context.l10n.videoStickerPlaceSemanticLabel(
       region.label ?? region.target,

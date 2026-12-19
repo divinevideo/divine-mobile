@@ -196,6 +196,27 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('places the challenge the video is recorded for as it is', (
+        tester,
+      ) async {
+        final challenge = SocialStickerData(
+          kind: SocialStickerKind.challenge,
+          challengeAddress: '31923:${testPubkeyFromSeed(1)}:loop',
+          challengeTitle: 'Loop challenge',
+        );
+        final results = await pumpSheet(tester, initial: challenge);
+
+        expect(
+          find.text(l10n.videoEditorSocialStickerChallengeNote),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('Loop challenge'), findsOneWidget);
+        await tester.tap(find.text(l10n.videoEditorInfoStickerAdd));
+        await tester.pumpAndSettle();
+
+        expect(results, equals([challenge]));
+      });
+
       testWidgets('adds the hashtag picked from the suggestions', (
         tester,
       ) async {

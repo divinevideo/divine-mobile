@@ -2133,6 +2133,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Стикер с предизвикателство, отваря $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Стикер със споменаване, отваря профила';
 
@@ -13648,6 +13653,13 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Зрителите не виждат частните списъци. Направи един от тях публичен в профила си, за да го избереш тук.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Предизвикателство';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Зрителите го докосват, за да отворят предизвикателството и да се включат.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Интерактивни';

@@ -2101,6 +2101,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Challenge sticker, binubuksan ang $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Mention sticker, binubuksan ang profile';
 
@@ -13635,6 +13640,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Hindi nakikita ng viewers ang mga private list. Gawing public ang isa sa profile mo para mapili ito rito.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Challenge';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'I-tap ito ng viewers para buksan ang challenge at sumali.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';

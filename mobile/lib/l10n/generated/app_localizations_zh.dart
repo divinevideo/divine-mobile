@@ -1960,6 +1960,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return '挑战贴纸，打开 $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => '提及贴纸，打开个人主页';
 
   @override
@@ -12782,6 +12787,12 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       '观众看不到私密列表。在个人资料里把一个列表设为公开，就能在这里选择它。';
+
+  @override
+  String get videoEditorSocialStickerChallenge => '挑战';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote => '观众点一下就能打开挑战并参加。';
 
   @override
   String get videoEditorInteractiveStickersTitle => '互动';
