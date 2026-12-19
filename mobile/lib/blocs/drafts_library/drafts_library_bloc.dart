@@ -118,11 +118,16 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   ) async {
     try {
       final draft = await load();
-      return draft != null &&
-              draft.canPost &&
-              _isListable(DraftSummary.fromDraft(draft))
-          ? draft
-          : null;
+      if (draft == null ||
+          !draft.canPost ||
+          !_isListable(DraftSummary.fromDraft(draft))) {
+        return null;
+      }
+      if (draft.postsAsSeries &&
+          await _draftStorageService.isPendingSeriesDraft(draft.id)) {
+        return null;
+      }
+      return draft;
     } on Object catch (error, stack) {
       addError(error, stack);
       return null;

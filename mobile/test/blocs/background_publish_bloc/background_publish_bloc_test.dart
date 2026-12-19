@@ -9,6 +9,7 @@ import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/background_publish/publish_foreground_session.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
@@ -993,6 +994,7 @@ void main() {
       );
 
       group('a series with parts already out', () {
+        final existing = ExistingVideoSeries('30005:${'a' * 64}:travel');
         DivineVideoDraft seriesDraft(String id, {int partsPublished = 0}) =>
             DivineVideoDraft.create(
               id: id,
@@ -1002,6 +1004,7 @@ void main() {
               hashtags: {},
               selectedApproach: 'video',
               maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesSelection: partsPublished > 0 ? existing : null,
               seriesPartsPublished: partsPublished,
               seriesPublishedUntil: partsPublished == 0
                   ? null
@@ -1043,6 +1046,7 @@ void main() {
                     ).captured.single
                     as DivineVideoDraft;
             expect(saved.id, 'draft_source');
+            expect(saved.seriesSelection, existing);
             expect(saved.seriesPartsPublished, 2);
             expect(saved.seriesPublishedUntil, const Duration(seconds: 12));
             verify(() => mockDraftStorageService.deleteDraft(draftId))

@@ -6,7 +6,7 @@ import 'package:openvine/models/video_editor/transition_geometry.dart';
 
 // A reverse or boomerang can overwrite a logical clip with different footage.
 (String, bool, bool) _source(DivineVideoClip clip) =>
-    (clip.id, clip.reversed, clip.boomerang != null);
+    (clip.splitSourceClipId ?? clip.id, clip.reversed, clip.boomerang != null);
 
 /// The length of the already posted footage still leading [edited].
 ///
@@ -36,12 +36,15 @@ Duration? seriesCheckpointAfterEdit({
     return until;
   }
 
-  final posted = <(String, bool, bool), ({Duration start, Duration end})>{};
+  // A split preserves one timeline occurrence across multiple disjoint
+  // trim windows. Other occurrences of the same file have their own IDs.
+  final posted =
+      <(String, bool, bool), List<({Duration start, Duration end})>>{};
   for (final (clip, start) in _clipStarts(original)) {
     if (start >= until) break;
     final played = until - start;
     final source = clip.sourceStartOffset + clip.trimStart;
-    posted[_source(clip)] = (
+    (posted[_source(clip)] ??= []).add((
       start:
           source +
           (start.isNegative
@@ -52,23 +55,34 @@ Duration? seriesCheckpointAfterEdit({
           (played >= clip.playbackDuration
               ? clip.trimmedDuration
               : clip.playbackOffsetToSourceOffset(played)),
-    );
+    ));
+  }
+  for (final spans in posted.values) {
+    spans.sort((a, b) => a.start.compareTo(b.start));
   }
 
   var end = Duration.zero;
   for (final (clip, start) in _clipStarts(edited)) {
-    final span = posted[_source(clip)];
+    final spans = posted[_source(clip)];
     final source = clip.sourceStartOffset + clip.trimStart;
     final firstFrame =
         source +
         (start.isNegative
             ? clip.playbackOffsetToSourceOffset(-start)
             : Duration.zero);
-    if (span == null || firstFrame < span.start || firstFrame >= span.end) {
+    // Undoing a split can join adjacent windows. Stop at the first gap.
+    var coveredUntil = firstFrame;
+    if (spans != null) {
+      for (final span in spans) {
+        if (span.start > coveredUntil) break;
+        if (span.end > coveredUntil) coveredUntil = span.end;
+      }
+    }
+    if (coveredUntil == firstFrame) {
       end = start;
       break;
     }
-    final covered = span.end - source;
+    final covered = coveredUntil - source;
     if (covered < clip.trimmedDuration) {
       end = start + clip.sourceOffsetToPlaybackOffset(covered);
       break;
