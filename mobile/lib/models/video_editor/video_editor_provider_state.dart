@@ -10,6 +10,7 @@ import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/caption_hashtags.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -157,6 +158,11 @@ class VideoEditorProviderState {
   /// another series is picked. A tag the creator removes or had already is
   /// not part of it. Not saved with a draft.
   final Set<String> seriesTags;
+
+  /// Defaults the creator has not claimed in the title or description.
+  Set<String> get inheritedOnlyTags => seriesTags.difference(
+    captionHashtags(title: title, description: description),
+  );
 
   /// Whether the audio from the original video can be reused in other videos.
   ///

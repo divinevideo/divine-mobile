@@ -57,8 +57,8 @@ class _SeriesTile extends ConsumerWidget {
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
       current: editor.seriesSelection,
-      // Not the tags another series filled in: those are that series' own.
-      postTags: [...editor.tags.difference(editor.seriesTags)],
+      // A series tag also in the caption is now the creator's own.
+      postTags: [...editor.tags.difference(editor.inheritedOnlyTags)],
     );
     if (picked == null || !context.mounted) return;
     await notifier.pickSeries(picked.selection);

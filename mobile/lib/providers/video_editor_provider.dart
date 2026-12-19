@@ -718,9 +718,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Library added to a series.
   Future<void> pickSeries(VideoSeriesSelection? selection) async {
     if (state.seriesSelection == selection) return;
-    final filled = state.seriesTags.difference(
-      captionHashtags(title: state.title, description: state.description),
-    );
+    final filled = state.inheritedOnlyTags;
     setSeriesSelection(selection);
     // Tags kept from the caption now belong to the creator, even if the
     // next pick has no defaults or its lookup is still pending.

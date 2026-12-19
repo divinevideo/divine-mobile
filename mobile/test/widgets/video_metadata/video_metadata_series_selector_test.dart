@@ -569,6 +569,29 @@ void main() {
         );
       });
 
+      testWidgets('prefills only the inherited tag also in the caption', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          seriesTags: {
+            '30005:$owner:thoughts': ['travel', 'comedy'],
+          },
+        );
+        final notifier = container.read(videoEditorProvider.notifier);
+        await notifier.pickSeries(
+          ExistingVideoSeries('30005:$owner:thoughts', name: 'Shower thoughts'),
+        );
+        notifier.updateMetadata(description: 'Day one #travel');
+        await tester.pumpAndSettle();
+        expect(container.read(videoEditorProvider).tags, {'travel', 'comedy'});
+
+        await openSheet(tester);
+        await openForm(tester);
+        expect(find.text('travel'), findsOneWidget);
+        expect(find.text('comedy'), findsNothing);
+      });
+
       testWidgets("starts a new series' episode tags with the post's own", (
         tester,
       ) async {
