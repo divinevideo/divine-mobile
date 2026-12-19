@@ -34,9 +34,16 @@ class VineKeyboardAwareFooter extends StatelessWidget {
   /// Whether to apply the platform bottom inset around [child].
   final bool includeSafeArea;
 
-  /// Bottom padding currently applied by the closest footer, including any
-  /// keyboard clearance. Composers with their own keyboard-replacement panel
-  /// use this animated value to share the space with the footer.
+  /// Returns the bottom padding the closest enclosing footer applies right
+  /// now, as it animates: the keyboard inset plus [keyboardClearance] while
+  /// a keyboard is up, 0 once it is down. Returns null when no footer
+  /// encloses [context].
+  ///
+  /// The footer only sees the inset its [MediaQuery] still carries, so under
+  /// a Scaffold that resizes for the keyboard this stays 0. The caller
+  /// rebuilds on every frame of the footer's animation. Composers with their
+  /// own keyboard-replacement panel use it to share the space with the
+  /// footer.
   static double? appliedKeyboardPaddingOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<_KeyboardFooterPadding>()
       ?.bottomPadding;
