@@ -802,6 +802,7 @@ void main() {
         final sockets = <WebSocket>[];
         final primerAccepted = Completer<void>();
         final autoReconnected = Completer<void>();
+        final reconnectedAuthReceived = Completer<void>();
         final preAuthOnReplacement = <String>[];
         final acceptedOnReplacement = <String>[];
         final replacementSettled = Completer<void>();
@@ -816,6 +817,8 @@ void main() {
           sockets.add(socket);
           if (connectionIndex == 1 && !autoReconnected.isCompleted) {
             autoReconnected.complete();
+            // The self-healed socket is challenged as it opens.
+            socket.add(jsonEncode(['AUTH', 'challenge-1']));
           }
           var authed = false;
           socket.listen((raw) {
@@ -824,6 +827,14 @@ void main() {
             final event = frame[1] as Map<String, dynamic>;
             final id = event['id'] as String;
             if (frame.first == 'AUTH') {
+              if (connectionIndex == 1) {
+                // Leave the self-healed socket's AUTH unanswered so
+                // forceReconnectAll replaces it mid-handshake.
+                if (!reconnectedAuthReceived.isCompleted) {
+                  reconnectedAuthReceived.complete();
+                }
+                return;
+              }
               authed = true;
               socket.add(jsonEncode(['OK', id, true, '']));
             } else if (!authed) {
@@ -874,11 +885,12 @@ void main() {
         final old = nostr.relayPool.getRelay(url)!;
         expect(old.relayStatus.alwaysAuth, isTrue);
 
-        // Drop socket 0 so the same RelayBase auto-reconnects unauthenticated
-        // while keeping alwaysAuth=true. Subsequent no-deadline publishes park
-        // in pendingAuthedMessages.
+        // Drop socket 0 so the same RelayBase auto-reconnects. Socket 1
+        // challenges as it opens and never answers our AUTH, so subsequent
+        // no-deadline publishes park in pendingAuthedMessages.
         await sockets.first.close();
         await autoReconnected.future.timeout(_answerDelay);
+        await reconnectedAuthReceived.future.timeout(_answerDelay);
         await pumpEventQueue();
         expect(old.relayStatus.alwaysAuth, isTrue);
         expect(old.relayStatus.authed, isFalse);

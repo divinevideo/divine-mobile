@@ -115,7 +115,13 @@ abstract class Relay {
   Future<bool> connect({void Function(String id)? onReplayFailure}) async {
     _connectionWorkInFlight++;
     try {
-      relayStatus.authed = false;
+      // NIP-42 state belongs to one socket, and is forgotten before the next
+      // one can be challenged: see [RelayStatus.alwaysAuth]. When [doConnect]
+      // reuses the live socket instead, its writes go out unparked and are
+      // kept for a replay should the relay turn out to want AUTH.
+      relayStatus
+        ..authed = false
+        ..alwaysAuth = false;
       var result = await doConnect();
       if (result) {
         if (connectionIsFresh) markSocketOpened();
@@ -454,11 +460,12 @@ abstract class Relay {
   /// Retains an already-written EVENT frame so it can be replayed if the relay
   /// turns out to want NIP-42 first.
   ///
-  /// [RelayStatus.alwaysAuth] only flips once a challenge has landed, so the
-  /// very first publish on a connection cannot be parked in
-  /// [pendingAuthedMessages] — it has to go out to provoke the challenge. A
-  /// fire-and-forget caller keeps no handle on that frame, so without a copy
-  /// here the post-AUTH flush has nothing to replay and the event is gone.
+  /// [RelayStatus.alwaysAuth] only flips once a challenge has landed on the
+  /// current socket, so the very first publish on a connection cannot be
+  /// parked in [pendingAuthedMessages] — it has to go out to provoke the
+  /// challenge. A fire-and-forget caller keeps no handle on that frame, so
+  /// without a copy here the post-AUTH flush has nothing to replay and the
+  /// event is gone.
   ///
   /// Bounded by [_maxSentFramesForAuthRetry], evicting oldest-first: this holds
   /// frames the relay has not answered, and a peer that stays silent must not

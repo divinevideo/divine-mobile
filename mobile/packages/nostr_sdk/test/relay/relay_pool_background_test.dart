@@ -1185,14 +1185,16 @@ void main() {
         final relay = makeRelay(url);
         expect(await pool.add(relay), isTrue);
         await pumpEventQueue();
-        if (requiresAuth) {
-          relay.relayStatus.alwaysAuth = true;
-        }
 
         pool.suspendIdleConnections(retainUrls: {});
         await pumpEventQueue();
         expect(pool.isConnectionSuspended(url), isTrue);
         expect(relay.relayStatus.authed, isFalse);
+        // Closing the socket forgets its challenge, so mark the relay as
+        // gating only now, or both variants would take the same path.
+        if (requiresAuth) {
+          relay.relayStatus.alwaysAuth = true;
+        }
 
         final sent = await pool.send([
           'EVENT',

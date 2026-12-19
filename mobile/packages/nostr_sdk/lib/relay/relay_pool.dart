@@ -373,11 +373,9 @@ class RelayPool {
   /// One-shot queries no relay took at all, so nothing can ever answer them.
   ///
   /// No relay ran `saveQuery`, so there is no terminal frame still owed and no
-  /// post-AUTH replay. A failed send does leave the raw `REQ` in the relay's
-  /// `pendingMessages` for the next `onConnected` to replay — `_isReqNaming`
-  /// only skips REQs naming a *saved* subscription — but a query that was
-  /// never saved has no [Subscription] to admit the results, so anything it
-  /// draws back drops at the subscription lookup. Waiting is therefore
+  /// post-AUTH replay. A failed send is not queued for the next socket either:
+  /// a query that was never saved has no [Subscription] to admit the results,
+  /// and nothing would ever `CLOSE` it. Waiting is therefore
   /// pointless: the caller's answer cannot change between here and its
   /// deadline. [requireAllRelaysSettled] used to wait anyway because
   /// completing looked identical to "every relay says there is nothing";
@@ -1707,8 +1705,16 @@ class RelayPool {
       } else {
         // Skip reconnect during query fan-out to avoid blocking
         // other relays while one dead relay tries exponential backoff.
+        // Never queue the REQ, and give the send the same deadline as the
+        // timeout: an unsaved query cannot take results, and a REQ written
+        // after this returns false would never be closed.
         final result = await relay
-            .send(message, skipReconnect: true)
+            .send(
+              message,
+              skipReconnect: true,
+              queueIfFailed: false,
+              deadline: clock.now().add(perRelaySendTimeout),
+            )
             .timeout(perRelaySendTimeout, onTimeout: () => false);
         if (result) {
           relay.saveQuery(subscription);
@@ -2300,11 +2306,11 @@ class RelayPool {
     // shown the gate is shut — it refused the REQ with auth-required, refused
     // our AUTH event, or we could never answer its challenge.
     //
-    // "No handshake" on its own is not that evidence: `alwaysAuth` latches for
-    // the session, so a relay that has just reconnected sits in exactly that
-    // state for the round trip before its challenge arrives. Treating that as
-    // settled would silently drop the results of every read-gated relay on
-    // cold start.
+    // "No handshake" on its own is not that evidence: a socket is known to
+    // gate before a handshake is under way when it refused a write with
+    // `auth-required`, and a handshake stops counting as live once it
+    // outlives [authHandshakeWindow]. Treating either as settled would drop
+    // the results of a read-gated relay that has not refused this read.
     if (relay.relayStatus.alwaysAuth && !relay.relayStatus.authed) {
       if (_hasLiveAuthHandshake(relay)) return true;
       return !_authGateClosed.contains(relay.url);
@@ -2452,10 +2458,11 @@ class RelayPool {
         // instead of stalling on stale hasSentFramesForAuthRetry.
         _prependRetainedAuthFrames(relay);
       }
-      // NIP-42 state belongs to one socket: `authed` is reset on connect and a
-      // fresh connection re-challenges from scratch. Carrying either marker
-      // across a transition would let a relay that swallowed our AUTH event
-      // read as "handshake outstanding" for the rest of the session.
+      // NIP-42 state belongs to one socket: `authed` and `alwaysAuth` are
+      // reset with the socket, and a fresh connection is challenged from
+      // scratch, if at all. Carrying the handshake markers below across a
+      // transition would let a relay that swallowed our AUTH event read as
+      // "handshake outstanding" for the rest of the session.
       _backgroundPendingAuthDeadlines.remove(relay);
       _backgroundAuthDrains.remove(relay)?.cancel();
       _authHandshakeStartedAt.remove(relay.url);
@@ -5710,7 +5717,10 @@ class RelayPool {
     return false;
   }
 
-  /// Configure a relay to always require authentication
+  /// Marks a relay's current socket as requiring authentication.
+  ///
+  /// Like a challenge, this lasts only until the socket is replaced, or until
+  /// [Relay.connect] is called on it: see [RelayStatus.alwaysAuth].
   void setRelayAlwaysAuth(String relayUrl, bool alwaysAuth) {
     var relay = _relays[relayUrl];
     if (relay != null) {
@@ -5718,7 +5728,8 @@ class RelayPool {
     }
   }
 
-  /// Configure multiple relays with authentication requirements
+  /// Marks each listed relay's current socket as requiring authentication,
+  /// until that socket is replaced or reconnected; see [setRelayAlwaysAuth].
   void configureRelayAuth(Map<String, bool> relayAuthConfig) {
     relayAuthConfig.forEach((url, alwaysAuth) {
       setRelayAlwaysAuth(url, alwaysAuth);
