@@ -110,16 +110,44 @@ class VideoSeriesPartPlan extends Equatable {
     required List<Duration> cuts,
     required int published,
     required Duration? publishedUntil,
-  }) => VideoSeriesPartPlan(
-    firstIndex: published,
-    windows: published > 0 && publishedUntil != null
-        ? videoSeriesPartWindowsAfter(
-            total,
-            publishedUntil: publishedUntil,
+    List<VideoSeriesPartWindow> publishedWindows = const [],
+  }) {
+    if (published == 0 || publishedUntil == null) {
+      return VideoSeriesPartPlan(
+        firstIndex: published,
+        windows: videoSeriesPartWindows(
+          total,
+          cuts: cuts,
+        ).skip(published).toList(),
+      );
+    }
+
+    // A reordered clip may interrupt the remaining footage. Cut each gap
+    // independently so a custom cut cannot pull posted frames into it.
+    final windows = <VideoSeriesPartWindow>[];
+    var cursor = publishedUntil;
+    for (final posted in publishedWindows) {
+      if (posted.start >= total) break;
+      if (posted.start > cursor) {
+        windows.addAll(
+          videoSeriesPartWindowsAfter(
+            posted.start,
+            publishedUntil: cursor,
             cuts: cuts,
-          )
-        : videoSeriesPartWindows(total, cuts: cuts).skip(published).toList(),
-  );
+          ),
+        );
+      }
+      cursor = _later(cursor, posted.end);
+    }
+    windows.addAll(
+      videoSeriesPartWindowsAfter(
+        total,
+        publishedUntil: cursor,
+        cuts: cuts,
+      ),
+    );
+    return VideoSeriesPartPlan(firstIndex: published, windows: windows);
+  }
 
   final List<VideoSeriesPartWindow> windows;
   final int firstIndex;

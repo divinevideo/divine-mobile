@@ -73,6 +73,7 @@ class VideoEditorProviderState {
     this.seriesPartsPublished = 0,
     this.seriesEpisodeNotAdded,
     this.seriesPublishedUntil,
+    this.seriesCheckpoint = const SeriesCheckpoint(),
     this.seriesOriginalClips = const [],
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
@@ -386,12 +387,13 @@ class VideoEditorProviderState {
   /// Where the parts already out end in the rendered video; see
   /// [DivineVideoDraft.seriesPublishedUntil].
   final Duration? seriesPublishedUntil;
+  final SeriesCheckpoint seriesCheckpoint;
 
   /// Timeline the checkpoint belongs to, unchanged across undo and redo.
   final List<DivineVideoClip> seriesOriginalClips;
 
   Duration? seriesPublishedUntilFor(List<DivineVideoClip> clips) =>
-      seriesCheckpointAfterEdit(
+      seriesCheckpoint.prefixAfterEdit(
         until: seriesPublishedUntil,
         original: seriesOriginalClips,
         edited: clips,
@@ -411,6 +413,7 @@ class VideoEditorProviderState {
       cuts: timeline.seriesCuts,
       published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
       publishedUntil: seriesPublishedUntilFor(timeline.clips),
+      publishedWindows: seriesCheckpoint.publishedWindows(timeline.clips),
     );
   }
 
@@ -570,6 +573,7 @@ class VideoEditorProviderState {
     String? seriesEpisodeNotAdded,
     bool clearSeriesEpisodeNotAdded = false,
     Duration? seriesPublishedUntil,
+    SeriesCheckpoint? seriesCheckpoint,
     List<DivineVideoClip>? seriesOriginalClips,
     bool clearSeriesPublishedUntil = false,
   }) {
@@ -673,6 +677,7 @@ class VideoEditorProviderState {
       seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
           ? null
           : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+      seriesCheckpoint: seriesCheckpoint ?? this.seriesCheckpoint,
       seriesOriginalClips: seriesOriginalClips ?? this.seriesOriginalClips,
       seriesPublishedUntil: clearSeriesPublishedUntil
           ? null

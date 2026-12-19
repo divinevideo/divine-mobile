@@ -89,6 +89,7 @@ class DivineVideoDraft {
     this.seriesPartsPublished = 0,
     this.seriesEpisodeNotAdded,
     this.seriesPublishedUntil,
+    this.seriesCheckpoint = const SeriesCheckpoint(),
   });
 
   factory DivineVideoDraft.create({
@@ -128,6 +129,7 @@ class DivineVideoDraft {
     int seriesPartsPublished = 0,
     String? seriesEpisodeNotAdded,
     Duration? seriesPublishedUntil,
+    SeriesCheckpoint seriesCheckpoint = const SeriesCheckpoint(),
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -171,6 +173,7 @@ class DivineVideoDraft {
       seriesPartsPublished: seriesPartsPublished,
       seriesEpisodeNotAdded: seriesEpisodeNotAdded,
       seriesPublishedUntil: seriesPublishedUntil,
+      seriesCheckpoint: seriesCheckpoint,
     );
   }
 
@@ -351,6 +354,7 @@ class DivineVideoDraft {
         final String episode when episode.isNotEmpty => episode,
         _ => null,
       },
+      seriesCheckpoint: SeriesCheckpoint.fromJson(json['seriesCheckpoint']),
       seriesPublishedUntil: switch (json['seriesPublishedUntilMs']) {
         final int ms when ms >= 0 => Duration(milliseconds: ms),
         _ => null,
@@ -557,12 +561,18 @@ class DivineVideoDraft {
   /// and does not post the part again.
   final String? seriesEpisodeNotAdded;
 
-  /// Where the parts of a draft that [postsAsSeries] already out end in its
-  /// rendered video, counting the one [seriesEpisodeNotAdded] names. A retry
-  /// cuts the rest from there, so parts already out stay as they were posted
-  /// when the cuts move since. Null for a draft saved before it was kept,
-  /// which goes on after its first [seriesPartsPublished] parts.
+  /// End of the posted prefix in this render, including a pending series
+  /// append. A reorder can leave a zero prefix with other posted stretches
+  /// in [seriesCheckpoint]. Older drafts may have only an episode count.
   final Duration? seriesPublishedUntil;
+
+  /// Posted sources carried across edits, including those moved past the
+  /// first unpublished frame.
+  final SeriesCheckpoint seriesCheckpoint;
+
+  /// Pin the latest posted prefix to the source timeline before editing it.
+  SeriesCheckpoint get seriesProgress =>
+      seriesCheckpoint.withPrefix(clips, seriesResumePosition);
 
   Duration get _seriesDuration =>
       finalRenderedClip?.duration ??
@@ -577,6 +587,7 @@ class DivineVideoDraft {
     cuts: seriesCuts,
     published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
     publishedUntil: seriesPublishedUntil,
+    publishedWindows: seriesCheckpoint.publishedWindows(clips),
   );
 
   /// Resolve count-only drafts against the original cuts before the editor
@@ -595,7 +606,7 @@ class DivineVideoDraft {
   /// The checkpoint expressed on a replacement timeline, including when
   /// media validation drops a missing source before a Library post.
   Duration? seriesPublishedUntilFor(List<DivineVideoClip> edited) =>
-      seriesCheckpointAfterEdit(
+      seriesProgress.prefixAfterEdit(
         until: seriesResumePosition,
         original: clips,
         edited: edited,
@@ -677,6 +688,7 @@ class DivineVideoDraft {
     String? seriesEpisodeNotAdded,
     bool clearSeriesEpisodeNotAdded = false,
     Duration? seriesPublishedUntil,
+    SeriesCheckpoint? seriesCheckpoint,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -756,6 +768,9 @@ class DivineVideoDraft {
     seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
         ? null
         : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+    seriesCheckpoint:
+        seriesCheckpoint ??
+        (clips == null ? this.seriesCheckpoint : seriesProgress),
     seriesPublishedUntil:
         seriesPublishedUntil ??
         (clips == null ||
@@ -921,6 +936,8 @@ class DivineVideoDraft {
     if (seriesPartsPublished > 0) 'seriesPartsPublished': seriesPartsPublished,
     if (seriesEpisodeNotAdded != null)
       'seriesEpisodeNotAdded': seriesEpisodeNotAdded,
+    if (!seriesCheckpoint.isEmpty)
+      'seriesCheckpoint': seriesCheckpoint.toJson(),
     if (seriesPublishedUntil case final until?)
       'seriesPublishedUntilMs': until.inMilliseconds,
   };

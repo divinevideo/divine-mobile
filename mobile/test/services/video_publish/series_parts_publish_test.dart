@@ -719,6 +719,41 @@ void main() {
         expect(published, ['publish_1_part3', 'publish_1_part4']);
       });
 
+      test('retry after reordering posts only the failed clip', () async {
+        const six = Duration(seconds: 6);
+        final a = _clip('a', six);
+        final b = _clip('b', six);
+        final original = _seriesDraft().copyWith(
+          clips: [a, b],
+          finalRenderedClip: _clip('original', six * 2),
+        );
+        DivineVideoDraft? saved;
+        when(() => drafts.saveDraft(any())).thenAnswer((call) async {
+          saved = call.positionalArguments.first as DivineVideoDraft;
+        });
+        final result = await publisher().publish(
+          original,
+          (part) async => part.id == 'publish_1_part1'
+              ? const PublishSuccess()
+              : const PublishError(PublishErrorKind.generic),
+        );
+        expect(result, isA<PublishError>());
+        expect(saved!.seriesPartsPublished, 1);
+        final reopened = DivineVideoDraft.fromJson(saved!.toJson(), '/tmp');
+        final edited = reopened.copyWith(
+          clips: [b, a],
+          finalRenderedClip: _clip('reordered', six * 2),
+        );
+        cuts.clear();
+        final retry = await publisher().publish(
+          DivineVideoDraft.fromJson(edited.toJson(), '/tmp'),
+          (_) async => const PublishSuccess(),
+        );
+        expect(retry, isA<PublishSuccess>());
+        expect(cuts, [(_windows.first, 'publish_1_part2')]);
+        expect(saved!.remainingSeriesPlan.windows, isEmpty);
+      });
+
       test('posts all of the remaining clip at its original episode index after a deletion', () async {
         final remaining = _clip('remaining', const Duration(seconds: 6));
         final retry = _seriesDraft(
