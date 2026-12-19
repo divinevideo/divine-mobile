@@ -257,7 +257,8 @@ class _PendingSticker extends StatelessWidget {
   static const double _size = 64;
 
   /// The X's tap area, centred on the sticker's top end corner, reaches this
-  /// far past it, so the tile makes room for it.
+  /// far past it, so the tile makes room for it. A shorter tile shrinks the
+  /// sticker towards its bottom start and keeps the X at its top end.
   static const double _overhang = 22;
 
   @override
