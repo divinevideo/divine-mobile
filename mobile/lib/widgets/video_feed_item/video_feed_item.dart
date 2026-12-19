@@ -603,7 +603,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                 pubkey: authorPubkey,
                                 displayNameHint: video.displayAuthorName,
                                 avatarUrlHint: avatarUrl,
-                                playingVideoId: video.id,
+                                playingVideoId: video.feedDedupKey,
                               )
                             : route.push<void>(context),
                         'open author profile',
@@ -633,7 +633,7 @@ class VideoOverlayActions extends ConsumerWidget {
                               // its tap target; nothing pads it.
                               UserAvatar(
                                 pubkey: authorPubkey,
-                                playingVideoId: video?.id,
+                                playingVideoId: video?.feedDedupKey,
                                 imageUrl: avatarUrl,
                                 name: displayName,
                                 // Pinned explicitly even though it equals the

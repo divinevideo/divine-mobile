@@ -89,6 +89,21 @@ void main() {
 
   group('watch', () {
     test(
+      'excludes an edit of the playing publication before playback',
+      () async {
+        final original = _video(2, tag: 'playing');
+        final edited = original.copyWith(
+          id: 'another-event',
+          eventCreatedAt: 4,
+        );
+        stub(Stream.value([edited, second]));
+        final card = observe(playing: original.feedDedupKey);
+        await pumpEventQueue();
+        expect(card.state.videos, [second]);
+      },
+    );
+
+    test(
       'avatar and card share reads and react to partial and complete playback',
       () async {
         stub(Stream.value([second, first, _video(1), _video(0)]));

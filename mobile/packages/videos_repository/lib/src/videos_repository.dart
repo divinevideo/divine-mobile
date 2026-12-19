@@ -6608,9 +6608,9 @@ class VideosRepository {
         final oldest = read.events.map((event) => event.createdAt).reduce(min);
         if (publishedAfter != null && oldest <= publishedAfter) break;
         if (cursor != null && oldest > cursor) break;
-        // A relay has no offset. Widen an all-tied boundary read while it
-        // is still returning additional IDs from that second.
-        if (cursor == oldest && fresh.isNotEmpty) {
+        // The first inclusive retry can repeat an entire page of ties.
+        // Widen once, then require new IDs before widening again.
+        if (cursor == oldest && (requested == limit || fresh.isNotEmpty)) {
           requested += limit;
           continue;
         }

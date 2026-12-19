@@ -26868,6 +26868,21 @@ void main() {
             )
             .last;
         expect(page, hasLength(3));
+        final filtered = VideosRepository(
+          nostrClient: mockNostrClient,
+          blockFilter: (author) => author == memberKey(2),
+        );
+        final initial = await filtered
+            .watchVideosByAuthors(
+              authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
+              limit: 2,
+              publishedAfter: 0,
+            )
+            .last;
+        expect(
+          initial.map((v) => v.id),
+          containsAll([videoIdFor(1), videoIdFor(3)]),
+        );
       });
 
       for (final cached in [0, 1]) {

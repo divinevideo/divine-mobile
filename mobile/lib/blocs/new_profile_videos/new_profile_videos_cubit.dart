@@ -23,7 +23,9 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState> {
           NewProfileVideosState(
             videos: [
               for (final video in videos)
-                if (video.id != playingVideoId) video,
+                if (video.feedDedupKey != playingVideoId &&
+                    video.id != playingVideoId)
+                  video,
             ],
           ),
         );
@@ -33,6 +35,8 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState> {
 
   final NewProfileVideosRepository _repository;
   final String profilePubkey;
+
+  /// The playing publication's feed key, or the event ID for legacy callers.
   final String? playingVideoId;
   late final StreamSubscription<List<VideoEvent>> _subscription;
 
