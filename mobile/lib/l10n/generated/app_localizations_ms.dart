@@ -19632,4 +19632,75 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Padam dan korbankan dana';
+
+  @override
+  String get desktopRailActivity => 'Aktiviti';
+
+  @override
+  String get desktopRailLibrary => 'Pustaka';
+
+  @override
+  String get desktopRailCreate => 'Cipta';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Maju automatik';
+
+  @override
+  String get desktopToggleReactions => 'Reaksi';
+
+  @override
+  String get desktopAboutMadeWith => 'Dibuat bersama';
+
+  @override
+  String get desktopProvenanceVerified => 'Disahkan';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Dirakam dengan kamera Divine dan ditandatangani pada peranti.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Cara kami mengesahkan';
+
+  @override
+  String get desktopMenuComment => 'Komen';
+
+  @override
+  String get desktopCopyLink => 'Salin pautan';
+
+  @override
+  String get desktopShareTitle => 'Kongsi loop';
+
+  @override
+  String get desktopShareSendTo => 'Hantar kepada';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Simpan ke Pustaka';
+
+  @override
+  String get desktopShareEscToClose => 'Esc untuk tutup';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Loop terkini';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Buka profil';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Diikuti oleh $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Diikuti oleh $first dan $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Diikuti oleh $first, $second dan $count lagi';
+  }
 }

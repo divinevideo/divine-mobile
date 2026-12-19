@@ -19202,4 +19202,75 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'ሰርዝ እና ገንዘቡን ጣል';
+
+  @override
+  String get desktopRailActivity => 'እንቅስቃሴ';
+
+  @override
+  String get desktopRailLibrary => 'ቤተ መፃህፍት';
+
+  @override
+  String get desktopRailCreate => 'ፍጠር';
+
+  @override
+  String get desktopToggleAutoAdvance => 'ራስ-ሰር ማስቀደም';
+
+  @override
+  String get desktopToggleReactions => 'ምላሾች';
+
+  @override
+  String get desktopAboutMadeWith => 'አብረው የሠሩት';
+
+  @override
+  String get desktopProvenanceVerified => 'ተረጋግጧል';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'በDivine ካሜራ ተቀርጾ በመሣሪያው ላይ ተፈርሟል።';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'እንዴት እንደምናረጋግጥ';
+
+  @override
+  String get desktopMenuComment => 'አስተያየት ይስጡ';
+
+  @override
+  String get desktopCopyLink => 'አገናኝ ይቅዱ';
+
+  @override
+  String get desktopShareTitle => 'ቀለበት ያጋሩ';
+
+  @override
+  String get desktopShareSendTo => 'ይላኩ ለ';
+
+  @override
+  String get desktopShareSaveToLibrary => 'ወደ ቤተ-መጽሐፍት ያስቀምጡ';
+
+  @override
+  String get desktopShareEscToClose => 'ለመዝጋት Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'የቅርብ ጊዜ ቀለበቶች';
+
+  @override
+  String get desktopCreatorOpenProfile => 'መገለጫ ይክፈቱ';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name ይከተላቸዋል';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first እና $second ይከተሏቸዋል';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first፣ $second እና ሌሎች $count ይከተሏቸዋል';
+  }
 }
