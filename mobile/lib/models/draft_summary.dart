@@ -15,6 +15,7 @@ class DraftSummary extends Equatable {
     required this.clipCount,
     this.coverThumbnailPath,
     this.seriesName,
+    this.hasPostTime = false,
     bool canAddToSeries = true,
   }) : _canAddToSeries = canAddToSeries;
 
@@ -26,11 +27,11 @@ class DraftSummary extends Equatable {
     clipCount: draft.clips.length,
     canAddToSeries:
         draft.seriesSelection == null &&
-        draft.scheduledAt == null &&
         draft.videoReplyContext == null &&
         draft.collabRoomId == null &&
         draft.sourceDraftId == null &&
         draft.publishedVideoEvent == null,
+    hasPostTime: draft.scheduledAt != null,
     seriesName: switch (draft.seriesSelection) {
       ExistingVideoSeries(:final name) => name,
       NewVideoSeries(:final name) => name,
@@ -46,6 +47,9 @@ class DraftSummary extends Equatable {
   final int clipCount;
   final String? coverThumbnailPath;
   final String? seriesName;
+
+  /// Whether the draft is to go out at a set time.
+  final bool hasPostTime;
   final bool _canAddToSeries;
 
   bool get canAddToSeries =>
@@ -66,6 +70,7 @@ class DraftSummary extends Equatable {
     clipCount,
     coverThumbnailPath,
     seriesName,
+    hasPostTime,
     canAddToSeries,
   ];
 }
