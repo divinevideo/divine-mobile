@@ -41,12 +41,14 @@ import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/router/router.dart';
+import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/services/og_viner_cache_service.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
@@ -425,14 +427,15 @@ void main() {
       Finder comments() =>
           find.bySemanticsIdentifier('desktop_stage_tab_comments');
 
-      Future<StreamController<VideoFeedBlocState>> typeAndNarrow(
+      Future<StreamController<VideoFeedBlocState>> pumpFeed(
         WidgetTester tester, {
+        Size size = const Size(1440, 900),
         bool auto = false,
       }) async {
         final states = StreamController<VideoFeedBlocState>.broadcast();
         addTearDown(states.close);
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.physicalSize = size;
         addTearDown(tester.view.reset);
         InfiniteVideoFeed.debugIsSupportedOverride = false;
         addTearDown(() => InfiniteVideoFeed.debugIsSupportedOverride = true);
@@ -506,7 +509,9 @@ void main() {
               child: Builder(
                 builder: (context) => DesktopLayoutScope(
                   isActive: desktopLayoutFits(MediaQuery.sizeOf(context)),
-                  child: const Scaffold(body: VideoFeedView()),
+                  child: const AdaptiveLayoutScope(
+                    child: Scaffold(body: VideoFeedView()),
+                  ),
                 ),
               ),
             ),
@@ -521,6 +526,14 @@ void main() {
               .setEnabled(enabled: true);
           await tester.pump();
         }
+        return states;
+      }
+
+      Future<StreamController<VideoFeedBlocState>> typeAndNarrow(
+        WidgetTester tester, {
+        bool auto = false,
+      }) async {
+        final states = await pumpFeed(tester, auto: auto);
         await tester.tap(comments());
         await tester.pump();
         await tester.pump();
@@ -583,6 +596,49 @@ void main() {
       }
 
       final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+      testWidgets('keeps compact edits when widening until dismissal', (
+        tester,
+      ) async {
+        await pumpFeed(tester, size: const Size(1099, 700));
+        final panel = CommentsPanelScope.maybeOf(
+          tester.element(find.byType(FeedVideos)),
+        )!;
+        unawaited(
+          panel.open(
+            CommentsPanelRequest(
+              video: videoFeedBloc.state.videos.first,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.enterText(find.byType(EditableText), draft);
+        await tester.pump();
+
+        Future<void> resize(double width, String text) async {
+          tester.view.physicalSize = Size(width, 700);
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(text), findsOneWidget);
+          expect(comments(), findsNothing);
+        }
+
+        await resize(1100, draft);
+        await resize(1099, draft);
+        const edited = 'the rest of the thought';
+        await tester.enterText(find.byType(EditableText), edited);
+        await resize(1100, edited);
+        panel.dismiss();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(comments(), findsOneWidget);
+        expect(find.text(edited, skipOffstage: false), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      }, variant: windows);
 
       testWidgets('Auto holds the hidden draft when the video loops', (
         tester,
