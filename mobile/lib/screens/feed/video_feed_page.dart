@@ -521,9 +521,13 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     final viewer = desktopEnabled
         ? ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))
         : null;
-    Widget onStage(Widget body, {bool canPage = false}) => DesktopStage(
+    Widget onStage(
+      Widget body, {
+      bool canPage = false,
+      bool suspended = false,
+    }) => DesktopStage(
       key: ValueKey(viewer),
-      suspended: !desktopLayout,
+      suspended: suspended,
       topBar: DesktopStageTopBar(
         onInteraction: _playbackBudget.recordInteraction,
       ),
@@ -749,7 +753,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 // the feed. It wraps the refresh indicator, so a scroll in the
                 // panel never pulls the feed to refresh, and the mode switch,
                 // so the feed's top bar stays over the feed.
-                final feedVideos = FeedTuningSwipeGate(
+                Widget feedVideos({
+                  required bool staged,
+                }) => FeedTuningSwipeGate(
                   enabled: feedTuningEnabled && !_isPeopleCardVisible,
                   onTuned: _onTuned,
                   child: FeedPeopleSuggestionsHost(
@@ -782,7 +788,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                       contextTitle: state.feedContextTitle,
                       currentIndex: clampedIndex,
                       isActive: _isNewFeedActive,
-                      stageStyle: desktopLayout ? const FeedStageStyle() : null,
+                      stageStyle: staged ? const FeedStageStyle() : null,
                       // The home feed stays mounted across tab switches and
                       // pushed routes (StatefulShellRoute keep-alive), so
                       // release the off-screen neighbour players and pause
@@ -834,35 +840,36 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     ),
                   ),
                 );
-                if (desktopLayout) {
-                  return onStage(
-                    RefreshIndicator(
-                      color: VineTheme.onPrimary,
-                      backgroundColor: VineTheme.vineGreen,
-                      onRefresh: () => _refreshFeed(context),
-                      child: feedVideos,
-                    ),
-                    canPage: true,
-                  );
-                }
-                final compact = FeedCommentsPanelHost(
-                  child: RefreshIndicator(
-                    color: VineTheme.onPrimary,
-                    backgroundColor: VineTheme.vineGreen,
-                    onRefresh: () => _refreshFeed(context),
-                    child: _KeyboardStableBottomInset(
-                      child: Stack(
-                        children: [
-                          feedVideos,
-                          FeedModeSwitch(
-                            onInteraction: _playbackBudget.recordInteraction,
-                          ),
-                        ],
-                      ),
+                Widget refresh(Widget child) => RefreshIndicator(
+                  color: VineTheme.onPrimary,
+                  backgroundColor: VineTheme.vineGreen,
+                  onRefresh: () => _refreshFeed(context),
+                  child: child,
+                );
+                final compact = refresh(
+                  _KeyboardStableBottomInset(
+                    child: Stack(
+                      children: [
+                        feedVideos(staged: false),
+                        FeedModeSwitch(
+                          onInteraction: _playbackBudget.recordInteraction,
+                        ),
+                      ],
                     ),
                   ),
                 );
-                return desktopEnabled ? onStage(compact) : compact;
+                return FeedCommentsPanelHost(
+                  key: ValueKey(viewer),
+                  layoutWhenClosed: desktopLayout
+                      ? onStage(
+                          refresh(feedVideos(staged: true)),
+                          canPage: true,
+                        )
+                      : null,
+                  child: desktopEnabled
+                      ? onStage(compact, suspended: true)
+                      : compact,
+                );
               },
             ),
           ),
