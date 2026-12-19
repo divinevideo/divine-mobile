@@ -10,6 +10,14 @@ bool isSeriesPartDraftId(String id, String? seriesId) {
       int.tryParse(id.substring(prefix.length)) != null;
 }
 
+/// Whether [id] belongs to an internal upload cut from [seriesId].
+bool isSeriesPartDraftId(String id, String? seriesId) {
+  if (seriesId == null) return false;
+  final prefix = '${seriesId}_part';
+  return id.startsWith(prefix) &&
+      int.tryParse(id.substring(prefix.length)) != null;
+}
+
 /// Where one part of a 60s recording sits in the rendered video.
 ///
 /// A 60s recording is posted as a series: one video per part, each at most
