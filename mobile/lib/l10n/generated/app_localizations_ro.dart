@@ -4227,6 +4227,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get authContinueWithGoogle => 'Continuă cu Google';
 
   @override
+  String get authContinueWithNostr => 'Continuă cu Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Această opțiune de conectare nu e disponibilă pe acest dispozitiv.';
 

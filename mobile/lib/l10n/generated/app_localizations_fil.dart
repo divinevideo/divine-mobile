@@ -4122,6 +4122,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get authContinueWithGoogle => 'Magpatuloy gamit ang Google';
 
   @override
+  String get authContinueWithNostr => 'Magpatuloy gamit ang Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Hindi available ang sign-in option na ito sa device na ito.';
 

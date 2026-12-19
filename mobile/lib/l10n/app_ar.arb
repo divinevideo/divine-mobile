@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "حدث خطأ ما. حاول مرة أخرى.",
   "authContinueWithApple": "المتابعة باستخدام Apple",
   "authContinueWithGoogle": "المتابعة باستخدام Google",
+  "authContinueWithNostr": "المتابعة باستخدام Nostr",
   "authSocialSignInUnavailable": "خيار تسجيل الدخول هذا غير متاح على هذا الجهاز.",
   "authSocialMailboxCodeTitle": "التحقق من البريد الإلكتروني",
   "authSocialMailboxCodeBody": "أرسلنا للتو رمزًا إلى بريدك الإلكتروني لتأكيد أن هذا العنوان يخصّك. يلزم إدخال الرمز لإكمال تسجيل الدخول. الرمز صالح لمدة 5 دقائق.",

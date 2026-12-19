@@ -4015,6 +4015,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authContinueWithGoogle => 'በGoogle ይቀጥሉ';
 
   @override
+  String get authContinueWithNostr => 'በNostr ይቀጥሉ';
+
+  @override
   String get authSocialSignInUnavailable => 'ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።';
 
   @override

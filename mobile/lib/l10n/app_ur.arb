@@ -1891,6 +1891,7 @@
   "authSignInErrorGeneric": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
   "authContinueWithApple": "Apple کے ساتھ جاری رکھیں",
   "authContinueWithGoogle": "Google کے ساتھ جاری رکھیں",
+  "authContinueWithNostr": "Nostr کے ساتھ جاری رکھیں",
   "authSocialSignInUnavailable": "سائن ان کا یہ طریقہ اس ڈیوائس پر دستیاب نہیں ہے۔",
   "authSocialMailboxCodeTitle": "اپنا ای میل دیکھیں",
   "authSocialMailboxCodeBody": "یہ تصدیق کرنے کے لیے کہ یہ پتہ آپ کا ہے، ہم نے ابھی آپ کو ایک کوڈ ای میل کیا ہے۔ سائن ان مکمل کرنے کے لیے اسے درج کریں۔ یہ 5 منٹ تک کارآمد ہے۔",

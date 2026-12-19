@@ -5244,6 +5244,7 @@
   "authSignInErrorGeneric": "May nangyaring mali. Subukan ulit.",
   "authContinueWithApple": "Magpatuloy gamit ang Apple",
   "authContinueWithGoogle": "Magpatuloy gamit ang Google",
+  "authContinueWithNostr": "Magpatuloy gamit ang Nostr",
   "authSocialSignInUnavailable": "Hindi available ang sign-in option na ito sa device na ito.",
   "authSocialMailboxCodeTitle": "I-check ang email mo",
   "authSocialMailboxCodeBody": "Nag-email kami sa'yo ng code para makumpirma na sa'yo ang address na ito. Ilagay ito para matapos ang pag-sign in. Valid ito nang 5 minuto.",

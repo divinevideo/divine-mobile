@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Något gick fel. Försök igen.",
   "authContinueWithApple": "Fortsätt med Apple",
   "authContinueWithGoogle": "Fortsätt med Google",
+  "authContinueWithNostr": "Fortsätt med Nostr",
   "authSocialSignInUnavailable": "Det här inloggningsalternativet finns inte på den här enheten.",
   "authSocialMailboxCodeTitle": "Kolla din e-post",
   "authSocialMailboxCodeBody": "Vi har precis mejlat dig en kod för att bekräfta att adressen är din. Ange den för att slutföra inloggningen. Den gäller i 5 minuter.",

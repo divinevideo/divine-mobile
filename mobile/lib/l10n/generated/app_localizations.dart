@@ -6773,6 +6773,12 @@ abstract class AppLocalizations {
   /// **'Continue with Google'**
   String get authContinueWithGoogle;
 
+  /// Welcome button and sign-in heading for people using an existing Nostr identity
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Nostr'**
+  String get authContinueWithNostr;
+
   /// Shown when Google or Apple sign-in cannot run on this device or build.
   ///
   /// In en, this message translates to:

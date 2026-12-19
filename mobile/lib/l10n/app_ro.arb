@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Ceva n-a mers bine. Încearcă din nou.",
   "authContinueWithApple": "Continuă cu Apple",
   "authContinueWithGoogle": "Continuă cu Google",
+  "authContinueWithNostr": "Continuă cu Nostr",
   "authSocialSignInUnavailable": "Această opțiune de conectare nu e disponibilă pe acest dispozitiv.",
   "authSocialMailboxCodeTitle": "Verifică-ți e-mailul",
   "authSocialMailboxCodeBody": "Tocmai ți-am trimis un cod pe e-mail ca să confirmăm că adresa e a ta. Introdu-l ca să termini conectarea. E valabil 5 minute.",

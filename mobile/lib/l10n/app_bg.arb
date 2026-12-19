@@ -6321,6 +6321,7 @@
   "authSignInErrorGeneric": "Нещо се обърка. Опитай отново.",
   "authContinueWithApple": "Продължи с Apple",
   "authContinueWithGoogle": "Продължи с Google",
+  "authContinueWithNostr": "Продължи с Nostr",
   "authSocialSignInUnavailable": "Този начин за вход не е наличен на това устройство.",
   "authSocialMailboxCodeTitle": "Провери имейла си",
   "authSocialMailboxCodeBody": "Току-що ти изпратихме код по имейл, за да потвърдим, че адресът е твой. Въведи го, за да завършиш влизането. Валиден е 5 минути.",

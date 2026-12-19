@@ -326,6 +326,7 @@ abstract final class AuthQueryParameters {
   static const selectedPubkey = 'selectedPubkey';
   static const email = 'email';
   static const recovery = 'recovery';
+  static const method = 'method';
   static const error = 'error';
   static const token = 'token';
   static const deviceCode = 'deviceCode';

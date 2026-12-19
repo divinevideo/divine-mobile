@@ -1891,6 +1891,7 @@
   "authSignInErrorGeneric": "Có gì đó không ổn. Vui lòng thử lại.",
   "authContinueWithApple": "Tiếp tục với Apple",
   "authContinueWithGoogle": "Tiếp tục với Google",
+  "authContinueWithNostr": "Tiếp tục với Nostr",
   "authSocialSignInUnavailable": "Cách đăng nhập này không khả dụng trên thiết bị này.",
   "authSocialMailboxCodeTitle": "Kiểm tra email của bạn",
   "authSocialMailboxCodeBody": "Chúng tôi vừa gửi cho bạn một mã qua email để xác nhận địa chỉ này là của bạn. Nhập mã để hoàn tất đăng nhập. Mã có hiệu lực trong 5 phút.",

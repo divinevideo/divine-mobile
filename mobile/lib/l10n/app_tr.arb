@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Bir şeyler ters gitti. Lütfen tekrar dene.",
   "authContinueWithApple": "Apple ile devam et",
   "authContinueWithGoogle": "Google ile devam et",
+  "authContinueWithNostr": "Nostr ile devam et",
   "authSocialSignInUnavailable": "Bu giriş seçeneği bu cihazda kullanılamıyor.",
   "authSocialMailboxCodeTitle": "E-postanı kontrol et",
   "authSocialMailboxCodeBody": "Bu adresin sana ait olduğunu doğrulamak için az önce bir kod gönderdik. Girişi tamamlamak için kodu gir. Kod 5 dakika geçerli.",

@@ -2220,6 +2220,7 @@
   "authSignInErrorGeneric": "ఏదో తప్పు జరిగింది. దయచేసి మళ్లీ ప్రయత్నించండి.",
   "authContinueWithApple": "Appleతో కొనసాగండి",
   "authContinueWithGoogle": "Googleతో కొనసాగండి",
+  "authContinueWithNostr": "Nostrతో కొనసాగండి",
   "authSocialSignInUnavailable": "ఈ సైన్ ఇన్ ఎంపిక ఈ పరికరంలో అందుబాటులో లేదు.",
   "authSocialMailboxCodeTitle": "మీ ఇమెయిల్‌ను చూడండి",
   "authSocialMailboxCodeBody": "ఈ చిరునామా మీదేనని నిర్ధారించడానికి మేము ఇప్పుడే మీకు ఒక కోడ్ పంపాము. సైన్ ఇన్ పూర్తి చేయడానికి దాన్ని నమోదు చేయండి. ఇది 5 నిమిషాలు చెల్లుతుంది.",

@@ -6291,6 +6291,7 @@
   "authSignInErrorGeneric": "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
   "authContinueWithApple": "በApple ይቀጥሉ",
   "authContinueWithGoogle": "በGoogle ይቀጥሉ",
+  "authContinueWithNostr": "በNostr ይቀጥሉ",
   "authSocialSignInUnavailable": "ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።",
   "authSocialMailboxCodeTitle": "ኢሜይልዎን ይመልከቱ",
   "authSocialMailboxCodeBody": "ይህ አድራሻ የእርስዎ መሆኑን ለማረጋገጥ አሁን ኮድ ልከንልዎታል። መግባትን ለመጨረስ ኮዱን ያስገቡ። ኮዱ ለ5 ደቂቃዎች ያገለግላል።",

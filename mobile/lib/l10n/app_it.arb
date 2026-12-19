@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Qualcosa è andato storto. Riprova.",
   "authContinueWithApple": "Continua con Apple",
   "authContinueWithGoogle": "Continua con Google",
+  "authContinueWithNostr": "Continua con Nostr",
   "authSocialSignInUnavailable": "Questo metodo di accesso non è disponibile su questo dispositivo.",
   "authSocialMailboxCodeTitle": "Controlla la tua email",
   "authSocialMailboxCodeBody": "Ti abbiamo appena inviato un codice via email per confermare che questo indirizzo è tuo. Inseriscilo per completare l'accesso. È valido per 5 minuti.",

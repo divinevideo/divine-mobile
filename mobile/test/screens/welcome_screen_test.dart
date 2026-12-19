@@ -30,6 +30,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:openvine/services/auth/account_session_store.dart';
@@ -172,8 +173,14 @@ void main() {
               ),
               GoRoute(
                 path: 'login-options',
-                builder: (context, state) =>
-                    const Scaffold(body: Text('Sign in')),
+                builder: (context, state) => Scaffold(
+                  body: Text(
+                    state.uri.toString() ==
+                            const LoginOptionsRouteData.nostr().location
+                        ? 'Nostr sign-in'
+                        : 'Sign in',
+                  ),
+                ),
               ),
             ],
           ),
@@ -342,6 +349,14 @@ void main() {
 
           expect(loads, 0);
           expect(find.text(l10n.authWatchClassicsAsGuest), findsOneWidget);
+          expect(
+            tester
+                .widget<DivineButton>(
+                  find.widgetWithText(DivineButton, l10n.authContinueWithNostr),
+                )
+                .onPressed,
+            isNull,
+          );
         },
       );
 
@@ -544,6 +559,64 @@ void main() {
         expect(find.text('Sign in with an existing account'), findsOneWidget);
       });
 
+      testWidgets('opens Nostr sign-in once Welcome consent is saved', (
+        tester,
+      ) async {
+        await useTallSurface(tester);
+        final saved = Completer<void>();
+        when(() => mockAuthService.acceptTerms())
+            .thenAnswer((_) => saved.future);
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final action = find.bySemanticsIdentifier(
+          SemanticIds.authContinueWithNostrButton,
+        );
+        expect(find.text('Continue with Nostr'), findsOneWidget);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        verify(() => mockAuthService.acceptTerms()).called(1);
+        expect(find.text('Nostr sign-in'), findsNothing);
+
+        saved.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nostr sign-in'), findsOneWidget);
+        expect(find.text('Sign in'), findsNothing);
+      });
+
+      testWidgets('Nostr sign-in recovers after consent storage fails', (
+        tester,
+      ) async {
+        await useTallSurface(tester);
+        when(() => mockAuthService.acceptTerms()).thenThrow(
+          const AccountStorageException(
+            'Terms acceptance readback did not match',
+          ),
+        );
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+        final action = find.bySemanticsIdentifier(
+          SemanticIds.authContinueWithNostrButton,
+        );
+
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authSignInFailed), findsOneWidget);
+        expect(find.text('Nostr sign-in'), findsNothing);
+        expect(action, findsOneWidget);
+
+        when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nostr sign-in'), findsOneWidget);
+        expect(find.text('Sign in'), findsNothing);
+        verify(() => mockAuthService.acceptTerms()).called(2);
+      });
+
       testWidgets('primary actions carry stable test anchors', (tester) async {
         // This one wants a phone viewport rather than the headroom above.
         await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -583,6 +656,7 @@ void main() {
 
         final l10n = lookupAppLocalizations(const Locale('de'));
         expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(find.text('Mit Nostr fortfahren'), findsOneWidget);
         expect(tester.takeException(), isNull);
         final logo = tester.getRect(
           find.descendant(
@@ -987,6 +1061,10 @@ void main() {
         expect(find.text('Use another account'), findsOneWidget);
         expect(find.text('Create new account'), findsOneWidget);
         expect(find.text('Sign back in'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.authContinueWithNostrButton),
+          findsNothing,
+        );
       });
 
       testWidgets('returning-user action labels fit on a phone viewport', (

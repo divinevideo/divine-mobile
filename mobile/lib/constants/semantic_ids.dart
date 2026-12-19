@@ -176,6 +176,8 @@ abstract class SemanticIds {
   /// disambiguated by position.
   static const String authCreateAccountButton = 'create_account_button';
   static const String authSignInButton = 'sign_in_button';
+  static const String authContinueWithNostrButton =
+      'continue_with_nostr_button';
   static const String authContinueAsButton = 'continue_as_button';
   static const String authUseAnotherAccountButton =
       'use_another_account_button';

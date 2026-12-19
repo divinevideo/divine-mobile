@@ -4100,6 +4100,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get authContinueWithGoogle => 'Fortsätt med Google';
 
   @override
+  String get authContinueWithNostr => 'Fortsätt med Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Det här inloggningsalternativet finns inte på den här enheten.';
 

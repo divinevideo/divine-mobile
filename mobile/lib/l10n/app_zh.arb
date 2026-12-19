@@ -1891,6 +1891,7 @@
   "authSignInErrorGeneric": "出了点问题，请重试。",
   "authContinueWithApple": "通过 Apple 继续",
   "authContinueWithGoogle": "通过 Google 继续",
+  "authContinueWithNostr": "通过 Nostr 继续",
   "authSocialSignInUnavailable": "此设备不支持这种登录方式。",
   "authSocialMailboxCodeTitle": "查看你的邮箱",
   "authSocialMailboxCodeBody": "我们刚给你发了一个验证码，用来确认这个邮箱属于你。输入验证码即可完成登录。验证码 5 分钟内有效。",

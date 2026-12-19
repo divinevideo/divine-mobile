@@ -89,6 +89,7 @@ void main() {
     String initialLocation = _loginOptionsPath,
     bool offerSocialSignIn = false,
     bool sessionExpired = false,
+    bool nostrOnly = false,
     AuthAnalyticsTracker? analyticsTracker,
   }) {
     when(
@@ -135,6 +136,7 @@ void main() {
               builder: (_, state) => LoginOptionsScreen(
                 initialEmail: state.uri.queryParameters['email'],
                 initialError: state.uri.queryParameters['error'],
+                nostrOnly: nostrOnly,
               ),
             ),
             GoRoute(
@@ -163,6 +165,44 @@ void main() {
   }
 
   group(LoginOptionsScreen, () {
+    group('Nostr sign-in', () {
+      for (final (String label, String destination) in [
+        ('Import Nostr key', 'Key Import'),
+        ('Connect with a signer app', 'Nostr Connect'),
+      ]) {
+        testWidgets('opens $destination directly from Nostr sign-in', (
+          tester,
+        ) async {
+          await tester.pumpWidget(createTestWidget(nostrOnly: true));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Continue with Nostr'), findsOneWidget);
+          expect(find.byType(DivineAuthTextField), findsNothing);
+          await tester.tap(find.widgetWithText(DivineButton, label));
+          await tester.pumpAndSettle();
+
+          expect(find.text(destination), findsOneWidget);
+        });
+      }
+
+      testWidgets('expired sessions still show the full sign-in screen', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          createTestWidget(
+            nostrOnly: true,
+            sessionExpired: true,
+            offerSocialSignIn: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DivineAuthTextField), findsNWidgets(2));
+        expect(find.text('Continue with Apple'), findsOneWidget);
+        expect(find.text('Continue with Nostr'), findsNothing);
+      });
+    });
+
     group('renders', () {
       testWidgets('displays Sign in title', (tester) async {
         await tester.pumpWidget(createTestWidget());
