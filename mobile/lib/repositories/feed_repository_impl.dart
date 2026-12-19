@@ -1,8 +1,6 @@
 // ABOUTME: Riverpod-backed FeedRepository delegating to existing feed providers.
 // ABOUTME: Resolves global feeds (For You/Popular/Classics/New) + static sources.
 
-import 'dart:async';
-
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
@@ -11,8 +9,6 @@ import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/new_videos_feed_provider.dart';
 import 'package:openvine/providers/popular_videos_feed_provider.dart';
-import 'package:openvine/providers/route_feed_providers.dart';
-import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/state/video_feed_state.dart';
 
 /// Identifies one of the global, keepAlive Riverpod feed providers that
@@ -29,8 +25,6 @@ enum _GlobalFeed { forYou, popular, classicVines, newVideos, newCreators }
 ///   [NewCreatorsViewSource]) — delegated to their
 ///   keepAlive feed providers, which already apply the block / platform
 ///   boundary filter in `build()`;
-/// * the aggregated Explore feed ([ExploreViewSource]) — backed reactively by
-///   `exploreTabVideosProvider`;
 /// * static sources ([SingleVideoViewSource], [VideoListViewSource]) —
 ///   delegated to a [StaticFeedRepository].
 ///
@@ -65,38 +59,6 @@ class RiverpodFeedRepository implements FeedRepository {
 
   bool _isStatic(ViewSource source) =>
       source is SingleVideoViewSource || source is VideoListViewSource;
-
-  /// Applies the standard feed boundary filter (platform support + shared
-  /// VideoEventService policy)
-  /// used by every feed surface.
-  List<VideoEvent> _applyBoundaryFilter(List<VideoEvent> videos) {
-    final videoEventService = _ref.read(videoEventServiceProvider);
-    return videoEventService.filterVideoList(
-      videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-    );
-  }
-
-  /// Live stream of the aggregated Explore tab feed.
-  ///
-  /// Backed by [exploreTabVideosProvider] (a `StateProvider`) so the open
-  /// fullscreen route reflects later Explore updates without a widget-owned
-  /// `StreamController`.
-  Stream<List<VideoEvent>> _watchExplore() {
-    final controller = StreamController<List<VideoEvent>>();
-    final subscription = _ref.listen<List<VideoEvent>?>(
-      exploreTabVideosProvider,
-      (_, next) {
-        if (controller.isClosed) return;
-        controller.add(_applyBoundaryFilter(next ?? const []));
-      },
-      fireImmediately: true,
-    );
-    controller.onCancel = () {
-      subscription.close();
-      return controller.close();
-    };
-    return controller.stream;
-  }
 
   /// Dart stream consumers are invisible to Riverpod's listener graph. Use a
   /// container subscription for each playback listener so derived feeds keep
@@ -170,7 +132,6 @@ class RiverpodFeedRepository implements FeedRepository {
   @override
   Stream<List<VideoEvent>> watchView(ViewSource source) {
     if (_isStatic(source)) return _static.watchView(source);
-    if (source is ExploreViewSource) return _watchExplore();
     final feed = _globalFeedFor(source);
     if (feed != null) {
       return _watchGlobalFeed(feed).map(
@@ -186,9 +147,6 @@ class RiverpodFeedRepository implements FeedRepository {
   @override
   Future<void> loadMore(ViewSource source) {
     if (_isStatic(source)) return _static.loadMore(source);
-    if (source is ExploreViewSource) {
-      return Future<void>.value();
-    }
     final feed = _globalFeedFor(source);
     if (feed != null) return _loadMoreFor(feed);
     throw UnsupportedError(
@@ -200,9 +158,6 @@ class RiverpodFeedRepository implements FeedRepository {
   @override
   Stream<bool> watchHasMore(ViewSource source) {
     if (_isStatic(source)) return _static.watchHasMore(source);
-    if (source is ExploreViewSource) {
-      return Stream<bool>.value(false);
-    }
     final feed = _globalFeedFor(source);
     if (feed != null) {
       return _watchGlobalFeed(feed).map((state) => state.hasMoreContent);

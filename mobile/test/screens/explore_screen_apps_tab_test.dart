@@ -72,7 +72,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.path),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               classicVinesAvailableProvider.overrideWith((ref) async => false),
               forYouAvailableProvider.overrideWithValue(false),
               curatedListsStateProvider.overrideWith(
@@ -107,7 +106,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.path),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               classicVinesAvailableProvider.overrideWith((ref) async => false),
               forYouAvailableProvider.overrideWithValue(false),
               curatedListsStateProvider.overrideWith(
@@ -144,7 +142,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.path),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
             exploreTabNameProvider.overrideWith((ref) => explorePopularTabName),
             classicVinesAvailableProvider.overrideWith((ref) async => false),
             forYouAvailableProvider.overrideWithValue(false),

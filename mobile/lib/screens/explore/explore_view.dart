@@ -7,7 +7,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tabs_cubit.dart';
@@ -28,7 +27,6 @@ import 'package:openvine/router/router.dart';
 import 'package:openvine/router/routes/find_people_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
-import 'package:openvine/screens/explore/widgets/explore_feed_content.dart';
 import 'package:openvine/screens/explore/widgets/explore_tab_bar.dart';
 import 'package:openvine/screens/explore/widgets/explore_tab_view.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
@@ -57,8 +55,6 @@ class ExploreView extends ConsumerStatefulWidget {
 
 class _ExploreViewState extends ConsumerState<ExploreView>
     with TickerProviderStateMixin, ReducedMotionTabControllerMixin {
-  // Feed mode and videos are derived from URL + providers - no internal state.
-
   /// Launch slug that matched no compiled tab name; kept until the featured
   /// configuration arrives so a deep link can still land on it.
   String? _pendingFeaturedSlug;
@@ -272,29 +268,10 @@ class _ExploreViewState extends ConsumerState<ExploreView>
 
     // Track tab change
     _tabs.trackTabChange(tabName);
-
-    // Exit feed or hashtag mode when user switches tabs
-    _resetToDefaultState();
-  }
-
-  void _resetToDefaultState() {
-    if (!mounted) return;
-
-    final pageContext = ref.read(pageContextProvider);
-    final shouldReset =
-        pageContext.whenOrNull(data: (ctx) => ctx.videoIndex != null) ?? false;
-
-    if (shouldReset) {
-      // Navigate back to grid mode (no videoIndex) — URL drives UI state.
-      // TabController's index persists across route changes.
-      context.go(ExploreScreen.path);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(exploreTabVideoUpdateListenerProvider);
-
     // Keep optional tabs in the list while their last availability is
     // rechecked.
     final classicsAvailable =
@@ -357,21 +334,6 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       });
     }
 
-    // Derive feed mode from URL
-    final isInFeedMode =
-        ref
-            .watch(pageContextProvider)
-            .whenOrNull(
-              data: (ctx) =>
-                  ctx.type == RouteType.explore && ctx.videoIndex != null,
-            ) ??
-        false;
-
-    // Hide tabs when in feed mode (watching a video)
-    if (isInFeedMode) {
-      return _buildContent();
-    }
-
     final grid = NavRoundedShell(
       child: Column(
         children: [
@@ -415,7 +377,6 @@ class _ExploreViewState extends ConsumerState<ExploreView>
         ],
       ),
     );
-    // The feed mode above has the fullscreen feed's own trace.
     return ScreenFrameTraceScope(screen: .explore, child: grid);
   }
 
@@ -423,44 +384,18 @@ class _ExploreViewState extends ConsumerState<ExploreView>
     // Covers tapping the already-active tab, which changes no index and so
     // never reaches onTabChanged.
     _spendLaunchIntent();
-
-    // Tapping the active tab exits feed/hashtag mode; otherwise switching tabs
-    // resets to grid mode if needed.
-    if (index == tabController.index) {
-      final isInFeedMode =
-          ref
-              .read(pageContextProvider)
-              .whenOrNull(data: (ctx) => ctx.videoIndex != null) ??
-          false;
-      if (isInFeedMode) {
-        _resetToDefaultState();
-      }
-    } else {
-      _resetToDefaultState();
-    }
   }
 
   Widget _buildContent() {
-    // Derive mode from URL (single source of truth) instead of internal state.
+    // Wait for pageContextProvider before mounting tabs so deep links to
+    // optional tabs do not eagerly mount the default tab on frame 1.
     return ref
         .watch(pageContextProvider)
         .when(
-          data: (ctx) {
-            final isInFeedMode =
-                ctx.type == RouteType.explore && ctx.videoIndex != null;
-
-            if (isInFeedMode) {
-              return ExploreFeedContent(
-                key: const Key('explore-feed'),
-                startIndex: ctx.videoIndex ?? 0,
-              );
-            }
-
-            return ExploreTabView(
-              controller: tabController,
-              tabsState: _tabsState,
-            );
-          },
+          data: (_) => ExploreTabView(
+            controller: tabController,
+            tabsState: _tabsState,
+          ),
           loading: () => const Center(child: BrandedLoadingIndicator()),
           error: (_, _) => Center(
             child: Text(

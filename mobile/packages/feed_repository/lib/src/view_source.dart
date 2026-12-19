@@ -182,15 +182,6 @@ final class UserListViewSource extends ViewSource {
   List<Object?> get props => [listId];
 }
 
-/// The aggregated Explore tab feed.
-final class ExploreViewSource extends ViewSource {
-  /// Creates an Explore view source.
-  const ExploreViewSource();
-
-  @override
-  List<Object?> get props => const [];
-}
-
 /// All videos in a category.
 final class CategoryViewSource extends ViewSource {
   /// Creates a category view source for [categoryName].

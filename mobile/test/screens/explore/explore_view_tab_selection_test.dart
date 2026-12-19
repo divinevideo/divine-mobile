@@ -286,7 +286,6 @@ void main() {
           routerLocationStreamProvider.overrideWith(
             (ref) => Stream.value(ExploreScreen.path),
           ),
-          exploreTabVideosProvider.overrideWith((ref) => null),
           classicVinesAvailableProvider.overrideWith(
             (ref) async => classicsAvailable,
           ),

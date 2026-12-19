@@ -12,7 +12,6 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/for_you_provider.dart';
-import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -69,7 +68,6 @@ void main() {
       routerLocationStreamProvider.overrideWith(
         (ref) => Stream.value(ExploreScreen.path),
       ),
-      exploreTabVideosProvider.overrideWith((ref) => null),
       classicVinesAvailableProvider.overrideWith((ref) async => false),
       forYouAvailableProvider.overrideWithValue(false),
       curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
