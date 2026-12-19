@@ -664,22 +664,16 @@ class CuratedListEditDraft extends Equatable {
         desired['localEditDraft'] != null) {
       throw const FormatException('Invalid list edit draft');
     }
-    // A changed description in an older draft is an explicit edit. The
-    // private side of a visibility change never had a content fallback.
-    final explicit =
-        baseline['description'] != desired['description'] ||
-        baseline['isPublic'] == false;
+    // Compare the original snapshots verbatim. Applying legacy content
+    // filtering to either side can invent an edit on a visibility change
+    // or turn an explicit clear into a no-op. The reconciler inherits
+    // unchanged descriptions from the signed revision.
     return CuratedListEditDraft(
-      // Preserve the original value too. Otherwise clearing a signed tag
-      // that resembles the old content fallback becomes a no-op.
       baseline: CuratedList.fromJson({
         ...baseline,
-        if (explicit) 'explicitDescription': true,
+        'explicitDescription': true,
       }),
-      desired: CuratedList.fromJson({
-        ...desired,
-        if (explicit) 'explicitDescription': true,
-      }),
+      desired: CuratedList.fromJson({...desired, 'explicitDescription': true}),
       canReplay: json['canReplay'] as bool? ?? true,
     );
   }

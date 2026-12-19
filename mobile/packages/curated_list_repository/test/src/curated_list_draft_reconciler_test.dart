@@ -412,6 +412,49 @@ void main() {
         isNull,
       );
     });
+    for (final makePrivate in [true, false]) {
+      test(
+        'legacy unchanged descriptions inherit remote text (private: $makePrivate)',
+        () {
+          const text = 'Curated video list: Original';
+          final before = base.copyWith(description: text, nostrEventId: a);
+          final draft = CuratedListEditDraft.fromJson({
+            'version': 1,
+            'baseline': before.toJson()..remove('explicitDescription'),
+            'desired': before.toJson()
+              ..remove('explicitDescription')
+              ..['name'] = 'New name'
+              ..['isPublic'] = !makePrivate,
+          });
+          for (final remote in [
+            before,
+            before.copyWith(clearDescription: true),
+            before.copyWith(clearDescription: true, nostrEventId: b),
+            before.copyWith(description: 'Remote edit', nostrEventId: c),
+          ]) {
+            final result = CuratedListDraftReconciler.reconcile(draft, remote);
+            expect(result?.name, 'New name');
+            expect(result?.description, remote.description);
+            expect(result?.isPublic, !makePrivate);
+          }
+          expect(draft.baseline.description, text);
+          expect(draft.desired.description, text);
+          final queued = draft.desired.copyWith(localEditDraft: draft);
+          final clear = CuratedListDraftReconciler.stage(
+            queued,
+            queued.copyWith(clearDescription: true),
+          );
+          final restarted = CuratedListEditDraft.fromJson(clear.toJson());
+          final result = CuratedListDraftReconciler.reconcile(
+            restarted,
+            before,
+          );
+          expect(result, isNotNull);
+          expect(result!.description, isNull);
+        },
+      );
+    }
+
     for (final replacement in [null, 'New text']) {
       for (final tagged in [true, false]) {
         test('upgrades a legacy edit to $replacement (tagged: $tagged)', () {
