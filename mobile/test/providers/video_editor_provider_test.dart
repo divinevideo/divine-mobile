@@ -15,6 +15,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show BuildContext, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
@@ -50,6 +52,8 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
+import 'package:openvine/services/c2pa_trust_anchor_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
@@ -2205,6 +2209,57 @@ void main() {
             reason:
                 'the rendered clip is kept — only the credential is missing',
           );
+        },
+      );
+
+      test(
+        'clears a failed trust-anchor fetch even when no rendered clip exists '
+        'yet so the replacement render fetches fresh anchors',
+        () async {
+          const pem =
+              '-----BEGIN CERTIFICATE-----\n'
+              'MIIB\n'
+              '-----END CERTIFICATE-----\n';
+          var now = DateTime.utc(2026, 12, 19, 12);
+          var requests = 0;
+          final httpClient = MockClient((_) async {
+            requests++;
+            if (requests == 1) {
+              return http.Response('unavailable', 503);
+            }
+            return http.Response(pem, 200);
+          });
+          addTearDown(httpClient.close);
+
+          final anchors = C2paTrustAnchorService(
+            httpClient: httpClient,
+            now: () => now,
+          );
+          C2paSigningService.defaultSourceVerifierOverride =
+              ClipProvenanceVerifier(trustAnchors: anchors);
+          addTearDown(
+            () => C2paSigningService.defaultSourceVerifierOverride = null,
+          );
+
+          // Initial failed anchor fetch memoizes the failure for refetchInterval.
+          expect(await anchors.load(forceRefresh: true), isNull);
+          expect(requests, 1);
+
+          // Simulate a late clip proof having cleared finalRenderedClip before
+          // the user taps Regenerate on the still-open prompt.
+          final notifier = container.read(videoEditorProvider.notifier);
+          expect(container.read(videoEditorProvider).finalRenderedClip, isNull);
+
+          await notifier.retryC2paSigning();
+
+          // Still well inside refetchInterval: without forgetting the failed
+          // memo before the clip == null fallback, this would reuse null
+          // without issuing a second request.
+          now = now.add(const Duration(seconds: 5));
+          final loaded = await anchors.load(forceRefresh: true);
+          expect(requests, 2);
+          expect(loaded?.pem, pem);
+          expect(loaded?.isFresh, isTrue);
         },
       );
     });

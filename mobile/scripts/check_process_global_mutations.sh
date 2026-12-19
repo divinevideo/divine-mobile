@@ -127,6 +127,7 @@ RESET_TO_DEFAULT_GLOBALS=(
   'VideoEditorRenderService\.limitClipDurationOverride:null'
   'NativeProofModeService\.proofFileOverride:null'
   'NativeProofModeService\.c2paSigningServiceFactoryOverride:null'
+  'C2paSigningService\.defaultSourceVerifierOverride:null'
   'InfiniteVideoFeed\.debugIsSupportedOverride:null'
   'Nip19\.debugLogSink:null'
 )
