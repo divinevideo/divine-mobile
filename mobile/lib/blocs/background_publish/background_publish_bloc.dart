@@ -467,6 +467,7 @@ class BackgroundPublishBloc
         seriesPartsPublished: copy.seriesPartsPublished,
         seriesEpisodeNotAdded: copy.seriesEpisodeNotAdded,
         clearSeriesEpisodeNotAdded: copy.seriesEpisodeNotAdded == null,
+        seriesCheckpoint: copy.seriesProgress,
         seriesPublishedUntil: copy.seriesPublishedUntilFor(source.clips),
         skipUpdateLastModified: true,
       ),

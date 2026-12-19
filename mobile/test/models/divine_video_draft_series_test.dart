@@ -202,6 +202,40 @@ void main() {
         },
       );
 
+      test('cuts only unpublished spans on either side of a moved split', () {
+        const six = Duration(seconds: 6);
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        final source = draft.clips.single.copyWith(duration: six * 2);
+        final posted = draft.copyWith(
+          clips: [source],
+          seriesPartsPublished: 1,
+          seriesPublishedUntil: six,
+        );
+        final (head, tail) = VideoEditorSplitService.trimSplit(
+          sourceClip: source,
+          splitPosition: const Duration(seconds: 9),
+        );
+        // The tail is new. The head starts with the six seconds already out.
+        final edited = posted.copyWith(
+          clips: [tail, head],
+          seriesCuts: const [
+            Duration(seconds: 2),
+            Duration(seconds: 5),
+            Duration(seconds: 10),
+          ],
+        );
+        final reopened = DivineVideoDraft.fromJson(edited.toJson(), '/tmp');
+        expect(
+          reopened.remainingSeriesPlan.indexed.map(
+            (part) => (part.$1, part.$2.start.inSeconds, part.$2.end.inSeconds),
+          ),
+          [(1, 0, 2), (2, 2, 3), (3, 9, 10), (4, 10, 12)],
+        );
+        expect(reopened.copyWith(clips: [source]).seriesPublishedUntil, six);
+      });
+
       for (final splitAt in [3, 9]) {
         test('splitting at ${splitAt}s keeps the published six seconds', () {
           const total = Duration(seconds: 12);
@@ -302,13 +336,13 @@ void main() {
             first.copyWith(
               transition: const ClipTransition(
                 type: ClipTransitionType.dissolve,
-                duration: Duration(milliseconds: 500),
+                duration: Duration(milliseconds: 400),
               ),
             ),
             second,
           ],
         );
-        expect(edited.seriesPublishedUntil, const Duration(milliseconds: 5500));
+        expect(edited.seriesPublishedUntil, const Duration(milliseconds: 5600));
       });
 
       test('round-trips a part that is out but not in its series', () {

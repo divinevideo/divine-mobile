@@ -202,6 +202,7 @@ class SeriesPartsPublish {
       seriesEpisodeNotAdded: saved?.seriesEpisodeNotAdded,
       clearSeriesEpisodeNotAdded:
           saved != null && saved.seriesEpisodeNotAdded == null,
+      seriesCheckpoint: saved?.seriesProgress,
       seriesPublishedUntil: saved?.seriesPublishedUntilFor(series.clips),
       skipUpdateLastModified: true,
     );

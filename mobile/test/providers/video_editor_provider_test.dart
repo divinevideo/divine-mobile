@@ -4287,6 +4287,41 @@ void main() {
           );
         });
 
+        test(
+          'preview and autosave skip a posted clip moved to the end',
+          () async {
+            const six = Duration(seconds: 6);
+            final original = draftWith(null);
+            final first = original.clips.single.copyWith(duration: six);
+            final next = first.copyWith(id: 'next');
+            when(() => mockDraftStorage.getDraftById('draft-series'))
+                .thenAnswer(
+                  (_) async => original.copyWith(
+                    clips: [first, next],
+                    maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                    seriesPartsPublished: 1,
+                    seriesPublishedUntil: six,
+                  ),
+                );
+            final notifier = container.read(videoEditorProvider.notifier);
+            await notifier.restoreDraft('draft-series');
+            container.read(clipManagerProvider.notifier).replaceClips(
+              [next, first],
+              autosave: false,
+            );
+            final preview = container
+                .read(videoEditorProvider)
+                .seriesPlanFor(
+                  container.read(clipManagerProvider),
+                );
+            expect(preview.indexed, [
+              (1, const VideoSeriesPartWindow(start: Duration.zero, end: six)),
+            ]);
+            final saved = notifier.getActiveDraft(isAutosave: true);
+            expect(saved.remainingSeriesPlan, preview);
+          },
+        );
+
         for (final delete in [true, false]) {
           test(
             'repositions the checkpoint after ${delete ? 'deleting' : 'trimming'} the published clip',
