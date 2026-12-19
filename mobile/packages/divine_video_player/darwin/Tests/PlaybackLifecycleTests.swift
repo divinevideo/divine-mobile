@@ -46,8 +46,15 @@ struct PlaybackLifecycleTests {
         precondition(phone.requestPlay(applicationActive: true, allowDeferredStart: true))
         phone.background(wasPlaying: true)
         phone.cancelPendingPlay()
-        precondition(!phone.foreground(pendingSeek: false),
-                     "A pause while inactive must cancel the earlier resume too")
+        precondition(phone.foreground(pendingSeek: false),
+                     "A pause while inactive keeps the resume of a clip that was playing (#9838)")
+
+        var replaced = PlaybackLifecycle(requiresExplicitPlayback: false)
+        replaced.background(wasPlaying: true)
+        _ = replaced.requestPlay(applicationActive: false, allowDeferredStart: true)
+        replaced.forgetResume()
+        precondition(!replaced.foreground(pendingSeek: false),
+                     "New media, a stop or disposal must forget every resume")
 
         for explicit in [true, false] {
             var mac = PlaybackLifecycle(requiresExplicitPlayback: explicit)
