@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/followers/follower_visibility.dart';
+import 'package:openvine/blocs/local_follow_edits/local_follow_edits_cubit.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
@@ -307,7 +308,10 @@ class _CreatorStat extends StatelessWidget {
 /// the viewer, without saying why.
 ///
 /// A follow or unfollow made here, by the button or from More, moves the
-/// creator's follower count, and one that fails is reported once.
+/// creator's follower count, and one that fails is reported once. So does
+/// one made on the video beside the tab, by the badge on the creator's avatar:
+/// the badge has a list of its own, so the row remembers which accounts the
+/// viewer edited while it was open.
 class _CreatorActions extends ConsumerWidget {
   const _CreatorActions({
     required this.pubkey,
@@ -333,7 +337,8 @@ class _CreatorActions extends ConsumerWidget {
     final viewer = ref.watch(
       nostrSessionProvider.select((session) => session.signedInPubkey),
     );
-    return MultiBlocListener(
+    final followRepository = ref.watch(followRepositoryProvider);
+    final actions = MultiBlocListener(
       listeners: [
         OwnFollowCountListener(pubkey: pubkey, viewerPubkey: viewer),
         BlocListener<MyFollowingBloc, MyFollowingState>(
@@ -385,6 +390,13 @@ class _CreatorActions extends ConsumerWidget {
             ),
         ],
       ),
+    );
+    return BlocProvider(
+      key: ValueKey(followRepository),
+      // Not lazy: it has to be listening before the edit it remembers.
+      lazy: false,
+      create: (_) => LocalFollowEditsCubit(followRepository: followRepository),
+      child: actions,
     );
   }
 }

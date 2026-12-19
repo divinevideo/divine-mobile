@@ -16,6 +16,7 @@ import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -31,9 +32,11 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_creator.dart';
+import 'package:openvine/widgets/video_feed_item/video_follow_button.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:riverpod/misc.dart' show Override;
 
+import '../../helpers/recording_consumption_analytics.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -71,6 +74,72 @@ class _FakeCommunityContentLabelService extends CommunityContentLabelService {
 
   @override
   Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
+}
+
+/// A follow list edited the way [FollowRepository] edits it: it names the
+/// viewer's edit, shows it at once, and takes it back when its publish fails.
+class _FakeFollowRepository extends Fake implements FollowRepository {
+  _FakeFollowRepository({required this.followers});
+
+  /// Who follows every profile asked about.
+  final FollowersSnapshot followers;
+
+  final _lists = StreamController<List<String>>.broadcast();
+  final _localEdits = StreamController<String>.broadcast(sync: true);
+  List<String> _following = const [];
+
+  /// Ends the follow in flight: complete it to publish, fail it to roll back.
+  final publish = Completer<void>();
+
+  /// A list arriving from a cache or a relay, which is nobody's edit here.
+  void loadList(List<String> pubkeys) {
+    _following = pubkeys;
+    _lists.add(followingPubkeys);
+  }
+
+  @override
+  List<String> get followingPubkeys => List.unmodifiable(_following);
+
+  @override
+  bool isFollowing(String pubkey) => _following.contains(pubkey);
+
+  @override
+  Stream<List<String>> get followingStream => _lists.stream;
+
+  @override
+  Stream<String> get localFollowEditStream => _localEdits.stream;
+
+  @override
+  Stream<CacheResult<FollowingSnapshot>> watchMyFollowingCached() =>
+      Stream.value(
+        CacheResult.live(
+          FollowingSnapshot(
+            pubkeys: followingPubkeys,
+            count: _following.length,
+          ),
+        ),
+      );
+
+  @override
+  Stream<CacheResult<FollowersSnapshot>> watchOthersFollowersCached(
+    String pubkey, {
+    bool forceRefresh = false,
+  }) => Stream.value(CacheResult.live(followers));
+
+  @override
+  Future<FollowOutcome> followWithResult(String pubkey) async {
+    _localEdits.add(pubkey);
+    _following = [..._following, pubkey];
+    _lists.add(followingPubkeys);
+    try {
+      await publish.future;
+    } on Object {
+      _following = _following.where((other) => other != pubkey).toList();
+      _lists.add(followingPubkeys);
+      rethrow;
+    }
+    return FollowOutcome.published;
+  }
 }
 
 void main() {
@@ -133,9 +202,11 @@ void main() {
       bool canTarget = true,
       bool isDmRestricted = false,
       Nip05VerificationStatus verification = Nip05VerificationStatus.verified,
+      MyFollowingBloc? followingBloc,
       OthersFollowersBloc? followersBloc,
       OtherProfileBloc? otherProfileBloc,
       FollowRepository? followRepository,
+      Widget? beside,
       List<Override> moreOverrides = const [],
     }) async {
       tester.view.physicalSize = const Size(400, 900);
@@ -179,21 +250,32 @@ void main() {
           nostrSession: NostrSessionReadiness.identityKnown(pubkey: viewer),
           mockFollowRepository: followRepository,
           home: Scaffold(
-            body: MultiBlocProvider(
-              providers: [
-                BlocProvider<MyFollowingBloc>.value(value: following),
-                BlocProvider<OthersFollowersBloc>.value(
-                  value: followersBloc ?? followers,
+            body: Column(
+              children: [
+                ?beside,
+                Expanded(
+                  child: MultiBlocProvider(
+                    providers: [
+                      BlocProvider<MyFollowingBloc>.value(
+                        value: followingBloc ?? following,
+                      ),
+                      BlocProvider<OthersFollowersBloc>.value(
+                        value: followersBloc ?? followers,
+                      ),
+                      BlocProvider<ProfileFeedCubit>.value(value: feed),
+                      if (otherProfileBloc != null)
+                        BlocProvider<OtherProfileBloc>.value(
+                          value: otherProfileBloc,
+                        ),
+                    ],
+                    child: DesktopStageCreatorView(
+                      pubkey: pubkey ?? creator,
+                      viewerPubkey: viewer,
+                      videoId: '1' * 64,
+                    ),
+                  ),
                 ),
-                BlocProvider<ProfileFeedCubit>.value(value: feed),
-                if (otherProfileBloc != null)
-                  BlocProvider<OtherProfileBloc>.value(value: otherProfileBloc),
               ],
-              child: DesktopStageCreatorView(
-                pubkey: pubkey ?? creator,
-                viewerPubkey: viewer,
-                videoId: '1' * 64,
-              ),
             ),
           ),
         ),
@@ -541,6 +623,9 @@ void main() {
         ).thenReturn(MyFollowingState(followingPubkeys: [creator]));
         final followRepository = _MockFollowRepository();
         when(() => followRepository.unfollow(any())).thenAnswer((_) async {});
+        when(
+          () => followRepository.localFollowEditStream,
+        ).thenAnswer((_) => const Stream.empty());
         await pumpTab(
           tester,
           otherProfileBloc: otherProfile,
@@ -646,6 +731,107 @@ void main() {
             viewer,
           ),
         );
+      });
+
+      group('with the follow badge of the video beside it', () {
+        /// The tab over the lists [DesktopStageCreator] makes for it, under
+        /// the badge the video carries, which makes a list of its own.
+        ///
+        /// Returns the follow list all three share. It is made here, inside
+        /// the test: a future made in `setUp` never completes for a widget
+        /// test.
+        Future<_FakeFollowRepository> pumpTabBesideBadge(
+          WidgetTester tester,
+        ) async {
+          final follows = _FakeFollowRepository(
+            followers: FollowersSnapshot(pubkeys: friends, count: 41),
+          );
+          final blocklist = _MockContentBlocklistRepository();
+          when(() => blocklist.isBlocked(any())).thenReturn(false);
+          final realFollowing = MyFollowingBloc(
+            followRepository: follows,
+            contentBlocklistRepository: blocklist,
+            consumptionAnalytics: ConsumptionAnalyticsTracker(
+              analytics: RecordingConsumptionAnalytics.new,
+            ),
+          )..add(const MyFollowingListLoadRequested());
+          // Not awaited: awaited from a widget test, this close never returns.
+          addTearDown(() => unawaited(realFollowing.close()));
+          final realFollowers = OthersFollowersBloc(
+            followRepository: follows,
+            contentBlocklistRepository: blocklist,
+            currentUserPubkey: viewer,
+          )..add(OthersFollowersListLoadRequested(creator));
+          addTearDown(realFollowers.close);
+          await pumpTab(
+            tester,
+            followingBloc: realFollowing,
+            followersBloc: realFollowers,
+            followRepository: follows,
+            beside: VideoFollowButton(pubkey: creator, videoId: '1' * 64),
+            moreOverrides: [
+              contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+            ],
+          );
+          await tester.pump();
+          return follows;
+        }
+
+        testWidgets('the count shown rises by one with a follow made on the '
+            'badge, and stays once it is published', (tester) async {
+          final follows = await pumpTabBesideBadge(tester);
+          expect(find.text('41'), findsOneWidget);
+
+          await tester.tap(find.byType(DivineFollowButton));
+          await tester.pump();
+          await tester.pump();
+
+          expect(follows.isFollowing(creator), isTrue);
+          expect(find.text('42'), findsOneWidget);
+          expect(find.text('41'), findsNothing);
+
+          follows.publish.complete();
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.text('42'), findsOneWidget);
+        });
+
+        testWidgets('the count comes back when the follow made on the badge '
+            'fails', (tester) async {
+          final follows = await pumpTabBesideBadge(tester);
+          await tester.tap(find.byType(DivineFollowButton));
+          await tester.pump();
+          await tester.pump();
+          expect(find.text('42'), findsOneWidget);
+
+          // The follow could not be published: the list takes it back.
+          follows.publish.completeError(Exception('publish failed'));
+          await tester.pump();
+          await tester.pump();
+
+          expect(follows.isFollowing(creator), isFalse);
+          expect(find.text('41'), findsOneWidget);
+          expect(find.text('42'), findsNothing);
+        });
+
+        testWidgets('does not count a follow that only arrived with the '
+            'list', (tester) async {
+          final follows = await pumpTabBesideBadge(tester);
+          expect(find.text('41'), findsOneWidget);
+
+          follows.loadList([creator]);
+          await tester.pump();
+          await tester.pump();
+
+          // The list reached the tab: its button says so.
+          expect(
+            find.widgetWithText(DivineButton, l10n.profileFollowingLabel),
+            findsOneWidget,
+          );
+          expect(find.text('41'), findsOneWidget);
+          expect(find.text('42'), findsNothing);
+        });
       });
 
       testWidgets('asks before it unfollows', (tester) async {

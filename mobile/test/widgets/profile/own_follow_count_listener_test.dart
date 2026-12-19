@@ -1,5 +1,5 @@
 // ABOUTME: Tests that a profile's follower count moves with the viewer's own
-// ABOUTME: follow of it, and only with a follow made through the same bloc
+// ABOUTME: follow of it, by any control, and not with the list arriving
 
 import 'dart:async';
 
@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/local_follow_edits/local_follow_edits_cubit.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/widgets/profile/own_follow_count_listener.dart';
@@ -20,6 +21,9 @@ class _MockMyFollowingBloc extends MockBloc<MyFollowingEvent, MyFollowingState>
 class _MockOthersFollowersBloc
     extends MockBloc<OthersFollowersEvent, OthersFollowersState>
     implements OthersFollowersBloc {}
+
+class _MockLocalFollowEditsCubit extends MockCubit<Set<String>>
+    implements LocalFollowEditsCubit {}
 
 void main() {
   group(OwnFollowCountListener, () {
@@ -50,11 +54,14 @@ void main() {
     Future<void> pumpListener(
       WidgetTester tester, {
       required String? viewerPubkey,
+      LocalFollowEditsCubit? editsByAnyControl,
     }) => tester.pumpWidget(
       MultiBlocProvider(
         providers: [
           BlocProvider<MyFollowingBloc>.value(value: following),
           BlocProvider<OthersFollowersBloc>.value(value: followers),
+          if (editsByAnyControl != null)
+            BlocProvider<LocalFollowEditsCubit>.value(value: editsByAnyControl),
         ],
         child: OwnFollowCountListener(
           pubkey: profile,
@@ -93,6 +100,73 @@ void main() {
           ),
         ]),
       );
+    });
+
+    testWidgets('leaves the count alone when the profile only arrives with '
+        'the list', (tester) async {
+      await pumpListener(tester, viewerPubkey: viewer);
+
+      edits.add(MyFollowingState(followingPubkeys: [profile]));
+      await tester.pump();
+
+      expect(following.state.isFollowing(profile), isTrue);
+      verifyNever(() => followers.add(any()));
+    });
+
+    group('where the edits of every control are known', () {
+      late _MockLocalFollowEditsCubit editsByAnyControl;
+
+      setUp(() {
+        editsByAnyControl = _MockLocalFollowEditsCubit();
+      });
+
+      testWidgets('adds the viewer when another control follows the profile, '
+          'and takes them out when that follow is taken back', (tester) async {
+        when(() => editsByAnyControl.state).thenReturn({profile});
+        await pumpListener(
+          tester,
+          viewerPubkey: viewer,
+          editsByAnyControl: editsByAnyControl,
+        );
+
+        // This bloc made no edit: the other control's reached its list.
+        edits.add(MyFollowingState(followingPubkeys: [profile]));
+        await tester.pump();
+        edits.add(const MyFollowingState());
+        await tester.pump();
+
+        expect(
+          verify(() => followers.add(captureAny())).captured,
+          equals([
+            isA<OthersFollowersIncrementRequested>().having(
+              (event) => event.followerPubkey,
+              'followerPubkey',
+              viewer,
+            ),
+            isA<OthersFollowersDecrementRequested>().having(
+              (event) => event.followerPubkey,
+              'followerPubkey',
+              viewer,
+            ),
+          ]),
+        );
+      });
+
+      testWidgets('leaves the count alone when the profile only arrives with '
+          'the list, whoever else the viewer edited', (tester) async {
+        when(() => editsByAnyControl.state).thenReturn({someoneElse});
+        await pumpListener(
+          tester,
+          viewerPubkey: viewer,
+          editsByAnyControl: editsByAnyControl,
+        );
+
+        edits.add(MyFollowingState(followingPubkeys: [profile]));
+        await tester.pump();
+
+        expect(following.state.isFollowing(profile), isTrue);
+        verifyNever(() => followers.add(any()));
+      });
     });
 
     testWidgets('leaves the count alone when the viewer follows someone '
