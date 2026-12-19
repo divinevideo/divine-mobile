@@ -38,14 +38,6 @@ const int _videoKind = EventKind.videoVertical;
 /// Default number of videos to fetch per page.
 const int _defaultLimit = 25;
 
-/// Following normally requests more on a page change. Only stop topping
-/// up early if the viewer can swipe at least once, even on players without
-/// WebM support. Keep WebM videos in the result for players that support them.
-/// Empty and single-clip windows still use the usual seen-page budget.
-bool _canYieldFollowingPage(List<VideoEvent> videos, int pageCount) =>
-    pageCount >= 2 &&
-    videos.where((v) => v.videoUrl != null && !v.isWebM).take(2).length == 2;
-
 /// Largest recommendations page Funnelcake serves; it clamps larger requests.
 const int _maxRecommendationPageLimit = 100;
 const _recentRelayCursorPrefix = 'relay:';
@@ -372,6 +364,7 @@ class VideosRepository {
     VideoLocalStorage? localStorage,
     BlockedVideoFilter? blockFilter,
     DeletedVideoFilter? deletedFilter,
+    bool Function(VideoEvent)? canPlayFollowingVideo,
     this.removedVideoIds = const Stream<String>.empty(),
     this.replacedVideos = const Stream<VideoEvent>.empty(),
     VideoContentFilter? contentFilter,
@@ -392,6 +385,7 @@ class VideosRepository {
        _localStorage = localStorage,
        _blockFilter = blockFilter,
        _deletedFilter = deletedFilter,
+       _canPlayFollowingVideo = canPlayFollowingVideo,
        _contentFilter = contentFilter,
        _feedShapeFilter = feedShapeFilter,
        _warningLabelsResolver = warningLabelsResolver,
@@ -411,6 +405,7 @@ class VideosRepository {
   final VideoLocalStorage? _localStorage;
   final BlockedVideoFilter? _blockFilter;
   final DeletedVideoFilter? _deletedFilter;
+  final bool Function(VideoEvent)? _canPlayFollowingVideo;
 
   /// Emits IDs for videos removed by deletion handling.
   final Stream<String> removedVideoIds;
@@ -746,6 +741,28 @@ class VideosRepository {
     );
   }
 
+  // Following requests more on a page change. Only yield a partial page
+  // early if the viewer can swipe at least once after player-side filtering.
+  // Recheck earlier clips in case they were removed while the next page loaded.
+  bool _canYieldFollowingPage(
+    List<VideoEvent> videos,
+    int pageCount, {
+    required bool hideSeen,
+  }) {
+    if (pageCount < 2) return false;
+    var playable = 0;
+    for (final video in videos) {
+      if (video.videoUrl == null ||
+          isVideoKnownDeleted(video) ||
+          (hideSeen && _wasSeen(video)) ||
+          !(_canPlayFollowingVideo?.call(video) ?? !video.isWebM)) {
+        continue;
+      }
+      if (++playable == 2) return true;
+    }
+    return false;
+  }
+
   Future<_FollowingFetchResult> _fetchVisibleHomeVideosFromStatsApi({
     required String userPubkey,
     required int limit,
@@ -761,7 +778,7 @@ class VideosRepository {
     int? nextBefore;
 
     while (visible.length < limit &&
-        !_canYieldFollowingPage(visible, pageCount)) {
+        !_canYieldFollowingPage(visible, pageCount, hideSeen: hideSeen)) {
       nextBefore = null;
       pageCount++;
       final response = await _funnelcakeApiClient!.getHomeFeed(
@@ -841,7 +858,7 @@ class VideosRepository {
     final readLimit = limit + 1;
 
     while (visible.length < limit &&
-        !_canYieldFollowingPage(visible, pageCount)) {
+        !_canYieldFollowingPage(visible, pageCount, hideSeen: hideSeen)) {
       nextBefore = null;
       pageCount++;
       final filter = Filter(

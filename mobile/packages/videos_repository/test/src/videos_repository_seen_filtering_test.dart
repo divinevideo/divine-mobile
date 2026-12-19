@@ -538,6 +538,55 @@ void main() {
       },
     );
 
+    for (final survivors in [0, 1]) {
+      test(
+        'Following keeps reading when only $survivors clips can play',
+        () async {
+          final ids = [
+            for (final n in [1, 2, 3, 4]) '$n' * 64,
+          ];
+          final cursors = <int?>[];
+          when(
+            () => mockFunnelcake.getHomeFeed(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((invocation) async {
+            cursors.add(invocation.namedArguments[#before] as int?);
+            final page = cursors.length;
+            return HomeFeedResponse(
+              videos: [
+                if (page < 3) _stats(ids[page - 1]),
+                if (page == 3) ...[_stats(ids[2]), _stats(ids[3])],
+              ],
+              hasMore: page < 3,
+              nextCursor: 1000 - page,
+              rawBody: '{}',
+            );
+          });
+          when(() => mockFunnelcake.getBulkVideoStats(any())).thenAnswer(
+            (_) async => const BulkVideoStatsResponse(stats: {}),
+          );
+          final repository = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            // A deletion may arrive while we wait for the second page.
+            deletedFilter: (v) =>
+                survivors == 0 && cursors.length >= 2 && v.id == ids.first,
+            canPlayFollowingVideo: (v) => v.id != ids[1],
+          );
+          final result = await repository.getHomeFeedVideos(
+            authors: ['b' * 64],
+            userPubkey: 'c' * 64,
+          );
+          expect(cursors, [null, 999, 998]);
+          expect(result.videos.map((v) => v.id), containsAll(ids.skip(2)));
+          expect(result.hasMore, isFalse);
+        },
+      );
+    }
+
     for (final firstClip in ['single', 'webm']) {
       test(
         'Following reads past a $firstClip opening for a playable pair',

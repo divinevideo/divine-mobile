@@ -1096,7 +1096,7 @@ final class VideosRepositoryProvider
   }
 }
 
-String _$videosRepositoryHash() => r'd51cc899538b432dadd1e3ab3268aae9f927016f';
+String _$videosRepositoryHash() => r'8c51476323b263e5a100542039cc2e58a15dce15';
 
 /// Provider for LikesRepository instance
 ///

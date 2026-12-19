@@ -13,6 +13,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:likes_repository/likes_repository.dart';
 import 'package:openvine/blocs/gallery_clip_import/gallery_clip_import_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
@@ -1072,8 +1073,11 @@ VideosRepository videosRepository(Ref ref) {
     viewerPubkey: () => _signedInViewer(ref, authService),
   );
 
+  final gate = ref.watch(feedUnavailabilityGateProvider);
   final repository = VideosRepository(
     nostrClient: nostrClient,
+    canPlayFollowingVideo: (video) =>
+        video.isSupportedOnCurrentPlatform && !gate.isVideoBroken(video.id),
     localStorage: localStorage,
     blockFilter: createBlockedAuthorFilter(ref),
     deletedFilter: videoEventService.isVideoEventKnownDeleted,
