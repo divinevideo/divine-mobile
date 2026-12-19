@@ -25,13 +25,12 @@ import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/profile_visits_repository_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
 import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
-import 'package:openvine/services/community_content_label_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
@@ -61,26 +60,18 @@ class _MockFeedRepository extends Mock implements FeedRepository {}
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
-class _FakeCommunityContentLabelService extends CommunityContentLabelService {
-  _FakeCommunityContentLabelService(ContentFilterService contentFilterService)
-    : super(repository: null, contentFilterService: contentFilterService);
+class _MockCommunityContentLabelRepository extends Mock
+    implements CommunityContentLabelRepository {}
 
-  final Map<String, Set<String>> _warned = {};
-
-  void addWarning(String videoId, String label) {
-    _warned.putIfAbsent(videoId, () => <String>{}).add(label);
-    notifyListeners();
-  }
-
-  @override
-  Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
-}
+class _FakeVideoEvent extends Fake implements VideoEvent {}
 
 final String _viewer = testPubkeyFromSeed(1);
 final String _author = testPubkeyFromSeed(2);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
 
 void main() {
+  setUpAll(() => registerFallbackValue(_FakeVideoEvent()));
+
   group('showProfileCard', () {
     late _MockBadgeRepository badges;
     late _MockContentBlocklistRepository blocklist;
@@ -571,9 +562,19 @@ void main() {
       );
 
       testWidgets(
-        'withholds a picture once a community warning arrives while open',
+        'fetches the community warnings of the videos it shows and withholds '
+        'a warned picture once one arrives',
         (tester) async {
-          late _FakeCommunityContentLabelService communityLabels;
+          final communityLabels = _MockCommunityContentLabelRepository();
+          final warned = Completer<Set<String>>();
+          when(() => communityLabels.communityLabelsForVideo(any())).thenAnswer(
+            (invocation) {
+              final video = invocation.positionalArguments.single as VideoEvent;
+              return video.id == badgeTestEventId(500)
+                  ? warned.future
+                  : Future.value(const <String>{});
+            },
+          );
           stubBadges(viewerHasBadges: false);
           stubBlocklist();
           stubProfile();
@@ -589,17 +590,15 @@ void main() {
               isFeatureEnabledProvider(
                 FeatureFlag.communityContentWarnings,
               ).overrideWithValue(true),
-              communityContentLabelServiceProvider.overrideWith(
-                (ref) => communityLabels = _FakeCommunityContentLabelService(
-                  ref.read(contentFilterServiceProvider),
-                ),
+              communityContentLabelRepositoryProvider.overrideWithValue(
+                communityLabels,
               ),
             ],
           );
           expect(find.byType(VideoThumbnailWidget), findsNWidgets(2));
 
-          communityLabels.addWarning(badgeTestEventId(500), 'nudity');
-          await tester.pump();
+          warned.complete({'nudity'});
+          await tester.pumpAndSettle();
 
           final thumbnails = tester.widgetList<VideoThumbnailWidget>(
             find.byType(VideoThumbnailWidget),

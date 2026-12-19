@@ -1093,9 +1093,17 @@ class _NewVideos extends StatelessWidget {
 ///
 /// A thumbnail cannot carry the player's content warning, so a video the
 /// viewer would be warned about shows a plain tile instead of its picture.
-class _NewVideoThumbnails extends ConsumerWidget {
+class _NewVideoThumbnails extends ConsumerStatefulWidget {
   const _NewVideoThumbnails({required this.videos});
 
+  final List<VideoEvent> videos;
+
+  @override
+  ConsumerState<_NewVideoThumbnails> createState() =>
+      _NewVideoThumbnailsState();
+}
+
+class _NewVideoThumbnailsState extends ConsumerState<_NewVideoThumbnails> {
   static const int _max = 3;
   static const double _width = 36;
   static const double _height = 56;
@@ -1103,11 +1111,53 @@ class _NewVideoThumbnails extends ConsumerWidget {
   static const double _ring = 2;
   static const double _radius = 10;
 
-  final List<VideoEvent> videos;
+  @override
+  void initState() {
+    super.initState();
+    // Fires now and again whenever the service is rebuilt, which it is once
+    // its repository becomes ready; a prefetch before then is a no-op.
+    ref
+      ..listenManual(
+        communityContentLabelServiceProvider,
+        (_, _) => _prefetchCommunityLabels(),
+        fireImmediately: true,
+      )
+      ..listenManual(
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+        (previous, next) {
+          if (next && previous != true) _prefetchCommunityLabels();
+        },
+      );
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final shown = videos.take(_max).toList();
+  void didUpdateWidget(_NewVideoThumbnails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // More videos can arrive once the relays answer.
+    _prefetchCommunityLabels();
+  }
+
+  /// Fetches the community warnings for the videos shown, which are known
+  /// only once fetched. Costs nothing while the service holds a fresh answer.
+  void _prefetchCommunityLabels() {
+    final enabled = ref.read(
+      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+    );
+    if (!enabled) return;
+    final communityLabels = ref.read(communityContentLabelServiceProvider);
+    for (final video in widget.videos.take(_max)) {
+      runDetached(
+        communityLabels.prefetch(video),
+        'prefetch community content warnings for a new video',
+        logName: 'ProfileCard',
+        category: LogCategory.ui,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = widget.videos.take(_max).toList();
     final background = context.vineColors.surfaceContainer;
     final communityLabels =
         ref.watch(
