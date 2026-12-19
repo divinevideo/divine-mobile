@@ -3899,6 +3899,9 @@ void main() {
 /// Shows every video and leaves discovery recommendations unfiltered.
 class _PlayableVideoEventService extends VisibleTestVideoEventService {
   @override
+  bool isHiddenByHostingPreference(VideoEvent video) => false;
+
+  @override
   List<VideoEvent> filterVideoList(
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
