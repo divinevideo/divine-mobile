@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -378,12 +379,19 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     SocialSignInException error,
     StackTrace stackTrace,
   ) {
-    if (error.duringTokenExchange && error.cause is Error) {
-      addError(
-        UnexpectedSocialSignInFailure(error.cause.runtimeType),
-        stackTrace,
-      );
-    }
+    final cause = error.cause;
+    if (!error.duringTokenExchange || cause is! Error) return;
+
+    const context = 'SocialSignInCubit.tokenExchange';
+    final sanitized = UnexpectedSocialSignInFailure(cause.runtimeType);
+    // Preserve the crash-reporting classification and stack without sending
+    // the original exception's message, which may contain response data.
+    addError(
+      asReportableError(cause, context: context) == null
+          ? sanitized
+          : Reportable(sanitized, context: context),
+      stackTrace,
+    );
   }
 
   void _fail(

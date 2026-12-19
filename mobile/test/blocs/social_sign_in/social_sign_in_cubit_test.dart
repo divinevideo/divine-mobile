@@ -5,14 +5,18 @@ import 'dart:async';
 
 import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/observability/divine_bloc_observer.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/social_identity_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -20,6 +24,8 @@ import 'package:unified_logger/unified_logger.dart';
 class _MockRepository extends Mock implements SocialSignInRepository {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockCrashReporting extends Mock implements CrashReportingService {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
 
@@ -121,6 +127,51 @@ void main() {
           activeProvider: SocialProvider.apple,
           failureReason: reason,
         );
+
+    test(
+      'reports malformed token exchange without the error payload',
+      () async {
+        final crash = _MockCrashReporting();
+        registerFallbackValue(StackTrace.empty);
+        final reports = <Object>[];
+        when(
+          () => crash.recordErrorWithCustomKeys(
+            any(),
+            any(),
+            reason: any(named: 'reason'),
+            customKeys: any(named: 'customKeys'),
+          ),
+        ).thenAnswer((invocation) async {
+          reports.add(invocation.positionalArguments.first as Object);
+        });
+        final observer = Bloc.observer;
+        Bloc.observer = DivineBlocObserver(crashReporting: crash);
+        addTearDown(() => Bloc.observer = observer);
+        when(
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(
+          SocialSignInException.tokenExchange(
+            SocialLoginFailure.unknown,
+            StateError('private response text'),
+          ),
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await cubit.signIn(SocialProvider.apple);
+
+        expect(cubit.state.status, SocialSignInStatus.failed);
+        expect(reports, hasLength(1));
+        expect(reports.single.toString(), contains('StateError'));
+        expect(
+          reports.single.toString(),
+          isNot(contains('private response text')),
+        );
+      },
+    );
 
     group('initial state', () {
       test('offers the providers in the given order', () {
@@ -816,7 +867,7 @@ void main() {
               SocialLoginFailure.unknown,
               TypeError(),
             ),
-            isA<UnexpectedSocialSignInFailure>(),
+            isA<Reportable<UnexpectedSocialSignInFailure>>(),
           ),
         ]) {
           blocTest<SocialSignInCubit, SocialSignInState>(

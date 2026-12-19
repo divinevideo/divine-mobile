@@ -345,6 +345,79 @@ void main() {
         },
       );
 
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets(
+          '$label failure does not finish pending account discovery',
+          (tester) async {
+            await useTallSurface(tester);
+            final accounts = Completer<List<KnownAccount>>();
+            when(() => mockUserProfilesDao.getProfile(_testPubkeyHex))
+                .thenAnswer((_) async => _testProfile);
+            when(() => mockAuthService.getKnownAccounts())
+                .thenAnswer((_) => accounts.future);
+            when(() => mockAuthService.acceptTerms()).thenThrow(
+              const AccountStorageException(
+                'Terms acceptance readback did not match',
+              ),
+            );
+            await tester.pumpWidget(createTestWidget(guestEntry: true));
+            await tester.pump();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(find.text('Watch Classics as a guest'), findsNothing);
+            accounts.complete([_testKnownAccount]);
+            await tester.pumpAndSettle();
+            expect(find.text('Watch Classics as a guest'), findsNothing);
+            expect(find.text('Continue as Test User'), findsOneWidget);
+          },
+        );
+      }
+
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets('$label failure restores consent-gated guest entry', (
+          tester,
+        ) async {
+          await useTallSurface(tester);
+          when(() => mockAuthService.acceptTerms()).thenThrow(
+            const AccountStorageException(
+              'Terms acceptance readback did not match',
+            ),
+          );
+          var loads = 0;
+          await tester.pumpWidget(
+            createTestWidget(
+              guestEntry: true,
+              guestLoader: (_, {required muted}) async {
+                loads++;
+                return null;
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+          expect(loads, 0);
+          expect(find.text('Watch Classics as a guest'), findsOneWidget);
+
+          final persisted = Completer<void>();
+          when(() => mockAuthService.acceptTerms())
+              .thenAnswer((_) => persisted.future);
+          await tester.tap(find.text('Watch Classics as a guest'));
+          await tester.pump();
+          expect(loads, 0);
+          persisted.complete();
+          await tester.pumpAndSettle();
+          expect(loads, 1);
+          verify(() => mockAuthService.acceptTerms()).called(2);
+        });
+      }
+
       testWidgets(
         'a failed consent write leaves the guest catalog untouched',
         (tester) async {
@@ -657,6 +730,47 @@ void main() {
           expect(loginTop, greaterThan(createTop));
         },
       );
+
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets(
+          '$label shows an error and allows retry after storage failure',
+          (tester) async {
+            when(() => mockAuthService.acceptTerms()).thenThrow(
+              const AccountStorageException(
+                'Terms acceptance readback did not match',
+              ),
+            );
+            await tester.pumpWidget(createTestWidget());
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            expect(find.text(l10n.authSignInFailed), findsOneWidget);
+            expect(find.text('Create a new Divine account'), findsOneWidget);
+            expect(
+              find.text('Sign in with an existing account'),
+              findsOneWidget,
+            );
+            expect(find.text('Create Account'), findsNothing);
+            expect(find.text('Sign in'), findsNothing);
+
+            when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(
+              find.text(
+                label.startsWith('Create') ? 'Create Account' : 'Sign in',
+              ),
+              findsOneWidget,
+            );
+            verify(() => mockAuthService.acceptTerms()).called(2);
+          },
+        );
+      }
 
       testWidgets(
         'tapping create account opens account creation',
