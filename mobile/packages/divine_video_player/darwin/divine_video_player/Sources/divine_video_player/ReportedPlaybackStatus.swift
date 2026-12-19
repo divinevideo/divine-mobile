@@ -14,10 +14,14 @@ enum ReportedPlaybackStatus {
         rate: Float,
         waitsForData: Bool,
         pictureFrozen: Bool,
-        isPlaybackBufferEmpty: Bool
+        isPlaybackBufferEmpty: Bool,
+        requiresExplicitPlayback: Bool
     ) -> String {
         if current == "error" || current == "completed" { return current }
         if rate > 0 { return waitsForData || pictureFrozen ? "buffering" : "playing" }
+        // On explicit-Play hosts a loaded, stopped player must offer Play
+        // even if its buffer is empty. A running player still buffers above.
+        if requiresExplicitPlayback && current == "ready" && rate == 0 { return "paused" }
         if isPlaybackBufferEmpty { return "buffering" }
         if current == "ready" && rate == 0 { return "paused" }
         return current

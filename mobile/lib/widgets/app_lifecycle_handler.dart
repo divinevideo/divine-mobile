@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   // Read here rather than in dispose(), where ref is no longer usable.
   late final LogMessageBatcher _logMessageBatcher;
   bool _tickersEnabled = true;
+  late final StreamSubscription<bool> _hostForegroundSubscription;
 
   /// Whether the app reached hidden or paused, or mounted outside the
   /// foreground, since it was last resumed.
@@ -79,6 +81,12 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
       defaultTargetPlatform,
     );
     WidgetsBinding.instance.addObserver(this);
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((focused) {
+          if (!mounted) return;
+          ref.read(playbackWindowFocusedProvider.notifier).setFocused(focused);
+        });
 
     // Reconcile provider and background-manager state after this frame commits
     // in case a lifecycle transition (e.g. hidden -> resumed) arrived while no
@@ -232,6 +240,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _backgroundManager.unregisterService(_relayBackgroundActivity);
+    unawaited(_hostForegroundSubscription.cancel());
     // This widget is account-scoped while the batcher is device-scoped. Flush
     // pending summaries without cancelling the timer on account swaps.
     _logMessageBatcher.flush();

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 
 /// Plays only the pinned signed revision. No latest/stable-ID resolver runs.
 /// A current policy lease expiring or an account hide immediately tears it down.
@@ -75,7 +76,7 @@ class _ChallengePlaybackState extends State<ChallengePlayback>
         return _retire();
       }
       await _controller.setLooping(looping: true);
-      await _controller.play();
+      await _controller.playAutomatically();
       if (mounted && !_retired) setState(() => _ready = true);
     } on Object {
       _retire();
@@ -133,7 +134,7 @@ class _ChallengePlaybackState extends State<ChallengePlayback>
     child: _failed
         ? Center(child: Text(context.l10n.challengePreviewUnavailable))
         : _ready
-        ? DivineVideoPlayer(controller: _controller)
+        ? ManualVideoPlayer(controller: _controller)
         : const Center(child: DivineCircularProgressIndicator()),
   );
 }

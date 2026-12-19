@@ -24,6 +24,7 @@ import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:openvine/widgets/video_clip/video_clip_preview.dart';
 import 'package:openvine/widgets/video_clip/video_clip_thumbnail_card.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -217,6 +218,69 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    group('on a Mac host', () {
+      testWidgets('waits for Play and keeps the control its on-screen size', (
+        tester,
+      ) async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('divine_video_player'),
+              (call) async => call.method == 'create'
+                  ? <String, Object?>{
+                      'textureId': 1,
+                      'requiresExplicitPlayback': true,
+                    }
+                  : null,
+            );
+        final tempDir = Directory.systemTemp.createTempSync(
+          'clip_preview_explicit_play',
+        );
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        final videoFile = File('${tempDir.path}/video.mp4')
+          ..writeAsBytesSync(const [0]);
+        final calls = <String>[];
+        installMockDivineVideoPlayer(
+          onMethodCall: (call) async {
+            calls.add(call.method);
+            return null;
+          },
+          streamHandler: _ReadyPlayerStreamHandler(),
+        );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            clip: testClip.copyWith(video: EditorVideo.file(videoFile.path)),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+
+        expect(calls, contains('setClips'));
+        expect(calls, isNot(contains('play')));
+        expect(
+          find.descendant(
+            of: find.byType(FittedBox),
+            matching: find.byType(DivineVideoPlayer),
+          ),
+          findsOneWidget,
+        );
+        final pill = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(CenterPlaybackControl),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        expect(pill.width, moreOrLessEquals(64));
+        expect(pill.height, moreOrLessEquals(64));
+
+        await tester.tap(find.byType(CenterPlaybackControl));
+        await tester.pump();
+        expect(calls, contains('play'));
+      });
     });
 
     /// Loads [clip] into the sheet and returns the single serialized clip the
@@ -978,3 +1042,19 @@ const _transparentPngBytes = <int>[
   0x60,
   0x82,
 ];
+
+/// Reports a loaded, paused 1080x1920 clip as soon as the player listens.
+class _ReadyPlayerStreamHandler extends MockStreamHandler {
+  @override
+  void onListen(Object? arguments, MockStreamHandlerEventSink events) {
+    events.success(<Object?, Object?>{
+      'status': 'ready',
+      'videoWidth': 1080,
+      'videoHeight': 1920,
+      'isFirstFrameRendered': true,
+    });
+  }
+
+  @override
+  void onCancel(Object? arguments) {}
+}

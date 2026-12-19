@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,13 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
 
 class _FakeDivineVideoPlayerController extends DivineVideoPlayerController {
-  _FakeDivineVideoPlayerController() : super();
+  _FakeDivineVideoPlayerController({this.requiresExplicitPlayback = false});
+
+  @override
+  final bool requiresExplicitPlayback;
+
+  @override
+  bool get isInitialized => true;
 
   final _streamController =
       StreamController<DivineVideoPlayerState>.broadcast();
@@ -90,6 +97,32 @@ void main() {
           widget is CenterPlaybackControl &&
           widget.state == CenterPlaybackControlState.play,
     );
+
+    testWidgets('offers Play before the first frame on a Mac-hosted player', (
+      tester,
+    ) async {
+      await controller.dispose();
+      controller = _FakeDivineVideoPlayerController(
+        requiresExplicitPlayback: true,
+      );
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+      expect(findPlayControl(), findsNothing);
+
+      controller.pushState(
+        const DivineVideoPlayerState(status: PlaybackStatus.ready),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(findPlayControl(), findsOneWidget);
+
+      controller.pushState(
+        const DivineVideoPlayerState(status: PlaybackStatus.error),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(findPlayControl(), findsNothing);
+    });
 
     testWidgets(
       'shows play affordance for a first-frame paused controller even when '

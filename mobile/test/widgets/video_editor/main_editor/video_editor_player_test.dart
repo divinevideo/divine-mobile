@@ -42,22 +42,24 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Center(
-            child: SizedBox(
-              width: 200,
-              height: 400,
-              child: VideoEditorPlayer(
-                controller: null,
-                targetAspectRatio: model.AspectRatio.vertical,
-                videoAspectRatio: 9 / 16,
-                bodySize: const Size(200, 400),
-                renderSize: const Size(200, 400),
-                stopMotionFrames: frames,
-                // 150ms → the second frame's window [100,200).
-                stopMotionPosition: const Duration(milliseconds: 150),
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Center(
+              child: SizedBox(
+                width: 200,
+                height: 400,
+                child: VideoEditorPlayer(
+                  controller: null,
+                  targetAspectRatio: model.AspectRatio.vertical,
+                  videoAspectRatio: 9 / 16,
+                  bodySize: const Size(200, 400),
+                  renderSize: const Size(200, 400),
+                  stopMotionFrames: frames,
+                  // 150ms → the second frame's window [100,200).
+                  stopMotionPosition: const Duration(milliseconds: 150),
+                ),
               ),
             ),
           ),
