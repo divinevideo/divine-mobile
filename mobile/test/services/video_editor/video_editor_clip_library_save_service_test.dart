@@ -1209,6 +1209,33 @@ void main() {
         ]);
       });
 
+      test('remembers every clip of a 60s draft', () async {
+        const fourSeconds = Duration(seconds: 4);
+        final result =
+            await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+              draft:
+                  draft(
+                    clips: [
+                      _createClip().copyWith(duration: fourSeconds),
+                      _createClip(id: 'b').copyWith(duration: fourSeconds),
+                      _createClip(id: 'c').copyWith(duration: fourSeconds),
+                    ],
+                  ).copyWith(
+                    maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                  ),
+              renderParameters: DraftRenderParametersService(
+                rasterizer: rasterizer,
+              ),
+              renderId: 'convert-1',
+            );
+
+        expect(result.clip.derivedFrom, const [
+          C2paEditSource(path: '/path/a.mp4'),
+          C2paEditSource(path: '/path/b.mp4'),
+          C2paEditSource(path: '/path/c.mp4'),
+        ]);
+      });
+
       test("keeps the render's proof on the clip", () async {
         // Offline: proved but not signed. The proof's hash is what lets the
         // clip be signed later, as a flattened clip is.

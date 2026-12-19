@@ -197,13 +197,17 @@ bool showsFlashTransition(
 
 /// The clips of [clips] whose footage the exported video shows: the first,
 /// and each later one that starts playing before the export stops at
-/// [VideoEditorConstants.maxDuration], in their order.
+/// [maxOutputDuration], one video's [VideoEditorConstants.maxDuration] or a
+/// 60s recording's minute, in their order.
 ///
 /// A clip that an overlap transition blends in counts from where the blend
 /// starts. As in [showsFlashTransition], the loop-restart wrap pulls every
 /// later clip earlier by its blend, and is only rendered when it starts
 /// before the export stops, so a last clip that starts later is not shown.
-List<DivineVideoClip> clipsShownInExport(List<DivineVideoClip> clips) {
+List<DivineVideoClip> clipsShownInExport(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+}) {
   if (clips.isEmpty) return const [];
   final transitions = _clamp(clips, logClamps: false);
   final wrap = transitions[clips.last.id];
@@ -223,6 +227,7 @@ List<DivineVideoClip> clipsShownInExport(List<DivineVideoClip> clips) {
   }
   final exportEnd = _loopPoint(
     boundary + clips.last.playbackDuration - removed,
+    maxOutputDuration,
   );
   return [
     for (var i = 0; i < clips.length; i++)
