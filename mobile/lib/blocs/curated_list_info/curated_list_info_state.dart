@@ -44,6 +44,7 @@ class CuratedListInfoState extends Equatable {
     this.name = '',
     this.description = '',
     this.episodeTags = const [],
+    this.episodeTagsBaseline = const [],
     this.isPublic = true,
     this.collaboratorPubkeys = const [],
     this.wasPublic,
@@ -78,6 +79,11 @@ class CuratedListInfoState extends Equatable {
 
   /// The tags a series' new episodes start with, as picked.
   final List<String> episodeTags;
+
+  /// The series' tags when the sheet opened, or when the relay's version was
+  /// last adopted. Only tags picked since are saved, so a rename does not undo
+  /// tags set on another device.
+  final List<String> episodeTagsBaseline;
 
   /// Whether the list is, or is about to be, public.
   final bool isPublic;
@@ -205,6 +211,7 @@ class CuratedListInfoState extends Equatable {
     String? name,
     String? description,
     List<String>? episodeTags,
+    List<String>? episodeTagsBaseline,
     bool? isPublic,
     List<String>? collaboratorPubkeys,
     bool? wasPublic,
@@ -233,6 +240,7 @@ class CuratedListInfoState extends Equatable {
       name: name ?? this.name,
       description: description ?? this.description,
       episodeTags: episodeTags ?? this.episodeTags,
+      episodeTagsBaseline: episodeTagsBaseline ?? this.episodeTagsBaseline,
       isPublic: isPublic ?? this.isPublic,
       collaboratorPubkeys: collaboratorPubkeys ?? this.collaboratorPubkeys,
       wasPublic: wasPublic ?? this.wasPublic,
@@ -268,6 +276,7 @@ class CuratedListInfoState extends Equatable {
     name,
     description,
     episodeTags,
+    episodeTagsBaseline,
     isPublic,
     collaboratorPubkeys,
     wasPublic,

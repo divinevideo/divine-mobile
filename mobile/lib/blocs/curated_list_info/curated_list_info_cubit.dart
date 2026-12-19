@@ -42,7 +42,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
        _writesDescription =
            existingList?.localEditDraft?.desired.description !=
            existingList?.localEditDraft?.baseline.description,
-       _savedEpisodeTags = existingList?.tags ?? const [],
        _video = videoEventId == null
            ? null
            : CuratedListVideo(eventId: videoEventId, address: videoAddress),
@@ -51,6 +50,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            name: _initialName(existingList),
            description: _initialDescription(existingList),
            episodeTags: _initialEpisodeTags(existingList),
+           episodeTagsBaseline: existingList?.tags ?? const [],
            isPublic:
                (existingList?.localEditDraft?.desired ??
                        existingList?.publicationTarget)
@@ -130,10 +130,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
   /// The author-scoped id of the list being edited, or null for a new one.
   String? get listId => _listId;
-
-  /// The series' tags when the sheet opened. Only tags picked since are
-  /// saved, so a rename does not undo tags set on another device.
-  final List<String> _savedEpisodeTags;
 
   bool get isSessionCurrent =>
       _openingOwnerPubkey != null &&
@@ -398,6 +394,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         name: list.name,
         description: list.description ?? '',
         episodeTags: list.tags,
+        episodeTagsBaseline: list.tags,
         isPublic: list.publicationTarget.isPublic,
         collaboratorPubkeys: list.publicationTarget.allowedCollaborators,
         playsContinuously: list.playsContinuously,
@@ -586,7 +583,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
             state.isSeries &&
                 !const ListEquality<String>().equals(
                   episodeTags,
-                  _savedEpisodeTags,
+                  state.episodeTagsBaseline,
                 )
             ? episodeTags
             : null,
