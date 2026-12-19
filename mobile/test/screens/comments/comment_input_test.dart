@@ -767,6 +767,85 @@ void main() {
 
         expect(queries, ['al']);
       });
+
+      // The comments panel beside a wide landscape feed sits in the shell's
+      // Scaffold, which resizes for the keyboard, so the sheet footer under
+      // the composer reserves nothing for it.
+      testWidgets(
+        'keeps the bar in place when the keyboard and the panel swap under '
+        'a resizing Scaffold',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(1024, 768);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetViewInsets);
+          final scrollController = ScrollController();
+          addTearDown(scrollController.dispose);
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(
+                      width: 400,
+                      child: VineBottomSheet(
+                        showDragHandle: false,
+                        showBottomInputDivider: false,
+                        title: const Text('Comments'),
+                        scrollController: scrollController,
+                        buildScrollBody: (sheetScrollController) =>
+                            ListView(controller: sheetScrollController),
+                        bottomInput: CommentInput(
+                          controller: controller,
+                          focusNode: focusNode,
+                          onSubmit: () {},
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await focus(tester);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          await tester.pumpAndSettle();
+          final restingTop = tester.getRect(_send()).top;
+          expect(restingTop, lessThan(768 - 300));
+
+          await tester.tap(_emoji());
+          await tester.pump();
+          expect(tester.getRect(_send()).top, closeTo(restingTop, 0.5));
+          tester.view.viewInsets = FakeViewPadding.zero;
+          for (final elapsed in [0, 16, 32, 64, 100, 200]) {
+            await tester.pump(Duration(milliseconds: elapsed));
+            expect(tester.takeException(), isNull);
+            expect(
+              tester.getRect(_send()).top,
+              closeTo(restingTop, 0.5),
+              reason: 'panel opening, +$elapsed ms',
+            );
+          }
+          await tester.pumpAndSettle();
+
+          await tester.tap(_emoji());
+          await tester.pump();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          for (final elapsed in [0, 16, 32, 64, 100, 150, 200]) {
+            await tester.pump(Duration(milliseconds: elapsed));
+            expect(tester.takeException(), isNull);
+            expect(
+              tester.getRect(_send()).top,
+              closeTo(restingTop, 0.5),
+              reason: 'keyboard returning, +$elapsed ms',
+            );
+          }
+        },
+      );
     });
 
     group('waiting sticker', () {

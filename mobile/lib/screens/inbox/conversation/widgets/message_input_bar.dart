@@ -269,7 +269,15 @@ class _MessageInputBarState extends State<MessageInputBar>
   /// The animated padding a sheet footer has actually applied, if present.
   double? _footerKeyboardPadding;
 
-  double get _keyboardRoom => _footerKeyboardPadding ?? _keyboardInset;
+  /// The room below the bar the keyboard already holds. Under a sheet
+  /// footer: its animated padding, plus whatever ancestors above it (a
+  /// resizing Scaffold) already took out of the bar's MediaQuery.
+  double get _keyboardRoom {
+    final footer = _footerKeyboardPadding;
+    if (footer == null) return _keyboardInset;
+    final seen = MediaQuery.viewInsetsOf(context).bottom;
+    return footer + math.max(0, _keyboardInset - seen);
+  }
 
   /// The bottom of the screen the system keeps clear, such as the home
   /// indicator, whatever the keyboard is doing.
@@ -403,7 +411,11 @@ class _MessageInputBarState extends State<MessageInputBar>
     // Only the emoji panel's room depends on the inset; without it the
     // scaffold already moves the bar with the keyboard.
     if (_panelController.value > 0) setState(() {});
-    if (_awaitingKeyboard && _keyboardRoom >= _panelHeight) {
+    // Under a sheet footer the footer's padding is stale until the next
+    // build, so didChangeDependencies or the settle timer below finishes.
+    if (_footerKeyboardPadding == null &&
+        _awaitingKeyboard &&
+        _keyboardRoom >= _panelHeight) {
       // The keyboard now covers all the room the panel kept for it.
       _finishKeyboardReturn(animate: false);
       return;
