@@ -8,6 +8,7 @@ import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,7 @@ import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/startup_performance_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
@@ -43,6 +45,7 @@ import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 
+import '../../helpers/divine_video_player_channel.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockVideoFeedBloc extends MockBloc<VideoFeedEvent, VideoFeedBlocState>
@@ -839,6 +842,46 @@ void main() {
     });
 
     group('on a Mac host', () {
+      testWidgets('ignores a delayed tap across a host interruption', (
+        tester,
+      ) async {
+        await pumpFeed(tester, [_makeVideo(0)], requiresExplicitPlayback: true);
+        final surface = find.byType(PlayerGestureSurface);
+        await tester.tap(surface);
+        await interruptHostPlayback(tester);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(harness.countCalls('play'), 0);
+
+        await tester.tap(surface);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+        await unmount(tester);
+      });
+
+      testWidgets('a tap starting unfocused cannot play after refocus', (
+        tester,
+      ) async {
+        await pumpFeed(tester, [_makeVideo(0)], requiresExplicitPlayback: true);
+        final focus = container.read(playbackWindowFocusedProvider.notifier);
+        focus.setFocused(false);
+        await tester.tap(find.byType(PlayerGestureSurface));
+        focus.setFocused(true);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(harness.countCalls('play'), 0);
+
+        // A screen reader's fresh Play action has no pointer-down event.
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final node = tester.getSemantics(find.byType(PlayerGestureSurface));
+        expect(node.label, l10n.videoPlayerPlayVideo);
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+        await unmount(tester);
+      });
+
       testWidgets('waits for Play, then a tap starts the video', (
         tester,
       ) async {

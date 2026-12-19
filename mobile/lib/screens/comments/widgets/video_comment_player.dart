@@ -125,18 +125,21 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
     }
     final epoch = _foregroundEpoch;
     final hostEpoch = DivineVideoPlayerController.hostPlaybackEpoch;
-    bool leftForeground() =>
-        _foregroundEpoch != epoch ||
-        DivineVideoPlayerController.hostPlaybackEpoch != hostEpoch ||
-        !playbackEligibleForLifecycleState(
-          WidgetsBinding.instance.lifecycleState,
-        );
-
     setState(() => _isInitializing = true);
     final controller = DivineVideoPlayerController(
       useTexture: true,
       debugLabel: 'comments',
     );
+    // A phone may finish loading after a brief interruption. Only a Mac
+    // host requires another Play when focus returned before setup finished.
+    bool leftForeground() =>
+        !playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        ) ||
+        (controller.requiresExplicitPlayback &&
+            (_foregroundEpoch != epoch ||
+                DivineVideoPlayerController.hostPlaybackEpoch != hostEpoch));
+
     try {
       await controller.initialize();
       await controller.setSource(

@@ -513,6 +513,8 @@ class _EpisodeOverlay extends ConsumerWidget {
               Positioned.fill(
                 child: PlayerGestureSurface(
                   interactiveReady: controller != null,
+                  requiresExplicitPlayback:
+                      controller?.requiresExplicitPlayback ?? false,
                   isOwnVideo: isOwnVideo,
                   onTap: onTap,
                   onDoubleTapDown: (details) => onDoubleTapDown(

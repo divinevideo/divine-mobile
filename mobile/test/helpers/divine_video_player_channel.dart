@@ -46,3 +46,17 @@ class EmptyPlayerStreamHandler extends MockStreamHandler {
   @override
   void onCancel(Object? arguments) {}
 }
+
+/// Simulates a native focus loss and return without a Flutter frame.
+Future<void> interruptHostPlayback(WidgetTester tester) async {
+  const codec = StandardMethodCodec();
+  for (final foreground in [false, true]) {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'divine_video_player',
+      codec.encodeMethodCall(
+        MethodCall('onHostPlaybackForegroundChanged', foreground),
+      ),
+      (_) {},
+    );
+  }
+}

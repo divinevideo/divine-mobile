@@ -710,6 +710,7 @@ class _VideoEditor extends ConsumerStatefulWidget {
 class _VideoEditorState extends ConsumerState<_VideoEditor>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final StreamSubscription<bool> _hostForegroundSubscription;
+  bool _stopMotionInterrupted = false;
 
   /// How many [_heroTag]s have been handed out.
   static int _heroTagCount = 0;
@@ -1499,8 +1500,32 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _usesStopMotionClock) {
+    if (!_usesStopMotionClock) return;
+    if (state == AppLifecycleState.resumed) {
+      if (_stopMotionInterrupted) {
+        _runDetached(
+          _resumeInterruptedStopMotion(),
+          'resume interrupted stop-motion preview',
+        );
+      }
+    } else if (_stopMotionClock.isPlaying) {
+      // Inactive, hidden and paused can arrive in sequence. Only the first
+      // pause owns a resume, and only if the preview was actually playing.
       _stopMotionClock.pause();
+      _stopMotionInterrupted = true;
+    }
+  }
+
+  Future<void> _resumeInterruptedStopMotion() async {
+    // An iOS build can be running on a Mac. The frames-only editor has no
+    // native player to distinguish those hosts for us.
+    final explicit = await ref.read(explicitPlaybackRequiredProvider.future);
+    if (!mounted || !_stopMotionInterrupted || !_mayStartPlayback) return;
+    _stopMotionInterrupted = false;
+    if (explicit || !_usesStopMotionClock) return;
+    final editor = context.read<VideoEditorMainBloc>().state;
+    if (!editor.isExternalPauseRequested) {
+      _stopMotionClock.play(from: editor.currentPosition);
     }
   }
 
@@ -1685,6 +1710,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Mirrors the stop-motion clock into the bloc. A pause of an already-paused
   /// clock (external pause, empty loop on tick) emits nothing.
   void _onStopMotionPlayingChanged(bool isPlaying) {
+    // A subsequent play or pause supersedes an outstanding lifecycle resume.
+    _stopMotionInterrupted = false;
     final bloc = context.read<VideoEditorMainBloc>();
     if (!isPlaying && !bloc.state.isPlaying) return;
     bloc.add(VideoEditorPlaybackChanged(isPlaying: isPlaying));

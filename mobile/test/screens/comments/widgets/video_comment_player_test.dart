@@ -191,6 +191,41 @@ void main() {
   });
 
   group('playback lifecycle', () {
+    for (final explicit in [false, true]) {
+      testWidgets(
+        'source loading across an inactive interruption '
+        '(explicit Play: $explicit)',
+        (tester) async {
+          requiresExplicitPlayback = explicit;
+          pendingClips = Completer<void>();
+          await tester.pumpWidget(buildPlayer());
+          await startPlayback(tester);
+          expect(methodCalls, contains('setClips'));
+          expect(methodCalls, isNot(contains('play')));
+
+          tester.binding
+            ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+            ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          pendingClips!.complete();
+          await tester.pump();
+          expect(
+            methodCalls.where((m) => m == 'play'),
+            hasLength(explicit ? 0 : 1),
+          );
+          expect(
+            DivineVideoPlayerController.liveControllerCount,
+            explicit ? 0 : 1,
+          );
+        },
+        variant: explicit
+            ? const TargetPlatformVariant({TargetPlatform.iOS})
+            : const TargetPlatformVariant({
+                TargetPlatform.iOS,
+                TargetPlatform.android,
+              }),
+      );
+    }
+
     testWidgets('creates and plays a Divine controller when tapped', (
       tester,
     ) async {

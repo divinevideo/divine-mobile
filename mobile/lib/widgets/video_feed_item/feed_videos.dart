@@ -1771,6 +1771,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
           ),
         );
       case _OverlayInteractiveMode(isReady: final interactiveReady):
+        final requiresExplicitPlayback =
+            widget.controller?.requiresExplicitPlayback ?? false;
         return FeedAutoAdvancePastErrorListener(
           videoId: video.id,
           isActive: widget.isActive,
@@ -1872,6 +1874,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               onToggle: _togglePlayback,
                               child: _PinAwareGestureSurface(
                                 interactiveReady: interactiveReady,
+                                requiresExplicitPlayback:
+                                    requiresExplicitPlayback,
                                 isOwnVideo: isOwnVideo,
                                 onTap: _handlePlayerTap,
                                 onDoubleTapDown: (details) =>
@@ -2072,6 +2076,7 @@ class _SpaceTogglesPlaybackState extends State<_SpaceTogglesPlayback> {
 class _PinAwareGestureSurface extends StatelessWidget {
   const _PinAwareGestureSurface({
     required this.interactiveReady,
+    required this.requiresExplicitPlayback,
     required this.isOwnVideo,
     required this.onTap,
     required this.onDoubleTapDown,
@@ -2080,6 +2085,7 @@ class _PinAwareGestureSurface extends StatelessWidget {
   });
 
   final bool interactiveReady;
+  final bool requiresExplicitPlayback;
   final bool isOwnVideo;
   final VoidCallback onTap;
   final void Function(TapDownDetails details) onDoubleTapDown;
@@ -2093,6 +2099,7 @@ class _PinAwareGestureSurface extends StatelessWidget {
     );
     return PlayerGestureSurface(
       interactiveReady: interactiveReady,
+      requiresExplicitPlayback: requiresExplicitPlayback,
       isOwnVideo: isOwnVideo,
       onTap: onTap,
       onDoubleTapDown: onDoubleTapDown,
