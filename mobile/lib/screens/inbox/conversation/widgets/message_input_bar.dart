@@ -983,6 +983,7 @@ class _InFieldButton extends StatelessWidget {
       enabled: onPressed != null,
       label: semanticLabel,
       identifier: semanticIdentifier,
+      onTap: onPressed,
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,

@@ -136,9 +136,11 @@ class CommentInput extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (mentionSuggestions.isNotEmpty)
-            MentionOverlay(
-              suggestions: mentionSuggestions,
-              onSelect: _handleMentionSelected,
+            Flexible(
+              child: MentionOverlay(
+                suggestions: mentionSuggestions,
+                onSelect: _handleMentionSelected,
+              ),
             ),
           MessageInputBar(
             controller: controller,

@@ -1,6 +1,8 @@
 // ABOUTME: Widget tests for CommentInput, the comments sheet's composer
 // ABOUTME: built on the DM composer's bar: actions, send, reply, edit, stickers
 
+import 'dart:ui' show SemanticsAction;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,25 +62,29 @@ void main() {
       ValueChanged<String>? onMentionQuery,
       void Function(String, String, int, int)? onMentionSelected,
       bool sheetBackdrop = false,
+      double? availableHeight,
     }) {
       final composer = Align(
         alignment: Alignment.bottomCenter,
-        child: CommentInput(
-          controller: controller,
-          focusNode: focusNode,
-          onSubmit: onSubmit ?? () {},
-          onChanged: onChanged,
-          replyToDisplayName: replyToDisplayName,
-          onCancelReply: onCancelReply ?? () {},
-          isEditing: isEditing,
-          onCancelEdit: onCancelEdit ?? () {},
-          onVideoReplyPressed: onVideoReplyPressed,
-          onStickerPressed: onStickerPressed,
-          pendingSticker: pendingSticker,
-          onRemoveSticker: onRemoveSticker,
-          mentionSuggestions: mentionSuggestions,
-          onMentionQuery: onMentionQuery,
-          onMentionSelected: onMentionSelected,
+        child: SizedBox(
+          height: availableHeight,
+          child: CommentInput(
+            controller: controller,
+            focusNode: focusNode,
+            onSubmit: onSubmit ?? () {},
+            onChanged: onChanged,
+            replyToDisplayName: replyToDisplayName,
+            onCancelReply: onCancelReply ?? () {},
+            isEditing: isEditing,
+            onCancelEdit: onCancelEdit ?? () {},
+            onVideoReplyPressed: onVideoReplyPressed,
+            onStickerPressed: onStickerPressed,
+            pendingSticker: pendingSticker,
+            onRemoveSticker: onRemoveSticker,
+            mentionSuggestions: mentionSuggestions,
+            onMentionQuery: onMentionQuery,
+            onMentionSelected: onMentionSelected,
+          ),
         ),
       );
       return ProviderScope(
@@ -110,6 +116,57 @@ void main() {
       focusNode.requestFocus();
       await tester.pumpAndSettle();
     }
+
+    group('accessibility and layout', () {
+      testWidgets('exposes the video, sticker and emoji tap actions', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          input(onVideoReplyPressed: () {}, onStickerPressed: () {}),
+        );
+        await focus(tester);
+        for (final button in [_videoReply(), _sticker(), _emoji()]) {
+          expect(
+            tester
+                .getSemantics(button)
+                .getSemanticsData()
+                .hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+        }
+      });
+
+      testWidgets(
+        'keeps Send above the keyboard with a sticker and suggestions',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(400, 800);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetViewInsets);
+          await tester.pumpWidget(
+            input(
+              // Reserve 150 for the sheet top, grab handle, header and inset gap.
+              availableHeight: 300,
+              pendingSticker: _balloonDog,
+              mentionSuggestions: List.generate(
+                5,
+                (i) => MentionSuggestion(
+                  pubkey: testPubkeyFromSeed(i + 1),
+                  displayName: 'Person $i',
+                ),
+              ),
+            ),
+          );
+          await focus(tester);
+          expect(tester.takeException(), isNull);
+          expect(find.text('Person 0'), findsOneWidget);
+          expect(tester.getBottomRight(_send()).dy, lessThanOrEqualTo(450));
+          expect(_send().hitTestable(), findsOneWidget);
+        },
+      );
+    });
 
     group('renders', () {
       testWidgets('uses the DM composer bar', (tester) async {

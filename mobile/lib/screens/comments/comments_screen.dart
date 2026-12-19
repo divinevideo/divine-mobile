@@ -1265,7 +1265,7 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                 }
               }
 
-              return CommentInput(
+              final input = CommentInput(
                 controller: _controller,
                 focusNode: _focusNode,
                 replyToDisplayName: replyToDisplayName,
@@ -1368,6 +1368,21 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                     const CommentEditModeCancelled(),
                   );
                 },
+              );
+              // The sheet lays out its footer with unbounded height.
+              // Reserve space for the header, dividers and keyboard gap.
+              final size = MediaQuery.sizeOf(context);
+              final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+              const headerAndClearance = 96.0;
+              final available =
+                  size.height * _CommentsSheetSizing.max -
+                  keyboard -
+                  headerAndClearance;
+              return LimitedBox(
+                maxHeight: state.mentionSuggestions.isEmpty
+                    ? double.infinity
+                    : available.clamp(0.0, size.height),
+                child: input,
               );
             },
           ),
