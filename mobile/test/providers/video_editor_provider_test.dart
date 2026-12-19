@@ -1628,6 +1628,7 @@ void main() {
             ({
               required clips,
               required editorStateHistory,
+              maxOutputDuration,
               parameters,
               taskId,
             }) async {
@@ -1696,6 +1697,7 @@ void main() {
               ({
                 required clips,
                 required editorStateHistory,
+                maxOutputDuration,
                 parameters,
                 taskId,
               }) async {

@@ -978,6 +978,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     required Map<String, dynamic> editorStateHistory,
     required CompleteParameters? parameters,
     required String taskId,
+    required Duration maxOutputDuration,
   }) => renderWithStickerFallback(
     parameters: parameters,
     render: (parameters) => VideoEditorRenderService.renderVideoToClip(
@@ -985,6 +986,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       parameters: parameters,
       editorStateHistory: editorStateHistory,
       taskId: taskId,
+      maxOutputDuration: maxOutputDuration,
     ),
     choose: (missing) async {
       final context = NavigatorKeys.root.currentContext;
