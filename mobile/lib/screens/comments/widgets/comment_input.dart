@@ -138,7 +138,9 @@ class CommentInput extends StatelessWidget {
     final isReplying = replyToDisplayName != null;
     final sticker = pendingSticker;
     // The footer's single line is at least as tall as its cancel icon.
-    final footerStyle = VineTheme.bodySmallFont();
+    final footerStyle = VineTheme.bodySmallFont(
+      color: VineTheme.tabIndicatorGreen,
+    );
     final footerHeight = isReplying || isEditing
         ? math
                   .max(
