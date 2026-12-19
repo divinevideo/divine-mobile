@@ -1428,5 +1428,291 @@ void main() {
       final (manager, _) = build(maxCacheSizeBytes: 4096);
       expect(manager.getCacheStats()['maxCacheSizeBytes'], 4096);
     });
+
+    test(
+      'initialize does not resurrect keys removed or cleared while scanning',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const nameA = 'vid_a_1723600000000000_1.mp4';
+        const nameB = 'vid_b_1723600000000000_2.mp4';
+        writeFile(dir, nameA, 10);
+        writeFile(dir, nameB, 10);
+
+        when(repo.getAllObjects).thenAnswer((_) => gate.future);
+        when(() => repo.get(any())).thenAnswer((_) async => null);
+
+        final initFuture = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        await manager.removeCachedFile('key_$nameA');
+
+        gate.complete([obj(nameA, id: 1), obj(nameB, id: 2)]);
+        await initFuture;
+
+        expect(manager.getCachedFileSync('key_$nameA'), isNull);
+        expect(manager.getCachedFileSync('key_$nameB'), isNotNull);
+      },
+    );
+
+    test(
+      'initialize skips populating manifest when clearCache runs mid-init',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const name = 'vid_c_1723600000000000_3.mp4';
+        writeFile(dir, name, 10);
+
+        var getAllCalls = 0;
+        when(repo.getAllObjects).thenAnswer((_) {
+          getAllCalls++;
+          return getAllCalls == 1 ? gate.future : Future.value([]);
+        });
+
+        final initFuture = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        await manager.clearCache();
+
+        gate.complete([obj(name, id: 1)]);
+        await initFuture;
+
+        expect(manager.getCachedFileSync('key_$name'), isNull);
+      },
+    );
+
+    test(
+      'initialize does not populate manifest after close() mid-init',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const name = 'vid_d_1723600000000000_4.mp4';
+        writeFile(dir, name, 10);
+
+        when(repo.getAllObjects).thenAnswer((_) => gate.future);
+
+        final initFuture = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        final closing = manager.close();
+
+        gate.complete([obj(name, id: 1)]);
+        await Future.wait([initFuture, closing]);
+
+        expect(manager.getCachedFileSync('key_$name'), isNull);
+      },
+    );
+
+    test(
+      'initialize drops aliases targeting a key removed mid-init and '
+      'deduplicates concurrent initialize() calls',
+      () async {
+        final gate = Completer<List<CacheObject>>();
+        final (manager, dir) = build();
+        const nameA = 'vid_alias_a_1723600000000000_5.mp4';
+        const nameB = 'vid_alias_b_1723600000000000_6.mp4';
+        writeFile(dir, nameA, 10);
+        writeFile(dir, nameB, 10);
+        final aliasFile = File('${dir.path}/aliases.json')
+          ..writeAsStringSync(
+            '{"alias_a":"key_$nameA","alias_b":"key_$nameB"}',
+          );
+
+        var getAllCalls = 0;
+        when(repo.getAllObjects).thenAnswer((_) {
+          getAllCalls++;
+          return gate.future;
+        });
+        when(() => repo.get(any())).thenAnswer((_) async => null);
+
+        final firstInit = manager.initialize();
+        final secondInit = manager.initialize();
+        await Future<void>.delayed(Duration.zero);
+        await manager.removeCachedFile('key_$nameA');
+
+        gate.complete([obj(nameA, id: 1), obj(nameB, id: 2)]);
+        await Future.wait([firstInit, secondInit]);
+        await manager.waitForPendingAliasWrites();
+
+        expect(getAllCalls, 1);
+        expect(manager.getCachedFileSync('key_$nameA'), isNull);
+        expect(manager.getCachedFileSync('alias_a'), isNull);
+        expect(manager.getCachedFileSync('key_$nameB'), isNotNull);
+        expect(manager.getCachedFileSync('alias_b'), isNotNull);
+        expect(aliasFile.readAsStringSync(), isNot(contains('alias_a')));
+      },
+    );
+
+    test(
+      'falls back to in-isolate scans under IOOverrides, logs unreadable '
+      'subtrees, and protects files added to the manifest mid-reclamation',
+      () async {
+        final cacheKey = 'enforce_io_${DateTime.now().microsecondsSinceEpoch}';
+        final dir = Directory('$testTempPath/$cacheKey')
+          ..createSync(recursive: true);
+        const trackedName = 'vid_zoned_1723600000000000_1.mp4';
+        const orphanA = 'vid_orphan_a_1723600000000001_2.mp4';
+        const orphanB = 'vid_orphan_b_1723600000000002_3.mp4';
+        writeFile(dir, trackedName, 10);
+        final orphanFileA = writeFile(dir, orphanA, 10);
+        final orphanFileB = writeFile(dir, orphanB, 10);
+        final unreadableSubdir = Directory('${dir.path}/unreadable')
+          ..createSync();
+
+        final manager = TestableMediaCacheManager(
+          config: MediaCacheConfig(
+            cacheKey: cacheKey,
+            enableSyncManifest: true,
+            maxCacheSizeBytes: 500,
+          ),
+          repoOverride: repo,
+          mockGetFileFromCache: (key) async {
+            final file = key == 'key_$orphanA' ? orphanFileA : orphanFileB;
+            final mockFile = MockFile();
+            when(mockFile.existsSync).thenReturn(true);
+            when(() => mockFile.path).thenReturn(file.path);
+            final mockInfo = MockFileInfo();
+            when(() => mockInfo.file).thenReturn(mockFile);
+            return mockInfo;
+          },
+        );
+
+        when(repo.getAllObjects).thenAnswer(
+          (_) async => [obj(trackedName, id: 1)],
+        );
+
+        Directory realDir(String p) => IOOverrides.runWithIOOverrides(
+          () => Directory(p),
+          _RealIOOverrides(),
+        );
+        File realFile(String p) => IOOverrides.runWithIOOverrides(
+          () => File(p),
+          _RealIOOverrides(),
+        );
+
+        var deletedFirstOrphan = false;
+        await IOOverrides.runZoned(
+          () async {
+            await manager.initialize();
+            await manager.enforceCacheLimits(force: true);
+          },
+          createDirectory: (p) {
+            if (p == dir.path) {
+              return _InterceptingListDirectory(
+                realDir(p),
+                unreadableChildPath: unreadableSubdir.path,
+                wrapUnreadable: (childPath) =>
+                    _UnreadableDirectory(realDir(childPath)),
+              );
+            }
+            if (p == unreadableSubdir.path) {
+              return _UnreadableDirectory(realDir(p));
+            }
+            return realDir(p);
+          },
+          createFile: (p) {
+            if (p == orphanFileA.path || p == orphanFileB.path) {
+              return _CallbackDeleteFile(
+                realFile(p),
+                onBeforeDelete: () async {
+                  if (!deletedFirstOrphan) {
+                    deletedFirstOrphan = true;
+                    // Populate the sync manifest with the other orphan while
+                    // reclamation is mid-loop so _manifestWriteVersion changes.
+                    final otherKey = p == orphanFileA.path
+                        ? 'key_$orphanB'
+                        : 'key_$orphanA';
+                    await manager.isFileCached(otherKey);
+                  }
+                },
+              );
+            }
+            return realFile(p);
+          },
+        );
+
+        expect(manager.getCachedFileSync('key_$trackedName'), isNotNull);
+        expect(
+          orphanFileA.existsSync() || orphanFileB.existsSync(),
+          isTrue,
+          reason: 'the orphan promoted into the manifest mid-loop survives',
+        );
+      },
+    );
   });
+}
+
+final class _RealIOOverrides extends IOOverrides {}
+
+class _InterceptingListDirectory extends _DelegatingDirectory {
+  _InterceptingListDirectory(
+    super._inner, {
+    required this.unreadableChildPath,
+    required this.wrapUnreadable,
+  });
+
+  final String unreadableChildPath;
+  final Directory Function(String path) wrapUnreadable;
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => _inner
+      .listSync(recursive: recursive, followLinks: followLinks)
+      .map(
+        (entity) => entity is Directory && entity.path == unreadableChildPath
+            ? wrapUnreadable(entity.path)
+            : entity,
+      )
+      .toList();
+}
+
+class _UnreadableDirectory extends _DelegatingDirectory {
+  _UnreadableDirectory(super._inner);
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => throw FileSystemException('Permission denied', path);
+}
+
+class _DelegatingDirectory implements Directory {
+  _DelegatingDirectory(this._inner);
+
+  final Directory _inner;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  bool existsSync() => _inner.existsSync();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      Function.apply(_inner.noSuchMethod, [invocation]);
+}
+
+class _CallbackDeleteFile implements File {
+  _CallbackDeleteFile(this._inner, {required this.onBeforeDelete});
+
+  final File _inner;
+  final Future<void> Function() onBeforeDelete;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    await onBeforeDelete();
+    return _inner.delete(recursive: recursive);
+  }
+
+  @override
+  bool existsSync() => _inner.existsSync();
+
+  @override
+  FileStat statSync() => _inner.statSync();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      Function.apply(_inner.noSuchMethod, [invocation]);
 }

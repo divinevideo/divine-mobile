@@ -176,7 +176,7 @@ final class SeenVideosServiceProvider
   }
 }
 
-String _$seenVideosServiceHash() => r'b7208357bb91e089ae950eb18dde422bd3104e52';
+String _$seenVideosServiceHash() => r'2573a97e009f58f55c2ec70680efaa45a13d734d';
 
 /// Subscription manager for centralized subscription management
 

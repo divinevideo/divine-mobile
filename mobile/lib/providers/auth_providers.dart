@@ -540,61 +540,36 @@ Future<void> _setZendeskIdentity(
       pubkey: pubkeyHex,
     );
 
-    // 1. Store user info locally (for REST API fallback)
+    // 1. Store user info locally (for REST API fallback and lazy SDK init)
     ZendeskSupportService.setUserIdentity(
       displayName: profile?.bestDisplayName,
       nip05: profile?.nip05,
       npub: npub,
     );
 
-    // 2. Set anonymous identity on native SDK immediately (no network call)
-    // This ensures createTicket() works for content reports right away
-    await ZendeskSupportService.setAnonymousIdentityWithUserInfo();
-
-    // 3. Upgrade to JWT identity asynchronously (network call)
-    // If this fails, anonymous identity remains and tickets still work
+    // 2. Store auth context so the first real support/reporting action lazily
+    // initializes the native SDK and fetches a fresh pre-auth JWT (5-minute
+    // TTL) without blocking startup on native SDK init or a network call.
     try {
       final nip98Service = ref.read(nip98AuthServiceProvider);
       final relayManagerUrl = ref
           .read(currentEnvironmentProvider)
           .relayManagerApiUrl;
 
-      // Store auth context so the service can refresh JWT before each SDK action.
-      // The pre-auth token has a 5-minute TTL, so any delay between login and
-      // ticket creation would fail without a refresh.
       ZendeskSupportService.storeAuthContext(
         nip98Service: nip98Service,
         relayManagerUrl: relayManagerUrl,
       );
-
-      final jwtSet = await ZendeskSupportService.setJwtIdentity(
-        nip98Service: nip98Service,
-        relayManagerUrl: relayManagerUrl,
-      );
-
-      if (jwtSet) {
-        Log.info(
-          'Zendesk JWT identity set for user',
-          name: 'ZendeskIdentitySync',
-          category: LogCategory.system,
-        );
-      } else {
-        Log.warning(
-          'Zendesk JWT upgrade failed, anonymous identity active',
-          name: 'ZendeskIdentitySync',
-          category: LogCategory.system,
-        );
-      }
     } catch (e) {
       Log.warning(
-        'Zendesk JWT upgrade failed ($e), anonymous identity active',
+        'Failed to store Zendesk auth context: $e',
         name: 'ZendeskIdentitySync',
         category: LogCategory.system,
       );
     }
 
     Log.info(
-      'Zendesk identity set for authenticated user',
+      'Zendesk identity staged for authenticated user',
       name: 'ZendeskIdentitySync',
       category: LogCategory.system,
     );

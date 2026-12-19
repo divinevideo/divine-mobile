@@ -496,5 +496,172 @@ void main() {
         );
       },
     );
+
+    test(
+      'round-trips large metrics payloads through background JSON isolate',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final writer = SeenVideosService(
+          saveDebounceDuration: Duration.zero,
+          prefsOverride: prefs,
+        );
+        addTearDown(writer.dispose);
+        await writer.initialize();
+
+        // Exceeds both the 64-entry background encode threshold and the 4 KB
+        // background decode threshold.
+        final ids = [
+          for (var i = 0; i < 80; i++) 'video_${i.toString().padLeft(4, '0')}',
+        ];
+        await writer.markVideosAsSeen(ids);
+        await writer.dispose();
+
+        final rawJson = prefs.getString(
+          SeenVideosService.seenVideosMetricsStorageKey,
+        );
+        expect(rawJson, isNotNull);
+        expect(rawJson!.length, greaterThan(4096));
+
+        final reader = SeenVideosService(prefsOverride: prefs);
+        addTearDown(reader.dispose);
+        await reader.initialize();
+
+        expect(reader.seenVideoCount, 80);
+        expect(reader.hasSeenVideo('video_0000'), isTrue);
+        expect(reader.hasSeenVideo('video_0079'), isTrue);
+        expect(reader.wasSeenRecently('video_0079'), isTrue);
+      },
+    );
+
+    test(
+      'hydrates large Drift seen_videos sets across chunk yields',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          SeenVideosService.seenVideosMigratedStorageKey: true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final rows = [
+          for (var i = 0; i < 2500; i++)
+            SeenVideoRow(
+              videoId: 'seen_${i.toString().padLeft(5, '0')}',
+              firstSeenAt: nowMs - 1000,
+              lastSeenAt: nowMs - i,
+            ),
+        ];
+        await db.seenVideosDao.markSeenBatch(rows);
+
+        final hydrated = SeenVideosService(database: db, prefsOverride: prefs);
+        addTearDown(hydrated.dispose);
+        await hydrated.initialize();
+
+        expect(hydrated.seenVideoCount, 2500);
+        expect(hydrated.hasSeenVideo('seen_00000'), isTrue);
+        expect(hydrated.hasSeenVideo('seen_02499'), isTrue);
+        expect(
+          hydrated.lastSeenAt('seen_00000')?.millisecondsSinceEpoch,
+          nowMs,
+        );
+        expect(hydrated.wasSeenRecently('seen_02499'), isTrue);
+      },
+    );
+
+    test(
+      'preserves cold-start recordVideoView recorded while background JSON '
+      'decode is in flight',
+      () async {
+        final olderMs = DateTime.now()
+            .subtract(const Duration(hours: 2))
+            .millisecondsSinceEpoch;
+        final encoded = jsonEncode([
+          for (var i = 0; i < 80; i++)
+            {
+              'videoId': 'stored_${i.toString().padLeft(4, '0')}',
+              'firstSeenAt': olderMs,
+              'lastSeenAt': olderMs,
+              'loopCount': 1,
+              'totalWatchDurationMs': 1000,
+              'lastWatchDurationMs': 1000,
+            },
+        ]);
+        expect(encoded.length, greaterThan(4096));
+        SharedPreferences.setMockInitialValues({
+          SeenVideosService.seenVideosMetricsStorageKey: encoded,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final service = SeenVideosService(
+          saveDebounceDuration: Duration.zero,
+          prefsOverride: prefs,
+        );
+        addTearDown(service.dispose);
+
+        final initFuture = service.initialize();
+        // Record a brand-new view and re-watch an existing video while
+        // compute(_decodeSeenMetricsJson) is running.
+        await service.recordVideoView('cold_start_video', loopCount: 2);
+        await service.recordVideoView('stored_0000', loopCount: 5);
+        await initFuture;
+
+        expect(service.hasSeenVideo('cold_start_video'), isTrue);
+        expect(service.getVideoMetrics('cold_start_video')?.loopCount, 2);
+        expect(service.getVideoMetrics('stored_0000')?.loopCount, 5);
+        expect(service.hasSeenVideo('stored_0079'), isTrue);
+
+        // Flush and reload into a fresh instance to verify the persisted
+        // metrics blob was not overwritten with partial pre-decode state.
+        await service.dispose();
+        final reloaded = SeenVideosService(prefsOverride: prefs);
+        addTearDown(reloaded.dispose);
+        await reloaded.initialize();
+        expect(reloaded.seenVideoCount, 81);
+        expect(reloaded.hasSeenVideo('cold_start_video'), isTrue);
+        expect(reloaded.getVideoMetrics('stored_0000')?.loopCount, 5);
+        expect(reloaded.hasSeenVideo('stored_0079'), isTrue);
+      },
+    );
+
+    test(
+      'does not resurrect a video marked unseen during chunked DB hydration',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          SeenVideosService.seenVideosMigratedStorageKey: true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        await db.seenVideosDao.markSeenBatch([
+          for (var i = 0; i < 2500; i++)
+            SeenVideoRow(
+              videoId: 'chunk_${i.toString().padLeft(5, '0')}',
+              firstSeenAt: nowMs - 1000,
+              lastSeenAt: nowMs - i,
+            ),
+        ]);
+
+        final service = SeenVideosService(database: db, prefsOverride: prefs);
+        addTearDown(service.dispose);
+
+        final initFuture = service.initialize();
+        await service.markVideoAsUnseen('chunk_02400');
+        await initFuture;
+
+        expect(service.hasSeenVideo('chunk_02400'), isFalse);
+        expect(service.hasSeenVideo('chunk_00000'), isTrue);
+
+        // Reload into a fresh instance to confirm DB deletion was persisted.
+        await service.dispose();
+        final reloaded = SeenVideosService(database: db, prefsOverride: prefs);
+        addTearDown(reloaded.dispose);
+        await reloaded.initialize();
+        expect(reloaded.hasSeenVideo('chunk_02400'), isFalse);
+        expect(reloaded.hasSeenVideo('chunk_00000'), isTrue);
+      },
+    );
   });
 }

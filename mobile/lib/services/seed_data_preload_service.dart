@@ -24,10 +24,10 @@ class SeedDataPreloadService {
     ClassicVinerSeedPreloadService? classicVinerService,
   }) async {
     try {
-      final count = await db.nostrEventsDao.getEventCount();
-      if (count > 0) {
+      final hasEvents = await db.nostrEventsDao.hasAnyEvents();
+      if (hasEvents) {
         Log.info(
-          '[SEED] Database has $count events, skipping event seed load',
+          '[SEED] Database already has events, skipping event seed load',
           name: 'SeedDataPreload',
           category: LogCategory.system,
         );
