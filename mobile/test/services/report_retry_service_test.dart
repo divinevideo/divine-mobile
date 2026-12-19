@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/report_retry_service.dart';
 
@@ -78,6 +79,7 @@ void main() {
   ReportRetryService buildService({
     ReportRetryConfig config = const ReportRetryConfig(),
     DateTime Function()? now,
+    Future<bool> Function()? isOffline,
   }) => ReportRetryService(
     driver: driver,
     pendingReportsDao: dao,
@@ -85,6 +87,7 @@ void main() {
     appForegroundStream: foreground.stream,
     retryConfig: config,
     now: now ?? DateTime.now,
+    isOffline: isOffline,
   );
 
   setUp(() async {
@@ -433,6 +436,110 @@ void main() {
 
       expect(await dao.getById('r1'), isNull);
       await service.dispose();
+    });
+    group('offline', () {
+      test('never attempts, charges or gives up on a due report', () async {
+        await dao.enqueue(makeReport(reportId: 'r1'));
+        final service = buildService(
+          config: const ReportRetryConfig(maxAttemptsPerChannel: 2),
+          isOffline: () async => true,
+        );
+
+        // More forced passes than the attempt cap: before the gate, the second
+        // gave up on every channel and deleted the report undelivered (#8389).
+        for (var i = 0; i < 3; i++) {
+          await service.sweep(force: true);
+        }
+
+        expect(driver.calls, isEmpty);
+        final row = await dao.getById('r1');
+        expect(row, isNotNull);
+        for (final channel in ReportChannel.values) {
+          expect(row!.attemptsOf(channel), 0, reason: channel.name);
+        }
+      });
+
+      test('an offline pass schedules no retry', () async {
+        await dao.enqueue(makeReport(reportId: 'r1'));
+        final fake = FakeAsync();
+        var probes = 0;
+        final service = buildService(
+          isOffline: () async {
+            probes++;
+            return true;
+          },
+        );
+        addTearDown(service.dispose);
+
+        // initialize() starts its first sweep detached; let it run to the end.
+        fake.run((_) => unawaited(service.initialize()));
+        for (var i = 0; i < 40; i++) {
+          fake.flushMicrotasks();
+          await pumpEventQueue();
+        }
+
+        expect(probes, 1, reason: 'the sweep reached the due report');
+        expect(driver.calls, isEmpty);
+        expect(fake.pendingTimers, isEmpty);
+      });
+
+      test('a reconnect delivers a report kept while offline', () async {
+        final reconnect = StreamController<void>();
+        addTearDown(reconnect.close);
+        var offline = true;
+        final service = ReportRetryService(
+          driver: driver,
+          pendingReportsDao: dao,
+          userPubkey: user,
+          appForegroundStream: foreground.stream,
+          retryTriggerStream: reconnect.stream,
+          isOffline: () async => offline,
+        );
+        addTearDown(service.dispose);
+        await service.initialize();
+        await dao.enqueue(makeReport(reportId: 'r1'));
+        await service.sweep();
+        expect(
+          (await dao.getById('r1'))!.attemptsOf(ReportChannel.relay),
+          0,
+          reason: 'the offline pass charged nothing',
+        );
+
+        offline = false;
+        for (final channel in ReportChannel.values) {
+          driver.succeed('r1', channel);
+        }
+        reconnect.add(null);
+        await pumpEventQueue();
+
+        expect(await dao.getById('r1'), isNull);
+      });
+
+      test('a probe that throws counts as online', () async {
+        await dao.enqueue(makeReport(reportId: 'r1'));
+        for (final channel in ReportChannel.values) {
+          driver.succeed('r1', channel);
+        }
+
+        await buildService(
+          isOffline: () async => throw StateError('connectivity unavailable'),
+        ).sweep();
+
+        expect(await dao.getById('r1'), isNull);
+      });
+
+      test('does not probe connectivity when no report is due', () async {
+        var probes = 0;
+
+        await buildService(
+          isOffline: () async {
+            probes++;
+            return true;
+          },
+        ).sweep();
+
+        expect(probes, 0);
+      });
     });
     group('giving up', () {
       test('gives up on a destination that has failed too many times', () async {

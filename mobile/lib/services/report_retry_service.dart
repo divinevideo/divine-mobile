@@ -81,6 +81,7 @@ class ReportRetryService {
     Stream<void>? reportQueuedStream,
     ReportRetryConfig retryConfig = const ReportRetryConfig(),
     DateTime Function() now = DateTime.now,
+    Future<bool> Function()? isOffline,
   }) : _driver = driver,
        _dao = pendingReportsDao,
        _userPubkey = userPubkey,
@@ -88,7 +89,8 @@ class ReportRetryService {
        _retryTriggerStream = retryTriggerStream,
        _reportQueuedStream = reportQueuedStream,
        _config = retryConfig,
-       _now = now;
+       _now = now,
+       _isOffline = isOffline;
 
   final ReportChannelDriver _driver;
   final PendingReportsDao _dao;
@@ -101,6 +103,12 @@ class ReportRetryService {
   final Stream<void>? _reportQueuedStream;
   final ReportRetryConfig _config;
   final DateTime Function() _now;
+
+  /// Reports whether the device has no network. Offline, a sweep attempts
+  /// nothing and charges nothing: in the foreground each pass otherwise spent
+  /// an attempt per channel, and the report was given up on and deleted
+  /// undelivered after about 23 minutes (#8389).
+  final Future<bool> Function()? _isOffline;
   StreamSubscription<bool>? _foregroundSubscription;
   StreamSubscription<void>? _retrySubscription;
   StreamSubscription<void>? _queuedSubscription;
@@ -158,13 +166,27 @@ class ReportRetryService {
     _isSweeping = true;
     _timer?.cancel();
     _timer = null;
+    var offline = false;
     try {
       final rows = await _dao.getRetryableForUser(userPubkey: _userPubkey);
       // Filter before limiting: an old report in backoff must not starve a
       // newly queued report behind it.
       final due = rows
           .where((row) => force || _delayFor(row) <= Duration.zero)
-          .take(_config.maxReportsPerSweep);
+          .take(_config.maxReportsPerSweep)
+          .toList();
+      if (due.isNotEmpty && await _isOfflineSafely()) {
+        // No destination is reachable, so nothing is attempted or charged and
+        // no timer is armed; the reconnect trigger drives the reports.
+        offline = true;
+        Log.debug(
+          'device offline; keeping ${due.length} due report(s) without '
+          'charging an attempt',
+          name: 'ReportRetryService',
+          category: LogCategory.system,
+        );
+        return;
+      }
       for (final candidate in due) {
         if (_disposed || !_foreground) break;
         // A late acknowledgement may retire a later row during this sweep.
@@ -193,9 +215,27 @@ class ReportRetryService {
         _sweepAgain = false;
         _forceNext = false;
         unawaited(sweep(force: forceNext));
-      } else {
+      } else if (!offline) {
         await _scheduleNext();
       }
+    }
+  }
+
+  /// Probes connectivity, treating a missing or throwing probe as online so a
+  /// broken platform channel cannot stall delivery. Mirrors
+  /// `DmReactionRetryService._isOfflineSafely`.
+  Future<bool> _isOfflineSafely() async {
+    final probe = _isOffline;
+    if (probe == null) return false;
+    try {
+      return await probe();
+    } on Object catch (e) {
+      Log.warning(
+        'offline probe failed; assuming online: $e',
+        name: 'ReportRetryService',
+        category: LogCategory.system,
+      );
+      return false;
     }
   }
 

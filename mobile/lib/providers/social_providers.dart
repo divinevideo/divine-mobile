@@ -76,10 +76,10 @@ part 'social_providers.g.dart';
 /// each time `connectivity_plus` reports any non-`none` result, so work queued
 /// during a brief network drop is re-driven the moment connectivity returns —
 /// without waiting for an app-foreground transition. `→ none` transitions are
-/// filtered out because a sweep fired on going offline has nothing to do. The
-/// profile-save sweep also checks [dmSendConnectivityIsOffline] before each
-/// attempt (#8389), so for it the filter only skips a pass that would stop
-/// there. The DM reaction sweep wakes on a relay connecting instead (#8516).
+/// filtered out because a sweep fired on going offline has nothing to do. Both
+/// sweeps also check [dmSendConnectivityIsOffline] before attempting (#8389),
+/// so the filter only skips a pass that would stop there. The DM reaction
+/// sweep wakes on a relay connecting instead (#8516).
 Stream<void> _dmRetryConnectivityTriggerStream() => Connectivity()
     .onConnectivityChanged
     .where((results) => results.any((r) => r != ConnectivityResult.none))
@@ -1451,6 +1451,7 @@ Future<ReportRetryService?> reportRetryService(Ref ref) async {
     userPubkey: userPubkey,
     appForegroundStream: foregroundController.stream,
     retryTriggerStream: _dmRetryConnectivityTriggerStream(),
+    isOffline: dmSendConnectivityIsOffline,
     // The worker subscribes to the reporting service rather than the service
     // reading this provider back: this provider watches the service, and
     // Riverpod refuses a read that closes that loop.
