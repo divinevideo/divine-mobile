@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_app_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
@@ -30,6 +32,15 @@ class _CaptureStackView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = videoSeriesPartPlanOf(ref);
+    // Every episode is already public. The retry only attaches the last
+    // one to its series, so no next episode can receive edits or a cover.
+    if (plan.firstIndex > 0 &&
+        plan.windows.isEmpty &&
+        ref.watch(
+          videoEditorProvider.select((s) => s.seriesEpisodeNotAdded != null),
+        )) {
+      return const _SeriesMembershipRetry();
+    }
     final activeIndex = context.select(
       (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
     );
@@ -76,6 +87,46 @@ class _CaptureStackView extends ConsumerWidget {
             ),
           ],
           bottomBar: const VideoMetadataCaptureBottomBar(),
+        ),
+      ),
+    );
+  }
+}
+
+class _SeriesMembershipRetry extends ConsumerWidget {
+  const _SeriesMembershipRetry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needsRender = ref.watch(
+      videoEditorProvider.select((s) => s.finalRenderedClip == null),
+    );
+    return Scaffold(
+      backgroundColor: context.vineColors.surfaceContainerHigh,
+      appBar: const VideoMetadataCaptureAppBar(),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  // Keep the render retry accessible until a render exists.
+                  // Without a render the preview cannot open the cover editor.
+                  if (needsRender) ...[
+                    const VideoMetadataCaptureClipPreview(),
+                    const VideoMetadataRenderFailureBanner(),
+                    const SizedBox(height: 16),
+                  ],
+                  DivineInfoCard(
+                    message: context.l10n.publishErrorSeriesEpisodeNotAdded,
+                  ),
+                ],
+              ),
+            ),
+            const VideoMetadataCaptureBottomBar(retrySeriesMembership: true),
+          ],
         ),
       ),
     );
