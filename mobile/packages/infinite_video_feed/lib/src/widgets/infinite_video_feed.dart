@@ -686,9 +686,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ///
   /// Pass [explicitPlay] when the viewer pressed Play. A player whose
   /// [DivineVideoPlayerController.requiresExplicitPlayback] is true starts
-  /// only then, or when the viewer started it and the feed has not paused it
-  /// since; pause it through [pauseCurrentPlayback] so that ends. The
-  /// [InfiniteVideoFeed.canAutoPlay] gate applies either way.
+  /// only then, or when the viewer started it and since then neither the feed
+  /// paused it nor the host lost focus or slept; pause it through
+  /// [pauseCurrentPlayback] so that ends. The [InfiniteVideoFeed.canAutoPlay]
+  /// gate applies either way.
   void resumeCurrentPlayback({bool explicitPlay = false}) {
     _resumeCurrentPlaybackIfReady(explicitPlay: explicitPlay);
   }

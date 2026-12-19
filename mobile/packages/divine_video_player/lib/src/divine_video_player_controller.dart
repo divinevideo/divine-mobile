@@ -671,7 +671,8 @@ class DivineVideoPlayerController {
   /// Disposal cancels a pending start. On an explicit-Play host, losing focus,
   /// replacing the media, pausing, stopping or pressing Play again while other
   /// players are pausing also cancels it. On iPhone and iPad, a start made
-  /// while inactive waits for the app to return to the foreground.
+  /// while inactive waits for the app to return to the foreground, unless the
+  /// clip has ended; [pause], [stop] or new media cancel that wait.
   Future<void> play() async {
     _ensureInitialized();
     Log.debug(
