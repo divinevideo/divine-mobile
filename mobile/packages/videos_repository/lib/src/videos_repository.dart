@@ -6445,6 +6445,7 @@ class VideosRepository {
       var read = 0;
       final groupStart = videos.length;
       String? lastBoundary;
+      var unidentifiedPages = 0;
       while (videos.length - groupStart < limit) {
         // After the initial budget, scan full pages instead of fetching
         // one row at a time through a run of filtered publications.
@@ -6471,7 +6472,11 @@ class VideosRepository {
         }
         // A server ignoring offset must not trap a filtered read in a loop.
         final boundary = page.videos.lastOrNull?.id ?? page.nextCursor;
-        if (read > page.serverItemCount && boundary == lastBoundary) break;
+        if (boundary != null && boundary == lastBoundary) break;
+        // Malformed rows still consume offsets. With no ID or cursor we
+        // cannot detect a looping server, so bound consecutive blind reads.
+        unidentifiedPages = boundary == null ? unidentifiedPages + 1 : 0;
+        if (unidentifiedPages >= 10) break;
         lastBoundary = boundary;
       }
     }

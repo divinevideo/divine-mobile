@@ -27282,6 +27282,28 @@ void main() {
           },
         );
 
+        test('advances past malformed rows without a cursor', () async {
+          final api = availableApi();
+          answerApi(api, (call) async {
+            final offset = call.namedArguments[#offset]! as int;
+            if (offset >= 2) return pageOf([statsFor(1)]);
+            return const RecentVideosResponse(
+              videos: [],
+              serverItemCount: 1,
+              hasMore: true,
+            );
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+          );
+          final result = await repo.getVideosByAuthors(
+            authorPubkeys: [memberKey(1)],
+            limit: 1,
+          );
+          expect(result.single.id, videoIdFor(1));
+        });
+
         test(
           'pages a group until it has the limit, a hundred videos per read',
           () async {

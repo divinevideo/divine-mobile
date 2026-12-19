@@ -203,7 +203,12 @@ class NewProfileVideosRepository {
                 video.createdAt * 1000 <= entry.since!) {
               continue;
             }
-            found[video.pubkey]![video.feedDedupKey] = video;
+            final posts = found[video.pubkey]!;
+            final previous = posts[video.feedDedupKey];
+            // A later API page can echo the original of a relay edit.
+            if (previous == null || isNewerVideoRevision(video, previous)) {
+              posts[video.feedDedupKey] = video;
+            }
           }
           // The API and relay snapshots can arrive separately.
           for (final author in active.keys) {

@@ -180,6 +180,25 @@ void main() {
     },
   );
 
+  test('an older API page cannot roll back a relay edit in overflow', () async {
+    final page = List.generate(100, (i) => _video(102 - i));
+    rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
+    final original = _video(2, tag: 'original');
+    final edit = original.copyWith(id: 'edit', eventCreatedAt: 103);
+    stub(Stream.value([...page, edit]));
+    when(
+      () => videos.watchVideosByAuthors(
+        includeOverflow: true,
+        authorPubkeys: [_person],
+        limit: 100,
+        until: 3,
+      ),
+    ).thenAnswer((_) => Stream.value([page.last, original]));
+    final card = observe();
+    await pumpEventQueue();
+    expect(card.state.videos.single.id, edit.id);
+  });
+
   test('an edit of a watched publication stays watched', () async {
     final original = _video(2, tag: 'original');
     rows.add(watched(_person, original.feedDedupKey));
