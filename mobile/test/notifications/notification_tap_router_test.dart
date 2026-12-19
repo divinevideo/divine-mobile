@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
+import 'package:openvine/notifications/view/notifications_page.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/router.dart';
@@ -118,6 +119,38 @@ void main() {
         verify(() => routerA.go(destination)).called(1);
       });
     }
+
+    // The bare `/notifications` matches no route: it opened the error page,
+    // and the route normaliser's second go() back into the tab shell met the
+    // leaving one (#9602).
+    test('opens the notifications tab at its canonical location for an '
+        'activity digest', () async {
+      final container = ProviderContainer(
+        overrides: [
+          goRouterProvider.overrideWithValue(routerA),
+          notificationAnalyticsTrackerProvider.overrideWithValue(
+            disabledTracker(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      containerA.dispose();
+
+      await routeNotificationTap(
+        openSource: NotificationOpenSource.osBackground,
+        referencedAddress: null,
+        referencedEventId: null,
+        eventId:
+            '5d1b6f0e2a4c8e9f7a3b1c0d2e4f6a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f',
+        notificationType: NotificationWireValues.activityDigest,
+        senderPubkey: null,
+        container: container,
+        tapTargetType: null,
+        tapTargetValue: null,
+      );
+
+      verify(() => routerA.go(NotificationsPage.pathForIndex(0))).called(1);
+    });
 
     group('follow tap', () {
       Future<void> tapFollowFrom(String actorHex) async {
