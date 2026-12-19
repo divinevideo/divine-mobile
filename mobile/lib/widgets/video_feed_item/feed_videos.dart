@@ -551,7 +551,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
     if (wasPausedForInactivity) {
-      _feedKey.currentState?.resumeCurrentPlayback();
+      _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
     }
     return wasPausedForInactivity;
   }

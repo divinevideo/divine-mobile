@@ -7,8 +7,8 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -86,8 +86,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Stop decoding when the app leaves the foreground; the native guard keeps
     // frame delivery safe, this just avoids burning battery on a hidden video.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+    if (!playbackEligibleForLifecycleState(state)) {
       final controller = _controller;
       if (controller != null) {
         runDetached(
@@ -108,8 +107,18 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       if (_isRunning(existing.state)) {
         await existing.pause();
       } else {
+        if (!playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        )) {
+          return;
+        }
         await existing.play();
       }
+      return;
+    }
+    if (!playbackEligibleForLifecycleState(
+      WidgetsBinding.instance.lifecycleState,
+    )) {
       return;
     }
 
@@ -129,10 +138,9 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       // lifecycle handler cannot pause a controller that isn't assigned yet.
       // If the app left the foreground while the awaits above ran, abort
       // instead of starting playback in the background.
-      final lifecycle = WidgetsBinding.instance.lifecycleState;
-      final leftForeground =
-          lifecycle == AppLifecycleState.paused ||
-          lifecycle == AppLifecycleState.hidden;
+      final leftForeground = !playbackEligibleForLifecycleState(
+        WidgetsBinding.instance.lifecycleState,
+      );
       if (!mounted || leftForeground) {
         await controller.dispose();
         if (mounted) setState(() => _isInitializing = false);
@@ -234,7 +242,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ManualVideoPlayer(
+                DivineVideoPlayer(
                   controller: isReady ? _controller : null,
                   placeholder: _CommentVideoThumbnail(
                     thumbnailUrl: widget.thumbnailUrl,

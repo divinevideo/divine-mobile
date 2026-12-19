@@ -3402,8 +3402,22 @@ void main() {
           expect(harness.volumesByPlayer[1]?.last, 0);
           await current!.play();
           expect(harness.countCalls('play'), 2);
+          final feedState = tester.state<InfiniteVideoFeedState>(
+            find.byType(InfiniteVideoFeed),
+          )..pauseCurrentPlayback();
+          await tester.pump();
+          feedState.resumeCurrentPlayback();
+          await tester.pump();
+          expect(harness.countCalls('play'), 2);
+          feedState.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 3);
+          // A subsequent rebuild must not treat the explicit resume as a
+          // flipped autoplay gate and pause the player.
+          final pausesAfterExplicitPlay = harness.countCalls('pause');
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
+          expect(harness.countCalls('pause'), pausesAfterExplicitPlay);
         },
       );
 

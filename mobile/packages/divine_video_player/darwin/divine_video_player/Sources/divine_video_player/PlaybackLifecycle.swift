@@ -5,10 +5,8 @@ struct PlaybackLifecycle {
     let requiresExplicitPlayback: Bool
     private(set) var isBackgrounded = false
     var wasPlayingBeforePause = false
-    private(set) var generation = 0
 
     mutating func background(wasPlaying: Bool) {
-        generation += 1
         if !isBackgrounded { wasPlayingBeforePause = wasPlaying }
         isBackgrounded = true
     }

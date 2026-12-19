@@ -675,8 +675,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// use it after an external [InfiniteVideoFeed.canAutoPlay] gate opens
   /// (e.g. the user dismissed a content warning) so the already
   /// initialized controller starts playing without a page change.
-  void resumeCurrentPlayback() {
-    _resumeCurrentPlaybackIfReady();
+  void resumeCurrentPlayback({bool explicitPlay = false}) {
+    _resumeCurrentPlaybackIfReady(explicitPlay: explicitPlay);
   }
 
   /// Pauses the active video without changing the page or the feed's active
@@ -1306,20 +1306,32 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
   }
 
-  void _resumeCurrentPlaybackIfReady() {
+  void _resumeCurrentPlaybackIfReady({bool explicitPlay = false}) {
     final controller = _controllers[_currentIndex];
     if (controller == null || !controller.isInitialized) return;
-    unawaited(_activateCurrentController(controller, _currentIndex));
+    unawaited(
+      _activateCurrentController(
+        controller,
+        _currentIndex,
+        explicitPlay: explicitPlay,
+      ),
+    );
+  }
+
+  /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
+  /// to play, ignoring the host explicit-Play requirement.
+  bool _canAutoPlayGateAllows(int index) {
+    final gate = widget.canAutoPlay;
+    if (gate == null) return true;
+    if (index < 0 || index >= widget.videos.length) return true;
+    return gate(widget.videos[index]);
   }
 
   /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
   /// to start playing. Defaults to `true` when no gate is provided.
   bool _canAutoPlayAt(int index) {
     if (_controllers[index]?.requiresExplicitPlayback ?? false) return false;
-    final gate = widget.canAutoPlay;
-    if (gate == null) return true;
-    if (index < 0 || index >= widget.videos.length) return true;
-    return gate(widget.videos[index]);
+    return _canAutoPlayGateAllows(index);
   }
 
   /// Starts or stops the current video when its autoplay gate has flipped
@@ -1354,6 +1366,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     DivineVideoPlayerController controller,
     int index, {
     bool applyVolume = true,
+    bool explicitPlay = false,
   }) async {
     // The captured [controller] can be disposed mid-await by a window update,
     // failover, or re-init — each removes it from [_controllers] before
@@ -1369,8 +1382,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         identical(_controllers[index], controller);
 
     if (!stillOwnsController() || !controller.isInitialized) return;
-    final allowed = _canAutoPlayAt(index);
-    if (index == _currentIndex) _lastAppliedGate = allowed;
+    final autoPlayAllowed = _canAutoPlayAt(index);
+    if (index == _currentIndex) _lastAppliedGate = autoPlayAllowed;
+    final allowed = explicitPlay
+        ? _canAutoPlayGateAllows(index)
+        : autoPlayAllowed;
     _firstFrameTimerFor(index)?.markAutoPlay(allowed: allowed);
     if (applyVolume) {
       await controller.setVolume(_volume);

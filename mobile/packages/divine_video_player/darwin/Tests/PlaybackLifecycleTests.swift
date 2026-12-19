@@ -6,10 +6,7 @@ struct PlaybackLifecycleTests {
         for macHosted in [true, false] {
             var lifecycle = PlaybackLifecycle(requiresExplicitPlayback: macHosted)
             precondition(lifecycle.permitsPlayback(applicationActive: true))
-            let beforeSleep = lifecycle.generation
             lifecycle.background(wasPlaying: true)
-            precondition(lifecycle.generation != beforeSleep,
-                         "A pre-sleep async resume must be invalidated")
             lifecycle.background(wasPlaying: false)
             precondition(!lifecycle.permitsPlayback(applicationActive: true),
                          "A queued play must not escape the background gate")

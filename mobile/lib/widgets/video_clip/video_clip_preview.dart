@@ -256,7 +256,6 @@ class _VideoClipPreviewSheetState extends State<VideoClipPreview> {
                       child: Semantics(
                         container: true,
                         label: widget.clip.semanticLabel(context.l10n),
-                        excludeSemantics: true,
                         child: AspectRatio(
                           aspectRatio: widget.clip.targetAspectRatio.value,
                           child: ClipRRect(
@@ -384,7 +383,7 @@ class _ClipMedia extends StatelessWidget {
       );
     }
 
-    final player = ManualVideoPlayer(
+    final player = DivineVideoPlayer(
       controller: controller,
       placeholder: Stack(
         fit: .expand,
@@ -405,22 +404,25 @@ class _ClipMedia extends StatelessWidget {
     final vw = controller?.state.videoWidth ?? 0;
     final vh = controller?.state.videoHeight ?? 0;
     // The look goes over the player once: its placeholder is inside it.
-    if (vw == 0 || vh == 0) {
-      return CaptureLookFiltered(look: clip.captureLook, child: player);
-    }
-
-    return CaptureLookFiltered(
-      look: clip.captureLook,
-      child: FittedBox(
-        fit: BoxFit.cover,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          width: vw.toDouble(),
-          height: vh.toDouble(),
-          child: player,
-        ),
+    final Widget surface = ExcludeSemantics(
+      child: CaptureLookFiltered(
+        look: clip.captureLook,
+        child: vw == 0 || vh == 0
+            ? player
+            : FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: vw.toDouble(),
+                  height: vh.toDouble(),
+                  child: player,
+                ),
+              ),
       ),
     );
+    final activeController = controller;
+    if (activeController == null) return surface;
+    return ManualPlaybackGate(controller: activeController, child: surface);
   }
 }
 

@@ -139,7 +139,9 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
     if (!state.isReady || index < 0 || index >= state.episodes.length) return;
     emitIfOpen(
       state.copyWith(
-        pausedByViewer: false,
+        pausedByViewer:
+            !state.exposed &&
+            (player.requiresExplicitPlayback || state.pausedByViewer),
         episodeIndex: index,
         shownIds: _withShown(state.episodes[index].id),
         jumpTarget: () => index,

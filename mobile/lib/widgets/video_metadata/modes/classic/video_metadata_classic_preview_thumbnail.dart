@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -28,6 +28,7 @@ class _VideoMetadataClassicPreviewThumbnailState
   static const _hideDelay = Duration(seconds: 1);
 
   DivineVideoPlayerController? _controller;
+  StreamSubscription<DivineVideoPlayerState>? _stateSubscription;
 
   /// The player still starting for the finished video, until it plays.
   DivineVideoPlayerController? _startingPlayer;
@@ -67,6 +68,8 @@ class _VideoMetadataClassicPreviewThumbnailState
     _loadGeneration++;
     _hideTimer?.cancel();
     _iconVisible.dispose();
+    unawaited(_stateSubscription?.cancel());
+    _stateSubscription = null;
     _releaseStartingPlayer(
       'dispose the classic metadata preview still starting',
     );
@@ -75,6 +78,18 @@ class _VideoMetadataClassicPreviewThumbnailState
       _release(controller, 'dispose classic metadata preview player');
     }
     super.dispose();
+  }
+
+  void _cancelStateSubscription() {
+    final subscription = _stateSubscription;
+    _stateSubscription = null;
+    if (subscription == null) return;
+    runDetached(
+      subscription.cancel(),
+      'cancel classic metadata preview state listener',
+      logName: 'VideoMetadataClassicPreviewThumbnail',
+      category: LogCategory.video,
+    );
   }
 
   /// Plays the finished video, and only that one.
@@ -98,6 +113,7 @@ class _VideoMetadataClassicPreviewThumbnailState
     final previous = _controller;
     if (previous != null) {
       _hideTimer?.cancel();
+      _cancelStateSubscription();
       setState(() {
         _controller = null;
         _isPlayerReady = false;
@@ -148,6 +164,15 @@ class _VideoMetadataClassicPreviewThumbnailState
     if (_isPlaying) {
       await controller.pause();
     } else {
+      if (!ref.read(playbackEligibleProvider)) return;
+      if (controller.state.status.isCompleted) {
+        await controller.seekTo(Duration.zero);
+        if (!mounted ||
+            !identical(controller, _controller) ||
+            !ref.read(playbackEligibleProvider)) {
+          return;
+        }
+      }
       await controller.play();
     }
     // The video was discarded meanwhile and its player released.
@@ -161,6 +186,20 @@ class _VideoMetadataClassicPreviewThumbnailState
         if (mounted) _iconVisible.value = false;
       });
     } else {
+      _iconVisible.value = true;
+    }
+  }
+
+  void _onControllerStateChanged(
+    DivineVideoPlayerController controller,
+    DivineVideoPlayerState state,
+  ) {
+    if (!mounted || !identical(controller, _controller)) return;
+    final playing = state.isPlaying || state.isBuffering;
+    if (playing == _isPlaying) return;
+    setState(() => _isPlaying = playing);
+    if (!playing) {
+      _hideTimer?.cancel();
       _iconVisible.value = true;
     }
   }
@@ -202,10 +241,19 @@ class _VideoMetadataClassicPreviewThumbnailState
     }
 
     _startingPlayer = null;
+    _cancelStateSubscription();
+    _stateSubscription = controller.stateStream.listen(
+      (state) => _onControllerStateChanged(controller, state),
+    );
+    final startsPlaying = !controller.requiresExplicitPlayback;
+    if (!startsPlaying) {
+      _hideTimer?.cancel();
+      _iconVisible.value = true;
+    }
     setState(() {
       _controller = controller;
       _isPlayerReady = true;
-      _isPlaying = !controller.requiresExplicitPlayback;
+      _isPlaying = startsPlaying;
     });
   }
 
@@ -238,7 +286,7 @@ class _VideoMetadataClassicPreviewThumbnailState
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 400),
                   child: _isPlayerReady && _controller != null
-                      ? ManualVideoPlayer(
+                      ? DivineVideoPlayer(
                           // One key per player: the players of two renders
                           // must never share one in the cross-fade.
                           key: ObjectKey(_controller),

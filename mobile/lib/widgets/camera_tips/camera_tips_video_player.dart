@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_fullscreen_player.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -208,6 +209,12 @@ class _CameraTipsVideoPlayerState extends State<CameraTipsVideoPlayer> {
   void _togglePlayback() {
     final controller = _controller;
     if (controller == null) return;
+    if (!_isPlaying &&
+        !playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        )) {
+      return;
+    }
     runDetached(
       _isPlaying ? controller.pause() : controller.play(),
       _isPlaying ? 'pause camera tips tutorial' : 'resume camera tips tutorial',

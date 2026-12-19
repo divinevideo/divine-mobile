@@ -458,7 +458,7 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
     final videoAspectRatio = _videoAspectRatio > 0
         ? _videoAspectRatio
         : widget.aspectRatio;
-    return ClipRect(
+    final surface = ClipRect(
       child: FittedBox(
         fit: widget.fit,
         // Where the feed puts a letterboxed video; a covering one is centered.
@@ -468,7 +468,7 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
         child: SizedBox(
           width: videoAspectRatio * 100,
           height: 100,
-          child: ManualVideoPlayer(
+          child: DivineVideoPlayer(
             controller: widget.controller,
             placeholder: VideoMetadataCapturePreviewThumbnail(
               clip: widget.clip,
@@ -477,6 +477,9 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
         ),
       ),
     );
+    final controller = widget.controller;
+    if (controller == null) return surface;
+    return ManualPlaybackGate(controller: controller, child: surface);
   }
 }
 

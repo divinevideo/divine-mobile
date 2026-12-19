@@ -590,6 +590,20 @@ void main() {
         expect(player.calls, ['play']);
         await cubit.close();
       });
+
+      test('keeps pausedByViewer when jumping while unexposed', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        await cubit.start();
+        cubit.jumpTo(1);
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        player.calls.clear();
+        cubit.exposureChanged(exposed: true);
+        expect(player.calls, isEmpty);
+        expect(cubit.state.pausedByViewer, isTrue);
+        await cubit.close();
+      });
     });
   });
 }

@@ -84,9 +84,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   bool _manualPlayRequested = false;
   bool _playbackEligible = true;
   bool _requiresExplicitPlayback =
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
   bool get _isControlled => widget.position != null;
 
@@ -98,12 +96,13 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     _hostForegroundSubscription = DivineVideoPlayerController
         .hostForegroundChanges
         .listen((focused) {
+          if (!mounted) return;
           if (!focused) {
             _manualPlayRequested = false;
             _playbackEligible = false;
             _syncTicker();
           }
-          if (mounted) setState(() {});
+          setState(() {});
         });
   }
 
@@ -175,7 +174,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     }
   }
 
-  void _syncTicker() {
+  void _syncTicker({bool allowFrameReset = true}) {
     // Controlled mode renders the frame for the external position; the caller
     // owns the clock, so the internal ticker must stay off.
     final reduceMotion = MediaQuery.of(context).disableAnimations;
@@ -195,7 +194,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
       if (!_ticker!.isActive) _ticker!.start();
     } else if (_ticker?.isActive ?? false) {
       _ticker!.stop();
-      if (reduceMotion) _frameIndex.value = 0;
+      if (reduceMotion && allowFrameReset) _frameIndex.value = 0;
     }
   }
 
@@ -243,36 +242,48 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     if (widget.frames.isEmpty) return const SizedBox.shrink();
     _requiresExplicitPlayback =
         ref.watch(explicitPlaybackRequiredProvider).asData?.value ??
-        (!kIsWeb &&
-            (defaultTargetPlatform == TargetPlatform.macOS ||
-                defaultTargetPlatform == TargetPlatform.iOS));
+        (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     _playbackEligible = ref.watch(playbackEligibleProvider);
     if (!_playbackEligible) _manualPlayRequested = false;
-    _syncTicker();
+    _syncTicker(allowFrameReset: false);
 
     final position = widget.position;
     if (position != null) {
-      return _StopMotionFrame(
-        frame:
-            widget.frames[_controlledFrameIndexForMicros(
-              position.inMicroseconds,
-            )],
-        fit: widget.fit,
-        cacheHeight: widget.cacheHeight,
+      return ExcludeSemantics(
+        child: _StopMotionFrame(
+          frame:
+              widget.frames[_controlledFrameIndexForMicros(
+                position.inMicroseconds,
+              )],
+          fit: widget.fit,
+          cacheHeight: widget.cacheHeight,
+        ),
       );
     }
 
-    final picture = ValueListenableBuilder<int>(
-      valueListenable: _frameIndex,
-      builder: (context, index, _) => _StopMotionFrame(
-        frame: widget.frames[index],
-        fit: widget.fit,
-        cacheHeight: widget.cacheHeight,
-      ),
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final picture = ExcludeSemantics(
+      child: reduceMotion
+          ? _StopMotionFrame(
+              frame: widget.frames.first,
+              fit: widget.fit,
+              cacheHeight: widget.cacheHeight,
+            )
+          : ValueListenableBuilder<int>(
+              valueListenable: _frameIndex,
+              builder: (context, index, _) => _StopMotionFrame(
+                frame: widget.frames[index],
+                fit: widget.fit,
+                cacheHeight: widget.cacheHeight,
+              ),
+            ),
     );
     if (!_requiresExplicitPlayback ||
         _manualPlayRequested ||
-        !_playbackEligible) {
+        !_playbackEligible ||
+        reduceMotion ||
+        widget.frames.length <= 1 ||
+        _totalUs <= 0) {
       return picture;
     }
     return Stack(

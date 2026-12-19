@@ -105,12 +105,23 @@ void main() {
       controller = _FakeDivineVideoPlayerController(
         requiresExplicitPlayback: true,
       );
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+      expect(findPlayControl(), findsNothing);
+
       controller.pushState(
         const DivineVideoPlayerState(status: PlaybackStatus.ready),
       );
-      await tester.pumpWidget(buildSubject());
+      await tester.pump();
       await tester.pump();
       expect(findPlayControl(), findsOneWidget);
+
+      controller.pushState(
+        const DivineVideoPlayerState(status: PlaybackStatus.error),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(findPlayControl(), findsNothing);
     });
 
     testWidgets(

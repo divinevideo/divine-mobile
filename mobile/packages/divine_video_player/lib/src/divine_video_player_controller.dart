@@ -615,10 +615,14 @@ class DivineVideoPlayerController {
     if (kIsWeb) return false;
     if (defaultTargetPlatform == TargetPlatform.macOS) return true;
     if (defaultTargetPlatform != TargetPlatform.iOS) return false;
-    return await _globalChannel.invokeMethod<bool>(
-          'requiresExplicitPlayback',
-        ) ??
-        true;
+    try {
+      return await _globalChannel.invokeMethod<bool>(
+            'requiresExplicitPlayback',
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   /// Starts or resumes playback.

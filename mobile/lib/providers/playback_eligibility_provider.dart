@@ -29,6 +29,16 @@ bool playbackWindowFocusedForLifecycleState(AppLifecycleState? state) {
       state != AppLifecycleState.detached;
 }
 
+/// Whether [state] represents a foreground window eligible for playback.
+bool playbackEligibleForLifecycleState(AppLifecycleState? state) {
+  if (state == AppLifecycleState.paused ||
+      state == AppLifecycleState.hidden ||
+      state == AppLifecycleState.detached) {
+    return false;
+  }
+  return playbackWindowFocusedForLifecycleState(state);
+}
+
 class PlaybackWindowFocused extends Notifier<bool> {
   /// Starts from the state the app is already in: focus can leave during
   /// bootstrap, before the lifecycle handler listens, and a rebuilt account

@@ -3435,7 +3435,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(explicitPlaybackRequiredProvider);
     final scope = VideoEditorScope.of(context);
 
     // BLOCs

@@ -217,6 +217,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
   Widget build(BuildContext context) {
     return StreamBuilder<
       ({
+        PlaybackStatus status,
         bool isBuffering,
         bool isFirstFrameRendered,
         bool isPaused,
@@ -226,6 +227,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
       stream: widget.controller.stateStream
           .map(
             (s) => (
+              status: s.status,
               isBuffering: s.isBuffering,
               isPaused: s.isPaused,
               isPlaying: s.isPlaying,
@@ -234,6 +236,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
           )
           .distinct(),
       builder: (context, snapshot) {
+        final status = snapshot.data?.status ?? widget.controller.state.status;
         final isBuffering =
             snapshot.data?.isBuffering ?? widget.controller.state.isBuffering;
         final isFirstFrameRendered =
@@ -247,9 +250,9 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
         final awaitsManualPlay =
             widget.controller.requiresExplicitPlayback &&
             widget.controller.isInitialized &&
-            (widget.controller.state.status == PlaybackStatus.ready ||
+            (status == PlaybackStatus.ready ||
                 isPaused ||
-                widget.controller.state.status == PlaybackStatus.completed);
+                status == PlaybackStatus.completed);
         final shouldShow =
             widget.isVisible &&
             !isBuffering &&

@@ -187,6 +187,28 @@ void main() {
       }
     }
     test(
+      'defaults to false on iOS when host policy method is missing or null',
+      () async {
+        final previous = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+        const channel = MethodChannel('divine_video_player');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              ..setMockMethodCallHandler(channel, null);
+        expect(
+          await DivineVideoPlayerController.requiresExplicitPlaybackOnHost(),
+          isFalse,
+        );
+        messenger.setMockMethodCallHandler(channel, (_) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        expect(
+          await DivineVideoPlayerController.requiresExplicitPlaybackOnHost(),
+          isFalse,
+        );
+      },
+    );
+    test(
       'forwards native sleep and wake without requiring a Flutter transition',
       () async {
         final events = DivineVideoPlayerController.hostForegroundChanges
