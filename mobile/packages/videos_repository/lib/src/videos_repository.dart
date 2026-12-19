@@ -6249,6 +6249,8 @@ class VideosRepository {
   /// through all publications keeps these too, since an edit's revision
   /// time may put it outside the next query's upper bound. Advance from
   /// the last publication within [limit], ignoring overflow for paging.
+  /// This mode reports an incomplete refill as an error after the usable
+  /// results so a caller can keep them and retry.
   ///
   /// This is the feed behind a people list. Funnelcake and the relays are
   /// read at the same time. Funnelcake's videos are emitted as soon as they
@@ -6308,8 +6310,11 @@ class VideosRepository {
     // Read alongside Funnelcake. Ignored so that a failure is not reported
     // as unhandled when the listener cancels before it is awaited; the await
     // below still receives it.
+    Exception? refillError;
+    void incomplete(Exception error) => refillError ??= error;
     final relayRead = _videosByAuthorsFromRelays(
       authorPubkeys,
+      onIncomplete: incomplete,
       limit: limit,
       until: until,
     )..ignore();
@@ -6321,6 +6326,8 @@ class VideosRepository {
         fromApi = await _videosByAuthorsFromApi(
           api,
           authorPubkeys,
+          onIncomplete: incomplete,
+          includeOverflow: includeOverflow,
           limit: limit,
           until: until,
         );
@@ -6340,7 +6347,7 @@ class VideosRepository {
     try {
       relayVideos = await relayRead;
     } on Exception catch (error, stackTrace) {
-      if (fromApi == null) rethrow;
+      if (fromApi == null || includeOverflow) rethrow;
       Log.warning(
         'Members feed relay read failed; keeping the API answer',
         name: 'VideosRepository',
@@ -6362,6 +6369,9 @@ class VideosRepository {
     } else if (fromApi == null || fromApi.isEmpty) {
       yield const [];
     }
+    // A profile may show the usable rows immediately, but must retry a
+    // partial read instead of treating it as the end of the author's posts.
+    if (includeOverflow && refillError != null) throw refillError!;
   }
 
   /// [apiVideos] with the [relayVideos] they lack, newest first, at most
@@ -6418,6 +6428,8 @@ class VideosRepository {
   Future<List<VideoEvent>> _videosByAuthorsFromApi(
     FunnelcakeApiClient api,
     List<String> authorPubkeys, {
+    required bool includeOverflow,
+    required void Function(Exception) onIncomplete,
     required int limit,
     int? until,
   }) async {
@@ -6446,20 +6458,33 @@ class VideosRepository {
       final groupStart = videos.length;
       String? lastBoundary;
       var unidentifiedPages = 0;
-      while (videos.length - groupStart < limit) {
+      // When a page ties on the inclusive time bound, only the offset
+      // can reach the remaining posts from that same second.
+      while (videos.length - groupStart < limit ||
+          (includeOverflow &&
+              until != null &&
+              videos.length > groupStart &&
+              videos.last.createdAt == until)) {
         // After the initial budget, scan full pages instead of fetching
         // one row at a time through a run of filtered publications.
         final requested = min(
           read < limit ? limit - read : limit,
           _membersFeedApiPageLimit,
         );
-        final page = await api.getVideosByAuthors(
-          authors: group,
-          limit: requested,
-          offset: read,
-          before: before,
-          sort: 'published',
-        );
+        final RecentVideosResponse page;
+        try {
+          page = await api.getVideosByAuthors(
+            authors: group,
+            limit: requested,
+            offset: read,
+            before: before,
+            sort: 'published',
+          );
+        } on Exception catch (error) {
+          if (read == 0) rethrow;
+          onIncomplete(error);
+          break;
+        }
         read += page.serverItemCount;
         _appendUniqueVideos(
           videos,
@@ -6481,7 +6506,7 @@ class VideosRepository {
       }
     }
     videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return videos.take(limit).toList();
+    return includeOverflow ? videos : videos.take(limit).toList();
   }
 
   /// Every member's videos from relays: one filter per
@@ -6500,6 +6525,7 @@ class VideosRepository {
   /// complete one.
   Future<List<VideoEvent>> _videosByAuthorsFromRelays(
     List<String> authors, {
+    required void Function(Exception) onIncomplete,
     required int limit,
     int? until,
   }) async {
@@ -6513,6 +6539,7 @@ class VideosRepository {
           authors.skip(start).take(_membersFeedRelayFilterAuthors).toList(),
           limit,
           until,
+          onIncomplete,
         ),
     ]);
     return reads.expand((group) => group).toList();
@@ -6524,43 +6551,58 @@ class VideosRepository {
     List<String> authors,
     int limit,
     int? until,
+    void Function(Exception) onIncomplete,
   ) async {
     final videos = <VideoEvent>[];
     final published = <String, int>{};
     final seen = <String>{};
     var cursor = until;
-    while (limit > 0) {
-      final read = await _nostrClient.queryEventsDetailed([
-        Filter(
-          kinds: [_videoKind],
-          authors: authors,
-          limit: limit,
-          until: cursor,
-        ),
-      ], requireAllRelaysSettled: true);
-      if (read.events.isEmpty && (read.noRelays || read.timedOut)) {
-        throw RelayReadUnavailableException(
-          read.noRelays ? 'no relay took the read' : 'the read timed out',
-        );
+    var requested = limit;
+    try {
+      while (limit > 0) {
+        final read = await _nostrClient.queryEventsDetailed([
+          Filter(
+            kinds: [_videoKind],
+            authors: authors,
+            limit: requested,
+            until: cursor,
+          ),
+        ], requireAllRelaysSettled: true);
+        if (read.events.isEmpty && (read.noRelays || read.timedOut)) {
+          throw RelayReadUnavailableException(
+            read.noRelays ? 'no relay took the read' : 'the read timed out',
+          );
+        }
+        final fresh = read.events.where((event) => seen.add(event.id)).toList();
+        final page = _transformAndFilter(fresh);
+        videos.addAll(page);
+        for (final video in page) {
+          published[video.feedDedupKey] = video.createdAt;
+        }
+        if (read.events.length < requested) break;
+        final oldest = read.events.map((event) => event.createdAt).reduce(min);
+        if (cursor != null && oldest > cursor) break;
+        // A relay has no offset. Widen an all-tied boundary read while it
+        // is still returning additional IDs from that second.
+        if (cursor == oldest && fresh.isNotEmpty) {
+          requested += limit;
+          continue;
+        }
+        requested = limit;
+        // Relays sort by revision time. A recent edit can push a newer
+        // publication out of a raw page. Stop only when unseen revisions
+        // can no longer precede the last publication we need.
+        if (published.length >= limit) {
+          final dates = published.values.toList()
+            ..sort((a, b) => b.compareTo(a));
+          if (dates[limit - 1] >= oldest) break;
+        }
+        // Relay bounds are inclusive. Keep ties once, then step past them.
+        cursor = cursor == oldest ? oldest - 1 : oldest;
       }
-      final fresh = read.events.where((event) => seen.add(event.id)).toList();
-      final page = _transformAndFilter(fresh);
-      videos.addAll(page);
-      for (final video in page) {
-        published[video.feedDedupKey] = video.createdAt;
-      }
-      if (read.events.length < limit) break;
-      final oldest = read.events.map((event) => event.createdAt).reduce(min);
-      if (cursor != null && oldest > cursor) break;
-      // Relays sort by revision time. A recent edit can push a newer
-      // publication out of a raw page. Stop only when unseen revisions
-      // can no longer precede the last publication we need.
-      if (published.length >= limit) {
-        final dates = published.values.toList()..sort((a, b) => b.compareTo(a));
-        if (dates[limit - 1] >= oldest) break;
-      }
-      // Relay bounds are inclusive. Keep ties once, then step past them.
-      cursor = cursor == oldest ? oldest - 1 : oldest;
+    } on Exception catch (error) {
+      if (seen.isEmpty) rethrow;
+      onIncomplete(error);
     }
     return videos;
   }

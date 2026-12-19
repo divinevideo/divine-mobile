@@ -154,6 +154,7 @@ class NewProfileVideosRepository {
   }
 
   Future<void> _load(Map<String, _Author> batch) async {
+    final found = <String, Map<String, VideoEvent>>{};
     final generations = {for (final e in batch.values) e: e.generation};
     bool stale(String author, _Author entry) =>
         _disposed ||
@@ -181,9 +182,9 @@ class NewProfileVideosRepository {
               !e.result.hasListener,
         );
       batch.removeWhere((_, e) => !e.result.hasListener);
-      final found = <String, Map<String, VideoEvent>>{
-        for (final key in active.keys) key: {},
-      };
+      for (final key in active.keys) {
+        found[key] = {};
+      }
       int? until;
       while (active.isNotEmpty) {
         var page = <VideoEvent>[];
@@ -242,11 +243,20 @@ class NewProfileVideosRepository {
       }
     } on Object catch (error, stack) {
       batch.removeWhere(stale);
-      for (final entry in batch.values) {
+      for (final item in batch.entries) {
+        final entry = item.value;
+        entry.loaded = null;
         entry.result.addError(error, stack);
-        // A BehaviorSubject replays its last event, including errors. Keep
-        // a newly opened card in sync with avatars that kept their data.
-        if (entry.result.hasValue) entry.publish();
+        // Keep usable pages and the previous answer through a failed refill.
+        // Replaying the data after the error also keeps new listeners in sync.
+        final posts = found[item.key] ?? {};
+        for (final video in entry.videos) {
+          final current = posts[video.feedDedupKey];
+          if (current == null || isNewerVideoRevision(video, current)) {
+            posts[video.feedDedupKey] = video;
+          }
+        }
+        entry.replace(posts.values);
       }
     } finally {
       for (final entry in generations.keys) {

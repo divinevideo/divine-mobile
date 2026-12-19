@@ -26810,6 +26810,79 @@ void main() {
         expect(filters.single.limit, equals(10));
       });
 
+      test(
+        'a refill timeout preserves the first page and signals a retry',
+        () async {
+          final api = availableApi();
+          answerApi(api, (_) async => pageOf([]));
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer((call) async {
+            final filter =
+                (call.positionalArguments.single as List<Filter>).single;
+            final refill = filter.until != null;
+            return (
+              events: refill ? <Event>[] : [relayVideo(3), relayVideo(2)],
+              timedOut: refill,
+              noRelays: false,
+            );
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+            blockFilter: (author) => author == memberKey(2),
+          );
+          await expectLater(
+            repo.watchVideosByAuthors(
+              authorPubkeys: [memberKey(2), memberKey(3)],
+              limit: 2,
+              includeOverflow: true,
+            ),
+            emitsInOrder([
+              isA<List<VideoEvent>>().having(
+                (page) => page.single.id,
+                'retained ID',
+                videoIdFor(3),
+              ),
+              emitsError(isA<RelayReadUnavailableException>()),
+            ]),
+          );
+        },
+      );
+
+      test('drains publication ties at the inclusive API cursor', () async {
+        answerRelays([]);
+        final api = availableApi();
+        answerApi(api, (call) async {
+          final offset = call.namedArguments[#offset]! as int;
+          return pageOf([
+            for (var i = offset; i < offset + 2 && i < 3; i++)
+              _createVideoStats(
+                id: videoIdFor(i),
+                pubkey: memberKey(1),
+                dTag: 'd-$i',
+                videoUrl: 'https://example.com/$i.mp4',
+              ),
+          ], hasMore: offset == 0);
+        });
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        final page = await repo
+            .watchVideosByAuthors(
+              authorPubkeys: [memberKey(1)],
+              limit: 2,
+              until: 1704067200,
+              includeOverflow: true,
+            )
+            .last;
+        expect(page, hasLength(3));
+      });
+
       test('refills a relay page shortened by a hidden author', () async {
         when(
           () => mockNostrClient.queryEventsDetailed(

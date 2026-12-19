@@ -252,6 +252,26 @@ void main() {
     });
   });
 
+  test('a partial refresh keeps both pages and retries on reopen', () async {
+    stub(Stream.value([first]));
+    final avatar = observe();
+    await pumpEventQueue();
+    Stream<List<VideoEvent>> partial() async* {
+      yield [second];
+      throw Exception('offline');
+    }
+
+    stub(partial());
+    avatar.refresh();
+    await pumpEventQueue();
+    expect(avatar.state.videos, [second, first]);
+    stub(Stream.value([second]));
+    final card = observe();
+    await pumpEventQueue();
+    expect(card.state.videos, [second]);
+    expect(avatar.state.videos, [second]);
+  });
+
   test('keeps the previous answer through a failed refresh', () async {
     stub(Stream.value([first]));
     final card = observe();
