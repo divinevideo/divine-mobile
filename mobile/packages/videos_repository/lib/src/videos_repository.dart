@@ -38,6 +38,11 @@ const int _videoKind = EventKind.videoVertical;
 /// Default number of videos to fetch per page.
 const int _defaultLimit = 25;
 
+/// Stop topping up a partial Following result after two raw pages. Until
+/// there is something to show, keep looking past reply-only pages so they
+/// cannot create a false end of feed. The seen-only budget still applies.
+const int _followingTopUpPageLimit = 2;
+
 /// Largest recommendations page Funnelcake serves; it clamps larger requests.
 const int _maxRecommendationPageLimit = 100;
 const _recentRelayCursorPrefix = 'relay:';
@@ -752,11 +757,8 @@ class VideosRepository {
     var seenVideosHidden = false;
     int? nextBefore;
 
-    // Intentionally walk until we have enough visible videos or the upstream
-    // feed is exhausted. A hard page cap caused premature EOF on reply-dense
-    // feeds by hiding visible videos behind reply-only raw pages. Only a run
-    // of pages the viewer has entirely seen is budgeted, see below.
-    while (visible.length < limit) {
+    while (visible.length < limit &&
+        (visible.isEmpty || pageCount < _followingTopUpPageLimit)) {
       nextBefore = null;
       pageCount++;
       final response = await _funnelcakeApiClient!.getHomeFeed(
@@ -835,7 +837,8 @@ class VideosRepository {
     // oldest second is left for the next read.
     final readLimit = limit + 1;
 
-    while (visible.length < limit) {
+    while (visible.length < limit &&
+        (visible.isEmpty || pageCount < _followingTopUpPageLimit)) {
       nextBefore = null;
       pageCount++;
       final filter = Filter(
@@ -873,11 +876,7 @@ class VideosRepository {
       } else if (videos.isNotEmpty) {
         seenOnlyPages++;
       }
-      _appendUniqueVideos(
-        visible,
-        await _hydrateVideosWithBulkStats(unseenVideos),
-        seenVideoKeys: seenVideoKeys,
-      );
+      _appendUniqueVideos(visible, unseenVideos, seenVideoKeys: seenVideoKeys);
       if (page == null) {
         if (read.timedOut) {
           nextBefore = events.map((event) => event.createdAt).reduce(min);
@@ -899,7 +898,7 @@ class VideosRepository {
     }
 
     return _FollowingFetchResult(
-      videos: visible,
+      videos: await _hydrateVideosWithBulkStats(visible),
       pageCount: pageCount,
       nextBefore: nextBefore,
       seenVideosHidden: seenVideosHidden,

@@ -486,6 +486,121 @@ void main() {
     });
 
     test(
+      'Following yields sparse pages and resumes at the server cursor',
+      () async {
+        final ids = ['1' * 64, '2' * 64, '3' * 64];
+        final seen = 'a' * 64;
+        when(
+          () => mockFunnelcake.getHomeFeed(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+          ),
+        ).thenAnswer((invocation) async {
+          final before = invocation.namedArguments[#before] as int?;
+          final index = [null, 990, 980].indexOf(before);
+          return HomeFeedResponse(
+            videos: [
+              _stats(ids[index], createdAt: 999 - 10 * index),
+              _stats(seen, createdAt: 990 - 10 * index),
+            ],
+            nextCursor: 990 - 10 * index,
+            hasMore: index < 2,
+            rawBody: '{}',
+          );
+        });
+        when(() => mockFunnelcake.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(stats: {}),
+        );
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                id == seen,
+          ),
+        );
+        Future<HomeFeedResult> load([String? cursor]) => repo.getHomeFeedVideos(
+          authors: ['b' * 64],
+          userPubkey: 'c' * 64,
+          cursor: cursor,
+        );
+
+        final first = await load();
+        expect(first.videos.map((video) => video.id), ids.take(2));
+        expect(first.followingPageCount, 2);
+        expect(first.seenVideosHidden, isTrue);
+        expect(first.hasMore, isTrue);
+        expect(first.paginationCursor, '980');
+        final next = await load(first.paginationCursor);
+        expect(next.videos.single.id, ids.last);
+        expect(next.hasMore, isFalse);
+      },
+    );
+
+    test(
+      'Following batches relay stats and resumes at the withheld second',
+      () async {
+        final ids = ['1' * 64, '2' * 64, '3' * 64];
+        final seen = 'a' * 64;
+        when(
+          () => mockFunnelcake.getHomeFeed(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+          ),
+        ).thenThrow(const FunnelcakeException('Unavailable'));
+        when(() => mockNostr.queryEventsDetailed(any())).thenAnswer((
+          invocation,
+        ) async {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          final top = filters.single.until ?? 1000;
+          final index = [1000, 997, 994].indexOf(top);
+          return (
+            events: [
+              _event(ids[index], createdAt: top),
+              if (index < 2) ...[
+                _event(seen, createdAt: top - 1),
+                _event('d' * 64, createdAt: top - 2),
+                _event(ids[index + 1], createdAt: top - 3),
+              ],
+            ],
+            noRelays: false,
+            timedOut: false,
+          );
+        });
+        when(() => mockFunnelcake.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(stats: {}),
+        );
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                id == seen || id == 'd' * 64,
+          ),
+        );
+        Future<HomeFeedResult> load([String? cursor]) => repo.getHomeFeedVideos(
+          authors: ['b' * 64],
+          userPubkey: 'c' * 64,
+          limit: 3,
+          cursor: cursor,
+        );
+
+        final first = await load();
+        expect(first.videos.map((video) => video.id), ids.take(2));
+        expect(first.followingPageCount, 2);
+        expect(first.paginationCursor, '995');
+        verify(
+          () => mockFunnelcake.getBulkVideoStats(ids.take(2).toList()),
+        ).called(1);
+        final next = await load(first.paginationCursor);
+        expect(next.videos.single.id, ids.last);
+        expect(next.hasMore, isFalse);
+      },
+    );
+
+    test(
       'getHomeFeedVideos reads past pages the viewer has fully seen',
       () async {
         when(
