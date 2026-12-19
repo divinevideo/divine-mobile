@@ -91,7 +91,7 @@ void main() {
           failure == 'timestamp readback' ? null : acceptedAt.toIso8601String(),
         );
         when(() => prefs.getBool(TermsAcceptanceKeys.ageVerified16Plus))
-            .thenReturn(failure == 'age readback' ? false : true);
+            .thenReturn(failure != 'age readback');
 
         await expectLater(
           withClock(
