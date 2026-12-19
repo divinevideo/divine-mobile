@@ -189,13 +189,17 @@ class _VideoListsGallery extends StatelessWidget {
       initializationFailed,
       status,
       lists,
-      thumbnailsPending,
+      awaitingThumbnails,
+      hasMore,
+      moreStatus,
     ) = context.select(
       (ListsDiscoveryCubit cubit) => (
         cubit.state.videoInitializationFailed,
         cubit.state.videoStatus,
         cubit.state.videoLists,
-        cubit.state.videoThumbnailsPending,
+        cubit.state.videoListsAwaitingThumbnails,
+        cubit.state.hasMoreVideoLists,
+        cubit.state.videoMoreStatus,
       ),
     );
     if (initializationFailed) {
@@ -206,17 +210,24 @@ class _VideoListsGallery extends StatelessWidget {
         ),
       );
     }
+    final cubit = context.read<ListsDiscoveryCubit>();
     return _DiscoveryGrid(
       status: status,
       placeholder: const DivineListThumbnailSkeleton.videos(),
       itemCount: lists.length,
+      hasMore: hasMore,
+      moreStatus: moreStatus,
+      onLoadMore: cubit.loadMoreVideoLists,
+      onRetryMore: () => cubit.loadMoreVideoLists(retry: true),
       itemBuilder: (context, index) => _VideoListCard(
         // A list can drop out as it completes, so cards can change slots;
         // the key keeps one list's images from showing on another's card.
         key: ValueKey(lists[index].list.authorScopedId),
         result: lists[index],
         index: index,
-        thumbnailsPending: thumbnailsPending,
+        thumbnailsPending: awaitingThumbnails.contains(
+          lists[index].list.authorScopedId,
+        ),
       ),
     );
   }
@@ -282,14 +293,23 @@ class _PeopleListsGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (status, lists) = context.select(
-      (ListsDiscoveryCubit cubit) =>
-          (cubit.state.peopleStatus, cubit.state.peopleLists),
+    final (status, lists, hasMore, moreStatus) = context.select(
+      (ListsDiscoveryCubit cubit) => (
+        cubit.state.peopleStatus,
+        cubit.state.peopleLists,
+        cubit.state.hasMorePeopleLists,
+        cubit.state.peopleMoreStatus,
+      ),
     );
+    final cubit = context.read<ListsDiscoveryCubit>();
     return _DiscoveryGrid(
       status: status,
       placeholder: const DivineListThumbnailSkeleton.people(),
       itemCount: lists.length,
+      hasMore: hasMore,
+      moreStatus: moreStatus,
+      onLoadMore: cubit.loadMorePeopleLists,
+      onRetryMore: () => cubit.loadMorePeopleLists(retry: true),
       itemBuilder: (context, index) => _PeopleListCard(
         key: ValueKey(lists[index].addressableId),
         result: lists[index],
@@ -327,14 +347,26 @@ class _PeopleListCard extends StatelessWidget {
   }
 }
 
+/// How many cards before the end of a grid its next page starts loading.
+const _loadMoreThreshold = 4;
+
 /// One kind of list as a grid: card silhouettes while its source loads, and
 /// a message when the source failed or found nothing.
+///
+/// Cards are built as they scroll into view. Building one of the last
+/// [_loadMoreThreshold] asks for the next page, when there is
+/// one; a spinner or a retry button stands under the cards while it loads or
+/// after it failed.
 class _DiscoveryGrid extends StatelessWidget {
   const _DiscoveryGrid({
     required this.status,
     required this.placeholder,
     required this.itemCount,
     required this.itemBuilder,
+    required this.hasMore,
+    required this.moreStatus,
+    required this.onLoadMore,
+    required this.onRetryMore,
   });
 
   final ListsDiscoveryColumnStatus status;
@@ -344,16 +376,74 @@ class _DiscoveryGrid extends StatelessWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
 
+  /// Whether another page follows the cards shown.
+  final bool hasMore;
+
+  /// Loading of the next page.
+  final ListsDiscoveryMoreStatus moreStatus;
+
+  /// Loads the next page.
+  final Future<void> Function() onLoadMore;
+
+  /// Loads the next page after it failed.
+  final Future<void> Function() onRetryMore;
+
+  Widget _buildCard(BuildContext context, int index) {
+    if (hasMore &&
+        moreStatus == ListsDiscoveryMoreStatus.idle &&
+        index >= itemCount - _loadMoreThreshold) {
+      // Not during the build: loading emits, and rebuilds this grid.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => runDetached(
+          onLoadMore(),
+          'load more discovered lists',
+          logName: 'ExploreListsTab',
+          category: LogCategory.ui,
+        ),
+      );
+    }
+    return itemBuilder(context, index);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListsGalleryPage(
       sliverBuilder: (context, columns) {
+        final footer = switch (moreStatus) {
+          ListsDiscoveryMoreStatus.idle when itemCount > 0 || !hasMore => null,
+          ListsDiscoveryMoreStatus.idle ||
+          ListsDiscoveryMoreStatus.paused => DivineButton(
+            type: DivineButtonType.secondary,
+            size: DivineButtonSize.small,
+            label: context.l10n.findPeopleLoadMore,
+            onPressed: () => runDetached(
+              onLoadMore(),
+              'continue discovering lists',
+              logName: 'ExploreListsTab',
+              category: LogCategory.ui,
+            ),
+          ),
+          ListsDiscoveryMoreStatus.loading => DivineCircularProgressIndicator(
+            semanticsLabel: context.l10n.listsDiscoveryLoadingLabel,
+          ),
+          ListsDiscoveryMoreStatus.failure => _LoadMoreFailure(
+            onRetry: onRetryMore,
+          ),
+        };
         if (itemCount > 0) {
-          return ListsGalleryCards(
-            columns: columns,
-            itemCount: itemCount,
-            itemBuilder: itemBuilder,
+          return SliverMainAxisGroup(
+            slivers: [
+              ListsGalleryCards(
+                columns: columns,
+                itemCount: itemCount,
+                itemBuilder: _buildCard,
+              ),
+              if (footer != null) ListsGalleryFooter(child: footer),
+            ],
           );
+        }
+        if (footer != null && status == ListsDiscoveryColumnStatus.success) {
+          return ListsGalleryFooter(child: footer);
         }
         return switch (status) {
           ListsDiscoveryColumnStatus.initial ||
@@ -369,6 +459,41 @@ class _DiscoveryGrid extends StatelessWidget {
           ),
         };
       },
+    );
+  }
+}
+
+/// Says the next page failed, with a button that asks for it again.
+class _LoadMoreFailure extends StatelessWidget {
+  const _LoadMoreFailure({required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12,
+      children: [
+        Text(
+          context.l10n.exploreErrorLoadingLists,
+          style: VineTheme.bodyMediumFont(
+            color: context.vineColors.onSurfaceMuted,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        DivineButton(
+          type: DivineButtonType.secondary,
+          size: DivineButtonSize.small,
+          label: context.l10n.searchTryAgain,
+          onPressed: () => runDetached(
+            onRetry(),
+            'retry discovered lists page',
+            logName: 'ExploreListsTab',
+            category: LogCategory.ui,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -34,3 +34,21 @@ class CuratedListSearchResult extends Equatable {
   @override
   List<Object?> get props => [list, itemCount, isComplete];
 }
+
+/// One page of video lists from `CuratedListRepository.discoverLists`.
+class CuratedListDiscoveryPage extends Equatable {
+  /// Creates a page of [lists], followed by the page [nextCursor] names.
+  const CuratedListDiscoveryPage({required this.lists, this.nextCursor});
+
+  /// The lists on this page, in the order the source returned them.
+  final List<CuratedListSearchResult> lists;
+
+  /// The cursor of the next page, or null when this page is the last.
+  final String? nextCursor;
+
+  /// Whether a page follows this one.
+  bool get hasMore => nextCursor != null;
+
+  @override
+  List<Object?> get props => [lists, nextCursor];
+}

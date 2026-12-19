@@ -483,65 +483,86 @@ class CuratedListRepository {
     yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails);
   }
 
-  /// Public video lists to browse, FunnelCake's list index first, most
-  /// recently updated first, at most [limit] of them.
+  /// One page of public video lists to browse, FunnelCake's list index
+  /// first, in the index's order (most recently updated first today), at
+  /// most [limit] of them. [cursor] is the
+  /// [CuratedListDiscoveryPage.nextCursor] of the page before; without it,
+  /// the first page.
   ///
-  /// When the index answers, its lists are the result, in its order, and
-  /// arrive in the three steps [searchAllLists] describes: summaries, the
-  /// lists completed from their own events, then thumbnails. The index
-  /// leaves out lists published since its last refresh, which runs every 30
-  /// minutes.
+  /// When the index answers, its lists arrive in the three steps
+  /// [searchAllLists] describes: summaries, the lists completed from their own
+  /// events, then thumbnails, each emission carrying the index's cursor of the
+  /// next page. The index leaves out lists published since its last refresh,
+  /// which runs every 30 minutes.
   ///
-  /// When the index is unconfigured, fails or takes longer than
-  /// [kCuratedListSearchIndexTimeout], the newest [kPublicListsRelayWindow]
-  /// list events on relays stand in: their public lists with videos, newest
-  /// first, then the same lists with thumbnails resolved. That read throws
-  /// [PublicCuratedListReadUnavailableException] when no relay answered and
-  /// nothing arrived.
+  /// For the first page only, when the index is unconfigured, fails or takes
+  /// longer than [kCuratedListSearchIndexTimeout], the newest
+  /// [kPublicListsRelayWindow] list events on relays stand in: their public
+  /// lists with videos, newest first, up to [relayLimit] (or [limit] when
+  /// omitted), then the same lists with thumbnails resolved, with no next
+  /// page. That read throws [PublicCuratedListReadUnavailableException] when
+  /// no relay answered and nothing arrived. The relays have no cursor to
+  /// continue from, so a later page comes from the index alone.
   ///
   /// Either way, empty lists and lists by blocked authors or by
   /// [excludeAuthor] are left out, and each list gets up to [maxThumbnails]
-  /// thumbnails. With [excludeSeries], so are video series, which
-  /// [discoverSeries] lists instead: the index is asked to leave them out,
-  /// and a series it or the relays still return is dropped.
-  Stream<List<CuratedListSearchResult>> discoverLists({
+  /// thumbnails. A page can therefore hold fewer than [limit] lists, or none,
+  /// and still have a next page. With [excludeSeries], so are video series,
+  /// which [discoverSeries] lists instead: the index is asked to leave them
+  /// out, and a series it or the relays still return is dropped.
+  ///
+  /// For a page after the first, throws
+  /// [PublicCuratedListReadUnavailableException] when the index is not
+  /// configured and a [FunnelcakeException] when the index read fails.
+  Stream<CuratedListDiscoveryPage> discoverLists({
     required int limit,
+    int? relayLimit,
+    String? cursor,
     String? excludeAuthor,
     int maxThumbnails = 5,
     bool excludeSeries = false,
   }) async* {
-    final summaries = await _discoverListIndex(
+    final hasCursor = cursor != null && cursor.isNotEmpty;
+    if (hasCursor && !_funnelcakeApiClient.isAvailable) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    final indexed = await _discoverListIndex(
       limit: limit,
+      cursor: hasCursor ? cursor : null,
       excludeAuthor: excludeAuthor,
       excludeSeries: excludeSeries,
     );
-    if (summaries != null) {
-      final results = _completeIndexResults(
-        summaries,
-        maxThumbnails: maxThumbnails,
+    if (indexed != null) {
+      final (summaries, nextCursor) = indexed;
+      yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails).map(
+        (lists) => CuratedListDiscoveryPage(
+          lists: excludeSeries
+              ? List<CuratedListSearchResult>.unmodifiable(
+                  lists.where((result) => !result.list.isSeries),
+                )
+              : lists,
+          nextCursor: nextCursor,
+        ),
       );
-      yield* excludeSeries
-          ? results.map(
-              (page) => List<CuratedListSearchResult>.unmodifiable(
-                page.where((result) => !result.list.isSeries),
-              ),
-            )
-          : results;
       return;
     }
 
     final lists = (await _discoverListsFromRelays())
         .where((list) => list.pubkey != excludeAuthor)
         .where((list) => !excludeSeries || !list.isSeries)
-        .take(limit)
+        .take(relayLimit ?? limit)
         .toList();
-    yield List.unmodifiable(lists.map(CuratedListSearchResult.new));
+    yield CuratedListDiscoveryPage(
+      lists: List.unmodifiable(lists.map(CuratedListSearchResult.new)),
+    );
     if (lists.isEmpty) return;
     final enriched = await _resolveAllThumbnails(
       lists,
       maxThumbnails: maxThumbnails,
     );
-    yield List.unmodifiable(enriched.map(CuratedListSearchResult.new));
+    yield CuratedListDiscoveryPage(
+      lists: List.unmodifiable(enriched.map(CuratedListSearchResult.new)),
+    );
   }
 
   /// Emits the index's [summaries], then the lists completed from relays,
@@ -577,34 +598,44 @@ class CuratedListRepository {
     ]);
   }
 
-  /// FunnelCake's newest [limit] video lists, as summaries without lists by
-  /// [excludeAuthor], or `null` when the index is unconfigured, fails, or
-  /// takes longer than [kCuratedListSearchIndexTimeout].
-  Future<List<CuratedListSearchResult>?> _discoverListIndex({
+  /// One page of FunnelCake's video lists, at most [limit], as summaries
+  /// without lists by [excludeAuthor], with the cursor of the next page.
+  ///
+  /// For the first page ([cursor] null) returns `null` when the index is
+  /// unconfigured, fails, or takes longer than
+  /// [kCuratedListSearchIndexTimeout], so the relays can stand in. A later
+  /// page has nothing to fall back to, so its read failure is thrown instead.
+  Future<(List<CuratedListSearchResult>, String?)?> _discoverListIndex({
     required int limit,
+    required String? cursor,
     required String? excludeAuthor,
     required bool excludeSeries,
   }) async {
-    if (!_funnelcakeApiClient.isAvailable) return null;
+    Future<ListSearchResponse> request() => _funnelcakeApiClient.discoverLists(
+      kind: PublicListKind.videos,
+      limit: min(limit, FunnelcakeApiClient.maxListSearchLimit),
+      cursor: cursor,
+      series: excludeSeries ? PublicListSeriesFilter.exclude : null,
+    );
     final ListSearchResponse page;
-    try {
-      page = await _funnelcakeApiClient
-          .discoverLists(
-            kind: PublicListKind.videos,
-            limit: min(limit, FunnelcakeApiClient.maxListSearchLimit),
-            series: excludeSeries ? PublicListSeriesFilter.exclude : null,
-          )
-          .timeout(kCuratedListSearchIndexTimeout);
-    } on Exception {
-      return null;
+    if (cursor != null) {
+      page = await request();
+    } else {
+      if (!_funnelcakeApiClient.isAvailable) return null;
+      try {
+        page = await request().timeout(kCuratedListSearchIndexTimeout);
+      } on Exception {
+        return null;
+      }
     }
-    return _summariesFrom(
+    final summaries = _summariesFrom(
       page.cards.where(
         (card) =>
             card.pubkey != excludeAuthor &&
             !(excludeSeries && (card.isSeries ?? false)),
       ),
     );
+    return (summaries, page.nextCursor);
   }
 
   /// One page of the public video series every creator made, from
