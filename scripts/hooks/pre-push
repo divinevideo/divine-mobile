@@ -32,7 +32,7 @@ run_flutter_tests() {
 
 # Integration-tagged tests include manual staging writes and need explicit runs.
 # Tagged files are dropped first: a run left with no tests exits 79, and so does
-# one whose test process crashed, so that code cannot be let through.
+# one whose test process crashed, so the hook cannot accept a 79.
 # Strip comments and string examples before matching multiline annotations.
 # Joining the lines in bash 3.2 (macOS) takes minutes on a large file; use tr.
 # package:test reads suite tags only from the first directive, so the match
