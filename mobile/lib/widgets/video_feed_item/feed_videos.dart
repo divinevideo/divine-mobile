@@ -543,18 +543,23 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  /// The feed resumes an inactivity pause so its stopped playback monitors
-  /// restart with the current controller. Ordinary play taps use their
-  /// existing path.
-  bool _resumeFromPlaybackTap() {
+  /// Hands a play tap to the feed after an inactivity pause, so its stopped
+  /// playback monitors restart, and on an [explicitPlayHost], where the feed
+  /// starts its watchdog and resumes the player after a failover only once
+  /// the viewer asked. Returns whether the feed took the tap; other play
+  /// taps use their existing path.
+  bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
     final wasPausedForInactivity = _playbackBudget.isPaused;
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
-    if (wasPausedForInactivity) {
-      _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
-    }
-    return wasPausedForInactivity;
+    if (!wasPausedForInactivity && !explicitPlayHost) return false;
+    _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
+    return true;
   }
+
+  /// Pauses through the feed on an explicit-Play host, so it forgets the
+  /// viewer's Play and nothing restarts the video without a new one.
+  void _pauseFromPlaybackTap() => _feedKey.currentState?.pauseCurrentPlayback();
 
   bool _onEndSwipe(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
@@ -968,6 +973,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                         onSuppressAutoAdvance:
                             _suppressAutoAdvanceForInteraction,
                         onResumePlayback: _resumeFromPlaybackTap,
+                        onPauseExplicitPlayback: _pauseFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
                         onAutomaticSkipToNextVideo: () =>
                             unawaited(_animateToPage(index + 1)),
@@ -1017,6 +1023,7 @@ class _Overlay extends ConsumerStatefulWidget {
     required this.loopCompletions,
     required this.playbackToggles,
     required this.onResumePlayback,
+    required this.onPauseExplicitPlayback,
     this.onSuppressAutoAdvance,
     this.isAddYoursSeries = false,
   });
@@ -1064,8 +1071,12 @@ class _Overlay extends ConsumerStatefulWidget {
   final VoidCallback? onSuppressAutoAdvance;
 
   /// Lifts Auto suppression and returns whether the feed has already resumed
-  /// the player for this explicit play request.
-  final bool Function() onResumePlayback;
+  /// the player for this explicit play request. Pass `explicitPlayHost` when
+  /// the player waits for the viewer's Play, so the feed starts it.
+  final bool Function({required bool explicitPlayHost}) onResumePlayback;
+
+  /// Pauses through the feed when the player waits for the viewer's Play.
+  final VoidCallback onPauseExplicitPlayback;
 
   /// Where this item offers its play/pause to the Space key while it shows a
   /// player that a tap would play or pause.
@@ -1514,7 +1525,11 @@ class __OverlayState extends ConsumerState<_Overlay> {
       // request to keep watching. Suppressing on both taps latched Auto off
       // after a pause and nothing lifted it until the next swipe.
       case PlayerTapAction.play:
-        if (widget.onResumePlayback()) return;
+        if (widget.onResumePlayback(
+          explicitPlayHost: controller.requiresExplicitPlayback,
+        )) {
+          return;
+        }
         runDetached(
           controller.play(),
           'resume video playback',
@@ -1523,6 +1538,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
         );
       case PlayerTapAction.pause:
         widget.onSuppressAutoAdvance?.call();
+        if (controller.requiresExplicitPlayback) {
+          widget.onPauseExplicitPlayback();
+          return;
+        }
         runDetached(
           controller.pause(),
           'pause video playback',

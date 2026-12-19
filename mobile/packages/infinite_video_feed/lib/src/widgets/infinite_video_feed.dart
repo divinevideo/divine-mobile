@@ -227,7 +227,10 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Once the gate opens, call [InfiniteVideoFeedState.resumeCurrentPlayback]
   /// to start playback without a page change.
   ///
-  /// When `null`, every video is allowed to play.
+  /// When `null`, every video is allowed to play. A player whose
+  /// [DivineVideoPlayerController.requiresExplicitPlayback] is true still
+  /// waits for the viewer's Play either way; see
+  /// [InfiniteVideoFeedState.resumeCurrentPlayback].
   final bool Function(VideoEvent video)? canAutoPlay;
 
   /// Hook: Called when the playback volume changes (mute/unmute/setVolume).
@@ -579,6 +582,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// applied yet, so there is no transition to react to.
   bool? _lastAppliedGate;
 
+  /// The current page's controller after the viewer pressed Play on an
+  /// explicit-Play host, so a failover or retry may resume it.
+  ///
+  /// Cleared whenever the feed pauses the current video or changes page: a
+  /// Mac-hosted player that lost focus, slept or was covered waits for a new
+  /// Play.
+  DivineVideoPlayerController? _viewerStartedController;
+
   // Current playback volume applied to the active controller and all
   // controllers that become active. Seeded from widget.initialVolume.
   late double _volume;
@@ -675,6 +686,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// use it after an external [InfiniteVideoFeed.canAutoPlay] gate opens
   /// (e.g. the user dismissed a content warning) so the already
   /// initialized controller starts playing without a page change.
+  ///
+  /// Pass [explicitPlay] when the viewer pressed Play. A player whose
+  /// [DivineVideoPlayerController.requiresExplicitPlayback] is true starts
+  /// only then, or when the viewer started it and the feed has not paused it
+  /// since; pause it through [pauseCurrentPlayback] so that ends. The
+  /// [InfiniteVideoFeed.canAutoPlay] gate applies either way.
   void resumeCurrentPlayback({bool explicitPlay = false}) {
     _resumeCurrentPlaybackIfReady(explicitPlay: explicitPlay);
   }
@@ -1001,6 +1018,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       sameVideos && bunnyRoutingChanged ? _currentIndex : widget.initialIndex,
     );
     _lastAppliedGate = null;
+    _viewerStartedController = null;
     _pagePosition.value = _currentIndex.toDouble();
     _beginFirstFrameMeasurement(_currentIndex);
 
@@ -1297,6 +1315,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   }
 
   void _pauseCurrentPlayback() {
+    _viewerStartedController = null;
     _subscriptions.resetLoopDetection(_currentIndex);
     _watchdog.stop(_currentIndex);
     _staleDetector.stop();
@@ -1327,10 +1346,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     return gate(widget.videos[index]);
   }
 
-  /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
-  /// to start playing. Defaults to `true` when no gate is provided.
+  /// Whether the feed may start the video at [index] on its own: the
+  /// [InfiniteVideoFeed.canAutoPlay] gate allows it, and a player that waits
+  /// for an explicit Play has had one since the feed last paused it.
   bool _canAutoPlayAt(int index) {
-    if (_controllers[index]?.requiresExplicitPlayback ?? false) return false;
+    final controller = _controllers[index];
+    if (controller != null &&
+        controller.requiresExplicitPlayback &&
+        !identical(controller, _viewerStartedController)) {
+      return false;
+    }
     return _canAutoPlayGateAllows(index);
   }
 
@@ -1343,9 +1368,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// external change (#6899).
   ///
   /// Deliberately acts only on a transition. The caller may pause the active
-  /// controller directly — a tap-to-pause never reaches this widget — so
-  /// reconciling against actual playback state on every rebuild would resume
-  /// a video the viewer deliberately paused.
+  /// controller directly — outside an explicit-Play host a tap-to-pause never
+  /// reaches this widget — so reconciling against actual playback state on
+  /// every rebuild would resume a video the viewer deliberately paused.
+  ///
+  /// Only the [InfiniteVideoFeed.canAutoPlay] gate counts: an explicit-Play
+  /// host holding its player is no transition, and a warning that arrives
+  /// after the viewer pressed Play must still pause.
   void _syncCurrentAutoPlayGate() {
     if (!_isActive) return;
     final wasAllowed = _lastAppliedGate;
@@ -1393,6 +1422,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!stillOwnsController()) return;
     }
     if (!allowed) return;
+    if (explicitPlay) _viewerStartedController = controller;
     _firstFrameTimerFor(index)?.markPlaybackRequested();
     await controller.play();
     if (!stillOwnsController()) return;
@@ -2781,6 +2811,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
+    _viewerStartedController = null;
     if (previousIndex != index) _updateSurfaceActivity(previousIndex);
     _updateSurfaceActivity(index);
     _beginFirstFrameMeasurement(index);

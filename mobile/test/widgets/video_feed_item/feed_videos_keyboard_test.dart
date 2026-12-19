@@ -107,14 +107,25 @@ class _NativePlayerHarness {
   final Map<int, List<String>> callsByPlayer = <int, List<String>>{};
   final Set<int> _installedPlayerIds = <int>{};
 
+  /// A Mac-hosted player shows no frame before its first `play`.
+  bool _firstFrameRendered = true;
+
   static const _globalChannel = MethodChannel('divine_video_player');
   static const _codec = StandardMethodCodec();
 
-  void install({Iterable<int> playerIds = const <int>[0, 1, 2]}) {
+  void install({
+    Iterable<int> playerIds = const <int>[0, 1, 2],
+    bool requiresExplicitPlayback = false,
+  }) {
     DivineVideoPlayerController.resetIdCounterForTesting();
+    _firstFrameRendered = !requiresExplicitPlayback;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _globalChannel,
-      (call) async => call.method == 'create' ? <Object?, Object?>{} : null,
+      (call) async => call.method == 'create'
+          ? <Object?, Object?>{
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            }
+          : null,
     );
 
     for (final playerId in playerIds) {
@@ -125,7 +136,10 @@ class _NativePlayerHarness {
         MethodChannel('divine_video_player/player_$playerId'),
         (call) async {
           (callsByPlayer[playerId] ??= <String>[]).add(call.method);
-          if (call.method == 'play') _report(eventChannelName, 'playing');
+          if (call.method == 'play') {
+            _firstFrameRendered = true;
+            _report(eventChannelName, 'playing');
+          }
           if (call.method == 'pause') _report(eventChannelName, 'paused');
           return null;
         },
@@ -159,7 +173,7 @@ class _NativePlayerHarness {
         'status': status,
         'videoWidth': 1280,
         'videoHeight': 720,
-        'isFirstFrameRendered': true,
+        'isFirstFrameRendered': _firstFrameRendered,
         'positionMs': ?positionMs,
         'durationMs': ?durationMs,
         'didCompleteLoop': ?didCompleteLoop,
@@ -251,8 +265,10 @@ void main() {
       ValueNotifier<bool>? showPeopleCard,
       Stream<VideoFeedBlocState>? feedUpdates,
       VoidCallback? onAutoRefresh,
+      bool requiresExplicitPlayback = false,
     }) async {
-      harness = _NativePlayerHarness(tester)..install();
+      harness = _NativePlayerHarness(tester)
+        ..install(requiresExplicitPlayback: requiresExplicitPlayback);
       addTearDown(harness.dispose);
       activeIndices = <int>[];
 
@@ -464,6 +480,30 @@ void main() {
         expect(harness.countCalls('pause'), pausesAfterResume);
         await finishPlays(tester, 0, 1);
         expect(harness.countCalls('pause'), pausesAfterResume + 1);
+        await unmount(tester);
+      });
+
+      testWidgets('on a Mac host, resumes on one tap after the pause', (
+        tester,
+      ) async {
+        await pumpFeed(
+          tester,
+          [_makeVideo(0)],
+          requiresExplicitPlayback: true,
+        );
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+
+        final pauses = harness.countCalls('pause');
+        await finishPlays(tester, 0, 10);
+        expect(harness.countCalls('pause'), pauses + 1);
+
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(harness.countCalls('play'), 2);
         await unmount(tester);
       });
 
@@ -796,6 +836,87 @@ void main() {
       await press(tester, LogicalKeyboardKey.space);
       expect(harness.countCalls('play'), equals(plays + 1));
       await unmount(tester);
+    });
+
+    group('on a Mac host', () {
+      testWidgets('waits for Play, then a tap starts the video', (
+        tester,
+      ) async {
+        await pumpFeed(
+          tester,
+          [_makeVideo(0)],
+          requiresExplicitPlayback: true,
+        );
+        expect(harness.countCalls('play'), 0);
+
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+        await unmount(tester);
+      });
+
+      // The feed sets its volume before every play it starts itself, so the
+      // volume call is how the tap shows it went through the feed, which
+      // also arms the load watchdog and keeps the play across a failover.
+      testWidgets('a tap starts the video through the feed', (tester) async {
+        await pumpFeed(
+          tester,
+          [_makeVideo(0)],
+          requiresExplicitPlayback: true,
+        );
+        harness.callsByPlayer[0]!.clear();
+
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(
+          harness.callsByPlayer[0],
+          containsAllInOrder(['setVolume', 'play']),
+        );
+        await unmount(tester);
+      });
+
+      testWidgets('a paused video stays paused when Auto is turned on', (
+        tester,
+      ) async {
+        await pumpFeed(
+          tester,
+          [_makeVideo(0)],
+          requiresExplicitPlayback: true,
+        );
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(harness.countCalls('pause'), greaterThanOrEqualTo(1));
+
+        tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>()
+            .setEnabled(enabled: true);
+        await tester.pump();
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+        await unmount(tester);
+      });
+
+      testWidgets('Space starts the video waiting for Play', (tester) async {
+        await pumpFeed(
+          tester,
+          [_makeVideo(0)],
+          requiresExplicitPlayback: true,
+        );
+        expect(harness.countCalls('play'), 0);
+
+        await press(tester, LogicalKeyboardKey.space);
+        expect(harness.countCalls('play'), 1);
+        await unmount(tester);
+      });
     });
 
     testWidgets('Space pauses the video paged to, not the one before', (
