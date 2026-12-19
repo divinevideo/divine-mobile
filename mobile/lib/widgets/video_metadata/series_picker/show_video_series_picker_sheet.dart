@@ -387,6 +387,7 @@ class _SeriesRow extends StatelessWidget {
     );
     return ListPickerRow(
       media: DivineListMedia.videos(
+        placeholderSeed: series.id,
         thumbnailUrls: thumbnailUrls,
         videoCount: series.videoEventIds.length,
         pending: thumbnailsPending,
@@ -424,6 +425,7 @@ class _RequestedSeriesRow extends StatelessWidget {
     final first = NumberFormat.decimalPattern(l10n.localeName).format(1);
     return ListPickerRow(
       media: const DivineListMedia.videos(
+        placeholderSeed: '',
         thumbnailUrls: [],
         videoCount: 0,
         showCount: false,

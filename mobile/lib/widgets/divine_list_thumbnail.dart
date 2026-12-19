@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
+import 'package:openvine/widgets/thumbnail_color_clouds.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vanished_account_identity.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
@@ -52,9 +53,9 @@ class DivineListThumbnail extends StatelessWidget {
   /// Card for a curated video list (kind 30005).
   ///
   /// [thumbnailsPending] says the list's thumbnails are still being
-  /// resolved: fan slots that could still fill shimmer instead of sitting
-  /// as flat placeholders. Slots beyond the list's video count never fill
-  /// and stay flat either way.
+  /// resolved: fan slots that could still fill shimmer instead of drawing
+  /// their placeholder. Slots beyond the list's video count never fill and
+  /// stay flat either way.
   ///
   /// [videoCount] is for a [curatedList] that does not hold its video
   /// references, such as a search index summary; it defaults to the
@@ -73,6 +74,7 @@ class DivineListThumbnail extends StatelessWidget {
        _memberPubkeys = const [],
        _resolveDescriptionMentions = true,
        _media = DivineListMedia.videos(
+         placeholderSeed: curatedList.id,
          thumbnailUrls: curatedList.thumbnailUrls,
          videoCount: videoCount ?? curatedList.videoEventIds.length,
          pending: thumbnailsPending,
@@ -195,15 +197,21 @@ enum _ListKind { videos, people }
 class DivineListMedia extends StatelessWidget {
   /// The fan of up to five video thumbnails.
   ///
+  /// A video with no picture, or whose picture fails to load, shows soft
+  /// colour clouds. [placeholderSeed] picks their colours; pass the list's id
+  /// so the list keeps them on every surface.
+  ///
   /// [pending] says the thumbnails are still being resolved, so empty slots
-  /// a video could still fill shimmer instead of sitting flat.
+  /// a video could still fill shimmer instead of drawing that placeholder.
   const DivineListMedia.videos({
+    required String placeholderSeed,
     required List<String> thumbnailUrls,
     required int videoCount,
     bool pending = false,
     this.showCount = true,
     super.key,
-  }) : _thumbnailUrls = thumbnailUrls,
+  }) : _placeholderSeed = placeholderSeed,
+       _thumbnailUrls = thumbnailUrls,
        _count = videoCount,
        _pending = pending,
        _memberPubkeys = const [],
@@ -220,7 +228,8 @@ class DivineListMedia extends StatelessWidget {
     int? memberCount,
     this.showCount = true,
     super.key,
-  }) : _thumbnailUrls = const [],
+  }) : _placeholderSeed = '',
+       _thumbnailUrls = const [],
        _count = memberCount ?? memberPubkeys.length,
        _pending = false,
        _memberPubkeys = showMemberIdentities ? memberPubkeys : const [],
@@ -229,6 +238,7 @@ class DivineListMedia extends StatelessWidget {
   /// Whether the count badge sits in the bottom-left corner.
   final bool showCount;
 
+  final String _placeholderSeed;
   final List<String> _thumbnailUrls;
   final int _count;
   final bool _pending;
@@ -239,6 +249,7 @@ class DivineListMedia extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (_kind) {
       _ListKind.videos => _VideoFanMedia(
+        placeholderSeed: _placeholderSeed,
         thumbnailUrls: _thumbnailUrls,
         videoCount: _count,
         pending: _pending,
@@ -256,16 +267,18 @@ class DivineListMedia extends StatelessWidget {
 /// Overlapping portrait cards arranged left-to-right.
 ///
 /// Renders [_fanSlotCount] cards where the leftmost card has the highest
-/// z-index. Cards with a resolved thumbnail URL show the image; the rest
-/// are colored placeholders.
+/// z-index. Cards that stand for a video show its thumbnail over soft colour
+/// clouds; the rest are flat.
 class _VideoFanMedia extends StatelessWidget {
   const _VideoFanMedia({
+    required this.placeholderSeed,
     required this.thumbnailUrls,
     required this.videoCount,
     required this.pending,
     required this.showCount,
   });
 
+  final String placeholderSeed;
   final List<String> thumbnailUrls;
   final int videoCount;
   final bool showCount;
@@ -274,8 +287,12 @@ class _VideoFanMedia extends StatelessWidget {
   /// still fill shimmer as bones.
   final bool pending;
 
-  String? _urlAt(int index) =>
-      index < thumbnailUrls.length ? thumbnailUrls[index] : null;
+  /// The slot's thumbnail, or null when its video has none: the badges tab
+  /// passes an empty URL to keep such a video's place in the fan.
+  String? _urlAt(int index) {
+    final url = index < thumbnailUrls.length ? thumbnailUrls[index] : '';
+    return url.isEmpty ? null : url;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +304,16 @@ class _VideoFanMedia extends StatelessWidget {
           if (pending && url == null && index < videoCount) {
             return const _FanSlotBone();
           }
-          return Skeleton.keep(child: _FanSlot(imageUrl: url));
+          return Skeleton.keep(
+            child: _FanSlot(
+              imageUrl: url,
+              // ThumbnailColorClouds sums the seed's code units, so the index
+              // puts neighbouring slots on different palettes.
+              placeholderSeed: url != null || index < videoCount
+                  ? '$placeholderSeed-$index'
+                  : null,
+            ),
+          );
         },
         badge: showCount
             ? _CountBadge(icon: DivineIconName.play, count: videoCount)
@@ -346,16 +372,21 @@ class _FanFrame extends StatelessWidget {
   }
 }
 
-/// A single portrait fan card with a border and optional image.
+/// A single portrait fan card with a border.
+///
+/// With a [placeholderSeed] the slot stands for a video: the colour clouds it
+/// picks show until [imageUrl] loads, and stay when there is no picture or it
+/// fails. Without one the slot is past the list's last video and stays flat.
 class _FanSlot extends StatelessWidget {
-  const _FanSlot({this.imageUrl});
+  const _FanSlot({required this.imageUrl, required this.placeholderSeed});
 
   final String? imageUrl;
+  final String? placeholderSeed;
 
   @override
   Widget build(BuildContext context) {
-    // Foreground border, or the full-bleed thumbnail paints over it and
-    // only the empty placeholder cards show their seams.
+    // Foreground border, or the full-bleed picture and colour clouds paint
+    // over it and only the flat slots show their seams.
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
@@ -372,16 +403,20 @@ class _FanSlot extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(_mediaRadius),
-          child: switch (imageUrl) {
-            final url? => PassiveAuthThumbnailImage(
-              url: url,
-              alignment: Alignment.center,
-              errorWidget: (_, _, _) => const SizedBox(),
-              logName: 'DivineListThumbnail',
-              logPrefix: 'List thumbnail',
-            ),
-            null => const SizedBox(),
-          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (placeholderSeed case final seed?)
+                ThumbnailColorClouds(seed: seed),
+              if (imageUrl case final url?)
+                PassiveAuthThumbnailImage(
+                  url: url,
+                  alignment: Alignment.center,
+                  logName: 'DivineListThumbnail',
+                  logPrefix: 'List thumbnail',
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -847,7 +882,7 @@ class _PlainLinkText extends StatelessWidget {
 
 /// The skeleton every list-card placeholder renders under.
 ///
-/// The shimmer is in the fan placeholder's own fill so a bone and a flat slot
+/// The shimmer is in the flat fan slot's own fill so a bone and a flat slot
 /// read as the same surface, sweeping left to right so a tall fan slot, a
 /// wide collage tile and a whole loading column all show the sweep at the
 /// same angle, with the highlight spread across the whole sweep rather than
