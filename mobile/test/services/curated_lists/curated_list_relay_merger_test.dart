@@ -53,6 +53,33 @@ void main() {
       );
     });
 
+    test('pending deletion does not mask the signed description on rename', () {
+      const text = 'Curated video list: short films';
+      final event = relayEvent();
+      event.tags.add(['description', text]);
+      final pending = 'f' * 64;
+      lists[0] = CuratedList.fromJson(
+        lists.single
+            .copyWith(
+              nostrEventId: event.id,
+              description: text,
+              pendingPlaintextEventIds: [pending],
+            )
+            .toJson()
+          ..remove('explicitDescription'),
+      );
+      expect(lists.single.description, isNull);
+      expect(lists.single.needsSync, isTrue);
+      merger.merge(
+        event,
+        const UnsealedItemTags.notSealed(),
+        ownerPubkey: owner,
+      );
+      final renamed = lists.single.copyWith(name: 'New name');
+      expect(renamed.description, text);
+      expect(renamed.pendingPlaintextEventIds, [pending]);
+    });
+
     test('failed unseal preserves cached private items', () {
       lists[0] = lists.single.copyWith(isPublic: false);
       final original = lists.single;

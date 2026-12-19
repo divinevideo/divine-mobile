@@ -163,7 +163,12 @@ class CuratedListRelayMerger {
         final recoverDescription =
             existingList.isPublic &&
             curatedList.isPublic &&
-            !existingList.needsSync &&
+            // A pending deletion of an earlier public event does not
+            // change the description on the current signed revision.
+            !existingList.hasRelayConflict &&
+            existingList.localEditDraft == null &&
+            !existingList.pendingRepublish &&
+            !existingList.hasPendingPermissionRecovery &&
             existingList.pendingVisibility == null &&
             existingList.description == null &&
             CuratedList.legacyPublicDescription(curatedList.description) ==
