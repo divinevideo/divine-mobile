@@ -602,6 +602,41 @@ void main() {
         },
       );
 
+      test(
+        'reports the newer invite quest while a refresh is caching progress',
+        () async {
+          final pending = _PendingWriteDao();
+          await CacheSync.init(dao: pending);
+          final repository = build();
+          stubFetch(progressDocument());
+          stubReport(
+            progressDocument(
+              days: {7: withState('done'), 15: withState('done')},
+            ),
+          );
+
+          pending.holdNext = true;
+          final reported = repository.reportAppAction(
+            QuestAppAction.inviteLinkShared,
+          );
+          await pending.started.future;
+
+          try {
+            stubFetch(progressDocument(days: {7: withState('done')}));
+            await repository.watchProgress().drain<void>();
+            expect(
+              repository.currentProgress?.days[6].state,
+              QuestDayState.done,
+            );
+          } finally {
+            pending.release.complete();
+          }
+
+          expect((await reported)?.day, 15);
+          expect(capturedReport().questId, 'share_invite_link');
+        },
+      );
+
       test('maps each action to its quest', () async {
         final expected = {
           QuestAppAction.messageSent: (11, 'send_message'),

@@ -126,6 +126,9 @@ class QuestRepository {
     // can describe yesterday even after today's live response has arrived.
     if (read != _latestSuccessfulRead) return _winningProgress;
     await _store(document, requestedAt: requestedAt);
+    // A newer result or write can arrive while the cache write is pending.
+    if (_writeEpoch != epoch) return _latest ?? document.progress;
+    if (read != _latestSuccessfulRead) return _winningProgress;
     return document.progress;
   }
 
