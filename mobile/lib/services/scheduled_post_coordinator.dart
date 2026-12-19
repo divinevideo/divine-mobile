@@ -44,8 +44,8 @@ typedef ScheduledPublishRecorder = Future<void> Function(
   String? uploadId,
 });
 
-/// Adds a scheduled [event] that just went live to the series it was signed
-/// into, if any. Bound to `PublishedSeriesEpisode.appendScheduled`.
+/// Adds a scheduled [event] that went live to the series it was signed into,
+/// if any. Bound to `PublishedSeriesEpisode.appendScheduled`.
 ///
 /// Must be safe to repeat for the same event: it runs before the outbox row
 /// is claimed, so a crash in between runs it again on the next sweep, as does
@@ -335,9 +335,9 @@ class ScheduledPostCoordinator {
   /// Finishes rows a relay verdict or a publish already settled whose
   /// follow-up never ran: the sweep that wrote them stopped (backgrounded,
   /// disposed, account switched), the app died in between, or a live post
-  /// could not join its series yet. Nothing else
-  /// reads a terminal row again, and every follow-up that runs before the
-  /// row is claimed is safe to repeat — the outward-facing ones run after.
+  /// could not join its series yet. Nothing else reads a terminal row again,
+  /// and every follow-up that runs before the row is claimed is safe to
+  /// repeat; the collaborator invites, which are not, run after.
   Future<void> _finalizeSettled() async {
     for (final post in await _repository.list()) {
       if (_stop) return;
@@ -532,7 +532,7 @@ class ScheduledPostCoordinator {
     if (_actionAbandoned) return;
     // Before the claim: adding an episode its series already holds changes
     // nothing, and a crash after the claim would lose it for good.
-    final series = await _addToSeries(event);
+    final series = await _addToSeries(post, event);
     if (_actionAbandoned) return;
     // Claim the row before the one follow-up that is not safe to repeat.
     // _finalizeSettled re-runs every published row each sweep, so an invite
@@ -555,14 +555,48 @@ class ScheduledPostCoordinator {
     );
   }
 
-  Future<SeriesEpisodeOutcome> _addToSeries(Event event) async =>
-      await _appendToSeries?.call(event) ?? SeriesEpisodeOutcome.settled;
+  /// Adds the live [post] to its series, unless an earlier episode has yet to
+  /// join the same one: episodes go to the end, so adding this one first would
+  /// swap the two for good.
+  Future<SeriesEpisodeOutcome> _addToSeries(
+    ScheduledPost post,
+    Event event,
+  ) async {
+    final append = _appendToSeries;
+    if (append == null) return SeriesEpisodeOutcome.settled;
+    if (await _isEarlierEpisodeOutstanding(post, event) || _actionAbandoned) {
+      return SeriesEpisodeOutcome.retryLater;
+    }
+    return append(event);
+  }
+
+  /// Whether a post due before [post] still has to join the series of
+  /// [event]. Its row stays until it has, also after a restart. One still
+  /// pending counts too: the relay may have sent it out already, which only
+  /// the next sync tells.
+  Future<bool> _isEarlierEpisodeOutstanding(
+    ScheduledPost post,
+    Event event,
+  ) async {
+    final series = PublishedSeriesEpisode.seriesOf(event);
+    if (series == null) return false;
+    final posts = await _repository.list();
+    return posts.any(
+      (other) =>
+          (other.isPending || other.status == ScheduledPostStatus.published) &&
+          other.publishAt < post.publishAt &&
+          PublishedSeriesEpisode.seriesOf(
+                ScheduledPostsRepository.decodeEvent(other),
+              ) ==
+              series,
+    );
+  }
 
   /// Tries again to add the live [post] to its series, the one follow-up an
   /// earlier pass could not finish, and retires its row once that is settled.
   Future<void> _retrySeriesAppend(ScheduledPost post, Event event) async {
     if (_actionAbandoned) return;
-    final series = await _addToSeries(event);
+    final series = await _addToSeries(post, event);
     if (_actionAbandoned) return;
     switch (series) {
       case SeriesEpisodeOutcome.settled:

@@ -29,8 +29,8 @@ typedef AppendSeriesEpisode = Future<SeriesEpisodeOutcome> Function(
 /// The series part of a video publish: the series address signed into the
 /// video, and the append that makes the published video its next episode.
 ///
-/// Without [append] series are off: every video goes out in no series, so
-/// none is signed into it and it is added to none.
+/// Without [append] series are off: no series is signed into a new video, and
+/// no video is added to one, not even a scheduled one signed into it earlier.
 class PublishedSeriesEpisode {
   const PublishedSeriesEpisode({AppendSeriesEpisode? append})
     : _append = append;
@@ -102,11 +102,11 @@ class PublishedSeriesEpisode {
     await _appendSafely(append, series, episode);
   }
 
-  /// Appends the scheduled [event], which just went live, to the end of the
+  /// Appends the scheduled [event], which went live, to the end of the
   /// series it was signed into: the `a` tag marked [videoSeriesTagMarker].
   ///
   /// A scheduled post is signed long before it goes out, so it joins its
-  /// series only now; the event is all that is left of its draft by then.
+  /// series only afterwards; the event is all that is left of its draft by then.
   /// Appending an episode the series already holds changes nothing, so a
   /// second call for the same event is harmless.
   ///
@@ -118,17 +118,26 @@ class PublishedSeriesEpisode {
     if (append == null) return SeriesEpisodeOutcome.settled;
     final dTag = event.dTagValue;
     if (dTag.isEmpty) return SeriesEpisodeOutcome.settled;
+    final series = _seriesIn(event);
+    if (series == null) return SeriesEpisodeOutcome.settled;
+    final episode = '${event.kind}:${event.pubkey}:$dTag';
+    return _appendSafely(append, series, episode);
+  }
+
+  /// The `30005:<pubkey>:<d-tag>` address of the series [event] was signed
+  /// into, or null when it is in none.
+  static String? seriesOf(Event event) => _seriesIn(event)?[0];
+
+  static RegExpMatch? _seriesIn(Event event) {
     for (final tag in event.tags) {
       if (tag.length < 4 || tag[0] != 'a' || tag[3] != videoSeriesTagMarker) {
         continue;
       }
       final series = _seriesAddress.firstMatch(tag[1]);
       // Only a series by the video's own creator can hold it.
-      if (series == null || series[1] != event.pubkey) continue;
-      final episode = '${event.kind}:${event.pubkey}:$dTag';
-      return _appendSafely(append, series, episode);
+      if (series != null && series[1] == event.pubkey) return series;
     }
-    return SeriesEpisodeOutcome.settled;
+    return null;
   }
 
   static Future<SeriesEpisodeOutcome> _appendSafely(

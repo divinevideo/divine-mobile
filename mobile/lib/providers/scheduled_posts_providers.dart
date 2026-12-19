@@ -94,7 +94,7 @@ ScheduledPostCoordinator? scheduledPostCoordinator(Ref ref) {
       l10n: currentAppL10n(ref.watch(sharedPreferencesProvider)),
     ),
     // Read when the post goes live, not watched: a series flag change must
-    // not rebuild the outbox, and while series are off nothing is added.
+    // not rebuild the coordinator, and while series are off nothing is added.
     appendToSeries: (event) => PublishedSeriesEpisode(
       append: ref.read(appendSeriesEpisodeProvider),
     ).appendScheduled(event),

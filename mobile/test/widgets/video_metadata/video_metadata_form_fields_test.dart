@@ -372,7 +372,7 @@ void main() {
         );
       });
 
-      testWidgets('keeps the post time for a series kept while the feature is '
+      testWidgets('shows the post time but no series while series are '
           'off', (tester) async {
         await tester.pumpWidget(
           buildWidget(state: VideoEditorProviderState(seriesSelection: series)),

@@ -173,8 +173,6 @@ class _VideoMetadataFormFieldsState
     // They are not episodes of a series either.
     final isStandalonePost =
         !isReply && ref.watch(collabRoomPostProvider) == null;
-    // A series episode can have a post time: it joins its series once it
-    // goes live.
     final showSchedule = widget.enableSchedule && isStandalonePost;
     final showSeries =
         widget.enableSeries &&

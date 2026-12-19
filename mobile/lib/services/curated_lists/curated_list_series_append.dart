@@ -47,9 +47,9 @@ final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
 final class SeriesAppendSeriesUnavailable extends SeriesAppendResult {
   const SeriesAppendSeriesUnavailable({this.mayStillArrive = false});
 
-  /// Whether the series is only missing because this session has not finished
-  /// reading the account's lists from the relays. An account switch clears
-  /// the saved lists, so right after switching back every series is missing.
+  /// Whether the series may only be missing because the account's lists could
+  /// not be read from the relays in full yet. An account switch clears the
+  /// saved lists, so right after switching back every series is missing.
   final bool mayStillArrive;
 }
 
@@ -87,6 +87,15 @@ extension _CuratedListSeriesAppend on CuratedListService {
         !episodeCoordinates.every((episode) => _isEpisodeBy(owner, episode))) {
       return const SeriesAppendInvalidEpisode();
     }
+    if (getListById(seriesId) == null && !_hasSyncedWithRelays) {
+      // Startup reads the lists once. If that read was cut short, as when the
+      // device was offline after an account switch, nothing else repeats it.
+      await _syncWithRelays();
+      if (!_isCurrent(owner)) {
+        _logAppendFailed(seriesId, episodeCoordinates);
+        return const SeriesAppendFailed();
+      }
+    }
     final series = getListById(seriesId);
     if (series == null) {
       return SeriesAppendSeriesUnavailable(
@@ -119,6 +128,13 @@ extension _CuratedListSeriesAppend on CuratedListService {
     }
     return result;
   }
+
+  /// Reads the account's lists from the relays unless this session already
+  /// did, joining such a read that is still running.
+  Future<void> _syncWithRelays() =>
+      _relaySync ??= fetchUserListsFromRelays().whenComplete(() {
+        _relaySync = null;
+      });
 
   /// Most of the gates a failed append stops at log nothing, and the publish
   /// flow carries on past it.

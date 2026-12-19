@@ -4186,6 +4186,31 @@ void main() {
         },
       );
 
+      test('refuses a Together post with a post time, before '
+          'publishing', () async {
+        final draft = DivineVideoDraft.create(
+          clips: _createTestDraft().clips,
+          title: 'Together',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          collabRoomId: '0123456789abcdef0123456789abcdef',
+        ).copyWith(scheduledAt: publishAt);
+
+        final result = await scheduledService().publishVideo(draft: draft);
+
+        expect(
+          result,
+          isA<PublishError>().having(
+            (error) => error.kind,
+            'kind',
+            PublishErrorKind.scheduleRejected,
+          ),
+        );
+        verifyZeroInteractions(mockVideoEventPublisher);
+        verifyZeroInteractions(repository);
+      });
+
       test('schedules a series episode signed into its series, and adds it '
           'to the series only once it goes live', () async {
         final creator = testPubkeyFromSeed(1);

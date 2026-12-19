@@ -190,6 +190,30 @@ void main() {
       return event;
     }
 
+    /// Answers one read of the account's lists after the other with [reads],
+    /// repeating the last, each given what the relays hold by then.
+    void answerListReads(
+      List<Stream<Event> Function(Invocation, Iterable<Event>)> reads,
+    ) {
+      var read = 0;
+      when(
+        () => client.subscribe(
+          any(),
+          closeOnEose: true,
+          onEose: any(named: 'onEose'),
+        ),
+      ).thenAnswer(
+        (i) => reads[read < reads.length ? read++ : reads.length - 1](
+          i,
+          relayEvents,
+        ),
+      );
+    }
+
+    /// A read that ended before any relay had sent everything it holds.
+    Stream<Event> cutShort(Invocation _, Iterable<Event> _) =>
+        const Stream.empty();
+
     /// Nothing was read from relays or sent since the last clearInteractions.
     void verifyNoRelayWork() {
       verifyNever(
@@ -1604,6 +1628,75 @@ void main() {
         });
       });
 
+      group('when the saved lists are gone', () {
+        late CuratedList series;
+        late CuratedListService service;
+
+        setUp(() async {
+          series = await createSeries(await buildService());
+          await prefs.remove(CuratedListService.listsStorageKey);
+          service = await buildService();
+          expect(service.getListById(series.authorScopedId), isNull);
+        });
+
+        test('reads the lists again after a read that was cut short', () async {
+          answerListReads([cutShort, cutShort, completedOwnedListSnapshot]);
+          await service.initialize();
+          await pumpEventQueue();
+
+          expect(
+            await service.appendToSeries(series.authorScopedId, _episode1),
+            isA<SeriesAppendSeriesUnavailable>().having(
+              (unavailable) => unavailable.mayStillArrive,
+              'mayStillArrive',
+              isTrue,
+            ),
+          );
+          expect(
+            await service.appendToSeries(series.authorScopedId, _episode1),
+            isA<SeriesEpisodeAppended>(),
+          );
+          expect(addressTags(sent.last), equals([_episode1]));
+        });
+
+        test('waits for the read that startup still has running', () async {
+          final gate = Completer<void>();
+          var reads = 0;
+          answerListReads([
+            (i, events) async* {
+              reads++;
+              await gate.future;
+              yield* completedOwnedListSnapshot(i, events);
+            },
+          ]);
+          await service.initialize();
+
+          final appending = service.appendToSeries(
+            series.authorScopedId,
+            _episode1,
+          );
+          await pumpEventQueue();
+          gate.complete();
+
+          expect(await appending, isA<SeriesEpisodeAppended>());
+          expect(reads, 1);
+        });
+
+        test('fails when the account changes during the read', () async {
+          answerListReads([
+            (i, events) async* {
+              when(() => auth.currentPublicKeyHex).thenReturn(_otherOwner);
+              yield* completedOwnedListSnapshot(i, events);
+            },
+          ]);
+
+          expect(
+            await service.appendToSeries(series.authorScopedId, _episode1),
+            isA<SeriesAppendFailed>(),
+          );
+        });
+      });
+
       group('refuses', () {
         test('a list that is not a series', () async {
           final service = await buildService();
@@ -1622,15 +1715,7 @@ void main() {
 
         test('a series this device does not hold', () async {
           final service = await buildService();
-
-          when(
-            () => client.subscribe(
-              any(),
-              closeOnEose: true,
-              onEose: any(named: 'onEose'),
-            ),
-          ).thenAnswer((i) => completedOwnedListSnapshot(i, relayEvents));
-          await service.fetchUserListsFromRelays(force: true);
+          answerListReads([completedOwnedListSnapshot]);
 
           final result = await service.appendToSeries('no-series', _episode1);
 
@@ -1644,22 +1729,6 @@ void main() {
           );
           expect(sent, isEmpty);
           expect(forgotten, isEmpty);
-        });
-
-        test('a series the relays may still bring, before the lists are read '
-            'from them', () async {
-          final service = await buildService();
-
-          final result = await service.appendToSeries('no-series', _episode1);
-
-          expect(
-            result,
-            isA<SeriesAppendSeriesUnavailable>().having(
-              (unavailable) => unavailable.mayStillArrive,
-              'mayStillArrive',
-              isTrue,
-            ),
-          );
         });
 
         test('a series by another account', () async {

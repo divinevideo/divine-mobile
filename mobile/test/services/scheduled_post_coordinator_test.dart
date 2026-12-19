@@ -79,6 +79,7 @@ void main() {
   late List<(Event, String?)> recorded;
   late List<(Event, ScheduledPost?)> seriesAppends;
   late SeriesEpisodeOutcome seriesOutcome;
+  late Set<String> retryingEpisodes;
   late Future<void> Function()? duringSeriesAppend;
   late bool signerFails;
   late String signingPubkey;
@@ -105,6 +106,7 @@ void main() {
     recorded = [];
     seriesAppends = [];
     seriesOutcome = SeriesEpisodeOutcome.settled;
+    retryingEpisodes = {};
     duringSeriesAppend = null;
     signerFails = false;
     signingPubkey = owner;
@@ -155,7 +157,9 @@ void main() {
       appendToSeries: (event) async {
         seriesAppends.add((event, await repository.getById(event.id)));
         await duringSeriesAppend?.call();
-        return seriesOutcome;
+        return retryingEpisodes.contains(event.id)
+            ? SeriesEpisodeOutcome.retryLater
+            : seriesOutcome;
       },
       appForegroundStream: foreground.stream,
       retryTriggerStream: reconnect.stream,
@@ -202,7 +206,12 @@ void main() {
     await database.close();
   });
 
-  Event buildEvent({DateTime? at, String d = 'video-1', bool collab = false}) {
+  Event buildEvent({
+    DateTime? at,
+    String d = 'video-1',
+    bool collab = false,
+    String? series,
+  }) {
     return Event(
       owner,
       34236,
@@ -212,6 +221,7 @@ void main() {
         ['image', 'https://cdn.example.com/thumb.jpg'],
         if (collab)
           ['p', collaborator, 'wss://relay.divine.video', 'collaborator'],
+        if (series != null) ['a', '30005:$owner:$series', '', 'series'],
       ],
       'A plant video',
       createdAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
@@ -682,6 +692,19 @@ void main() {
           verifyInvitedOnce();
         });
 
+        test('keeps its row when the account switches during a later '
+            'try', () async {
+          await coordinator.sweep(force: true);
+          // What the other account's lists answer for this episode.
+          seriesOutcome = SeriesEpisodeOutcome.settled;
+          duringSeriesAppend = () async => currentPubkey = collaborator;
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(2));
+          expect(await repository.getById(event.id), isNotNull);
+        });
+
         test('keeps a timer armed until it has joined', () async {
           await coordinator.initialize();
           await pumpEventQueue();
@@ -736,6 +759,87 @@ void main() {
           expect(await repository.getById(event.id), isNull);
           verifyInvitedOnce();
         });
+      });
+
+      test('holds a later episode back until the earlier one has joined the '
+          'series, and no other series', () async {
+        final first = buildEvent(series: 'kitchen');
+        final second = buildEvent(
+          d: 'video-2',
+          at: publishAt.add(const Duration(hours: 1)),
+          series: 'kitchen',
+        );
+        final unrelated = buildEvent(
+          d: 'video-3',
+          at: publishAt.add(const Duration(hours: 2)),
+          series: 'garden',
+        );
+        for (final event in [first, second, unrelated]) {
+          await enqueue(
+            event,
+            status: ScheduledPostStatus.scheduled,
+            draftId: 'draft-${event.id}',
+          );
+        }
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            for (final event in [first, second, unrelated])
+              serverEntry(event, ScheduledPostServerState.published),
+          ]),
+        );
+        List<String> takeAppended() {
+          final ids = [for (final (event, _) in seriesAppends) event.id];
+          seriesAppends.clear();
+          return ids;
+        }
+
+        retryingEpisodes = {first.id};
+        await coordinator.sweep(force: true);
+
+        expect(takeAppended(), [first.id, unrelated.id]);
+        expect(
+          [for (final post in await repository.list()) post.eventId],
+          [first.id, second.id],
+        );
+
+        await coordinator.sweep(force: true);
+
+        expect(takeAppended(), [first.id]);
+
+        retryingEpisodes = {};
+        await coordinator.sweep(force: true);
+
+        expect(takeAppended(), [first.id, second.id]);
+        expect(await repository.list(), isEmpty);
+      });
+
+      test('holds a post sent from here back until the sync has told that an '
+          'earlier episode is out', () async {
+        final first = buildEvent(series: 'kitchen');
+        final second = buildEvent(
+          d: 'video-2',
+          at: publishAt.add(const Duration(minutes: 1)),
+          series: 'kitchen',
+        );
+        await enqueue(first, status: ScheduledPostStatus.scheduled);
+        // Too close to its time to hand off, so it goes out before the sync.
+        await enqueue(second, draftId: 'draft-2');
+        now = publishAt.add(const Duration(seconds: 30));
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            serverEntry(first, ScheduledPostServerState.published),
+          ]),
+        );
+
+        await coordinator.sweep(force: true);
+        await coordinator.sweep(force: true);
+
+        expect(broadcasts.single.dTagValue, 'video-2');
+        expect(
+          [for (final (event, _) in seriesAppends) event.dTagValue],
+          ['video-1', 'video-2'],
+        );
+        expect(await repository.list(), isEmpty);
       });
 
       test('logs a collaborator invite that did not go out', () async {
