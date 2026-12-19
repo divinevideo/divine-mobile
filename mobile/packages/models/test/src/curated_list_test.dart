@@ -738,8 +738,14 @@ void main() {
         expect(CuratedList.fromJson(json).description, own);
       });
 
+      test('an unpublished list keeps text from an older app', () {
+        const own = 'Curated video list: short films';
+        final row = createSubject().toJson()..['description'] = own;
+        expect(CuratedList.fromJson(row).description, own);
+      });
+
       test('drops public filler when it carries an older name', () {
-        final json = createSubject().toJson()
+        final json = createSubject(nostrEventId: 'a' * 64).toJson()
           ..['description'] = 'Curated video list: Old name';
         expect(CuratedList.fromJson(json).description, isNull);
       });
@@ -754,7 +760,7 @@ void main() {
       });
 
       test('drops the filler a cached list was saved with', () {
-        final json = createSubject().toJson()
+        final json = createSubject(nostrEventId: 'a' * 64).toJson()
           ..['description'] = 'Curated video list: Test List';
 
         expect(CuratedList.fromJson(json).description, isNull);

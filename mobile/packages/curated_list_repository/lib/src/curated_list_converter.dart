@@ -254,11 +254,13 @@ abstract final class CuratedListConverter {
         id: dTag,
         name: name,
         pubkey: event.pubkey,
-        // This client signs an explicit public description in both places.
-        // Private metadata never used the public content fallback.
-        description: isPrivate || description == event.content
-            ? description
-            : CuratedList.legacyPublicDescription(description ?? event.content),
+        // Only the content fallback was generated. A description tag
+        // takes precedence even when the event content differs.
+        description:
+            description ??
+            (isPrivate
+                ? null
+                : CuratedList.legacyPublicDescription(event.content)),
         isPublic: !isPrivate,
         imageUrl: imageUrl,
         videoEventIds: videoEventIds,

@@ -227,7 +227,7 @@ void main() {
       });
 
       test(
-        'reads no description from a filler tag carrying an older name',
+        'preserves an explicit description tag even with a different body',
         () {
           final event = _makeEvent(
             tags: [
@@ -241,9 +241,23 @@ void main() {
           final list = CuratedListConverter.fromEvent(event)!;
 
           expect(list.name, equals('New name'));
-          expect(list.description, isNull);
+          expect(list.description, 'Curated video list: Old name');
         },
       );
+
+      test('preserves a public description tag with empty content', () {
+        const tag = ['description', 'Curated video list: short films'];
+        final list = CuratedListConverter.fromEvent(
+          _makeEvent(
+            tags: [
+              ['d', 'films'],
+              tag,
+            ],
+            content: '',
+          ),
+        )!;
+        expect(CuratedListConverter.toEventTags(list), contains(equals(tag)));
+      });
 
       for (final isPublic in [false, true]) {
         test('keeps an explicit description through signing metadata and '

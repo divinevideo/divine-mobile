@@ -412,6 +412,33 @@ void main() {
         isNull,
       );
     });
+    for (final wasPublic in [true, false]) {
+      test('upgrades a queued description edit (public: $wasPublic)', () {
+        const own = 'Curated video list: short films';
+        final before = base.copyWith(
+          description: 'Original',
+          nostrEventId: 'a' * 64,
+          isPublic: wasPublic,
+        );
+        final desired = before.copyWith(isPublic: true, description: own);
+        final saved = desired.toJson()
+          ..remove('explicitDescription')
+          ..['localEditDraft'] = {
+            'version': 1,
+            'baseline': before.toJson(),
+            'desired': desired.toJson()..remove('explicitDescription'),
+          };
+        final restored = CuratedList.fromJson(saved);
+        expect(restored.description, own);
+        final draft = restored.localEditDraft!;
+        expect(draft.desired.description, own);
+        expect(
+          CuratedListDraftReconciler.reconcile(draft, before)?.description,
+          own,
+        );
+      });
+    }
+
     test('an explicit public description survives offline replay', () {
       const own = 'Curated video list: short films';
       final draft = stage(base.copyWith(description: own));
@@ -448,7 +475,8 @@ void main() {
           base.copyWith(description: 'Owner description'),
         );
         final remote = CuratedList.fromJson(
-          base.toJson()..['description'] = 'Curated video list: Original',
+          base.copyWith(nostrEventId: 'a' * 64).toJson()
+            ..['description'] = 'Curated video list: Original',
         );
         expect(
           CuratedListDraftReconciler.reconcile(draft, remote)!.description,

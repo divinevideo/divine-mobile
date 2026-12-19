@@ -115,7 +115,11 @@ class CuratedList extends Equatable {
     name: json['name'] as String,
     pubkey: json['pubkey'] as String?,
     description:
-        json['isPublic'] == false || json['explicitDescription'] == true
+        json['isPublic'] == false ||
+            json['explicitDescription'] == true ||
+            json['nostrEventId'] == null ||
+            json['pendingRepublish'] == true ||
+            json['localEditDraft'] != null
         ? json['description'] as String?
         : legacyPublicDescription(json['description'] as String?),
     imageUrl: json['imageUrl'] as String?,
@@ -660,9 +664,17 @@ class CuratedListEditDraft extends Equatable {
         desired['localEditDraft'] != null) {
       throw const FormatException('Invalid list edit draft');
     }
+    // A changed description in an older draft is an explicit edit. The
+    // private side of a visibility change never had a content fallback.
+    final explicit =
+        baseline['description'] != desired['description'] ||
+        baseline['isPublic'] == false;
     return CuratedListEditDraft(
       baseline: CuratedList.fromJson(baseline),
-      desired: CuratedList.fromJson(desired),
+      desired: CuratedList.fromJson({
+        ...desired,
+        if (explicit) 'explicitDescription': true,
+      }),
       canReplay: json['canReplay'] as bool? ?? true,
     );
   }
