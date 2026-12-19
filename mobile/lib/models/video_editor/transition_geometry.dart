@@ -191,6 +191,41 @@ bool showsFlashTransition(List<DivineVideoClip> clips) {
   return blendStarts.any((start) => start < loopPoint);
 }
 
+/// The clips of [clips] whose footage the exported video shows: the first,
+/// and each later one that starts playing before the export stops at
+/// [VideoEditorConstants.maxDuration], in their order.
+///
+/// A clip that an overlap transition blends in counts from where the blend
+/// starts. As in [showsFlashTransition], the loop-restart wrap pulls every
+/// later clip earlier by its blend, and is only rendered when it starts
+/// before the export stops, so a last clip that starts later is not shown.
+List<DivineVideoClip> clipsShownInExport(List<DivineVideoClip> clips) {
+  if (clips.isEmpty) return const [];
+  final transitions = _clamp(clips, logClamps: false);
+  final wrap = transitions[clips.last.id];
+  var removed = wrap != null && _shortensTimeline(wrap.type)
+      ? wrap.duration
+      : Duration.zero;
+  final starts = <Duration>[Duration.zero];
+  var boundary = Duration.zero;
+  for (var i = 0; i < clips.length - 1; i++) {
+    boundary += clips[i].playbackDuration;
+    final transition = transitions[clips[i].id];
+    final blend = transition != null && _shortensTimeline(transition.type)
+        ? transition.duration
+        : Duration.zero;
+    starts.add(boundary - removed - blend);
+    removed += blend;
+  }
+  final exportEnd = _loopPoint(
+    boundary + clips.last.playbackDuration - removed,
+  );
+  return [
+    for (var i = 0; i < clips.length; i++)
+      if (i == 0 || starts[i] < exportEnd) clips[i],
+  ];
+}
+
 /// Where an exported video [outputDuration] long ends and starts over: capped
 /// at [VideoEditorConstants.maxDuration].
 Duration _loopPoint(Duration outputDuration) =>

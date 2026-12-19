@@ -29,6 +29,7 @@ void main() {
 
   tearDown(() async {
     NativeProofModeService.c2paSigningServiceFactoryOverride = null;
+    NativeProofModeService.buildSignsOverride = null;
     NativeProofModeService.recordingHashLookup = null;
     NativeProofModeService.lateProofRecorder = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -332,6 +333,7 @@ void main() {
       c2paService = _EditC2paSigningService();
       NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
           c2paService;
+      NativeProofModeService.buildSignsOverride = true;
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(proofModeChannel, (call) async {
@@ -473,6 +475,18 @@ void main() {
         expect(c2paService.signVideoInPlaceCallCount, 1);
         expect(proofData?.c2paManifestId, isNull);
         expect(proofData?.unattestedSources, isFalse);
+      });
+
+      test('signs no recording in a build that cannot sign', () async {
+        NativeProofModeService.buildSignsOverride = false;
+
+        await NativeProofModeService.proofEdit(
+          output,
+          clips: [clipAt(recording.path, recordingSha256: recordingHash)],
+        );
+
+        expect(c2paService.signVideoInPlaceCallCount, 0);
+        expect(c2paService.editSources, hasLength(1));
       });
 
       test('records the proof of a recording it signs', () async {
