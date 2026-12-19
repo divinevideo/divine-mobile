@@ -253,7 +253,6 @@ void main() {
               ['d', 'films'],
               tag,
             ],
-            content: '',
           ),
         )!;
         expect(CuratedListConverter.toEventTags(list), contains(equals(tag)));

@@ -443,7 +443,7 @@ void main() {
 
     for (final makePrivate in [true, false]) {
       test(
-        'legacy unchanged descriptions inherit remote text (private: $makePrivate)',
+        'unchanged drafts inherit remote text (private: $makePrivate)',
         () {
           const text = 'Curated video list: Original';
           final before = base.copyWith(description: text, nostrEventId: a);
