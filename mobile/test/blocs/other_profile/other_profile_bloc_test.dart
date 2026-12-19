@@ -138,6 +138,26 @@ void main() {
         errors: () => [isA<Exception>()],
         verify: (bloc) => expect(bloc.state, isA<OtherProfileLoaded>()),
       );
+
+      test('reports a visit that fails after the profile closed', () async {
+        final observer = _ErrorCapturingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final saving = Completer<void>();
+        when(
+          () => visits.recordVisit(testPubkey),
+        ).thenAnswer((_) => saving.future);
+        final bloc = buildVisited()..add(const OtherProfileLoadRequested());
+        await pumpEventQueue();
+        verify(() => visits.recordVisit(testPubkey)).called(1);
+
+        await bloc.close();
+        saving.completeError(Exception('disk full'));
+        await pumpEventQueue();
+
+        expect(observer.errors, [isA<Exception>()]);
+      });
     });
 
     // Every other follow surface reads MyFollowingBloc, which filters blocked

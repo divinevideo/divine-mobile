@@ -106,7 +106,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     try {
       await _profileVisitsRepository?.recordVisit(pubkey);
     } on Object catch (error, stackTrace) {
-      if (!isClosed) addError(error, stackTrace);
+      addError(error, stackTrace);
     }
   }
 

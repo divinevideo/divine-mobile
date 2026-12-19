@@ -82,7 +82,7 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState>
       if (caughtUpAt == null || superseded()) return;
       await _visitsRepository.recordVisit(profilePubkey, at: caughtUpAt);
     } on Object catch (error, stackTrace) {
-      if (!isClosed) addError(error, stackTrace);
+      addError(error, stackTrace);
     }
   }
 

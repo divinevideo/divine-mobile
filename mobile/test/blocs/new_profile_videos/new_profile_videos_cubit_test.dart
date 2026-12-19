@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -13,6 +14,16 @@ import '../../helpers/test_pubkeys.dart';
 class _MockVisitsRepository extends Mock implements ProfileVisitsRepository {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _ErrorCapturingObserver extends BlocObserver {
+  final List<Object> errors = <Object>[];
+
+  @override
+  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
 
 final String _person = testPubkeyFromSeed(2);
 final DateTime _lastVisit = DateTime(2026, 12, 7, 9);
@@ -231,6 +242,23 @@ void main() {
 
         await expectLater(loading, completes);
         expect(cubit.state.videos, isEmpty);
+      });
+
+      test('reports a read that fails after the card closed', () async {
+        final observer = _ErrorCapturingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final reading = Completer<DateTime?>();
+        when(() => visits.lastVisit(_person)).thenAnswer((_) => reading.future);
+        final cubit = build();
+        final loading = cubit.load();
+
+        await cubit.close();
+        reading.completeError(Exception('database closed'));
+
+        await expectLater(loading, completes);
+        expect(observer.errors, [isA<Exception>()]);
       });
     });
   });
