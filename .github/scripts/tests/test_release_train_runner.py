@@ -4,6 +4,7 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -61,6 +62,32 @@ class RunnerTest(unittest.TestCase):
         execute_plan({"actions": [action]}, state, {}, store, provider)
         self.assertEqual(len(provider.calls), 1)
         self.assertTrue(state["holds"]["ios"])
+
+    def test_direct_build_timeout_cannot_clear_invalid_bundle_hold(self):
+        for recovery in ("discovered", "acknowledged"):
+            with self.subTest(recovery=recovery):
+                store = Store()
+                provider = Provider(store)  # Dispatch times out after intent is saved.
+                upload_hold = "android-upload:10"
+                state = {"invalid_android_uploads": [10], "resolved_android_uploads": [10],
+                         "holds": {"android": upload_hold}}
+                action = {"kind": "build", "platform": "android", "sha": "b" * 40,
+                          "attempt": 1, "skip_play_upload": True}
+                execute_plan({"actions": [action]}, state, {}, store, provider)
+                state = store.saves[-1]
+                build_hold = runner.operation_key(action)
+                self.assertEqual(state["holds"]["android"], build_hold)
+                if recovery == "discovered":
+                    reconcile_operations(state, {"cm": [action | {"id": "123", "status": "finished"}]})
+                else:
+                    runner.acknowledge(state, build_hold, {})
+                self.assertEqual(state["holds"].get("android"), upload_hold)
+                ordinary = {"kind": "build", "platform": "android", "sha": "c" * 40, "attempt": 1}
+                execute_plan({"actions": [ordinary]}, state, {}, store, provider)
+                self.assertEqual(len(provider.calls), 1)
+                runner.acknowledge(state, upload_hold, {})
+                reconcile_operations(state, {})
+                self.assertNotIn("android", state["holds"])
 
     def test_build_start_reconciles_by_durable_label(self):
         state = {
@@ -265,19 +292,1282 @@ class RetryIdentityTest(unittest.TestCase):
         two = one | {"number": 11}
         self.assertNotEqual(operation_key(one), operation_key(two))
 
+    def test_retry_rejects_digest_matching_legacy_bundle_before_play_authorization(self):
+        import hashlib
+
+        missing = "base/lib/armeabi-v7a/libapp.so"
+        data = release_train_fakes.android_bundle_bytes(omit=missing)
+        record = {
+            "number": 10, "version": "1.0.31", "sha": "a" * 40,
+            "digest": hashlib.sha256(data).hexdigest(),
+            "build_id": "123", "artifact_name": "app.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.cm = lambda *args: {"data": {
+            "commit": {"hash": record["sha"]},
+            "artifacts": [{"name": record["artifact_name"], "url": "private"}],
+        }}
+        runtime.download = lambda url, path: path.write_bytes(data)
+        runtime.refresh_store_authorization = Mock()
+        runtime.play = Mock()
+        action = record | {"kind": "retry-android-upload", "platform": "android"}
+        for play_upload_skipped in (False, True):
+            with self.subTest(play_upload_skipped=play_upload_skipped):
+                runtime.ledger = release_train_fakes.MemoryLedgerStore({
+                    "artifacts/android/10.json": record | {"play_upload_skipped": play_upload_skipped},
+                })
+                state = {}
+                with self.assertRaisesRegex(runner.BeforeStoreMutationError, missing):
+                    runtime.execute(action, state, {})
+                self.assertNotIn("resolved_android_uploads", state)
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+
+    def test_retry_rejects_mismatched_identity_before_validation_or_upload(self):
+        import hashlib
+
+        for bad_bytes in (False, True):
+            data = (
+                release_train_fakes.android_bundle_bytes(omit="base/lib/x86_64/libflutter.so")
+                if bad_bytes
+                else release_train_fakes.android_bundle_bytes()
+            )
+            record = {
+                "number": 10, "version": "1.0.1", "sha": "a" * 40,
+                "digest": hashlib.sha256(data).hexdigest(),
+                "build_id": "cm-1", "artifact_name": "app-release.aab",
+                "release_notes": release_train_fakes.release_notes_bundle("android"),
+            }
+            identity_base = {
+                k: record[k] for k in ("number", "version", "sha", "digest", "build_id", "artifact_name")
+            }
+            for field, bad_value in (
+                ("number", 11),
+                ("version", "1.0.2"),
+                ("sha", "b" * 40),
+                ("digest", "0" * 64),
+                ("build_id", "cm-other"),
+                ("artifact_name", "other.aab"),
+            ):
+                with self.subTest(bad_bytes=bad_bytes, field=field):
+                    runtime = runner.Runtime.__new__(runner.Runtime)
+                    runtime.cm = lambda method, path: {"data": {
+                        "artefacts": [{"name": "app-release.aab", "url": "https://example.test/app.aab"}],
+                    }}
+                    runtime.download = lambda url, path: path.write_bytes(data)
+                    runtime.refresh_store_authorization = Mock()
+                    runtime.play = Mock()
+                    runtime.ledger = release_train_fakes.MemoryLedgerStore({
+                        "artifacts/android/10.json": record,
+                        "artifacts/android-identities/10.json": identity_base | {field: bad_value},
+                    })
+                    action = record | {"kind": "retry-android-upload", "platform": "android"}
+                    state = {}
+                    with self.assertRaisesRegex(runner.BeforeStoreMutationError, "build-recorded identity"):
+                        runtime.execute(action, state, {})
+                    self.assertNotIn("uploads/android/10.invalid.json", runtime.ledger.files)
+                    self.assertNotIn("invalid_android_uploads", state)
+                    runtime.refresh_store_authorization.assert_not_called()
+                    runtime.play.upload.assert_not_called()
+
+    def test_retry_allows_legacy_build_without_identity_binding(self):
+        import hashlib
+
+        data = release_train_fakes.android_bundle_bytes()
+        record = {
+            "number": 10, "version": "1.0.1", "sha": "a" * 40,
+            "digest": hashlib.sha256(data).hexdigest(),
+            "build_id": "cm-1", "artifact_name": "app-release.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
+        action = record | {"kind": "retry-android-upload", "platform": "android"}
+        self.assertEqual(runtime.retry_artifact_record(action), record)
+
+    def test_collect_distribution_withholds_play_retry_when_identity_lacks_skip_evidence(self):
+        from release_train.android_distribution import APK_NAMES
+
+        sha = "a" * 40
+        manifest = {
+            "schema": 1, "scheduled": True, "number": 10, "version": "1.0.1", "sha": sha, "build_id": "cm-1",
+            "apks": [{"name": n, "sha256": "1" * 64, "size": 10} for n in APK_NAMES],
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        artifact = {
+            "schema": 1, "number": 10, "version": "1.0.1", "sha": sha,
+            "digest": "2" * 64, "build_id": "cm-1", "artifact_name": "app.aab",
+            "recorded_at": "2026-12-01T00:00:00+00:00",
+            "play_upload_skipped": True,
+        }
+        identity = {k: artifact[k] for k in ("number", "version", "sha", "digest", "build_id", "artifact_name")}
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.identity = lambda platform, number: {"number": number, "version": "1.0.1", "sha": sha}
+        runtime.source_ci = lambda commit: True
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android-downloads/10.json": manifest,
+            "artifacts/android/10.json": artifact,
+            "artifacts/android-identities/10.json": identity,
+        })
+        snapshot = {"cm": [{"id": "cm-1", "platform": "android", "status": "finished"}]}
+        runtime.collect_distribution(snapshot, {})
+        self.assertEqual([d["number"] for d in snapshot["distribution"]["downloads"]], [10])
+        self.assertFalse(snapshot["distribution"].get("play_upload_candidates"))
+
+        # A retry queued before the restore must also recheck the skip decision.
+        action = identity | {"kind": "retry-android-upload", "platform": "android"}
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(action)
+
+        # With explicit skip evidence on the identity, Play retry is eligible.
+        runtime.ledger.files["artifacts/android-identities/10.json"] = identity | {"play_upload_skipped": True}
+        snapshot2 = {"cm": [{"id": "cm-1", "platform": "android", "status": "finished"}]}
+        runtime.collect_distribution(snapshot2, {})
+        self.assertEqual([c["number"] for c in snapshot2["distribution"]["play_upload_candidates"]], [10])
+        self.assertEqual(runtime.retry_artifact_record(action), artifact)
+
+        # Once queued, loss of both flags cannot reclassify this as deferred.
+        from test_release_train_coordinator import snapshot as train_snapshot
+        snap = train_snapshot()
+        snap["changes"]["android"] = False
+        snap["android"].update(internal=[], releases=[], production=[], lifecycle_complete=True)
+        snap["distribution"] = snapshot2["distribution"]
+        plan = runner.plan_tick(snap, {}, {"android": "production"})
+        queued, = [a for a in plan["actions"] if a["kind"] == "retry-android-upload"]
+        self.assertEqual(runtime.retry_artifact_record(queued), artifact)
+        runtime.ledger.files["artifacts/android-downloads/10.json"] = manifest | {"scheduled": False}
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "manifest"):
+            runtime.retry_artifact_record(queued)
+        runtime.ledger.files["artifacts/android-downloads/10.json"] = manifest
+        runtime.ledger.files["uploads/android/10.json"] = identity | {"status": "uploaded"}
+        runtime.collect_distribution(snapshot2, {})
+        self.assertFalse(snapshot2["distribution"].get("play_upload_candidates"))
+        self.assertEqual([d["number"] for d in snapshot2["distribution"]["downloads"]], [10])
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(queued)
+        del runtime.ledger.files["uploads/android/10.json"]
+        del runtime.ledger.files["artifacts/android-identities/10.json"]
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(queued)
+        runtime.ledger.files["artifacts/android-identities/10.json"] = identity
+        runtime.ledger.files["artifacts/android/10.json"].pop("play_upload_skipped")
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(queued)
+
+    def test_identity_restored_during_download_prevents_upload_and_rejection(self):
+        for data in (release_train_fakes.android_bundle_bytes(), b"broken"):
+            with self.subTest(malformed=data == b"broken"):
+                runtime, action = self.bundle_retry(data, retained=True)
+
+                def restore(record, path):
+                    path.write_bytes(data)
+                    runtime.ledger.files["artifacts/android-identities/10.json"] = record | {"digest": "b" * 64}
+
+                runtime.download_retry_bundle.side_effect = restore
+                state = {}
+                plan = {"actions": [action]}
+                execute_plan(plan, state, {}, Store(), runtime)
+                runtime.play.upload.assert_not_called()
+                self.assertFalse(runtime.ledger.creates)
+                self.assertFalse(state.get("invalid_android_uploads"))
+                self.assertFalse(state.get("resolved_android_uploads"))
+                self.assertIn("identity conflicts", " ".join(plan.get("errors", [])))
+
+    def test_retry_rechecks_its_authorizing_record_after_download(self):
+        from release_train.android_distribution import manifest_digest
+
+        for skipped in (False, True):
+            for data in (release_train_fakes.android_bundle_bytes(), b"broken"):
+                for change in (["missing", "conflicting"] + (["unscheduled"] if skipped else [])):
+                    with self.subTest(skipped=skipped, change=change, malformed=data == b"broken"):
+                        runtime, action = self.bundle_retry(data, retained=True)
+                        artifact = runtime.ledger.files["artifacts/android/10.json"]
+                        if skipped:
+                            action["play_upload_skipped"] = artifact["play_upload_skipped"] = True
+                            path = "artifacts/android-downloads/10.json"
+                        else:
+                            action["status"] = "deferred"
+                            path = "uploads/android/10.json"
+                        runtime.ledger.files[path] = action.copy()
+                        if skipped:
+                            runtime.ledger.files[path]["scheduled"] = True
+                            action["manifest_sha256"] = manifest_digest(runtime.ledger.files[path])
+
+                        def restore(record, destination):
+                            destination.write_bytes(data)
+                            if change == "missing":
+                                del runtime.ledger.files[path]
+                            elif change == "unscheduled":
+                                runtime.ledger.files[path]["scheduled"] = False
+                            else:
+                                runtime.ledger.files[path]["build_id"] = "other"
+
+                        runtime.download_retry_bundle.side_effect = restore
+                        state = {}
+                        plan = {"actions": [action]}
+                        execute_plan(plan, state, {}, Store(), runtime)
+                        runtime.download_retry_bundle.assert_called_once()
+                        runtime.play.upload.assert_not_called()
+                        self.assertFalse(runtime.ledger.creates)
+                        self.assertFalse(state.get("invalid_android_uploads"))
+                        self.assertTrue(plan.get("errors"))
+
+    def test_interrupted_rejection_supersedes_a_matching_deferred_receipt(self):
+        identity = {"number": 10, "sha": "a" * 40, "version": "1.0.1", "build_id": "original",
+                    "artifact_name": "app.aab", "digest": "b" * 64}
+        receipt = identity | {"status": "deferred"}
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": receipt,
+            "artifacts/android-identities/10.json": identity | {"play_bundle_error": "missing library"},
+        })
+        for production in (None, 9, 10, 11):
+            with self.subTest(production=production):
+                state = {"deferred_android": receipt}
+                snapshot = {} if production is None else {"android": {
+                    "internal": [{"number": 10}], "production": [{"number": production}],
+                    "lifecycle_complete": True,
+                }}
+                runner.reconcile_android_uploads(state, snapshot, ledger)
+                self.assertNotIn("deferred_android", state)
+                self.assertEqual(state["invalid_android_uploads"], [10])
+                self.assertEqual(state.get("holds", {}).get("android"),
+                                 None if production == 11 else "android-recording:10")
+        state = {"deferred_android": receipt}
+        runner.reconcile_android_uploads(state, {}, ledger)
+        errors = []
+        runner.record_invalid_android_upload(ledger, state, 10, errors)
+        self.assertFalse(errors)
+        actions, saved, _ = self.mixed_tick("production", state, ledger, acknowledge="android-upload:10")
+        self.assertEqual([a["kind"] for a in actions], ["build"])
+        self.assertFalse(actions[0].get("skip_play_upload"))
+        self.assertIn("uploads/android/10.invalid.json", ledger.files)
+        self.assertNotIn("deferred_android", saved)
+
+    def test_rejected_cached_deferral_retires_before_lexically_earlier_successor(self):
+        old = {"number": 99, "sha": "a" * 40, "version": "1.0.1", "build_id": "original",
+               "artifact_name": "app.aab", "digest": "b" * 64, "status": "deferred"}
+        new = old | {"number": 100, "build_id": "next"}
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/100.json": new,
+            "uploads/android/99.json": old,
+            "artifacts/android-identities/99.json": old | {"play_bundle_error": "missing library"},
+        })
+        state = {"deferred_android": old}
+        for _ in range(2):
+            runner.reconcile_android_uploads(state, {}, ledger)
+            self.assertEqual(state["deferred_android"], new)
+            self.assertEqual(state["invalid_android_uploads"], [99])
+            self.assertEqual(state["holds"]["android"], "android-recording:99")
+
+    def bundle_retry(self, contents=None, *, retained=False):
+        import hashlib
+
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore()
+        runtime.prepare_action = Mock()
+        runtime.download_retry_bundle = Mock()
+        runtime.refresh_store_authorization = Mock()
+        runtime.play = Mock()
+        action = {
+            "kind": "retry-android-upload", "platform": "android", "number": 10,
+            "sha": "a" * 40, "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        if contents is not None:
+            action["digest"] = hashlib.sha256(contents).hexdigest()
+            runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(contents)
+        if retained:
+            action.update(version="1.0.1", build_id="original", artifact_name="app.aab")
+            runtime.ledger.files["artifacts/android/10.json"] = action.copy()
+        else:
+            runtime.retry_artifact_record = Mock(return_value=action)
+        return runtime, action
+
+    def test_library_read_failure_retries_without_an_ambiguous_upload_hold(self):
+        class FailedRead(io.BytesIO):
+            def read(self, *args):
+                raise OSError(5, "local read failed")
+
+        runtime, action = self.bundle_retry()
+        for skipped in (False, True):
+            with self.subTest(skipped=skipped):
+                runtime.retry_artifact_record = Mock(return_value=action | {"play_upload_skipped": skipped})
+                prior = {"status": "deferred", "action": action}
+                state = {"operations": {runner.operation_key(action): prior}}
+                plan = {"actions": [action]}
+                with patch("io.open", return_value=FailedRead(release_train_fakes.android_bundle_bytes())):
+                    execute_plan(plan, state, {}, Store(), runtime)
+                reconcile_operations(state, {})
+                self.assertEqual(state["operations"][runner.operation_key(action)], prior)
+                self.assertFalse(state.get("holds"))
+                self.assertFalse(state.get("resolved_android_uploads"))
+                self.assertIn("Google Play was not contacted", plan["errors"][0])
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+
+    def test_malformed_zip_directory_permanently_excludes_retained_build(self):
+        data = bytearray(release_train_fakes.android_bundle_bytes())
+        entry = data.index(b"PK\x01\x02")
+        data[entry + 9] |= 8  # Central directory marks this filename as UTF-8.
+        data[entry + 46] = 0xff
+        for reason, contents in (("filename", data), ("version", release_train_fakes.unsupported_android_bundle())):
+            with self.subTest(reason=reason):
+                runtime, action = self.bundle_retry(contents)
+                state = {}
+                execute_plan({"actions": [action]}, state, {}, Store(), runtime)
+                self.assertEqual(state["invalid_android_uploads"], [10])
+                self.assertEqual(state["holds"]["android"], "android-upload:10")
+                runtime.refresh_store_authorization.assert_not_called()
+                runtime.play.upload.assert_not_called()
+
+    def test_interrupted_rejection_blocks_even_direct_builds_until_recorded(self):
+        runtime, action = self.bundle_retry(b"bad zip")
+        store = Store()
+        plan = {"actions": [action]}
+
+        def failed_write(*args):
+            self.assertEqual(store.saves[-1]["holds"]["android"], "android-recording:10")
+            self.assertEqual(store.saves[-1]["resolved_android_uploads"], [10])
+            raise runner.LedgerError("outage")
+
+        with patch.object(runtime.ledger, "create_json", side_effect=failed_write):
+            execute_plan(plan, {}, {}, store, runtime)
+        self.assertIn("could not record rejected bundle", " ".join(plan["errors"]))
+        saved = store.saves[-1]
+        self.assertEqual(saved["resolved_android_uploads"], [10])
+        direct = {"kind": "build", "platform": "android", "sha": "c" * 40,
+                  "attempt": 1, "skip_play_upload": True}
+        provider = Provider(store)
+        execute_plan({"actions": [direct]}, saved, {}, store, provider)
+        self.assertFalse(provider.calls)
+        runner.record_invalid_android_upload(runtime.ledger, saved, 10, [])
+        self.assertEqual(saved["holds"]["android"], "android-upload:10")
+
+    def test_failed_rejection_save_leaves_no_ambiguous_play_intent(self):
+        from test_release_train_coordinator import snapshot
+
+        runtime, action = self.bundle_retry(b"bad zip")
+        store = Store()
+        store.save({})
+        save = store.save
+
+        def fail_on_rejection(state):
+            if state.get("invalid_android_uploads"):
+                raise runner.ProviderError("state write failed")
+            save(state)
+
+        with patch.object(store, "save", side_effect=fail_on_rejection), self.assertRaisesRegex(
+            runner.ProviderError, "state write failed"
+        ):
+            execute_plan({"actions": [action]}, {}, {}, store, runtime)
+        restarted = copy.deepcopy(store.saves[-1])
+        reconcile_operations(restarted, {})
+        self.assertFalse(restarted.get("holds"))
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"].update(production=[], internal=[
+            {"number": 10, "version": "1.0.31", "sha": "a" * 40, "ci_verified": True},
+        ])
+        restarted = runner.observe(snap, restarted)
+        runner.reconcile_android_uploads(restarted, snap, runtime.ledger)
+        self.assertEqual(restarted["holds"]["android"], "android-upload:10")
+        runner.acknowledge(restarted, "android-upload:10", snap)
+        snap["now"] += 72 * 3600
+        restarted = runner.observe(snap, restarted)
+        plan = runner.plan_tick(snap, restarted, {"android": "production"})
+        self.assertFalse(plan["actions"])
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "rejected"):
+            runtime.check_play_rejection(10)
+        runtime.play.upload.assert_not_called()
+
+    def test_rejection_restored_during_download_prevents_retry_intent(self):
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data, retained=True)
+
+        def download(record, path):
+            path.write_bytes(data)
+            runner.record_android_rejection(runtime.ledger, record["number"])
+
+        runtime.download_retry_bundle.side_effect = download
+        store = Store()
+        plan = {"actions": [action]}
+        execute_plan(plan, {}, {}, store, runtime)
+        runtime.play.upload.assert_not_called()
+        self.assertIn("rejected", plan["errors"][0])
+        self.assertTrue(all(not saved.get("operations") for saved in store.saves))
+
+    def test_retry_upload_uses_verified_bytes_even_if_file_disappears_after_intent(self):
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data)
+        request = Mock(side_effect=[{"id": "edit"}, {"versionCode": 10}, {}, {}])
+        runtime.play = runner.Play("fixture", request=request)
+
+        def save_intent(state):
+            runtime.download_retry_bundle.call_args.args[1].unlink()
+
+        runtime.execute(action, {}, {}, save_intent)
+        self.assertEqual(request.call_args_list[1].args[3], data)
+
+    def test_verified_retry_is_journaled_before_play_and_reconciles_while_in_review(self):
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data)
+        store = Store()
+        key = runner.operation_key(action)
+
+        def timeout(payload, *args, **kwargs):
+            self.assertEqual(payload, data)
+            self.assertEqual(store.saves[-1]["operations"][key]["status"], "started")
+            raise ProviderError("timeout")
+
+        runtime.play.upload.side_effect = timeout
+        state = {"deferred_android": action}
+        execute_plan({"actions": [action]}, state, {}, store, runtime)
+        self.assertEqual(state["holds"]["android"], key)
+        snapshot = {"android": {"lifecycle_complete": True, "releases": [
+            {"track": "internal", "status": "IN_REVIEW", "builds": [{"number": 10}]},
+        ]}}
+        reconcile_operations(state, snapshot)
+        self.assertEqual(state["operations"][key]["status"], "done")
+        self.assertFalse(state["holds"])
+        self.assertNotIn("deferred_android", state)
+        promotion = {"kind": "play-production", "platform": "android", "build": {"number": 10}}
+        key = runner.operation_key(promotion)
+        state["operations"][key] = {"action": promotion, "status": "ambiguous"}
+        reconcile_operations(state, snapshot)
+        self.assertEqual(state["holds"]["android"], key)
+
+    def test_upload_does_not_begin_if_saving_verified_intent_fails(self):
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data)
+        store = Mock()
+        store.save.side_effect = [runner.ProviderError("outage"), None]
+        state = {}
+        plan = {"actions": [action]}
+        execute_plan(plan, state, {}, store, runtime)
+        runtime.play.upload.assert_not_called()
+        self.assertIn("Cannot save Android upload intent", plan["errors"][0])
+        self.assertFalse(state.get("operations"))
+        self.assertFalse(state.get("holds"))
+
+    def test_lost_intent_save_response_restores_only_our_retry_with_fresh_revision(self):
+        import base64
+
+        data = release_train_fakes.android_bundle_bytes()
+        runtime, action = self.bundle_retry(data)
+        key = runner.operation_key(action)
+        prior = {"status": "deferred", "action": action}
+        persisted = {"operations": {key: prior}}
+        revision = 1
+
+        def call(method, path, payload=None):
+            nonlocal persisted, revision
+            if method == "GET":
+                return {"content": base64.b64encode(json.dumps(persisted).encode()), "sha": str(revision)}
+            if payload["sha"] != str(revision):
+                raise ProviderError("stale state revision")
+            persisted = json.loads(base64.b64decode(payload["content"]))
+            revision += 1
+            if revision == 2:
+                self.assertEqual(persisted["operations"][key]["status"], "started")
+                persisted["unrelated"] = "preserve"
+                revision += 1
+                raise ProviderError("response lost")
+            return {"content": {"sha": str(revision)}}
+
+        store = runner.StateStore(Mock(call=call))
+        execute_plan({"actions": [action]}, store.load(), {}, store, runtime)
+        restarted = store.load()
+        reconcile_operations(restarted, {})
+        self.assertEqual(restarted["operations"][key], prior)
+        self.assertEqual(restarted["unrelated"], "preserve")
+        self.assertFalse(restarted.get("holds"))
+        runtime.play.upload.assert_not_called()
+
+    def mixed_tick(self, level, state, ledger, *, candidate="b" * 40, extra=None, dry=False,
+                   publisher_error=None, acknowledge=""):
+        env = {
+            "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/release_train.yml@refs/heads/main",
+            "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate,
+            "RELEASE_TRAIN_IOS": "build", "RELEASE_TRAIN_ANDROID": level,
+            "RELEASE_ACKNOWLEDGE": acknowledge,
+            "RELEASE_DRY_RUN": "true" if dry else "false",
+        }
+        runtime = Mock()
+        runtime.check_android_publisher.side_effect = publisher_error
+        runtime.snapshot.return_value = {
+            "now": 2000000000, "candidate": candidate, "ci_passed": True,
+            "changes": {"ios": True, "android": True}, "cm": [],
+            "ios": {"builds": [], "versions": []}, "android": {"lifecycle_complete": True},
+            **(extra or {}),
+        }
+        runtime.store.load.return_value = state
+        runtime.ledger = ledger
+        runtime.audit_observations.return_value = []
+        output = io.StringIO()
+        with (
+            patch.object(runner, "Runtime", return_value=runtime),
+            patch.object(runner.subprocess, "check_output", return_value=candidate),
+            patch.object(runner, "reconcile"),
+            patch.object(runner, "publish_release_drafts", return_value=[]),
+            redirect_stdout(output),
+        ):
+            runner.main(env)
+        if dry:
+            runtime.store.save.assert_not_called()
+            runtime.execute.assert_not_called()
+            return output.getvalue()
+        calls = [call.args[0] for call in runtime.execute.call_args_list]
+        self.assertEqual([a["kind"] for a in calls if a["platform"] == "ios"], ["build"])
+        android = [a for a in calls if a["platform"] == "android"]
+        return android, runtime.store.save.call_args.args[0], output.getvalue()
+
+    def test_mixed_preview_preserves_an_interruption_in_internal_testing(self):
+        from test_release_train_coordinator import snapshot
+
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"]["production"] = []
+        snap["android"]["internal"] = [
+            {"number": 10, "version": "1.0.31", "sha": "a" * 40, "ci_verified": True},
+        ]
+        state = runner.observe(snap, {})
+        snap["now"] += 5 * 3600
+        preview = snap | {"android": snap["android"] | {"internal": []}}
+        _, saved, _ = self.mixed_tick(
+            "dry-run", state, release_train_fakes.MemoryLedgerStore(), extra=preview,
+        )
+        snap["now"] += 3600
+        state = runner.observe(snap, saved)
+        levels = {"android": "production"}
+        self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
+        snap["now"] += 6 * 3600
+        state = runner.observe(snap, state)
+        self.assertEqual(runner.plan_tick(snap, state, levels)["actions"][0]["kind"], "play-production")
+
+    def test_android_preview_and_production_both_discover_manual_deferred_upload(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": {"number": 10, "status": "deferred", "sha": "a" * 40},
+        })
+        android, saved, preview = self.mixed_tick("dry-run", {}, ledger)
+        self.assertEqual(android, [])
+        self.assertNotIn("deferred_android", saved)
+        self.assertEqual(ledger.creates, [])
+        live, _, _ = self.mixed_tick("production", {}, ledger)
+        self.assertEqual([(a["kind"], a["number"]) for a in live], [("retry-android-upload", 10)])
+        self.assertIn("Would android: " + live[0]["kind"], preview)
+        self.assertNotIn("Would android: build", preview)
+
+    def test_global_dry_run_distinguishes_a_projected_upload_hold_from_a_saved_one(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.invalid.json": {
+                "number": 10, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        output = self.mixed_tick("production", {}, ledger, dry=True)
+        self.assertIn("projected queue hold android-upload:10", output)
+        self.assertIn("acknowledge empty", output)
+        self.assertNotIn("acknowledge android-upload:10", output)
+        self.assertNotIn("Queue held: android", output)
+        self.assertEqual(ledger.creates, [])
+
+    def test_unguarded_source_does_not_starve_a_retained_play_candidate(self):
+        extra = {"distribution": {"play_upload_candidates": [{"number": 950, "sha": "a" * 40}]}}
+        ledger = release_train_fakes.MemoryLedgerStore()
+        for level in ("production", "dry-run"):
+            actions, saved, report = self.mixed_tick(
+                level, {}, ledger, extra=extra, publisher_error=ProviderError("old publisher"),
+            )
+            self.assertNotIn("android", saved.get("attempts", {}))
+            if level == "production":
+                self.assertEqual([(a["kind"], a["number"]) for a in actions], [("retry-android-upload", 950)])
+            else:
+                self.assertIn("Would android: retry-android-upload", report)
+        live, _, _ = self.mixed_tick("production", {}, ledger, extra=extra)
+        self.assertEqual([a["kind"] for a in live], ["build"])
+
+    def test_dry_run_reports_recovered_apple_dispatch(self):
+        action = {"kind": "build", "platform": "ios", "sha": "b" * 40, "attempt": 1}
+        key = runner.operation_key(action)
+        state = {"holds": {"ios": key}, "operations": {
+            key: {"action": action, "status": "ambiguous", "error": "dispatch timeout"},
+        }}
+        extra = {"cm": [action | {"id": "123", "status": "finished"}]}
+        output = self.mixed_tick("off", state, release_train_fakes.MemoryLedgerStore(), extra=extra, dry=True)
+        self.assertNotIn("Queue held: ios", output)
+        self.assertNotIn("dispatch timeout", output)
+
+    def test_queued_ack_for_an_already_recovered_dispatch_preserves_the_new_hold(self):
+        action = {"kind": "build", "platform": "android", "sha": "a" * 40,
+                  "attempt": 1, "skip_play_upload": True}
+        retry = {"kind": "retry-android-upload", "platform": "android", "number": 9}
+        signing = {"kind": "android-distribution", "platform": "android",
+                   "build": {"number": 9, "sha": "a" * 40}}
+        for job, status in (
+            (action, "done"), (retry, "superseded"), (retry, "invalid-bundle"), (signing, "deferred"),
+        ):
+            dispatch = runner.operation_key(job)
+            for level in ("off", "dry-run", "production"):
+                with self.subTest(level=level, status=status):
+                    state = {
+                        "holds": {"android": "android-upload:10"},
+                        "operations": {dispatch: {"action": job, "status": status}},
+                    }
+                    _, saved, report = self.mixed_tick(
+                        level, state, release_train_fakes.MemoryLedgerStore(), acknowledge=dispatch,
+                    )
+                    self.assertIn("already recovered", report)
+                    self.assertEqual(saved["holds"]["android"], "android-upload:10")
+                    self.assertEqual(saved["operations"][dispatch]["status"], status)
+                    self.assertNotIn(dispatch, saved.get("acknowledged", []))
+
+    def test_dispatch_recovery_is_only_saved_on_an_active_android_tick(self):
+        action = {"kind": "build", "platform": "android", "sha": "a" * 40,
+                  "attempt": 1, "skip_play_upload": True}
+        dispatch = runner.operation_key(action)
+        state = {
+            "holds": {"android": dispatch},
+            "operations": {dispatch: {"action": action, "status": "ambiguous"}},
+            "invalid_android_uploads": [10], "resolved_android_uploads": [10],
+        }
+        extra = {"cm": [action | {"id": "123", "status": "finished"}]}
+        ledger = release_train_fakes.MemoryLedgerStore()
+        # The runner could stop after journaling dispatch but before replacing
+        # the previous upload hold. A missing job masks the rejection.
+        interrupted = copy.deepcopy(state)
+        interrupted["holds"]["android"] = "android-upload:10"
+        interrupted["operations"][dispatch]["status"] = "started"
+        _, waiting, report = self.mixed_tick(
+            "production", interrupted, ledger, acknowledge="android-upload:10",
+        )
+        self.assertEqual(waiting["holds"]["android"], dispatch)
+        self.assertNotIn("android-upload:10", waiting.get("acknowledged", []))
+        self.assertNotIn("already recovered", report)
+        self.assertIn("acknowledge the upload hold after dispatch recovery", report)
+        reconcile_operations(waiting, extra)
+        self.assertEqual(waiting["holds"]["android"], "android-upload:10")
+        dry = self.mixed_tick("production", state, ledger, extra=extra, dry=True)
+        _, saved, mixed = self.mixed_tick("dry-run", state, ledger, extra=extra)
+        for report in (dry, mixed):
+            self.assertIn("projected queue hold android-upload:10", report)
+            self.assertIn(f"Queue held: android ({dispatch})", report)
+            self.assertNotIn("Queue held: android (android-upload:10)", report)
+        self.assertEqual(saved["holds"]["android"], dispatch)
+        self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
+        self.assertNotIn("android", saved.get("attempts", {}))
+        self.assertEqual(saved["play_publication"]["internal_periods"], {})
+        _, saved, report = self.mixed_tick("dry-run", state, ledger, extra=extra, acknowledge=dispatch)
+        self.assertEqual(saved["holds"]["android"], dispatch)
+        self.assertEqual(saved["operations"][dispatch]["status"], "ambiguous")
+        self.assertIn("already recovered in the Android preview", report)
+        _, recovered, _ = self.mixed_tick(
+            "production", state, ledger, extra=extra, acknowledge="android-upload:10",
+        )
+        self.assertEqual(recovered["holds"]["android"], "android-upload:10")
+        self.assertNotIn("android-upload:10", recovered.get("acknowledged", []))
+        _, live, _ = self.mixed_tick("production", state, ledger, extra=extra, acknowledge=dispatch)
+        self.assertEqual(live["holds"]["android"], "android-upload:10")
+        self.assertEqual(live["operations"][dispatch]["status"], "done")
+        self.assertNotIn("android-upload:10", live.get("acknowledged", []))
+
+    def test_reappearing_verified_upload_does_not_interrupt_live_apple_builds(self):
+        from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
+
+        snapshot = behind_snapshot()
+        action, = catch_ups(runner.plan_tick(snapshot, {}, LEVELS))
+        state = {"operations": {KEY: {"action": action, "status": "done", "job_status": "finished"}}}
+        reconcile_operations(state, snapshot)
+        self.assertEqual(state["holds"][runner.CATCH_UP], KEY)
+        snapshot["direct"]["zapstore"]["has"][action["version"]] = True
+        for level in ("dry-run", "production"):
+            _, saved, _ = self.mixed_tick(
+                level, state, release_train_fakes.MemoryLedgerStore(), extra={"direct": snapshot["direct"]},
+                acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
+            )
+            self.assertEqual(runner.CATCH_UP in saved["holds"], level == "dry-run")
+            self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
+    def test_paused_platform_defers_a_saved_promotion_audit(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.deploy = Mock()
+        action = {"kind": "play-production", "platform": "android", "build": {"number": 10}}
+        key = runner.operation_key(action)
+        state = {"acknowledged": [key], "operations": {key: {"action": action, "status": "acknowledged"}}}
+        runtime.audit_observations({"ios": {"builds": []}, "android": {}}, state)
+        runtime.deploy.assert_not_called()
+        runtime.audit_observations({"android": {"lifecycle_complete": True}}, state)
+        runtime.deploy.assert_called_once_with("android-play-production", action["build"], "inactive",
+                                               state, "acknowledged")
+
+    def test_disabled_android_does_not_apply_an_upload_acknowledgement(self):
+        hold = "android-upload:10"
+        state = {"holds": {"android": hold}, "invalid_android_uploads": [10]}
+        ledger = release_train_fakes.MemoryLedgerStore()
+        actions, saved, report = self.mixed_tick("off", state, ledger, acknowledge=hold)
+        self.assertFalse(actions)
+        self.assertEqual(saved["holds"]["android"], hold)
+        self.assertNotIn(hold, saved.get("acknowledged", []))
+        self.assertIn("Android is off", report)
+        self.assertFalse(ledger.creates)
+
+    def test_ledger_only_hold_cannot_be_acknowledged_before_live_observation(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.invalid.json": {
+                "number": 10, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        for level in ("dry-run", "production"):
+            _, saved, report = self.mixed_tick(
+                level, {}, ledger, acknowledge="android-upload:10",
+            )
+            self.assertIn("observe the hold", report)
+            self.assertNotIn("android-upload:10", saved.get("acknowledged", []))
+            self.assertEqual("android" in saved.get("holds", {}), level == "production")
+
+    def test_unverifiable_android_confirmation_does_not_interrupt_ios(self):
+        from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
+
+        snap = behind_snapshot()
+        action, = catch_ups(runner.plan_tick(snap, {}, LEVELS))
+        state = {"holds": {runner.CATCH_UP: KEY},
+                 "operations": {KEY: {"action": action, "status": "deferred"}}}
+        snap["direct"]["zapstore"]["error"] = "unavailable"
+        for level in ("dry-run", "production"):
+            _, saved, report = self.mixed_tick(
+                level, state, release_train_fakes.MemoryLedgerStore(),
+                extra={"direct": snap["direct"]}, acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
+            )
+            self.assertIn("Upload verification requires", report)
+            self.assertEqual(saved["holds"][runner.CATCH_UP], KEY)
+            self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
+    def test_stale_confirmation_after_signing_job_failure_does_not_stop_ios(self):
+        from test_zapstore_catch_up import KEY, LEVELS, behind_snapshot, catch_ups
+
+        snap = behind_snapshot()
+        action, = catch_ups(runner.plan_tick(snap, {}, LEVELS))
+        state = {"holds": {runner.CATCH_UP: KEY},
+                 "operations": {KEY: {"action": action, "status": "deferred"}}}
+        job = action | {"id": "job", "platform": runner.CATCH_UP, "status": "failed"}
+        for level in ("dry-run", "production"):
+            _, saved, report = self.mixed_tick(
+                level, state, release_train_fakes.MemoryLedgerStore(),
+                extra={"direct": snap["direct"], "cm": [job]},
+                acknowledge=KEY + runner.VERIFIED_UPLOAD_SUFFIX,
+            )
+            self.assertIn("confirmation not applied", report)
+            self.assertNotIn("manual_upload_verified", saved["operations"][KEY])
+
+    def test_preview_recovers_written_rejection_before_proposing_direct_build(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.invalid.json": {
+                "number": 10, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        state = {
+            "holds": {"android": "android-recording:10"},
+            "resolved_android_uploads": [10], "invalid_android_uploads": [10],
+        }
+        android, saved, preview = self.mixed_tick("dry-run", copy.deepcopy(state), ledger)
+        self.assertEqual(android, [])
+        self.assertIn("Would android: build", preview)
+        self.assertIn("projected queue hold android-upload:10", preview)
+        self.assertEqual(saved["holds"], state["holds"])
+        self.assertEqual(ledger.creates, [])
+        live, saved, _ = self.mixed_tick("production", state, ledger)
+        self.assertTrue(live[0]["skip_play_upload"])
+        self.assertEqual(saved["holds"]["android"], "android-upload:10")
+
+    def test_recording_hold_guidance_waits_for_the_upload_hold(self):
+        hold = "android-recording:10"
+        _, body = runner.queue_hold_issue("android", hold, {}, "marker")
+        self.assertIn("Restore", body)
+        self.assertIn("ledger", body)
+        self.assertIn("current", body)
+        self.assertIn("`acknowledge` set to `android-upload:10`", body)
+        self.assertNotIn("`acknowledge` set to `android-recording:10`", body)
+        state = {"holds": {"android": hold}, "invalid_android_uploads": [10]}
+        _, _, preview = self.mixed_tick("dry-run", state, release_train_fakes.MemoryLedgerStore())
+        self.assertNotIn("acknowledge android-recording:10", preview)
+        self.assertNotIn("Would android: build", preview)
+
+    def test_ledger_recovery_excludes_rejected_build_before_selecting_deferrals(self):
+        rejected = {"number": 9, "status": "deferred", "sha": "a" * 40}
+        for newer in (False, True):
+            with self.subTest(newer=newer):
+                ledger = release_train_fakes.MemoryLedgerStore({
+                    "uploads/android/9.json": rejected,
+                    "uploads/android/9.invalid.json": {
+                        "number": 9, "status": "failed", "reason": "invalid-bundle",
+                    },
+                })
+                if newer:
+                    ledger.files["uploads/android/10.json"] = rejected | {"number": 10}
+                state = {}
+                if newer:
+                    action = rejected | {"kind": "retry-android-upload", "platform": "android"}
+                    state = {
+                        "deferred_android": rejected,
+                        "operations": {runner.operation_key(action): {"action": action, "status": "started"}},
+                    }
+                android, saved, _ = self.mixed_tick("build", state, ledger)
+                self.assertEqual(android, [])
+                self.assertEqual(saved["invalid_android_uploads"], [9])
+                self.assertEqual(saved["resolved_android_uploads"], [9])
+                self.assertEqual(saved.get("deferred_android", {}).get("number"), 10 if newer else None)
+                # Only roll back after the current runner has saved the
+                # exclusion. The old scanner knows only the resolved list.
+                saved.pop("invalid_android_uploads")
+                runner.acknowledge(saved, "android-upload:9", {})
+                old_retries = [
+                    record["number"] for record in ledger.files.values()
+                    if record["status"] == "deferred"
+                    and record["number"] not in saved["resolved_android_uploads"]
+                ]
+                self.assertEqual(old_retries, [10] if newer else [])
+                saved["last_build_started"]["ios"] = 0
+                android, _, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+                self.assertEqual(len(android), 1)
+                if newer:
+                    self.assertEqual((android[0]["kind"], android[0]["number"]), ("retry-android-upload", 10))
+                else:
+                    self.assertEqual(android[0]["kind"], "build")
+
+    def test_a_rejected_bundle_on_internal_is_never_promoted(self):
+        from test_release_train_coordinator import snapshot
+
+        snap = snapshot()
+        snap["changes"]["android"] = False
+        snap["android"]["production"] = [{"number": 940, "version": "1.0.39"}]
+        snap["android"]["internal"] = [
+            {"number": 950, "version": "1.0.40", "sha": "a" * 40, "ci_verified": True},
+        ]
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/950.invalid.json": {
+                "number": 950, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        state = runner.observe(snap, {})
+        runner.reconcile_android_uploads(state, snap, ledger)
+        self.assertEqual(state["holds"]["android"], "android-upload:950")
+        runner.acknowledge(state, "android-upload:950", snap)
+        snap["now"] += 72 * 3600
+        state = runner.observe(snap, state)
+        runner.reconcile_android_uploads(state, snap, ledger)
+        levels = {"android": "production"}
+        self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
+        # Positive control: the same fully soaked build would otherwise qualify.
+        clean = state | {"invalid_android_uploads": []}
+        self.assertEqual(runner.plan_tick(snap, clean, levels)["actions"][0]["kind"], "play-production")
+        direct = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android/950.json": {"play_bundle_error": "Missing Android library"},
+        })
+        runner.reconcile_android_uploads(clean, snap, direct)
+        self.assertFalse(runner.plan_tick(snap, clean, levels)["actions"])
+
+    def test_only_strictly_newer_production_retires_a_rejection_during_backfill(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/9.invalid.json": {"number": 9, "status": "failed", "reason": "invalid-bundle"},
+        })
+        state = {"invalid_android_uploads": [9], "healthy_android_production": 9}
+        runner.restore_invalid_android_hold(state)
+        self.assertEqual(state["holds"]["android"], "android-upload:9")
+        state["healthy_android_production"] = 10
+        runner.resolve_android_upload(state, 9)
+        with patch.object(ledger, "read_json", side_effect=runner.LedgerError("offline")):
+            runner.record_invalid_android_upload(ledger, state, 9, [])
+        self.assertNotIn("android", state["holds"])
+
+    def test_only_healthy_play_supersession_retires_a_bundle_rejection(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/9.invalid.json": {"number": 9, "status": "failed", "reason": "invalid-bundle"},
+            "uploads/android/9.json": {"number": 9, "status": "deferred"},
+        })
+        action = {"kind": "retry-android-upload", "platform": "android", "number": 9}
+        operation = {"action": action, "status": "invalid-bundle"}
+        state = {"operations": {runner.operation_key(action): operation}}
+        production = {"production": [{"number": 10}]}
+        runner.reconcile_android_uploads(state, {"android": production}, ledger)
+        self.assertEqual(state["holds"]["android"], "android-upload:9")
+        runner.reconcile_android_uploads(state, {"android": production | {"lifecycle_complete": True}}, ledger)
+        runner.reconcile_operations(state, {})
+        runner.reconcile_android_uploads(state, {}, ledger)
+        self.assertNotIn("android", state["holds"])
+        self.assertEqual(operation["status"], "superseded")
+        self.assertEqual(state["resolved_android_uploads"], [9])
+        self.assertNotIn("deferred_android", state)
+
+        # A backup taken before the rejection can still show an in-flight retry.
+        snapshot = {"android": production | {"lifecycle_complete": True}}
+        for status in ("started", "ambiguous"):
+            operation = {"action": action, "status": status}
+            restored = {"operations": {runner.operation_key(action): operation}}
+            for _ in range(2):
+                runner.reconcile_operations(restored, snapshot)
+                runner.reconcile_android_uploads(restored, snapshot, ledger)
+                self.assertNotIn("android", restored["holds"])
+                self.assertEqual(operation["status"], "superseded")
+
+    def test_retiring_an_older_upload_hold_keeps_a_newer_rejection_on_hold(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/98.json": {"number": 98, "status": "failed"},
+            "uploads/android/100.invalid.json": {
+                "number": 100, "status": "failed", "reason": "invalid-bundle",
+            },
+        })
+        state = {}
+        for production, expected in ((97, 98), (99, 100)):
+            android = {"lifecycle_complete": True, "production": [{"number": production}]}
+            actions, state, _ = self.mixed_tick(
+                "production", state, ledger, candidate=str(expected).zfill(40), extra={"android": android},
+            )
+            self.assertEqual(state["holds"].get("android"), f"android-upload:{expected}")
+            self.assertTrue(actions[0]["skip_play_upload"])
+            state["last_build_started"] = {}
+
+    def test_promotion_refreshes_the_ledger_after_planning(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.refresh_store_authorization = Mock()
+        runtime.play, runtime.claim, runtime.deploy = Mock(), Mock(), Mock()
+        action = {"kind": "play-production", "platform": "android",
+                  "build": {"number": 10, "sha": "a" * 40},
+                  "release_notes": release_train_fakes.release_notes_bundle("android")}
+        rejected = {"tree": [{"path": "uploads/android/10.invalid.json"}]}
+        for result in (Mock(returncode=0, stdout=json.dumps(rejected)), runner.LedgerError("unavailable")):
+            with self.subTest(result=result):
+                runtime.ledger = runner.GhLedgerStore("fixture")
+                runtime.ledger._paths = frozenset()
+                runtime.ledger._gh = Mock(side_effect=[result])
+                plan = {"actions": [action]}
+                state = {}
+                execute_plan(plan, state, {"now": 3600}, Store(), runtime)
+                runtime.play.promote.assert_not_called()
+                self.assertTrue(plan["errors"])
+                self.assertFalse(state.get("holds"))
+                self.assertFalse(state.get("operations"))
+
+    def test_production_draft_cannot_clear_an_ordinary_upload_failure(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": {"number": 10, "status": "failed"},
+        })
+        android = {"lifecycle_complete": True, "internal": [], "production": [{"number": 9}]}
+        hold = {"android": "android-upload:10"}
+        state = {"holds": hold.copy()}
+        for releases in ([{"status": "draft", "builds": [{"number": 10}]}], []):
+            android["releases"] = releases
+            runner.reconcile_android_uploads(state, {"android": android}, ledger)
+            self.assertEqual(state["holds"], hold)
+            self.assertNotIn(10, state.get("resolved_android_uploads", []))
+        android["internal"] = [{"number": 10}]
+        runner.reconcile_android_uploads(state, {"android": android}, ledger)
+        self.assertNotIn("android", state["holds"])
+
+    def test_unreadable_internal_artifact_blocks_promotion_but_not_direct_builds(self):
+        from test_release_train_coordinator import snapshot
+
+        ledger = Mock()
+        ledger.paths.return_value = ["artifacts/android/123.json"]
+        ledger.read_json.side_effect = runner.LedgerError("private diagnostic")
+        snap = snapshot()
+        snap["android"].update(internal=[{
+            "number": 123, "version": "1.0.40", "sha": "a" * 40, "ci_verified": True,
+        }], production=[], play_rejected=True)
+        actions, _, _ = self.mixed_tick("production", {}, ledger, extra={"android": snap["android"]})
+        self.assertEqual([a["kind"] for a in actions if a.get("skip_play_upload")], ["build"])
+        snap["android"]["play_rejected"] = False
+        snap["changes"]["android"] = False
+        state = runner.observe(snap, {})
+        snap["now"] += 6 * 3600
+        state = runner.observe(snap, state)
+        runner.reconcile_android_uploads(state, snap, ledger)
+        plan = runner.plan_tick(snap, state, {"android": "production"})
+        self.assertFalse(plan["actions"])
+        self.assertTrue(any("123" in error for error in plan["errors"]))
+
+    def test_interrupted_rejection_holds_dispatch_until_ledger_repair(self):
+        identity = {"number": 10, "sha": "a" * 40, "version": "1.0.1", "build_id": "original",
+                    "artifact_name": "app.aab", "digest": "b" * 64}
+        for status in (None, "deferred", "failed", "uploaded"):
+            with self.subTest(status=status):
+                files = {"artifacts/android-identities/10.json": identity | {
+                    "play_bundle_error": "missing library",
+                }}
+                if status:
+                    files["uploads/android/10.json"] = identity | {"status": status}
+                ledger = release_train_fakes.MemoryLedgerStore(files)
+                with patch.object(ledger, "create_json", side_effect=runner.LedgerError("outage")):
+                    android, saved, output = self.mixed_tick("production", {}, ledger)
+                self.assertFalse(android)
+                self.assertIn("could not record rejected bundle 10", output)
+                self.assertEqual(saved["holds"]["android"], "android-recording:10")
+                self.assertEqual(saved["resolved_android_uploads"], [10])
+                self.assertFalse(ledger.creates)
+
+                saved["last_build_started"]["ios"] = 0
+                android, saved, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+                self.assertEqual(saved["holds"]["android"], "android-upload:10")
+                self.assertEqual(ledger.creates, ["uploads/android/10.invalid.json"])
+                self.assertTrue(android[0]["skip_play_upload"])
+
+    def test_rejection_discovery_and_backfill_agree_on_immutable_evidence(self):
+        path = "uploads/android/10.invalid.json"
+        record = {"schema": 1, "number": 10, "status": "failed", "reason": "invalid-bundle"}
+        ledger = release_train_fakes.MemoryLedgerStore({path: record})
+        state = {}
+        for candidate in ("a" * 40, "b" * 40):
+            actions, state, _ = self.mixed_tick("production", state, ledger, candidate=candidate)
+            self.assertEqual(state["holds"]["android"], "android-upload:10")
+            self.assertTrue(actions[0]["skip_play_upload"])
+            state["last_build_started"] = {}
+        self.assertFalse(ledger.creates)
+        conflict = release_train_fakes.MemoryLedgerStore({path: record | {"reason": "other"}})
+        actions, _, report = self.mixed_tick("production", {}, conflict)
+        self.assertFalse(actions)
+        self.assertIn("could not verify the upload ledger", report)
+
+    def test_unreadable_rejection_stops_only_android_even_after_acknowledgement(self):
+        path = "uploads/android/10.invalid.json"
+        for level in ("production", "dry-run"):
+            with self.subTest(level=level):
+                ledger = Mock()
+                ledger.paths.return_value = [path]
+                ledger.read_json.side_effect = runner.LedgerError("private diagnostic")
+                state = {"acknowledged": ["android-upload:10"], "invalid_android_uploads": [10]}
+                android, _, output = self.mixed_tick(level, state, ledger)
+                self.assertEqual(android, [])
+                self.assertIn(path, output)
+                self.assertNotIn("private diagnostic", output)
+                self.assertNotIn("Would android:", output)
+                ledger.create_json.assert_not_called()
+
+    def test_scan_resolves_cached_upload_before_selecting_new_deferral(self):
+        old = {"number": 9, "status": "deferred", "sha": "a" * 40}
+        ledger = release_train_fakes.MemoryLedgerStore({"uploads/android/9.json": old})
+        with patch.object(ledger, "paths", return_value=["uploads/android/9.json", "uploads/android/99.json"]):
+            android, saved, _ = self.mixed_tick("production", {}, ledger)
+        self.assertFalse(android)
+        self.assertNotIn("deferred_android", saved)
+        ledger.files["uploads/android/10.json"] = old | {"number": 10}
+        # A previous runner could save the first record of an interrupted scan.
+        state = {"deferred_android": old}
+        runner.reconcile_android_uploads(
+            state, {"android": {"lifecycle_complete": True, "internal": [old]}}, ledger,
+        )
+        self.assertEqual(state["resolved_android_uploads"], [9])
+        self.assertEqual(state["deferred_android"]["number"], 10)
+        android, _, _ = self.mixed_tick("production", state, ledger)
+        self.assertEqual([(a["kind"], a["number"]) for a in android], [("retry-android-upload", 10)])
+
+    def test_multiple_unresolved_uploads_hold_only_android_without_choosing_one(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            f"uploads/android/{n}.json": {"number": n, "status": "deferred"} for n in (9, 10)
+        })
+        android, saved, output = self.mixed_tick("production", {}, ledger)
+        self.assertFalse(android)
+        self.assertNotIn("deferred_android", saved)
+        self.assertIn("multiple deferred artifacts", output)
+
+    def test_incomplete_scan_restores_known_rejection_before_reading_deferrals(self):
+        rejection = "uploads/android/9.invalid.json"
+        ledger = release_train_fakes.MemoryLedgerStore({
+            rejection: {"number": 9, "status": "failed", "reason": "invalid-bundle"},
+        })
+        # The unreadable deferral sorts first lexically.
+        with patch.object(ledger, "paths", return_value=["uploads/android/10.json", rejection]):
+            android, saved, _ = self.mixed_tick("production", {"deferred_android": {"number": 9}}, ledger)
+        self.assertFalse(android)
+        self.assertEqual(saved["resolved_android_uploads"], [9])
+        self.assertNotIn("deferred_android", saved)
+
+    def test_android_rejection_repair_respects_platform_level_and_allows_ios_build(self):
+        for level in ("off", "dry-run", "build", "production"):
+            with self.subTest(level=level):
+                state = {
+                    "invalid_android_uploads": [10], "resolved_android_uploads": [10],
+                    "holds": {"android": "android-recording:10"},
+                }
+                ledger = Mock()
+                ledger.paths.return_value = []
+                ledger.create_json.side_effect = runner.LedgerError("outage")
+                android, saved, output = self.mixed_tick(level, state, ledger)
+                self.assertEqual(android, [])
+                self.assertEqual(saved["holds"]["android"], "android-recording:10")
+                if level in {"off", "dry-run"}:
+                    ledger.create_json.assert_not_called()
+                else:
+                    ledger.create_json.assert_called_once()
+                    self.assertIn("android: could not record rejected bundle 10", output)
+
+    def test_conflicting_rejection_record_blocks_dispatch_without_overwriting_it(self):
+        path = "uploads/android/10.invalid.json"
+        conflict = {"number": 11, "status": "failed"}
+        ledger = release_train_fakes.MemoryLedgerStore({path: conflict})
+        state = {"holds": {"android": "android-upload:10"}}
+        errors = []
+        runner.record_invalid_android_upload(ledger, state, 10, errors)
+        self.assertEqual(state["holds"]["android"], "android-recording:10")
+        self.assertTrue(errors)
+        self.assertEqual(ledger.read_json(path), conflict)
+
+    def test_ledger_outage_cannot_replace_an_ambiguous_direct_dispatch_hold(self):
+        dispatch = "build:android:" + "c" * 40 + ":1"
+        state = {"invalid_android_uploads": [10], "holds": {"android": dispatch}}
+        ledger = Mock()
+        ledger.paths.side_effect = runner.LedgerError("outage")
+        android, saved, _ = self.mixed_tick("production", state, ledger)
+        ledger.paths.assert_called_once()
+        self.assertEqual(android, [])
+        self.assertEqual(saved["holds"]["android"], dispatch)
+
+    def test_play_ledger_failure_does_not_pause_eligible_apks_or_lag_alerts(self):
+        from test_android_distribution import approved_snapshot
+
+        snapshot = approved_snapshot()
+        snapshot["distribution"]["downloads"][0]["recorded_at"] -= 7 * 86400
+        extra = {k: snapshot[k] for k in ("distribution", "direct")}
+        for failure in ("read", "write"):
+            with self.subTest(failure=failure):
+                ledger = Mock()
+                ledger.paths.return_value = ["uploads/android/10.invalid.json"] if failure == "read" else []
+                ledger.read_json.side_effect = runner.LedgerError("outage")
+                ledger.create_json.side_effect = runner.LedgerError("outage")
+                state = {"invalid_android_uploads": [10]} if failure == "write" else {}
+                android, _, output = self.mixed_tick("production", state, ledger, extra=extra)
+                self.assertEqual([action["kind"] for action in android], ["android-distribution"])
+                self.assertEqual(android[0]["build"]["number"], 123)
+                self.assertIn("Android direct distribution lags", output)
+
+    def test_acknowledged_rejection_backfill_retries_without_blocking_new_builds(self):
+        state = {"invalid_android_uploads": [10], "acknowledged": ["android-upload:10"]}
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": {"number": 10, "status": "deferred", "sha": "a" * 40},
+        })
+        with patch.object(ledger, "create_json", side_effect=runner.LedgerError("outage")):
+            android, saved, output = self.mixed_tick("production", state, ledger, extra={
+                "android": {"lifecycle_complete": True, "production": [{"number": 11}]},
+            })
+        self.assertIn("could not record rejected bundle 10", output)
+        self.assertEqual(saved["resolved_android_uploads"], [10])
+        self.assertEqual([action["kind"] for action in android], ["build"])
+        self.assertFalse(android[0].get("skip_play_upload"))
+        saved["last_build_started"]["ios"] = 0
+        self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+        self.assertEqual(ledger.creates, ["uploads/android/10.invalid.json"])
+        android, recovered, _ = self.mixed_tick("build", {}, ledger)
+        self.assertEqual(android, [])
+        self.assertEqual(recovered["resolved_android_uploads"], [10])
+        self.assertNotIn("deferred_android", recovered)
+
+    def test_acknowledging_invalid_deferred_bundle_allows_new_android_build(self):
+        import hashlib
+
+        missing = "base/lib/armeabi-v7a/libapp.so"
+        data = release_train_fakes.android_bundle_bytes(omit=missing)
+        record = {
+            "number": 10, "version": "1.0.31", "sha": "a" * 40,
+            "digest": hashlib.sha256(data).hexdigest(),
+            "build_id": "123", "artifact_name": "app.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        candidate = "b" * 40
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android/10.json": record,
+            "uploads/android/10.json": record | {"status": "deferred"},
+        })
+        runtime.cm = Mock(return_value={"data": {
+            "commit": {"hash": record["sha"]},
+            "artifacts": [{"name": record["artifact_name"], "url": "private"}],
+        }})
+        runtime.download = lambda url, path: path.write_bytes(data)
+        runtime.prepare_action = lambda action, snapshot: action.update(
+            release_notes=record["release_notes"],
+        )
+        runtime.refresh_store_authorization = Mock()
+        runtime.play = Mock()
+        runtime.audit_observations = Mock(return_value=[])
+        runtime.snapshot = Mock(return_value={
+            "now": 2000000000, "candidate": candidate, "ci_passed": True,
+            "changes": {"android": True}, "cm": [],
+            "android": {"internal": [], "production": [], "lifecycle_complete": True},
+        })
+        runtime.store = Store()
+        runtime.store.save({})
+        runtime.store.load = lambda: copy.deepcopy(runtime.store.saves[-1])
+        env = {
+            "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/release_train.yml@refs/heads/main",
+            "GITHUB_SHA": candidate, "GITHUB_WORKFLOW_SHA": candidate,
+            "RELEASE_TRAIN_ANDROID": "build",
+        }
+        output = io.StringIO()
+        with (
+            patch.object(runner, "Runtime", return_value=runtime),
+            patch.object(runner.subprocess, "check_output", return_value=candidate),
+            patch.object(runner, "reconcile"),
+            patch.object(runner, "publish_release_drafts", return_value=[]),
+            patch.object(runner, "screen_store_review", return_value={}),
+            redirect_stdout(output),
+        ):
+            self.assertEqual(runner.main(env), 1)
+            self.assertIn(missing, output.getvalue())
+            held = runtime.store.load()
+            self.assertEqual(held.get("holds", {}).get("android"), "android-upload:10")
+            # A rolled-back scanner consults only resolved_android_uploads.
+            self.assertEqual(held["resolved_android_uploads"], [10])
+            self.assertEqual(held["invalid_android_uploads"], [10])
+            runtime.execute = Mock(return_value={})
+            # Recover the dispatch on the current runner before rollback, even
+            # if a restored state has lost the invalid upload list.
+            direct = {"kind": "build", "platform": "android", "sha": "c" * 40,
+                      "attempt": 1, "skip_play_upload": True}
+            legacy = copy.deepcopy(held)
+            execute_plan({"actions": [direct]}, legacy, {}, runtime.store, Provider(runtime.store))
+            legacy.pop("invalid_android_uploads")
+            runtime.store.save(legacy)
+            runtime.snapshot.return_value["cm"] = [direct | {"id": "123", "status": "finished"}]
+            self.assertEqual(runner.main(env), 1)
+            self.assertEqual(runtime.store.load()["holds"]["android"], "android-upload:10")
+            self.assertEqual(runtime.ledger.read_json("uploads/android/10.json")["status"], "deferred")
+            runtime.snapshot.return_value["cm"] = []
+            # An interruption after the state save leaves the failure record
+            # missing. Repair it before any new direct build is dispatched.
+            runtime.ledger.files.pop("uploads/android/10.invalid.json")
+            runtime.store.save(held)
+            self.assertEqual(runner.main(env), 1)
+            self.assertEqual(runtime.ledger.read_json("uploads/android/10.invalid.json")["status"], "failed")
+            runtime.execute.assert_not_called()
+            # A state written by the first guard knows only the invalid list.
+            runtime.store.save({k: v for k, v in held.items() if k != "resolved_android_uploads"})
+            self.assertEqual(runner.main(env), 1)
+            repaired = runtime.store.load()
+            self.assertNotIn("deferred_android", repaired)
+            self.assertEqual(repaired["resolved_android_uploads"], [10])
+            # Simulate rollback by dropping fields unknown to the old scanner.
+            repaired.pop("invalid_android_uploads")
+            runtime.store.save(repaired)
+            self.assertEqual(runner.main(env | {
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "RELEASE_ACKNOWLEDGE": "android-upload:10",
+            }), 0)
+
+        self.assertEqual(runtime.execute.call_count, 1)
+        next_action = runtime.execute.call_args.args[0]
+        self.assertEqual((next_action["kind"], next_action["sha"]), ("build", candidate))
+        self.assertNotIn("deferred_android", runtime.store.load())
+        runtime.refresh_store_authorization.assert_not_called()
+        runtime.play.upload.assert_not_called()
+
     def test_deferred_digest_is_checked_before_upload(self):
         from release_train.runner import Runtime
-
-        class Ledger:
-            def read_json(self, path):
-                return record
 
         class Play:
             def upload(self, *args):
                 raise AssertionError("mismatched bytes must not be uploaded")
 
         runtime = Runtime.__new__(Runtime)
-        runtime.ledger = Ledger()
         runtime.play = Play()
         record = {
             "number": 10,
@@ -288,6 +1578,7 @@ class RetryIdentityTest(unittest.TestCase):
             "artifact_name": "app.aab",
             "release_notes": release_train_fakes.release_notes_bundle('android'),
         }
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
         runtime.cm = lambda *args: {
             "data": {
                 "commit": {"hash": "a" * 40},
@@ -345,6 +1636,41 @@ class HistoricalBuildTest(unittest.TestCase):
 
 
 class MissingRetainedArtifactTest(unittest.TestCase):
+    def test_missing_or_expired_artifact_still_stops_the_queue(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        url = "https://storage.googleapis.com/fixture/app.aab"
+        for status in (404, 410):
+            with self.subTest(status=status), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.side_effect = urllib.error.HTTPError(
+                    url, status, "missing", {}, None,
+                )
+                with self.assertRaisesRegex(ProviderError, "queue stopped") as caught:
+                    runtime.download(url, Path("unused"), authenticated=False)
+                self.assertNotIsInstance(caught.exception, runner.BeforeStoreMutationError)
+
+    def test_auth_and_service_errors_do_not_prove_the_artifact_is_missing(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        url = "https://storage.googleapis.com/fixture/app.aab"
+        for status in (401, 403, 503):
+            with self.subTest(status=status), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.side_effect = urllib.error.HTTPError(
+                    url, status, "unavailable", {}, None,
+                )
+                with self.assertRaises(urllib.error.HTTPError):
+                    runtime.download(url, Path("unused"), authenticated=False)
+
+    def test_expired_build_metadata_stops_the_deferred_retry(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.env = {"CODEMAGIC_API_TOKEN": "fixture"}
+        for status in (404, 410, 503):
+            with self.subTest(status=status), patch("urllib.request.build_opener") as opener:
+                opener.return_value.open.side_effect = urllib.error.HTTPError(
+                    "https://codemagic.io/api/v3/builds/123", status, "unavailable", {}, io.BytesIO(),
+                )
+                with self.assertRaises(ProviderError) as caught:
+                    runtime.download_retry_bundle({"build_id": "123"}, Path("unused"))
+                self.assertEqual(isinstance(caught.exception, runner.BeforeStoreMutationError), status == 503)
+
     def test_missing_retained_artifact_stops_queue_without_rebuild(self):
         from release_train.runner import Runtime
 
@@ -358,12 +1684,8 @@ class MissingRetainedArtifactTest(unittest.TestCase):
             "release_notes": release_train_fakes.release_notes_bundle('android'),
         }
 
-        class Ledger:
-            def read_json(self, path):
-                return record
-
         runtime = Runtime.__new__(Runtime)
-        runtime.ledger = Ledger()
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
         runtime.cm = lambda *args: {
             "data": {"commit": {"hash": "a" * 40}, "artifacts": []}
         }
@@ -425,23 +1747,35 @@ class ReleaseNotesConsumerTest(unittest.TestCase):
         from release_train.runner import Runtime
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
+        aab_bytes = release_train_fakes.android_bundle_bytes()
+
         bundle = release_notes_bundle('android')
         record = {'number': 10, 'version': '1.0.31', 'sha': 'a' * 40,
-                  'digest': hashlib.sha256(b'original signed aab').hexdigest(),
+                  'digest': hashlib.sha256(aab_bytes).hexdigest(),
                   'build_id': '123', 'artifact_name': 'app.aab', 'release_notes': bundle}
         runtime = Runtime.__new__(Runtime)
         runtime.env = {}
         runtime.ledger = MemoryLedgerStore({'artifacts/android/10.json': record})
         runtime.cm = lambda *args: {'data': {'commit': {'hash': 'a' * 40}, 'artifacts': [{'name': 'app.aab', 'url': 'private'}]}}
-        runtime.download = lambda url, path: path.write_bytes(b'original signed aab')
+        runtime.download = lambda url, path: path.write_bytes(aab_bytes)
         uploaded = []
         class Play:
             def upload(self, path, number, digest, *, notes):
                 uploaded.append((number, notes))
         runtime.play = Play()
-        with patch('release_train.release_notes.ensure_bundle', side_effect=AssertionError('Retained notes must not regenerate')):
-            runtime.execute(record | {'kind': 'retry-android-upload', 'platform': 'android'}, {}, {'android': {'production': [{'number': 11, 'sha': 'd' * 40}]}})
-        self.assertEqual(uploaded, [(10, bundle['google_play'])])
+        for bound in (False, True):
+            with self.subTest(bound=bound), patch(
+                'release_train.release_notes.ensure_bundle',
+                side_effect=AssertionError('Retained notes must not regenerate'),
+            ):
+                if bound:
+                    runtime.ledger.files["artifacts/android-identities/10.json"] = {
+                        key: record[key] for key in runner.ANDROID_IDENTITY_FIELDS
+                    }
+                uploaded.clear()
+                runtime.execute(record | {'kind': 'retry-android-upload', 'platform': 'android'}, {},
+                                {'android': {'production': [{'number': 11, 'sha': 'd' * 40}]}})
+                self.assertEqual(uploaded, [(10, bundle['google_play'])])
 
     def test_android_retry_rejects_notes_from_other_source_before_upload(self):
         import hashlib
@@ -573,6 +1907,7 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
             return {'id': 'edit'}
 
         runtime = Runtime.__new__(Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore()
         runtime.env = {'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON': 'protected-credentials'}
         runtime.play = Play('snapshot-play', request=http)
         original_client = runtime.play
@@ -607,6 +1942,8 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
         from release_train.runner import Runtime
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
+        aab_bytes = release_train_fakes.android_bundle_bytes()
+
         clock = {'now': 0}
         requests = []
 
@@ -618,7 +1955,7 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
 
         bundle = release_notes_bundle('android')
         record = {'number': 10, 'version': '1.0.31', 'sha': 'a' * 40,
-                  'digest': hashlib.sha256(b'signed original bytes').hexdigest(),
+                  'digest': hashlib.sha256(aab_bytes).hexdigest(),
                   'build_id': '123', 'artifact_name': 'app.aab', 'release_notes': bundle}
         runtime = Runtime.__new__(Runtime)
         runtime.env = {'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON': 'protected-credentials'}
@@ -627,7 +1964,7 @@ class StoreAuthorizationRefreshTest(unittest.TestCase):
         runtime.cm = lambda *args: {'data': {'commit': {'hash': 'a' * 40}, 'artifacts': [{'name': 'app.aab', 'url': 'private'}]}}
 
         def download(url, path):
-            path.write_bytes(b'signed original bytes')
+            path.write_bytes(aab_bytes)
             clock['now'] = 3600
 
         def fresh_token(credentials):
@@ -754,6 +2091,87 @@ class NotesPreparationJournalTest(unittest.TestCase):
         self.assertFalse(state.get('holds'))
         self.assertIn('identity conflicts', plan['errors'][0])
 
+    def test_unreadable_retry_artifact_keeps_apk_distribution_and_retry_eligible(self):
+        record = {
+            "number": 10, "sha": "a" * 40, "version": "1.0.1", "digest": "b" * 64,
+            "build_id": "123", "artifact_name": "app.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        retry = record | {"kind": "retry-android-upload", "platform": "android"}
+        direct = {"kind": "android-distribution", "platform": "android", "build": {"number": 11}}
+        transfer_faults = {"short response", "early EOF", "download timeout"}
+        for fault in (
+            "first read", "second read", "missing artifacts", "temporary directory",
+            "metadata timeout", "missing commit", *sorted(transfer_faults),
+        ):
+            with self.subTest(fault=fault), patch("urllib.request.build_opener") as opener:
+                runtime = runner.Runtime.__new__(runner.Runtime)
+                runtime.env = {"CODEMAGIC_API_TOKEN": "fixture"}
+                runtime.ledger = Mock()
+                runtime.ledger.paths.return_value = {"artifacts/android/10.json"}
+                reads = 1 if fault == "first read" else 2
+                if fault.endswith("read"):
+                    runtime.ledger.read_json.side_effect = (
+                        [record] * (reads - 1) + [runner.LedgerError("private diagnostic")]
+                    )
+                else:
+                    runtime.ledger.read_json.return_value = record
+                    if fault != "metadata timeout":
+                        runtime.cm = Mock(return_value={"data": {"commit": {"hash": record["sha"]}}})
+                    if fault == "missing commit":
+                        runtime.cm.return_value["data"].pop("commit")
+                    if fault in transfer_faults or fault == "missing commit":
+                        runtime.cm.return_value["data"]["artifacts"] = [
+                            {"name": record["artifact_name"], "url": "https://codemagic.io/artifacts/123"},
+                        ]
+                    if fault == "early EOF":
+                        sock = Mock()
+                        sock.makefile.return_value = io.BytesIO(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 128\r\n\r\npartial"
+                        )
+                        response = http.client.HTTPResponse(sock)
+                        response.begin()
+                        opener.return_value.open.return_value = response
+                    else:
+                        opener.return_value.open.side_effect = (
+                            http.client.IncompleteRead(b"private diagnostic")
+                            if fault == "short response" else TimeoutError("private diagnostic")
+                        )
+                runtime.refresh_store_authorization = Mock()
+                runtime.play = Mock()
+                sign = Mock(return_value={})
+
+                class ProviderWithSigning:
+                    def prepare_action(self, action, snapshot):
+                        if action["kind"] != "android-distribution":
+                            runtime.prepare_action(action, snapshot)
+
+                    def execute(self, action, state, snapshot, save_upload_intent=None):
+                        if action["kind"] == "android-distribution":
+                            return sign(action["build"]["number"])
+                        return runtime.execute(action, state, snapshot, save_upload_intent)
+
+                state = {}
+                plan = {"actions": [retry, direct]}
+                if fault == "temporary directory":
+                    with patch.object(tempfile, "TemporaryDirectory", side_effect=OSError("private diagnostic")):
+                        execute_plan(plan, state, {}, Store(), ProviderWithSigning())
+                else:
+                    execute_plan(plan, state, {}, Store(), ProviderWithSigning())
+                sign.assert_called_once_with(11)
+                if fault in transfer_faults or fault == "metadata timeout":
+                    opener.return_value.open.assert_called_once()
+                self.assertEqual(runtime.ledger.read_json.call_count, reads)
+                self.assertNotIn(runner.operation_key(retry), state["operations"])
+                self.assertFalse(state.get("holds"))
+                if fault.endswith("read"):
+                    self.assertIn("Cannot read retained Android artifact", plan["errors"][0])
+                else:
+                    self.assertIn("Google Play was not contacted", plan["errors"][0])
+                self.assertNotIn("private diagnostic", str(plan))
+                runtime.refresh_store_authorization.assert_not_called()
+                runtime.play.upload.assert_not_called()
+
     def test_store_failure_still_holds_after_notes_are_prepared(self):
         from unittest.mock import patch
 
@@ -798,12 +2216,14 @@ class BeforeStoreMutationFailureTest(unittest.TestCase):
         from release_train.runner import Runtime, operation_key
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
+        aab_bytes = release_train_fakes.android_bundle_bytes()
+
         for kind in ['play-production', 'retry-android-upload']:
             for prior_status in [None, 'deferred']:
                 with self.subTest(kind=kind, prior_status=prior_status):
                     bundle = release_notes_bundle('android')
                     record = {'number': 10, 'version': '1.0.31', 'sha': 'a' * 40,
-                              'digest': hashlib.sha256(b'original signed aab').hexdigest(),
+                              'digest': hashlib.sha256(aab_bytes).hexdigest(),
                               'build_id': '123', 'artifact_name': 'app.aab', 'release_notes': bundle}
                     action = {'kind': kind, 'platform': 'android', 'release_notes': bundle}
                     action.update(record if kind == 'retry-android-upload' else {'build': record})
@@ -820,7 +2240,7 @@ class BeforeStoreMutationFailureTest(unittest.TestCase):
                     store_calls = []
                     runtime.play = Play('snapshot-token', request=lambda *args, store_calls=store_calls: store_calls.append(args))
                     runtime.cm = lambda *args: {'data': {'commit': {'hash': 'a' * 40}, 'artifacts': [{'name': 'app.aab', 'url': 'private'}]}}
-                    runtime.download = lambda url, path: path.write_bytes(b'original signed aab')
+                    runtime.download = lambda url, path: path.write_bytes(aab_bytes)
                     oauth_calls = []
 
                     def oauth_request(method, url, headers=None, body=None, *, oauth_calls=oauth_calls):
@@ -857,6 +2277,7 @@ class BeforeStoreMutationFailureTest(unittest.TestCase):
                   'build': {'id': '10', 'number': 10, 'sha': 'a' * 40},
                   'release_notes': release_notes_bundle('android')}
         runtime = Runtime.__new__(Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore()
         runtime.env = {'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON': 'test-credentials'}
         store_calls = []
 
@@ -1249,7 +2670,7 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         from release_train.runner import Runtime
         from release_train_fakes import MemoryLedgerStore, release_notes_bundle
 
-        aab_bytes = b"original signed aab bytes"
+        aab_bytes = release_train_fakes.android_bundle_bytes()
         digest = hashlib.sha256(aab_bytes).hexdigest()
         bundle = release_notes_bundle("android")
         record = {
@@ -1277,8 +2698,8 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         uploaded = []
 
         class FakePlay:
-            def upload(self, path, number, file_digest, *, notes):
-                uploaded.append((path.read_bytes(), number, file_digest, notes))
+            def upload(self, payload, number, file_digest, *, notes):
+                uploaded.append((payload, number, file_digest, notes))
 
         runtime.play = FakePlay()
         fetched_requests = []
@@ -1286,7 +2707,9 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         class Transport:
             def open(self, request, timeout):
                 fetched_requests.append((request.full_url, dict(request.header_items())))
-                return io.BytesIO(aab_bytes)
+                response = io.BytesIO(aab_bytes)
+                response.headers = {"Content-Length": str(len(aab_bytes))}
+                return response
 
         action = record | {"kind": "retry-android-upload", "platform": "android"}
         with patch("release_train.runner.urllib.request.build_opener", return_value=Transport()):

@@ -48,6 +48,13 @@ def build(**changes):
 
 
 class CoordinatorTest(unittest.TestCase):
+    def test_unrecorded_rejection_explains_why_direct_builds_wait(self):
+        state = {"holds": {"android": "android-recording:123"}}
+        plan = plan_tick(snapshot(), state, {"android": "production"})
+        self.assertIn("android: waiting for the current release train to record the rejection",
+                      plan["errors"])
+        self.assertFalse([a for a in plan["actions"] if a["platform"] == "android"])
+
     def test_off_and_dry_run_do_not_execute(self):
         for mode in ["off", "dry-run"]:
             result = plan_tick(snapshot(), {}, {"ios": mode, "android": mode})
@@ -807,6 +814,11 @@ class VisibilityAndBuildFailureStreakTest(unittest.TestCase):
         self.assertEqual(uploads(state | {"holds": {"android": "android-upload:949"}}), [])
         self.assertEqual(uploads(state | {"deferred_android": older}), [950])
         self.assertEqual(uploads(state | {"resolved_android_uploads": [951]}), [])
+        self.assertEqual(uploads(state | {"invalid_android_uploads": [951]}), [950])
+        # A terminal rejection is resolved for rollback, but was never uploaded.
+        self.assertEqual(uploads(state | {
+            "resolved_android_uploads": [949, 951], "invalid_android_uploads": [951],
+        }), [950])
         s["android"]["releases"] = [{"track": "production", "builds": [{"number": 952}]}]
         self.assertEqual(uploads(state), [])
         s["android"]["releases"] = []
