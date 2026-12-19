@@ -643,6 +643,8 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 final itemCount = state.videos.length;
                 final isForYou =
                     state.source.type == VideoFeedSourceType.forYou;
+                final isFollowing =
+                    state.source.type == VideoFeedSourceType.following;
                 final clampedIndex = _clampIndexForItemCount(
                   _currentIndex,
                   itemCount,
@@ -688,6 +690,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 if (state.isEmpty) {
                   final canContinueEmptyFeed =
                       (isForYou ||
+                          isFollowing ||
                           state.source.type == VideoFeedSourceType.newVideos) &&
                       state.hasMore &&
                       state.paginationCursor != null;
@@ -782,6 +785,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                                 prefetchOnMount: isForYou,
                                 loadMoreOnEndSwipe:
                                     isForYou ||
+                                    isFollowing ||
                                     state.source.type ==
                                         VideoFeedSourceType.classic,
                                 trafficSource: ViewTrafficSource.home,

@@ -29,7 +29,9 @@ class FeedEmptyWidget extends StatelessWidget {
         state.mode == FeedMode.forYou &&
         state.error == VideoFeedError.noFollowedUsers;
 
-    if (state.mode == FeedMode.following) {
+    // A cursor after a failed or filtered read can still yield older clips.
+    // Show the retry action until that continuation is exhausted.
+    if (state.mode == FeedMode.following && onRetry == null) {
       final isPeopleList = state.source.type == VideoFeedSourceType.peopleList;
       final isNoFollowedUsers = state.error == VideoFeedError.noFollowedUsers;
       // Following leaves seen videos out, so an empty Following can mean the

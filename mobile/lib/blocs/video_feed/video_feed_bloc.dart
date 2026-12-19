@@ -37,7 +37,7 @@ part 'video_feed_state.dart';
 
 /// Default interval between auto-refreshes of the home feed.
 const _defaultAutoRefreshMinInterval = Duration(minutes: 10);
-const _maxForYouPagesPerLoad = 3;
+const _maxCursorPagesPerLoad = 3;
 
 enum _ClassicPageMerge { replace, splice, append }
 
@@ -1319,6 +1319,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     }
     final canContinueEmptyCursorFeed =
         (source.type == VideoFeedSourceType.forYou ||
+            source.type == VideoFeedSourceType.following ||
             source.type == VideoFeedSourceType.newVideos) &&
         state.paginationCursor != null;
     // Skip if not in success state, already loading more, or no more content
@@ -1484,10 +1485,18 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       }
 
       var validNewVideos = playablePage(result);
-      if (source.type == VideoFeedSourceType.forYou) {
+      var followingPageCount = result.followingPageCount;
+      // Direct Following can return a short page already in the cached window
+      // or a full page rejected by the player. Neither grows the list, so the
+      // near-end trigger cannot advance the cursor for us. Badge paging uses
+      // a single opaque cursor and manages its own continuation.
+      final directFollowing =
+          source.type == VideoFeedSourceType.following &&
+          !_followingFeed.hasBadgeAuthors;
+      if (source.type == VideoFeedSourceType.forYou || directFollowing) {
         final knownKeys = state.videos.map((v) => v.feedDedupKey).toSet();
         final requestedCursors = {state.paginationCursor};
-        for (var page = 1; page < _maxForYouPagesPerLoad; page++) {
+        for (var page = 1; page < _maxCursorPagesPerLoad; page++) {
           final cursor = result.paginationCursor;
           if (cursor == null ||
               result.hasMore != true ||
@@ -1498,7 +1507,29 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
           // A page that added nothing cannot trigger the near-end check.
           // Advance here, retaining the next cursor if the request fails.
-          emit(state.copyWith(paginationCursor: cursor));
+          if (directFollowing) {
+            final existing = applyPageUpdates(
+              state.videos,
+              result,
+              validNewVideos,
+            );
+            emit(
+              state.copyWith(
+                videos: existing,
+                currentIndex: _reconcileCurrentIndex(
+                  previousVideos: state.videos,
+                  previousIndex: state.currentIndex,
+                  nextVideos: existing,
+                ),
+                paginationCursor: cursor,
+              ),
+            );
+            knownKeys
+              ..clear()
+              ..addAll(existing.map((v) => v.feedDedupKey));
+          } else {
+            emit(state.copyWith(paginationCursor: cursor));
+          }
           result = await _fetchVideosForSource(
             source,
             paginationCursor: cursor,
@@ -1508,6 +1539,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
               paginationGeneration != _paginationGeneration) {
             return;
           }
+          followingPageCount += result.followingPageCount;
           validNewVideos = playablePage(result);
         }
       }
@@ -1586,7 +1618,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
           feedLoad,
           updatedVideos.length,
           recommendationPageCount: result.recommendationPageCount,
-          followingPageCount: result.followingPageCount,
+          followingPageCount: followingPageCount,
         );
       }
 
@@ -2532,9 +2564,18 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         ),
       );
 
-      if (source.type == VideoFeedSourceType.forYou &&
-          displayedVideos.isEmpty &&
-          state.hasMore) {
+      // A late availability change can leave Following without a second
+      // playable clip. A swipe cannot trigger pagination in that state.
+      final needsFollowingPage =
+          source.type == VideoFeedSourceType.following &&
+          !_followingFeed.hasBadgeAuthors &&
+          displayedVideos.length < 2 &&
+          (displayedVideos.isEmpty ||
+              validVideos.length < result.videos.length);
+      if (state.hasMore &&
+          (needsFollowingPage ||
+              (source.type == VideoFeedSourceType.forYou &&
+                  displayedVideos.isEmpty))) {
         addIfOpen(const VideoFeedLoadMoreRequested());
       }
 

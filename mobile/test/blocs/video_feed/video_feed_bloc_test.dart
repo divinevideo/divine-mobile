@@ -5369,6 +5369,76 @@ void main() {
         ],
       );
 
+      for (final scenario in ['duplicates', 'unavailable', 'single', 'empty']) {
+        final opening = scenario == 'single' || scenario == 'empty';
+        final cursors = <String?>[];
+        feedBlocTest(
+          'Following continues past $scenario with an older cursor',
+          setUp: () {
+            when(() => mockFollowRepository.followingPubkeys).thenReturn(['a']);
+            when(
+              () => mockVideosRepository.getHomeFeedVideos(
+                authors: any(named: 'authors'),
+                userPubkey: any(named: 'userPubkey'),
+                cursor: any(named: 'cursor'),
+              ),
+            ).thenAnswer((call) async {
+              final cursor = call.namedArguments[#cursor] as String?;
+              cursors.add(cursor);
+              if (cursor != null) {
+                return HomeFeedResult(
+                  videos: [createTestVideo('older'), createTestVideo('last')],
+                  hasMore: false,
+                  followingPageCount: 1,
+                );
+              }
+              return HomeFeedResult(
+                videos: switch (scenario) {
+                  'duplicates' => createTestVideos(2),
+                  'single' => [
+                    createTestVideo('kept'),
+                    ...createTestVideos(2, idPrefix: 'broken'),
+                  ],
+                  _ => createTestVideos(25, idPrefix: 'broken'),
+                },
+                hasMore: true,
+                paginationCursor: '980',
+                followingPageCount: 2,
+              );
+            });
+          },
+          build: () => VideoFeedBloc(
+            videosRepository: mockVideosRepository,
+            followRepository: mockFollowRepository,
+            curatedListRepository: mockCuratedListRepository,
+            unavailableFilter: (id) => id.startsWith('broken'),
+          ),
+          seed: () => VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            mode: FeedMode.following,
+            videos: opening ? const [] : createTestVideos(2),
+            currentIndex: opening ? 0 : 1,
+          ),
+          act: (bloc) {
+            if (opening) {
+              bloc.add(const VideoFeedRefreshRequested());
+            } else {
+              bloc.add(const VideoFeedLoadMoreRequested());
+            }
+          },
+          verify: (bloc) {
+            expect(cursors, [null, '980']);
+            expect(bloc.state.videos.map((v) => v.id), [
+              if (!opening) ...['video-0', 'video-1'],
+              if (scenario == 'single') 'kept',
+              'older',
+              'last',
+            ]);
+            expect(bloc.state.hasMore, isFalse);
+          },
+        );
+      }
+
       feedBlocTest(
         'appends following pages in server order on load more',
         setUp: () {
