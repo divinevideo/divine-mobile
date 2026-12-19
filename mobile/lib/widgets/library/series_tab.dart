@@ -218,6 +218,7 @@ class _SeriesCard extends StatelessWidget {
                         child: SizedBox(
                           width: 80,
                           child: DivineListMedia.videos(
+                            placeholderSeed: series.id,
                             thumbnailUrls: thumbnailUrls,
                             videoCount: episodes,
                             pending: pending,
