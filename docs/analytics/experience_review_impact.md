@@ -33,6 +33,11 @@ bq query --project_id=openvine-co --use_legacy_sql=false --max_rows=10000 < docs
    `cancelled`, `offer_changed`, and `failed`, plus restore taps, completions and failures, by
    platform and app version.
 
+7. **`7_social_sign_in_failures_14d`**: Counts failure events by platform,
+   app version, provider, stage and reason. Older clients appear as
+   `unclassified`. A rejected mailbox code appears here even if the person
+   enters the right code later. It does not add a failure to the auth funnel.
+
 ## Reading it carefully
 
 The report uses complete daily export tables and ends five UTC dates before today. GA4 can still add late events to a day's table for three days after that day ends, and the property's calendar runs behind UTC. Day 0 and return days follow the calendar dates of the GA4 export.

@@ -9,10 +9,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Thrown when Keycast refused the provider's token or the code exchange
 /// failed.
 class SocialSignInException implements Exception {
-  const SocialSignInException(this.failure, [this.cause]);
+  const SocialSignInException(this.failure, [this.cause])
+    : duringTokenExchange = false;
+
+  const SocialSignInException.tokenExchange(this.failure, this.cause)
+    : duringTokenExchange = true;
 
   final SocialLoginFailure failure;
   final Object? cause;
+  final bool duringTokenExchange;
 
   @override
   String toString() =>
@@ -173,10 +178,18 @@ class SocialSignInRepository {
         created: result.created,
       );
     } on OAuthException catch (e) {
-      throw SocialSignInException(SocialLoginFailure.unknown, e);
+      throw SocialSignInException.tokenExchange(SocialLoginFailure.unknown, e);
     } on Exception catch (e) {
       // exchangeCode lets transport failures through.
-      throw SocialSignInException(SocialLoginFailure.network, e);
+      throw SocialSignInException.tokenExchange(SocialLoginFailure.network, e);
+      // The cubit reports programming errors from this boundary. Tag them with
+      // the exchange stage, including TypeError from a malformed response.
+      // ignore: avoid_catching_errors
+    } on Error catch (e, stackTrace) {
+      Error.throwWithStackTrace(
+        SocialSignInException.tokenExchange(SocialLoginFailure.unknown, e),
+        stackTrace,
+      );
     }
   }
 }

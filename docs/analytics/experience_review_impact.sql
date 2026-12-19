@@ -228,3 +228,23 @@ WHERE d >= DATE_SUB(end_date, INTERVAL 13 DAY)
   )
 GROUP BY 2, 3
 ORDER BY 2, 4 DESC;
+
+-- 7. Social sign-in failures by boundary and app version (last 14 days).
+SELECT
+  '7_social_sign_in_failures_14d' AS section,
+  platform,
+  app_version,
+  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'method') AS method,
+  COALESCE(
+    (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'failure_stage'),
+    'unclassified'
+  ) AS failure_stage,
+  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'failure_reason') AS failure_reason,
+  COUNT(*) AS failures
+FROM report_events
+WHERE d >= DATE_SUB(end_date, INTERVAL 13 DAY)
+  AND event_name = 'auth_method_completed'
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'flow') = 'social'
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'outcome') IN ('failure', 'verification_rejected')
+GROUP BY 2, 3, 4, 5, 6
+ORDER BY 2, 3, 4, 7 DESC, 5, 6;

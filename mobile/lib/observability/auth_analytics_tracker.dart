@@ -38,9 +38,24 @@ enum AuthAnalyticsOutcome {
   success('success'),
   cancelled('cancelled'),
   failure('failure'),
-  verificationRequired('verification_required');
+  verificationRequired('verification_required'),
+  verificationRejected('verification_rejected');
 
   const AuthAnalyticsOutcome(this.wireValue);
+
+  final String wireValue;
+}
+
+/// The boundary a social sign-in reached when it failed.
+enum AuthAnalyticsFailureStage {
+  terms('terms'),
+  provider('provider'),
+  keycast('keycast'),
+  mailboxCode('mailbox_code'),
+  tokenExchange('token_exchange'),
+  sessionActivation('session_activation');
+
+  const AuthAnalyticsFailureStage(this.wireValue);
 
   final String wireValue;
 }
@@ -96,13 +111,14 @@ class AuthAnalyticsTracker {
   /// Records the outcome of an auth attempt with [method] in [flow].
   ///
   /// [failureReason] comes from a domain enum or [AuthAnalyticsFailureReason].
-  /// It is only attached when [outcome] is [AuthAnalyticsOutcome.failure].
+  /// It is only attached to failures and rejected verification submissions.
   void recordCompleted({
     required AuthAnalyticsMethod method,
     required AuthAnalyticsFlow flow,
     required AuthAnalyticsOutcome outcome,
     bool? newlyRegistered,
     Enum? failureReason,
+    AuthAnalyticsFailureStage? failureStage,
   }) {
     final params = <String, Object>{
       'method': method.wireValue,
@@ -112,11 +128,17 @@ class AuthAnalyticsTracker {
     if (newlyRegistered != null && outcome == AuthAnalyticsOutcome.success) {
       params['newly_registered'] = newlyRegistered ? 1 : 0;
     }
-    if (outcome == AuthAnalyticsOutcome.failure && failureReason != null) {
+    final describesFailure =
+        outcome == AuthAnalyticsOutcome.failure ||
+        outcome == AuthAnalyticsOutcome.verificationRejected;
+    if (describesFailure && failureReason != null) {
       params['failure_reason'] = switch (failureReason) {
         AuthAnalyticsFailureReason(:final wireValue) => wireValue,
         _ => failureReason.name,
       };
+    }
+    if (describesFailure && failureStage != null) {
+      params['failure_stage'] = failureStage.wireValue;
     }
     _send(completedEvent, params);
   }
