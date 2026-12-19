@@ -8,11 +8,35 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
+
+/// Whether to omit both the thumbnail and blurhash from an uncovered poster.
+bool shouldWithholdPoster(WidgetRef ref, VideoEvent video) {
+  final communityWarningsEnabled = ref.watch(
+    isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+  );
+  final communityWarned =
+      communityWarningsEnabled &&
+      ref
+          .watch(communityContentLabelServiceProvider)
+          .warnLabelsFor(video)
+          .isNotEmpty;
+  ref.watch(contentFilterVersionProvider);
+  final filterRestricted =
+      ref
+          .watch(contentFilterServiceProvider)
+          .getPreferenceForLabels(video.contentWarningLabels) !=
+      ContentFilterPreference.show;
+  return video.warnLabels.isNotEmpty || communityWarned || filterRestricted;
+}
 
 /// Whether a video should be gated behind the full-screen content warning UI.
 ///

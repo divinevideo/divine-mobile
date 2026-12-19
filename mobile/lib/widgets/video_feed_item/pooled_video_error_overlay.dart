@@ -16,6 +16,8 @@ import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Error overlay for videos playing through the pooled video player.
@@ -36,6 +38,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
     required this.video,
     required this.onRetry,
     required this.errorType,
+    this.stageStyle,
     this.onSkip,
     this.onVerifyAge,
     this.isVerifying = false,
@@ -72,6 +75,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
   /// [BoxFit.contain] to avoid stretching it across the full feed
   /// viewport.
   final bool isSquare;
+  final FeedStageStyle? stageStyle;
 
   @override
   ConsumerState<PooledVideoErrorOverlay> createState() =>
@@ -224,14 +228,16 @@ class _PooledVideoErrorOverlayState
     // blurhash and thumbnail so no frame-derived preview leaks before the
     // moderation result lands. Plain notFound / generic failures keep the event
     // blurhash and thumbnail fallback. #6242
+    final stageStyle = widget.stageStyle;
     final suppressPreviewMedia =
         isModerationStatusLoading ||
         isModerationRestricted ||
         isAgeRestricted ||
-        isUnavailableAfterAuthRetry;
+        isUnavailableAfterAuthRetry ||
+        (stageStyle != null && shouldWithholdPoster(ref, widget.video));
     final posterFit = _resolveBoxFit();
 
-    return Stack(
+    final overlay = Stack(
       fit: StackFit.expand,
       children: [
         ColoredBox(
@@ -317,6 +323,13 @@ class _PooledVideoErrorOverlayState
           ),
         ),
       ],
+    );
+    if (stageStyle == null) return overlay;
+    return FeedStageOverlay(
+      style: stageStyle,
+      video: widget.video,
+      suppressPreviewMedia: suppressPreviewMedia,
+      child: overlay,
     );
   }
 }
