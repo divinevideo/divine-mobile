@@ -207,15 +207,16 @@ class VideoEditorClipLibrarySaveService {
             ),
     );
 
+    // A 60s draft keeps its whole minute.
+    final maxOutputDuration =
+        draft.maxOutputDuration ?? VideoEditorConstants.maxDuration;
     Future<(DivineVideoClip, String?)> render(CompleteParameters? parameters) =>
         VideoEditorRenderService.renderVideoToClip(
           clips: clips,
           parameters: parameters,
           editorStateHistory: draft.editorStateHistory,
           taskId: renderId,
-          // A 60s draft keeps its whole minute.
-          maxOutputDuration:
-              draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
+          maxOutputDuration: maxOutputDuration,
           // A library clip is material for another edit, whose export turns
           // the mix down; turning it down here too would only cost time.
           maxLoudness: null,
@@ -255,7 +256,10 @@ class VideoEditorClipLibrarySaveService {
       // clips the capped render shows, as its proof names them.
       derivedFrom: proof?.c2paManifestId == null
           ? await VideoEditorRenderService.renderedVideoSources(
-              clips: clipsShownInExport(clips),
+              clips: clipsShownInExport(
+                clips,
+                maxOutputDuration: maxOutputDuration,
+              ),
               parameters: parameters,
             )
           : null,

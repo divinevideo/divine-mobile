@@ -2268,6 +2268,60 @@ void main() {
         expect(state.isProcessing, isFalse);
       });
 
+      test('re-signs a 60s export against all of its clips', () async {
+        final clipManager = container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        for (final id in ['a', 'b', 'c']) {
+          clipManager.addClip(
+            limitClipDuration: false,
+            video: EditorVideo.file('/docs/$id.mp4'),
+            duration: const Duration(seconds: 4),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          );
+        }
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: DivineVideoClip(
+            id: 'rendered',
+            video: EditorVideo.file('/docs/rendered.mp4'),
+            duration: const Duration(seconds: 12),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+          c2paSigningFailed: true,
+        );
+        final sourcesByOutput = <String, List<String>>{};
+        NativeProofModeService.proofFileOverride =
+            (
+              file, {
+              required enableAdvancedCawgEmbedding,
+              creatorBindingAssertion,
+              cawgIdentityAssertion,
+              verifiedIdentityBundle,
+              clips,
+              editorStateHistory,
+              derivedFrom,
+            }) async {
+              sourcesByOutput[file.path] = [
+                ...?derivedFrom?.map((source) => source.path),
+              ];
+              return const NativeProofData(
+                videoHash: 'h',
+                c2paManifestId: 'urn:c2pa:series',
+              );
+            };
+
+        await notifier.retryC2paSigning();
+
+        expect(sourcesByOutput['/docs/rendered.mp4'], [
+          '/docs/a.mp4',
+          '/docs/b.mp4',
+          '/docs/c.mp4',
+        ]);
+      });
+
       test(
         're-signs rendered stop-motion output without requiring a source mp4',
         () async {

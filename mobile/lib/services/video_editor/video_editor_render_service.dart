@@ -342,13 +342,16 @@ class VideoEditorRenderService {
 
       // Signed as an edit of the media its clips came from, never as a fresh
       // capture: footage without a camera proof leaves the video unsigned.
-      // Clips after the 6.3 s cut are not in it, so they are neither signed
+      // Clips after the cut are not in it, so they are neither signed
       // nor named (#10239).
       final proofData = await recorder.timed(
         .proof,
         () => proofRenderedVideo(
           File(outputPath),
-          clips: clipsShownInExport(renderClips),
+          clips: clipsShownInExport(
+            renderClips,
+            maxOutputDuration: maxOutputDuration,
+          ),
           parameters: parameters,
           editorStateHistory: editorStateHistory,
           onRecordingsSigned: () => progressTracker.markProofStepComplete(1),
@@ -440,19 +443,21 @@ class VideoEditorRenderService {
   /// null when no proof is available.
   ///
   /// [clips] are the editor's clips; only those the export shows are signed
-  /// and named, as [renderVideoToClip] signs it.
+  /// and named, as [renderVideoToClip] signs it. [maxOutputDuration] is the
+  /// one [clip] was rendered with.
   static Future<String?> reproofRenderedClip({
     required DivineVideoClip clip,
     required List<DivineVideoClip> clips,
     required Map<String, dynamic> editorStateHistory,
     CompleteParameters? parameters,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) async {
     final path = clip.video?.file?.path;
     if (path == null) return null;
 
     final proofData = await proofRenderedVideo(
       File(path),
-      clips: clipsShownInExport(clips),
+      clips: clipsShownInExport(clips, maxOutputDuration: maxOutputDuration),
       parameters: parameters,
       editorStateHistory: editorStateHistory,
     );
@@ -463,8 +468,8 @@ class VideoEditorRenderService {
   /// the media that went into it: the clips, the clips detached onto the
   /// canvas, their chroma-key backdrops, and the sound tracks (#9893).
   ///
-  /// [clips] are the clips [output] shows: for a video capped at
-  /// [VideoEditorConstants.maxDuration], [clipsShownInExport].
+  /// [clips] are the clips [output] shows: for a capped video,
+  /// [clipsShownInExport].
   ///
   /// It is never signed as a fresh capture. When some footage carries no
   /// camera proof, the output is left without a C2PA manifest.

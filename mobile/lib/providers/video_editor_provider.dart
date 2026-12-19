@@ -2343,6 +2343,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         clips: _clips,
         editorStateHistory: state.editorStateHistory,
         parameters: _buildRenderParameters(),
+        maxOutputDuration: _clipManager.maxOutputDuration,
       );
 
       // A newer render/re-sign superseded this one — discard.

@@ -1045,6 +1045,19 @@ void main() {
       );
     });
 
+    test('keeps every clip of a 60s recording', () {
+      expect(
+        [
+          for (final shown in clipsShownInExport(
+            [clip('a', ms(4000)), clip('b', ms(4000)), clip('c', ms(4000))],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ))
+            shown.id,
+        ],
+        equals(['a', 'b', 'c']),
+      );
+    });
+
     test('counts a clip from where a transition blends it in', () {
       const blend = ClipTransition(
         type: ClipTransitionType.dissolve,
