@@ -140,10 +140,18 @@ class C2paSigningService {
   static final ClipProvenanceVerifier _defaultSourceVerifier =
       ClipProvenanceVerifier(trustAnchors: C2paTrustAnchorService());
 
+  /// Optional test override for [_defaultSourceVerifier] so provider tests can
+  /// observe [forgetFailedSourceChecks] without hitting the network.
+  @visibleForTesting
+  static ClipProvenanceVerifier? defaultSourceVerifierOverride;
+
+  static ClipProvenanceVerifier get _activeSourceVerifier =>
+      defaultSourceVerifierOverride ?? _defaultSourceVerifier;
+
   /// Lets the next source check fetch the trust anchors again right after a
   /// failed fetch, for a re-sign the user asked for.
   static void forgetFailedSourceChecks() =>
-      _defaultSourceVerifier.forgetFailedAnchorFetch();
+      _activeSourceVerifier.forgetFailedAnchorFetch();
 
   /// ProofSign rejects every request without a token, yet each attempt still
   /// pays its network round trips, so a token-less build does not try at all.
@@ -834,7 +842,7 @@ class C2paSigningService {
   ) async {
     // A signer the cached anchors reject that a failed refresh could not
     // settle stays retryable, so a later attempt against fresh anchors signs.
-    final check = _checkSource ?? _defaultSourceVerifier.verify;
+    final check = _checkSource ?? _activeSourceVerifier.verify;
     final result = await check(
       source.path,
       unsettledSignerIsUnavailable: true,

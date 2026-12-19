@@ -2092,15 +2092,19 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// the video — the render succeeded, only the content credential failed
   /// (#6058). Falls back to a full render if there is no rendered clip.
   Future<void> retryC2paSigning() {
+    // The failure that raised the prompt is usually a trust-anchor fetch that
+    // timed out against a cold server. Clear its failed memo before either the
+    // full-render fallback (e.g. a replacement render without a clip yet) or
+    // the in-place re-proof path.
+    C2paSigningService.forgetFailedSourceChecks();
+
     final clip = state.finalRenderedClip;
     // No rendered clip to re-sign (defensive: the prompt that calls this only
-    // appears once a clip exists) — fall back to a full render.
+    // appears once a clip exists, or a late clip proof cleared the render) —
+    // fall back to a full render.
     if (clip == null) return startRenderVideo();
 
     state = state.copyWith(isProcessing: true, c2paSigningFailed: false);
-    // The failure that raised the prompt is usually a trust-anchor fetch that
-    // timed out against a cold server. Its memo would fail this retry too.
-    C2paSigningService.forgetFailedSourceChecks();
 
     final generation = ++_renderGeneration;
     late final Future<void> future;
