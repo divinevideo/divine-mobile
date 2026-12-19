@@ -1,16 +1,15 @@
 // ABOUTME: Tests for SeriesShelfCard: the title, the detail line, the episode
 // ABOUTME: count badge, the progress bar and what a screen reader announces.
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
-import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
+import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
 final _coverEpisode = VideoEvent(
@@ -31,10 +30,7 @@ void main() {
       String? imageUrl,
       VideoEvent? coverEpisode,
       bool withholdCover = false,
-    }) => MaterialApp(
-      theme: VineTheme.theme,
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+    }) => testMaterialApp(
       home: Scaffold(
         body: Center(
           child: SizedBox(

@@ -10,6 +10,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
@@ -186,7 +187,13 @@ class SeriesCoverImage extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         child: video == null
             ? ColoredBox(color: context.vineColors.surfaceContainer)
-            : VideoThumbnailWidget(video: video),
+            : CommunityWarningPreview(
+                video: video,
+                placeholder: ColoredBox(
+                  color: context.vineColors.surfaceContainer,
+                ),
+                child: VideoThumbnailWidget(video: video),
+              ),
       ),
     );
   }

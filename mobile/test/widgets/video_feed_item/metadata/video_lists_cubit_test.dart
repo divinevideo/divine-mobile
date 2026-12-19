@@ -57,16 +57,50 @@ void main() {
       expect(cubit.state.lists, isEmpty);
     });
 
+    test('emits the chosen cover for an unchanged list', () async {
+      final episode = VideoEvent(
+        id: _video.eventId,
+        pubkey:
+            '0000000000000000000000000000000000000000000000000000000000000001',
+        createdAt: 1778000000,
+        timestamp: DateTime.utc(2026),
+        content: '',
+        addressableDTag: 'd',
+        eventKind: 34236,
+        thumbnailUrl: 'https://example.com/cover.jpg',
+      );
+      final list = _list('series').copyWith(
+        pubkey: episode.pubkey,
+        thumbnailEventId: episode.addressableId,
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      answerLists([list]);
+      when(() => repository.resolveListCovers([list])).thenAnswer(
+        (_) async => (lists: [list], covers: {_video.address!: episode}),
+      );
+      final cubit = VideoListsCubit(repository: repository, video: _video);
+      addTearDown(cubit.close);
+      await pumpEventQueue();
+      expect(cubit.state.covers[list.coverEpisode], same(episode));
+    });
+
     blocTest<VideoListsCubit, VideoListsState>(
       'emits the lists, then the lists with their first thumbnail',
       setUp: () {
         answerLists([_list('a'), _list('b')]);
         when(
-          () => repository.resolveListThumbnails([
+          () => repository.resolveListCovers([
             _list('a'),
             _list('b'),
-          ], maxThumbnails: 1),
-        ).thenAnswer((_) async => [_withThumbnail('a'), _list('b')]);
+          ]),
+        ).thenAnswer(
+          (_) async => (
+            lists: [_withThumbnail('a'), _list('b')],
+            covers: const <String, VideoEvent>{},
+          ),
+        );
       },
       build: () => VideoListsCubit(repository: repository, video: _video),
       expect: () => [
@@ -83,11 +117,16 @@ void main() {
       setUp: () {
         answerLists([_list('a'), _list('b'), _list('c')]);
         when(
-          () => repository.resolveListThumbnails([
+          () => repository.resolveListCovers([
             _list('a'),
             _list('b'),
-          ], maxThumbnails: 1),
-        ).thenAnswer((_) async => [_withThumbnail('a'), _withThumbnail('b')]);
+          ]),
+        ).thenAnswer(
+          (_) async => (
+            lists: [_withThumbnail('a'), _withThumbnail('b')],
+            covers: const <String, VideoEvent>{},
+          ),
+        );
       },
       build: () => VideoListsCubit(
         repository: repository,
@@ -108,12 +147,14 @@ void main() {
       setUp: () {
         answerLists([_list('a')], isComplete: false);
         when(
-          () => repository.resolveListThumbnails(
+          () => repository.resolveListCovers(
             any(),
-            maxThumbnails: any(named: 'maxThumbnails'),
           ),
         ).thenAnswer((invocation) async {
-          return invocation.positionalArguments.single as List<CuratedList>;
+          return (
+            lists: invocation.positionalArguments.single as List<CuratedList>,
+            covers: const <String, VideoEvent>{},
+          );
         });
       },
       build: () => VideoListsCubit(repository: repository, video: _video),
@@ -132,9 +173,8 @@ void main() {
       build: () => VideoListsCubit(repository: repository, video: _video),
       expect: () => const [VideoListsState(isLoading: false)],
       verify: (_) => verifyNever(
-        () => repository.resolveListThumbnails(
+        () => repository.resolveListCovers(
           any(),
-          maxThumbnails: any(named: 'maxThumbnails'),
         ),
       ),
     );
@@ -144,9 +184,8 @@ void main() {
       setUp: () {
         answerLists([_list('a')]);
         when(
-          () => repository.resolveListThumbnails(
+          () => repository.resolveListCovers(
             any(),
-            maxThumbnails: any(named: 'maxThumbnails'),
           ),
         ).thenThrow(StateError('resolver broke'));
       },

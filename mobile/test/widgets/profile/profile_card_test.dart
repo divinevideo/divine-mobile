@@ -93,6 +93,9 @@ class _FakeCommunityContentLabelService extends CommunityContentLabelService {
   Duration? remainingValidity(VideoEvent video) => const Duration(minutes: 5);
 
   @override
+  bool hasCompleteResultFor(VideoEvent video) => true;
+
+  @override
   Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
 }
 

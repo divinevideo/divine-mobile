@@ -46,7 +46,7 @@ class VideoListsView extends StatelessWidget {
             return const Center(child: DivineCircularProgressIndicator());
           }
           if (state.lists.isEmpty) return const _EmptyState();
-          return _ListsBody(lists: state.lists, isComplete: state.isComplete);
+          return _ListsBody(state: state);
         },
       ),
     );
@@ -54,13 +54,13 @@ class VideoListsView extends StatelessWidget {
 }
 
 class _ListsBody extends StatelessWidget {
-  const _ListsBody({required this.lists, required this.isComplete});
+  const _ListsBody({required this.state});
 
-  final List<CuratedList> lists;
-  final bool isComplete;
+  final VideoListsState state;
 
   @override
   Widget build(BuildContext context) {
+    final lists = state.lists;
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -68,7 +68,7 @@ class _ListsBody extends StatelessWidget {
         16,
         MediaQuery.paddingOf(context).bottom + 16,
       ),
-      itemCount: lists.length + (isComplete ? 0 : 1),
+      itemCount: lists.length + (state.isComplete ? 0 : 1),
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         if (index == lists.length) return const _IncompleteNote();
@@ -76,6 +76,7 @@ class _ListsBody extends StatelessWidget {
         return CuratedListRow(
           key: ValueKey(list.authorScopedId),
           list: list,
+          coverEpisode: state.covers[list.coverEpisode],
           onTap: () => _open(context, list),
         );
       },

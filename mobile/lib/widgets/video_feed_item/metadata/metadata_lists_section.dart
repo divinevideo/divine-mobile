@@ -55,6 +55,7 @@ class MetadataListsSection extends StatelessWidget {
                 CuratedListRow(
                   key: ValueKey(list.authorScopedId),
                   list: list,
+                  coverEpisode: state.covers[list.coverEpisode],
                   onTap: () => _openList(context, list),
                 ),
               if (moreLabel != null)

@@ -26,14 +26,11 @@ abstract class CommunityContentWarningConstants {
   /// bounded chunks instead.
   static const int identityLookupConcurrency = 8;
 
-  /// Client-side timeout for the label-events relay query, deliberately
-  /// shorter than the SDK's internal 5s query timeout.
-  ///
-  /// The SDK swallows its own [TimeoutException] and resolves with whatever
-  /// partial events arrived (often none), so a hanging/slow relay would be
-  /// indistinguishable from a genuine "no warnings". Wrapping the query in a
-  /// shorter outer timeout lets a hang surface as our own `TimeoutException`
-  /// → a degraded (uncached, retried) result instead. Residual: a relay that
-  /// fast-returns partial-empty within this window is still indistinguishable.
+  /// Bounds the whole label read, including any wait for a query-pool slot.
+  /// A deadline leaves the warning unresolved so a later attempt can retry.
   static const Duration queryTimeout = Duration(seconds: 4);
+
+  /// Deadline of the relay read inside [queryTimeout]. It ends first, so a
+  /// relay that never answers cannot discard labels the others already sent.
+  static const Duration relayReadTimeout = Duration(seconds: 3);
 }
