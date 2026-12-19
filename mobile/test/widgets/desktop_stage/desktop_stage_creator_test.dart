@@ -27,8 +27,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
-import 'package:openvine/services/community_content_label_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_creator.dart';
@@ -61,19 +60,16 @@ class _MockFollowRepository extends Mock implements FollowRepository {}
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
-class _FakeCommunityContentLabelService extends CommunityContentLabelService {
-  _FakeCommunityContentLabelService(ContentFilterService contentFilterService)
-    : super(repository: null, contentFilterService: contentFilterService);
-
-  final Map<String, Set<String>> _warned = {};
-
-  void addWarning(String videoId, String label) {
-    _warned.putIfAbsent(videoId, () => <String>{}).add(label);
-    notifyListeners();
-  }
+class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
+  final requested = <String>[];
+  final second = Completer<Set<String>>();
 
   @override
-  Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
+  Future<Set<String>> communityLabelsForVideo(VideoEvent video) async {
+    requested.add(video.id);
+    if (video.id == '2' * 64) return second.future;
+    return const {};
+  }
 }
 
 /// A follow list edited the way [FollowRepository] edits it: it names the
@@ -427,13 +423,13 @@ void main() {
         expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
       });
 
-      testWidgets('no poster for a loop once the community warns about it', (
+      testWidgets('keeps a pending then warned creator poster covered', (
         tester,
       ) async {
-        late _FakeCommunityContentLabelService communityLabels;
+        final labels = _CommunityLabels();
         when(() => feed.state).thenReturn(
           ProfileFeedState(
-            videos: [video(1, hasPoster: true), video(2, hasPoster: true)],
+            videos: [for (var i = 1; i <= 7; i++) video(i, hasPoster: true)],
           ),
         );
         await pumpTab(
@@ -442,19 +438,37 @@ void main() {
             isFeatureEnabledProvider(
               FeatureFlag.communityContentWarnings,
             ).overrideWithValue(true),
-            communityContentLabelServiceProvider.overrideWith((ref) {
-              return communityLabels = _FakeCommunityContentLabelService(
-                ref.read(contentFilterServiceProvider),
-              );
-            }),
+            communityContentLabelRepositoryProvider.overrideWithValue(labels),
           ],
         );
-        expect(find.byType(PassiveAuthThumbnailImage), findsNWidgets(2));
+        final second = find.bySemanticsLabel('Loop 2');
+        void expectCovered() {
+          expect(second, findsOneWidget);
+          expect(find.byType(PassiveAuthThumbnailImage), findsNWidgets(5));
+          expect(
+            find.descendant(of: second, matching: find.byType(BlurhashDisplay)),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: second,
+              matching: find.byType(PassiveAuthThumbnailImage),
+            ),
+            findsNothing,
+          );
+        }
 
-        communityLabels.addWarning('2' * 64, 'nudity');
+        expectCovered();
+        labels.second.complete({'nudity'});
         await tester.pump();
-
-        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+        await tester.pump();
+        expectCovered();
+        expect(
+          labels.requested,
+          unorderedEquals([
+            for (var i = 1; i <= 6; i++) '$i' * 64,
+          ]),
+        );
       });
 
       testWidgets('no actions on the viewer themselves', (tester) async {
