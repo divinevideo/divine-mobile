@@ -49,6 +49,8 @@ class QuestRepository {
   var _nextRead = 0;
   var _latestSuccessfulRead = 0;
   late QuestProgress _winningProgress;
+  late int _winningReadEpoch;
+  late DateTime _winningReadRequestedAt;
   Future<void> _reports = Future<void>.value();
   Future<void> _featuring = Future<void>.value();
 
@@ -85,9 +87,10 @@ class QuestRepository {
           _progressTtl,
           () {
             fetchEpoch = _writeEpoch;
-            fetchStartedAt = _now();
+            final requestedAt = _now();
+            fetchStartedAt = requestedAt;
             read = ++_nextRead;
-            return _fetch(read);
+            return _fetch(read, fetchEpoch, requestedAt);
           },
           // Do not cache a stale or signed-out response. See [_store].
           (document) => _changes.isClosed || !current() ? '' : document.json,
@@ -120,7 +123,7 @@ class QuestRepository {
     final epoch = _writeEpoch;
     final requestedAt = _now();
     final read = ++_nextRead;
-    final document = await _fetch(read);
+    final document = await _fetch(read, epoch, requestedAt);
     if (_writeEpoch != epoch) return _latest ?? document.progress;
     // A winning watch may still be writing its result to disk, so _latest
     // can describe yesterday even after today's live response has arrived.
@@ -191,22 +194,32 @@ class QuestRepository {
   /// Closes [progressChanges].
   Future<void> dispose() => _changes.close();
 
-  Future<QuestProgressDocument> _fetch(int read) async {
+  Future<QuestProgressDocument> _fetch(
+    int read,
+    int epoch,
+    DateTime requestedAt,
+  ) async {
     final document = await _client.fetchProgress(
       pubkey: pubkey,
       timeZone: await _resolveTimeZone(),
     );
-    if (read > _latestSuccessfulRead) {
+    if (epoch == _writeEpoch && read > _latestSuccessfulRead) {
       _latestSuccessfulRead = read;
       _winningProgress = document.progress;
+      _winningReadEpoch = epoch;
+      _winningReadRequestedAt = requestedAt;
     }
     return document;
   }
 
   Future<QuestDay?> _report(QuestAppAction action) async {
-    final known = _latest;
+    // A live watch can have the newest answer before its cache write returns.
+    final hasLiveWinner =
+        _latestSuccessfulRead != 0 && _winningReadEpoch == _writeEpoch;
+    final known = hasLiveWinner ? _winningProgress : _latest;
+    final knownAt = hasLiveWinner ? _winningReadRequestedAt : _liveAt;
     if (known != null && !_mayBecomeReportable(known, action)) return null;
-    final progress = known != null && _isFresh
+    final progress = known != null && _isFresh(knownAt)
         ? known
         : await refreshProgress();
     final day = _reportableDay(progress, action);
@@ -221,8 +234,7 @@ class QuestRepository {
     return day;
   }
 
-  bool get _isFresh {
-    final liveAt = _liveAt;
+  bool _isFresh(DateTime? liveAt) {
     if (liveAt == null) return false;
     final now = _now();
     return liveAt.year == now.year &&

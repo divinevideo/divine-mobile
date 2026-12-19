@@ -637,6 +637,39 @@ void main() {
         },
       );
 
+      test(
+        'reports against a live watch before its cache write returns',
+        () async {
+          final pending = _PendingWriteDao();
+          await CacheSync.init(dao: pending);
+          final repository = build();
+          stubFetch(progressDocument());
+          await repository.refreshProgress();
+          stubFetch(progressDocument(days: {7: withState('done')}));
+          stubReport(
+            progressDocument(
+              days: {7: withState('done'), 15: withState('done')},
+            ),
+          );
+
+          pending.holdNext = true;
+          final watch = repository.watchProgress().drain<void>();
+          await pending.started.future;
+          QuestDay? reported;
+          try {
+            reported = await repository.reportAppAction(
+              QuestAppAction.inviteLinkShared,
+            );
+          } finally {
+            pending.release.complete();
+            await watch;
+          }
+
+          expect(reported?.day, 15);
+          expect(capturedReport().questId, 'share_invite_link');
+        },
+      );
+
       test('maps each action to its quest', () async {
         final expected = {
           QuestAppAction.messageSent: (11, 'send_message'),
