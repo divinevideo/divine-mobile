@@ -438,6 +438,20 @@ def reconcile_android_uploads(state, snapshot, ledger):
         ):
             continue
         if record.get("status") == "deferred":
+            # The identity can survive an interrupted rejection write. Restore
+            # its hold before a stale deferral can monopolize the queue.
+            number = record["number"]
+            identity_path = f"artifacts/android-identities/{number}.json"
+            if identity_path in ledger_paths:
+                identity = ledger.read_json(identity_path)
+                if any(field not in identity or identity[field] != record.get(field)
+                       for field in ANDROID_IDENTITY_FIELDS):
+                    raise LedgerError("Deferred Android receipt conflicts with retained identity")
+                if identity.get("play_bundle_error"):
+                    reject_android_upload(state, number)
+                    if deferred and deferred["number"] == number:
+                        deferred = None
+                    continue
             if deferred and deferred["number"] != record["number"]:
                 raise ProviderError(
                     "Multiple deferred Android artifacts require operator reconciliation"
@@ -1995,6 +2009,10 @@ class Runtime:
             identity_path = f"artifacts/android-identities/{number}.json"
             paths = self.ledger.paths(refresh=True)
             identity = self.ledger.read_json(identity_path) if identity_path in paths else None
+            receipt_path = f"uploads/android/{number}.json"
+            manifest_path = f"artifacts/android-downloads/{number}.json"
+            receipt = self.ledger.read_json(receipt_path) if receipt_path in paths else None
+            manifest = self.ledger.read_json(manifest_path) if manifest_path in paths else None
         except LedgerError:
             raise BeforeStoreMutationError(
                 f"Cannot read retained Android artifact {number}. Google Play was not contacted"
@@ -2007,11 +2025,19 @@ class Runtime:
         if f"uploads/android/{number}.invalid.json" in paths or record.get("play_bundle_error"):
             raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
         if action.get("play_upload_skipped") and (
-            record.get("play_upload_skipped") is not True
+            record.get("play_upload_skipped") is not True or manifest is None
             or (action.get("skip_identity_required") and identity is None)
-            or f"uploads/android/{number}.json" in paths
+            or receipt is not None
         ):
             raise BeforeStoreMutationError("Cannot verify original Play skip decision for retained AAB")
+        if action.get("status") == "deferred" or receipt is not None:
+            if (receipt is None or receipt.get("status") != "deferred"
+                    or any(receipt.get(k) != action.get(k) for k in ANDROID_IDENTITY_FIELDS)):
+                raise BeforeStoreMutationError("Cannot verify original Android deferral receipt")
+        if manifest is not None and any(
+            manifest.get(k) != action.get(k) for k in ("number", "version", "sha", "build_id")
+        ):
+            raise BeforeStoreMutationError("Retained Android APK manifest conflicts with queued retry")
         if identity is not None:
             if identity.get("play_bundle_error"):
                 raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")

@@ -67,7 +67,11 @@ Restore the original evidence before replaying. For a build with an
 identity record, both the planner and a queued retry require its original
 skip decision before offering a skipped bundle to Play. The queued action
 retains that requirement. After download, the train rereads the evidence
-before rejecting the build or recording an upload attempt.
+before rejecting the build or recording an upload attempt. A deferred retry
+requires its matching deferral receipt. A skipped retry requires its APK
+manifest and no upload receipt. If a rejected identity still has a deferred
+receipt, the train restores the rejection hold and excludes that number
+before selecting another retry.
 
 If only a receipt survives, the publisher restores its original release notes
 and timestamp so the six-hour wait does not restart.

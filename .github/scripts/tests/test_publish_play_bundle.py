@@ -285,6 +285,25 @@ class PublishBundleTest(unittest.TestCase):
         self.assertEqual(self.ledger.files, original)
         self.assertEqual(len(self.play.calls), 1)
 
+    def test_receipt_restored_during_retention_prevents_duplicate_submission(self):
+        self.publish()
+        path = "uploads/android/123.json"
+        receipt = self.ledger.read_json(path)
+        for restored in (receipt, receipt | {"build_id": "other"}):
+            with self.subTest(build=restored["build_id"]):
+                self.ledger = MemoryLedgerStore()
+
+                def restore(*args):
+                    self.ledger.files[path] = restored
+
+                with patch.object(publish_play_bundle, "retain_downloads", restore):
+                    if restored == receipt:
+                        self.publish()
+                    else:
+                        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+                            self.publish()
+                self.assertEqual(len(self.play.calls), 1)
+
     def test_rejection_during_retention_blocks_the_first_play_upload(self):
         cached = self.ledger.paths()
 
@@ -557,7 +576,10 @@ class PublishBundleTest(unittest.TestCase):
             downloads: self.ledger.read_json(downloads),
         })
         self.env['SKIP_PLAY_UPLOAD'] = 'true'
-        with self.assertRaisesRegex(ProviderError, 'original Play skip decision|identity is already spent'):
+        with self.assertRaisesRegex(ProviderError, 'original Play skip decision'):
+            self.publish()
+        del self.ledger.files[downloads]
+        with self.assertRaisesRegex(ProviderError, 'identity is already spent'):
             self.publish()
         self.assertNotIn('artifacts/android/123.json', self.ledger.files)
 

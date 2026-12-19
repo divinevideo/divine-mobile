@@ -435,6 +435,13 @@ class RetryIdentityTest(unittest.TestCase):
         snap["distribution"] = snapshot2["distribution"]
         plan = runner.plan_tick(snap, {}, {"android": "production"})
         queued, = [a for a in plan["actions"] if a["kind"] == "retry-android-upload"]
+        runtime.ledger.files["uploads/android/10.json"] = identity | {"status": "uploaded"}
+        runtime.collect_distribution(snapshot2, {})
+        self.assertFalse(snapshot2["distribution"].get("play_upload_candidates"))
+        self.assertEqual([d["number"] for d in snapshot2["distribution"]["downloads"]], [10])
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(queued)
+        del runtime.ledger.files["uploads/android/10.json"]
         del runtime.ledger.files["artifacts/android-identities/10.json"]
         with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
             runtime.retry_artifact_record(queued)
@@ -461,6 +468,56 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertFalse(state.get("invalid_android_uploads"))
                 self.assertFalse(state.get("resolved_android_uploads"))
                 self.assertIn("identity conflicts", " ".join(plan.get("errors", [])))
+
+    def test_retry_rechecks_its_authorizing_record_after_download(self):
+        for skipped in (False, True):
+            for data in (release_train_fakes.android_bundle_bytes(), b"broken"):
+                for change in ("missing", "conflicting"):
+                    with self.subTest(skipped=skipped, change=change, malformed=data == b"broken"):
+                        runtime, action = self.bundle_retry(data, retained=True)
+                        artifact = runtime.ledger.files["artifacts/android/10.json"]
+                        if skipped:
+                            action["play_upload_skipped"] = artifact["play_upload_skipped"] = True
+                            path = "artifacts/android-downloads/10.json"
+                        else:
+                            action["status"] = "deferred"
+                            path = "uploads/android/10.json"
+                        runtime.ledger.files[path] = action.copy()
+
+                        def restore(record, destination):
+                            destination.write_bytes(data)
+                            if change == "missing":
+                                del runtime.ledger.files[path]
+                            else:
+                                runtime.ledger.files[path]["build_id"] = "other"
+
+                        runtime.download_retry_bundle.side_effect = restore
+                        state = {}
+                        plan = {"actions": [action]}
+                        execute_plan(plan, state, {}, Store(), runtime)
+                        runtime.download_retry_bundle.assert_called_once()
+                        runtime.play.upload.assert_not_called()
+                        self.assertFalse(runtime.ledger.creates)
+                        self.assertFalse(state.get("invalid_android_uploads"))
+                        self.assertTrue(plan.get("errors"))
+
+    def test_interrupted_rejection_supersedes_a_matching_deferred_receipt(self):
+        identity = {"number": 10, "sha": "a" * 40, "version": "1.0.1", "build_id": "original",
+                    "artifact_name": "app.aab", "digest": "b" * 64}
+        receipt = identity | {"status": "deferred"}
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "uploads/android/10.json": receipt,
+            "artifacts/android-identities/10.json": identity | {"play_bundle_error": "missing library"},
+        })
+        state = {"deferred_android": receipt}
+        runner.reconcile_android_uploads(state, {}, ledger)
+        self.assertNotIn("deferred_android", state)
+        self.assertEqual(state["invalid_android_uploads"], [10])
+        self.assertEqual(state["holds"]["android"], "android-upload:10")
+        actions, saved, _ = self.mixed_tick("production", state, ledger, acknowledge="android-upload:10")
+        self.assertEqual([a["kind"] for a in actions], ["build"])
+        self.assertIn("uploads/android/10.invalid.json", ledger.files)
+        self.assertNotIn("deferred_android", saved)
 
     def bundle_retry(self, contents=None, *, retained=False):
         import hashlib

@@ -198,8 +198,12 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             print("Google Play upload skipped while Play is blocked.")
         print("Signed APKs and artifact identity retained for direct distribution.")
         return
-    if not created or upload is not None:
-        if receipt not in ledger.paths(refresh=True):
+    # Retention and authorization can outlive the initial ledger snapshot.
+    paths = ledger.paths(refresh=True)
+    if f"uploads/android/{number}.invalid.json" in paths:
+        raise ProviderError("Android build number already rejected; use a new build number")
+    if not created or upload is not None or receipt in paths:
+        if receipt not in paths:
             raise ProviderError("Android submission pending or interrupted. Reconcile with Play before retrying")
         upload = retained_record(ledger.read_json(receipt))
         if upload.get("status") not in {"uploaded", "deferred"}:
@@ -207,9 +211,6 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         Path("build/shorebird/android_upload.json").write_text(json.dumps(upload, sort_keys=True) + "\n")
         print(f"Android upload already recorded as {upload['status']}. Skipping duplicate submission.")
         return
-    # Retention and authorization can outlive the initial ledger snapshot.
-    if f"uploads/android/{number}.invalid.json" in ledger.paths(refresh=True):
-        raise ProviderError("Android build number already rejected; use a new build number")
     try:
         # A manual build has an operator who can submit the pending edit.
         # The train must keep recording this error as a Play upload failure.
