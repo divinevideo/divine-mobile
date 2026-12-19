@@ -28,6 +28,8 @@ const _navigationInterval = 3;
 /// queued next does not change under the viewer.
 const _stableVideosAhead = 1;
 
+enum _PendingAdaptation { navigation, feedback }
+
 /// Reads a private Classics page.
 ///
 /// Transport and fallback belong to the repository.
@@ -141,7 +143,7 @@ class ClassicFeedSession {
   bool _started = false;
   bool _adaptiveAvailable = true;
   bool _active = true;
-  bool _refreshRequested = false;
+  _PendingAdaptation? _queuedAdaptation;
   bool _retryOnResume = false;
   bool _revoked = false;
   bool _disposed = false;
@@ -172,7 +174,7 @@ class ClassicFeedSession {
     if (!active) {
       _retryOnResume = _pending != null;
       _generation++;
-      _refreshRequested = false;
+      _queuedAdaptation = null;
     } else if (_retryOnResume) {
       _retryOnResume = false;
       _requestAdaptation();
@@ -194,7 +196,7 @@ class ClassicFeedSession {
       _recentIds.clear();
       _furthestIndex = 0;
       _swipesUntilAdaptation = 0;
-      _refreshRequested = false;
+      _queuedAdaptation = null;
       await settled;
       return _start(replaceAll: true);
     }
@@ -209,8 +211,8 @@ class ClassicFeedSession {
   /// Never throws: a failed read is logged and resolves to an empty page.
   Future<HomeFeedResult> loadMore() async {
     if (!_started) return loadInitial();
-    // The append needs the in-flight cursor. It can carry any queued
-    // feedback itself instead of waiting for another tail replacement.
+    // The append needs the in-flight cursor. It can carry queued swipes
+    // itself, but deliberate feedback must still replace the unseen tail.
     _paginationBarrier = _pending;
     await settled;
     if (_disposed || !_active || !state.hasMore) {
@@ -231,7 +233,7 @@ class ClassicFeedSession {
     _emit(currentIndex: index);
     if (changed && --_swipesUntilAdaptation <= 0) {
       _swipesUntilAdaptation = _navigationInterval;
-      _requestAdaptation();
+      _requestAdaptation(navigation: true);
     }
   }
 
@@ -370,7 +372,7 @@ class ClassicFeedSession {
     _revoked = true;
     _generation++;
     _adaptiveAvailable = false;
-    _refreshRequested = false;
+    _queuedAdaptation = null;
     _retryOnResume = false;
     _interactions.clear();
     _recentIds.clear();
@@ -402,10 +404,14 @@ class ClassicFeedSession {
     ClassicFeedSignal.positive || ClassicFeedSignal.less => 3,
   };
 
-  void _requestAdaptation() {
+  void _requestAdaptation({bool navigation = false}) {
     if (_disposed || !_active || !_started || !_adaptiveAvailable) return;
     if (_pending != null) {
-      _refreshRequested = true;
+      if (navigation) {
+        _queuedAdaptation ??= _PendingAdaptation.navigation;
+      } else {
+        _queuedAdaptation = _PendingAdaptation.feedback;
+      }
       return;
     }
     unawaited(_start(replaceTail: true));
@@ -533,13 +539,15 @@ class ClassicFeedSession {
       if (identical(_pending, pending)) _pending = null;
       if (!_disposed) {
         _emit(isLoading: _pending != null);
-        if (_refreshRequested && _active) {
-          _refreshRequested = false;
-          if (!paginationWaiting ||
-              generation != _generation ||
-              !state.hasMore) {
-            _requestAdaptation();
-          }
+        final queued = _queuedAdaptation;
+        if (queued != null && _active) {
+          _queuedAdaptation = null;
+          final pageCoversSwipes =
+              paginationWaiting &&
+              generation == _generation &&
+              state.hasMore &&
+              queued == _PendingAdaptation.navigation;
+          if (!pageCoversSwipes) _requestAdaptation();
         }
       }
     }

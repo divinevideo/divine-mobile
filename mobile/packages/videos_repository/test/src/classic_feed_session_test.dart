@@ -855,41 +855,75 @@ void main() {
       );
     });
 
-    test('next page carries feedback queued behind an adaptive read', () async {
-      final pending = Completer<HomeFeedResult>();
-      final requests = <ClassicRecommendationsRequest>[];
-      final session = ClassicFeedSession(
-        loadPage: (request) async {
-          requests.add(request);
-          return switch (requests.length) {
-            1 => _page([1, 2, 3, 4], cursor: 'first'),
-            2 => pending.future,
-            _ => _page([7, 8], cursor: 'last'),
-          };
+    for (final explicit in [false, true]) {
+      final trigger = explicit ? 'explicit feedback' : 'swipes';
+      test(
+        'pagination behind an adaptive read respects queued $trigger',
+        () async {
+          final pending = Completer<HomeFeedResult>();
+          final requests = <ClassicRecommendationsRequest>[];
+          final session = ClassicFeedSession(
+            loadPage: (request) async {
+              requests.add(request);
+              return switch (requests.length) {
+                1 => _page([1, 2, 3, 4, 5, 6], cursor: 'first'),
+                2 => pending.future,
+                3 when explicit => _page([9, 10], cursor: 'tuned'),
+                _ => _page([11, 12], cursor: 'last'),
+              };
+            },
+          );
+          addTearDown(session.dispose);
+          await session.loadInitial();
+          session.activate(1);
+          final next = session.loadMore();
+          if (explicit) {
+            session.recordInteraction(
+              ClassicFeedInteraction(
+                videoId: _id(2),
+                signal: ClassicFeedSignal.less,
+              ),
+            );
+          }
+          session
+            ..activate(2)
+            ..activate(3)
+            ..activate(4);
+          pending.complete(_page([7, 8], cursor: 'second'));
+          final result = await next;
+          await session.settled;
+
+          expect(requests.map((r) => r.cursor), [
+            null,
+            'first',
+            'second',
+            if (explicit) 'tuned',
+          ]);
+          expect(requests[2].anchorVideoId, _id(5));
+          if (explicit) {
+            expect(
+              requests[2].recentInteractions.single.signal,
+              ClassicFeedSignal.less,
+            );
+          }
+          expect(result.videos.map((v) => v.id), [11, 12].map(_id));
+          expect(
+            session.state.videos.map((v) => v.id),
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              if (explicit) ...[9, 10] else ...[7, 8],
+              11,
+              12,
+            ].map(_id),
+          );
         },
       );
-      addTearDown(session.dispose);
-      await session.loadInitial();
-      session.activate(1);
-      final next = session.loadMore();
-      session.recordInteraction(
-        ClassicFeedInteraction(
-          videoId: _id(2),
-          signal: ClassicFeedSignal.positive,
-        ),
-      );
-      pending.complete(_page([5, 6], cursor: 'second'));
-      final result = await next;
-      await session.settled;
-
-      expect(requests.map((r) => r.cursor), [null, 'first', 'second']);
-      expect(requests.last.recentInteractions.single.videoId, _id(2));
-      expect(result.videos.map((v) => v.id), [7, 8].map(_id));
-      expect(
-        session.state.videos.map((v) => v.id),
-        [1, 2, 3, 5, 6, 7, 8].map(_id),
-      );
-    });
+    }
 
     group('loadMore', () {
       test('concurrent calls share one request for the next page', () async {
