@@ -588,6 +588,34 @@ void main() {
         verify(() => communityLabels.prefetch(any())).called(1);
       });
 
+      testWidgets('a successful empty retry reveals the cover on return', (
+        tester,
+      ) async {
+        final watching = Completer<void>();
+        final retry = Completer<void>();
+        Duration? validity;
+        when(() => communityLabels.remainingValidity(any())).thenAnswer(
+          (_) => validity,
+        );
+        when(() => goRouter.push<void>(any(), extra: any(named: 'extra')))
+            .thenAnswer((_) => watching.future);
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+        when(() => communityLabels.prefetch(any()))
+            .thenAnswer((_) => retry.future);
+        await tester.tap(find.byType(SeriesShelfCard));
+        watching.complete();
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+
+        validity = const Duration(minutes: 5);
+        retry.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
       testWidgets('asks again on coming back from the series', (tester) async {
         final watching = Completer<void>();
         when(

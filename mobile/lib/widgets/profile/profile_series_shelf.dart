@@ -324,8 +324,19 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
       isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
     );
     if (!enabled) return;
+    final labels = ref.read(communityContentLabelServiceProvider);
+    final needsAnswer = labels.remainingValidity(coverEpisode) == null;
     runDetached(
-      ref.read(communityContentLabelServiceProvider).prefetch(coverEpisode),
+      labels.prefetch(coverEpisode).then((_) {
+        // A successful empty read doesn't notify the feed. Let the preview
+        // reconsider its placeholder and schedule expiry on this card.
+        if (mounted &&
+            needsAnswer &&
+            entry.coverEpisode?.id == coverEpisode.id &&
+            labels.remainingValidity(coverEpisode) != null) {
+          setState(() {});
+        }
+      }),
       'prefetch community content warnings for series cover',
       logName: 'SeriesShelf',
       category: LogCategory.ui,
