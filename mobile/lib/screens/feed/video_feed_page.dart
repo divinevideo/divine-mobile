@@ -42,7 +42,6 @@ import 'package:openvine/screens/feed/feed_tuning_snackbar.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_error_widget.dart';
-import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/video_nostr_enrichment.dart';
@@ -268,14 +267,14 @@ class _EndSwipeWait {
     required this.anchorKey,
     required this.feedSessionRevision,
     required this.paginationInFlight,
-    required this.analytics,
-  }) : privacyGeneration = analytics.privacyGeneration,
+    required this.readPrivacyGeneration,
+  }) : privacyGeneration = readPrivacyGeneration(),
        paginationStarted = paginationInFlight;
 
   final String anchorKey;
   final int feedSessionRevision;
   final bool paginationInFlight;
-  final AnalyticsService analytics;
+  final int Function() readPrivacyGeneration;
   final int privacyGeneration;
   final Stopwatch timer = clock.stopwatch()..start();
   bool paginationStarted;
@@ -401,11 +400,12 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
         state.videos.lastOrNull?.feedDedupKey != anchor.feedDedupKey) {
       return;
     }
+    final analytics = ref.read(analyticsServiceProvider);
     _endSwipeWait = _EndSwipeWait(
       anchorKey: anchor.feedDedupKey,
       feedSessionRevision: state.feedSessionRevision,
       paginationInFlight: state.isLoadingMore,
-      analytics: ref.read(analyticsServiceProvider),
+      readPrivacyGeneration: () => analytics.privacyGeneration,
     );
   }
 
@@ -437,7 +437,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     if (wait == null) return;
     _endSwipeWait = null;
     wait.timer.stop();
-    if (wait.privacyGeneration != wait.analytics.privacyGeneration) return;
+    if (wait.privacyGeneration != wait.readPrivacyGeneration()) return;
     runDetached(
       _feedPerformanceTracker.trackEndSwipeWait(
         FeedMode.forYou.name,
