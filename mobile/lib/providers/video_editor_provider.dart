@@ -249,6 +249,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   bool get isAutosavedDraft => state.isAutosavedDraft;
 
   int _renderGeneration = 0;
+  int _seriesPickGeneration = 0;
   Future<void>? _activeRenderFuture;
 
   /// The flash check of [_flashCheckVideo] while it runs; see
@@ -718,6 +719,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Library added to a series.
   Future<void> pickSeries(VideoSeriesSelection? selection) async {
     if (state.seriesSelection == selection) return;
+    final pick = ++_seriesPickGeneration;
     final filled = state.inheritedOnlyTags;
     setSeriesSelection(selection);
     // Tags kept from the caption now belong to the creator, even if the
@@ -736,8 +738,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       final ExistingVideoSeries series =>
         await readTags?.call(series) ?? const <String>[],
     };
-    // Another pick, or a closed editor, wins over a slow read.
+    // Another pick, even of the same series, or a closed editor wins over a
+    // slow read.
     if (!ref.mounted ||
+        pick != _seriesPickGeneration ||
         state.seriesSelection != selection ||
         seriesTags.isEmpty) {
       return;

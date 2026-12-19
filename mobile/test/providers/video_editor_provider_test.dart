@@ -844,6 +844,26 @@ void main() {
 
         expect(container.read(videoEditorProvider).tags, isEmpty);
       });
+
+      test('drops a first read when the same series is picked again', () async {
+        final reads = [Completer<List<String>>(), Completer<List<String>>()];
+        final pending = reads.iterator;
+        readTags = (_) => (pending..moveNext()).current.future;
+        final notifier = container.read(videoEditorProvider.notifier);
+
+        final firstPick = notifier.pickSeries(kitchen);
+        await notifier.pickSeries(null);
+        final secondPick = notifier.pickSeries(kitchen);
+        reads.first.complete(['cooking']);
+        await firstPick;
+        expect(container.read(videoEditorProvider).tags, isEmpty);
+        reads.last.complete(['cooking']);
+        await secondPick;
+        expect(container.read(videoEditorProvider).tags, {'cooking'});
+
+        await notifier.pickSeries(null);
+        expect(container.read(videoEditorProvider).tags, isEmpty);
+      });
     });
 
     group('setDraftId', () {
