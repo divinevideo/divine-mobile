@@ -14,6 +14,7 @@ import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/schedule_api_client.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/async_utils.dart';
@@ -47,8 +48,11 @@ typedef ScheduledPublishRecorder = Future<void> Function(
 /// into, if any. Bound to `PublishedSeriesEpisode.appendScheduled`.
 ///
 /// Must be safe to repeat for the same event: it runs before the outbox row
-/// is claimed, so a crash in between runs it again on the next sweep.
-typedef ScheduledSeriesEpisodeAppender = Future<void> Function(Event event);
+/// is claimed, so a crash in between runs it again on the next sweep, as does
+/// [SeriesEpisodeOutcome.retryLater].
+typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
+  Event event,
+);
 
 /// Outcome of a user action on a scheduled post.
 enum ScheduledPostActionOutcome {
@@ -153,6 +157,10 @@ class ScheduledPostCoordinator {
   /// Rows a user action is working on. A sweep leaves them to it, so the two
   /// never broadcast, finalize or park the same row twice.
   final Set<String> _acting = <String>{};
+
+  /// Live posts whose series append is still to be retried. Their rows are no
+  /// longer pending, so they are what keeps the timer armed for them.
+  final Set<String> _awaitingSeries = <String>{};
   List<ScheduledPostServerEntry> _serverOnly = const [];
   final _serverOnlyChanges = StreamController<void>.broadcast();
 
@@ -326,7 +334,8 @@ class ScheduledPostCoordinator {
 
   /// Finishes rows a relay verdict or a publish already settled whose
   /// follow-up never ran: the sweep that wrote them stopped (backgrounded,
-  /// disposed, account switched) or the app died in between. Nothing else
+  /// disposed, account switched), the app died in between, or a live post
+  /// could not join its series yet. Nothing else
   /// reads a terminal row again, and every follow-up that runs before the
   /// row is claimed is safe to repeat — the outward-facing ones run after.
   Future<void> _finalizeSettled() async {
@@ -498,9 +507,16 @@ class ScheduledPostCoordinator {
   /// The post is live: echo it locally, add it to its series and send the
   /// collaborator invites that waited for it, and retire the draft copy and
   /// the outbox row.
+  ///
+  /// Leaves the row for its owner's next sweep when the account switched or
+  /// the coordinator was disposed before the claim: the series is the
+  /// owner's, and only their session can change it.
   Future<void> _finalizePublished(ScheduledPost post) async {
     _withdrawing.remove(post.eventId);
     final event = ScheduledPostsRepository.decodeEvent(post);
+    if (_repository.isAwaitingSeries(post)) {
+      return _retrySeriesAppend(post, event);
+    }
     try {
       await _recordPublish(event, uploadId: post.uploadId);
     } catch (e, stackTrace) {
@@ -513,22 +529,48 @@ class ScheduledPostCoordinator {
       );
     }
     await _deleteDraft(post.draftId);
+    if (_actionAbandoned) return;
     // Before the claim: adding an episode its series already holds changes
     // nothing, and a crash after the claim would lose it for good.
-    await _appendToSeries?.call(event);
+    final series = await _addToSeries(event);
+    if (_actionAbandoned) return;
     // Claim the row before the one follow-up that is not safe to repeat.
     // _finalizeSettled re-runs every published row each sweep, so an invite
-    // sent before the delete goes out again whenever the app dies in
+    // sent before the claim goes out again whenever the app dies in
     // between — as duplicate DMs to a collaborator, with nothing to dedupe
     // them. Losing them to a crash after the claim is what an immediate
     // publish already does.
-    await _repository.delete(post.eventId);
+    switch (series) {
+      case SeriesEpisodeOutcome.settled:
+        await _repository.delete(post.eventId);
+      case SeriesEpisodeOutcome.retryLater:
+        await _repository.markAwaitingSeries(post.eventId);
+        _awaitingSeries.add(post.eventId);
+    }
     await _sendCollaboratorInvites(event);
     Log.info(
       'Scheduled event ${post.eventId} is live',
       name: _logName,
       category: LogCategory.video,
     );
+  }
+
+  Future<SeriesEpisodeOutcome> _addToSeries(Event event) async =>
+      await _appendToSeries?.call(event) ?? SeriesEpisodeOutcome.settled;
+
+  /// Tries again to add the live [post] to its series, the one follow-up an
+  /// earlier pass could not finish, and retires its row once that is settled.
+  Future<void> _retrySeriesAppend(ScheduledPost post, Event event) async {
+    if (_actionAbandoned) return;
+    final series = await _addToSeries(event);
+    if (_actionAbandoned) return;
+    switch (series) {
+      case SeriesEpisodeOutcome.settled:
+        _awaitingSeries.remove(post.eventId);
+        await _repository.delete(post.eventId);
+      case SeriesEpisodeOutcome.retryLater:
+        _awaitingSeries.add(post.eventId);
+    }
   }
 
   /// The post was withdrawn: its draft copy becomes an ordinary draft again,
@@ -883,6 +925,10 @@ class ScheduledPostCoordinator {
       final untilSync = _syncInterval - elapsed;
       final syncWait = untilSync.isNegative ? Duration.zero : untilSync;
       if (delay == null || syncWait < delay) delay = syncWait;
+    }
+    if (_awaitingSeries.isNotEmpty &&
+        (delay == null || _syncInterval < delay)) {
+      delay = _syncInterval;
     }
     if (delay == null) return;
     if (delay < _minTimerDelay) delay = _minTimerDelay;

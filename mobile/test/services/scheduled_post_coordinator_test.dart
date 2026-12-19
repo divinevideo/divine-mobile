@@ -16,6 +16,7 @@ import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/schedule_api_client.dart';
 import 'package:openvine/services/scheduled_post_coordinator.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -77,6 +78,8 @@ void main() {
   late Object? broadcastError;
   late List<(Event, String?)> recorded;
   late List<(Event, ScheduledPost?)> seriesAppends;
+  late SeriesEpisodeOutcome seriesOutcome;
+  late Future<void> Function()? duringSeriesAppend;
   late bool signerFails;
   late String signingPubkey;
   late bool dropOwnershipDuringSign;
@@ -101,6 +104,8 @@ void main() {
     broadcastError = null;
     recorded = [];
     seriesAppends = [];
+    seriesOutcome = SeriesEpisodeOutcome.settled;
+    duringSeriesAppend = null;
     signerFails = false;
     signingPubkey = owner;
     dropOwnershipDuringSign = false;
@@ -147,8 +152,11 @@ void main() {
       draftService: draftService,
       collaboratorInviteService: inviteService,
       // Records the outbox row as it stands when the episode is added.
-      appendToSeries: (event) async =>
-          seriesAppends.add((event, await repository.getById(event.id))),
+      appendToSeries: (event) async {
+        seriesAppends.add((event, await repository.getById(event.id)));
+        await duringSeriesAppend?.call();
+        return seriesOutcome;
+      },
       appForegroundStream: foreground.stream,
       retryTriggerStream: reconnect.stream,
       outboxChangedStream: repository.changes,
@@ -538,6 +546,196 @@ void main() {
           [for (final (event, _) in seriesAppends) event.id],
           [first.id, second.id],
         );
+      });
+
+      group('a live post whose owner is gone before its row is claimed', () {
+        late Event event;
+
+        setUp(() async {
+          event = buildEvent(collab: true);
+          await enqueue(event, status: ScheduledPostStatus.scheduled);
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              serverEntry(event, ScheduledPostServerState.published),
+            ]),
+          );
+        });
+
+        Future<void> expectRowLeftForOwner() async {
+          expect(
+            (await repository.getById(event.id))?.status,
+            ScheduledPostStatus.published,
+          );
+          verifyNever(
+            () => inviteService.sendInvites(
+              collaboratorPubkeys: any(named: 'collaboratorPubkeys'),
+              creatorPubkey: any(named: 'creatorPubkey'),
+              videoAddress: any(named: 'videoAddress'),
+              title: any(named: 'title'),
+              thumbnailUrl: any(named: 'thumbnailUrl'),
+              relayHint: any(named: 'relayHint'),
+            ),
+          );
+        }
+
+        test('is not appended after an account switch, and is once the owner '
+            'is back', () async {
+          when(() => draftService.deleteDraft(any())).thenAnswer((_) async {
+            currentPubkey = collaborator;
+          });
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, isEmpty);
+          await expectRowLeftForOwner();
+
+          when(() => draftService.deleteDraft(any())).thenAnswer((_) async {});
+          currentPubkey = owner;
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends.single.$1.id, event.id);
+          expect(await repository.getById(event.id), isNull);
+        });
+
+        test('is not appended once the coordinator is disposed', () async {
+          when(() => draftService.deleteDraft(any())).thenAnswer((_) async {
+            unawaited(coordinator.dispose());
+          });
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, isEmpty);
+          await expectRowLeftForOwner();
+        });
+
+        test('keeps its row when the account switches during the '
+            'append', () async {
+          duringSeriesAppend = () async => currentPubkey = collaborator;
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(1));
+          await expectRowLeftForOwner();
+
+          duringSeriesAppend = null;
+          currentPubkey = owner;
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(2));
+          expect(await repository.getById(event.id), isNull);
+        });
+
+        test('keeps its row when the coordinator is disposed during the '
+            'append', () async {
+          duringSeriesAppend = () async => unawaited(coordinator.dispose());
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(1));
+          await expectRowLeftForOwner();
+        });
+      });
+
+      group('a live post whose series append is to be retried', () {
+        late Event event;
+
+        setUp(() async {
+          event = buildEvent(collab: true);
+          await enqueue(event, status: ScheduledPostStatus.scheduled);
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              serverEntry(event, ScheduledPostServerState.published),
+            ]),
+          );
+          seriesOutcome = SeriesEpisodeOutcome.retryLater;
+        });
+
+        void verifyInvitedOnce() => verify(
+          () => inviteService.sendInvites(
+            collaboratorPubkeys: {collaborator},
+            creatorPubkey: owner,
+            videoAddress: '34236:$owner:video-1',
+            title: 'Plants',
+            thumbnailUrl: 'https://cdn.example.com/thumb.jpg',
+            relayHint: 'wss://relay.divine.video',
+          ),
+        ).called(1);
+
+        test('joins on a later sweep, which repeats nothing else', () async {
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(1));
+          expect(await repository.getById(event.id), isNotNull);
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(2));
+          expect(await repository.getById(event.id), isNotNull);
+
+          seriesOutcome = SeriesEpisodeOutcome.settled;
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(3));
+          expect(await repository.getById(event.id), isNull);
+          expect(recorded, hasLength(1));
+          verify(() => draftService.deleteDraft('draft-1')).called(1);
+          verifyInvitedOnce();
+        });
+
+        test('keeps a timer armed until it has joined', () async {
+          await coordinator.initialize();
+          await pumpEventQueue();
+
+          expect(await repository.pending(), isEmpty);
+          expect(await repository.getById(event.id), isNotNull);
+          expect(coordinator.armedDelay, const Duration(minutes: 5));
+
+          seriesOutcome = SeriesEpisodeOutcome.settled;
+          await coordinator.sweep(force: true);
+          await pumpEventQueue();
+
+          expect(await repository.getById(event.id), isNull);
+          expect(coordinator.hasTimer, isFalse);
+        });
+
+        test('joins after a restart, which repeats nothing else', () async {
+          await coordinator.sweep(force: true);
+          await coordinator.dispose();
+          final appendedAfterRestart = <String>[];
+          final recordedAfterRestart = <String>[];
+          final restarted = ScheduledPostCoordinator(
+            repository: repository,
+            broadcast: (event, {isRetry = false}) async =>
+                EventPublishOutcome.published,
+            recordPublish: (event, {uploadId}) async =>
+                recordedAfterRestart.add(event.id),
+            sign: ({
+              required int kind,
+              required String content,
+              List<List<String>>? tags,
+              int? createdAt,
+            }) async => null,
+            draftService: draftService,
+            collaboratorInviteService: inviteService,
+            appendToSeries: (event) async {
+              appendedAfterRestart.add(event.id);
+              return SeriesEpisodeOutcome.settled;
+            },
+            appForegroundStream: foreground.stream,
+            retryTriggerStream: reconnect.stream,
+            outboxChangedStream: repository.changes,
+            currentPubkey: () => owner,
+            now: () => now,
+          );
+          addTearDown(restarted.dispose);
+
+          await restarted.sweep(force: true);
+
+          expect(appendedAfterRestart, [event.id]);
+          expect(recordedAfterRestart, isEmpty);
+          expect(await repository.getById(event.id), isNull);
+          verifyInvitedOnce();
+        });
       });
 
       test('logs a collaborator invite that did not go out', () async {

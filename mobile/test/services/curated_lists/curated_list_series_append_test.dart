@@ -1623,11 +1623,43 @@ void main() {
         test('a series this device does not hold', () async {
           final service = await buildService();
 
+          when(
+            () => client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer((i) => completedOwnedListSnapshot(i, relayEvents));
+          await service.fetchUserListsFromRelays(force: true);
+
           final result = await service.appendToSeries('no-series', _episode1);
 
-          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(
+            result,
+            isA<SeriesAppendSeriesUnavailable>().having(
+              (unavailable) => unavailable.mayStillArrive,
+              'mayStillArrive',
+              isFalse,
+            ),
+          );
           expect(sent, isEmpty);
           expect(forgotten, isEmpty);
+        });
+
+        test('a series the relays may still bring, before the lists are read '
+            'from them', () async {
+          final service = await buildService();
+
+          final result = await service.appendToSeries('no-series', _episode1);
+
+          expect(
+            result,
+            isA<SeriesAppendSeriesUnavailable>().having(
+              (unavailable) => unavailable.mayStillArrive,
+              'mayStillArrive',
+              isTrue,
+            ),
+          );
         });
 
         test('a series by another account', () async {

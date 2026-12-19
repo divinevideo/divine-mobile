@@ -394,7 +394,13 @@ class ScheduledPostsRepository {
     final serverOnly = <ScheduledPostServerEntry>[];
     var changed = false;
 
-    for (final entry in result.entries) {
+    // In publish order, as the local rows are: episodes of one series that
+    // went live while the app was closed join it in the order they went out.
+    // Each row is written on its own, so this order also holds for the rows a
+    // crash partway leaves published.
+    final entries = [...result.entries]
+      ..sort((a, b) => a.publishAt.compareTo(b.publishAt));
+    for (final entry in entries) {
       final post = local[entry.eventId];
       if (post == null) {
         if (entry.state == ScheduledPostServerState.schedule) {
@@ -451,9 +457,6 @@ class ScheduledPostsRepository {
     }
 
     if (changed) _notify();
-    // In publish order, as the local rows are: episodes of one series that
-    // went live while the app was closed join it in the order they went out.
-    published.sort((a, b) => a.publishAt.compareTo(b.publishAt));
     return ScheduledPostSyncResult(
       succeeded: true,
       published: published,
@@ -572,6 +575,24 @@ class ScheduledPostsRepository {
     );
     _notify();
   }
+
+  /// Kept as the stored reason of a published row that only waits to join its
+  /// series.
+  static const _awaitingSeriesReason = 'awaiting series';
+
+  /// Keeps the published row of [eventId] for its series alone: every other
+  /// follow-up of its publish is done, and must not run again.
+  ///
+  /// Does not notify: nothing can have changed for a sweep to act on yet.
+  Future<void> markAwaitingSeries(String eventId) => _dao.updateStatus(
+    eventId: eventId,
+    failureReason: _awaitingSeriesReason,
+  );
+
+  /// Whether [post] went live and only still has to join its series.
+  bool isAwaitingSeries(ScheduledPost post) =>
+      post.status == ScheduledPostStatus.published &&
+      post.failureReason == _awaitingSeriesReason;
 
   Future<void> markFailed(String eventId, String reason) async {
     await _dao.updateStatus(

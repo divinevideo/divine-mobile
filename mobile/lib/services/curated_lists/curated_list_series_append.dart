@@ -45,7 +45,12 @@ final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
 /// owns: the list is missing, is not a series, is private, or is someone
 /// else's.
 final class SeriesAppendSeriesUnavailable extends SeriesAppendResult {
-  const SeriesAppendSeriesUnavailable();
+  const SeriesAppendSeriesUnavailable({this.mayStillArrive = false});
+
+  /// Whether the series is only missing because this session has not finished
+  /// reading the account's lists from the relays. An account switch clears
+  /// the saved lists, so right after switching back every series is missing.
+  final bool mayStillArrive;
 }
 
 /// The episode is not a `34236:<pubkey>:<d-tag>` address by the signed-in
@@ -83,7 +88,12 @@ extension _CuratedListSeriesAppend on CuratedListService {
       return const SeriesAppendInvalidEpisode();
     }
     final series = getListById(seriesId);
-    if (series == null || !_isSeriesOwnedBy(owner, series)) {
+    if (series == null) {
+      return SeriesAppendSeriesUnavailable(
+        mayStillArrive: !_hasSyncedWithRelays,
+      );
+    }
+    if (!_isSeriesOwnedBy(owner, series)) {
       return const SeriesAppendSeriesUnavailable();
     }
 

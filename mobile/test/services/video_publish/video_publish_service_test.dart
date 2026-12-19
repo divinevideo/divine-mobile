@@ -40,7 +40,7 @@ import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart'
-    show AppendSeriesEpisode;
+    show AppendSeriesEpisode, SeriesEpisodeOutcome;
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -4203,7 +4203,10 @@ void main() {
         );
 
         final result = await scheduledService(
-          appendToSeries: (_, episode) async => appended.add(episode),
+          appendToSeries: (_, episode) async {
+            appended.add(episode);
+            return SeriesEpisodeOutcome.settled;
+          },
         ).publishVideo(draft: draft);
 
         expect(result, isA<PublishScheduled>());
@@ -4683,6 +4686,7 @@ void main() {
           appendToSeries: (seriesId, episode) async {
             steps.add('append');
             appended.add((seriesId, episode));
+            return SeriesEpisodeOutcome.settled;
           },
         );
       });

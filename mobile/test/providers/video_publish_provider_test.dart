@@ -53,6 +53,7 @@ import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show
         ExportedLayer,
@@ -785,7 +786,8 @@ void main() {
           scheduledPostsRepositoryProvider.overrideWithValue(null),
           appendSeriesEpisodeProvider.overrideWith((ref) {
             appendReads++;
-            return (seriesId, episodeCoordinate) async {};
+            return (seriesId, episodeCoordinate) async =>
+                SeriesEpisodeOutcome.settled;
           }),
         ],
       );

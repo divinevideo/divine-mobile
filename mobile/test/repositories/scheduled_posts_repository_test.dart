@@ -18,6 +18,34 @@ class _MockScheduleApiClient extends Mock implements ScheduleApiClient {}
 
 class _FakeEvent extends Fake implements Event {}
 
+/// Dies after one status write, as an app killed partway through a sync does.
+class _DyingDao extends ScheduledPostsDao {
+  _DyingDao(super.attachedDatabase);
+
+  bool _wrote = false;
+
+  @override
+  Future<bool> updateStatus({
+    required String eventId,
+    ScheduledPostStatus? status,
+    String? failureReason,
+    bool clearFailureReason = false,
+    DateTime? attemptedAt,
+    bool resetAttempts = false,
+  }) {
+    if (_wrote) throw StateError('killed');
+    _wrote = true;
+    return super.updateStatus(
+      eventId: eventId,
+      status: status,
+      failureReason: failureReason,
+      clearFailureReason: clearFailureReason,
+      attemptedAt: attemptedAt,
+      resetAttempts: resetAttempts,
+    );
+  }
+}
+
 void main() {
   const owner =
       'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
@@ -69,11 +97,12 @@ void main() {
     String eventId,
     ScheduledPostServerState state, {
     String failureReason = '',
+    DateTime? at,
   }) {
     return ScheduledPostServerEntry(
       eventId: eventId,
       kind: 34236,
-      publishAt: publishAt.millisecondsSinceEpoch ~/ 1000,
+      publishAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
       state: state,
       failureReason: failureReason,
     );
@@ -513,6 +542,40 @@ void main() {
         expect(
           (await repository.getById(withdrawn.id))!.status,
           ScheduledPostStatus.cancelled,
+        );
+      });
+
+      test('a sync cut short leaves the earliest post published, whatever '
+          'order the relay lists them in', () async {
+        final later = publishAt.add(const Duration(hours: 1));
+        final first = buildEvent(d: 'first');
+        final second = buildEvent(d: 'second', at: later);
+        for (final e in [first, second]) {
+          await repository.enqueue(event: e, draftId: 'draft-${e.id}');
+        }
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            entry(second.id, ScheduledPostServerState.published, at: later),
+            entry(first.id, ScheduledPostServerState.published),
+          ]),
+        );
+        final dying = ScheduledPostsRepository(
+          dao: _DyingDao(database),
+          client: client,
+          ownerPubkey: owner,
+          now: () => clockNow,
+        );
+        addTearDown(dying.dispose);
+
+        await expectLater(dying.syncFromServer(), throwsStateError);
+
+        expect(
+          (await repository.getById(first.id))!.status,
+          ScheduledPostStatus.published,
+        );
+        expect(
+          (await repository.getById(second.id))!.status,
+          ScheduledPostStatus.pendingSubmit,
         );
       });
 

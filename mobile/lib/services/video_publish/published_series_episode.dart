@@ -9,10 +9,19 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+/// What became of adding a published video to its series.
+enum SeriesEpisodeOutcome {
+  /// The video is in its series, or trying again cannot put it there.
+  settled,
+
+  /// The video was not added, and a later try may add it.
+  retryLater,
+}
+
 /// Appends the published video at [episodeCoordinate]
 /// (`34236:<pubkey>:<d-tag>`) to the end of its creator's series [seriesId]
 /// (`<pubkey>:<d-tag>`).
-typedef AppendSeriesEpisode = Future<void> Function(
+typedef AppendSeriesEpisode = Future<SeriesEpisodeOutcome> Function(
   String seriesId,
   String episodeCoordinate,
 );
@@ -101,12 +110,14 @@ class PublishedSeriesEpisode {
   /// Appending an episode the series already holds changes nothing, so a
   /// second call for the same event is harmless.
   ///
-  /// Never throws: the video is out either way.
-  Future<void> appendScheduled(Event event) async {
+  /// Never throws: the video is out either way, and an append that threw is
+  /// [SeriesEpisodeOutcome.retryLater]. An event in no series is settled, and
+  /// so is every event while series are off.
+  Future<SeriesEpisodeOutcome> appendScheduled(Event event) async {
     final append = _append;
-    if (append == null) return;
+    if (append == null) return SeriesEpisodeOutcome.settled;
     final dTag = event.dTagValue;
-    if (dTag.isEmpty) return;
+    if (dTag.isEmpty) return SeriesEpisodeOutcome.settled;
     for (final tag in event.tags) {
       if (tag.length < 4 || tag[0] != 'a' || tag[3] != videoSeriesTagMarker) {
         continue;
@@ -115,18 +126,18 @@ class PublishedSeriesEpisode {
       // Only a series by the video's own creator can hold it.
       if (series == null || series[1] != event.pubkey) continue;
       final episode = '${event.kind}:${event.pubkey}:$dTag';
-      await _appendSafely(append, series, episode);
-      return;
+      return _appendSafely(append, series, episode);
     }
+    return SeriesEpisodeOutcome.settled;
   }
 
-  static Future<void> _appendSafely(
+  static Future<SeriesEpisodeOutcome> _appendSafely(
     AppendSeriesEpisode append,
     RegExpMatch series,
     String episode,
   ) async {
     try {
-      await append('${series[1]}:${series[2]}', episode);
+      return await append('${series[1]}:${series[2]}', episode);
     } on Object catch (error, stackTrace) {
       Log.error(
         'Adding $episode to series ${series[0]} failed',
@@ -134,6 +145,7 @@ class PublishedSeriesEpisode {
         error: error,
         stackTrace: stackTrace,
       );
+      return SeriesEpisodeOutcome.retryLater;
     }
   }
 }
