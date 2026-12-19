@@ -412,47 +412,54 @@ class ScheduledPostsRepository {
           post.status == ScheduledPostStatus.cancelled) {
         continue;
       }
+      final status = switch (entry.state) {
+        ScheduledPostServerState.schedule =>
+          post.status == ScheduledPostStatus.pendingSubmit
+              ? ScheduledPostStatus.scheduled
+              : null,
+        ScheduledPostServerState.published => ScheduledPostStatus.published,
+        ScheduledPostServerState.failed =>
+          post.status == ScheduledPostStatus.failed &&
+                  post.failureReason == entry.failureReason
+              ? null
+              : ScheduledPostStatus.failed,
+        ScheduledPostServerState.cancel => ScheduledPostStatus.cancelled,
+      };
+      if (status == null) continue;
+
+      // While this snapshot was being applied, a withdrawal could have
+      // claimed this row. Only report transitions the sync actually made.
+      final applied = await _dao.transaction(() async {
+        final current = await _dao.getById(post.eventId);
+        if (current == null ||
+            current.status == ScheduledPostStatus.published ||
+            current.status == ScheduledPostStatus.cancelled) {
+          return false;
+        }
+        return _dao.updateStatus(
+          eventId: post.eventId,
+          status: status,
+          failureReason: status == ScheduledPostStatus.failed
+              ? entry.failureReason
+              : null,
+          clearFailureReason:
+              status == ScheduledPostStatus.published ||
+              status == ScheduledPostStatus.scheduled,
+        );
+      });
+      if (!applied) continue;
+      changed = true;
       switch (entry.state) {
         case ScheduledPostServerState.schedule:
-          if (post.status == ScheduledPostStatus.pendingSubmit) {
-            await _dao.updateStatus(
-              eventId: post.eventId,
-              status: ScheduledPostStatus.scheduled,
-              clearFailureReason: true,
-            );
-            changed = true;
-          }
+          break;
         case ScheduledPostServerState.published:
-          await _dao.updateStatus(
-            eventId: post.eventId,
-            status: ScheduledPostStatus.published,
-            clearFailureReason: true,
-          );
-          published.add(post.copyWith(status: ScheduledPostStatus.published));
-          changed = true;
+          published.add(post.copyWith(status: status));
         case ScheduledPostServerState.failed:
-          if (post.status != ScheduledPostStatus.failed ||
-              post.failureReason != entry.failureReason) {
-            await _dao.updateStatus(
-              eventId: post.eventId,
-              status: ScheduledPostStatus.failed,
-              failureReason: entry.failureReason,
-            );
-            failed.add(
-              post.copyWith(
-                status: ScheduledPostStatus.failed,
-                failureReason: entry.failureReason,
-              ),
-            );
-            changed = true;
-          }
-        case ScheduledPostServerState.cancel:
-          await _dao.updateStatus(
-            eventId: post.eventId,
-            status: ScheduledPostStatus.cancelled,
+          failed.add(
+            post.copyWith(status: status, failureReason: entry.failureReason),
           );
-          cancelled.add(post.copyWith(status: ScheduledPostStatus.cancelled));
-          changed = true;
+        case ScheduledPostServerState.cancel:
+          cancelled.add(post.copyWith(status: status));
       }
     }
 
@@ -483,53 +490,61 @@ class ScheduledPostsRepository {
     final post = await _dao.getById(eventId);
     if (post == null) return ScheduledPostCancelOutcome.cancelled;
 
-    if (post.status == ScheduledPostStatus.scheduled) {
-      final result = await _client.cancel(eventId);
-      if (!owned()) return ScheduledPostCancelOutcome.failure;
-      switch (result) {
-        case ScheduleCancelled():
-        case ScheduleCancelNotFound():
-          break;
-        case ScheduleCancelConflict():
-          // The relay no longer holds it as pending; only the state it
-          // reports says whether that means published or withdrawn.
-          switch (await _serverState(eventId)) {
-            case ScheduledPostServerState.published:
-              if (!owned()) return ScheduledPostCancelOutcome.failure;
-              await markPublished(eventId);
-              return ScheduledPostCancelOutcome.alreadyPublished;
-            case ScheduledPostServerState.cancel:
-            case ScheduledPostServerState.failed:
-              break;
-            case ScheduledPostServerState.schedule:
-            case null:
-              return ScheduledPostCancelOutcome.failure;
-          }
-          if (!owned()) return ScheduledPostCancelOutcome.failure;
-        case ScheduleCancelTransientFailure(:final unavailable):
-          return unavailable
-              ? ScheduledPostCancelOutcome.unavailable
-              : ScheduledPostCancelOutcome.failure;
-      }
+    if (post.status == ScheduledPostStatus.published) {
+      return ScheduledPostCancelOutcome.alreadyPublished;
     }
 
+    final result = post.status == ScheduledPostStatus.scheduled
+        ? await cancelRemote(eventId, stillOwner: stillOwner)
+        : ScheduledPostCancelOutcome.cancelled;
     if (!owned()) return ScheduledPostCancelOutcome.failure;
-    await _dao.updateStatus(
-      eventId: eventId,
-      status: ScheduledPostStatus.cancelled,
-    );
-    _notify();
-    return ScheduledPostCancelOutcome.cancelled;
+
+    // A sync can find the post live during either the DELETE or the
+    // conflict lookup. Never overwrite that verdict or its series marker.
+    var changed = false;
+    final outcome = await _dao.transaction(() async {
+      final current = await _dao.getById(eventId);
+      if (!owned()) return ScheduledPostCancelOutcome.failure;
+      if (current?.status == ScheduledPostStatus.published) {
+        return ScheduledPostCancelOutcome.alreadyPublished;
+      }
+      // A sweep may already have retired a live row. Its disappearance
+      // cannot authorize publishing a replacement.
+      if (current == null && result == ScheduledPostCancelOutcome.cancelled) {
+        return ScheduledPostCancelOutcome.failure;
+      }
+      if (current != null &&
+          (result == ScheduledPostCancelOutcome.cancelled ||
+              result == ScheduledPostCancelOutcome.alreadyPublished)) {
+        final live = result == ScheduledPostCancelOutcome.alreadyPublished;
+        changed = await _dao.updateStatus(
+          eventId: eventId,
+          status: live
+              ? ScheduledPostStatus.published
+              : ScheduledPostStatus.cancelled,
+          clearFailureReason: live,
+        );
+      }
+      return result;
+    });
+    if (changed) _notify();
+    return outcome;
   }
 
-  /// Withdraws a post this device has no row for — one scheduled from
-  /// another device — from the relay.
-  Future<ScheduledPostCancelOutcome> cancelRemote(String eventId) async {
+  /// Withdraws a post from the relay without changing any local row.
+  /// Also used directly for posts scheduled on another device.
+  Future<ScheduledPostCancelOutcome> cancelRemote(
+    String eventId, {
+    bool Function()? stillOwner,
+  }) async {
     switch (await _client.cancel(eventId)) {
       case ScheduleCancelled():
       case ScheduleCancelNotFound():
         return ScheduledPostCancelOutcome.cancelled;
       case ScheduleCancelConflict():
+        if (stillOwner?.call() == false) {
+          return ScheduledPostCancelOutcome.failure;
+        }
         return switch (await _serverState(eventId)) {
           ScheduledPostServerState.published =>
             ScheduledPostCancelOutcome.alreadyPublished,

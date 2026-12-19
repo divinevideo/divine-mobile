@@ -18,6 +18,20 @@ class _MockScheduleApiClient extends Mock implements ScheduleApiClient {}
 
 class _FakeEvent extends Fake implements Event {}
 
+/// Lets another writer settle a row after sync takes its outbox snapshot.
+class _StaleSnapshotDao extends ScheduledPostsDao {
+  _StaleSnapshotDao(super.attachedDatabase, this.afterRead);
+
+  final Future<void> Function() afterRead;
+
+  @override
+  Future<List<ScheduledPost>> listForOwner(String ownerPubkey) async {
+    final rows = await super.listForOwner(ownerPubkey);
+    await afterRead();
+    return rows;
+  }
+}
+
 /// Dies after one status write, as an app killed partway through a sync does.
 class _DyingDao extends ScheduledPostsDao {
   _DyingDao(super.attachedDatabase);
@@ -545,6 +559,46 @@ void main() {
         );
       });
 
+      test(
+        'a stale sync cannot erase a series retry claimed by cancel',
+        () async {
+          final event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            status: ScheduledPostStatus.scheduled,
+          );
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelConflict('published'),
+          );
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(event.id, ScheduledPostServerState.published),
+            ]),
+          );
+          final syncing = ScheduledPostsRepository(
+            dao: _StaleSnapshotDao(database, () async {
+              expect(
+                await repository.cancelOnServer(event.id),
+                ScheduledPostCancelOutcome.alreadyPublished,
+              );
+              await repository.markAwaitingSeries(event.id);
+            }),
+            client: client,
+            ownerPubkey: owner,
+          );
+          addTearDown(syncing.dispose);
+
+          final result = await syncing.syncFromServer();
+
+          expect(
+            repository.isAwaitingSeries((await repository.list()).single),
+            isTrue,
+          );
+          expect(result.published, isEmpty);
+        },
+      );
+
       test('a sync cut short leaves the earliest post published, whatever '
           'order the relay lists them in', () async {
         final later = publishAt.add(const Duration(hours: 1));
@@ -723,6 +777,22 @@ void main() {
           );
         },
       );
+
+      test('preserves an already published row awaiting its series', () async {
+        final event = buildEvent();
+        await repository.enqueue(event: event, draftId: 'draft-1');
+        await repository.markPublished(event.id);
+        await repository.markAwaitingSeries(event.id);
+
+        final outcome = await repository.cancelOnServer(event.id);
+
+        expect(outcome, ScheduledPostCancelOutcome.alreadyPublished);
+        verifyNever(() => client.cancel(any()));
+        expect(
+          repository.isAwaitingSeries((await repository.list()).single),
+          isTrue,
+        );
+      });
 
       test('cancels a never-handed-off row without a round trip', () async {
         final event = buildEvent();

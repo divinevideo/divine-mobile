@@ -303,7 +303,7 @@ class ScheduledPostCoordinator {
       }
       if (_stop) return;
       for (final post in sync.published) {
-        await _finalizePublished(post);
+        await _finalizePublished(post.eventId);
       }
       for (final post in sync.cancelled) {
         await _finalizeCancelled(post);
@@ -344,7 +344,7 @@ class ScheduledPostCoordinator {
       if (_acting.contains(post.eventId)) continue;
       switch (post.status) {
         case ScheduledPostStatus.published:
-          await _finalizePublished(post);
+          await _finalizePublished(post.eventId);
         case ScheduledPostStatus.cancelled:
           await _finalizeCancelled(post);
         case ScheduledPostStatus.pendingSubmit:
@@ -433,7 +433,7 @@ class ScheduledPostCoordinator {
     }
     if (_disposed) return true;
     await _repository.markPublished(row.eventId);
-    await _finalizePublished(row);
+    await _finalizePublished(row.eventId);
     return true;
   }
 
@@ -463,7 +463,7 @@ class ScheduledPostCoordinator {
     _lastSyncAt = _now();
     _publishServerOnly(sync.serverOnly);
     for (final published in sync.published) {
-      await _finalizePublished(published);
+      await _finalizePublished(published.eventId);
     }
     if (_stop) return null;
     for (final cancelled in sync.cancelled) {
@@ -504,6 +504,27 @@ class ScheduledPostCoordinator {
     return replacement;
   }
 
+  // A relay sync and a withdrawal can both learn of the same publication.
+  // Only one may claim the row and send the collaborator invites.
+  final _finalizing = <String>{};
+
+  Future<void> _finalizePublished(String eventId) async {
+    if (!_finalizing.add(eventId)) return;
+    try {
+      // The other path may already have retired the row or marked it for
+      // the series retry alone. The pre-withdrawal copy cannot tell us.
+      final current = await _repository.getById(eventId);
+      if (_actionAbandoned ||
+          current == null ||
+          current.status != ScheduledPostStatus.published) {
+        return;
+      }
+      await _finishPublished(current);
+    } finally {
+      _finalizing.remove(eventId);
+    }
+  }
+
   /// The post is live: echo it locally, add it to its series and send the
   /// collaborator invites that waited for it, and retire the draft copy and
   /// the outbox row.
@@ -511,7 +532,7 @@ class ScheduledPostCoordinator {
   /// Leaves the row for its owner's next sweep when the account switched or
   /// the coordinator was disposed before the claim: the series is the
   /// owner's, and only their session can change it.
-  Future<void> _finalizePublished(ScheduledPost post) async {
+  Future<void> _finishPublished(ScheduledPost post) async {
     _withdrawing.remove(post.eventId);
     final event = ScheduledPostsRepository.decodeEvent(post);
     if (_repository.isAwaitingSeries(post)) {
@@ -758,7 +779,7 @@ class ScheduledPostCoordinator {
           await _finalizeCancelled(post);
           return ScheduledPostActionOutcome.done;
         case ScheduledPostCancelOutcome.alreadyPublished:
-          await _finalizePublished(post);
+          await _finalizePublished(post.eventId);
           return ScheduledPostActionOutcome.alreadyPublished;
         case ScheduledPostCancelOutcome.unavailable:
           // The relay never heard the withdrawal, so the row stays as it is
@@ -957,7 +978,7 @@ class ScheduledPostCoordinator {
       case ScheduledPostCancelOutcome.cancelled:
         return ScheduledPostActionOutcome.done;
       case ScheduledPostCancelOutcome.alreadyPublished:
-        await _finalizePublished(post);
+        await _finalizePublished(post.eventId);
         return ScheduledPostActionOutcome.alreadyPublished;
       case ScheduledPostCancelOutcome.unavailable:
         return ScheduledPostActionOutcome.unavailable;

@@ -677,6 +677,99 @@ void main() {
           ),
         ).called(1);
 
+        group('a sweep finds publication while cancellation is in flight', () {
+          late Completer<ScheduleCancelResult> answer;
+          late Future<ScheduledPostActionOutcome> cancelling;
+
+          setUp(() async {
+            when(
+              () => client.list(),
+            ).thenAnswer((_) async => const ScheduleListLoaded([]));
+            await coordinator.initialize();
+            await pumpEventQueue();
+
+            final sent = Completer<void>();
+            answer = Completer<ScheduleCancelResult>();
+            when(() => client.cancel(event.id)).thenAnswer((_) {
+              sent.complete();
+              return answer.future;
+            });
+            cancelling = coordinator.cancel(event.id);
+            await sent.future;
+            when(() => client.list()).thenAnswer(
+              (_) async => ScheduleListLoaded([
+                serverEntry(event, ScheduledPostServerState.published),
+              ]),
+            );
+          });
+
+          for (final result in [
+            const ScheduleCancelConflict('published'),
+            const ScheduleCancelNotFound(),
+            const ScheduleCancelled(),
+            const ScheduleCancelTransientFailure('offline', unavailable: true),
+          ]) {
+            test(
+              '${result.runtimeType} retries only the series append',
+              () async {
+                await coordinator.sweep(force: true);
+                await pumpEventQueue();
+                expect(
+                  repository.isAwaitingSeries((await repository.list()).single),
+                  isTrue,
+                );
+                expect(coordinator.hasTimer, isTrue);
+
+                seriesOutcome = SeriesEpisodeOutcome.settled;
+                answer.complete(result);
+                expect(
+                  await cancelling,
+                  ScheduledPostActionOutcome.alreadyPublished,
+                );
+                await pumpEventQueue();
+
+                expect(recorded, hasLength(1));
+                verifyInvitedOnce();
+                verify(() => draftService.deleteDraft('draft-1')).called(1);
+                expect(seriesAppends.map((entry) => entry.$1.id), [
+                  event.id,
+                  event.id,
+                ]);
+                expect(await repository.list(), isEmpty);
+                expect(coordinator.hasTimer, isFalse);
+              },
+            );
+          }
+
+          test('a conflict during the append cannot finalize twice', () async {
+            duringSeriesAppend = () async {
+              duringSeriesAppend = null;
+              answer.complete(const ScheduleCancelConflict('published'));
+              await pumpEventQueue();
+            };
+            await coordinator.sweep(force: true);
+            expect(
+              await cancelling,
+              ScheduledPostActionOutcome.alreadyPublished,
+            );
+            await pumpEventQueue();
+
+            expect(recorded, hasLength(1));
+            expect(
+              repository.isAwaitingSeries((await repository.list()).single),
+              isTrue,
+            );
+            expect(coordinator.hasTimer, isTrue);
+            seriesOutcome = SeriesEpisodeOutcome.settled;
+            await coordinator.sweep();
+            await pumpEventQueue();
+
+            expect(await repository.list(), isEmpty);
+            expect(coordinator.hasTimer, isFalse);
+            verifyInvitedOnce();
+          });
+        });
+
         group('a Library menu opened before publication', () {
           final actions = {
             'cancel': () => coordinator.cancel(event.id),
