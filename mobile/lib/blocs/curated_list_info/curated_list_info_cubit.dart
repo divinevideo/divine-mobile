@@ -271,6 +271,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     required Set<String> picked,
     String? viewerPubkey,
   }) {
+    // TODO(#8198): No screen calls this while video lists hide collaborators
+    // (#10501). Kept so the collaboration work can let owners choose them.
     _refreshRecoveryHold();
     if (!state.canEdit || isClosed || !isSessionCurrent) return;
     final baseline = state.collaboratorsEdited

@@ -17,18 +17,19 @@ import 'package:pro_image_editor/pro_image_editor.dart' show Layer;
 extension DraftContentWarnings on DivineVideoDraft {
   /// The content warnings the draft makes mandatory.
   ///
-  /// Once its final render holds a current flash check, that measurement
-  /// decides (see [measuredContentWarningsFor]). Until then, and when the
-  /// check failed, its video effects decide as well, read from the same
+  /// Once its final render holds a flash check that decides (see
+  /// [flashCheckDecides]), that measurement decides alone (see
+  /// [measuredContentWarningsFor]). Until then, and when the check failed or
+  /// passed over a crossing, its video effects decide as well, read from the same
   /// editor metadata the render uses (see [DraftEditMeta.editMeta] and
   /// [requiredContentLabelsForEffects]), and so do flashing effects baked
   /// into its clips, active detached layers or final render (see
   /// [bakedEffectContentWarningsFor]) and the flash transitions between its
-  /// clips (see [transitionContentWarningsFor]); see [hasCurrentFlashCheck]
+  /// clips (see [transitionContentWarningsFor]); see [flashCheckDecides]
   /// for why.
   Set<ContentLabel> get requiredContentWarnings {
     final measured = measuredContentWarningsFor(finalRenderedClip);
-    if (hasCurrentFlashCheck(finalRenderedClip)) return measured;
+    if (flashCheckDecides(finalRenderedClip)) return measured;
     final effects = editMeta[VideoEditorConstants.effectsStateHistoryKey];
     return {
       ...requiredContentLabelsForEffects(
@@ -53,18 +54,24 @@ extension DraftContentWarnings on DivineVideoDraft {
 }
 
 /// Whether the final render [render] holds a flash check from the current
-/// detector, so the measurement alone decides the flashing lights warning.
+/// detector that alone decides the flashing lights warning: one that crossed
+/// no threshold its classifier passed over.
 ///
 /// The measurement replaces the flashing effects and flash transitions
 /// because it sees what they actually do to the picture: a weak strobe stays
 /// far below WCAG 2.3.1 and needs no warning. They still decide while the
 /// check runs and when it failed, so a flash the editor added never posts
-/// without a warning only because the decoder gave up.
-bool hasCurrentFlashCheck(DivineVideoClip? render) =>
-    render?.flashCheck?.isCurrent ?? false;
+/// without a warning only because the decoder gave up. They decide as well
+/// when the check's classifier passed over a crossing (`passedOver`): it
+/// judges what was filmed, and can take a short burst of an editor strobe
+/// for a changing picture.
+bool flashCheckDecides(DivineVideoClip? render) {
+  final check = render?.flashCheck;
+  return check != null && check.isCurrent && !check.passedOver;
+}
 
 /// The content warnings flashes baked into [clips] or the detached video
-/// layers among [layers] make mandatory while no current flash check decides:
+/// layers among [layers] make mandatory while no flash check decides alone:
 /// flashing lights when any of them carries
 /// [DivineVideoClip.hasBakedFlashingEffects], which a flashing effect baked in
 /// sets, and so does a flash transition a final render shows.
@@ -76,7 +83,7 @@ Set<ContentLabel> bakedEffectContentWarningsFor(
     : const {};
 
 /// The content warnings the flash transitions between [clips] make mandatory
-/// while no current flash check decides: flashing lights when the exported
+/// while no flash check decides alone: flashing lights when the exported
 /// video shows one (see [showsFlashTransition]), as a flashing effect does.
 ///
 /// A frames-only stop-motion clip is rendered to a video before the export,

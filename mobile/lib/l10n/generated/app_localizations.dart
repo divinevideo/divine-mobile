@@ -4109,6 +4109,30 @@ abstract class AppLocalizations {
   /// **'No other videos to add'**
   String get seriesAddEpisodesEmpty;
 
+  /// Header button of the New series sheet opened from Explore's Series tab. Creates the series and moves on to picking its episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get seriesCreateNext;
+
+  /// Header button of the New series sheet while the creator picks episodes for the series they just created, and the confirm button of the prompt it opens. Finishes adding episodes for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get seriesCreateSkip;
+
+  /// Title of the prompt shown when the creator skips adding episodes to the series they just created.
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes later?'**
+  String get seriesCreateEmptyTitle;
+
+  /// Body of the prompt shown when the creator skips adding episodes to the series they just created. Empty series are unlisted in Explore and public profiles, but accessible by direct link.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty series stay off Explore and your public profile. Anyone with the link can open them.'**
+  String get seriesCreateEmptyBody;
+
   /// Title of the list where a creator drags the episodes of their series into order, takes some out and adds others.
   ///
   /// In en, this message translates to:
@@ -12598,6 +12622,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drafts and clips are saved on your device, so open Divine on your phone to manage them.'**
   String get libraryWebUnavailableDescription;
+
+  /// Heading for the guide to creating and managing a video series in the Library.
+  ///
+  /// In en, this message translates to:
+  /// **'How series work'**
+  String get librarySeriesGuideTitle;
+
+  /// Explains what viewers can do with a series of the creator’s videos.
+  ///
+  /// In en, this message translates to:
+  /// **'A series is a collection of your videos that people can watch in order.'**
+  String get librarySeriesIntro;
+
+  /// Explains which series details are public even when the series is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your series name and description are public, even before you add an episode.'**
+  String get librarySeriesVisibility;
+
+  /// Explains how selection order sets playback order and how moving a video changes series membership.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.'**
+  String get librarySeriesAddHelp;
+
+  /// Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.'**
+  String get librarySeriesPostHelp;
+
+  /// Explains how to edit a series and what happens to a video when its episode is removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.'**
+  String get librarySeriesManageHelp;
+
+  /// Explains how to reorder episodes using the six-dot drag handle and save with the checkmark button labeled “Save changes”. Episode numbers start at 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.'**
+  String get librarySeriesOrderHelp;
+
+  /// Message in the Library for signed-out visitors who want to create or manage a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to create and manage series.'**
+  String get librarySeriesSignIn;
+
+  /// Action to edit the name and description of an existing series.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series'**
+  String get librarySeriesEdit;
+
+  /// Empty state when the creator has no drafts available to add to this series.
+  ///
+  /// In en, this message translates to:
+  /// **'No drafts available to add'**
+  String get libraryNoDraftsForSeries;
+
+  /// Action to select drafts to add to a series when they are posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Add drafts'**
+  String get librarySeriesAddDrafts;
 
   /// No description provided for @libraryTabDrafts.
   ///
@@ -22296,6 +22386,30 @@ abstract class AppLocalizations {
   /// **'Lost sight of it partway. The layer holds still from there.'**
   String get videoEditorTrackLostPartway;
 
+  /// Accessibility label for the Track button in the bar of a selected video effect in the video editor timeline: pins the effect's centre (a fisheye, a swirl, a shockwave) to a moving object.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the effect follow something that moves'**
+  String get videoEditorTrackEffectButtonSemanticLabel;
+
+  /// Snackbar when tracking lost the object before the end, for example because it left the frame. The effect's centre follows it up to there and then stays still.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost sight of it partway. The effect holds still from there.'**
+  String get videoEditorTrackEffectLostPartway;
+
+  /// Shown in a video effect's settings in place of its position sliders while its centre follows an object the user framed and tracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows what you framed'**
+  String get videoEditorEffectFollowsFramed;
+
+  /// Button in a video effect's settings that stops its centre following the tracked object; it then stays where the object was when it was marked.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop following'**
+  String get videoEditorEffectStopFollowing;
+
   /// Optional editing-tools drawer action that aligns the loop join for the whole edit.
   ///
   /// In en, this message translates to:
@@ -25447,222 +25561,6 @@ abstract class AppLocalizations {
   /// **'We\'re trying to help young people use Divine in ways that are healthy and positive for them and the people around them. We also have to follow laws that are different in different places. So, if you\'re under 13, the answer is that you can\'t have your own account today.'**
   String get minorAccountReviewUnder13LegalBody;
 
-  /// No description provided for @minorAccountReviewParentConsentTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'If the account will belong to someone 13 to 15'**
-  String get minorAccountReviewParentConsentTitle;
-
-  /// No description provided for @minorAccountReviewParentConsentBody.
-  ///
-  /// In en, this message translates to:
-  /// **'A parent or guardian should email Divine support with a short private video. Our team will review it and help with next steps.\n\nIf parent or guardian contact is not possible or would put someone at risk, email Divine support and let us know.'**
-  String get minorAccountReviewParentConsentBody;
-
-  /// No description provided for @minorAccountReviewParentConsentHonestyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Why we ask a parent or guardian to be involved'**
-  String get minorAccountReviewParentConsentHonestyTitle;
-
-  /// No description provided for @minorAccountReviewParentConsentHonestyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine has to follow age-related laws around the world. We also know that most technical age gates are imperfect. Rather than pretending the rules don\'t exist or that it\'s cool to lie about your age, we want teens and families to make thoughtful decisions about how best to use Divine. That\'s why, for 13-15 year olds, we ask parents to be part of the account creation process.'**
-  String get minorAccountReviewParentConsentHonestyBody;
-
-  /// No description provided for @minorAccountReviewParentConsentChecklist.
-  ///
-  /// In en, this message translates to:
-  /// **'What the video should show'**
-  String get minorAccountReviewParentConsentChecklist;
-
-  /// No description provided for @minorAccountReviewParentConsentChecklistKid.
-  ///
-  /// In en, this message translates to:
-  /// **'The teen in the video'**
-  String get minorAccountReviewParentConsentChecklistKid;
-
-  /// No description provided for @minorAccountReviewParentConsentChecklistPermission.
-  ///
-  /// In en, this message translates to:
-  /// **'A parent or guardian speaking on camera'**
-  String get minorAccountReviewParentConsentChecklistPermission;
-
-  /// No description provided for @minorAccountReviewParentConsentChecklistAgeBand.
-  ///
-  /// In en, this message translates to:
-  /// **'A clear statement that the teen is 13 to 15 and has permission to use Divine'**
-  String get minorAccountReviewParentConsentChecklistAgeBand;
-
-  /// No description provided for @minorAccountReviewParentConsentChecklistSupervision.
-  ///
-  /// In en, this message translates to:
-  /// **'A clear statement that the parent or guardian knows about the account and will supervise its use'**
-  String get minorAccountReviewParentConsentChecklistSupervision;
-
-  /// No description provided for @minorAccountReviewParentConsentPrivacy.
-  ///
-  /// In en, this message translates to:
-  /// **'How to send it'**
-  String get minorAccountReviewParentConsentPrivacy;
-
-  /// No description provided for @minorAccountReviewParentConsentNeverPost.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach the video when you email Divine support'**
-  String get minorAccountReviewParentConsentNeverPost;
-
-  /// No description provided for @minorAccountReviewParentConsentDoNotSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep the video private and do not post it in the app'**
-  String get minorAccountReviewParentConsentDoNotSave;
-
-  /// No description provided for @minorAccountReviewParentConsentOneMove.
-  ///
-  /// In en, this message translates to:
-  /// **'Our team will review it and reply with next steps'**
-  String get minorAccountReviewParentConsentOneMove;
-
-  /// No description provided for @minorAccountReviewParentConsentEmailCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Email Divine support'**
-  String get minorAccountReviewParentConsentEmailCta;
-
-  /// No description provided for @minorAccountReviewParentConsentRecordCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Record consent video'**
-  String get minorAccountReviewParentConsentRecordCta;
-
-  /// No description provided for @minorAccountReviewParentConsentEmailSubject.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine Greenlight review help (ages 13-15)'**
-  String get minorAccountReviewParentConsentEmailSubject;
-
-  /// No description provided for @minorAccountReviewParentConsentEmailBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Hi Divine support,\n\nI am contacting Divine about Divine Greenlight for a teen who is 13-15.\n\nI have attached a short private video that shows:\n- the teen\n- a parent or guardian speaking on camera\n- that the teen has permission to use Divine\n- that the parent or guardian knows about the account and will supervise its use\n\nCountry/ies of residence:\n\nHelpful context:\n\nThanks.'**
-  String get minorAccountReviewParentConsentEmailBody;
-
-  /// No description provided for @minorAccountReviewRecordConsentTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Record consent video'**
-  String get minorAccountReviewRecordConsentTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.'**
-  String get minorAccountReviewRecordConsentBody;
-
-  /// No description provided for @minorAccountReviewRecordConsentPromptTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Say this on camera'**
-  String get minorAccountReviewRecordConsentPromptTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentRecordCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Record'**
-  String get minorAccountReviewRecordConsentRecordCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentStopCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop'**
-  String get minorAccountReviewRecordConsentStopCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentPreviewLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Camera preview'**
-  String get minorAccountReviewRecordConsentPreviewLabel;
-
-  /// No description provided for @minorAccountReviewRecordConsentReviewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Review your video'**
-  String get minorAccountReviewRecordConsentReviewTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentReviewBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Watch it back. Retake if anything is missing, or use it if it shows everything above.'**
-  String get minorAccountReviewRecordConsentReviewBody;
-
-  /// No description provided for @minorAccountReviewRecordConsentRetakeCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Retake'**
-  String get minorAccountReviewRecordConsentRetakeCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentUseVideoCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this video'**
-  String get minorAccountReviewRecordConsentUseVideoCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentDeniedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'We can\'t use the camera'**
-  String get minorAccountReviewRecordConsentDeniedTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentDeniedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine could not start the camera. You can still email a private video to Divine support instead.'**
-  String get minorAccountReviewRecordConsentDeniedBody;
-
-  /// No description provided for @minorAccountReviewRecordConsentEmailInsteadCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Use email instead'**
-  String get minorAccountReviewRecordConsentEmailInsteadCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentErrorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Recording failed'**
-  String get minorAccountReviewRecordConsentErrorTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentErrorBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Something went wrong while recording. Please try again.'**
-  String get minorAccountReviewRecordConsentErrorBody;
-
-  /// No description provided for @minorAccountReviewRecordConsentTryAgainCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get minorAccountReviewRecordConsentTryAgainCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentConfirmEmailTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm your email'**
-  String get minorAccountReviewRecordConsentConfirmEmailTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentSubmitCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Submit video'**
-  String get minorAccountReviewRecordConsentSubmitCta;
-
-  /// No description provided for @minorAccountReviewRecordConsentSubmitError.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not submit your video. Please try again.'**
-  String get minorAccountReviewRecordConsentSubmitError;
-
   /// No description provided for @minorAccountReviewParentSupportInstructions.
   ///
   /// In en, this message translates to:
@@ -25687,77 +25585,11 @@ abstract class AppLocalizations {
   /// **'Try Again'**
   String get minorAccountReviewTryAgain;
 
-  /// No description provided for @minorAccountReviewParentContactTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Parent Contact'**
-  String get minorAccountReviewParentContactTitle;
-
-  /// No description provided for @minorAccountReviewParentContactHeading.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a parent or guardian email'**
-  String get minorAccountReviewParentContactHeading;
-
-  /// No description provided for @minorAccountReviewParentContactBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We will use this address for the parental consent review on case {caseId}.'**
-  String minorAccountReviewParentContactBody(String caseId);
-
-  /// No description provided for @minorAccountReviewParentContactFieldLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Parent or guardian email'**
-  String get minorAccountReviewParentContactFieldLabel;
-
-  /// No description provided for @minorAccountReviewSubmitting.
-  ///
-  /// In en, this message translates to:
-  /// **'Submitting...'**
-  String get minorAccountReviewSubmitting;
-
-  /// No description provided for @minorAccountReviewSubmitEmail.
-  ///
-  /// In en, this message translates to:
-  /// **'Submit Email'**
-  String get minorAccountReviewSubmitEmail;
-
   /// No description provided for @minorAccountReviewBackToReview.
   ///
   /// In en, this message translates to:
   /// **'Back to Account Review'**
   String get minorAccountReviewBackToReview;
-
-  /// No description provided for @minorAccountReviewSubmissionReceivedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Email submitted'**
-  String get minorAccountReviewSubmissionReceivedTitle;
-
-  /// No description provided for @minorAccountReviewSubmissionReceivedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We submitted {email} for review. We\'ll email this address to confirm. Once your parent or guardian responds, your case will move forward. Use Check Again from the account review screen for updates.'**
-  String minorAccountReviewSubmissionReceivedBody(String email);
-
-  /// No description provided for @minorAccountReviewSubmissionReceivedLocalBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We received the parent or guardian contact for this account. Our team will review it before restoring access.'**
-  String get minorAccountReviewSubmissionReceivedLocalBody;
-
-  /// No description provided for @minorAccountReviewMissingCase.
-  ///
-  /// In en, this message translates to:
-  /// **'We could not find an active review case for this account.'**
-  String get minorAccountReviewMissingCase;
-
-  /// No description provided for @minorAccountReviewParentContactError.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not submit the parent email. Please try again.'**
-  String get minorAccountReviewParentContactError;
 
   /// No description provided for @minorAccountReviewUnder13SupportTitle.
   ///
@@ -29503,6 +29335,12 @@ abstract class AppLocalizations {
   /// **' ∙ '**
   String get listStatsSeparator;
 
+  /// Says what a people list does, in the sheet that adds someone to your lists and above the form for a new one. 'Newest' and 'anyone can watch' are facts to keep: the list's feed shows the members' most recent videos, and every people list is public.
+  ///
+  /// In en, this message translates to:
+  /// **'Put people on a list and their newest videos land in one feed anyone can watch.'**
+  String get peopleListsExplainer;
+
   /// No description provided for @peopleListsPublicNotice.
   ///
   /// In en, this message translates to:
@@ -30385,29 +30223,11 @@ abstract class AppLocalizations {
   /// **'Add {name} to list'**
   String peopleListsAddPersonSemanticLabel(String name);
 
-  /// No description provided for @listAddCollaboratorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a collaborator'**
-  String get listAddCollaboratorTitle;
-
   /// Title of the switch on the list info sheet that makes a curated list visible to others.
   ///
   /// In en, this message translates to:
   /// **'Make public'**
   String get listMakePublicLabel;
-
-  /// No description provided for @listCollaboratorSearchHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Search Divine...'**
-  String get listCollaboratorSearchHint;
-
-  /// No description provided for @listCollaboratorsNone.
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get listCollaboratorsNone;
 
   /// Supporting line under the 'Make public' switch on the list info sheet, shown while the switch is on.
   ///
@@ -30424,7 +30244,7 @@ abstract class AppLocalizations {
   /// Confirmation explains that making a list private revokes its collaborators.
   ///
   /// In en, this message translates to:
-  /// **'Making this list private also removes its collaborators. Only you will be able to add videos.'**
+  /// **'Making this list private also removes its collaborators.'**
   String get listPrivateCollaboratorsWarning;
 
   /// Video added locally to a newly created list but publication has not succeeded.
@@ -30972,36 +30792,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard draft'**
   String get messagesRoomDiscardDraft;
-
-  /// No description provided for @minorAccountReviewVideoSubmittedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your video has been submitted for review.'**
-  String get minorAccountReviewVideoSubmittedBody;
-
-  /// No description provided for @minorAccountReviewVideoSubmittedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Video submitted'**
-  String get minorAccountReviewVideoSubmittedTitle;
-
-  /// No description provided for @minorAccountReviewRecordConsentPrivacyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your video goes privately to Divine Support and Trust & Safety for review. It is not published or shared with other users.'**
-  String get minorAccountReviewRecordConsentPrivacyBody;
-
-  /// No description provided for @minorAccountReviewRecordConsentRejected.
-  ///
-  /// In en, this message translates to:
-  /// **'Your submission wasn\'t accepted. Check your email, retake the video, or use email instead.'**
-  String get minorAccountReviewRecordConsentRejected;
-
-  /// Shown when the server refuses a Greenlight start, parent-contact or parent-consent request because Divine Greenlight has ended. 'Greenlight' is a program name; do not translate it.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.'**
-  String get minorAccountReviewGreenlightRetired;
 
   /// Video DM outcome shown outside its conversation. The chat is resolved through the same identity presentation as the inbox.
   ///

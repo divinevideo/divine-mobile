@@ -2435,6 +2435,19 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'የሚታከል ሌላ ቪዲዮ የለም';
 
   @override
+  String get seriesCreateNext => 'ቀጣይ';
+
+  @override
+  String get seriesCreateSkip => 'ዝለል';
+
+  @override
+  String get seriesCreateEmptyTitle => 'ክፍሎችን በኋላ ያክላሉ?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'ባዶ ተከታታዮች በ«ያስሱ» ገጽ እና በሕዝባዊ መገለጫዎ ላይ አይታዩም። አገናኙ ያለው ማንኛውም ሰው ሊከፍታቸው ይችላል።';
+
+  @override
   String get seriesManageEpisodesTitle => 'ክፍሎችን ያስተዳድሩ';
 
   @override
@@ -7329,6 +7342,45 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'ረቂቆች እና ክሊፖች በመሳሪያዎ ላይ ተቀምጠዋል፣ስለዚህ እነሱን ለማስተዳደር በስልክዎ ላይ Divineን ይክፈቱ።';
+
+  @override
+  String get librarySeriesGuideTitle => 'ተከታታይ እንዴት እንደሚሠራ';
+
+  @override
+  String get librarySeriesIntro =>
+      'ተከታታይ ሰዎች በቅደም ተከተል ሊመለከቷቸው የሚችሉ የቪዲዮዎችዎ ስብስብ ነው።';
+
+  @override
+  String get librarySeriesVisibility =>
+      'አንድም ክፍል ከማከልዎ በፊትም እንኳ የተከታታይዎን ስምና መግለጫ ማንኛውም ሰው ማየት ይችላል።';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'የለጠፏቸውን ቪዲዮዎች እንዲጫወቱ በሚፈልጉት ቅደም ተከተል ይምረጡ። አንድን ቪዲዮ ወደ ሌላ ተከታታይ ሲያዛውሩ ከመጀመሪያው ተከታታይ ይወጣል።';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው። የክፍሎችን መለጠፊያ ሰዓት አስቀድሞ መወሰን አይቻልም።';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'የተከታታዩን ዝርዝሮች ለማርትዕ ተከታታዩን ይንኩ። አንድን ክፍል ከተከታታዩ ቢያስወግዱም ቪዲዮው በመገለጫዎ ላይ ይቆያል።';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'አንድን ክፍል ለማንቀሳቀስ ከጎኑ ያሉትን ስድስት ነጥቦች ይጎትቱ። ከዚያ ለውጦቹን ለማስቀመጥ የማረጋገጫ ምልክቱን ይንኩ። የመጀመሪያው ቪዲዮ ክፍል 1 ነው።';
+
+  @override
+  String get librarySeriesSignIn => 'ተከታታዮችን ለመፍጠርና ለማስተዳደር ይግቡ።';
+
+  @override
+  String get librarySeriesEdit => 'ተከታታይ ያርትዑ';
+
+  @override
+  String get libraryNoDraftsForSeries => 'የሚታከል ረቂቅ የለም';
+
+  @override
+  String get librarySeriesAddDrafts => 'ረቂቆችን ያክሉ';
 
   @override
   String get libraryTabDrafts => 'ረቂቆች';
@@ -12804,6 +12856,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'በመሃል ጠፋ። ከዚያ በኋላ ንብርብሩ እንደቆመ ይቆያል።';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'ኢፌክቱ የሚንቀሳቀስን ነገር እንዲከተል ማድረግ';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'በመሃል ጠፋ። ከዚያ በኋላ ኢፌክቱ እንደቆመ ይቆያል።';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'በፍሬም ያስገቡትን ይከተላል';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'መከተል አቁም';
+
+  @override
   String get videoEditorLoopLabel => 'ዙሩን አስተካክል';
 
   @override
@@ -14712,134 +14778,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'ወጣቶች Divine ን ለእነሱ እና በዙሪያቸው ላሉ ሰዎች ጤናማ እና አዎንታዊ በሆኑ መንገዶች እንዲጠቀሙ ለመርዳት እየሞከርን ነው። እንዲሁም በተለያዩ ቦታዎች የተለያዩ ህጎችን መከተል አለብን። ስለዚህ ዕድሜህ ከ13 በታች ከሆነ፣ መልሱ ዛሬ የራስህ መለያ ሊኖርህ አይችልም የሚል ነው።';
 
   @override
-  String get minorAccountReviewParentConsentTitle =>
-      'መለያው ከ13 እስከ 15 ዓመት ለሆነ ሰው የሚሆን ከሆነ';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'ወላጅ ወይም ሞግዚት ለDivine ድጋፍ አጭር የግል ቪዲዮ በኢሜይል መላክ አለበት። ቡድናችን ይገመግመዋል፣ በቀጣይ ደረጃዎችም ይረዳሃል።\n\nወላጅ ወይም ሞግዚትን ማግኘት የማይቻል ከሆነ ወይም ማንንም አደጋ ላይ የሚጥል ከሆነ፣ ለDivine ድጋፍ ኢሜይል ልከህ አሳውቀን።';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'ወላጅ ወይም ሞግዚት እንዲሳተፍ ለምን እንደምንጠይቅ';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine በዓለም ዙሪያ ከዕድሜ ጋር የተያያዙ ህጎችን መከተል አለበት። እንዲሁም አብዛኞቹ ቴክኒካዊ የዕድሜ በሮች ፍጹም እንዳልሆኑ እናውቃለን። ደንቦቹ የሉም ወይም ስለ ዕድሜህ መዋሸት ጥሩ ነው ከማስመሰል ይልቅ፣ ወጣቶች እና ቤተሰቦች Divine ን እንዴት በተሻለ ሁኔታ መጠቀም እንደሚችሉ በጥንቃቄ ውሳኔ እንዲወስኑ እንፈልጋለን። ለዚህም ነው ከ13-15 ዓመት ለሆኑ፣ ወላጆች የመለያ አፈጣጠር ሂደት አካል እንዲሆኑ የምንጠይቀው።';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist => 'ቪዲዮው ምን ማሳየት አለበት';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => 'ታዳጊውን በቪዲዮው ውስጥ';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'በካሜራ ፊት የሚናገር ወላጅ ወይም አሳዳጊ';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'ታዳጊው ከ13 እስከ 15 መሆኑንና Divineን ለመጠቀም ፈቃድ እንዳለው የሚገልጽ ግልጽ አነጋገር';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'ወላጁ ወይም አሳዳጊው ስለ መለያው እንደሚያውቅና አጠቃቀሙን እንደሚቆጣጠር የሚገልጽ ግልጽ አነጋገር';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'እንዴት እንደሚላክ';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'ለDivine ድጋፍ ኢሜይል ስትልክ ቪዲዮውን አያይዝ';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'ቪዲዮውን በግል ያዝ፣ በመተግበሪያው ውስጥም አትለጥፈው';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'ቡድናችን ይገመግመዋል፣ በቀጣይ ደረጃዎችም ይመልስልሃል';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'ለDivine ድጋፍ ኢሜይል ላክ';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'የDivine Greenlight ግምገማ እርዳታ (ከ13 እስከ 15 ዓመት)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'ሰላም የDivine ድጋፍ ቡድን፣\n\nከ13 እስከ 15 ዓመት ስለሆነ ታዳጊ በተመለከተ ስለ Divine Greenlight እያገኘኋችሁ ነው።\n\nየሚከተለውን የሚያሳይ አጭር የግል ቪዲዮ አያይዣለሁ፦\n- ታዳጊውን\n- በካሜራ ፊት የሚናገር ወላጅ ወይም አሳዳጊ\n- ታዳጊው Divineን ለመጠቀም ፈቃድ እንዳለው\n- ወላጁ ወይም አሳዳጊው ስለ መለያው እንደሚያውቅና አጠቃቀሙን እንደሚቆጣጠር\n\nየመኖሪያ አገር/አገሮች፦\n\nጠቃሚ ዳራ፦\n\nአመሰግናለሁ።';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions => 'የወላጅ ድጋፍ መመሪያዎች';
 
   @override
@@ -14852,48 +14790,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'እንደገና ሞክር';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'የወላጅ አድራሻ';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'የወላጅ ወይም የአሳዳጊ ኢሜይል አክል';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'ይህን አድራሻ በጉዳይ $caseId ላይ ላለው የወላጅ ፈቃድ ግምገማ እንጠቀማለን።';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel => 'የወላጅ ወይም የአሳዳጊ ኢሜይል';
-
-  @override
-  String get minorAccountReviewSubmitting => 'በመላክ ላይ...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'ኢሜይሉን ላክ';
-
-  @override
   String get minorAccountReviewBackToReview => 'ወደ መለያ ግምገማ ተመለስ';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'ኢሜይሉ ተልኳል';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '$emailን ለግምገማ አስገብተናል። ለማረጋገጥ ወደዚህ አድራሻ ኢሜይል እንልካለን። ወላጅህ ወይም አሳዳጊህ ምላሽ ሲሰጥ ጉዳይህ ወደፊት ይሄዳል። ለዝማኔዎች ከመለያ ግምገማ ገጹ ላይ «እንደገና ፈትሽ»ን ተጠቀም።';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'ለዚህ መለያ የወላጅ ወይም የአሳዳጊ አድራሻ ደርሶናል። መዳረሻውን ከመመለሱ በፊት ቡድናችን ይገመግመዋል።';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'ለዚህ መለያ ንቁ የግምገማ ጉዳይ ማግኘት አልቻልንም።';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'የወላጁን ኢሜይል መላክ አልተቻለም። እባክህ እንደገና ሞክር።';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'የወላጅ ድጋፍ';
@@ -17220,6 +17117,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'ሰዎችን ወደ ዝርዝር ሲያክሉ አዳዲስ ቪዲዮዎቻቸው ማንም ሰው ሊያየው በሚችል አንድ ቦታ ይሰባሰባሉ።';
+
+  @override
   String get peopleListsPublicNotice =>
       'ይህ ዝርዝር ይፋዊ ነው። ማንም ሰው ስሙን፣ መግለጫውን እና በውስጡ ያሉትን ሰዎች ማየት ይችላል።';
 
@@ -17756,16 +17657,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'ተባባሪ ጨምር';
-
-  @override
   String get listMakePublicLabel => 'ይፋዊ ያድርጉ';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine ፈልግ...';
-
-  @override
-  String get listCollaboratorsNone => 'ምንም';
 
   @override
   String get listMakePublicSubtitle => 'ሌሎች ይህን ዝርዝር እንዲያዩ ይፍቀዱ';
@@ -17775,7 +17667,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል። ቪዲዮዎችን ማከል የሚችሉት እርስዎ ብቻ ይሆናሉ።';
+      'ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል።';
 
   @override
   String get listVideoPendingSync =>
@@ -18107,24 +17999,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody => 'ቪዲዮዎ ለግምገማ ተልኳል።';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'ቪዲዮው ተልኳል';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'ቪዲዮዎ ለግምገማ በግል ወደ Divine ድጋፍ እና እምነትና ደህንነት ቡድኖች ይላካል። አይታተምም ወይም ከሌሎች ተጠቃሚዎች ጋር አይጋራም።';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'የላኩት አልተቀበለም። የኢሜይል አድራሻዎን ያረጋግጡ፣ ቪዲዮውን እንደገና ይቅረጹ ወይም በኢሜይል ይላኩ።';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

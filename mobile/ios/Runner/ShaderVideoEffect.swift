@@ -366,6 +366,59 @@ struct EffectFade {
   }
 }
 
+/// Where an effect's centre is at each moment of its window, in shares of the
+/// frame's width from its left edge and of its height from its top edge.
+///
+/// It sits where `centerX` and `centerY` put it, unless its centre follows an
+/// object tracked in the video (#11691): then the Dart editor adds
+/// `centerPath`, the centre's two shares one place after the other, one place
+/// every `centerPathStepUs` of the window from its start, and the centre moves
+/// between two on a straight line; past the last one it keeps the last, as
+/// ``EffectFade`` does with the sound's levels. Mirrors the Kotlin
+/// `EffectCenter`.
+struct EffectCenter {
+  static let pathParam = "centerPath"
+  static let pathStepParam = "centerPathStepUs"
+
+  private let fixed: [Double]
+  private let path: [Double]?
+  private let stepUs: Double
+
+  init(fixed: [Double], path: [Double]? = nil, stepUs: Double = 0) {
+    self.fixed = fixed
+    let readable =
+      path.map { $0.count >= 2 && $0.count % 2 == 0 } == true && stepUs.isFinite && stepUs > 0
+    self.path = readable ? path : nil
+    self.stepUs = stepUs
+  }
+
+  /// The centre in `params`: on its `centerPath` when it follows an object,
+  /// and otherwise at `fixed`, `centerX` and `centerY` by default.
+  static func read(_ params: [String: Any], fixed: [Double]? = nil) -> EffectCenter {
+    EffectCenter(
+      fixed: fixed ?? ShaderVideoEffect.readCenter(params),
+      path: (params[pathParam] as? [Any])?.map { ($0 as? NSNumber)?.doubleValue ?? 0.5 },
+      stepUs: (params[pathStepParam] as? NSNumber)?.doubleValue ?? 0)
+  }
+
+  /// Whether the centre moves over the window.
+  var moves: Bool { path != nil }
+
+  /// Where the centre is `effectTimeUs` after the effect's window started.
+  func at(_ effectTimeUs: Int64) -> [Double] {
+    guard let path else { return fixed }
+    let last = path.count / 2 - 1
+    let position = min(Double(last), max(0, Double(effectTimeUs) / stepUs))
+    let index = Int(position)
+    let next = min(index + 1, last)
+    let t = position - Double(index)
+    return [0, 1].map { axis in
+      let from = path[2 * index + axis]
+      return min(1, max(0, from + (path[2 * next + axis] - from) * t))
+    }
+  }
+}
+
 /// Runs one of Divine's effect shaders on the frame's Metal texture, as a node
 /// of the Core Image graph the preview and the export already render.
 ///

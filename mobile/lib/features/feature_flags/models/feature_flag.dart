@@ -164,12 +164,6 @@ enum FeatureFlag {
         'until other messaging apps are checked to ignore it.',
     audience: FeatureFlagAudience.internal,
   ),
-  // Retired with Divine Greenlight: FeatureFlagService.isAvailable keeps it
-  // off in every build, so it never reaches the flag screen.
-  minorConsentInAppRecording(
-    'In-App Parent Consent Recording',
-    'Retired. Divine Greenlight no longer accepts parent consent.',
-  ),
   videoSeries(
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '
@@ -181,6 +175,12 @@ enum FeatureFlag {
     "Manage opens a list of your series' episodes to drag into order, take "
         'out or add to, instead of the grid where you pick videos to remove '
         '(#11408).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  seriesTabSelector(
+    'Series Tab Selector',
+    "Put a New / Popular switch and a create button on top of Explore's "
+        'Series tab, as on the Lists tab (#11402).',
     audience: FeatureFlagAudience.internal,
   );
 

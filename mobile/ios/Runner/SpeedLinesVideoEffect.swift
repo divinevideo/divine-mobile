@@ -29,6 +29,7 @@ import pro_video_editor
 /// of cycles fits so the lines loop without a jump, and, for an effect on the
 /// beat, `beatsUs`: the beats, in microseconds after the effect's start.
 /// `fadeInUs` and `fadeOutUs` fade them in and out; see ``EffectFade``.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class SpeedLinesVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.speedLines"
@@ -38,7 +39,7 @@ final class SpeedLinesVideoEffect: ShaderVideoEffect {
 
   private let intensity: Double
   private let fade: EffectFade
-  private let center: [Double]
+  private let center: EffectCenter
   private let color: [Double]
   private let lines: Double
   private let width: Double
@@ -50,7 +51,7 @@ final class SpeedLinesVideoEffect: ShaderVideoEffect {
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
-    center = Self.readCenter(params)
+    center = EffectCenter.read(params)
     color = Self.readColor(params, "color", fallback: Self.defaultColor)
     lines = (Self.readNumber(params, "count", fallback: 48, in: 16...96) + 0.5).rounded(.down)
     width = Self.readNumber(params, "width", fallback: 1, in: 0.4...1.5)
@@ -77,7 +78,7 @@ final class SpeedLinesVideoEffect: ShaderVideoEffect {
     // Appended step by step: one long `+` chain of array literals times out
     // the release type checker on macOS.
     var values: [Double] = [strength, lines, width, reach]
-    values += center
+    values += center.at(effectTimeUs)
     values += SpeedLines.clock(effectTimeUs: effectTimeUs, loopUs: loopUs, speed: speed)
     values += color
     values.append(0)

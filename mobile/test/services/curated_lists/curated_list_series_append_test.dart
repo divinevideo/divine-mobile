@@ -487,6 +487,46 @@ void main() {
     });
 
     group('removeEpisodeFromSeries', () {
+      test(
+        'removes successive episodes while the relay serves the old revision',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+          sent.clear();
+          when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
+            final event = i.positionalArguments.single as Event;
+            sent.add(event);
+            // The relay accepted the write but still reads the original series.
+            return acceptedOutcome(event);
+          });
+
+          expect(
+            await service.removeEpisodeFromSeries(
+              series.authorScopedId,
+              _episode1,
+            ),
+            isTrue,
+          );
+          expect(
+            await service.removeEpisodeFromSeries(
+              series.authorScopedId,
+              _episode2,
+            ),
+            isTrue,
+          );
+
+          expect(sent.map(addressTags), [
+            [_episode2],
+            <String>[],
+          ]);
+          final list = service.getListById(series.authorScopedId)!;
+          expect(list.seriesEpisodes, isEmpty);
+          expect(list.needsSync, isFalse);
+          expect(list.hasRelayConflict, isFalse);
+        },
+      );
+
       test('takes the episode out once a relay accepts it', () async {
         final service = await buildService();
         final series = await createSeries(service);

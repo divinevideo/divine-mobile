@@ -6,7 +6,8 @@ import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/clip_provenance_providers.dart';
 import 'package:openvine/providers/draft_clip_conversions_provider.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -548,7 +550,7 @@ void main() {
         await tester.pump();
 
         expect(find.text(en.libraryScheduledSectionTitle), findsNothing);
-        expect(find.byType(Tab), findsNWidgets(4));
+        expect(find.byType(Tab), findsNWidgets(5));
       });
     });
 
@@ -780,12 +782,32 @@ void main() {
         for (final tab in tester.widgetList<Tab>(find.byType(Tab))) tab.text!,
       ];
 
-      testWidgets('shows Drafts, Clips, From others and Sounds in order', (
+      testWidgets('puts Series by Drafts and keeps both clip tabs together', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
+        expect(tabLabels(tester), [
+          en.libraryTabDrafts,
+          en.seriesShelfTitle,
+          en.libraryTabClips,
+          en.libraryTabFromOthers,
+          en.soundsTitle,
+        ]);
+      });
+
+      testWidgets('hides Series when posting into a series is disabled', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            extraOverrides: [
+              canPostIntoSeriesProvider.overrideWithValue(false),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
         expect(tabLabels(tester), [
           en.libraryTabDrafts,
           en.libraryTabClips,
@@ -794,7 +816,51 @@ void main() {
         ]);
       });
 
-      testWidgets('drops only Sounds in withoutSounds mode', (tester) async {
+      // Series sits between Drafts and Clips, so the flag turning on or off
+      // shifts every later tab. The open clip grid must stay open.
+      for (final startsOn in [false, true]) {
+        testWidgets(
+          'keeps Clips open when Series ${startsOn ? 'hides' : 'appears'}',
+          (tester) async {
+            final seriesOn = ValueNotifier<bool>(startsOn);
+            addTearDown(seriesOn.dispose);
+            await tester.pumpWidget(
+              buildWidget(
+                extraOverrides: [
+                  canPostIntoSeriesProvider.overrideWith((ref) {
+                    void changed() => ref.invalidateSelf();
+                    seriesOn.addListener(changed);
+                    ref.onDispose(() => seriesOn.removeListener(changed));
+                    return seriesOn.value;
+                  }),
+                ],
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(en.libraryTabClips));
+            await tester.pumpAndSettle();
+            expect(find.byType(ClipsTab), findsOneWidget);
+
+            seriesOn.value = !startsOn;
+            await tester.pumpAndSettle();
+
+            expect(
+              tabLabels(tester).contains(en.seriesShelfTitle),
+              !startsOn,
+            );
+            final controller = tester
+                .widget<TabBar>(find.byType(TabBar))
+                .controller!;
+            expect(
+              tabLabels(tester)[controller.index],
+              en.libraryTabClips,
+            );
+            expect(find.byType(ClipsTab), findsOneWidget);
+          },
+        );
+      }
+
+      testWidgets('omits Sounds and Series in recorder mode', (tester) async {
         await tester.pumpWidget(
           buildWidget(tabsMode: LibraryTabsMode.withoutSounds),
         );

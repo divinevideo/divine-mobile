@@ -6,17 +6,11 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 
 class BuildConfiguration {
   const BuildConfiguration({
-    this.consentDeliveryVerified = const bool.fromEnvironment(
-      'PARENT_CONSENT_DELIVERY_VERIFIED',
-    ),
     this.songCatalogConfigured = SongCatalogConfig.isConfigured,
     this.newDivinersBackendVerified = const bool.fromEnvironment(
       'NEW_DIVINERS_BACKEND_VERIFIED',
     ),
   });
-
-  /// Enabled only in builds targeting a verified consent deployment.
-  final bool consentDeliveryVerified;
 
   /// Whether this build carries the developer token the song catalog needs.
   final bool songCatalogConfigured;
@@ -124,12 +118,16 @@ class BuildConfiguration {
         // Default OFF until at least two other NIP-17 clients are checked to
         // ignore the hidden kind-30078 handoff rumor.
         return const bool.fromEnvironment('FF_DM_PUSH_TICKET_HANDOFF');
-      case FeatureFlag.minorConsentInAppRecording:
-        // A preference cannot override the build's verified-deployment gate.
-        return consentDeliveryVerified &&
-            const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.manageSeriesEpisodes:
-        return const bool.fromEnvironment('FF_MANAGE_SERIES_EPISODES');
+        // Both Library and the creator's series page open the same editor.
+        return const bool.fromEnvironment(
+          'FF_MANAGE_SERIES_EPISODES',
+          defaultValue: true,
+        );
+      case FeatureFlag.seriesTabSelector:
+        // Default OFF until the Popular order and the create button are
+        // settled (#11402).
+        return const bool.fromEnvironment('FF_SERIES_TAB_SELECTOR');
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).
@@ -203,12 +201,12 @@ class BuildConfiguration {
         return 'FF_DM_PUSH_TICKET_ISSUANCE';
       case FeatureFlag.dmPushTicketHandoff:
         return 'FF_DM_PUSH_TICKET_HANDOFF';
-      case FeatureFlag.minorConsentInAppRecording:
-        return 'FF_MINOR_CONSENT_IN_APP_RECORDING';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
       case FeatureFlag.manageSeriesEpisodes:
         return 'FF_MANAGE_SERIES_EPISODES';
+      case FeatureFlag.seriesTabSelector:
+        return 'FF_SERIES_TAB_SELECTOR';
     }
   }
 }

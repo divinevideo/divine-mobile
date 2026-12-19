@@ -51,7 +51,7 @@ ACCESS_PATHS = (
     'mobile/lib/screens/auth/', 'mobile/lib/features/oauth/',
     'mobile/lib/widgets/delete_account_', 'mobile/lib/screens/settings/legal_',
     'mobile/lib/screens/settings/support_center', 'mobile/lib/screens/minor_account',
-    'mobile/lib/blocs/minor_consent_', 'mobile/lib/blocs/analytics_consent/',
+    'mobile/lib/blocs/analytics_consent/',
     'mobile/lib/services/account_deletion_', 'mobile/lib/blocs/account_deletion_',
     'mobile/lib/constants/terms_acceptance_', 'mobile/lib/services/auth_service',
     'mobile/lib/services/auth/',

@@ -51,6 +51,69 @@ const _greyAsBrightAsRed = [127, 127, 127];
 List<int> _strobe(int frame, double hertz, [List<int> on = _white]) =>
     _on(frame, hertz) ? on : _black;
 
+/// A [FlashClassifier] that gives every second [scoreOf]'s score and keeps
+/// the seconds it was asked about.
+class _FakeClassifier implements FlashClassifier {
+  _FakeClassifier([this.scoreOf = _flashing]);
+
+  static double _flashing(List<Uint8List> frames) => 1;
+
+  final double Function(List<Uint8List> frames) scoreOf;
+  final seconds = <List<Uint8List>>[];
+
+  @override
+  double score(List<Uint8List> frames) {
+    seconds.add(frames);
+    return scoreOf(frames);
+  }
+}
+
+/// A [fps] clip of [frameCount] frames, 32 × 56, judged by [classifier]: a
+/// full-frame 5 Hz strobe, black where [paused], below a band of four rows
+/// at the top whose blue is four times the frame's index, so a classifier's
+/// frame tells which frame it came from.
+FlashDetector _classified(
+  FlashClassifier classifier, {
+  int frameCount = 60,
+  int fps = 30,
+  int maxClassifications = 12,
+  double minFlashScore = 0.5,
+  double minRejudgeScore = 0.7,
+  bool Function(int frame)? paused,
+}) {
+  const width = 32;
+  const height = 56;
+  final detector = FlashDetector(
+    classifier: classifier,
+    maxClassifications: maxClassifications,
+    minFlashScore: minFlashScore,
+    minRejudgeScore: minRejudgeScore,
+  );
+  for (var f = 0; f < frameCount; f++) {
+    final rgb = Uint8List(width * height * 3);
+    final strobe = _on(f, 5, fps: fps) && !(paused?.call(f) ?? false)
+        ? _white
+        : _black;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final o = (y * width + x) * 3;
+        rgb.setAll(o, y < 4 ? [0, 0, f * 4 % 256] : strobe);
+      }
+    }
+    detector.addFrame(
+      rgb: rgb,
+      width: width,
+      height: height,
+      time: Duration(microseconds: (f * 1000000 / fps).round()),
+    );
+  }
+  return detector;
+}
+
+/// The index of the frame a classifier's [frame] of [_classified] came
+/// from, modulo 64, where the band's blue wraps.
+int _indexOf(Uint8List frame) => frame[2] ~/ 4;
+
 void main() {
   group(FlashDetector, () {
     group('general flashes', () {
@@ -296,6 +359,42 @@ void main() {
       });
     });
 
+    group('moving pictures', () {
+      // Vertical stripes 6 pixels wide, 3 spots: a field 12 spots across
+      // holds two black and two white ones.
+      List<int> stripes(int x, int shift) =>
+          ((x + shift) ~/ 6).isEven ? _white : _black;
+
+      // The stripes jump 4 pixels sideways and back five times a second, as
+      // a contrasty scene does in a shaking hand: a third of every field
+      // brightens while another third darkens.
+      List<int> shaking(int f, int x, int _) => stripes(x, _on(f, 5) ? 0 : 4);
+
+      test('leaves a contrasty scene shaking with the camera alone', () {
+        final result = _check(60, shaking);
+        expect(result.exceedsThreshold, isFalse);
+      });
+
+      test('flags the shaking scene with the motion search off', () {
+        final result = _check(
+          60,
+          shaking,
+          thresholds: const FlashThresholds(motionSearchShare: 0),
+        );
+        expect(result.kind, FlashKind.general);
+      });
+
+      test('flags a strobe lighting a scene the camera pans across', () {
+        // The stripes move 2 pixels a frame while the light goes on and off
+        // five times a second.
+        final result = _check(
+          60,
+          (f, x, _) => _on(f, 5) ? stripes(x, f * 2) : _black,
+        );
+        expect(result.kind, FlashKind.general);
+      });
+    });
+
     group('fine detail', () {
       // Lines one pixel high, white and black in turn, that move down a
       // pixel every tenth of a second, as text on a screen does when the
@@ -508,6 +607,267 @@ void main() {
         );
         detector.closeLoop();
         expect(detector.result.flaggedAt, flaggedAt);
+      });
+    });
+
+    group('classifier', () {
+      test('flags a strobe the classifier confirms where it crosses', () {
+        final classifier = _FakeClassifier();
+        final result = _classified(classifier).result;
+
+        expect(result.kind, FlashKind.general);
+        expect(result.flaggedAt, const Duration(microseconds: 700000));
+        expect(result.dismissedCount, 0);
+        expect(classifier.seconds, hasLength(1));
+      });
+
+      test('passes over every second the classifier dismisses', () {
+        final classifier = _FakeClassifier((_) => 0);
+        final result = _classified(classifier).result;
+
+        expect(result.exceedsThreshold, isFalse);
+        expect(result.dismissedCount, 3);
+        expect(result.toString(), contains('dismissedCount: 3'));
+      });
+
+      test('judges two frames, then one whenever all changes are new', () {
+        final classifier = _FakeClassifier((_) => 0);
+        _classified(classifier, frameCount: 120);
+
+        // Above the threshold from frame 21 on, changing every third frame:
+        // the seven changes after frame 22 end at frame 42, and so on.
+        expect(classifier.seconds.map((s) => _indexOf(s.last)), [
+          for (final f in [21, 22, 42, 63, 84, 105]) f % 64,
+        ]);
+      });
+
+      test('judges a run that starts after a pause at once', () {
+        final classifier = _FakeClassifier((_) => 0);
+        _classified(
+          classifier,
+          frameCount: 90,
+          paused: (f) => f >= 24 && f < 45,
+        );
+
+        // The first run stays above the threshold until frame 32, and the
+        // second crosses at frame 66; its changes are new again by 87.
+        expect(classifier.seconds.map((s) => _indexOf(s.last)), [
+          for (final f in [21, 22, 66, 67, 87]) f % 64,
+        ]);
+      });
+
+      test('flags a later second the classifier confirms', () {
+        var asked = 0;
+        final classifier = _FakeClassifier((_) => ++asked > 2 ? 1 : 0);
+        final result = _classified(classifier, frameCount: 120).result;
+
+        expect(result.kind, FlashKind.general);
+        expect(result.flaggedAt, const Duration(microseconds: 1400000));
+        expect(result.dismissedCount, 2);
+      });
+
+      test('needs minRejudgeScore for a second judged again', () {
+        var asked = 0;
+        final classifier = _FakeClassifier((_) => ++asked > 2 ? 0.6 : 0);
+
+        expect(
+          _classified(classifier, frameCount: 120).result.exceedsThreshold,
+          isFalse,
+        );
+        asked = 0;
+        expect(
+          _classified(
+            classifier,
+            frameCount: 120,
+            minRejudgeScore: 0.5,
+          ).result.flaggedAt,
+          const Duration(microseconds: 1400000),
+        );
+      });
+
+      test('asks no more than maxClassifications times', () {
+        final classifier = _FakeClassifier((_) => 0);
+        final result = _classified(
+          classifier,
+          frameCount: 120,
+          maxClassifications: 3,
+        ).result;
+
+        expect(result.exceedsThreshold, isFalse);
+        expect(classifier.seconds, hasLength(3));
+      });
+
+      test('needs a score above minFlashScore', () {
+        final classifier = _FakeClassifier((_) => 0.7);
+        final result = _classified(classifier, minFlashScore: 0.7).result;
+
+        expect(result.exceedsThreshold, isFalse);
+        expect(result.dismissedCount, 3);
+      });
+
+      test('flags flashing too fast for the classifier without it', () {
+        final classifier = _FakeClassifier((_) => 0);
+        final detector = FlashDetector(classifier: classifier);
+        for (var f = 0; f < 60; f++) {
+          detector.addFrame(
+            rgb: Uint8List.fromList(f.isEven ? _white : _black),
+            width: 1,
+            height: 1,
+            time: Duration(microseconds: (f * 1000000 / 60).round()),
+          );
+        }
+
+        // At 60 fps every frame flips, which a classifier seeing 30
+        // frames a second cannot see.
+        expect(detector.result.kind, FlashKind.general);
+        expect(classifier.seconds, isEmpty);
+      });
+
+      test('asks the classifier about the fastest flicker it can see', () {
+        final classifier = _FakeClassifier((_) => 0);
+        final detector = FlashDetector(classifier: classifier);
+        for (var f = 0; f < 30; f++) {
+          detector.addFrame(
+            rgb: Uint8List.fromList(f.isEven ? _white : _black),
+            width: 1,
+            height: 1,
+            time: Duration(microseconds: (f * 1000000 / 30).round()),
+          );
+        }
+
+        expect(detector.result.exceedsThreshold, isFalse);
+        expect(classifier.seconds, isNotEmpty);
+      });
+
+      test('hands over the second up to the crossing, a frame a 30th', () {
+        final classifier = _FakeClassifier();
+        _classified(classifier);
+
+        final frames = classifier.seconds.single;
+        expect(frames, hasLength(FlashClassifier.frameCount));
+        // Crossed at frame 21; the moments before the first frame show it.
+        expect(frames.map(_indexOf), [
+          for (var i = 0; i < 31; i++) (i - 9).clamp(0, 21),
+        ]);
+      });
+
+      test('hands over every other frame of a 60 fps video', () {
+        final classifier = _FakeClassifier();
+        _classified(classifier, fps: 60, frameCount: 120);
+
+        final frames = classifier.seconds.single;
+        expect(frames.map(_indexOf), [
+          for (var i = 0; i < 31; i++) (42 - 2 * (30 - i)).clamp(0, 42),
+        ]);
+      });
+
+      test('squeezes the frame into 32 pixels square', () {
+        final classifier = _FakeClassifier();
+        _classified(classifier);
+        final frame = classifier.seconds.single.last;
+
+        expect(frame, hasLength(32 * 32 * 3));
+        // The band's four of 56 rows fill the top two and a quarter of 32.
+        expect(frame.sublist(0, 3), [0, 0, 84]);
+        expect(frame.sublist(32 * 3, 32 * 3 + 3), [0, 0, 84]);
+        // Frame 21 strobes black: half of row 3 of 56 shows the band.
+        expect(frame.sublist(2 * 32 * 3, 2 * 32 * 3 + 3), [0, 0, 24]);
+        expect(frame.sublist(31 * 32 * 3), everyElement(0));
+      });
+
+      test('averages a frame narrower than the square', () {
+        final classifier = _FakeClassifier();
+        final detector = FlashDetector(classifier: classifier);
+        for (var f = 0; f < 30; f++) {
+          detector.addFrame(
+            rgb: Uint8List.fromList([
+              for (var x = 0; x < 20; x++)
+                ...(f.isEven && x < 10 ? _white : _black),
+            ]),
+            width: 20,
+            height: 1,
+            time: Duration(microseconds: (f * 1000000 / 30).round()),
+          );
+        }
+
+        // Crossed at frame 7; the frame before shows white on the left.
+        final frame = classifier.seconds.first[29];
+        expect(frame.sublist(0, 16 * 3), everyElement(255));
+        expect(frame.sublist(16 * 3, 32 * 3), everyElement(0));
+      });
+
+      group('with the trained classifier', () {
+        /// Checks [frameCount] frames of 128 × 128 at [fps], [colorAt] giving
+        /// each pixel's grey, with the trained classifier, then the loop.
+        FlashDetectionResult trained(
+          int frameCount,
+          int Function(int frame, int x) colorAt, {
+          int fps = 30,
+        }) {
+          const size = 128;
+          final detector = FlashDetector(classifier: TrainedFlashClassifier());
+          for (var f = 0; f < frameCount; f++) {
+            final rgb = Uint8List(size * size * 3);
+            for (var x = 0; x < size; x++) {
+              final grey = colorAt(f, x);
+              for (var y = 0; y < size; y++) {
+                rgb.fillRange((y * size + x) * 3, (y * size + x) * 3 + 3, grey);
+              }
+            }
+            detector.addFrame(
+              rgb: rgb,
+              width: size,
+              height: size,
+              time: Duration(microseconds: (f * 1000000 / fps).round()),
+            );
+          }
+          return (detector..closeLoop()).result;
+        }
+
+        test('flags a strobe after a run it dismissed', () {
+          const steps = [90, 160, 100, 170, 110, 180, 120, 190];
+          final result = trained(120, (f, x) {
+            if (f >= 60) return _on(f - 60, 5) ? 255 : 0;
+            if (x >= 48) return 100;
+            return steps[(f ~/ 3).clamp(0, steps.length - 1)];
+          });
+
+          expect(result.kind, FlashKind.general);
+          expect(result.flaggedAt, greaterThan(const Duration(seconds: 2)));
+          expect(result.dismissedCount, greaterThan(0));
+        });
+
+        test('flags a strobe right after a run it dismissed', () {
+          const steps = [90, 160, 100, 170, 110, 180, 120, 190];
+          final result = trained(120, (f, x) {
+            if (f >= 48) return 0;
+            if (f >= 24) return _on(f - 24, 5) ? 255 : 0;
+            if (x >= 48) return 100;
+            return steps[f ~/ 3];
+          });
+
+          expect(result.kind, FlashKind.general);
+          expect(result.dismissedCount, greaterThan(0));
+        });
+
+        test('flags a 60 fps strobe flipping every frame', () {
+          final result = trained(
+            240,
+            (f, _) => f >= 120 && f.isEven ? 255 : 0,
+            fps: 60,
+          );
+
+          expect(result.kind, FlashKind.general);
+        });
+      });
+
+      test('judges the loop point with the opening frames', () {
+        final classifier = _FakeClassifier();
+        final detector = _classified(classifier, frameCount: 9)..closeLoop();
+
+        expect(detector.result.kind, FlashKind.general);
+        final frames = classifier.seconds.single;
+        expect(frames.map(_indexOf), [for (var i = 0; i < 31; i++) i % 9]);
       });
     });
 

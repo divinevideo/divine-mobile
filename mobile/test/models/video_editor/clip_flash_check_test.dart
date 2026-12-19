@@ -30,9 +30,11 @@ void main() {
       test('reads back what toJson wrote', () {
         const flagged = ClipFlashCheck(kind: FlashKind.general);
         const clean = ClipFlashCheck();
+        const passedOver = ClipFlashCheck(passedOver: true);
 
         expect(ClipFlashCheck.fromJson(flagged.toJson()), flagged);
         expect(ClipFlashCheck.fromJson(clean.toJson()), clean);
+        expect(ClipFlashCheck.fromJson(passedOver.toJson()), passedOver);
       });
 
       test('keeps the version the check was made with', () {

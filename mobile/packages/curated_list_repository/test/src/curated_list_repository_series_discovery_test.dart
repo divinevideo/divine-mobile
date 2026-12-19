@@ -119,6 +119,7 @@ void main() {
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(PublicListKind.videos);
     registerFallbackValue(PublicListSeriesFilter.only);
+    registerFallbackValue(PublicListSort.popular);
     registerFallbackValue(Duration.zero);
   });
 
@@ -142,6 +143,35 @@ void main() {
           limit: 10,
           cursor: 'o:20',
           series: PublicListSeriesFilter.only,
+        ),
+      ).called(1);
+    });
+
+    test('asks the index for the most popular series', () async {
+      when(
+        () => funnelcakeApiClient.discoverLists(
+          kind: any(named: 'kind'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+          series: any(named: 'series'),
+          sort: any(named: 'sort'),
+        ),
+      ).thenAnswer((_) async => const ListSearchResponse(cards: []));
+
+      await createRepository()
+          .discoverSeries(
+            cursor: 'o:20',
+            order: SeriesDiscoveryOrder.popular,
+          )
+          .toList();
+
+      verify(
+        () => funnelcakeApiClient.discoverLists(
+          kind: PublicListKind.videos,
+          limit: kSeriesDiscoveryPageSize,
+          cursor: 'o:20',
+          series: PublicListSeriesFilter.only,
+          sort: PublicListSort.popular,
         ),
       ).called(1);
     });
@@ -332,12 +362,12 @@ void main() {
             .take(2)
             .toList();
 
-        expect(pages.first.map((result) => result.list.id), [
+        expect(pages.first.lists.map((result) => result.list.id), [
           'plain',
           'unknown',
           'series-on-relays',
         ]);
-        expect(pages.last.map((result) => result.list.id), [
+        expect(pages.last.lists.map((result) => result.list.id), [
           'plain',
           'unknown',
         ]);
@@ -374,7 +404,7 @@ void main() {
           .discoverLists(limit: 50, excludeSeries: true)
           .first;
 
-      expect(first.map((result) => result.list.id), ['plain']);
+      expect(first.lists.map((result) => result.list.id), ['plain']);
     });
   });
 

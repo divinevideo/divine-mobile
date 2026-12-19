@@ -2512,6 +2512,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'لا توجد مقاطع فيديو أخرى لإضافتها';
 
   @override
+  String get seriesCreateNext => 'التالي';
+
+  @override
+  String get seriesCreateSkip => 'تخطّي';
+
+  @override
+  String get seriesCreateEmptyTitle => 'إضافة الحلقات لاحقًا؟';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'لا تظهر السلاسل الفارغة في «استكشاف» أو في الملف الشخصي العام. ويمكن لأي شخص لديه الرابط فتحها.';
+
+  @override
   String get seriesManageEpisodesTitle => 'إدارة الحلقات';
 
   @override
@@ -7518,6 +7531,46 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'تُحفظ المسودات والمقاطع على جهازك. افتح Divine على هاتفك لإدارتها.';
+
+  @override
+  String get librarySeriesGuideTitle => 'كيف تعمل السلاسل؟';
+
+  @override
+  String get librarySeriesIntro =>
+      'السلسلة مجموعة من مقاطع الفيديو الخاصة بك يمكن للناس مشاهدتها بالترتيب.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'اسم السلسلة ووصفها متاحان للجميع حتى قبل إضافة أول حلقة.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'يمكنك اختيار مقاطع الفيديو التي نشرتها بترتيب تشغيلها المطلوب. نقل مقطع إلى سلسلة أخرى يزيله من السلسلة الأولى.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها. لا يمكن جدولة نشر الحلقات.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'يمكنك تعديل تفاصيل السلسلة بالضغط عليها. عند إزالة حلقة من السلسلة، يبقى الفيديو على ملفك الشخصي.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'يمكنك نقل الحلقة بسحب النقاط الست بجانبها، ثم الضغط على علامة الصح لحفظ التغييرات. الفيديو الأول هو الحلقة ١.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'يلزم تسجيل الدخول لإنشاء السلاسل وإدارتها.';
+
+  @override
+  String get librarySeriesEdit => 'تعديل السلسلة';
+
+  @override
+  String get libraryNoDraftsForSeries => 'لا توجد مسودات متاحة لإضافتها';
+
+  @override
+  String get librarySeriesAddDrafts => 'إضافة مسودات';
 
   @override
   String get libraryTabDrafts => 'مسودات';
@@ -13113,6 +13166,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'فُقد الأثر في منتصف الطريق، وتبقى الطبقة ثابتة من هناك.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'جعل التأثير يتبع شيئًا متحركًا';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'فُقد الأثر في منتصف الطريق، ويبقى التأثير ثابتًا من هناك.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'يتبع ما حدّدته بالإطار';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'إيقاف التتبّع';
+
+  @override
   String get videoEditorLoopLabel => 'محاذاة الحلقة';
 
   @override
@@ -15075,136 +15142,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'نحاول مساعدة الشباب على استخدام Divine بطرق صحية وإيجابية لهم وللأشخاص من حولهم. علينا أيضًا اتباع قوانين تختلف من مكان لآخر. لذا، إذا كنت دون 13 عامًا، فالجواب هو أنه لا يمكنك امتلاك حسابك الخاص اليوم.';
 
   @override
-  String get minorAccountReviewParentConsentTitle =>
-      'إذا كان الحساب سيعود لشخص بين 13 و15';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'يجب أن يرسل أحد الوالدين أو ولي الأمر بريدًا إلكترونيًا إلى دعم Divine مع فيديو خاص قصير. سيراجعه فريقنا ويساعدك في الخطوات التالية.\n\nإذا كان التواصل مع أحد الوالدين أو ولي الأمر غير ممكن أو قد يعرّض أحدًا للخطر، راسل دعم Divine وأخبرنا.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'لماذا نطلب مشاركة أحد الوالدين أو ولي الأمر';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'على Divine اتباع القوانين المتعلّقة بالعمر حول العالم. نعلم أيضًا أن معظم بوابات التحقق من العمر التقنية غير مثالية. بدلاً من التظاهر بأن القواعد غير موجودة أو أن الكذب بشأن عمرك أمر رائع، نريد من المراهقين والعائلات اتخاذ قرارات مدروسة حول أفضل طريقة لاستخدام Divine. لهذا السبب، بالنسبة لمن هم بين 13 و15 عامًا، نطلب من الوالدين أن يكونوا جزءًا من عملية إنشاء الحساب.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'ما ينبغي أن يظهره الفيديو';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid =>
-      'المراهق في الفيديو';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'أحد الوالدين أو الوصي يتحدث أمام الكاميرا';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'تصريح واضح بأن عمر المراهق بين 13 و15 وأن لديه إذنًا باستخدام Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'تصريح واضح بأن أحد الوالدين أو الوصي يعلم بالحساب وسيشرف على استخدامه';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'كيفية إرساله';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'أرفق الفيديو عند مراسلة دعم Divine';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'أبقِ الفيديو خاصًا ولا تنشره في التطبيق';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'سيراجعه فريقنا ويرد عليك بالخطوات التالية';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'راسل دعم Divine';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'مساعدة بشأن مراجعة Divine Greenlight (من 13 إلى 15 عامًا)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'مرحبًا فريق دعم Divine،\n\nأتواصل معكم بشأن Divine Greenlight لمراهق يتراوح عمره بين 13 و15.\n\nأرفقت فيديو قصيرًا خاصًا يُظهر:\n- المراهق\n- أحد الوالدين أو الوصي يتحدث أمام الكاميرا\n- أن المراهق لديه إذن باستخدام Divine\n- أن أحد الوالدين أو الوصي يعلم بالحساب وسيشرف على استخدامه\n\nبلد/بلدان الإقامة:\n\nسياق مفيد:\n\nشكرًا لكم.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'تعليمات دعم الوالدين';
 
@@ -15219,49 +15156,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'حاول مرة أخرى';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'التواصل مع الوالدين';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'أضف بريد أحد الوالدين أو الوصي';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'سنستخدم هذا العنوان لمراجعة موافقة الوالدين في الحالة $caseId.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'بريد أحد الوالدين أو الوصي';
-
-  @override
-  String get minorAccountReviewSubmitting => 'جارٍ الإرسال...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'إرسال البريد';
-
-  @override
   String get minorAccountReviewBackToReview => 'العودة إلى مراجعة الحساب';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'تم إرسال البريد';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return 'أرسلنا $email للمراجعة. سنراسل هذا العنوان للتأكيد. بمجرد رد أحد الوالدين أو الوصي، ستتقدم حالتك. استخدم «تحقق مرة أخرى» من شاشة مراجعة الحساب لمتابعة المستجدات.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'استلمنا بيانات التواصل مع أحد الوالدين أو الوصي لهذا الحساب. سيراجعها فريقنا قبل إعادة الوصول.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'لم نجد حالة مراجعة نشطة لهذا الحساب.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'تعذّر إرسال بريد الوالدين. حاول مرة أخرى.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'دعم الوالدين';
@@ -17686,6 +17581,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'عند إضافة أشخاص إلى قائمة، تجتمع أحدث مقاطع الفيديو الخاصة بهم في خلاصة واحدة يمكن لأي شخص مشاهدتها.';
+
+  @override
   String get peopleListsPublicNotice =>
       'هذه القائمة عامة. يمكن لأي شخص رؤية اسمها ووصفها والأشخاص فيها.';
 
@@ -18259,16 +18158,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'إضافة متعاون';
-
-  @override
   String get listMakePublicLabel => 'جعل القائمة عامة';
-
-  @override
-  String get listCollaboratorSearchHint => 'ابحث في Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'لا أحد';
 
   @override
   String get listMakePublicSubtitle => 'السماح للآخرين برؤية هذه القائمة';
@@ -18279,7 +18169,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'جعل هذه القائمة خاصة يزيل المتعاونين معها أيضًا. ستكون أنت الوحيد القادر على إضافة الفيديوهات.';
+      'جعل هذه القائمة خاصة يزيل المتعاونين معها أيضًا.';
 
   @override
   String get listVideoPendingSync =>
@@ -18615,25 +18505,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'تم إرسال الفيديو للمراجعة.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'تم إرسال الفيديو';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'يُرسل الفيديو بشكل خاص إلى فريقي الدعم والثقة والسلامة في Divine لمراجعته. لن يُنشر أو يُشارك مع مستخدمين آخرين.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'لم يُقبل الإرسال. تحقق من بريدك الإلكتروني أو أعد تسجيل الفيديو أو استخدم البريد الإلكتروني بدلاً من ذلك.';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

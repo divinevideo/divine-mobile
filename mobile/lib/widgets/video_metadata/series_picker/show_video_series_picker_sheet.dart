@@ -34,7 +34,8 @@ final class VideoSeriesPicked {
 ///
 /// The sheet has two pages: the creator's series, and the form that names a
 /// new one. Both share the sheet, so New series does not stack a second
-/// sheet on top of the first.
+/// sheet on top of the first. The form grows the sheet to its largest size,
+/// since its name field raises the keyboard at once.
 Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   BuildContext context, {
   required VideoSeriesPickerCubit cubit,
@@ -42,24 +43,47 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
 }) async {
   cubit.sheetOpened(current);
   final form = NewVideoSeriesFormCubit();
+  final sheetSize = DraggableScrollableController();
   try {
     return await context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(
       title: const _SheetTitle(),
       headerPadding: listInfoSheetHeaderPadding,
       leading: const _LeadingButton(),
       trailing: const _TrailingButton(),
+      draggableController: sheetSize,
       contentWrapper: (_, sheet) => MultiBlocProvider(
         providers: [
           BlocProvider<VideoSeriesPickerCubit>.value(value: cubit),
           BlocProvider<NewVideoSeriesFormCubit>.value(value: form),
         ],
-        child: _BackToSeriesOnPop(child: sheet),
+        child: BlocListener<VideoSeriesPickerCubit, VideoSeriesPickerState>(
+          listenWhen: (previous, current) =>
+              previous.page != current.page &&
+              current.page == VideoSeriesPickerPage.newSeries,
+          listener: (_, _) => _growForForm(sheetSize),
+          child: _BackToSeriesOnPop(child: sheet),
+        ),
       ),
       buildScrollBody: (scrollController) =>
           _SheetPages(scrollController: scrollController),
     );
   } finally {
     await form.close();
+    sheetSize.dispose();
+  }
+}
+
+/// How much of the screen the sheet takes on the New series form: its
+/// largest size. The keyboard covers the lower part of the screen, so a
+/// smaller sheet would leave the form under it.
+const double _formSize = 0.9;
+
+/// Grows the sheet for the form. It runs as the form is asked for, while the
+/// list that keeps the sheet's controller attached is still on screen: once
+/// the form replaces it, nothing can resize the sheet.
+void _growForForm(DraggableScrollableController sheetSize) {
+  if (sheetSize.isAttached && sheetSize.size < _formSize) {
+    sheetSize.jumpTo(_formSize);
   }
 }
 
@@ -131,18 +155,20 @@ class _ConfirmButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.watch<VideoSeriesPickerCubit>();
+    final pick = cubit.state.pick;
     return ListInfoCheckButton(
       semanticLabel: context.l10n.listDone,
       isSaving: false,
-      onPressed: () => context.popModalIfMounted(
-        VideoSeriesPicked(context.read<VideoSeriesPickerCubit>().state.pick),
-      ),
+      onPressed: pick == null && cubit.publishedEpisode != null
+          ? null
+          : () => context.popModalIfMounted(VideoSeriesPicked(pick)),
     );
   }
 }
 
 /// Picks the series the New series form names, once it has a name. Nothing
-/// is created here; the series is created when the post goes out.
+/// is created until the caller confirms the action.
 class _CreateButton extends StatelessWidget {
   const _CreateButton();
 
@@ -206,8 +232,24 @@ class _SheetPages extends StatelessWidget {
           key: const ValueKey(VideoSeriesPickerPage.series),
           scrollController: scrollController,
         ),
-        VideoSeriesPickerPage.newSeries => const NewVideoSeriesForm(
-          key: ValueKey(VideoSeriesPickerPage.newSeries),
+        // The form ends at the keyboard rather than running behind it, so
+        // the field being typed in is scrolled into view above it.
+        VideoSeriesPickerPage.newSeries => Padding(
+          key: const ValueKey(VideoSeriesPickerPage.newSeries),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: NewVideoSeriesForm(
+            footer:
+                context.read<VideoSeriesPickerCubit>().publishedEpisode == null
+                ? null
+                : Text(
+                    context.l10n.librarySeriesVisibility,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                  ),
+          ),
         ),
       },
     );
@@ -270,6 +312,14 @@ class _SeriesRows extends ConsumerWidget {
     final pick = context.select(
       (VideoSeriesPickerCubit cubit) => cubit.state.pick,
     );
+    final episode = context.read<VideoSeriesPickerCubit>().publishedEpisode;
+    // A partially completed move can leave the video in two series. Let the
+    // creator choose which one to keep and finish removing it from the other.
+    final held = {
+      if (episode != null)
+        for (final list in series)
+          list.authorScopedId: ?list.episodeNumberOf(episode),
+    };
     final hydration = ref.watch(myListsWithThumbnailsProvider);
     final thumbnailsById = {
       if (hydration case AsyncData(isLoading: false, :final value))
@@ -290,10 +340,13 @@ class _SeriesRows extends ConsumerWidget {
           for (final list in series)
             _SeriesRow(
               series: list,
+              existingNumber: held[list.authorScopedId],
+              canPick:
+                  held.length != 1 || !held.containsKey(list.authorScopedId),
               thumbnailUrls: thumbnailsById[list.authorScopedId] ?? const [],
               thumbnailsPending: hydration.isLoading,
             ),
-          _NoSeriesRow(isSelected: pick == null),
+          if (episode == null) _NoSeriesRow(isSelected: pick == null),
         ],
       ),
     );
@@ -305,11 +358,15 @@ class _SeriesRows extends ConsumerWidget {
 class _SeriesRow extends StatelessWidget {
   const _SeriesRow({
     required this.series,
+    required this.existingNumber,
+    required this.canPick,
     required this.thumbnailUrls,
     required this.thumbnailsPending,
   });
 
   final CuratedList series;
+  final int? existingNumber;
+  final bool canPick;
   final List<String> thumbnailUrls;
   final bool thumbnailsPending;
 
@@ -339,13 +396,17 @@ class _SeriesRow extends StatelessWidget {
       // Which episode the post becomes is the point of the row, so it wraps
       // rather than being cut short beside the list's media.
       metaMaxLines: 2,
-      meta: isSelected
+      meta: existingNumber != null
+          ? '$episodes · ${l10n.videoSeriesEpisodeBadge(number.format(existingNumber))}'
+          : isSelected
           ? '$episodes · ${l10n.videoSeriesPickerBecomesEpisode(next)}'
           : '$episodes · ${l10n.videoSeriesPickerWouldBeEpisode(next)}',
       isSelected: isSelected,
-      onTap: () => context.read<VideoSeriesPickerCubit>().picked(
-        ExistingVideoSeries(coordinate, name: series.name),
-      ),
+      onTap: !canPick
+          ? null
+          : () => context.read<VideoSeriesPickerCubit>().picked(
+              ExistingVideoSeries(coordinate, name: series.name),
+            ),
     );
   }
 }

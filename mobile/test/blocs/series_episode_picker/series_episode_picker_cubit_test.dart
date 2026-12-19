@@ -267,6 +267,7 @@ void main() {
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.success));
         expect(cubit.state.addedCount, equals(2));
         expect(cubit.state.selected, isEmpty);
+        expect(cubit.state.seriesHoldsEpisodes, isTrue);
       });
 
       test('keeps the order over several batches', () async {
@@ -381,6 +382,7 @@ void main() {
           );
           expect(cubit.state.selectedCoordinates, equals({_address('three')}));
           expect(cubit.state.addedCount, isZero);
+          expect(cubit.state.seriesHoldsEpisodes, isFalse);
         });
       }
 
@@ -638,6 +640,9 @@ void main() {
 
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
         expect(cubit.state.selectedCoordinates, equals({_address('three')}));
+        // The video reached this series; only its old series kept it too.
+        expect(cubit.state.addedCount, isZero);
+        expect(cubit.state.seriesHoldsEpisodes, isTrue);
       });
     });
   });

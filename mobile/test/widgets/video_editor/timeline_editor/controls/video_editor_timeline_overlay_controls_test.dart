@@ -38,6 +38,7 @@ import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/layer_style.dart';
@@ -3358,6 +3359,58 @@ void main() {
             meta[VideoEditorConstants.effectsStateHistoryKey],
           );
         }
+
+        testWidgets('offers Track only for an effect with a centre to move, '
+            'set once it follows something', (tester) async {
+          when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+          final trackLabel = find.bySemanticsLabel(
+            l10n.videoEditorTrackEffectButtonSemanticLabel,
+          );
+
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+          expect(trackLabel, findsNothing);
+
+          final swirl = EditorVideoEffect.of(
+            id: 'swirl-1',
+            type: EditorEffectType.swirl,
+            intensity: 0.5,
+            startTime: const Duration(seconds: 1),
+            endTime: const Duration(seconds: 5),
+          );
+          const swirlItem = TimelineOverlayItem(
+            id: 'swirl-1',
+            type: TimelineOverlayType.effect,
+            startTime: Duration(seconds: 1),
+            endTime: Duration(seconds: 5),
+            effectType: EditorEffectType.swirl,
+          );
+          TimelineActionButton trackButton() => tester.widget(
+            find.byKey(const ValueKey('track')),
+          );
+
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [swirl.toMap()],
+          });
+          await tester.pumpWidget(
+            buildWithEditor(swirlItem, mockEditor, mainBloc),
+          );
+          expect(trackLabel, findsOneWidget);
+          expect(trackButton().type, isNot(TimelineActionButtonType.primary));
+
+          final following = swirl.withCenterPath(
+            EffectCenterPath(const [
+              (time: Duration.zero, center: Offset(0.2, 0.2)),
+              (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+            ]),
+          );
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [following.toMap()],
+          });
+          await tester.pumpWidget(
+            buildWithEditor(swirlItem, mockEditor, mainBloc),
+          );
+          expect(trackButton().type, TimelineActionButtonType.primary);
+        });
 
         testWidgets('edit opens the effects editor on that effect', (
           tester,

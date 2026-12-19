@@ -2526,6 +2526,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Keine weiteren Videos zum Hinzufügen';
 
   @override
+  String get seriesCreateNext => 'Weiter';
+
+  @override
+  String get seriesCreateSkip => 'Überspringen';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Folgen später hinzufügen?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Leere Serien erscheinen weder unter „Entdecken“ noch auf deinem öffentlichen Profil. Alle mit dem Link können sie öffnen.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Folgen verwalten';
 
   @override
@@ -7598,6 +7611,47 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Entwürfe und Clips werden auf deinem Gerät gespeichert. Öffne Divine auf dem Smartphone, um sie zu verwalten.';
+
+  @override
+  String get librarySeriesGuideTitle => 'So funktionieren Serien';
+
+  @override
+  String get librarySeriesIntro =>
+      'In einer Serie fasst du deine Videos zusammen, damit andere sie der Reihe nach ansehen können.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Name und Beschreibung deiner Serie sind schon öffentlich, bevor du die erste Folge hinzufügst.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Wähle deine veröffentlichten Videos in der Reihenfolge aus, in der sie laufen sollen. Wenn du ein Video in eine andere Serie verschiebst, fällt es aus der ersten heraus.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tippe auf eine Serie, um ihre Details zu bearbeiten. Wenn du eine Folge aus einer Serie entfernst, bleibt das Video auf deinem Profil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Zieh an den sechs Punkten neben einer Folge, um sie zu verschieben. Tippe dann auf das Häkchen, um die Änderungen zu speichern. Das erste Video ist Folge 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Melde dich an, um Serien zu erstellen und zu verwalten.';
+
+  @override
+  String get librarySeriesEdit => 'Serie bearbeiten';
+
+  @override
+  String get libraryNoDraftsForSeries =>
+      'Keine Entwürfe zum Hinzufügen verfügbar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Entwürfe hinzufügen';
 
   @override
   String get libraryTabDrafts => 'Entwürfe';
@@ -13245,6 +13299,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Unterwegs aus den Augen verloren. Ab da bleibt die Ebene stehen.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Effekt etwas Bewegtem folgen lassen';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Unterwegs aus den Augen verloren. Ab da bleibt der Effekt stehen.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Folgt dem, was du eingerahmt hast';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Nicht mehr folgen';
+
+  @override
   String get videoEditorLoopLabel => 'Loop ausrichten';
 
   @override
@@ -15219,137 +15288,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir versuchen, jungen Menschen zu helfen, Divine auf eine Weise zu nutzen, die für sie und ihr Umfeld gesund und positiv ist. Wir müssen uns außerdem an Gesetze halten, die von Ort zu Ort unterschiedlich sind. Wenn du also unter 13 bist, lautet die Antwort, dass du heute noch kein eigenes Konto haben kannst.';
 
   @override
-  String get minorAccountReviewParentConsentTitle =>
-      'Wenn das Konto jemandem zwischen 13 und 15 gehören soll';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'Ein Elternteil oder Erziehungsberechtigter sollte dem Divine-Support ein kurzes privates Video per E-Mail schicken. Unser Team prüft es und hilft bei den nächsten Schritten.\n\nWenn der Kontakt zu einem Elternteil oder Erziehungsberechtigten nicht möglich ist oder jemanden gefährden würde, schreib dem Divine-Support und sag uns Bescheid.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'Warum wir darum bitten, dass ein Elternteil oder Erziehungsberechtigter einbezogen wird';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine muss sich weltweit an altersbezogene Gesetze halten. Wir wissen auch, dass die meisten technischen Alterskontrollen unvollkommen sind. Anstatt so zu tun, als gäbe es die Regeln nicht oder als wäre es cool, beim Alter zu lügen, möchten wir, dass Teenager und Familien überlegte Entscheidungen darüber treffen, wie sie Divine am besten nutzen. Deshalb bitten wir bei 13- bis 15-Jährigen die Eltern, Teil des Kontoerstellungsprozesses zu sein.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'Was das Video zeigen soll';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid =>
-      'Den Teenager im Video';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'Ein Elternteil oder einen Erziehungsberechtigten, der vor der Kamera spricht';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'Eine klare Aussage, dass der Teenager 13 bis 15 ist und Divine nutzen darf';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'Eine klare Aussage, dass das Elternteil oder der Erziehungsberechtigte vom Konto weiß und die Nutzung beaufsichtigt';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'So schickst du es';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Häng das Video an deine E-Mail an den Divine-Support an';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'Halte das Video privat und poste es nicht in der App';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'Unser Team prüft es und meldet sich mit den nächsten Schritten';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta =>
-      'E-Mail an den Divine-Support';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Hilfe zur Divine-Greenlight-Prüfung (13 bis 15 Jahre)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Hallo Divine-Support,\n\nich wende mich wegen Divine Greenlight für einen Teenager im Alter von 13 bis 15 an euch.\n\nIch habe ein kurzes privates Video angehängt, das zeigt:\n- den Teenager\n- ein Elternteil oder einen Erziehungsberechtigten, der vor der Kamera spricht\n- dass der Teenager Divine nutzen darf\n- dass das Elternteil oder der Erziehungsberechtigte vom Konto weiß und die Nutzung beaufsichtigt\n\nWohnsitzland/-länder:\n\nHilfreicher Kontext:\n\nDanke.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'Anleitung für Eltern';
 
@@ -15365,49 +15303,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'Erneut versuchen';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'Elternkontakt';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'E-Mail eines Elternteils oder Erziehungsberechtigten hinzufügen';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'Wir verwenden diese Adresse für die Prüfung der elterlichen Einwilligung im Fall $caseId.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'E-Mail des Elternteils oder Erziehungsberechtigten';
-
-  @override
-  String get minorAccountReviewSubmitting => 'Wird gesendet …';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'E-Mail senden';
-
-  @override
   String get minorAccountReviewBackToReview => 'Zurück zur Kontoprüfung';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'E-Mail gesendet';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return 'Wir haben $email zur Prüfung eingereicht. Wir schicken eine Bestätigung an diese Adresse. Sobald dein Elternteil oder Erziehungsberechtigter antwortet, geht dein Fall weiter. Tippe auf der Kontoprüfungsseite auf „Erneut prüfen“, um Updates zu sehen.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'Wir haben den Kontakt des Elternteils oder Erziehungsberechtigten für dieses Konto erhalten. Unser Team prüft ihn, bevor der Zugang wiederhergestellt wird.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'Wir konnten keinen aktiven Prüffall für dieses Konto finden.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'Die E-Mail der Eltern konnte nicht gesendet werden. Bitte versuch es erneut.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'Eltern-Support';
@@ -17824,6 +17720,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Setz Leute auf eine Liste und ihre neuesten Videos landen in einem Feed, den alle anschauen können.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Diese Liste ist öffentlich. Alle können ihren Namen, ihre Beschreibung und die Personen darin sehen.';
 
@@ -18380,16 +18280,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Mitarbeiter hinzufügen';
-
-  @override
   String get listMakePublicLabel => 'Öffentlich machen';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine durchsuchen...';
-
-  @override
-  String get listCollaboratorsNone => 'Keine';
 
   @override
   String get listMakePublicSubtitle => 'Lass andere diese Liste sehen';
@@ -18400,7 +18291,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Wenn du diese Liste privat machst, werden auch ihre Mitwirkenden entfernt. Nur du kannst dann Videos hinzufügen.';
+      'Wenn du diese Liste privat machst, werden auch ihre Mitwirkenden entfernt.';
 
   @override
   String get listVideoPendingSync =>
@@ -18737,25 +18628,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'Dein Video wurde zur Prüfung eingereicht.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'Video eingereicht';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'Dein Video wird vertraulich an die Teams für Support sowie Vertrauen und Sicherheit von Divine zur Prüfung gesendet. Es wird nicht veröffentlicht oder mit anderen Nutzern geteilt.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'Deine Einreichung wurde nicht angenommen. Prüfe deine E-Mail-Adresse, nimm das Video erneut auf oder nutze E-Mail.';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

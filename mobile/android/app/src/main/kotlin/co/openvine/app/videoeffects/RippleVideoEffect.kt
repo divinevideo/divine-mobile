@@ -25,6 +25,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * effect started, so they are in the same place in the preview and in the
  * export.
  * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class RippleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -32,7 +33,7 @@ class RippleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_
 
     private val fade = EffectFade.of(params)
 
-    private val center = centerOf(params)
+    private val center = EffectCenter.of(params)
 
     private val spacing = numberOf(params, "spacing", 1f, 0.4f, 3f)
 
@@ -41,7 +42,7 @@ class RippleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
-        shader.setFloats("uCenter", center)
+        shader.setFloats("uCenter", center.at(effectTimeUs))
         shader.setFloat("uSpacing", spacing)
         shader.setFloat("uSpeed", speed)
     }

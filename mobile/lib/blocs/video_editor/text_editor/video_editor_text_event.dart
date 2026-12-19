@@ -124,8 +124,13 @@ class VideoEditorTextStyleTabSelected extends VideoEditorTextEvent {
   List<Object?> get props => [tab];
 }
 
-/// Triggered to close all open panels (font selector, color picker, outline
-/// and shadow).
+/// Opens or closes the selected text effect's settings.
+class VideoEditorTextLookSettingsToggled extends VideoEditorTextEvent {
+  const VideoEditorTextLookSettingsToggled();
+}
+
+/// Triggered to close all open panels: the font selector, the color picker
+/// and the style panel, including an effect's color settings.
 class VideoEditorTextClosePanels extends VideoEditorTextEvent {
   const VideoEditorTextClosePanels();
 }

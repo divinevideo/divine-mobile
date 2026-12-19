@@ -149,6 +149,15 @@ class _CreatePeopleListPageState extends ConsumerState<CreatePeopleListPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.editingList == null) ...[
+                        Text(
+                          context.l10n.peopleListsExplainer,
+                          style: VineTheme.bodyMediumFont(
+                            color: context.vineColors.secondaryText,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       _NameField(
                         controller: _nameController,
                         enabled: !_submitting,

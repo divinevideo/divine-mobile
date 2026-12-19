@@ -267,24 +267,59 @@ class _PeopleListRows extends StatelessWidget {
       }
       return const Center(child: DivineCircularProgressIndicator());
     }
-    if (editableLists.isEmpty) return const _EmptyListRows();
+    if (editableLists.isEmpty) {
+      return _EmptyListRows(scrollController: scrollController);
+    }
     return Material(
       type: MaterialType.transparency,
-      child: ListView.builder(
+      child: CustomScrollView(
         key: ValueKey((state.activeOwnerPubkey, pubkey)),
         controller: scrollController,
-        findChildIndexCallback: (key) {
-          final index = editableLists.indexWhere(
-            (list) => ValueKey(list.id) == key,
-          );
-          return index < 0 ? null : index;
-        },
-        padding: EdgeInsets.zero,
-        itemCount: editableLists.length,
-        itemBuilder: (context, index) {
-          final list = editableLists[index];
-          return PeopleListRow(key: ValueKey(list.id), list: list);
-        },
+        // CustomScrollView, unlike ListView.builder, does not tell screen
+        // readers how many items it holds. Only the rows count; the
+        // explainer above them carries no semantic index.
+        semanticChildCount: editableLists.length,
+        slivers: [
+          const SliverToBoxAdapter(child: _PeopleListExplainer()),
+          SliverList.builder(
+            findChildIndexCallback: (key) {
+              final index = editableLists.indexWhere(
+                (list) => ValueKey(list.id) == key,
+              );
+              return index < 0 ? null : index;
+            },
+            itemCount: editableLists.length,
+            itemBuilder: (context, index) {
+              final list = editableLists[index];
+              return PeopleListRow(key: ValueKey(list.id), list: list);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says what adding someone to a list does, above the lists to pick from,
+/// and that anyone can see who is on them: ticking a list publishes the
+/// person's name on it.
+class _PeopleListExplainer extends StatelessWidget {
+  const _PeopleListExplainer();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = VineTheme.bodyMediumFont(
+      color: context.vineColors.secondaryText,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(context.l10n.peopleListsExplainer, style: style),
+          Text(context.l10n.peopleListsPublicNotice, style: style),
+        ],
       ),
     );
   }
@@ -396,14 +431,20 @@ class _CreateNewListButton extends StatelessWidget {
   }
 }
 
-/// Shown when there are no editable lists yet — empty hint text only.
+/// Shown when there are no editable lists yet: what a list does, text only.
 /// The create button is always visible in the pinned bottom slot.
+///
+/// Scrolls on the sheet's [scrollController], so large text never overflows
+/// a short sheet and dragging the body still drags the sheet.
 class _EmptyListRows extends StatelessWidget {
-  const _EmptyListRows();
+  const _EmptyListRows({required this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
+      controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -417,7 +458,7 @@ class _EmptyListRows extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            context.l10n.peopleListsEmptySubtitle,
+            context.l10n.peopleListsExplainer,
             textAlign: TextAlign.center,
             style: VineTheme.bodyMediumFont(
               color: context.vineColors.secondaryText,

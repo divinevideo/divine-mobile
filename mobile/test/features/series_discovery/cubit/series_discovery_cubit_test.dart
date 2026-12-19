@@ -76,6 +76,47 @@ void main() {
       ).thenAnswer((_) => next());
     }
 
+    group('order', () {
+      blocTest<SeriesDiscoveryCubit, SeriesDiscoveryState>(
+        'reads the first page and the next one in the order it was given',
+        setUp: () {
+          when(
+            () => repository.discoverSeries(
+              limit: any(named: 'limit'),
+              order: SeriesDiscoveryOrder.popular,
+            ),
+          ).thenAnswer(
+            (_) => Stream.value(_page([_series('loved')], nextCursor: 'c1')),
+          );
+          when(
+            () => repository.discoverSeries(
+              cursor: 'c1',
+              limit: any(named: 'limit'),
+              order: SeriesDiscoveryOrder.popular,
+            ),
+          ).thenAnswer((_) => Stream.value(_page([_series('liked')])));
+        },
+        build: () => SeriesDiscoveryCubit(
+          curatedListRepository: repository,
+          lastSeenAt: (videoId) => lastSeen[videoId],
+          order: SeriesDiscoveryOrder.popular,
+        ),
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.loadMore();
+        },
+        verify: (cubit) {
+          expect(_ids(cubit.state), ['loved', 'liked']);
+          verifyNever(
+            () => repository.discoverSeries(
+              cursor: any(named: 'cursor'),
+              limit: any(named: 'limit'),
+            ),
+          );
+        },
+      );
+    });
+
     group('load', () {
       blocTest<SeriesDiscoveryCubit, SeriesDiscoveryState>(
         'shows the summary page, then its completed series',

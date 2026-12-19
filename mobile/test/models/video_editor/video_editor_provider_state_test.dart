@@ -291,6 +291,16 @@ void main() {
 
         expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
       });
+
+      test('requires flashing lights when the classifier passed over a '
+          'crossing', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(const ClipFlashCheck(passedOver: true)),
+        );
+
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
     });
 
     group('with a flashing effect baked into a clip', () {

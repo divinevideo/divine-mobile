@@ -19,6 +19,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * by default), `size` (0.3–2: the radius, as a share of half the shorter side)
  * and `direction` (-1 to turn it anticlockwise).
  * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class SwirlVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -26,7 +27,7 @@ class SwirlVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_S
 
     private val fade = EffectFade.of(params)
 
-    private val center = centerOf(params)
+    private val center = EffectCenter.of(params)
 
     private val radius = numberOf(params, "size", 1f, 0.3f, 2f)
 
@@ -34,7 +35,7 @@ class SwirlVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_S
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
-        shader.setFloats("uCenter", center)
+        shader.setFloats("uCenter", center.at(effectTimeUs))
         shader.setFloat("uRadius", radius)
         shader.setFloat("uDirection", direction)
     }

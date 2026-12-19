@@ -412,7 +412,8 @@ extension _CuratedListDraftRecovery on CuratedListService {
   }
 
   /// Leaves [existing] as it is when [decoded] is an earlier state of the
-  /// revision already held here; see [CuratedListRelayMerger.isStaleRevision].
+  /// revision already held here (see [CuratedListRelayMerger.isStaleRevision])
+  /// or a revision this device recently replaced.
   ///
   /// Returns whether the revision was handled, so the caller merges nothing.
   bool _ignoredStaleRevision(
@@ -421,7 +422,8 @@ extension _CuratedListDraftRecovery on CuratedListService {
     Event event,
     UnsealedItemTags items,
   ) {
-    if (!CuratedListRelayMerger.isStaleRevision(existing, decoded)) {
+    if (!CuratedListRelayMerger.isStaleRevision(existing, decoded) &&
+        !_relayEvidence.wasReplaced(event.id)) {
       return false;
     }
     // A held revision only releases the list once decoded and reconciled.

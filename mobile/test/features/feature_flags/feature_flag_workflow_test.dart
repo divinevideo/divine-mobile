@@ -60,7 +60,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: MaterialApp.router(
@@ -135,7 +135,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: MaterialApp(
@@ -205,7 +205,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -255,7 +255,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -291,7 +291,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -367,7 +367,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: const MaterialApp(
@@ -450,7 +450,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(consentDeliveryVerified: true),
+              const BuildConfiguration(),
             ),
           ],
           child: MaterialApp.router(

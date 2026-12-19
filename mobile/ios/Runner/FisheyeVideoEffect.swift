@@ -31,6 +31,7 @@ import pro_video_editor
 /// of half the diagonal). `fadeInUs`, `fadeOutUs` and `durationUs` swell the
 /// bulge from flat at the start of the effect's window and flatten it back at
 /// its end; see ``EffectFade``.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class FisheyeVideoEffect: ShaderVideoEffect {
   /// The ids the Dart `CustomVideoEffect` names.
   static let id = "divine.fisheye"
@@ -43,13 +44,13 @@ final class FisheyeVideoEffect: ShaderVideoEffect {
   private static let defaultPinchSize = 0.5
 
   private let scale: Double
-  private let center: [Double]
+  private let center: EffectCenter
   private let radius: Double
   private let fade: EffectFade
 
   init(pinch: Bool = false, params: [String: Any]) {
     scale = (pinch ? -Self.maxScale : Self.maxScale) * Self.readIntensity(params)
-    center = Self.readCenter(params)
+    center = EffectCenter.read(params)
     radius = Self.readNumber(
       params, "size", fallback: pinch ? Self.defaultPinchSize : 1, in: 0.3...1.5)
     fade = EffectFade.read(params)
@@ -74,6 +75,7 @@ final class FisheyeVideoEffect: ShaderVideoEffect {
     let scale = self.scale * fade.at(effectTimeUs)
     guard scale != 0 else { return nil }
     // The kernel counts y up from the bottom, the param down from the top.
+    let center = self.center.at(effectTimeUs)
     return [scale, center[0], 1 - center[1], radius]
   }
 

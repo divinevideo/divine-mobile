@@ -538,13 +538,10 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                           horizontal: _gridPadding,
                         ),
                         sliver: SliverGrid.builder(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: _layout.columns,
-                                mainAxisExtent: metrics.rowExtent,
-                                mainAxisSpacing: _rowSpacing,
-                                crossAxisSpacing: _columnSpacing,
-                              ),
+                          gridDelegate: VideoEditorCategoryPickerTile.grid(
+                            columns: _layout.columns,
+                            rowExtent: metrics.rowExtent,
+                          ),
                           itemCount: _layout.itemCountOf(index),
                           itemBuilder: (context, itemIndex) {
                             final item = picker.sections[category]![itemIndex];
@@ -806,11 +803,9 @@ class _SearchResultsState<C, T> extends State<_SearchResults<C, T>> {
                     _gridBottomPadding + bottomInset,
                   ),
                   sliver: SliverGrid.builder(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: widget.columns,
-                      mainAxisExtent: widget.rowExtent,
-                      mainAxisSpacing: _rowSpacing,
-                      crossAxisSpacing: _columnSpacing,
+                    gridDelegate: VideoEditorCategoryPickerTile.grid(
+                      columns: widget.columns,
+                      rowExtent: widget.rowExtent,
                     ),
                     itemCount: results.length,
                     itemBuilder: (context, index) {
@@ -995,10 +990,7 @@ class _PickerMetrics {
       firstHeaderExtent: titleLine + _firstHeaderPadding.vertical,
       headerExtent: titleLine + _headerPadding.vertical,
       // A tile is its preview over one line of its name.
-      rowExtent:
-          _previewSize +
-          _previewLabelGap +
-          lineOf(VineTheme.bodySmallFont(color: colors.onSurface)),
+      rowExtent: VideoEditorCategoryPickerTile.rowExtent(textScaler, colors),
     );
   }
 
@@ -1089,10 +1081,7 @@ class _GridLayout {
     required double width,
   }) {
     final usable = width - 2 * _gridPadding;
-    final columns = max(
-      1,
-      ((usable + _columnSpacing) / (_minTileWidth + _columnSpacing)).floor(),
-    );
+    final columns = VideoEditorCategoryPickerTile.columnsFor(usable);
     // A title is shown at the top where the first one sits, just under the
     // tabs, not where the gap above it starts.
     final gapAboveTitle = _headerPadding.top - _firstHeaderPadding.top;
@@ -1273,6 +1262,35 @@ class VideoEditorCategoryPickerTile extends StatelessWidget {
   /// The width and height of the frame [preview] is drawn in, border
   /// included.
   static const double previewSize = _previewSize;
+
+  /// The number of columns that fit inside the grid padding.
+  static int columnsFor(double width) => max(
+    1,
+    ((width + _columnSpacing) / (_minTileWidth + _columnSpacing)).floor(),
+  );
+
+  /// The preview and its label, measured at the system text size.
+  static double rowExtent(TextScaler textScaler, VineThemeColors colors) {
+    final painter = TextPainter(
+      text: TextSpan(style: VineTheme.bodySmallFont(color: colors.onSurface)),
+      textDirection: .ltr,
+      textScaler: textScaler,
+    );
+    final labelHeight = painter.preferredLineHeight;
+    painter.dispose();
+    return _previewSize + _previewLabelGap + labelHeight;
+  }
+
+  /// The grid spacing and dimensions used by the editor's preview tiles.
+  static SliverGridDelegate grid({
+    required int columns,
+    required double rowExtent,
+  }) => SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: columns,
+    mainAxisExtent: rowExtent,
+    mainAxisSpacing: _rowSpacing,
+    crossAxisSpacing: _columnSpacing,
+  );
 
   /// The item's name, shown under the frame and read by screen readers.
   final String label;

@@ -61,6 +61,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_voice_effect_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/layer_keyframe_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/playhead_on_keyframe_builder.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/tracking/effect_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline_geometry.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/open_tune_editor.dart';
@@ -680,12 +681,12 @@ class _EffectOverlayControls extends StatelessWidget {
   Widget build(BuildContext context) {
     // Read from the history, as a layer's own is: the controls rebuild with
     // the timeline items whenever it changes.
-    final hasShapeMask =
-        VideoEditorScope.of(context).editor?.stateManager.videoEffectEntries
-            .where((e) => e.id == item.id)
-            .firstOrNull
-            ?.shapeMask !=
-        null;
+    final effect = VideoEditorScope.of(context)
+        .editor
+        ?.stateManager
+        .videoEffectEntries
+        .where((e) => e.id == item.id)
+        .firstOrNull;
     return VideoEditorTimelineControls(
       onDelete: () => _removeEffect(context: context),
       onEdit: () => openEffectsEditor(
@@ -705,7 +706,14 @@ class _EffectOverlayControls extends StatelessWidget {
           ? null
           : () => _splitEffect(context: context),
       onShapeMask: () => editEffectMask(context, item.id, item: item),
-      hasShapeMask: hasShapeMask,
+      hasShapeMask: effect?.shapeMask != null,
+      // Follows a moving object: the track moves the effect's centre.
+      onTrack: canTrackEffect(effect?.type)
+          ? () => trackEffectCenter(context, item.id, item: item)
+          : null,
+      hasTrack: effect?.centerPath != null,
+      trackSemanticLabel:
+          context.l10n.videoEditorTrackEffectButtonSemanticLabel,
       onDone: () => TimelineOverlayControls._deselect(context),
     );
   }

@@ -2321,6 +2321,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
 
   @override
+  String get seriesCreateNext => '다음';
+
+  @override
+  String get seriesCreateSkip => '건너뛰기';
+
+  @override
+  String get seriesCreateEmptyTitle => '에피소드를 나중에 추가할까요?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      '빈 시리즈는 둘러보기나 공개 프로필에 표시되지 않아요. 링크가 있는 사람은 누구나 열 수 있어요.';
+
+  @override
   String get seriesManageEpisodesTitle => '에피소드 관리';
 
   @override
@@ -7136,6 +7149,44 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       '임시 저장과 클립은 기기에 저장됩니다. 관리하려면 휴대폰에서 Divine을 열어 주세요.';
+
+  @override
+  String get librarySeriesGuideTitle => '시리즈 이용 방법';
+
+  @override
+  String get librarySeriesIntro => '시리즈는 다른 사람들이 순서대로 볼 수 있도록 내 영상을 모아 놓은 거예요.';
+
+  @override
+  String get librarySeriesVisibility =>
+      '첫 에피소드를 추가하기 전에도 누구나 시리즈 이름과 설명을 볼 수 있어요.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '이미 올린 영상을 재생할 순서대로 선택하세요. 영상을 다른 시리즈로 옮기면 원래 시리즈에서 빠져요.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요. 에피소드는 예약 게시할 수 없어요.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      '시리즈를 탭하면 세부 정보를 수정할 수 있어요. 시리즈에서 에피소드를 빼도 영상은 프로필에 남아 있어요.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      '에피소드 옆의 점 여섯 개를 드래그해 순서를 바꾼 다음 체크 표시를 탭해 변경사항을 저장하세요. 첫 번째 영상이 1화가 돼요.';
+
+  @override
+  String get librarySeriesSignIn => '시리즈를 만들고 관리하려면 로그인하세요.';
+
+  @override
+  String get librarySeriesEdit => '시리즈 수정';
+
+  @override
+  String get libraryNoDraftsForSeries => '추가할 수 있는 임시 저장 영상이 없어요';
+
+  @override
+  String get librarySeriesAddDrafts => '임시 저장 영상 추가';
 
   @override
   String get libraryTabDrafts => '임시 저장';
@@ -12516,6 +12567,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTrackLostPartway => '중간에 놓쳤어요. 그 이후로는 레이어가 멈춰 있어요.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      '움직이는 대상을 효과가 따라가게 하기';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      '중간에 놓쳤어요. 그 이후로는 효과가 멈춰 있어요.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '프레임으로 지정한 대상을 따라가요';
+
+  @override
+  String get videoEditorEffectStopFollowing => '따라가기 중지';
+
+  @override
   String get videoEditorLoopLabel => '루프 정렬';
 
   @override
@@ -14390,132 +14455,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '우리는 젊은 사람들이 자신과 주변 사람들에게 건강하고 긍정적인 방식으로 Divine을 쓰도록 돕고 있어요. 또 우리는 지역마다 다른 법을 따라야 해요. 그래서 13세 미만이라면, 오늘은 본인의 계정을 가질 수 없다는 게 답이에요.';
 
   @override
-  String get minorAccountReviewParentConsentTitle => '계정이 13~15세인 분의 것이 될 경우';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      '부모님이나 보호자가 짧은 비공개 영상을 첨부해 Divine 지원팀에 이메일을 보내주세요. 팀이 검토한 뒤 다음 단계를 도와드릴게요.\n\n부모님이나 보호자에게 연락하기 어렵거나, 연락이 누군가를 위험에 빠뜨릴 수 있다면 Divine 지원팀에 이메일로 알려주세요.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      '부모님이나 보호자의 참여를 요청하는 이유';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine은 전 세계의 연령 관련 법을 따라야 해요. 또 대부분의 기술적 연령 관문이 완벽하지 않다는 것도 알아요. 규칙이 없는 척하거나 나이를 속이는 게 멋진 척하기보다는, 십 대와 가족이 Divine을 어떻게 쓰는 게 가장 좋을지 신중하게 결정하기를 바라요. 그래서 13~15세라면 계정 생성 과정에 부모님이 함께하도록 요청해요.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist => '영상에 담겨야 할 내용';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => '영상 속 청소년 본인';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      '카메라 앞에서 말하는 부모님 또는 보호자';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      '청소년이 13~15세이며 Divine 이용 허락을 받았다는 명확한 진술';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      '부모님 또는 보호자가 계정을 알고 있으며 이용을 지켜보겠다는 명확한 진술';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => '보내는 방법';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Divine 지원팀에 이메일을 보낼 때 영상을 첨부하세요';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      '영상은 비공개로 두고 앱에 올리지 마세요';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove => '팀이 검토한 뒤 다음 단계를 안내드릴게요';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'Divine 지원팀에 이메일 보내기';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Divine Greenlight 검토 문의 (13~15세)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Divine 지원팀께,\n\n13~15세 청소년과 관련해 Divine Greenlight 건으로 연락드립니다.\n\n다음 내용이 담긴 짧은 비공개 영상을 첨부했습니다:\n- 청소년 본인\n- 카메라 앞에서 말하는 부모님 또는 보호자\n- 청소년이 Divine 이용 허락을 받았다는 점\n- 부모님 또는 보호자가 계정을 알고 있으며 이용을 지켜보겠다는 점\n\n거주 국가:\n\n참고 사항:\n\n감사합니다.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions => '보호자 지원 안내';
 
   @override
@@ -14528,46 +14467,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get minorAccountReviewTryAgain => '다시 시도';
 
   @override
-  String get minorAccountReviewParentContactTitle => '보호자 연락처';
-
-  @override
-  String get minorAccountReviewParentContactHeading => '부모님 또는 보호자 이메일 추가';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return '이 주소는 케이스 $caseId의 보호자 동의 검토에 사용됩니다.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel => '부모님 또는 보호자 이메일';
-
-  @override
-  String get minorAccountReviewSubmitting => '보내는 중...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => '이메일 보내기';
-
-  @override
   String get minorAccountReviewBackToReview => '계정 검토로 돌아가기';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => '이메일을 보냈어요';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '$email을(를) 검토에 제출했어요. 확인을 위해 이 주소로 메일을 보낼게요. 부모님이나 보호자가 답변하면 케이스가 다음 단계로 넘어갑니다. 최신 상황은 계정 검토 화면의 ‘다시 확인’에서 볼 수 있어요.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      '이 계정의 보호자 연락처를 받았어요. 접근을 복구하기 전에 팀이 검토할 예정입니다.';
-
-  @override
-  String get minorAccountReviewMissingCase => '이 계정에 진행 중인 검토 케이스를 찾지 못했어요.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      '보호자 이메일을 보내지 못했어요. 다시 시도해 주세요.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => '보호자 지원';
@@ -16829,6 +16729,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      '목록에 사람을 추가하면 최신 동영상이 누구나 볼 수 있는 피드 하나에 모여요.';
+
+  @override
   String get peopleListsPublicNotice =>
       '이 목록은 공개됩니다. 누구나 이름, 설명, 목록에 있는 사람을 볼 수 있어요.';
 
@@ -17355,16 +17259,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => '협업자 추가';
-
-  @override
   String get listMakePublicLabel => '공개로 설정';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine 검색...';
-
-  @override
-  String get listCollaboratorsNone => '없음';
 
   @override
   String get listMakePublicSubtitle => '다른 사람도 이 목록을 볼 수 있어요';
@@ -17373,8 +17268,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get listVideoNotAdded => '목록은 만들어졌지만 이 동영상은 추가되지 않았어요.';
 
   @override
-  String get listPrivateCollaboratorsWarning =>
-      '이 목록을 비공개로 만들면 공동 작업자도 삭제돼요. 나만 동영상을 추가할 수 있게 돼요.';
+  String get listPrivateCollaboratorsWarning => '이 목록을 비공개로 만들면 공동 작업자도 삭제돼요.';
 
   @override
   String get listVideoPendingSync => '목록과 동영상이 여기에 저장되었어요. 동영상이 동기화를 기다리고 있어요.';
@@ -17705,24 +17599,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody => '검토를 위해 동영상을 제출했어요.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => '동영상 제출 완료';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      '동영상은 검토를 위해 Divine 지원 및 신뢰·안전 팀에 비공개로 전송됩니다. 공개되거나 다른 사용자와 공유되지 않습니다.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      '제출이 승인되지 않았어요. 이메일 주소를 확인하거나, 동영상을 다시 촬영하거나, 이메일을 이용해 주세요.';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

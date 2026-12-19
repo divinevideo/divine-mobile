@@ -80,13 +80,13 @@ abstract final class RoutePaths {
   static const libraryClips = '/clips';
   static const libraryClipsOnly = '/clips-only';
   static const libraryDrafts = '/drafts';
+  static const librarySeriesGuide = '/library/series-guide';
+  static const libraryNewSeries = '/library/new-series';
   static const librarySounds = '/sounds';
   static const addSound = '$librarySounds/$addSoundSubpath';
   static const addSoundSubpath = 'add';
   static const messageRequests = '/inbox/message-requests';
   static const minorAccountReview = '/account-review';
-  static const minorAccountReviewConsentRecord =
-      '/account-review/parent-consent/record';
   static const minorAccountReviewWelcome = '/account-review/welcome';
   static const monetizationLinksSettings = '/settings/monetization-links';
   static const monetizationLinksSettingsSubpath = 'monetization-links';

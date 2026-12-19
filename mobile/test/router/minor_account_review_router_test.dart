@@ -3,33 +3,27 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/models/signer_readiness.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
-import 'package:openvine/providers/relay_list_repository_provider.dart';
 import 'package:openvine/repositories/account_deletion_recovery_repository.dart';
-import 'package:openvine/repositories/minor_account_review_repository.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/account_deletion_recovery_screen.dart';
+import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
-import 'package:openvine/screens/minor_account_review_parent_contact_screen.dart';
-import 'package:openvine/screens/minor_account_review_record_consent_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:openvine/screens/minor_account_review_under13_support_screen.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/bug_report_service.dart';
-import 'package:openvine/services/minor_consent_recorder.dart';
-import 'package:permissions_service/permissions_service.dart';
 import 'package:riverpod/misc.dart' show Override;
 
 import '../helpers/test_provider_overrides.dart';
@@ -44,88 +38,13 @@ class _NotReadyNostrSession extends NostrSession {
       const NostrSessionReadiness.identityKnown(pubkey: 'user-pubkey');
 }
 
+class _MockGoRouterState extends Mock implements GoRouterState {}
+
+/// Exposes the container's [Ref] so a test can call [appRouterRedirect].
+final _refProbeProvider = Provider<Ref>((ref) => ref);
+
 class _MockDeletionRepository extends Mock
     implements AccountDeletionRecoveryRepository {}
-
-/// Recorder whose [initialize] stays pending so the capture screen renders its
-/// inert idle layout instead of a native camera preview.
-class _PendingRecorder implements MinorConsentRecorder {
-  @override
-  void Function(String? path)? onAutoStopped;
-
-  @override
-  Future<void> initialize() => Completer<void>().future;
-
-  @override
-  Future<bool> start({
-    required Duration maxDuration,
-    required String outputDirectory,
-  }) async => true;
-
-  @override
-  Future<String?> stop() async => null;
-
-  @override
-  Future<void> handleAppLifecycleState(ConsentCameraLifecycle state) async {}
-
-  @override
-  Future<void> dispose() async {}
-}
-
-/// Permissions stand-in that grants every capability, so the capture screen
-/// reaches its camera-ready idle state.
-class _GrantedPermissions implements PermissionsService {
-  @override
-  Future<PermissionStatus> checkCameraStatus() async =>
-      PermissionStatus.granted;
-
-  @override
-  Future<PermissionStatus> requestCameraPermission() async =>
-      PermissionStatus.granted;
-
-  @override
-  Future<PermissionStatus> checkMicrophoneStatus() async =>
-      PermissionStatus.granted;
-
-  @override
-  Future<PermissionStatus> requestMicrophonePermission() async =>
-      PermissionStatus.granted;
-
-  @override
-  Future<bool> openAppSettings() async => true;
-
-  @override
-  Future<PermissionStatus> checkGalleryStatus() async =>
-      PermissionStatus.granted;
-
-  @override
-  Future<PermissionStatus> requestGalleryPermission() async =>
-      PermissionStatus.granted;
-}
-
-/// Repository stand-in that never touches the API, so the capture screen does
-/// not create a real API client (and its refresh timer) in a router test.
-class _StubRepository implements MinorAccountReviewRepository {
-  @override
-  Future<MinorAccountReviewStatus> fetchCurrentStatus() async =>
-      MinorAccountReviewStatus.active();
-
-  @override
-  Future<void> submitParentContact({
-    required String caseId,
-    required String email,
-    MinorReviewInstructions? localReceipt,
-  }) async {}
-
-  @override
-  Future<void> submitParentConsent({
-    required String? caseId,
-    required String email,
-    required String videoPath,
-    MinorReviewInstructions? localReceipt,
-    ParentConsentSubmission? submission,
-  }) async {}
-}
 
 /// The `AsyncLoading` that retains the pre-auth `AsyncData(null)` — the state
 /// `currentAccountDeletionAttemptProvider` enters on its first refetch after
@@ -446,7 +365,7 @@ void main() {
           allowedResolution: resolution,
           instructions: const MinorReviewInstructions(
             title: 'Account review required',
-            body: 'We need parental consent information.',
+            body: 'Contact support about your account.',
           ),
           supportEmail: 'support@divine.video',
           moderationConversationPubkey: 'moderation-pubkey',
@@ -595,397 +514,120 @@ void main() {
       );
     });
 
-    testWidgets('allows parent contact route while restricted', (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => restrictedStatus(),
-          ),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container, activateRouteNormalizer: true);
+    group('retired Greenlight paths', () {
+      const retiredPaths = [
+        '/account-review/parent-consent',
+        '/account-review/parent-consent/record',
+        '/account-review/parent-contact',
+      ];
 
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewParentContactScreen.path);
-      await tester.pumpAndSettle();
+      final restrictedCases = <String, MinorAccountReviewStatus Function()>{
+        'a 13-15 account awaiting a response': restrictedStatus,
+        'an under-13 account': () => restrictedStatus(
+          state: MinorReviewCaseState.restrictedPendingSupportEmail,
+          ageBand: SuspectedAgeBand.under13,
+          resolution: MinorReviewResolutionType.supportEmailOnly,
+        ),
+        'a case needing follow-up': () =>
+            restrictedStatus(state: MinorReviewCaseState.needsFollowUp),
+        'a closed case': () =>
+            restrictedStatus(state: MinorReviewCaseState.deniedClosed),
+      };
 
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewParentContactScreen.path,
-      );
-    });
+      for (final MapEntry(key: description, value: status)
+          in restrictedCases.entries) {
+        for (final path in retiredPaths) {
+          testWidgets('sends $description on $path to account review', (
+            tester,
+          ) async {
+            final container = ProviderContainer(
+              overrides: [
+                ...routerOverrides(),
+                nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
+                currentMinorAccountReviewStatusProvider.overrideWith(
+                  (ref) async => status(),
+                ),
+              ],
+            );
+            registerContainerTearDown(tester, container);
+            await container.read(
+              currentMinorAccountReviewStatusProvider.future,
+            );
+            await pumpRouter(tester, container);
 
-    testWidgets(
-      'allows an unrestricted account to start recording before a consent case exists',
-      (tester) async {
-        final container = ProviderContainer(
-          overrides: [
-            ...routerOverrides(),
-            relayStatisticsBridgeProvider.overrideWith((ref) {}),
-            relayConnectionStatusBridgeProvider.overrideWith((ref) {}),
-            relaySetChangeBridgeProvider.overrideWith((ref) {}),
-            relayListDirtyPublishBridgeProvider.overrideWith((ref) {}),
-            contactListDirtyBroadcastBridgeProvider.overrideWith((ref) {}),
-            blocklistSyncBridgeProvider.overrideWith((ref) {}),
-            blockedFollowReconcilerProvider.overrideWith((ref) {}),
-            nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-            currentMinorAccountReviewStatusProvider.overrideWith(
-              (ref) async => MinorAccountReviewStatus.active(),
-            ),
-            minorConsentWakelockProvider.overrideWithValue((_) async {}),
-            minorConsentRecorderProvider.overrideWithValue(_PendingRecorder()),
-            permissionsServiceProvider.overrideWithValue(_GrantedPermissions()),
-            minorAccountReviewRepositoryProvider.overrideWithValue(
-              _StubRepository(),
-            ),
-            isFeatureEnabledProvider(
-              FeatureFlag.minorConsentInAppRecording,
-            ).overrideWithValue(true),
-          ],
-        );
-        registerContainerTearDown(tester, container);
-        await container.read(currentMinorAccountReviewStatusProvider.future);
-        await pumpRouter(tester, container, activateRouteNormalizer: true);
+            final router = container.read(goRouterProvider);
+            router.go(path);
+            await tester.pumpAndSettle();
 
-        final router = container.read(goRouterProvider);
-        router.go(MinorAccountReviewRecordConsentScreen.path);
-        await tester.pump();
+            expect(
+              router.routeInformationProvider.value.uri.path,
+              MinorAccountReviewScreen.path,
+            );
+          });
+        }
+      }
 
-        expect(
-          router.routeInformationProvider.value.uri.toString(),
-          MinorAccountReviewRecordConsentScreen.path,
-        );
-      },
-    );
-
-    testWidgets('redirects voluntary submitted case to its waiting status', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => MinorAccountReviewStatus(
-              restrictionStatus: AccountRestrictionStatus.active,
-              currentCase: restrictedStatus(
-                state: MinorReviewCaseState.submittedForReview,
-              ).currentCase,
-            ),
-          ),
-          minorConsentWakelockProvider.overrideWithValue((_) async {}),
-          minorConsentRecorderProvider.overrideWithValue(_PendingRecorder()),
-          permissionsServiceProvider.overrideWithValue(_GrantedPermissions()),
-          minorAccountReviewRepositoryProvider.overrideWithValue(
-            _StubRepository(),
-          ),
-          isFeatureEnabledProvider(
-            FeatureFlag.minorConsentInAppRecording,
-          ).overrideWithValue(true),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container, activateRouteNormalizer: true);
-
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewRecordConsentScreen.path);
-      await tester.pump();
-
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewScreen.path,
-      );
-    });
-
-    testWidgets('allows voluntary open reported case from status endpoint', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => MinorAccountReviewStatus(
-              restrictionStatus: AccountRestrictionStatus.active,
-              currentCase: restrictedStatus(
-                state: MinorReviewCaseState.openReported,
-              ).currentCase,
-            ),
-          ),
-          minorConsentWakelockProvider.overrideWithValue((_) async {}),
-          minorConsentRecorderProvider.overrideWithValue(_PendingRecorder()),
-          permissionsServiceProvider.overrideWithValue(_GrantedPermissions()),
-          minorAccountReviewRepositoryProvider.overrideWithValue(
-            _StubRepository(),
-          ),
-          isFeatureEnabledProvider(
-            FeatureFlag.minorConsentInAppRecording,
-          ).overrideWithValue(true),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container, activateRouteNormalizer: true);
-
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewRecordConsentScreen.path);
-      await tester.pump();
-
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewRecordConsentScreen.path,
-      );
-    });
-
-    for (final state in MinorReviewCaseState.values) {
-      testWidgets('consent recording admission matches server state $state', (
-        tester,
-      ) async {
-        final canSubmit = {
-          MinorReviewCaseState.openReported,
-          MinorReviewCaseState.restrictedPendingUserResponse,
-          MinorReviewCaseState.restrictedPendingParentalConsent,
-          MinorReviewCaseState.restrictedPendingSupportEmail,
-        }.contains(state);
-        final container = ProviderContainer(
-          overrides: [
-            ...routerOverrides(),
-            nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-            currentMinorAccountReviewStatusProvider.overrideWith(
-              (ref) async => restrictedStatus(state: state),
-            ),
-            minorConsentWakelockProvider.overrideWithValue((_) async {}),
-            minorConsentRecorderProvider.overrideWithValue(_PendingRecorder()),
-            permissionsServiceProvider.overrideWithValue(_GrantedPermissions()),
-            minorAccountReviewRepositoryProvider.overrideWithValue(
-              _StubRepository(),
-            ),
-            isFeatureEnabledProvider(FeatureFlag.minorConsentInAppRecording)
-                .overrideWithValue(true),
-          ],
-        );
-        registerContainerTearDown(tester, container);
-        await container.read(currentMinorAccountReviewStatusProvider.future);
-        await pumpRouter(tester, container, activateRouteNormalizer: true);
-        final router = container.read(goRouterProvider);
-        router.go(MinorAccountReviewRecordConsentScreen.path);
-        await tester.pump();
-        expect(
-          router.routeInformationProvider.value.uri.toString(),
-          canSubmit
-              ? MinorAccountReviewRecordConsentScreen.path
-              : MinorAccountReviewScreen.path,
-        );
-      });
-    }
-
-    testWidgets('allows record consent route while restricted', (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => restrictedStatus(),
-          ),
-          minorConsentWakelockProvider.overrideWithValue((_) async {}),
-          minorConsentRecorderProvider.overrideWithValue(_PendingRecorder()),
-          permissionsServiceProvider.overrideWithValue(_GrantedPermissions()),
-          minorAccountReviewRepositoryProvider.overrideWithValue(
-            _StubRepository(),
-          ),
-          isFeatureEnabledProvider(
-            FeatureFlag.minorConsentInAppRecording,
-          ).overrideWithValue(true),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container, activateRouteNormalizer: true);
-
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewRecordConsentScreen.path);
-      await tester.pump();
-
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewRecordConsentScreen.path,
-      );
-    });
-
-    // Divine Greenlight has ended, so the recording flag is always off and
-    // the route must not lead on to the parent-consent screen.
-    for (final (description, status, expectedPath) in [
-      (
-        'a restricted account back to its review',
-        restrictedStatus(),
-        MinorAccountReviewScreen.path,
-      ),
-      (
-        'an account under no review to the 16+ family guide',
-        MinorAccountReviewStatus.active(),
-        MinorAccountReviewScreen.welcomePath,
-      ),
-    ]) {
-      testWidgets(
-        'sends $description from the record consent route while the '
-        'recording flag is off',
-        (tester) async {
+      for (final path in retiredPaths) {
+        // Asserted on the redirect itself: landing on the feed would pump the
+        // whole app shell, whose blocs this harness does not provide.
+        test('sends a signed-in active account on $path to the feed', () async {
           final container = ProviderContainer(
             overrides: [
               ...routerOverrides(),
-              nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
               currentMinorAccountReviewStatusProvider.overrideWith(
-                (ref) async => status,
+                (ref) async => MinorAccountReviewStatus.active(),
               ),
-              isFeatureEnabledProvider(
-                FeatureFlag.minorConsentInAppRecording,
-              ).overrideWithValue(false),
+            ],
+          );
+          addTearDown(container.dispose);
+          await container.read(currentMinorAccountReviewStatusProvider.future);
+          await container.read(currentAccountDeletionAttemptProvider.future);
+          final state = _MockGoRouterState();
+          when(() => state.uri).thenReturn(Uri.parse(path));
+          when(() => state.matchedLocation).thenReturn(path);
+
+          expect(
+            appRouterRedirect(container.read(_refProbeProvider), state),
+            VideoFeedPage.pathForIndex(0),
+          );
+        });
+
+        testWidgets('sends a signed-out user on $path to welcome', (
+          tester,
+        ) async {
+          when(() => mockAuthService.isAuthenticated).thenReturn(false);
+          when(
+            () => mockAuthService.authState,
+          ).thenReturn(AuthState.unauthenticated);
+          when(() => mockAuthService.currentPublicKeyHex).thenReturn(null);
+          when(
+            () => mockAuthService.getKnownAccounts(),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockAuthService.getSessionRecoveryAnchorNpub(),
+          ).thenAnswer((_) async => null);
+          final container = ProviderContainer(
+            overrides: [
+              ...routerOverrides(),
+              currentMinorAccountReviewStatusProvider.overrideWith(
+                (ref) async => MinorAccountReviewStatus.active(),
+              ),
             ],
           );
           registerContainerTearDown(tester, container);
           await container.read(currentMinorAccountReviewStatusProvider.future);
-          await pumpRouter(tester, container, activateRouteNormalizer: true);
+          await pumpRouter(tester, container);
 
           final router = container.read(goRouterProvider);
-          router.go(MinorAccountReviewRecordConsentScreen.path);
+          router.go(path);
           await tester.pumpAndSettle();
 
           expect(
-            router.routeInformationProvider.value.uri.toString(),
-            expectedPath,
+            router.routeInformationProvider.value.uri.path,
+            WelcomeScreen.path,
           );
-        },
-      );
-    }
-
-    testWidgets('redirects under-13 cases away from the record consent route', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => restrictedStatus(
-              state: MinorReviewCaseState.restrictedPendingSupportEmail,
-              ageBand: SuspectedAgeBand.under13,
-              resolution: MinorReviewResolutionType.supportEmailOnly,
-            ),
-          ),
-          isFeatureEnabledProvider(
-            FeatureFlag.minorConsentInAppRecording,
-          ).overrideWithValue(true),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container, activateRouteNormalizer: true);
-
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewRecordConsentScreen.path);
-      await tester.pumpAndSettle();
-
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewUnder13SupportScreen.path,
-      );
-    });
-
-    testWidgets(
-      'sends a 13-15 case without the video option from the record consent '
-      'route to Support Center',
-      (tester) async {
-        final container = ProviderContainer(
-          overrides: [
-            ...routerOverrides(),
-            nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-            currentMinorAccountReviewStatusProvider.overrideWith(
-              (ref) async => restrictedStatus(
-                resolution: MinorReviewResolutionType.supportReviewOnly,
-              ),
-            ),
-            isFeatureEnabledProvider(
-              FeatureFlag.minorConsentInAppRecording,
-            ).overrideWithValue(true),
-          ],
-        );
-        registerContainerTearDown(tester, container);
-        await container.read(currentMinorAccountReviewStatusProvider.future);
-        await pumpRouter(tester, container, activateRouteNormalizer: true);
-
-        final router = container.read(goRouterProvider);
-        router.go(MinorAccountReviewRecordConsentScreen.path);
-        await tester.pumpAndSettle();
-
-        expect(
-          router.routeInformationProvider.value.uri.toString(),
-          SupportCenterScreen.path,
-        );
-      },
-    );
-
-    testWidgets('redirects under-13 cases away from parent contact', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => restrictedStatus(
-              state: MinorReviewCaseState.restrictedPendingSupportEmail,
-              ageBand: SuspectedAgeBand.under13,
-              resolution: MinorReviewResolutionType.supportEmailOnly,
-            ),
-          ),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container, activateRouteNormalizer: true);
-
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewParentContactScreen.path);
-      await tester.pumpAndSettle();
-
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewUnder13SupportScreen.path,
-      );
-    });
-
-    testWidgets('parent contact back button falls back to review route', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          ...routerOverrides(),
-          nostrSessionProvider.overrideWith(_NotReadyNostrSession.new),
-          currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => restrictedStatus(),
-          ),
-        ],
-      );
-      registerContainerTearDown(tester, container);
-      await container.read(currentMinorAccountReviewStatusProvider.future);
-      await pumpRouter(tester, container);
-
-      final router = container.read(goRouterProvider);
-      router.go(MinorAccountReviewParentContactScreen.path);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byType(DivineAppBarIconButton));
-      await tester.pumpAndSettle();
-
-      expect(
-        router.routeInformationProvider.value.uri.toString(),
-        MinorAccountReviewScreen.path,
-      );
+        });
+      }
     });
 
     testWidgets('allows support center route while restricted', (tester) async {

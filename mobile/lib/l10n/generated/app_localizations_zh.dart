@@ -2324,6 +2324,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '没有其他可添加的视频';
 
   @override
+  String get seriesCreateNext => '下一步';
+
+  @override
+  String get seriesCreateSkip => '跳过';
+
+  @override
+  String get seriesCreateEmptyTitle => '稍后添加剧集？';
+
+  @override
+  String get seriesCreateEmptyBody => '空系列不会显示在探索页面或你的公开主页上。任何拥有链接的人都可以打开它们。';
+
+  @override
   String get seriesManageEpisodesTitle => '管理剧集';
 
   @override
@@ -7064,6 +7076,42 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       '草稿和片段都保存在你的设备上，打开手机上的 Divine 就能管理它们。';
+
+  @override
+  String get librarySeriesGuideTitle => '系列的使用方法';
+
+  @override
+  String get librarySeriesIntro => '你可以把自己的视频放在一个系列里，方便大家按顺序观看。';
+
+  @override
+  String get librarySeriesVisibility => '即使还没添加第一集，所有人也都能看到你的系列名称和简介。';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '按你想要的播放顺序选择你已发布的视频。将视频移到另一个系列后，它就会从原系列中移除。';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。系列中的每一集都不支持定时发布。';
+
+  @override
+  String get librarySeriesManageHelp => '点按系列即可编辑详情。从系列中移除某一集后，视频仍会保留在你的个人主页上。';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      '拖动某一集旁边的六个点来调整位置，然后点按对勾保存更改。第一个视频就是第 1 集。';
+
+  @override
+  String get librarySeriesSignIn => '登录后即可创建和管理系列。';
+
+  @override
+  String get librarySeriesEdit => '编辑系列';
+
+  @override
+  String get libraryNoDraftsForSeries => '没有可添加的草稿';
+
+  @override
+  String get librarySeriesAddDrafts => '添加草稿';
 
   @override
   String get libraryTabDrafts => '草稿';
@@ -12366,6 +12414,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTrackLostPartway => '中途跟丢了，从那里起图层保持不动。';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel => '让效果跟随移动的物体';
+
+  @override
+  String get videoEditorTrackEffectLostPartway => '中途跟丢了，从那里起效果保持不动。';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '跟随你框选的物体';
+
+  @override
+  String get videoEditorEffectStopFollowing => '停止跟随';
+
+  @override
   String get videoEditorLoopLabel => '对齐循环';
 
   @override
@@ -14203,130 +14263,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '我们希望帮助年轻人以健康、积极的方式使用 Divine，对自己和身边的人都有益。我们也必须遵守各地不同的法律。所以，如果你未满 13 岁，答案就是：今天你还不能拥有自己的账号。';
 
   @override
-  String get minorAccountReviewParentConsentTitle => '如果账号将属于 13 到 15 岁的人';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      '家长或监护人应向 Divine 客服发送邮件，附上一段简短的私密视频。我们的团队会审核并协助后续步骤。\n\n如果无法联系到家长或监护人，或这样做会让某人陷入危险，请发邮件告知 Divine 客服。';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle => '为什么我们要求家长或监护人参与';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine 必须遵守世界各地与年龄相关的法律。我们也知道，大多数技术上的年龄门槛并不完美。与其假装规则不存在，或者觉得谎报年龄很酷，我们更希望青少年和家庭认真考虑如何更好地使用 Divine。所以对于 13-15 岁的用户，我们要求家长参与账号创建过程。';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist => '视频需要包含的内容';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => '青少年本人出现在视频中';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      '家长或监护人在镜头前讲话';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      '明确说明该青少年年龄在 13 到 15 岁之间，并获准使用 Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      '明确说明家长或监护人知晓该账号，并将监督其使用';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => '如何发送';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      '在给 Divine 客服的邮件中附上该视频';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave => '请保持视频私密，不要发布到应用里';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove => '我们的团队会审核并回复后续步骤';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => '发邮件给 Divine 客服';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Divine Greenlight 审核协助（13-15 岁）';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Divine 客服团队，你们好：\n\n我就 Divine Greenlight 联系你们，对象是一位 13-15 岁的青少年。\n\n我附上了一段简短的私密视频，视频中包含：\n- 青少年本人\n- 家长或监护人在镜头前讲话\n- 该青少年获准使用 Divine\n- 家长或监护人知晓该账号，并将监督其使用\n\n居住国家/地区：\n\n其他有帮助的背景信息：\n\n谢谢。';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions => '家长协助指引';
 
   @override
@@ -14339,45 +14275,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get minorAccountReviewTryAgain => '再试一次';
 
   @override
-  String get minorAccountReviewParentContactTitle => '家长联系方式';
-
-  @override
-  String get minorAccountReviewParentContactHeading => '添加家长或监护人邮箱';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return '我们会用这个邮箱进行案件 $caseId 的家长同意审核。';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel => '家长或监护人邮箱';
-
-  @override
-  String get minorAccountReviewSubmitting => '提交中...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => '提交邮箱';
-
-  @override
   String get minorAccountReviewBackToReview => '返回账号审核';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => '邮箱已提交';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '我们已提交 $email 进行审核。我们会向该邮箱发送确认邮件。等你的家长或监护人回复后，你的案件就会推进。可以在账号审核页面点“再查一次”查看最新进展。';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      '我们已收到该账号的家长或监护人联系方式。我们的团队会先审核，再恢复访问。';
-
-  @override
-  String get minorAccountReviewMissingCase => '我们找不到该账号的进行中的审核案件。';
-
-  @override
-  String get minorAccountReviewParentContactError => '无法提交家长邮箱，请重试。';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => '家长协助';
@@ -16608,6 +16506,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer => '把人加入列表，他们的最新视频就会汇集到一个任何人都能看的信息流里。';
+
+  @override
   String get peopleListsPublicNotice => '此列表是公开的。任何人都可以看到它的名称、描述和其中的用户。';
 
   @override
@@ -17126,16 +17027,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => '添加协作者';
-
-  @override
   String get listMakePublicLabel => '设为公开';
-
-  @override
-  String get listCollaboratorSearchHint => '搜索 Divine...';
-
-  @override
-  String get listCollaboratorsNone => '无';
 
   @override
   String get listMakePublicSubtitle => '让其他人看到此列表';
@@ -17144,7 +17036,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get listVideoNotAdded => '你的列表已创建，但未添加此视频。';
 
   @override
-  String get listPrivateCollaboratorsWarning => '将此列表设为私密也会移除其协作者。只有你可以添加视频。';
+  String get listPrivateCollaboratorsWarning => '将此列表设为私密也会移除其协作者。';
 
   @override
   String get listVideoPendingSync => '你的列表和视频已保存在此设备上。视频正在等待同步。';
@@ -17470,24 +17362,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody => '你的视频已提交审核。';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => '视频已提交';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      '你的视频将私下发送给 Divine 支持及信任与安全团队审核，不会公开发布或与其他用户分享。';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      '提交未被接受。请检查邮箱地址、重新录制视频，或改用电子邮件。';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

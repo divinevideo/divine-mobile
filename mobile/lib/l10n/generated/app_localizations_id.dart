@@ -2419,6 +2419,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Tidak ada video lain untuk ditambahkan';
 
   @override
+  String get seriesCreateNext => 'Berikutnya';
+
+  @override
+  String get seriesCreateSkip => 'Lewati';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Tambah episode nanti?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Seri kosong tidak muncul di Jelajahi atau profil publikmu. Siapa pun yang memiliki tautannya bisa membukanya.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Kelola episode';
 
   @override
@@ -7418,6 +7431,45 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Draf dan klip disimpan di perangkatmu — buka Divine di ponsel untuk mengelolanya.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Cara kerja seri';
+
+  @override
+  String get librarySeriesIntro =>
+      'Seri adalah kumpulan videomu yang bisa ditonton orang lain secara berurutan.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nama dan deskripsi serimu bisa dilihat siapa saja, bahkan sebelum kamu menambahkan episode pertama.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pilih video yang sudah kamu posting sesuai urutan putar yang kamu mau. Kalau kamu memindahkan video ke seri lain, video itu akan keluar dari seri pertama.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Pilih seri di “Detail postingan”. Draf baru menjadi episode saat kamu mempostingnya. Kamu tidak bisa menjadwalkan penayangan episode.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ketuk seri untuk mengedit detailnya. Kalau kamu mengeluarkan episode dari seri, videonya tetap ada di profilmu.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Seret enam titik di samping episode untuk memindahkannya, lalu ketuk tanda centang untuk menyimpan perubahan. Video pertama adalah episode 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Masuk untuk membuat dan mengelola seri.';
+
+  @override
+  String get librarySeriesEdit => 'Edit seri';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Tidak ada draf yang bisa ditambahkan';
+
+  @override
+  String get librarySeriesAddDrafts => 'Tambah draf';
 
   @override
   String get libraryTabDrafts => 'Draf';
@@ -12993,6 +13045,20 @@ class AppLocalizationsId extends AppLocalizations {
       'Kehilangan jejak di tengah jalan. Lapisan diam dari situ.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Buat efek mengikuti sesuatu yang bergerak';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Kehilangan jejak di tengah jalan. Efek diam dari situ.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Mengikuti yang kamu bingkai';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Berhenti mengikuti';
+
+  @override
   String get videoEditorLoopLabel => 'Selaraskan loop';
 
   @override
@@ -14947,136 +15013,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Kami berusaha membantu anak muda memakai Divine dengan cara yang sehat dan positif untuk mereka dan orang-orang di sekitar mereka. Kami juga harus mengikuti hukum yang berbeda-beda di tiap tempat. Jadi, kalau kamu di bawah 13 tahun, jawabannya adalah kamu belum bisa punya akun sendiri hari ini.';
 
   @override
-  String get minorAccountReviewParentConsentTitle =>
-      'Kalau akunnya akan dipakai seseorang berusia 13 sampai 15';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'Orang tua atau wali harus mengirim email ke dukungan Divine dengan video pribadi singkat. Tim kami akan meninjaunya dan membantu langkah berikutnya.\n\nKalau menghubungi orang tua atau wali tidak memungkinkan atau justru membahayakan seseorang, kirim email ke dukungan Divine dan beri tahu kami.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'Kenapa kami meminta orang tua atau wali untuk terlibat';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine harus mengikuti hukum terkait usia di seluruh dunia. Kami juga tahu bahwa sebagian besar gerbang usia teknis tidak sempurna. Alih-alih berpura-pura aturan tidak ada atau bahwa berbohong soal usia itu keren, kami ingin remaja dan keluarga membuat keputusan yang bijak tentang cara terbaik memakai Divine. Itulah kenapa, untuk usia 13-15 tahun, kami meminta orang tua untuk menjadi bagian dari proses pembuatan akun.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'Yang harus terlihat di video';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid =>
-      'Remaja yang bersangkutan di video';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'Orang tua atau wali yang berbicara di depan kamera';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'Pernyataan jelas bahwa remaja tersebut berusia 13 sampai 15 dan diizinkan memakai Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'Pernyataan jelas bahwa orang tua atau wali tahu soal akun ini dan akan mengawasi penggunaannya';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'Cara mengirimnya';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Lampirkan videonya saat mengirim email ke dukungan Divine';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'Simpan videonya secara privat dan jangan diposting di aplikasi';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'Tim kami akan meninjaunya dan membalas dengan langkah berikutnya';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'Email dukungan Divine';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Bantuan peninjauan Divine Greenlight (usia 13-15)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Halo tim dukungan Divine,\n\nsaya menghubungi Divine soal Divine Greenlight untuk remaja berusia 13-15.\n\nSaya melampirkan video privat singkat yang memperlihatkan:\n- remaja tersebut\n- orang tua atau wali yang berbicara di depan kamera\n- bahwa remaja tersebut diizinkan memakai Divine\n- bahwa orang tua atau wali tahu soal akun ini dan akan mengawasi penggunaannya\n\nNegara tempat tinggal:\n\nKonteks tambahan:\n\nTerima kasih.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'Petunjuk dukungan untuk orang tua';
 
@@ -15091,49 +15027,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'Coba lagi';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'Kontak orang tua';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'Tambahkan email orang tua atau wali';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'Kami akan memakai alamat ini untuk peninjauan izin orang tua pada kasus $caseId.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'Email orang tua atau wali';
-
-  @override
-  String get minorAccountReviewSubmitting => 'Mengirim...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'Kirim email';
-
-  @override
   String get minorAccountReviewBackToReview => 'Kembali ke peninjauan akun';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'Email terkirim';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return 'Kami mengirim $email untuk ditinjau. Kami akan mengirim email konfirmasi ke alamat itu. Begitu orang tua atau walimu membalas, kasusmu berlanjut. Pakai Periksa lagi di layar peninjauan akun untuk melihat perkembangannya.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'Kami sudah menerima kontak orang tua atau wali untuk akun ini. Tim kami akan meninjaunya sebelum mengembalikan akses.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'Kami tidak menemukan kasus peninjauan yang aktif untuk akun ini.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'Email orang tua gagal dikirim. Coba lagi.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'Dukungan orang tua';
@@ -17495,6 +17389,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Masukkan orang ke daftar, dan video terbaru mereka terkumpul di satu feed yang bisa ditonton siapa saja.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Daftar ini bersifat publik. Siapa pun bisa melihat nama, deskripsi, dan orang di dalamnya.';
 
@@ -18039,16 +17937,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Tambah kolaborator';
-
-  @override
   String get listMakePublicLabel => 'Jadikan publik';
-
-  @override
-  String get listCollaboratorSearchHint => 'Cari di Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Tidak ada';
 
   @override
   String get listMakePublicSubtitle => 'Biar orang lain bisa lihat daftar ini';
@@ -18059,7 +17948,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Menjadikan daftar ini privat juga menghapus kolaboratornya. Hanya kamu yang dapat menambahkan video.';
+      'Menjadikan daftar ini privat juga menghapus kolaboratornya.';
 
   @override
   String get listVideoPendingSync =>
@@ -18395,25 +18284,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'Videomu telah dikirim untuk ditinjau.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'Video terkirim';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'Video Anda dikirim secara pribadi ke tim Dukungan serta Kepercayaan dan Keamanan Divine untuk ditinjau. Video tidak dipublikasikan atau dibagikan kepada pengguna lain.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'Kirimanmu tidak diterima. Periksa alamat emailmu, rekam ulang video, atau gunakan email.';
-
-  @override
-  String get minorAccountReviewGreenlightRetired =>
-      'Divine no longer accepts Greenlight applications. Accounts are for people 16 and older.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {

@@ -3200,8 +3200,9 @@ class FunnelcakeApiClient {
     return _getListPage(uri, action: 'search lists');
   }
 
-  /// Public NIP-51 lists of [kind], most recently updated first, from the
-  /// server's list index, for browsing without a search term.
+  /// Public NIP-51 lists of [kind], most recently updated first unless
+  /// [sort] says otherwise, from the server's list index, for browsing
+  /// without a search term.
   ///
   /// Leaves out what [searchLists] leaves out, plus empty lists and
   /// direct-message bookkeeping sets; a people list appears only when its
@@ -3211,6 +3212,9 @@ class FunnelcakeApiClient {
   /// [series] keeps only video series or leaves them out; it applies to
   /// [PublicListKind.videos] only. A server from before series discovery
   /// ignores it, so callers check [PublicListCard.isSeries] themselves.
+  ///
+  /// [sort] picks the order, [PublicListSort.recent] when omitted. A server
+  /// from before list sorting ignores it and returns that order anyway.
   ///
   /// Throws:
   /// - [ArgumentError] if [limit] is not between 1 and [maxListSearchLimit],
@@ -3224,6 +3228,7 @@ class FunnelcakeApiClient {
     int limit = 25,
     String? cursor,
     PublicListSeriesFilter? series,
+    PublicListSort? sort,
   }) async {
     if (limit < 1 || limit > maxListSearchLimit) {
       throw ArgumentError.value(
@@ -3249,6 +3254,7 @@ class FunnelcakeApiClient {
         'limit': limit.toString(),
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
         'series': ?series?.value,
+        'sort': ?sort?.value,
       },
     );
     return _getListPage(uri, action: 'discover lists');

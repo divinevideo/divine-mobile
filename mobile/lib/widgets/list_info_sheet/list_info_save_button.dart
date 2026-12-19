@@ -7,7 +7,7 @@ import 'package:openvine/blocs/curated_list_info/curated_list_info_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_check_button.dart';
-import 'package:openvine/widgets/list_info_sheet/list_visibility_change_dialog.dart';
+import 'package:openvine/widgets/list_info_sheet/list_visibility_change_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Saves the list info form.

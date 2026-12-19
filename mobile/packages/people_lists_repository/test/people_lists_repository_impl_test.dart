@@ -2570,7 +2570,7 @@ void main() {
             nostrClient: client,
             additionalExcludedPublicDTags: {tag},
           );
-          expect(await repository.discoverPublicLists(), isEmpty);
+          expect((await repository.discoverPublicLists()).lists, isEmpty);
           expect(await repository.searchPublicLists('crew').toList(), isEmpty);
           final direct = await repository.fetchPublicList(
             ownerPubkey: _ownerPubkey,
@@ -2589,7 +2589,10 @@ void main() {
         'unconfigured d-tag remains ordinary owner-authored curation',
         () async {
           final repository = buildRepository(nostrClient: client);
-          expect((await repository.discoverPublicLists()).single.list.id, tag);
+          expect(
+            (await repository.discoverPublicLists()).lists.single.list.id,
+            tag,
+          );
           expect(
             (await repository.searchPublicLists('crew').first).single.list.id,
             tag,
@@ -2606,7 +2609,7 @@ void main() {
             additionalExcludedPublicDTags: exclusions,
           );
           exclusions.clear();
-          expect(await repository.discoverPublicLists(), isEmpty);
+          expect((await repository.discoverPublicLists()).lists, isEmpty);
           expect(await repository.searchPublicLists('crew').toList(), isEmpty);
         },
       );
@@ -2671,6 +2674,41 @@ void main() {
         ).called(1);
       });
 
+      test('scans past own lists using the larger relay window', () async {
+        final client = _MockNostrClient();
+        final events = [
+          for (var i = 0; i < 30; i++)
+            peopleEvent(
+              pubkey: _ownerPubkey,
+              dTag: 'mine-$i',
+              title: 'Mine',
+              pubkeys: const [_memberA],
+            ),
+          peopleEvent(
+            pubkey: secondOwner,
+            dTag: 'crew',
+            title: 'Crew',
+            pubkeys: const [_memberA],
+          ),
+        ];
+        when(
+          () => client.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((invocation) async {
+          final filters = invocation.positionalArguments.single as List<Filter>;
+          return events.take(filters.single.limit!).toList();
+        });
+        final repository = buildRepository(nostrClient: client);
+
+        final page = await repository.discoverPublicLists(
+          limit: 30,
+          relayLimit: 500,
+          excludeAuthor: _ownerPubkey,
+        );
+
+        expect(page.lists.single.list.id, 'crew');
+        expect(page.hasMore, isFalse);
+      });
+
       test('reads the whole pool when no discovery relay is set', () async {
         final client = _MockNostrClient();
         final repository = buildRepository(nostrClient: client);
@@ -2733,7 +2771,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results.map((result) => result.list.id), equals(['crew']));
         verify(
@@ -2783,7 +2821,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results, hasLength(150));
         final pages = verify(
@@ -2831,7 +2869,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(
           results.map((result) => result.list.id),
@@ -2864,7 +2902,7 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results.map((result) => result.list.id), equals(['crew']));
         verifyNever(() => api.getBulkProfiles(any()));
@@ -2921,7 +2959,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results.map((r) => r.list.id), equals(['crew']));
       });
@@ -2955,7 +2993,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results, hasLength(2));
         expect(results.first.list.name, equals('Newer crew'));
@@ -2989,9 +3027,9 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists(
+        final results = (await repository.discoverPublicLists(
           excludeAuthor: _ownerPubkey,
-        );
+        )).lists;
 
         expect(results, hasLength(1));
         expect(results.single.ownerPubkey, equals(secondOwner));
@@ -3026,7 +3064,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        final results = await repository.discoverPublicLists();
+        final results = (await repository.discoverPublicLists()).lists;
 
         expect(results, hasLength(1));
         expect(results.single.list.name, equals('Fresh name'));
@@ -3044,7 +3082,7 @@ void main() {
 
         final repository = buildRepository(nostrClient: client);
 
-        expect(await repository.discoverPublicLists(), isEmpty);
+        expect((await repository.discoverPublicLists()).lists, isEmpty);
       });
     });
 
@@ -3075,7 +3113,7 @@ void main() {
           (_) async => newestFirst ? [newer, older] : [older, newer],
         );
         final repository = buildRepository(nostrClient: client);
-        expect(await repository.discoverPublicLists(), isEmpty);
+        expect((await repository.discoverPublicLists()).lists, isEmpty);
       });
 
       test('search does not revive a matching old name after rename '
@@ -4108,7 +4146,7 @@ void main() {
             funnelcakeApiClient: api,
           );
 
-          final results = await repository.discoverPublicLists();
+          final results = (await repository.discoverPublicLists()).lists;
 
           expect(results.map((r) => r.list.id), ['crew', 'pals']);
           expect(results.first.memberCount, 32);
@@ -4132,9 +4170,9 @@ void main() {
           funnelcakeApiClient: api,
         );
 
-        final results = await repository.discoverPublicLists(
+        final results = (await repository.discoverPublicLists(
           excludeAuthor: secondOwner,
-        );
+        )).lists;
 
         expect(results.map((r) => r.list.id), ['crew']);
       });
@@ -4154,6 +4192,104 @@ void main() {
             limit: FunnelcakeApiClient.maxListSearchLimit,
           ),
         ).called(1);
+      });
+
+      test("passes on the index's cursor of the next page", () async {
+        when(
+          () => api.discoverLists(
+            kind: any(named: 'kind'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              ListSearchResponse(cards: [card('crew')], nextCursor: 'next'),
+        );
+        final repository = buildRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+        );
+
+        final page = await repository.discoverPublicLists();
+
+        expect(page.nextCursor, 'next');
+        expect(page.hasMore, isTrue);
+      });
+
+      test('reads a later page from the index at its cursor', () async {
+        when(
+          () => api.discoverLists(
+            kind: any(named: 'kind'),
+            limit: any(named: 'limit'),
+            cursor: 'next',
+          ),
+        ).thenAnswer(
+          (_) async => ListSearchResponse(
+            cards: [
+              card('mine', pubkey: secondOwner),
+              card('pals'),
+            ],
+          ),
+        );
+        final repository = buildRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+        );
+
+        final page = await repository.discoverPublicLists(
+          limit: 30,
+          cursor: 'next',
+          excludeAuthor: secondOwner,
+        );
+
+        expect(page.lists.map((r) => r.list.id), ['pals']);
+        expect(page.hasMore, isFalse);
+        verify(
+          () => api.discoverLists(
+            kind: PublicListKind.people,
+            limit: 30,
+            cursor: 'next',
+          ),
+        ).called(1);
+      });
+
+      test(
+        'throws for a later page instead of reading the relays when the '
+        'index fails',
+        () async {
+          when(
+            () => api.discoverLists(
+              kind: any(named: 'kind'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenThrow(
+            const FunnelcakeApiException(message: 'down', statusCode: 503),
+          );
+          final repository = buildRepository(
+            nostrClient: client,
+            funnelcakeApiClient: api,
+          );
+
+          await expectLater(
+            repository.discoverPublicLists(cursor: 'next'),
+            throwsA(isA<FunnelcakeApiException>()),
+          );
+          verifyNoMoreInteractions(client);
+        },
+      );
+
+      test('throws for a later page when the index is unavailable', () async {
+        when(() => api.isAvailable).thenReturn(false);
+        final repository = buildRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+        );
+
+        await expectLater(
+          repository.discoverPublicLists(cursor: 'next'),
+          throwsA(isA<PublicPeopleListReadUnavailableException>()),
+        );
+        verifyNoMoreInteractions(client);
       });
     });
 

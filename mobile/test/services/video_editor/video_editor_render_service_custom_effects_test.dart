@@ -1,5 +1,5 @@
-// ABOUTME: Proves the export hands Divine's own effects (the echo trail) to
-// ABOUTME: pro_video_editor, read from the editor history like the built-in ones
+// ABOUTME: Proves what the export hands pro_video_editor: Divine's own effects
+// ABOUTME: from the editor history, its frame grid and its loudness ceiling
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -12,6 +12,7 @@ import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/adjust_video_effect.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -147,6 +148,19 @@ void main() {
       );
     });
 
+    test('keeps an intermediate render at its level', () async {
+      await VideoEditorRenderService.renderVideo(
+        clips: [clip()],
+        aspectRatio: model.AspectRatio.vertical,
+        taskId: 'merge',
+        parameters: _parameters(const {}),
+      );
+
+      // Only the published video is turned down; an intermediate file is
+      // rendered again, and turning it down there would only cost time.
+      expect(plugin.tasks.single.maxLoudness, isNull);
+    });
+
     test(
       'hands the echo trail from the editor history to the export',
       () async {
@@ -230,6 +244,49 @@ void main() {
       expect(task.colorFilters.map((filter) => filter.matrix), const [
         [2, 0, 0],
       ]);
+    });
+  });
+
+  group('VideoEditorRenderService.renderVideoToClip', () {
+    setUp(() {
+      NativeProofModeService.proofFileOverride = (
+        _, {
+        required enableAdvancedCawgEmbedding,
+        creatorBindingAssertion,
+        cawgIdentityAssertion,
+        verifiedIdentityBundle,
+        clips,
+        editorStateHistory,
+        derivedFrom,
+      }) async => null;
+    });
+
+    tearDown(() => NativeProofModeService.proofFileOverride = null);
+
+    test('turns a loud published video down to the export ceiling', () async {
+      await VideoEditorRenderService.renderVideoToClip(
+        clips: [clip()],
+        editorStateHistory: const {},
+        taskId: 'publish',
+        parameters: _parameters(const {}),
+      );
+
+      expect(
+        plugin.tasks.single.maxLoudness,
+        VideoEditorConstants.maxExportLoudness,
+      );
+    });
+
+    test('keeps the level when asked for no ceiling', () async {
+      await VideoEditorRenderService.renderVideoToClip(
+        clips: [clip()],
+        editorStateHistory: const {},
+        taskId: 'library',
+        parameters: _parameters(const {}),
+        maxLoudness: null,
+      );
+
+      expect(plugin.tasks.single.maxLoudness, isNull);
     });
   });
 }
