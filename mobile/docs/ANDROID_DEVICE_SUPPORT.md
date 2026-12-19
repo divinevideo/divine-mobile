@@ -89,9 +89,11 @@ a record with the original AAB digest before a replay can record a rejection.
 
 An initial Play-bound rejection saves the identity and failure record.
 The publisher stores the library failure in the identity. If the failure
-record is missing and only the rejected identity survives, the train holds
-Android dispatch until a live tick restores the failure record. The final
-promotion check also reads the identity to exclude the rejected build.
+record is missing, the train reads the rejected identity before dispatch
+and restores the failure record in a live tick. If that write fails, the
+recording hold pauses Android builds until a later tick can complete it.
+The final promotion check also reads the identity to exclude the rejected
+build.
 
 When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
 built ARM APKs and their matching release identity. It records any AAB

@@ -532,11 +532,15 @@ class RetryIdentityTest(unittest.TestCase):
                 self.assertNotIn("deferred_android", state)
                 self.assertEqual(state["invalid_android_uploads"], [10])
                 self.assertEqual(state.get("holds", {}).get("android"),
-                                 None if production == 11 else "android-upload:10")
+                                 None if production == 11 else "android-recording:10")
         state = {"deferred_android": receipt}
         runner.reconcile_android_uploads(state, {}, ledger)
+        errors = []
+        runner.record_invalid_android_upload(ledger, state, 10, errors)
+        self.assertFalse(errors)
         actions, saved, _ = self.mixed_tick("production", state, ledger, acknowledge="android-upload:10")
         self.assertEqual([a["kind"] for a in actions], ["build"])
+        self.assertFalse(actions[0].get("skip_play_upload"))
         self.assertIn("uploads/android/10.invalid.json", ledger.files)
         self.assertNotIn("deferred_android", saved)
 
@@ -554,7 +558,7 @@ class RetryIdentityTest(unittest.TestCase):
             runner.reconcile_android_uploads(state, {}, ledger)
             self.assertEqual(state["deferred_android"], new)
             self.assertEqual(state["invalid_android_uploads"], [99])
-            self.assertEqual(state["holds"]["android"], "android-upload:99")
+            self.assertEqual(state["holds"]["android"], "android-recording:99")
 
     def bundle_retry(self, contents=None, *, retained=False):
         import hashlib
@@ -1281,23 +1285,30 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertFalse(plan["actions"])
         self.assertTrue(any("123" in error for error in plan["errors"]))
 
-    def test_identity_only_rejection_holds_dispatch_until_ledger_repair(self):
-        ledger = release_train_fakes.MemoryLedgerStore({
-            "artifacts/android-identities/10.json": {
-                "number": 10, "play_bundle_error": "missing library",
-            },
-        })
-        android, saved, _ = self.mixed_tick("production", {}, ledger)
-        self.assertFalse(android)
-        self.assertEqual(saved["holds"]["android"], "android-recording:10")
-        self.assertEqual(saved["resolved_android_uploads"], [10])
-        self.assertFalse(ledger.creates)
+    def test_interrupted_rejection_holds_dispatch_until_ledger_repair(self):
+        identity = {"number": 10, "sha": "a" * 40, "version": "1.0.1", "build_id": "original",
+                    "artifact_name": "app.aab", "digest": "b" * 64}
+        for status in (None, "deferred", "failed", "uploaded"):
+            with self.subTest(status=status):
+                files = {"artifacts/android-identities/10.json": identity | {
+                    "play_bundle_error": "missing library",
+                }}
+                if status:
+                    files["uploads/android/10.json"] = identity | {"status": status}
+                ledger = release_train_fakes.MemoryLedgerStore(files)
+                with patch.object(ledger, "create_json", side_effect=runner.LedgerError("outage")):
+                    android, saved, output = self.mixed_tick("production", {}, ledger)
+                self.assertFalse(android)
+                self.assertIn("could not record rejected bundle 10", output)
+                self.assertEqual(saved["holds"]["android"], "android-recording:10")
+                self.assertEqual(saved["resolved_android_uploads"], [10])
+                self.assertFalse(ledger.creates)
 
-        saved["last_build_started"]["ios"] = 0
-        android, saved, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
-        self.assertEqual(saved["holds"]["android"], "android-upload:10")
-        self.assertEqual(ledger.creates, ["uploads/android/10.invalid.json"])
-        self.assertTrue(android[0]["skip_play_upload"])
+                saved["last_build_started"]["ios"] = 0
+                android, saved, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+                self.assertEqual(saved["holds"]["android"], "android-upload:10")
+                self.assertEqual(ledger.creates, ["uploads/android/10.invalid.json"])
+                self.assertTrue(android[0]["skip_play_upload"])
 
     def test_rejection_discovery_and_backfill_agree_on_immutable_evidence(self):
         path = "uploads/android/10.invalid.json"

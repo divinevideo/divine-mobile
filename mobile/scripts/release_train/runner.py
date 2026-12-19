@@ -387,6 +387,7 @@ def reconcile_android_uploads(state, snapshot, ledger):
     # Retire uploaded or superseded records before checking for conflicting deferrals.
     # Ledger paths sort lexically, so build 1000 can precede build 950.
     pending = []
+    interrupted = []
     ledger_paths = ledger.paths()
     paths = [p for p in ledger_paths if p.startswith("uploads/android/")]
     # Restore rejection records first, even if an original deferral is unreadable.
@@ -405,8 +406,9 @@ def reconcile_android_uploads(state, snapshot, ledger):
             validate_android_rejection(record, number)
             reject_android_upload(state, number)
             finish_android_rejection(state, number)
-        elif (record.get("status") == "deferred"
-              and number not in state.get("invalid_android_uploads", [])):
+        elif (number not in state.get("invalid_android_uploads", [])
+              and (record.get("status") == "deferred"
+                   or number >= state.get("healthy_android_production", 0))):
             # An interrupted rejection may exist only on the identity. Retire
             # it before Play observations or another deferral can mask it.
             identity_path = f"artifacts/android-identities/{number}.json"
@@ -414,9 +416,10 @@ def reconcile_android_uploads(state, snapshot, ledger):
                 identity = ledger.read_json(identity_path)
                 if any(field not in identity or identity[field] != record.get(field)
                        for field in ANDROID_IDENTITY_FIELDS):
-                    raise LedgerError("Deferred Android receipt conflicts with retained identity")
+                    raise LedgerError("Android upload receipt conflicts with retained identity")
                 if identity.get("play_bundle_error"):
                     reject_android_upload(state, number)
+                    interrupted.append(number)
         # Observing an upload proves delivery, not that the bundle is safe.
         # A newer production build retires the hold, never the exclusion.
         if number in state.get("invalid_android_uploads", []):
@@ -448,11 +451,7 @@ def reconcile_android_uploads(state, snapshot, ledger):
             raise LedgerError("Inconsistent Android build identity")
         if identity.get("play_bundle_error"):
             reject_android_upload(state, number)
-            # The next live tick repairs the missing immutable disposition.
-            # Until then, even a direct build must leave the recording hold in place.
-            if (state.get("holds", {}).get("android") is None
-                    and f"android-upload:{number}" not in state.get("acknowledged", [])):
-                state.setdefault("holds", {})["android"] = f"android-recording:{number}"
+            interrupted.append(number)
 
     for build in android.get("internal", []):
         try:
@@ -495,6 +494,10 @@ def reconcile_android_uploads(state, snapshot, ledger):
         state["deferred_android"] = deferred
     # A later record may have retired the hold masking a newer rejection.
     restore_invalid_android_hold(state)
+    for number in interrupted:
+        if state.get("holds", {}).get("android") == f"android-upload:{number}":
+            state["holds"]["android"] = f"android-recording:{number}"
+    return interrupted
 
 
 def record_invalid_android_upload(ledger, state, number, errors):
@@ -2704,7 +2707,14 @@ def main(env=os.environ):
                 )
     if levels["android"] != "off" and not repair_errors:
         try:
-            reconcile_android_uploads(planning_state, snapshot, runtime.ledger)
+            interrupted = reconcile_android_uploads(planning_state, snapshot, runtime.ledger)
+            if android_active:
+                for number in interrupted:
+                    acknowledged = f"android-upload:{number}" in planning_state.get("acknowledged", [])
+                    record_invalid_android_upload(
+                        runtime.ledger, planning_state, number,
+                        backfill_errors if acknowledged else repair_errors,
+                    )
         except LedgerError as error:
             repair_errors.append(f"android: {error}" if str(error).startswith("could not verify uploads/android/")
                                  else "android: could not verify the upload ledger")
