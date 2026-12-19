@@ -540,7 +540,7 @@ void main() {
 
     for (final firstClip in ['single', 'webm']) {
       test(
-        'Following keeps walking past a $firstClip opening without a playable pair',
+        'Following reads past a $firstClip opening for a playable pair',
         () async {
           final firstId = '1' * 64;
           final secondId = '2' * 64;
