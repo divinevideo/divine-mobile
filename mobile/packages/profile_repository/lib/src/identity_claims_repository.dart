@@ -240,10 +240,6 @@ class IdentityClaimsRepository {
   /// predate it, and are carried forward on the first write.
   static const int identityEventKind = 10011;
 
-  /// NIP-98 HTTP auth event kind, used to prove ownership when asking the
-  /// verifier to drop a cached OAuth verification.
-  static const int _nip98EventKind = 27235;
-
   /// How long [confirmationAccess] waits for the passive signer. A local key
   /// signs at once; a remote signer that hangs would otherwise hold the
   /// shared check open, so it gives up as unknown, as the app's other
@@ -766,11 +762,12 @@ class IdentityClaimsRepository {
   /// the current tags are returned unchanged — re-publishing an identical
   /// event would only churn relays.
   ///
-  /// An OAuth-linked claim also asks the verifier to drop its cached OAuth
-  /// verification, so re-linking asks the provider again instead of passing
-  /// on a 24-hour-old login. That call is best-effort: the tag is already
-  /// gone, which is what the user asked for, and a verifier that refuses the
-  /// revoke must not turn a completed unlink into an error.
+  /// An OAuth-linked claim also asks the verifier to drop its sign-in record,
+  /// so the link stops counting there too and re-linking asks the provider
+  /// again. The list just published is the proof, so nothing else is signed.
+  /// That call is best-effort: the tag is already gone, which is what the
+  /// user asked for, and a verifier that refuses the revoke must not turn a
+  /// completed unlink into an error.
   ///
   /// Throws the same exceptions as [publishClaim].
   Future<List<List<String>>> removeClaim(IdentityClaim claim) async {
@@ -781,40 +778,36 @@ class IdentityClaimsRepository {
         if (_tagIdentityKeyOrNull(tag) != key) tag,
     ];
     if (next.length == base.tags.length) return identityTagsOf(base.tags);
-    final published = await _publishIdentityEvent(
+    final list = await _signIdentityEvent(
       claim.pubkey,
       content: base.content,
       after: base.source,
       tags: next,
     );
+    final published = await _publishSignedIdentityEvent(
+      claim.pubkey,
+      list,
+      next,
+    );
     (_lastRemovedKeys[claim.pubkey] ??= <String>{}).add(key);
-    await _revokeOAuthLink(claim);
+    await _revokeOAuthLink(claim, list);
     return published;
   }
 
-  /// Drops the verifier's cached OAuth verification for [claim].
+  /// Drops the verifier's sign-in record for [claim], with [list], the
+  /// published kind 10011 that no longer holds it, as the proof.
   ///
   /// No-op unless the claim was actually OAuth-linked. Never throws.
-  Future<void> _revokeOAuthLink(IdentityClaim claim) async {
+  Future<void> _revokeOAuthLink(IdentityClaim claim, Event list) async {
     if (claim.proof != IdentityClaim.oauthProof) return;
     if (!VerifierPlatform.oauthPlatforms.contains(claim.platform)) return;
 
     try {
-      final url = _verifierClient.oauthRevokeUrl;
-      final event = await _writeDeps().sign(
-        kind: _nip98EventKind,
-        content: '',
-        tags: [
-          ['u', url],
-          ['method', 'POST'],
-        ],
-      );
-      if (event == null) return;
       await _verifierClient.revokeOAuth(
         platform: claim.platform,
         identity: claim.identity,
         pubkey: claim.pubkey,
-        nip98Event: event.toJson(),
+        list: list.toJson(),
       );
     } on Object catch (e) {
       Log.warning(
@@ -1306,22 +1299,6 @@ class IdentityClaimsRepository {
       result.events.where((e) => e.kind == kind).toList(),
     );
     return (event: event, conclusive: !result.timedOut && !result.noRelays);
-  }
-
-  /// Signs and publishes a kind-10011 event carrying [tags].
-  Future<List<List<String>>> _publishIdentityEvent(
-    String pubkey, {
-    required List<List<String>> tags,
-    required String content,
-    required _IdentitySource? after,
-  }) async {
-    final event = await _signIdentityEvent(
-      pubkey,
-      tags: tags,
-      content: content,
-      after: after,
-    );
-    return _publishSignedIdentityEvent(pubkey, event, tags);
   }
 
   /// Signs a kind-10011 event carrying [tags], without publishing it.
