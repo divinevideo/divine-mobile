@@ -6689,6 +6689,26 @@ void main() {
     }
 
     test(
+      'checks later metadata against custom cuts before creating a series',
+      () async {
+        final container = await containerFor();
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 3)], autosave: false);
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(requested)
+          ..updateSeriesPart(1, title: 'x' * 65537);
+        creation.complete(created);
+        await expectLater(
+          notifier.createRequestedSeries(),
+          throwsA(isA<VideoSeriesNotCreatedException>()),
+        );
+        expect(requests, isEmpty);
+        expect(container.read(videoEditorProvider).seriesSelection, requested);
+      },
+    );
+
+    test(
       'creates the series and points the post and its autosave at it',
       () async {
         final container = await containerFor();

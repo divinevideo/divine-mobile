@@ -1924,8 +1924,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Sets the title or description of a later part of a 60s recording.
   ///
   /// [index] counts from zero and must be past the first part, whose text is
-  /// the post's own ([updateMetadata]). Empty text falls back to the first
-  /// part's when the series is posted.
+  /// the post's own ([updateMetadata]). Each later part keeps its own text.
   void updateSeriesPart(int index, {String? title, String? description}) {
     assert(index > 0, 'The first part uses updateMetadata');
     final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
@@ -2513,11 +2512,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         category: .video,
       );
       throw StateError('Cannot post video without a rendered clip');
-    } else if (!state.isValidToPost) {
+    }
+    final timeline = ref.read(clipManagerProvider);
+    if (!state.isValidToPostFor(timeline)) {
       Log.error(
         '❌ Cannot post video: metadata invalid '
         '(title empty: ${state.title.isEmpty}, '
-        'limit reached: ${state.metadataLimitReached})',
+        'limit reached: ${state.metadataLimitReachedFor(timeline)})',
         name: 'VideoEditorNotifier',
         category: .video,
       );

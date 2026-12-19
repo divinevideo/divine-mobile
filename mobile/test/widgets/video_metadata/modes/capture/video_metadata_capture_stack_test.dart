@@ -11,6 +11,7 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -146,6 +147,72 @@ void main() {
       await tester.pumpWidget(buildWidget());
 
       expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
+    });
+
+    for (final withTag in [false, true]) {
+      testWidgets(
+        'checks later metadata before enabling Post (shared tag: $withTag)',
+        (tester) async {
+          final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+          await tester.pumpWidget(
+            buildWidget(
+              state: VideoEditorProviderState(
+                finalRenderedClip: clip,
+                tags: withTag ? {'cat'} : {},
+                seriesParts: {
+                  1: VideoSeriesPartDetails(
+                    description: 'x' * (withTag ? 65534 : 65537),
+                  ),
+                },
+              ),
+              timeline: ClipManagerState(
+                clips: [clip],
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              ),
+            ),
+          );
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final post = tester.widget<DivineButton>(
+            find.widgetWithText(DivineButton, l10n.videoMetadataPostButton),
+          );
+          expect(post.onPressed, isNull);
+          expect(
+            find.text(l10n.videoMetadataLimitReachedWarning),
+            findsOneWidget,
+          );
+        },
+      );
+    }
+
+    testWidgets('checks later metadata only for remaining episodes', (
+      tester,
+    ) async {
+      final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: clip,
+            title: 'x' * 65537,
+            tags: {'cat'},
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+            seriesParts: {
+              1: VideoSeriesPartDetails(description: 'x' * 65533),
+              2: VideoSeriesPartDetails(description: 'x' * 65537),
+            },
+          ),
+          timeline: ClipManagerState(
+            clips: [clip],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final post = tester.widget<DivineButton>(
+        find.widgetWithText(DivineButton, l10n.videoMetadataPostButton),
+      );
+      expect(post.onPressed, isNotNull);
+      expect(find.text(l10n.videoMetadataLimitReachedWarning), findsNothing);
     });
 
     testWidgets('only retries membership when the final episode is up', (

@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -248,40 +247,8 @@ class _EpisodeThumb extends StatelessWidget {
 /// render to, so the creator can already write every part's title and
 /// caption. Once it is rendered, they come from the render itself.
 VideoSeriesPartPlan videoSeriesPartPlanOf(WidgetRef ref) {
-  final postsAsSeries = ref.watch(
-    clipManagerProvider.select((state) => state.postsAsSeries),
-  );
-  if (!postsAsSeries) return const VideoSeriesPartPlan(windows: []);
-  final cuts = ref.watch(
-    clipManagerProvider.select((state) => state.seriesCuts),
-  );
-  final renderedDuration = ref.watch(
-    videoEditorProvider.select((state) => state.finalRenderedClip?.duration),
-  );
-  final Duration total =
-      renderedDuration ??
-      ref.watch(
-        clipManagerProvider.select(
-          (state) => TransitionTimelineMap.fromClips(
-            state.clips,
-            maxOutputDuration: state.maxOutputDuration,
-          ).loopPoint,
-        ),
-      );
-  final clips = ref.watch(clipManagerProvider.select((state) => state.clips));
-  final (published, until) = ref.watch(
-    videoEditorProvider.select(
-      (editor) => (
-        editor.seriesPartsPublished +
-            (editor.seriesEpisodeNotAdded == null ? 0 : 1),
-        editor.seriesPublishedUntilFor(clips),
-      ),
-    ),
-  );
-  return VideoSeriesPartPlan.remaining(
-    total: total,
-    cuts: cuts,
-    published: published,
-    publishedUntil: until,
+  final timeline = ref.watch(clipManagerProvider);
+  return ref.watch(
+    videoEditorProvider.select((editor) => editor.seriesPlanFor(timeline)),
   );
 }

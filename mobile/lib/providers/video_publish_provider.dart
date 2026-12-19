@@ -25,7 +25,6 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/publish_error_kind_l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
-import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_reply_context.dart';
@@ -64,6 +63,7 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
@@ -542,11 +542,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         draft.hashtags,
       );
     }
-    if (exceedsMetadataByteLimit(
-      title: draft.title,
-      description: draft.description,
-      tags: canonicalHashtags,
-    )) {
+    if (exceedsDraftMetadataLimit(draft, canonicalHashtags)) {
       final l10n = currentAppL10n(sharedPreferences);
       final message = l10n.publishErrorMessage(
         PublishErrorKind.metadataLimitReached,

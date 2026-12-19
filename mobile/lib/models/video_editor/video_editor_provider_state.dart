@@ -9,6 +9,7 @@ import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
@@ -17,6 +18,7 @@ import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
 import 'package:openvine/models/video_series_part.dart';
@@ -435,15 +437,51 @@ class VideoEditorProviderState {
         edited: clips,
       );
 
-  /// Whether the video is valid and ready to be posted.
+  /// The strip and the metadata guard share the same remaining windows.
+  VideoSeriesPartPlan seriesPlanFor(ClipManagerState timeline) {
+    if (!timeline.postsAsSeries) return const VideoSeriesPartPlan(windows: []);
+    final total =
+        finalRenderedClip?.duration ??
+        TransitionTimelineMap.fromClips(
+          timeline.clips,
+          maxOutputDuration: timeline.maxOutputDuration,
+        ).loopPoint;
+    return VideoSeriesPartPlan.remaining(
+      total: total,
+      cuts: timeline.seriesCuts,
+      published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
+      publishedUntil: seriesPublishedUntilFor(timeline.clips),
+    );
+  }
+
+  /// A retry can no longer change the text of an episode already posted.
+  bool metadataLimitReachedFor(ClipManagerState timeline) {
+    if (!timeline.postsAsSeries) return metadataLimitReached;
+    final plan = seriesPlanFor(timeline);
+    return (plan.firstIndex == 0 && _reportedMetadataLimitReached) ||
+        plan.exceedsMetadataLimit(
+          title: title,
+          description: description,
+          parts: seriesParts,
+          tags: stickerCredits.hashtagsWith(tags),
+        );
+  }
+
+  /// Validates all episodes about to be posted from this timeline.
+  bool isValidToPostFor(ClipManagerState timeline) => timeline.postsAsSeries
+      ? _readyToPost && !metadataLimitReachedFor(timeline)
+      : isValidToPost;
+
+  /// Whether a single video is valid and ready to be posted.
   ///
   /// Returns true if:
   /// - Metadata is within the 64KB limit
   /// - No processing is in progress
   /// - Final rendered clip is available
   /// - Required public audio attribution is valid
-  bool get isValidToPost =>
-      !metadataLimitReached &&
+  bool get isValidToPost => _readyToPost && !metadataLimitReached;
+
+  bool get _readyToPost =>
       !isProcessing &&
       finalRenderedClip != null &&
       hasValidPublicAudioAttribution;

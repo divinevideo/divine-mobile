@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
 import 'package:openvine/widgets/video_metadata/video_series_not_created_snack_bar.dart';
@@ -68,8 +69,9 @@ class _PostButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(clipManagerProvider);
     final isValidToPost = ref.watch(
-      videoEditorProvider.select((s) => s.isValidToPost),
+      videoEditorProvider.select((s) => s.isValidToPostFor(timeline)),
     );
     final isPosting = ref.watch(
       videoEditorProvider.select((s) => s.isPosting),
