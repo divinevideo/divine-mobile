@@ -34,13 +34,15 @@ run_flutter_tests() {
 # Tagged files are dropped first: a run left with no tests exits 79, and so does
 # one whose test process crashed, so that code cannot be let through.
 # Strip comments and string examples before matching multiline annotations.
+# Joining the lines in bash 3.2 (macOS) takes minutes on a large file; use tr.
 run_changed_tests() {
-    local file tag_body
+    local file
     local files=()
     for file in "$@"; do
         if grep -q '@Tags' "$file" &&
-            tag_body=$(awk -v preserve_tag_literals=1 -f "$REPO_ROOT/mobile/scripts/lib/dart_code_only.awk" "$file") &&
-            grep -qE "@Tags[[:space:]]*\([[:space:]]*\[[^]]*['\"]integration['\"]" <<< "${tag_body//$'\n'/ }"; then
+            awk -v preserve_tag_literals=1 -f "$REPO_ROOT/mobile/scripts/lib/dart_code_only.awk" "$file" |
+            tr '\n' ' ' |
+            grep -E "@Tags[[:space:]]*\([[:space:]]*\[[^]]*['\"]integration['\"]" > /dev/null; then
             continue
         fi
         files+=("$file")
