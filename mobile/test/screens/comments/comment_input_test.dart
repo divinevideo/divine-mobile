@@ -180,8 +180,9 @@ void main() {
         ),
       );
 
-      // The room the comments sheet leaves its composer above the keyboard:
-      // 93% of the screen, less the header and the keyboard with its gap.
+      // Heights the comments sheet can leave its composer above the keyboard
+      // on these phones. The composer is given the height directly, so the
+      // keyboard column only sets the view inset.
       for (final (size, room, keyboard, sticker, suggestions, reply) in [
         (const Size(375, 667), 284.0, 270.0, true, false, false),
         (const Size(320, 568), 236.0, 216.0, true, false, false),
