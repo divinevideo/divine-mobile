@@ -618,6 +618,25 @@ void main() {
         );
       }
 
+      test('a stale adjustment cannot restore a disabled filter', () async {
+        final bloc = buildBloc(
+          VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: look.withFilter('Clarendon'),
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.captureLook.filter, 'Clarendon');
+        const adjusted = CaptureLook(filter: 'Clarendon', contrast: 0.2);
+        bloc
+          ..add(const VideoRecorderShowFiltersChanged(enabled: false))
+          ..add(const VideoRecorderCaptureLookChanged(adjusted));
+        await pumpEventQueue();
+        expect(bloc.state.showFilters, isFalse);
+        expect(bloc.state.captureLook.filter, isNull);
+        expect(bloc.state.activeCaptureLook, adjusted.withFilter(null));
+      });
+
       test('sets the look the next takes carry', () async {
         final bloc = buildBloc(const VideoRecorderBlocState());
         addTearDown(bloc.close);

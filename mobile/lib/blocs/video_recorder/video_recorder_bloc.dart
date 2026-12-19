@@ -3241,7 +3241,10 @@ class VideoRecorderBloc
     // A tile can receive pointer-up after the shutter starts a take, or
     // the shutter can start between dispatch and handling this event.
     if (_isLookLocked) return;
-    emit(state.copyWith(captureLook: event.look));
+    // A slider tick queued before the switch rebuilt can still carry the
+    // previous filter. Keep the adjustments without re-enabling that filter.
+    final look = state.showFilters ? event.look : event.look.withFilter(null);
+    emit(state.copyWith(captureLook: look));
   }
 
   void _onCaptureFilterStepped(
