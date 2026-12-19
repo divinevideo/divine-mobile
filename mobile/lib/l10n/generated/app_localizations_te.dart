@@ -15325,16 +15325,8 @@ class AppLocalizationsTe extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle =>
-      'మేము దీన్ని తప్పుగా అర్థం చేసుకున్నామని అనుకుంటున్నారా?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage =>
@@ -17582,10 +17574,6 @@ class AppLocalizationsTe extends AppLocalizations {
       'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
-
-  @override
   String get accountStatusAgeClosureMistakeBody =>
       'Ask a parent or guardian to contact us. If you\'re 16 or older, you can contact us yourself.';
 
@@ -17625,11 +17613,12 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ పరిమితి Divineకి వర్తిస్తుంది. మీ కీలు మరియు మీ గుర్తింపు మీదే, మీ అనుచరులు వారితో పాటు ప్రయాణిస్తారు మరియు మీరు వాటిని Divine అమలు చేయని ఇతర యాప్‌లు మరియు సర్వర్‌లలో ఉపయోగించడం కొనసాగించవచ్చు.';
 
   @override
-  String get accountStatusAppealHeading => 'ఇది తప్పు అని మీరు అనుకుంటే';
+  String get accountAppealHeading =>
+      'మేము దీన్ని తప్పుగా అర్థం చేసుకున్నామని అనుకుంటున్నారా?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine నియంత్రణ నిర్ణయాన్ని పునఃపరిశీలించడానికి అభ్యర్థనలను సమీక్షించవచ్చు, కానీ బాధ్యత వహించదు. మీరు దీన్ని పెంచాలనుకుంటే, మద్దతును సంప్రదించండి మరియు ఏమి జరిగిందో మాకు చెప్పండి.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'మీ ఖాతాను తరలించండి';

@@ -12905,17 +12905,9 @@
   "minorAccountReviewResponseClockExpiredBody": "The response deadline has passed. Contact support if you need help.",
   "minorAccountReviewResponseClockUnavailableTitle": "Deadline unavailable",
   "minorAccountReviewResponseClockUnavailableBody": "We can't show your response deadline right now. Contact support if you need help.",
-  "minorAccountReviewAppealTitle": "Think we got this wrong?",
-  "@minorAccountReviewAppealTitle": {
-    "description": "Heading above the support action that introduces the restricted-minor reconsideration policy. Approved wording from #8239 — do not reword without a product decision."
-  },
-  "minorAccountReviewAppealTeenBody": "Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.",
-  "@minorAccountReviewAppealTeenBody": {
-    "description": "Tells a restricted 13-to-15-year-old how to ask support to reconsider the decision without promising a reversal. The approved #8239 wording with only the routing clause changed to name the Contact Support action (#9176); the promise language is unchanged."
-  },
-  "minorAccountReviewAppealUnder13Body": "Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.",
+  "minorAccountReviewAppealUnder13Body": "Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.",
   "@minorAccountReviewAppealUnder13Body": {
-    "description": "Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. The approved #8239 wording with the actor changed to the parent or guardian, and the routing clause changed to email because this path opens the parent-support email screen (#9176); the promise language is unchanged."
+    "description": "Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. Adapted from the approved #8239 wording, with the actor changed to the parent or guardian and the routing clause changed to email because this path opens the parent-support email screen (#9176). Its hedges match accountAppealBody (#8248); keep both hedges when translating."
   },
   "minorAccountReviewOpenModerationMessage": "Open Moderation Message",
   "minorAccountReviewOpenReviewPage": "Open review page",
@@ -15122,10 +15114,6 @@
   "@accountStatusAgeClosureFamilyBody": {
     "description": "The way back after an age-review closure: use a parent's or guardian's account with the family, or return at 16. Followed by a link to the kids policy page."
   },
-  "accountStatusAgeClosureMistakeHeading": "Think we got this wrong?",
-  "@accountStatusAgeClosureMistakeHeading": {
-    "description": "Heading above the support contact on an age-review closure."
-  },
   "accountStatusAgeClosureMistakeBody": "Ask a parent or guardian to contact us. If you're 16 or older, you can contact us yourself.",
   "@accountStatusAgeClosureMistakeBody": {
     "description": "Routes an age-review closure dispute to a parent, or to the account holder if they are 16 or older and were closed by mistake."
@@ -15166,13 +15154,13 @@
   "@accountStatusKeysUnaffectedBody": {
     "description": "Explains that the restriction is limited to Divine-operated surfaces and the user's Nostr identity is untouched."
   },
-  "accountStatusAppealHeading": "If you think this is wrong",
-  "@accountStatusAppealHeading": {
-    "description": "Heading for the appeal section."
+  "accountAppealHeading": "Think we got this wrong?",
+  "@accountAppealHeading": {
+    "description": "Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen, including an age-review closure, and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision."
   },
-  "accountStatusAppealBody": "Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.",
-  "@accountStatusAppealBody": {
-    "description": "States the appeals policy plainly and points to support as the channel, without promising a formal appeals process."
+  "accountAppealBody": "Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.",
+  "@accountAppealBody": {
+    "description": "Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without committing to it or to a reversal, and implies no formal appeals process or independent reviewer. \"May\" is deliberate: this also shows for adult suspensions and bans, including ones that cannot be reversed, so it must not promise a second look. \"Contact support\" names the Contact Support action below it. Adapted from the approved #8239 wording; keep both hedges when translating."
   },
   "accountStatusMoveAccount": "Move your account",
   "@accountStatusMoveAccount": {
