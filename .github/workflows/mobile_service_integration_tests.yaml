@@ -194,11 +194,6 @@ jobs:
             bundled+=("${app_suites[@]}")
             standalone+=("${app_launch_suites[@]}")
           fi
-          # A headless runner has no default mixer. The volume plugin catches
-          # that error, but mixing Flutter and libgcc exception handlers can
-          # abort the process before the first test is discovered.
-          LD_PRELOAD="$(gcc -print-file-name=libgcc_s.so.1)"
-          export LD_PRELOAD
           # Dependencies were resolved once above; every invocation reuses them.
           if (( ${#bundled[@]} > 0 )); then
             bundle=integration_test/service_suites_bundle_test.dart

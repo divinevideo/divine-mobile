@@ -106,6 +106,19 @@ jobs:
           else
             flutter build "${{ matrix.platform }}" --release --no-pub
           fi
+      - name: Verify Linux release unwinder precedes the Flutter engine
+        if: matrix.platform == 'linux'
+        run: |
+          # Check the linked executable, including the effect of --as-needed.
+          readelf -d "${{ matrix.bundle }}/nostrvine_app" | awk '
+            /NEEDED.*\[libgcc_s\.so\.1\]/ { system_unwinder = NR }
+            /NEEDED.*\[libflutter_linux_gtk\.so\]/ { engine = NR }
+            END {
+              if (!system_unwinder || !engine || system_unwinder >= engine) {
+                print "Expected libgcc_s.so.1 before libflutter_linux_gtk.so"
+                exit 1
+              }
+            }'
       # Windows plays through Media Foundation, not libmpv; its native player
       # is compiled by the release build above.
       - name: Verify Linux media against native libmpv
