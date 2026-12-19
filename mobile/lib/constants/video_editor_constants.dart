@@ -76,7 +76,7 @@ class VideoEditorConstants {
       'placedSecondaryCameraTakes';
 
   /// Unique history key for the ids of the clips whose recorded look the
-  /// session placed as an Adjust set.
+  /// session placed as a filter and an Adjust set.
   static const String placedCaptureLooksStateHistoryKey = 'placedCaptureLooks';
 
   /// Unique history key for timeline marker positions.

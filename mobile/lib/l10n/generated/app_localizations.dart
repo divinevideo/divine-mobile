@@ -16968,6 +16968,42 @@ abstract class AppLocalizations {
   /// **'Shows in the editor, not in the viewfinder'**
   String get videoRecorderCameraSettingsSharpenHint;
 
+  /// Name of the picture without a filter in the camera's filter picker, under its tile, and shown over the viewfinder when the filter is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get videoRecorderFilterOriginal;
+
+  /// Switch on the camera settings page that shows a row of filters running through the record button and lets a swipe across the viewfinder switch the filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Show filters'**
+  String get videoRecorderCameraSettingsFiltersLabel;
+
+  /// Subtitle of the switch that shows the filters in the camera: scrolling or tapping the row of filters beside the record button, or a sideways swipe across the live camera picture, picks the filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a filter next to the record button, or swipe across the viewfinder'**
+  String get videoRecorderCameraSettingsFilterHint;
+
+  /// Screen reader action on the camera picture that switches to the next filter, as a swipe across it does.
+  ///
+  /// In en, this message translates to:
+  /// **'Next filter'**
+  String get videoRecorderNextFilterAction;
+
+  /// Screen reader action on the camera picture that switches to the previous filter, as a swipe across it does.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous filter'**
+  String get videoRecorderPreviousFilterAction;
+
+  /// Screen reader announcement after the filter in the camera changed, from the row of filters or a swipe across the camera picture. {name} is the filter's name, which stays in English, or the translated name of the picture without a filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter: {name}'**
+  String videoRecorderFilterChangedAnnouncement(String name);
+
   /// Section header on the camera settings page above the list of microphones the video can be recorded with.
   ///
   /// In en, this message translates to:

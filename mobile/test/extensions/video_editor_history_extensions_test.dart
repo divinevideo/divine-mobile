@@ -234,7 +234,7 @@ void main() {
       });
     });
 
-    group('placeCaptureLookTuneSets', () {
+    group('placeCaptureLooks', () {
       const placedKey = VideoEditorConstants.placedCaptureLooksStateHistoryKey;
       final looked = _clip('a').copyWith(
         captureLook: const CaptureLook(contrast: 0.2),
@@ -249,11 +249,10 @@ void main() {
             ..stateHistory = entries
             ..historyPointer = entries.length - 1;
 
-      Set<String> place(StateManager manager) =>
-          manager.placeCaptureLookTuneSets(
-            documentsPath: '/documents',
-            newSetId: () => 'look',
-          );
+      Set<String> place(StateManager manager) => manager.placeCaptureLooks(
+        documentsPath: '/documents',
+        newSetId: () => 'look',
+      );
 
       test('puts the set into the entry that holds the take', () {
         final brightness = TuneAdjustmentMatrix(
@@ -275,6 +274,25 @@ void main() {
         expect(tunes.first.id, 'brightness');
         expect(tunes.last.startTime, const Duration(seconds: 3));
         expect(tunes.last.endTime, const Duration(seconds: 6));
+        expect(manager.activeMeta[placedKey], ['a']);
+      });
+
+      test('puts the filter of a take into the entry as a filter', () {
+        final filtered = _clip('a').copyWith(
+          captureLook: const CaptureLook(filter: 'Clarendon'),
+        );
+        final manager = managerWith([
+          EditorStateHistory(meta: holding([_clip('x'), filtered])),
+        ]);
+
+        expect(place(manager), {'a'});
+
+        final filter = manager.activeFilters.single;
+        expect(filter.name, 'Clarendon');
+        expect(filter.matrices, isNotEmpty);
+        expect(filter.startTime, const Duration(seconds: 3));
+        expect(filter.endTime, const Duration(seconds: 6));
+        expect(manager.activeTuneAdjustments, isEmpty);
         expect(manager.activeMeta[placedKey], ['a']);
       });
 
@@ -320,7 +338,7 @@ void main() {
         test('holds the clips on the timeline when it is the only one', () {
           final manager = managerWith([EditorStateHistory()]);
 
-          final placed = manager.placeCaptureLookTuneSets(
+          final placed = manager.placeCaptureLooks(
             documentsPath: '/documents',
             newSetId: () => 'look',
             liveClips: [looked],

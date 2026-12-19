@@ -207,6 +207,7 @@ void main() {
       List<TuneAdjustmentMatrix> tuneAdjustments = const [],
     }) {
       final stateManager = _MockStateManager();
+      when(() => stateManager.activeFilters).thenReturn(const []);
       when(
         () => stateManager.activeTuneAdjustments,
       ).thenReturn(tuneAdjustments);

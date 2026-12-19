@@ -10268,6 +10268,28 @@ class AppLocalizationsFil extends AppLocalizations {
       'Makikita sa editor, hindi sa viewfinder';
 
   @override
+  String get videoRecorderFilterOriginal => 'Orihinal';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel =>
+      'Ipakita ang mga filter';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Pumili ng filter sa tabi ng record button, o mag-swipe sa viewfinder';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Susunod na filter';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Nakaraang filter';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filter: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikropono';
 
   @override

@@ -10280,6 +10280,27 @@ class AppLocalizationsBg extends AppLocalizations {
       'Вижда се в редактора, не във визьора';
 
   @override
+  String get videoRecorderFilterOriginal => 'Оригинал';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Показване на филтри';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Избери филтър до бутона за запис или плъзни по визьора';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Следващ филтър';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Предишен филтър';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Филтър: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Микрофон';
 
   @override

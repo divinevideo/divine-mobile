@@ -10244,6 +10244,27 @@ class AppLocalizationsNl extends AppLocalizations {
       'Zichtbaar in de editor, niet in de zoeker';
 
   @override
+  String get videoRecorderFilterOriginal => 'Origineel';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Filters tonen';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Kies een filter naast de opnameknop of swipe over de zoeker';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Volgende filter';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Vorige filter';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filter: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfoon';
 
   @override

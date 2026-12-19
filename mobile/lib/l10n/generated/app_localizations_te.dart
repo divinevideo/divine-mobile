@@ -10459,6 +10459,27 @@ class AppLocalizationsTe extends AppLocalizations {
       'వ్యూఫైండర్‌లో కాదు, ఎడిటర్‌లో కనిపిస్తుంది';
 
   @override
+  String get videoRecorderFilterOriginal => 'అసలు';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'ఫిల్టర్‌లను చూపించు';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'రికార్డ్ బటన్ పక్కన ఫిల్టర్‌ను ఎంచుకోండి, లేదా వ్యూఫైండర్‌పై స్వైప్ చేయండి';
+
+  @override
+  String get videoRecorderNextFilterAction => 'తదుపరి ఫిల్టర్';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'మునుపటి ఫిల్టర్';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'ఫిల్టర్: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'మైక్రోఫోన్';
 
   @override

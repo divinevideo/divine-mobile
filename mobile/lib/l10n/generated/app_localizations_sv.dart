@@ -10197,6 +10197,27 @@ class AppLocalizationsSv extends AppLocalizations {
       'Syns i redigeraren, inte i sökaren';
 
   @override
+  String get videoRecorderFilterOriginal => 'Original';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Visa filter';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Välj ett filter vid inspelningsknappen eller svep över sökaren';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Nästa filter';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Föregående filter';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filter: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

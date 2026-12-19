@@ -10143,6 +10143,27 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hiện trong trình chỉnh sửa, không hiện ở khung ngắm';
 
   @override
+  String get videoRecorderFilterOriginal => 'Gốc';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Hiện bộ lọc';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Chọn bộ lọc cạnh nút quay, hoặc vuốt trên khung ngắm';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Bộ lọc tiếp theo';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Bộ lọc trước';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Bộ lọc: $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Micrô';
 
   @override

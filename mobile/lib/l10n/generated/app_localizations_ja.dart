@@ -9696,6 +9696,27 @@ class AppLocalizationsJa extends AppLocalizations {
       'ファインダーには表示されず、エディタで反映されます';
 
   @override
+  String get videoRecorderFilterOriginal => 'オリジナル';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'フィルターを表示';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      '録画ボタンの横でフィルターを選ぶか、ファインダーをスワイプします';
+
+  @override
+  String get videoRecorderNextFilterAction => '次のフィルター';
+
+  @override
+  String get videoRecorderPreviousFilterAction => '前のフィルター';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'フィルター：$name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';
 
   @override

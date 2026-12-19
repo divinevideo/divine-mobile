@@ -15,6 +15,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
+import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:openvine/widgets/video_clip/video_clip_semantic_label.dart';
@@ -335,12 +336,15 @@ class _ClipHero extends StatelessWidget {
       // fallback icon is an SVG that announces itself as an image. Nothing in
       // a flight is worth announcing, so the whole shuttle is excluded.
       flightShuttleBuilder: (_, _, _, _, _) => ExcludeSemantics(
-        child: ClipThumbnailImage(
-          path: thumbnailPath,
-          fit: BoxFit.cover,
-          cacheHeight: cacheHeight,
-          excludeFromSemantics: true,
-          placeholder: VideoClipThumbnailPlaceholder(seed: clip.id),
+        child: CaptureLookFiltered(
+          look: clip.captureLook,
+          child: ClipThumbnailImage(
+            path: thumbnailPath,
+            fit: BoxFit.cover,
+            cacheHeight: cacheHeight,
+            excludeFromSemantics: true,
+            placeholder: VideoClipThumbnailPlaceholder(seed: clip.id),
+          ),
         ),
       ),
       child: child,
@@ -371,8 +375,12 @@ class _ClipMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cacheHeight = _stillCacheHeight(context);
+    // The file is the raw camera picture; the take shows with its look.
     if (clip.stopMotionFrames case final frames?) {
-      return StopMotionPlayer(frames: frames, cacheHeight: cacheHeight);
+      return CaptureLookFiltered(
+        look: clip.captureLook,
+        child: StopMotionPlayer(frames: frames, cacheHeight: cacheHeight),
+      );
     }
 
     final player = DivineVideoPlayer(
@@ -395,15 +403,21 @@ class _ClipMedia extends StatelessWidget {
 
     final vw = controller?.state.videoWidth ?? 0;
     final vh = controller?.state.videoHeight ?? 0;
-    if (vw == 0 || vh == 0) return player;
+    // The look goes over the player once: its placeholder is inside it.
+    if (vw == 0 || vh == 0) {
+      return CaptureLookFiltered(look: clip.captureLook, child: player);
+    }
 
-    return FittedBox(
-      fit: BoxFit.cover,
-      clipBehavior: Clip.hardEdge,
-      child: SizedBox(
-        width: vw.toDouble(),
-        height: vh.toDouble(),
-        child: player,
+    return CaptureLookFiltered(
+      look: clip.captureLook,
+      child: FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: vw.toDouble(),
+          height: vh.toDouble(),
+          child: player,
+        ),
       ),
     );
   }

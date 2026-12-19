@@ -62,6 +62,7 @@ void main() {
       overlayBloc = _MockTimelineOverlayBloc();
       editor = _MockProImageEditorState();
       stateManager = _MockStateManager();
+      when(() => stateManager.activeFilters).thenReturn(const []);
       when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
       when(() => overlayBloc.state).thenReturn(const TimelineOverlayState());
       when(() => editor.stateManager).thenReturn(stateManager);

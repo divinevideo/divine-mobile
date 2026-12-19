@@ -359,6 +359,51 @@ void main() {
       });
     });
 
+    group(VideoRecorderShowFiltersChanged, () {
+      test('turns the filters on and remembers it', () async {
+        final bloc = buildBloc(const VideoRecorderBlocState());
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderShowFiltersChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.offersFilters, isTrue);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, true),
+        ).called(1);
+      });
+
+      test('turning them off takes the filter off the look', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon', contrast: 0.1),
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderShowFiltersChanged(enabled: false));
+        await pumpEventQueue();
+
+        expect(bloc.state.showFilters, isFalse);
+        expect(bloc.state.captureLook, const CaptureLook(contrast: 0.1));
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, false),
+        ).called(1);
+      });
+
+      test('offers no filters in a mode no editor follows', () {
+        const state = VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.classic,
+          showFilters: true,
+        );
+
+        expect(state.offersFilters, isFalse);
+        expect(state.isCameraSettingsCustomized, isFalse);
+      });
+    });
+
     group(VideoRecorderCameraSettingsReset, () {
       test('turns the level off and the picture back to auto', () async {
         when(
@@ -397,6 +442,34 @@ void main() {
         ).called(1);
       });
 
+      test('turns the filters off with the look', () async {
+        when(
+          () => camera.setPictureSettings(const CameraPictureSettings()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            pictureCapabilities: _capabilities,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.showFilters, isFalse);
+        expect(bloc.state.captureLook, const CaptureLook());
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, false),
+        ).called(1);
+      });
+
       test('keeps the look in a mode that does not show it', () async {
         when(
           () => camera.setPictureSettings(const CameraPictureSettings()),
@@ -428,6 +501,28 @@ void main() {
     group(VideoRecorderCaptureLookChanged, () {
       const look = CaptureLook(contrast: 0.1, saturation: -0.2);
 
+      for (final state in const [
+        VideoRecorderBlocState(recordingState: VideoRecorderState.recording),
+        VideoRecorderBlocState(isStoppingRecording: true),
+      ]) {
+        test(
+          'ignores a queued filter change while ${state.isStoppingRecording ? "stopping" : "recording"}',
+          () async {
+            final bloc = buildBloc(
+              state.copyWith(showFilters: true, captureLook: look),
+            );
+            addTearDown(bloc.close);
+
+            bloc.add(
+              VideoRecorderCaptureLookChanged(look.withFilter('Clarendon')),
+            );
+            await pumpEventQueue();
+
+            expect(bloc.state.captureLook, look);
+          },
+        );
+      }
+
       test('sets the look the next takes carry', () async {
         final bloc = buildBloc(const VideoRecorderBlocState());
         addTearDown(bloc.close);
@@ -457,6 +552,72 @@ void main() {
           isFalse,
           reason: 'the page does not show the look here',
         );
+      });
+    });
+
+    group(VideoRecorderCaptureFilterStepped, () {
+      const look = CaptureLook(filter: 'Clarendon', contrast: 0.1);
+
+      test('steps to the next and back to the previous filter', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showFilters: true, captureLook: look),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look.withFilterStep(1));
+        expect(bloc.state.captureLook.filter, isNot('Clarendon'));
+        expect(bloc.state.captureLook.contrast, 0.1);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(-1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('does nothing in a mode no editor follows', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+            showFilters: true,
+            captureLook: look,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('does nothing while the filters are off', () async {
+        final bloc = buildBloc(const VideoRecorderBlocState(captureLook: look));
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('does nothing while a take is recording', () async {
+        // The take gets the look it ends with, so it cannot change mid-take.
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recordingState: VideoRecorderState.recording,
+            showFilters: true,
+            captureLook: look,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
       });
     });
 
