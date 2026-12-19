@@ -18213,16 +18213,7 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'شریک کار شامل کریں';
-
-  @override
   String get listMakePublicLabel => 'عوامی بنائیں';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine میں تلاش کریں...';
-
-  @override
-  String get listCollaboratorsNone => 'کوئی نہیں';
 
   @override
   String get listMakePublicSubtitle => 'دوسروں کو یہ فہرست دیکھنے دیں';
@@ -18233,7 +18224,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'اس فہرست کو نجی بنانے سے اس کے معاونین بھی ہٹ جائیں گے۔ صرف آپ ویڈیوز شامل کر سکیں گے۔';
+      'اس فہرست کو نجی بنانے سے اس کے معاونین بھی ہٹ جائیں گے۔';
 
   @override
   String get listVideoPendingSync =>

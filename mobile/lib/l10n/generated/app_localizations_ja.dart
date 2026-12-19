@@ -17378,16 +17378,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'コラボレーターを追加';
-
-  @override
   String get listMakePublicLabel => '公開する';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divineを検索...';
-
-  @override
-  String get listCollaboratorsNone => 'なし';
 
   @override
   String get listMakePublicSubtitle => '他の人もこのリストを見られます';
@@ -17396,8 +17387,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get listVideoNotAdded => 'リストは作成されましたが、この動画は追加されませんでした。';
 
   @override
-  String get listPrivateCollaboratorsWarning =>
-      'このリストを非公開にすると、共同編集者も削除されます。動画を追加できるのはあなただけになります。';
+  String get listPrivateCollaboratorsWarning => 'このリストを非公開にすると、共同編集者も削除されます。';
 
   @override
   String get listVideoPendingSync => 'リストと動画はこの端末に保存されています。動画は同期を待っています。';

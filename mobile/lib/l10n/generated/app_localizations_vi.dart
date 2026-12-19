@@ -18134,16 +18134,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Thêm cộng tác viên';
-
-  @override
   String get listMakePublicLabel => 'Đặt công khai';
-
-  @override
-  String get listCollaboratorSearchHint => 'Tìm trên Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Không có';
 
   @override
   String get listMakePublicSubtitle => 'Cho người khác xem danh sách này';
@@ -18154,7 +18145,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Đặt danh sách này ở chế độ riêng tư cũng sẽ xóa các cộng tác viên. Chỉ bạn mới có thể thêm video.';
+      'Đặt danh sách này ở chế độ riêng tư cũng sẽ xóa các cộng tác viên.';
 
   @override
   String get listVideoPendingSync =>

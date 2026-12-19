@@ -30445,29 +30445,11 @@ abstract class AppLocalizations {
   /// **'Add {name} to list'**
   String peopleListsAddPersonSemanticLabel(String name);
 
-  /// No description provided for @listAddCollaboratorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a collaborator'**
-  String get listAddCollaboratorTitle;
-
   /// Title of the switch on the list info sheet that makes a curated list visible to others.
   ///
   /// In en, this message translates to:
   /// **'Make public'**
   String get listMakePublicLabel;
-
-  /// No description provided for @listCollaboratorSearchHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Search Divine...'**
-  String get listCollaboratorSearchHint;
-
-  /// No description provided for @listCollaboratorsNone.
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get listCollaboratorsNone;
 
   /// Supporting line under the 'Make public' switch on the list info sheet, shown while the switch is on.
   ///
@@ -30484,7 +30466,7 @@ abstract class AppLocalizations {
   /// Confirmation explains that making a list private revokes its collaborators.
   ///
   /// In en, this message translates to:
-  /// **'Making this list private also removes its collaborators. Only you will be able to add videos.'**
+  /// **'Making this list private also removes its collaborators.'**
   String get listPrivateCollaboratorsWarning;
 
   /// Video added locally to a newly created list but publication has not succeeded.

@@ -18601,16 +18601,7 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'సహకారిని జోడించండి';
-
-  @override
   String get listMakePublicLabel => 'పబ్లిక్‌గా చేయండి';
-
-  @override
-  String get listCollaboratorSearchHint => 'శోధన Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'ఏదీ లేదు';
 
   @override
   String get listMakePublicSubtitle => 'ఇతరులు ఈ జాబితాను చూడనివ్వండి';
@@ -18621,7 +18612,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'ఈ జాబితాను ప్రైవేట్‌గా మార్చితే దాని సహకారులను కూడా తొలగిస్తుంది. మీరు మాత్రమే వీడియోలను జోడించగలరు.';
+      'ఈ జాబితాను ప్రైవేట్‌గా మార్చితే దాని సహకారులను కూడా తొలగిస్తుంది.';
 
   @override
   String get listVideoPendingSync =>

@@ -26,6 +26,7 @@ class _MockAuthService extends Mock implements AuthService {}
 const String _owner =
     '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 final String _alice = 'a' * 64;
+final String _bob = 'd' * 64;
 
 void main() {
   group('$CuratedListInfoCubit saving through $CuratedListService', () {
@@ -267,6 +268,87 @@ void main() {
         });
       }
     }
+
+    group('a list that already has collaborators', () {
+      late CuratedList list;
+
+      /// Saves [edit] through the form and returns the event it published.
+      Future<Event> save(void Function(CuratedListInfoCubit cubit) edit) async {
+        final cubit = CuratedListInfoCubit(
+          currentOwnerPubkey: () => auth.currentPublicKeyHex,
+          resolveService: () => service,
+          existingList: list,
+        );
+        addTearDown(cubit.close);
+        edit(cubit);
+        clearInteractions(nostr);
+        await cubit.submitted();
+        expect(cubit.state.status, equals(CuratedListInfoStatus.saved));
+        final published = verify(
+          () => nostr.publishEventAwaitOk(captureAny()),
+        ).captured.cast<Event>();
+        return published.single;
+      }
+
+      void expectCollaboratorsKept(Event event) {
+        expect(event.tags, contains(equals(['collaborative', 'true'])));
+        expect(
+          event.tags.where((tag) => tag.first == 'collaborator'),
+          equals([
+            ['collaborator', _alice],
+            ['collaborator', _bob],
+          ]),
+        );
+        final stored = service.getListById(list.id)!;
+        expect(stored.isCollaborative, isTrue);
+        expect(stored.allowedCollaborators, equals([_alice, _bob]));
+      }
+
+      setUp(() async {
+        final created = (await service.createList(
+          name: 'Team',
+          isCollaborative: true,
+          allowedCollaborators: [_alice, _bob],
+        ))!;
+        expect(await service.addVideoToList(created.id, 'b' * 64), isTrue);
+        expect(await service.addVideoToList(created.id, 'c' * 64), isTrue);
+        list = service.getListById(created.id)!;
+      });
+
+      test('republishes their tags when the owner renames it', () async {
+        final event = await save((cubit) => cubit.nameChanged('Crew'));
+
+        expect(event.tags, contains(equals(['title', 'Crew'])));
+        expectCollaboratorsKept(event);
+      });
+
+      test('republishes their tags when the owner edits the '
+          'description', () async {
+        final event = await save(
+          (cubit) => cubit.descriptionChanged('Our picks'),
+        );
+
+        expect(event.tags, contains(equals(['description', 'Our picks'])));
+        expectCollaboratorsKept(event);
+      });
+
+      test('republishes their tags when the owner changes its '
+          'videos', () async {
+        final edits = <Future<bool> Function()>[
+          () => service.addVideoToList(list.id, 'd' * 64),
+          () => service.removeVideoFromList(list.id, 'd' * 64),
+          () => service.reorderVideos(list.id, ['c' * 64, 'b' * 64]),
+        ];
+        for (final edit in edits) {
+          clearInteractions(nostr);
+          expect(await edit(), isTrue);
+          final published = verify(
+            () => nostr.publishEvent(captureAny()),
+          ).captured.cast<Event>();
+          expectCollaboratorsKept(published.single);
+        }
+      });
+    });
 
     group('a private list made public with collaborators', () {
       late CuratedList list;

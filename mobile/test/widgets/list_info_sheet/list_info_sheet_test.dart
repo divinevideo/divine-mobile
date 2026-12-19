@@ -1,16 +1,13 @@
 // ABOUTME: Tests for the list info sheet: the form it renders, how each kind
-// ABOUTME: of save closes or keeps it, and what the collaborators row allows.
+// ABOUTME: of save closes or keeps it, and that collaborators are not offered.
 
 import 'dart:async';
 
-import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -20,15 +17,11 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/container_swap_host.dart';
 import 'package:openvine/providers/database_provider.dart';
-import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/widgets/list_info_sheet/list_info_collaborators_row.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_save_button.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_sheet.dart';
-import 'package:openvine/widgets/user_picker_sheet.dart';
-import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -36,13 +29,6 @@ class _MockCuratedListService extends Mock implements CuratedListService {
   @override
   bool recoveryNeedsRepair = false;
 }
-
-class _MockProfileRepository extends Mock implements ProfileRepository {}
-
-class _MockFollowRepository extends Mock implements FollowRepository {}
-
-class _MockContentBlocklistRepository extends Mock
-    implements ContentBlocklistRepository {}
 
 /// Set before each test; read by [_FakeCuratedListsState].
 _MockCuratedListService? _fakeService;
@@ -164,8 +150,6 @@ void main() {
       WidgetTester tester, {
       VideoEvent? video,
       CuratedList? existingList,
-      ProfileRepository? profileRepository,
-      FollowRepository? followRepository,
       List<Override> overrides = const [],
       Locale? locale,
       List<ListInfoSheetOutcome>? outcomes,
@@ -181,8 +165,6 @@ void main() {
           mockAuthService: createMockAuthService(
             currentPublicKeyHex: _authorPubkey,
           ),
-          mockProfileRepository: profileRepository,
-          mockFollowRepository: followRepository,
           additionalOverrides: [
             curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
             vanishedProfilePubkeysProvider.overrideWith(
@@ -240,13 +222,6 @@ void main() {
       final fields = tester.widgetList<TextField>(find.byType(TextField));
       expect(fields.every((field) => field.enabled == false), isTrue);
       expect(visibilityTile(tester).onChanged, isNull);
-      final collaboratorRow = tester.widget<InkWell>(
-        find.descendant(
-          of: find.byType(ListInfoCollaboratorsRow),
-          matching: find.byType(InkWell),
-        ),
-      );
-      expect(collaboratorRow.onTap, isNull);
       final semantics = tester.ensureSemantics();
       expect(
         saveButtonNode(editing: true),
@@ -520,16 +495,12 @@ void main() {
     );
 
     group('renders', () {
-      testWidgets('the create form, public and without collaborators', (
-        tester,
-      ) async {
+      testWidgets('the create form, public by default', (tester) async {
         await openSheet(tester);
 
         expect(find.text(l10n.listCreateNewList), findsOneWidget);
         expect(find.text(l10n.listNameLabel), findsOneWidget);
         expect(find.text(l10n.listDescriptionLabel), findsOneWidget);
-        expect(find.text(l10n.metadataCollaboratorsLabel), findsOneWidget);
-        expect(find.text(l10n.listCollaboratorsNone), findsOneWidget);
         expect(find.text(l10n.listMakePublicLabel), findsOneWidget);
         expect(find.text(l10n.listMakePublicSubtitle), findsOneWidget);
         expect(visibilityTile(tester).value, isTrue);
@@ -1325,6 +1296,7 @@ void main() {
 
         expect(find.text(l10n.listMakePublicTitle), findsOneWidget);
         expect(find.text(l10n.listMakePublicWarning), findsOneWidget);
+        expect(stickerOf(tester), DivineStickerName.earthGlobe);
         verifyZeroInteractions(service);
 
         await tester.tap(find.text(l10n.listContinue));
@@ -1353,6 +1325,7 @@ void main() {
 
         expect(find.text(l10n.listMakePrivateTitle), findsOneWidget);
         expect(find.text(l10n.listMakePrivateWarning), findsOneWidget);
+        expect(stickerOf(tester), DivineStickerName.padlock);
       });
 
       testWidgets('saves nothing when the visibility change is cancelled', (
@@ -1542,258 +1515,82 @@ void main() {
     });
 
     group('collaborators', () {
-      Finder collaboratorsRow() => find.byType(ListInfoCollaboratorsRow);
+      /// The arguments of the one update the sheet sent.
+      void verifyUpdate({
+        required String name,
+        bool? isPublic,
+        bool? isCollaborative,
+        List<String>? allowedCollaborators,
+      }) => verify(
+        () => service.updateListWithResult(
+          listId: _listIdentity,
+          name: name,
+          description: '',
+          isPublic: isPublic,
+          isCollaborative: isCollaborative,
+          allowedCollaborators: allowedCollaborators,
+          onLocalSaved: any(named: 'onLocalSaved'),
+          onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          previousAllowedCollaborators: any(
+            named: 'previousAllowedCollaborators',
+          ),
+        ),
+      ).called(1);
 
-      testWidgets('names a collaborator by their fallback name until the '
-          'profile resolves', (tester) async {
+      testWidgets('are not offered when creating a list', (tester) async {
+        await openSheet(tester);
+
+        expect(find.text(l10n.listCreateNewList), findsOneWidget);
+        expect(find.text(l10n.metadataCollaboratorsLabel), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.metadataCollaboratorsLabel),
+          findsNothing,
+        );
+      });
+
+      testWidgets('are not offered on a list that already has some', (
+        tester,
+      ) async {
         await openSheet(
           tester,
           existingList: list(collaborators: [_collaborator]),
         );
 
-        expect(find.text(l10n.listCollaboratorsNone), findsNothing);
+        expect(find.text(l10n.listEditTitle), findsOneWidget);
+        expect(find.text(l10n.metadataCollaboratorsLabel), findsNothing);
         expect(
-          find.descendant(
-            of: collaboratorsRow(),
-            matching: find.text(
-              UserProfile.defaultDisplayNameFor(_collaborator),
-            ),
-          ),
-          findsOneWidget,
+          find.bySemanticsLabel(l10n.metadataCollaboratorsLabel),
+          findsNothing,
+        );
+        expect(
+          find.text(UserProfile.defaultDisplayNameFor(_collaborator)),
+          findsNothing,
         );
       });
 
-      testWidgets("joins the collaborators' names with the locale's own "
-          'separator', (tester) async {
-        // Japanese lists names with 、, so a Latin ", " cannot pass here.
-        final ja = lookupAppLocalizations(const Locale('ja'));
+      testWidgets('already on a list are left out of a rename', (
+        tester,
+      ) async {
+        stubUpdate(() async => true);
         await openSheet(
           tester,
           existingList: list(
             collaborators: [_collaborator, _otherCollaborator],
           ),
-          locale: const Locale('ja'),
         );
 
-        final names = [
-          UserProfile.defaultDisplayNameFor(_collaborator),
-          UserProfile.defaultDisplayNameFor(_otherCollaborator),
-        ];
-        expect(ja.listMemberNamesSeparator, isNot(', '));
-        expect(
-          find.descendant(
-            of: collaboratorsRow(),
-            matching: find.text(names.join(ja.listMemberNamesSeparator)),
-          ),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets(
-        'removes an unresolved collaborator through the picker before saving',
-        (tester) async {
-          stubUpdate(() async => true);
-          final profiles = _MockProfileRepository();
-          when(
-            () => profiles.getCachedProfiles(pubkeys: any(named: 'pubkeys')),
-          ).thenAnswer((_) async => []);
-          final follows = _MockFollowRepository();
-          when(() => follows.isInitialized).thenReturn(true);
-          when(() => follows.followingPubkeys).thenReturn([]);
-          when(
-            follows.streamMyFollowers,
-          ).thenAnswer((_) => Stream.value(<String>[]));
-          await openSheet(
-            tester,
-            existingList: list(collaborators: [_collaborator]),
-            profileRepository: profiles,
-            followRepository: follows,
-            overrides: [
-              userProfileReactiveProvider(
-                _collaborator,
-              ).overrideWith((ref) => Stream.value(null)),
-            ],
-          );
-          await tester.tap(collaboratorsRow());
-          await tester.pumpAndSettle();
-          final fallback = UserProfile.defaultDisplayNameFor(_collaborator);
-          expect(
-            find.bySemanticsLabel(
-              l10n.userPickerRemoveSelectionSemantics(fallback),
-            ),
-            findsOneWidget,
-          );
-          await tester.tap(
-            find.bySemanticsLabel(
-              l10n.userPickerRemoveSelectionSemantics(fallback),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.bySemanticsLabel(l10n.userPickerConfirmSemanticLabel),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(saveButton(editing: true));
-          await tester.pumpAndSettle();
-          verify(
-            () => service.updateListWithResult(
-              listId: _listIdentity,
-              name: 'Puppets',
-              description: '',
-              isCollaborative: false,
-              allowedCollaborators: const [],
-              onLocalSaved: any(named: 'onLocalSaved'),
-              onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
-              previousAllowedCollaborators: any(
-                named: 'previousAllowedCollaborators',
-              ),
-            ),
-          ).called(1);
-        },
-      );
-
-      testWidgets('opens the picker from a public list', (tester) async {
-        await openSheet(tester);
-
-        await tester.tap(collaboratorsRow());
+        await tester.enterText(find.byType(TextField).first, 'Marionettes');
+        await tester.pump();
+        await tester.tap(saveButton(editing: true));
         await tester.pumpAndSettle();
 
-        final picker = tester.widget<UserPickerSheet>(
-          find.byType(UserPickerSheet),
-        );
-        expect(picker.title, equals(l10n.listAddCollaboratorTitle));
-        expect(
-          picker.filterMode,
-          equals(UserPickerFilterMode.mutualFollowsOnly),
-        );
+        // Null tells the service to keep what the list already stores.
+        verifyUpdate(name: 'Marionettes');
       });
 
-      testWidgets('opens the picker from the keyboard', (tester) async {
-        await openSheet(tester);
-
-        bool rowHasFocus() =>
-            FocusManager.instance.primaryFocus?.context
-                ?.findAncestorWidgetOfExactType<ListInfoCollaboratorsRow>() !=
-            null;
-        for (var i = 0; i < 12 && !rowHasFocus(); i++) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pump();
-        }
-        expect(rowHasFocus(), isTrue, reason: 'Tab never reached the row');
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(UserPickerSheet), findsOneWidget);
-      });
-
-      testWidgets('shows the people picked and saves them with the list', (
+      testWidgets('are dropped, after a warning, from a list made private', (
         tester,
       ) async {
-        final mutual = UserProfile(
-          pubkey: _collaborator,
-          name: 'Mutual Friend',
-          rawData: const {'name': 'Mutual Friend'},
-          createdAt: DateTime(2026),
-          eventId: 'e' * 64,
-        );
-        final profiles = _MockProfileRepository();
-        when(
-          () => profiles.getCachedProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) async => mutual);
-        when(
-          () => profiles.getCachedProfiles(pubkeys: any(named: 'pubkeys')),
-        ).thenAnswer((_) async => [mutual]);
-        when(
-          () => profiles.watchProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) => Stream.value(mutual));
-        final follows = _MockFollowRepository();
-        when(() => follows.followingPubkeys).thenReturn([_collaborator]);
-        when(
-          () => follows.followingStream,
-        ).thenAnswer((_) => Stream.value([_collaborator]));
-        when(() => follows.isInitialized).thenReturn(true);
-        when(() => follows.followingCount).thenReturn(1);
-        when(follows.getMyFollowers).thenAnswer((_) async => [_collaborator]);
-        when(
-          follows.streamMyFollowers,
-        ).thenAnswer((_) => Stream.value([_collaborator]));
-        final blocklist = _MockContentBlocklistRepository();
-        when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(false);
-        stubCreate(() async => list(collaborators: [_collaborator]));
-
-        await openSheet(
-          tester,
-          profileRepository: profiles,
-          followRepository: follows,
-          overrides: [
-            contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
-          ],
-        );
-        await tester.enterText(find.byType(TextField).first, 'Shared List');
-        await tester.pump();
-
-        await tester.tap(collaboratorsRow());
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(UserPickerSheet),
-            matching: find.text('Mutual Friend'),
-          ),
-        );
-        await tester.pump();
-        await tester.tap(
-          find.bySemanticsLabel(l10n.userPickerConfirmSemanticLabel),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(UserPickerSheet), findsNothing);
-        expect(
-          find.descendant(
-            of: collaboratorsRow(),
-            matching: find.text('Mutual Friend'),
-          ),
-          findsOneWidget,
-        );
-
-        await tester.tap(saveButton(editing: false));
-        await tester.pumpAndSettle();
-
-        verify(
-          () => service.createList(
-            name: 'Shared List',
-            isCollaborative: true,
-            allowedCollaborators: [_collaborator],
-          ),
-        ).called(1);
-      });
-
-      testWidgets('is inert, and shows none, while the list is private', (
-        tester,
-      ) async {
-        await openSheet(
-          tester,
-          existingList: list(collaborators: [_collaborator]),
-        );
-
-        await tester.tap(find.byType(DivineSwitchTile));
-        await tester.pump();
-
-        expect(
-          find.descendant(
-            of: collaboratorsRow(),
-            matching: find.text(l10n.listCollaboratorsNone),
-          ),
-          findsOneWidget,
-        );
-
-        await tester.tap(collaboratorsRow());
-        await tester.pumpAndSettle();
-
-        expect(find.byType(UserPickerSheet), findsNothing);
-      });
-
-      testWidgets('drops them from a list saved as private', (tester) async {
         stubUpdate(() async => true);
         await openSheet(
           tester,
@@ -1811,22 +1608,35 @@ void main() {
         await tester.tap(find.text(l10n.listContinue));
         await tester.pumpAndSettle();
 
-        verify(
-          () => service.updateListWithResult(
-            listId: _listIdentity,
-            name: 'Puppets',
-            description: '',
-            isPublic: false,
-            isCollaborative: false,
-            allowedCollaborators: const [],
-            onLocalSaved: any(named: 'onLocalSaved'),
-            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
-            previousAllowedCollaborators: any(
-              named: 'previousAllowedCollaborators',
-            ),
-          ),
-        ).called(1);
+        verifyUpdate(
+          name: 'Puppets',
+          isPublic: false,
+          isCollaborative: false,
+          allowedCollaborators: const [],
+        );
+      });
+
+      testWidgets('go unmentioned when a list without any is made private', (
+        tester,
+      ) async {
+        await openSheet(tester, existingList: list());
+
+        await tester.tap(find.byType(DivineSwitchTile));
+        await tester.pump();
+        await tester.tap(saveButton(editing: true));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.listMakePrivateWarning), findsOneWidget);
+        expect(
+          find.textContaining(l10n.listPrivateCollaboratorsWarning),
+          findsNothing,
+        );
       });
     });
   });
 }
+
+/// The sticker of the visibility confirmation on screen.
+DivineStickerName stickerOf(WidgetTester tester) => tester
+    .widget<VineBottomSheetPrompt>(find.byType(VineBottomSheetPrompt))
+    .sticker;

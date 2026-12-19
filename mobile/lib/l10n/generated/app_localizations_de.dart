@@ -18422,16 +18422,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Mitarbeiter hinzufügen';
-
-  @override
   String get listMakePublicLabel => 'Öffentlich machen';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine durchsuchen...';
-
-  @override
-  String get listCollaboratorsNone => 'Keine';
 
   @override
   String get listMakePublicSubtitle => 'Lass andere diese Liste sehen';
@@ -18442,7 +18433,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Wenn du diese Liste privat machst, werden auch ihre Mitwirkenden entfernt. Nur du kannst dann Videos hinzufügen.';
+      'Wenn du diese Liste privat machst, werden auch ihre Mitwirkenden entfernt.';
 
   @override
   String get listVideoPendingSync =>

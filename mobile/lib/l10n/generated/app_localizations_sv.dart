@@ -18238,16 +18238,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Lägg till medarbetare';
-
-  @override
   String get listMakePublicLabel => 'Gör offentlig';
-
-  @override
-  String get listCollaboratorSearchHint => 'Sök i Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Inga';
 
   @override
   String get listMakePublicSubtitle => 'Låt andra se den här listan';
@@ -18258,7 +18249,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Om du gör den här listan privat tas även dess medskapare bort. Bara du kommer att kunna lägga till videor.';
+      'Om du gör den här listan privat tas även dess medskapare bort.';
 
   @override
   String get listVideoPendingSync =>

@@ -121,6 +121,8 @@ class UserPickerSheet extends ConsumerStatefulWidget {
   final bool autoFocus;
 
   /// Keeps existing picks removable even when the mutual search does not offer them.
+  // TODO(#8198): Only the hidden list-collaborator picker set this (#10501).
+  // Kept so the collaboration work can let owners choose them again.
   final bool showSelectedProfiles;
 
   /// Pubkeys the caller already tracks as selected. Their rows render in

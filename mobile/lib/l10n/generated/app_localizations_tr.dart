@@ -18121,16 +18121,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Ortak ekle';
-
-  @override
   String get listMakePublicLabel => 'Herkese açık yap';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine\'da ara...';
-
-  @override
-  String get listCollaboratorsNone => 'Yok';
 
   @override
   String get listMakePublicSubtitle => 'Başkaları bu listeyi görebilsin';
@@ -18141,7 +18132,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Bu listeyi özel yapmak, ortak çalışanlarını da kaldırır. Yalnızca sen video ekleyebilirsin.';
+      'Bu listeyi özel yapmak, ortak çalışanlarını da kaldırır.';
 
   @override
   String get listVideoPendingSync =>

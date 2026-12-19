@@ -16130,16 +16130,13 @@
     }
   },
   "peopleListsAddPersonSemanticLabel": "Add {name} to list",
-  "listAddCollaboratorTitle": "Add a collaborator",
   "@listMakePublicLabel": {
     "description": "Title of the switch on the list info sheet that makes a curated list visible to others."
   },
   "listMakePublicLabel": "Make public",
-  "listCollaboratorSearchHint": "Search Divine...",
   "@listMakePublicSubtitle": {
     "description": "Supporting line under the 'Make public' switch on the list info sheet, shown while the switch is on."
   },
-  "listCollaboratorsNone": "None",
   "listMakePublicSubtitle": "Let others see this list",
   "@listVideoPendingSync": {
     "description": "Video added locally to a newly created list but publication has not succeeded."
@@ -16151,7 +16148,7 @@
     "description": "A newly created list exists but could not accept the requested video."
   },
   "listVideoNotAdded": "Your list was created, but this video wasn't added.",
-  "listPrivateCollaboratorsWarning": "Making this list private also removes its collaborators. Only you will be able to add videos.",
+  "listPrivateCollaboratorsWarning": "Making this list private also removes its collaborators.",
   "@listRetrySync": {
     "description": "Retry publishing the saved list without adding or removing videos."
   },
