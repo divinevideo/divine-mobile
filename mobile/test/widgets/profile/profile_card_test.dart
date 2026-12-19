@@ -1205,6 +1205,56 @@ void main() {
         );
       });
 
+      testWidgets(
+        'an unblock that lands after the card was rebuilt still says so on '
+        'the card',
+        (tester) async {
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist(isBlocked: true);
+          stubProfile();
+          final unblocked = Completer<bool>();
+          when(
+            () => blocklist.unblockUser(any()),
+          ).thenAnswer((_) => unblocked.future);
+          await openCard(tester);
+          final cardView = tester.state(find.byType(ProfileCardView));
+
+          await tester.tap(
+            find.bySemanticsIdentifier(SemanticIds.profileMoreButton),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(_l10n.profileUnblockDisplayName('Valentina')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(_l10n.profileUnblockButton));
+          await tester.pumpAndSettle();
+          // The card's blocs are keyed on the signed-in key among others, so
+          // changing it rebuilds the view that started the unblock.
+          ProviderScope.containerOf(tester.element(find.byType(ProfileCard)))
+              .read(nostrSessionProvider.notifier)
+              .update(
+                NostrSessionReadiness.identityKnown(
+                  pubkey: testPubkeyFromSeed(3),
+                ),
+              );
+          await tester.pumpAndSettle();
+          expect(cardView.mounted, isFalse);
+          expect(find.byType(ProfileCard), findsOneWidget);
+
+          unblocked.complete(true);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.ancestor(
+              of: find.text(_l10n.profileUnblockedUser('Valentina')),
+              matching: find.byType(BottomSheet),
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+
       testWidgets('copying the key confirms it on the card itself', (
         tester,
       ) async {
