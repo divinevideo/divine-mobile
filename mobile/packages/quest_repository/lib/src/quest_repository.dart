@@ -44,6 +44,10 @@ class QuestRepository {
   QuestProgress? _latest;
   DateTime? _liveAt;
   var _writeEpoch = 0;
+  // Order both live entry points by request, even within one clock tick.
+  // A later failed request must not discard a successful earlier answer.
+  var _nextRead = 0;
+  var _latestSuccessfulRead = 0;
   Future<void> _reports = Future<void>.value();
   Future<void> _featuring = Future<void>.value();
 
@@ -70,6 +74,9 @@ class QuestRepository {
   Stream<QuestProgress> watchProgress() {
     final initialEpoch = _writeEpoch;
     var fetchEpoch = initialEpoch;
+    var read = 0;
+    bool current() =>
+        _writeEpoch == fetchEpoch && read == _latestSuccessfulRead;
     DateTime? fetchStartedAt;
     return _cache
         .watch(
@@ -78,18 +85,17 @@ class QuestRepository {
           () {
             fetchEpoch = _writeEpoch;
             fetchStartedAt = _now();
-            return _fetch();
+            read = ++_nextRead;
+            return _fetch(read);
           },
           // Do not cache a stale or signed-out response. See [_store].
-          (document) => _changes.isClosed || _writeEpoch != fetchEpoch
-              ? ''
-              : document.json,
+          (document) => _changes.isClosed || !current() ? '' : document.json,
         )
         .where(
           // A disk read can finish after a refresh. A cached value cannot
           // inherit the freshness timestamp of a different, live snapshot.
           (result) => result.isLive
-              ? _writeEpoch == fetchEpoch
+              ? current()
               : _liveAt == null && _writeEpoch == initialEpoch,
         )
         .map((result) {
@@ -112,8 +118,11 @@ class QuestRepository {
   Future<QuestProgress> refreshProgress() async {
     final epoch = _writeEpoch;
     final requestedAt = _now();
-    final document = await _fetch();
-    if (_writeEpoch != epoch) return _latest ?? document.progress;
+    final read = ++_nextRead;
+    final document = await _fetch(read);
+    if (_writeEpoch != epoch || read != _latestSuccessfulRead) {
+      return _latest ?? document.progress;
+    }
     await _store(document, requestedAt: requestedAt);
     return document.progress;
   }
@@ -177,10 +186,14 @@ class QuestRepository {
   /// Closes [progressChanges].
   Future<void> dispose() => _changes.close();
 
-  Future<QuestProgressDocument> _fetch() async => _client.fetchProgress(
-    pubkey: pubkey,
-    timeZone: await _resolveTimeZone(),
-  );
+  Future<QuestProgressDocument> _fetch(int read) async {
+    final document = await _client.fetchProgress(
+      pubkey: pubkey,
+      timeZone: await _resolveTimeZone(),
+    );
+    if (read > _latestSuccessfulRead) _latestSuccessfulRead = read;
+    return document;
+  }
 
   Future<QuestDay?> _report(QuestAppAction action) async {
     final known = _latest;
