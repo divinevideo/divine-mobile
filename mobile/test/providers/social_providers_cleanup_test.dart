@@ -258,6 +258,34 @@ void main() {
         expect(await ticketsOf(_pubkeyB), hasLength(1));
       });
 
+      test('profile visits respect owner during $removal', () async {
+        final visitedAt = DateTime(2026, 12, 16);
+        for (final owner in [_pubkeyA, _pubkeyB]) {
+          await db.profileVisitsDao.recordVisit(
+            ownerPubkey: owner,
+            profilePubkey: '3' * 64,
+            visitedAt: visitedAt,
+          );
+        }
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await subscription.read().onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: removal == 'erase',
+          forgetAccount: removal == 'forget',
+        );
+        Future<DateTime?> visitOf(String owner) => db.profileVisitsDao
+            .lastVisit(ownerPubkey: owner, profilePubkey: '3' * 64);
+        expect(
+          await visitOf(_pubkeyA),
+          removal == 'switch' ? visitedAt : isNull,
+        );
+        expect(await visitOf(_pubkeyB), visitedAt);
+      });
+
       test('account sync journals respect owner during $removal', () async {
         for (final owner in [_pubkeyA, _pubkeyB]) {
           await db.accountSyncDao.writeState(owner, 'dm', {

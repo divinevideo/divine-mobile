@@ -340,6 +340,8 @@
   "profileBlockDisplayName": "I-block si {displayName}",
   "profileUnblockDisplayName": "I-unblock si {displayName}",
   "profileReportDisplayName": "I-report si {displayName}",
+  "profileCardAwardBadge": "Magbigay ng badge",
+  "profileCardSinceLastVisit": "{days, plural, =0{Mula noong huli mong bisita, kanina} =1{Mula noong huli mong bisita, kahapon} other{Mula noong huli mong bisita, {days} araw na ang nakalipas}}",
   "profileAwardBadgeDisplayName": "Bigyan ng badge si {displayName}",
   "profileAddToListDisplayName": "Idagdag si {displayName} sa isang list",
   "profileNoCollabsTitle": "Wala pang collab",

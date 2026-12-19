@@ -635,6 +635,8 @@
     }
   },
   "profileReportDisplayName": "నివేదిక {displayName}",
+  "profileCardAwardBadge": "బ్యాడ్జ్ ఇవ్వండి",
+  "profileCardSinceLastVisit": "{days, plural, =0{మీ చివరి సందర్శన నుండి, ఈరోజు} =1{మీ చివరి సందర్శన నుండి, నిన్న} other{మీ చివరి సందర్శన నుండి, {days} రోజుల క్రితం}}",
   "profileAwardBadgeDisplayName": "{displayName}కి బ్యాడ్జ్ ఇవ్వండి",
   "@profileReportDisplayName": {
     "placeholders": {

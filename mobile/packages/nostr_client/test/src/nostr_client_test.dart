@@ -2066,6 +2066,40 @@ void main() {
         ).called(1);
       });
 
+      test('readCachedEvents answers from the cache alone', () async {
+        final mockDbClient = _MockAppDbClient();
+        final mockDatabase = _MockAppDatabase();
+        final dao = _MockNostrEventsDao();
+        when(() => mockDbClient.database).thenReturn(mockDatabase);
+        when(() => mockDatabase.nostrEventsDao).thenReturn(dao);
+        when(
+          () => dao.getEventsByFilter(any()),
+        ).thenAnswer((_) async => [_createTestEvent(id: 'cached')]);
+        when(() => mockNostr.unsubscribe(any())).thenReturn(null);
+        final clientWithCache = NostrClient.forTesting(
+          nostr: mockNostr,
+          relayManager: mockRelayManager,
+          dbClient: mockDbClient,
+        );
+
+        final notes = await clientWithCache.readCachedEvents(
+          Filter(kinds: [EventKind.textNote]),
+        );
+        // A row the filter does not match is not an answer to it.
+        final profiles = await clientWithCache.readCachedEvents(
+          Filter(kinds: [EventKind.metadata]),
+        );
+        await clientWithCache.dispose();
+        final afterDispose = await clientWithCache.readCachedEvents(
+          Filter(kinds: [EventKind.textNote]),
+        );
+
+        expect(notes.map((event) => event.id), ['cached']);
+        expect(profiles, isEmpty);
+        expect(afterDispose, isEmpty);
+        verifyNever(mockRelayManager.retryDisconnectedRelays);
+      });
+
       test(
         'returns empty without touching cache or relays when already '
         'disposed',

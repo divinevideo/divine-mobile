@@ -506,6 +506,8 @@
     }
   },
   "profileReportDisplayName": "举报 {displayName}",
+  "profileCardAwardBadge": "颁发徽章",
+  "profileCardSinceLastVisit": "{days, plural, =0{自你上次访问（今天）以来} =1{自你上次访问（昨天）以来} other{自你上次访问（{days} 天前）以来}}",
   "profileAwardBadgeDisplayName": "给 {displayName} 颁发徽章",
   "@profileReportDisplayName": {
     "placeholders": {

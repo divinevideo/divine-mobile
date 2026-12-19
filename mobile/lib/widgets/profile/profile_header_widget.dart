@@ -32,19 +32,14 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/profile_routes.dart';
-import 'package:openvine/screens/badges/badge_editor_screen.dart';
-import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
-import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/deferred_login_options_navigator.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/divine_login_banner_dismissal.dart';
@@ -54,16 +49,16 @@ import 'package:openvine/utils/supporter_prompt_dismissal.dart';
 import 'package:openvine/utils/user_profile_utils.dart';
 import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
-import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/profile_about_text.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
-import 'package:openvine/widgets/profile/profile_followers_stat.dart';
-import 'package:openvine/widgets/profile/profile_following_stat.dart';
+import 'package:openvine/widgets/profile/profile_badge_chip.dart';
+import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_link_scope.dart';
-import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
 import 'package:openvine/widgets/profile/profile_support_sheet.dart';
+import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
 import 'package:openvine/widgets/profile/supporter_halo_wings.dart';
 import 'package:openvine/widgets/profile/verified_accounts_row.dart';
@@ -73,7 +68,6 @@ import 'package:openvine/widgets/supporter_benefits.dart';
 import 'package:openvine/widgets/supporter_membership.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_name.dart';
-import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -462,7 +456,6 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                       about: about,
                       displayNameHint: displayNameHint,
                       isVanished: isVanished,
-                      accentColor: profileColor,
                       isOwnProfile: widget.isOwnProfile,
                       monetizationLinks: monetizationLinksForCurrentStorefront(
                         effectiveProfile?.enabledMonetizationLinks ?? const [],
@@ -483,7 +476,7 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
           // skeletonizer so it remains interactive.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: _ProfileStatsRow(
+            child: ProfileHeaderStatsRow(
               userIdHex: widget.userIdHex,
               displayName: widget.displayName,
               isOwnProfile: widget.isOwnProfile,

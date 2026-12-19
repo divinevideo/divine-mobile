@@ -518,6 +518,8 @@
     }
   },
   "profileReportDisplayName": "{displayName}ን ሪፖርት አድርግ",
+  "profileCardAwardBadge": "ባጅ ስጥ",
+  "profileCardSinceLastVisit": "{days, plural, =0{ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ዛሬ} =1{ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ትናንት} other{ከመጨረሻው ጉብኝትዎ ጀምሮ፣ ከ{days} ቀናት በፊት}}",
   "profileAwardBadgeDisplayName": "ለ{displayName} ባጅ ስጥ",
   "profileAddToListDisplayName": "{displayName}ን ወደ ዝርዝር ጨምር",
   "@profileAddToListDisplayName": {

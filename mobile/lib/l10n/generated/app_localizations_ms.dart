@@ -738,6 +738,21 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'Berikan lencana';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Sejak lawatan terakhir anda, $days hari lalu',
+      one: 'Sejak lawatan terakhir anda, semalam',
+      zero: 'Sejak lawatan terakhir anda, hari ini',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return 'Berikan lencana kepada $displayName';
   }

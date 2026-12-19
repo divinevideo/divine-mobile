@@ -137,6 +137,7 @@ void main() {
       required String pubkey,
       String? currentUserPubkey,
       bool includeOthersFollowersBloc = false,
+      bool isSecondary = false,
     }) {
       Widget child = BlocProvider<MyFollowingBloc>.value(
         value: mockMyFollowingBloc,
@@ -144,6 +145,7 @@ void main() {
           pubkey: pubkey,
           displayName: 'Test User',
           currentUserPubkey: currentUserPubkey,
+          isSecondary: isSecondary,
         ),
       );
 
@@ -256,6 +258,56 @@ void main() {
           find.bySemanticsLabel(l10n.unfollowUserSemanticLabel),
           findsOneWidget,
         );
+      });
+    });
+
+    group('secondary', () {
+      DivineButton button(WidgetTester tester) =>
+          tester.widget<DivineButton>(find.byType(DivineButton));
+
+      testWidgets('keeps its label once the person is followed', (
+        tester,
+      ) async {
+        final author = validPubkey('author');
+        when(() => mockMyFollowingBloc.state).thenReturn(
+          MyFollowingState(
+            status: MyFollowingStatus.success,
+            followingPubkeys: [author],
+          ),
+        );
+
+        await tester.pumpWidget(
+          createTestWidget(pubkey: author, isSecondary: true),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).profileFollowingLabel,
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('leaves the primary style to the action beside it', (
+        tester,
+      ) async {
+        when(() => mockMyFollowingBloc.state).thenReturn(
+          const MyFollowingState(status: MyFollowingStatus.success),
+        );
+
+        await tester.pumpWidget(
+          createTestWidget(pubkey: validPubkey('author'), isSecondary: true),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).profileFollowLabel,
+          ),
+          findsOneWidget,
+        );
+        expect(button(tester).type, DivineButtonType.secondary);
       });
     });
 

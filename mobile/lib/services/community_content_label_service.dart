@@ -38,26 +38,42 @@ class CommunityContentLabelService extends ChangeNotifier {
   final ContentFilterService _contentFilterService;
 
   final Map<String, _CommunityLabelCacheEntry> _cache = {};
-  final Set<String> _inFlight = {};
+  final Map<String, Future<void>> _inFlight = {};
 
   /// Maximum cached videos; oldest-inserted evicted first so a long session
   /// can't grow the map without bound.
   static const _cacheMax = 500;
   static const _cacheTtl = Duration(minutes: 5);
 
-  /// Fetches and caches the community-surfaced labels for [video], once.
-  ///
-  /// Idempotent: a video already cached or in flight is skipped, so this is
-  /// safe to call on every render of a feed item.
-  Future<void> prefetch(VideoEvent video) async {
+  /// Remaining lifetime of a successful lookup, including an empty answer.
+  /// Pending, unavailable or expired answers have no lifetime.
+  Duration? remainingValidity(VideoEvent video) {
+    final cached = _cache[video.id];
+    if (cached == null) return null;
+    final remaining = _cacheTtl - _now().difference(cached.cachedAt);
+    return remaining > Duration.zero ? remaining : null;
+  }
+
+  /// Shares an in-flight lookup so callers can await even an empty answer
+  /// without rebuilding every listener in the feed.
+  Future<void> prefetch(VideoEvent video) {
     final repository = _repository;
-    if (repository == null) return;
-    final id = video.id;
-    final cached = _cache[id];
-    if ((cached != null && !_isExpired(cached)) || _inFlight.contains(id)) {
-      return;
+    if (repository == null || remainingValidity(video) != null) {
+      return Future<void>.value();
     }
-    _inFlight.add(id);
+    return _inFlight.putIfAbsent(
+      video.id,
+      () => _fetch(video, repository).whenComplete(() {
+        final _ = _inFlight.remove(video.id);
+      }),
+    );
+  }
+
+  Future<void> _fetch(
+    VideoEvent video,
+    CommunityContentLabelRepository repository,
+  ) async {
+    final id = video.id;
     try {
       final labels = await repository.communityLabelsForVideo(video);
       if (_cache.length >= _cacheMax) {
@@ -67,15 +83,14 @@ class CommunityContentLabelService extends ChangeNotifier {
       // Only notify when something visible changed. Empty is the common
       // case while scrolling; notifying then would rebuild every mounted
       // feed item for nothing.
-      if (labels.isNotEmpty) {
+      // The account may have replaced this service during the read.
+      if (labels.isNotEmpty && hasListeners) {
         notifyListeners();
       }
     } on CommunityLabelUnavailableException {
       // Degraded (transient relay/identity failure): leave the video
       // uncached so the next prefetch retries, rather than freezing an empty
       // "no warnings" that would suppress a real warning for the session.
-    } finally {
-      _inFlight.remove(id);
     }
   }
 
@@ -86,7 +101,9 @@ class CommunityContentLabelService extends ChangeNotifier {
   /// [ContentFilterPreference.show]. Empty until [prefetch] completes.
   Set<String> warnLabelsFor(VideoEvent video) {
     final cached = _cache[video.id];
-    if (cached == null || _isExpired(cached) || cached.labels.isEmpty) {
+    if (cached == null ||
+        cached.labels.isEmpty ||
+        remainingValidity(video) == null) {
       return const {};
     }
     return cached.labels.where((value) {
@@ -96,9 +113,6 @@ class CommunityContentLabelService extends ChangeNotifier {
           ContentFilterPreference.show;
     }).toSet();
   }
-
-  bool _isExpired(_CommunityLabelCacheEntry entry) =>
-      _now().difference(entry.cachedAt) >= _cacheTtl;
 }
 
 class _CommunityLabelCacheEntry {

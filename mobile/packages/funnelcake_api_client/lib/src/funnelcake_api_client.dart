@@ -2592,6 +2592,62 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Badges [pubkey] accepted onto their profile, newest award first.
+  ///
+  /// A badge awarded more than once comes back once per award, and an award
+  /// may be signed by someone other than the badge's creator. A malformed
+  /// entry is skipped with a warning. Throws a [FunnelcakeException] on an
+  /// HTTP failure or a malformed response.
+  Future<List<UserBadge>> getUserBadges(String pubkey) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    final uri = Uri.parse(
+      '$_baseUrl/api/users/${Uri.encodeComponent(pubkey)}/badges',
+    );
+    try {
+      final response = await _get(uri);
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch user badges',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final entries = data['badges'] as List<dynamic>;
+      final badges = [for (final badge in entries) ?_userBadgeOrNull(badge)];
+      final dropped = entries.length - badges.length;
+      if (dropped > 0) {
+        // Dropping every entry would otherwise look like no badges at all.
+        warningLogger(
+          'Dropped $dropped of ${entries.length} user badges as malformed',
+        );
+      }
+      return badges;
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (error) {
+      throw FunnelcakeException(
+        'Failed to fetch user badges: $error',
+        cause: error,
+      );
+    }
+  }
+
+  /// One entry of a user's badges, or null when it is malformed.
+  ///
+  /// A bad entry is dropped rather than failing the whole list: callers also
+  /// read badges from relays, which fill in whatever is dropped here.
+  static UserBadge? _userBadgeOrNull(Object? badge) {
+    if (badge is! Map<String, dynamic>) return null;
+    try {
+      return UserBadge.fromJson(badge);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Fetches a page of raw badge definition events published by [issuer].
   ///
   /// [limit] is the page size (the API accepts 1 through 100). [cursor] is

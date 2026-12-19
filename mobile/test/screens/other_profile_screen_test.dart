@@ -261,6 +261,7 @@ void main() {
     StateProvider<bool> restrictedProvider, {
     bool isVanished = false,
     UserProfile? sharedProfile,
+    UserProfile? heldProfile,
     Nip05VerificationStatus verificationStatus =
         Nip05VerificationStatus.verified,
   }) {
@@ -308,6 +309,10 @@ void main() {
         ).overrideWith((ref) async => profile()),
         // Element-level, since the standard overrides already claim the
         // family and Riverpod rejects a second family override.
+        if (heldProfile != null)
+          userProfileReactiveProvider(
+            targetPubkey,
+          ).overrideWith((ref) => Stream.value(heldProfile)),
         if (isVanished)
           profileVanishedProvider(targetPubkey).overrideWith((ref) => true),
       ],
@@ -449,6 +454,30 @@ void main() {
       expect(find.text(l10n.profileDeletedAccountName), findsWidgets);
       expect(find.text('Archived Viner'), findsNothing);
       expect(find.text('Target User'), findsNothing);
+    });
+
+    testWidgets('shows an already known profile from the first frame', (
+      tester,
+    ) async {
+      when(() => otherProfileBloc.state).thenReturn(
+        const OtherProfileInitial(),
+      );
+      final container = createContainer(
+        StateProvider<bool>((ref) => false),
+        heldProfile: profile().copyWith(about: 'Already known bio'),
+      );
+      addTearDown(container.dispose);
+      // As the profile card or the player keeps it.
+      container.listen(userProfileReactiveProvider(targetPubkey), (_, _) {});
+      await tester.pump();
+
+      await tester.pumpWidget(buildSubject(container: container));
+
+      expect(
+        find.textContaining('Already known bio', findRichText: true),
+        findsWidgets,
+      );
+      await tester.pump();
     });
 
     testWidgets('renders the profile when the account has not vanished', (

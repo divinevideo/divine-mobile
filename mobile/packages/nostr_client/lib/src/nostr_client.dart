@@ -2057,6 +2057,19 @@ class NostrClient {
     return result.events;
   }
 
+  /// Reads what the local cache holds for [filter], asking no relay.
+  ///
+  /// For showing something at once while [queryEvents] runs. An empty answer
+  /// means nothing is saved here, never that nothing exists. Empty too on a
+  /// disposed client and on one without a cache.
+  Future<List<Event>> readCachedEvents(Filter filter) async {
+    final dao = _nostrEventsDao;
+    if (_isDisposed || dao == null) return const [];
+    return _eventsMatchingAnyFilter(await dao.getEventsByFilter(filter), [
+      filter,
+    ]);
+  }
+
   /// Reads every event [filter] matches, a page of [pageSize] at a time,
   /// walking back through the relays' history.
   ///

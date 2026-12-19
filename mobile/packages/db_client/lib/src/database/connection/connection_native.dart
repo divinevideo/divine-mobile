@@ -402,6 +402,9 @@ const tablesDroppedBySalvage = <String>[
   // Watch history. SharedPreferences holds the recent part, which is all the
   // feed looks at.
   'seen_videos',
+  // Only means something beside the watch history above. A visit is recorded
+  // again the next time the profile is opened.
+  'profile_visits',
   // Best-effort telemetry.
   'pending_view_events',
   'pending_product_events',

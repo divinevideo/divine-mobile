@@ -231,14 +231,36 @@ final StreamProviderFamily<int, String> commentModerationRevisionProvider =
           .watchModeration(rootAddressableId: coordinate),
     );
 
-final FutureProviderFamily<List<ProfileBadgeViewData>, String>
-profileAcceptedBadgesProvider = FutureProvider.autoDispose
-    .family<List<ProfileBadgeViewData>, String>((ref, pubkey) {
-      if (pubkey.isEmpty) return const [];
-      return ref
-          .watch(badgeRepositoryProvider)
-          .loadAcceptedBadgesForProfile(pubkey);
-    });
+/// The badges someone shows on their profile, saved ones first.
+final StreamNotifierProviderFamily<
+  ProfileAcceptedBadgesNotifier,
+  List<ProfileBadgeViewData>,
+  String
+>
+profileAcceptedBadgesProvider = StreamNotifierProvider.autoDispose
+    .family<ProfileAcceptedBadgesNotifier, List<ProfileBadgeViewData>, String>(
+      ProfileAcceptedBadgesNotifier.new,
+    );
+
+/// Reads the badges [pubkey] shows on their profile.
+class ProfileAcceptedBadgesNotifier
+    extends StreamNotifier<List<ProfileBadgeViewData>> {
+  /// Reads the badges of [pubkey].
+  ProfileAcceptedBadgesNotifier(this.pubkey);
+
+  /// Hex pubkey of the profile.
+  final String pubkey;
+
+  @override
+  Stream<List<ProfileBadgeViewData>> build() => ref
+      .watch(badgeRepositoryProvider)
+      .watchAcceptedBadgesForProfile(
+        pubkey,
+        // Read again, as when the relays connect: start from what is shown,
+        // so no badge moves or vanishes while the sources answer again.
+        showing: state.value,
+      );
+}
 
 /// Cached following list loaded directly from SharedPreferences.
 ///

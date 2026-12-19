@@ -1273,6 +1273,18 @@ abstract class AppLocalizations {
   /// **'Report {displayName}'**
   String profileReportDisplayName(String displayName);
 
+  /// Chip on a creator's profile card, opened from the player, that opens the viewer's own badges to give one to that creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Award a badge'**
+  String get profileCardAwardBadge;
+
+  /// Second line of the new-videos row on a creator's profile card, under a title like '3 new videos': the videos were posted since the viewer's last visit to that profile, which was this many calendar days ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Since your last visit, earlier today} =1{Since your last visit, yesterday} other{Since your last visit, {days} days ago}}'**
+  String profileCardSinceLastVisit(int days);
+
   /// Profile menu action that opens the list of the viewer's own badges to award one to this person.
   ///
   /// In en, this message translates to:

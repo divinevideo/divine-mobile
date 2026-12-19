@@ -148,9 +148,14 @@ class UserDataCleanupService {
   /// account nothing can present or register them. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onDmPushTicketSweep;
 
+  /// Optional callback that deletes the profile visits made by every account
+  /// except the given pubkeys, and returns how many it deleted. A switch keeps
+  /// an account's visits for its return. Set by the provider layer.
+  Future<int> Function(Set<String> keepOwnerPubkeys)? onProfileVisitSweep;
+
   /// Deletes what is kept for accounts this device no longer knows: DM
   /// conversations, queued retractions, queued view events, received video
-  /// DMs and DM push tickets.
+  /// DMs, DM push tickets and profile visits.
   ///
   /// A switch or sign-out keeps the departing account's rows for its return
   /// (#10276, #10290, #9772), but an account can later leave the
@@ -190,6 +195,7 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onQueuedViewSweep, keep, 'queued view events');
     await _sweepUnknownOwners(onKeptDmVideoSweep, keep, 'kept video DMs');
     await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
+    await _sweepUnknownOwners(onProfileVisitSweep, keep, 'profile visits');
   }
 
   /// Removes ticket publication flags and moderation journals outside [keep].

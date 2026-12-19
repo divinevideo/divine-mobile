@@ -68,6 +68,7 @@ import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
+import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
 import 'package:openvine/widgets/profile/supporter_halo_wings.dart';
 import 'package:openvine/widgets/profile/verified_accounts_row.dart';
@@ -527,8 +528,11 @@ void main() {
       );
       final badgeRepository = _MockBadgeRepository();
       when(
-        () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-      ).thenAnswer((_) async => acceptedProfileBadges);
+        () => badgeRepository.watchAcceptedBadgesForProfile(
+          any(),
+          showing: any(named: 'showing'),
+        ),
+      ).thenAnswer((_) => Stream.value(acceptedProfileBadges));
 
       // renderHeader: false keeps the surrounding tree (and any route already
       // pushed on the navigator) intact while the header itself unmounts.
@@ -1706,6 +1710,8 @@ void main() {
     testWidgets('opens accepted NIP-58 badge details from profile header', (
       tester,
     ) async {
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetDevicePixelRatio);
       final testProfile = createTestProfile(displayName: 'Badged User');
       final mockGoRouter = MockGoRouter();
       when(() => mockGoRouter.push(any())).thenAnswer((_) async => null);
@@ -1748,12 +1754,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Diviner of the Day'), findsOneWidget);
+      final picture = tester.widget<VineCachedImage>(
+        find.byType(VineCachedImage).first,
+      );
       expect(
-        tester
-            .widget<VineCachedImage>(find.byType(VineCachedImage).first)
-            .imageUrl,
+        picture.imageUrl,
         'https://example.com/daily-diviner-thumb.png',
       );
+      // Decoded for its 20 pt circle, not at the size it was uploaded: twice
+      // as wide as shown at 3x, so a wide picture still fills the circle.
+      expect(picture.memCacheWidth, 120);
 
       await tester.tap(find.text('Diviner of the Day'));
       await tester.pumpAndSettle();
@@ -4671,8 +4681,11 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-          ).thenAnswer((_) async => const []);
+            () => badgeRepository.watchAcceptedBadgesForProfile(
+              any(),
+              showing: any(named: 'showing'),
+            ),
+          ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
             MockGoRouterProvider(
@@ -4787,8 +4800,11 @@ void main() {
           when(() => mockGoRouter.go(any())).thenReturn(null);
           final badgeRepository = _MockBadgeRepository();
           when(
-            () => badgeRepository.loadAcceptedBadgesForProfile(any()),
-          ).thenAnswer((_) async => const []);
+            () => badgeRepository.watchAcceptedBadgesForProfile(
+              any(),
+              showing: any(named: 'showing'),
+            ),
+          ).thenAnswer((_) => Stream.value(const []));
 
           await tester.pumpWidget(
             MockGoRouterProvider(
@@ -5111,7 +5127,7 @@ void main() {
       //
       // The header subtree always contains 2 Skeletonizers at runtime: the
       // identity one (over avatar + name/bio) and the stats one (inside
-      // _ProfileStatsRow, gated on profileStats == null). The identity
+      // ProfileHeaderStatsRow, gated on profileStats == null). The identity
       // Skeletonizer is the first one encountered in widget order.
 
       Skeletonizer findIdentitySkeletonizer(WidgetTester tester) {
@@ -5271,7 +5287,7 @@ void main() {
           expect(findIdentitySkeletonizer(tester).enabled, isTrue);
 
           // Advance past the 7-second skeleton timeout (mirrors the
-          // pattern used by _ProfileStatsRow's existing test).
+          // pattern used by ProfileHeaderStatsRow's existing test).
           await tester.pump(const Duration(seconds: 8));
           await tester.pumpAndSettle();
 
@@ -5318,9 +5334,8 @@ void main() {
               'during the loading window (#4183 review).',
         );
 
-        // _ProfileStatsRow is private; the stat columns it renders are
-        // the proxy. Their location relative to the identity skeleton
-        // is what matters.
+        // The stat columns ProfileHeaderStatsRow renders stand in for it:
+        // their location relative to the identity skeleton is what matters.
         expect(
           find.descendant(
             of: identitySkeletonizer,

@@ -780,6 +780,22 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'Entregar um selo';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Desde sua última visita, há $days dias',
+      many: 'Desde sua última visita, há $days de dias',
+      one: 'Desde sua última visita, ontem',
+      zero: 'Desde sua última visita, hoje mais cedo',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return 'Entregar um selo a $displayName';
   }

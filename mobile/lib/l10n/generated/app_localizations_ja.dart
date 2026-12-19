@@ -677,6 +677,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'バッジを贈る';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '前回の訪問（$days日前）以降',
+      one: '前回の訪問（昨日）以降',
+      zero: '前回の訪問（今日）以降',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return '$displayNameにバッジを贈る';
   }

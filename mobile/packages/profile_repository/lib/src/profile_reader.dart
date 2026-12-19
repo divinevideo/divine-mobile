@@ -138,6 +138,9 @@ abstract interface class ProfileReader {
   /// true only for sources that explicitly report a missing Kind 0 profile.
   bool isConfirmedMissing(String pubkey);
 
+  /// Whether the account behind [pubkey] has requested NIP-62 deletion.
+  bool isVanished(String pubkey);
+
   /// Resolves many profiles at once, preferring the Drift cache.
   ///
   /// Partial results are returned rather than throwing.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -89,6 +91,43 @@ void main() {
       },
     );
 
+    test('a second prefetch waits for the in-flight lookup', () async {
+      final result = Completer<Set<String>>();
+      when(
+        () => repository.communityLabelsForVideo(video),
+      ).thenAnswer((_) => result.future);
+      final first = service.prefetch(video);
+      var finished = false;
+      final second = service.prefetch(video).then((_) => finished = true);
+
+      await pumpEventQueue();
+      expect(finished, isFalse);
+      expect(service.remainingValidity(video), isNull);
+      result.complete({});
+      await first;
+      await second;
+
+      expect(finished, isTrue);
+      expect(service.remainingValidity(video), const Duration(minutes: 5));
+      verify(() => repository.communityLabelsForVideo(video)).called(1);
+    });
+
+    test(
+      'a late warning after disposal does not notify a retired service',
+      () async {
+        final result = Completer<Set<String>>();
+        when(
+          () => repository.communityLabelsForVideo(video),
+        ).thenAnswer((_) => result.future);
+        final read = service.prefetch(video);
+        service.dispose();
+
+        result.complete({'gambling'});
+
+        await expectLater(read, completes);
+      },
+    );
+
     test('prefetch notifies listeners when results arrive', () async {
       when(
         () => repository.communityLabelsForVideo(any()),
@@ -127,6 +166,7 @@ void main() {
       await gatedService.prefetch(video);
 
       expect(gatedService.warnLabelsFor(video), isEmpty);
+      expect(gatedService.remainingValidity(video), isNull);
     });
 
     test('prefetch caches empty results until the TTL expires', () async {
@@ -151,7 +191,10 @@ void main() {
       });
 
       await service.prefetch(video);
-      now = now.add(const Duration(minutes: 5));
+      now = now.add(const Duration(minutes: 4));
+      expect(service.remainingValidity(video), const Duration(minutes: 1));
+      now = now.add(const Duration(minutes: 1));
+      expect(service.remainingValidity(video), isNull);
       await service.prefetch(video);
 
       expect(service.warnLabelsFor(video), equals({'gambling'}));
@@ -187,6 +230,7 @@ void main() {
 
         await service.prefetch(video);
         expect(service.warnLabelsFor(video), isEmpty);
+        expect(service.remainingValidity(video), isNull);
 
         await service.prefetch(video);
 

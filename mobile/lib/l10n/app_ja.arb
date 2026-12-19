@@ -465,6 +465,8 @@
     }
   },
   "profileReportDisplayName": "{displayName}を報告",
+  "profileCardAwardBadge": "バッジを贈る",
+  "profileCardSinceLastVisit": "{days, plural, =0{前回の訪問（今日）以降} =1{前回の訪問（昨日）以降} other{前回の訪問（{days}日前）以降}}",
   "profileAwardBadgeDisplayName": "{displayName}にバッジを贈る",
   "profileAddToListDisplayName": "{displayName}をリストに追加",
   "profileNoCollabsTitle": "コラボ動画はまだないよ",

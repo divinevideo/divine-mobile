@@ -682,14 +682,14 @@ void main() {
           ),
           additionalOverrides: [
             profileAcceptedBadgesProvider(userIdHex).overrideWith(
-              (ref) async => [
+              () => _FixedBadges([
                 ProfileBadgeViewData(
                   badge: Nip58ProfileBadgeRef(
                     definitionCoordinate: '30009:$userIdHex:synthetic',
                     awardEventId: 'd' * 64,
                   ),
                 ),
-              ],
+              ]),
             ),
           ],
         ),
@@ -2586,4 +2586,14 @@ void main() {
       expect(find.byType(ProfileMasonryGrid), findsOneWidget);
     });
   });
+}
+
+/// Shows a fixed list of badges, as if every source had answered.
+class _FixedBadges extends ProfileAcceptedBadgesNotifier {
+  _FixedBadges(this.badges) : super('');
+
+  final List<ProfileBadgeViewData> badges;
+
+  @override
+  Stream<List<ProfileBadgeViewData>> build() => Stream.value(badges);
 }

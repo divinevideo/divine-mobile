@@ -27894,6 +27894,290 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
   }
 }
 
+class $ProfileVisitsTable extends ProfileVisits
+    with TableInfo<$ProfileVisitsTable, ProfileVisitRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProfileVisitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profilePubkeyMeta = const VerificationMeta(
+    'profilePubkey',
+  );
+  @override
+  late final GeneratedColumn<String> profilePubkey = GeneratedColumn<String>(
+    'profile_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visitedAtMeta = const VerificationMeta(
+    'visitedAt',
+  );
+  @override
+  late final GeneratedColumn<int> visitedAt = GeneratedColumn<int>(
+    'visited_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerPubkey, profilePubkey, visitedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'profile_visits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProfileVisitRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('profile_pubkey')) {
+      context.handle(
+        _profilePubkeyMeta,
+        profilePubkey.isAcceptableOrUnknown(
+          data['profile_pubkey']!,
+          _profilePubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_profilePubkeyMeta);
+    }
+    if (data.containsKey('visited_at')) {
+      context.handle(
+        _visitedAtMeta,
+        visitedAt.isAcceptableOrUnknown(data['visited_at']!, _visitedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visitedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, profilePubkey};
+  @override
+  ProfileVisitRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProfileVisitRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      profilePubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_pubkey'],
+      )!,
+      visitedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}visited_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProfileVisitsTable createAlias(String alias) {
+    return $ProfileVisitsTable(attachedDatabase, alias);
+  }
+}
+
+class ProfileVisitRow extends DataClass implements Insertable<ProfileVisitRow> {
+  /// Hex public key of the account that made the visit.
+  final String ownerPubkey;
+
+  /// Hex public key of the person visited.
+  final String profilePubkey;
+
+  /// Unix milliseconds of the latest visit.
+  final int visitedAt;
+  const ProfileVisitRow({
+    required this.ownerPubkey,
+    required this.profilePubkey,
+    required this.visitedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['profile_pubkey'] = Variable<String>(profilePubkey);
+    map['visited_at'] = Variable<int>(visitedAt);
+    return map;
+  }
+
+  ProfileVisitsCompanion toCompanion(bool nullToAbsent) {
+    return ProfileVisitsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      profilePubkey: Value(profilePubkey),
+      visitedAt: Value(visitedAt),
+    );
+  }
+
+  factory ProfileVisitRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProfileVisitRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      profilePubkey: serializer.fromJson<String>(json['profilePubkey']),
+      visitedAt: serializer.fromJson<int>(json['visitedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'profilePubkey': serializer.toJson<String>(profilePubkey),
+      'visitedAt': serializer.toJson<int>(visitedAt),
+    };
+  }
+
+  ProfileVisitRow copyWith({
+    String? ownerPubkey,
+    String? profilePubkey,
+    int? visitedAt,
+  }) => ProfileVisitRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    profilePubkey: profilePubkey ?? this.profilePubkey,
+    visitedAt: visitedAt ?? this.visitedAt,
+  );
+  ProfileVisitRow copyWithCompanion(ProfileVisitsCompanion data) {
+    return ProfileVisitRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      profilePubkey: data.profilePubkey.present
+          ? data.profilePubkey.value
+          : this.profilePubkey,
+      visitedAt: data.visitedAt.present ? data.visitedAt.value : this.visitedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileVisitRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('profilePubkey: $profilePubkey, ')
+          ..write('visitedAt: $visitedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerPubkey, profilePubkey, visitedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProfileVisitRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.profilePubkey == this.profilePubkey &&
+          other.visitedAt == this.visitedAt);
+}
+
+class ProfileVisitsCompanion extends UpdateCompanion<ProfileVisitRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> profilePubkey;
+  final Value<int> visitedAt;
+  final Value<int> rowid;
+  const ProfileVisitsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.profilePubkey = const Value.absent(),
+    this.visitedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProfileVisitsCompanion.insert({
+    required String ownerPubkey,
+    required String profilePubkey,
+    required int visitedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       profilePubkey = Value(profilePubkey),
+       visitedAt = Value(visitedAt);
+  static Insertable<ProfileVisitRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? profilePubkey,
+    Expression<int>? visitedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (profilePubkey != null) 'profile_pubkey': profilePubkey,
+      if (visitedAt != null) 'visited_at': visitedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProfileVisitsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? profilePubkey,
+    Value<int>? visitedAt,
+    Value<int>? rowid,
+  }) {
+    return ProfileVisitsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      profilePubkey: profilePubkey ?? this.profilePubkey,
+      visitedAt: visitedAt ?? this.visitedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (profilePubkey.present) {
+      map['profile_pubkey'] = Variable<String>(profilePubkey.value);
+    }
+    if (visitedAt.present) {
+      map['visited_at'] = Variable<int>(visitedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileVisitsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('profilePubkey: $profilePubkey, ')
+          ..write('visitedAt: $visitedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -27979,6 +28263,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DmNotifyRequestsTable dmNotifyRequests = $DmNotifyRequestsTable(
     this,
   );
+  late final $ProfileVisitsTable profileVisits = $ProfileVisitsTable(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -28173,6 +28458,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final DmNotifyRequestsDao dmNotifyRequestsDao = DmNotifyRequestsDao(
     this as AppDatabase,
   );
+  late final ProfileVisitsDao profileVisitsDao = ProfileVisitsDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -28225,6 +28513,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dmPushTicketRevocations,
     dmPushTicketHandoffs,
     dmNotifyRequests,
+    profileVisits,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -41812,6 +42101,172 @@ typedef $$DmNotifyRequestsTableProcessedTableManager =
       DmNotifyRequestRow,
       PrefetchHooks Function()
     >;
+typedef $$ProfileVisitsTableCreateCompanionBuilder =
+    ProfileVisitsCompanion Function({
+      required String ownerPubkey,
+      required String profilePubkey,
+      required int visitedAt,
+      Value<int> rowid,
+    });
+typedef $$ProfileVisitsTableUpdateCompanionBuilder =
+    ProfileVisitsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> profilePubkey,
+      Value<int> visitedAt,
+      Value<int> rowid,
+    });
+
+class $$ProfileVisitsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get visitedAt => $composableBuilder(
+    column: $table.visitedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProfileVisitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get visitedAt => $composableBuilder(
+    column: $table.visitedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProfileVisitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get visitedAt =>
+      $composableBuilder(column: $table.visitedAt, builder: (column) => column);
+}
+
+class $$ProfileVisitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProfileVisitsTable,
+          ProfileVisitRow,
+          $$ProfileVisitsTableFilterComposer,
+          $$ProfileVisitsTableOrderingComposer,
+          $$ProfileVisitsTableAnnotationComposer,
+          $$ProfileVisitsTableCreateCompanionBuilder,
+          $$ProfileVisitsTableUpdateCompanionBuilder,
+          (
+            ProfileVisitRow,
+            BaseReferences<_$AppDatabase, $ProfileVisitsTable, ProfileVisitRow>,
+          ),
+          ProfileVisitRow,
+          PrefetchHooks Function()
+        > {
+  $$ProfileVisitsTableTableManager(_$AppDatabase db, $ProfileVisitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProfileVisitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProfileVisitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProfileVisitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> profilePubkey = const Value.absent(),
+                Value<int> visitedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileVisitsCompanion(
+                ownerPubkey: ownerPubkey,
+                profilePubkey: profilePubkey,
+                visitedAt: visitedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String profilePubkey,
+                required int visitedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileVisitsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                profilePubkey: profilePubkey,
+                visitedAt: visitedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProfileVisitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProfileVisitsTable,
+      ProfileVisitRow,
+      $$ProfileVisitsTableFilterComposer,
+      $$ProfileVisitsTableOrderingComposer,
+      $$ProfileVisitsTableAnnotationComposer,
+      $$ProfileVisitsTableCreateCompanionBuilder,
+      $$ProfileVisitsTableUpdateCompanionBuilder,
+      (
+        ProfileVisitRow,
+        BaseReferences<_$AppDatabase, $ProfileVisitsTable, ProfileVisitRow>,
+      ),
+      ProfileVisitRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -41919,4 +42374,6 @@ class $AppDatabaseManager {
       $$DmPushTicketHandoffsTableTableManager(_db, _db.dmPushTicketHandoffs);
   $$DmNotifyRequestsTableTableManager get dmNotifyRequests =>
       $$DmNotifyRequestsTableTableManager(_db, _db.dmNotifyRequests);
+  $$ProfileVisitsTableTableManager get profileVisits =>
+      $$ProfileVisitsTableTableManager(_db, _db.profileVisits);
 }

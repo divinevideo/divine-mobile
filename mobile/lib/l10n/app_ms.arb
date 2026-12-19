@@ -506,6 +506,8 @@
     }
   },
   "profileReportDisplayName": "Laporkan {displayName}",
+  "profileCardAwardBadge": "Berikan lencana",
+  "profileCardSinceLastVisit": "{days, plural, =0{Sejak lawatan terakhir anda, hari ini} =1{Sejak lawatan terakhir anda, semalam} other{Sejak lawatan terakhir anda, {days} hari lalu}}",
   "profileAwardBadgeDisplayName": "Berikan lencana kepada {displayName}",
   "@profileReportDisplayName": {
     "placeholders": {
