@@ -704,16 +704,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileCardAwardBadge => '颁发徽章';
 
   @override
-  String profileCardSinceLastVisit(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '自你上次访问（$days 天前）以来',
-      one: '自你上次访问（昨天）以来',
-      zero: '自你上次访问（今天）以来',
-    );
-    return '$_temp0';
-  }
+  String get profileCardUnwatched => '你还没看过的视频';
 
   @override
   String profileAwardBadgeDisplayName(String displayName) {

@@ -466,7 +466,7 @@
   },
   "profileReportDisplayName": "Rapportera {displayName}",
   "profileCardAwardBadge": "Dela ut en badge",
-  "profileCardSinceLastVisit": "{days, plural, =0{Sedan ditt senaste besök, tidigare i dag} =1{Sedan ditt senaste besök, i går} other{Sedan ditt senaste besök, för {days} dagar sedan}}",
+  "profileCardUnwatched": "Videor som du inte har sett än",
   "profileAwardBadgeDisplayName": "Dela ut en badge till {displayName}",
   "profileAddToListDisplayName": "Lägg till {displayName} i en lista",
   "profileNoCollabsTitle": "Inga samarbeten än",

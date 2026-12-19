@@ -309,6 +309,7 @@ class _CollaboratorPickerTile extends ConsumerWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
         leading: UserAvatar(
+          pubkey: pubkey,
           imageUrl: profileAsync.value?.picture,
           name: name,
           size: 40,
@@ -426,6 +427,7 @@ class _SmallAvatar extends ConsumerWidget {
       ),
       child: ClipOval(
         child: UserAvatar(
+          pubkey: pubkey,
           imageUrl: profileAsync.value?.picture,
           name: profileAsync.value?.bestDisplayName,
           size: 17,

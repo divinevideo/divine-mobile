@@ -1,265 +1,214 @@
 import 'dart:async';
 
-import 'package:bloc_test/bloc_test.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:db_client/db_client.dart' show AuthorVideoWatch;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
+import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
-class _MockVisitsRepository extends Mock implements ProfileVisitsRepository {}
+class _History extends Mock implements ProfileVisitsRepository {}
 
-class _MockVideosRepository extends Mock implements VideosRepository {}
-
-class _ErrorCapturingObserver extends BlocObserver {
-  final List<Object> errors = <Object>[];
-
-  @override
-  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
-    errors.add(error);
-    super.onError(bloc, error, stackTrace);
-  }
-}
+class _Videos extends Mock implements VideosRepository {}
 
 final String _person = testPubkeyFromSeed(2);
-final DateTime _lastVisit = DateTime(2026, 12, 7, 9);
+final String _other = testPubkeyFromSeed(3);
+final String _viewer = testPubkeyFromSeed(1);
 
-VideoEvent _video(String name, DateTime postedAt) => VideoEvent(
-  id: name,
-  pubkey: _person,
-  createdAt: postedAt.millisecondsSinceEpoch ~/ 1000,
-  content: '',
-  timestamp: postedAt,
-);
+VideoEvent _video(int time, {String? author, String? id, String? tag}) =>
+    VideoEvent(
+      id: id ?? 'video-$time',
+      pubkey: author ?? _person,
+      createdAt: time,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(time * 1000),
+      addressableDTag: tag,
+    );
 
 void main() {
-  setUpAll(() => registerFallbackValue(DateTime(2026)));
+  late _History history;
+  late _Videos videos;
+  late NewProfileVideosRepository repository;
+  late List<AuthorVideoWatch> rows;
+  final first = _video(2);
+  final second = _video(3);
 
-  group(NewProfileVideosState, () {
-    group('calendarDaysSince', () {
-      test('counts midnights, so last night is yesterday', () {
-        expect(
-          NewProfileVideosState.calendarDaysSince(
-            DateTime(2026, 12, 9, 23, 30),
-            now: DateTime(2026, 12, 10, 0, 15),
-          ),
-          1,
-        );
-      });
+  NewProfileVideosCubit observe({String? author, String? playing}) {
+    final cubit = NewProfileVideosCubit(
+      repository: repository,
+      profilePubkey: author ?? _person,
+      playingVideoId: playing,
+    );
+    addTearDown(cubit.close);
+    return cubit;
+  }
 
-      test('is never negative when the device clock was set back', () {
-        expect(
-          NewProfileVideosState.calendarDaysSince(
-            DateTime(2026, 12, 12),
-            now: DateTime(2026, 12, 10),
-          ),
-          0,
-        );
-      });
-    });
-  });
-
-  group(NewProfileVideosCubit, () {
-    late _MockVisitsRepository visits;
-    late _MockVideosRepository videos;
-    late Map<String, DateTime> watched;
-
-    final old = _video('old', _lastVisit.subtract(const Duration(days: 1)));
-    final first = _video('first', _lastVisit.add(const Duration(days: 1)));
-    final second = _video('second', _lastVisit.add(const Duration(days: 3)));
-
-    setUp(() {
-      visits = _MockVisitsRepository();
-      videos = _MockVideosRepository();
-      watched = {};
-      when(
-        () => visits.recordVisit(any(), at: any(named: 'at')),
-      ).thenAnswer((_) async {});
-    });
-
-    void stubLastVisit(DateTime? at) =>
-        when(() => visits.lastVisit(_person)).thenAnswer((_) async => at);
-
-    void stubVideos(Stream<List<VideoEvent>> answers) => when(
+  void stub(Stream<List<VideoEvent>> answers) {
+    when(
       () => videos.watchVideosByAuthors(
         authorPubkeys: [_person],
         limit: any(named: 'limit'),
       ),
     ).thenAnswer((_) => answers);
+  }
 
-    NewProfileVideosCubit build({String? playingVideoId}) =>
-        NewProfileVideosCubit(
-          visitsRepository: visits,
-          videosRepository: videos,
-          loadWatchHistory: () async {},
-          lastSeenAt: (id) => watched[id],
-          profilePubkey: _person,
-          playingVideoId: playingVideoId,
-        );
+  AuthorVideoWatch watched(String author, String key) => AuthorVideoWatch(
+    ownerPubkey: _viewer,
+    authorPubkey: author,
+    videoKey: key,
+    watchedAt: 1000,
+  );
 
-    group('load', () {
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'finds what was posted since the last visit',
-        setUp: () {
-          stubLastVisit(_lastVisit);
-          stubVideos(Stream.value([second, first, old]));
-        },
-        build: build,
-        act: (cubit) => cubit.load(),
-        expect: () => [
-          NewProfileVideosState(videos: [second, first], since: _lastVisit),
-        ],
-        verify: (_) =>
-            verifyNever(() => visits.recordVisit(any(), at: any(named: 'at'))),
+  setUp(() {
+    history = _History();
+    videos = _Videos();
+    rows = [watched(_person, 'initial')];
+    when(() => history.ownerPubkey).thenReturn(_viewer);
+    when(() => history.playbacks(any())).thenAnswer((_) async => rows);
+    when(() => history.recordPlayback(any(), any())).thenAnswer((call) async {
+      rows.add(
+        watched(
+          call.positionalArguments.first as String,
+          call.positionalArguments.last as String,
+        ),
       );
-
-      test('lets a later load replace an earlier one still running', () async {
-        stubLastVisit(_lastVisit);
-        // The first load reads before the relays connect, and answers last.
-        final early = StreamController<List<VideoEvent>>();
-        addTearDown(early.close);
-        stubVideos(early.stream);
-        final cubit = build();
-        addTearDown(cubit.close);
-        unawaited(cubit.load());
-        await pumpEventQueue();
-
-        stubVideos(Stream.value([second, first]));
-        await cubit.load();
-        early.add(const []);
-        await pumpEventQueue();
-
-        expect(cubit.state.videos, [second, first]);
-      });
-
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'asks for no videos of someone never visited',
-        setUp: () => stubLastVisit(null),
-        build: build,
-        act: (cubit) => cubit.load(),
-        expect: () => isEmpty,
-        verify: (_) => verifyZeroInteractions(videos),
-      );
-
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'leaves out the video under the card',
-        setUp: () {
-          stubLastVisit(_lastVisit);
-          stubVideos(Stream.value([second, first]));
-        },
-        build: () => build(playingVideoId: 'second'),
-        act: (cubit) => cubit.load(),
-        expect: () => [
-          NewProfileVideosState(videos: [first], since: _lastVisit),
-        ],
-      );
-
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'keeps the rest new when only some were watched',
-        setUp: () {
-          stubLastVisit(_lastVisit);
-          stubVideos(Stream.value([second, first]));
-          watched['second'] = _lastVisit.add(const Duration(days: 4));
-        },
-        build: build,
-        act: (cubit) => cubit.load(),
-        expect: () => [
-          NewProfileVideosState(videos: [first], since: _lastVisit),
-        ],
-        verify: (_) =>
-            verifyNever(() => visits.recordVisit(any(), at: any(named: 'at'))),
-      );
-
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'counts watching them all as a visit, and only later videos as new',
-        setUp: () {
-          stubLastVisit(_lastVisit);
-          stubVideos(Stream.value([second, first]));
-          watched['first'] = _lastVisit.add(const Duration(days: 2));
-        },
-        build: build,
-        act: (cubit) => cubit.load(),
-        expect: () => [
-          NewProfileVideosState(
-            videos: [second],
-            since: _lastVisit.add(const Duration(days: 2)),
-          ),
-        ],
-        verify: (_) => verify(
-          () => visits.recordVisit(
-            _person,
-            at: _lastVisit.add(const Duration(days: 2)),
-          ),
-        ).called(1),
-      );
-
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'adds videos that arrive later from another source',
-        setUp: () {
-          stubLastVisit(_lastVisit);
-          stubVideos(
-            Stream.fromIterable([
-              [first],
-              [second, first],
-            ]),
-          );
-        },
-        build: build,
-        act: (cubit) => cubit.load(),
-        expect: () => [
-          NewProfileVideosState(videos: [first], since: _lastVisit),
-          NewProfileVideosState(videos: [second, first], since: _lastVisit),
-        ],
-      );
-
-      blocTest<NewProfileVideosCubit, NewProfileVideosState>(
-        'shows nothing when the read fails',
-        setUp: () {
-          stubLastVisit(_lastVisit);
-          stubVideos(Stream.error(Exception('offline')));
-        },
-        build: build,
-        act: (cubit) => cubit.load(),
-        expect: () => isEmpty,
-        errors: () => [isA<Exception>()],
-      );
-
-      test('stops quietly when the card closes first', () async {
-        stubLastVisit(_lastVisit);
-        final answers = StreamController<List<VideoEvent>>();
-        addTearDown(answers.close);
-        stubVideos(answers.stream);
-        final cubit = build();
-        final loading = cubit.load();
-        await pumpEventQueue();
-
-        await cubit.close();
-        answers.add([second]);
-
-        await expectLater(loading, completes);
-        expect(cubit.state.videos, isEmpty);
-      });
-
-      test('reports a read that fails after the card closed', () async {
-        final observer = _ErrorCapturingObserver();
-        final previousObserver = Bloc.observer;
-        Bloc.observer = observer;
-        addTearDown(() => Bloc.observer = previousObserver);
-        final reading = Completer<DateTime?>();
-        when(() => visits.lastVisit(_person)).thenAnswer((_) => reading.future);
-        final cubit = build();
-        final loading = cubit.load();
-
-        await cubit.close();
-        reading.completeError(Exception('database closed'));
-
-        await expectLater(loading, completes);
-        expect(observer.errors, [isA<Exception>()]);
-      });
     });
+    repository = NewProfileVideosRepository(
+      history: history,
+      videos: () => videos,
+    );
+    addTearDown(repository.close);
+  });
+
+  test(
+    'avatar and card share reads and react to partial and complete playback',
+    () async {
+      stub(Stream.value([second, first, _video(1), _video(0)]));
+      final avatar = observe();
+      final card = observe(playing: first.id);
+      await pumpEventQueue();
+      expect(avatar.state.videos, [second, first]);
+      expect(card.state.videos, [second]);
+      await repository.recordPlayback(first);
+      await pumpEventQueue();
+      expect(avatar.state.videos, [second]);
+      await repository.recordPlayback(second);
+      await pumpEventQueue();
+      expect(avatar.state.videos, isEmpty);
+      expect(card.state.videos, isEmpty);
+      verify(
+        () => videos.watchVideosByAuthors(
+          authorPubkeys: [_person],
+          limit: any(named: 'limit'),
+        ),
+      ).called(1);
+    },
+  );
+
+  test(
+    'a visit alone cannot trigger network reads, first playback can',
+    () async {
+      rows.clear();
+      final avatar = observe();
+      await pumpEventQueue();
+      verifyZeroInteractions(videos);
+      stub(Stream.value([second, first]));
+      await repository.recordPlayback(first);
+      await pumpEventQueue();
+      expect(avatar.state.videos, [second]);
+    },
+  );
+
+  test('never reads the signed-in account or signed-out history', () async {
+    observe(author: _viewer);
+    when(() => history.ownerPubkey).thenReturn(null);
+    observe();
+    await pumpEventQueue();
+    verifyNever(() => history.playbacks(any()));
+    verifyZeroInteractions(videos);
+  });
+
+  test(
+    'batches authors, isolating results, and replays cached answers',
+    () async {
+      rows.add(watched(_other, 'initial'));
+      final otherVideo = _video(4, author: _other);
+      when(
+        () => videos.watchVideosByAuthors(
+          authorPubkeys: [_person, _other],
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((_) => Stream.value([otherVideo, first]));
+      final a = observe();
+      final b = observe(author: _other);
+      await pumpEventQueue();
+      expect(a.state.videos, [first]);
+      expect(b.state.videos, [otherVideo]);
+      final again = observe();
+      await pumpEventQueue();
+      expect(again.state.videos, [first]);
+      verify(() => history.playbacks(any())).called(1);
+    },
+  );
+
+  test(
+    'paginates past 100 newer watched publications with an inclusive cursor',
+    () async {
+      final page = List.generate(100, (i) => _video(102 - i));
+      rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
+      stub(Stream.value(page));
+      when(
+        () => videos.watchVideosByAuthors(
+          authorPubkeys: [_person],
+          limit: 100,
+          until: 3,
+        ),
+      ).thenAnswer((_) => Stream.value([page.last, first]));
+      final card = observe();
+      await pumpEventQueue();
+      expect(card.state.videos, [first]);
+    },
+  );
+
+  test('an edit of a watched publication stays watched', () async {
+    final original = _video(2, tag: 'original');
+    rows.add(watched(_person, original.feedDedupKey));
+    stub(Stream.value([_video(5, id: 'revision', tag: 'original')]));
+    final card = observe();
+    await pumpEventQueue();
+    expect(card.state.videos, isEmpty);
+  });
+
+  test('discards a stale read when the relays connect', () async {
+    final early = StreamController<List<VideoEvent>>();
+    addTearDown(early.close);
+    stub(early.stream);
+    final card = observe();
+    await pumpEventQueue();
+    stub(
+      Stream.fromIterable([
+        [first],
+        [second, first],
+      ]),
+    );
+    card.refresh();
+    await pumpEventQueue();
+    early.add([]);
+    await pumpEventQueue();
+    expect(card.state.videos, [second, first]);
+  });
+
+  test('keeps the previous answer through a failed refresh', () async {
+    stub(Stream.value([first]));
+    final card = observe();
+    await pumpEventQueue();
+    stub(Stream.error(Exception('offline')));
+    card.refresh();
+    await pumpEventQueue();
+    expect(card.state.videos, [first]);
   });
 }

@@ -73,7 +73,7 @@ class ChatMessageTile extends ConsumerWidget {
             imageUrl: avatar.imageUrl,
             contentOverride: avatar.contentOverride,
             name: name.name,
-            placeholderSeed: message.author,
+            pubkey: message.author,
           ),
           const SizedBox(width: 12),
           Expanded(

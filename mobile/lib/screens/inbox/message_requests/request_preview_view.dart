@@ -447,7 +447,7 @@ class _ProfileContent extends StatelessWidget {
                       : UserAvatar(
                           imageUrl: avatar.imageUrl,
                           name: visualDisplayName,
-                          placeholderSeed: otherPubkey,
+                          pubkey: otherPubkey,
                           size: 96,
                           contentOverride: avatar.contentOverride,
                         ),

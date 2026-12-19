@@ -246,7 +246,7 @@ class _MemberAvatar extends StatelessWidget {
       size: size,
       child: UserAvatar(
         imageUrl: pictureUrl,
-        placeholderSeed: pubkey,
+        pubkey: pubkey,
         size: size,
       ),
     );

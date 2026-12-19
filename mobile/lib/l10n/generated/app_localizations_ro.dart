@@ -805,17 +805,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get profileCardAwardBadge => 'Acordă o insignă';
 
   @override
-  String profileCardSinceLastVisit(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'De la ultima ta vizită, acum $days de zile',
-      few: 'De la ultima ta vizită, acum $days zile',
-      one: 'De la ultima ta vizită, ieri',
-      zero: 'De la ultima ta vizită, mai devreme azi',
-    );
-    return '$_temp0';
-  }
+  String get profileCardUnwatched => 'Videoclipuri pe care nu le-ai văzut încă';
 
   @override
   String profileAwardBadgeDisplayName(String displayName) {

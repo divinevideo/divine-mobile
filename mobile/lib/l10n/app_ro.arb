@@ -466,7 +466,7 @@
   },
   "profileReportDisplayName": "Raportează-l pe {displayName}",
   "profileCardAwardBadge": "Acordă o insignă",
-  "profileCardSinceLastVisit": "{days, plural, =0{De la ultima ta vizită, mai devreme azi} =1{De la ultima ta vizită, ieri} few{De la ultima ta vizită, acum {days} zile} other{De la ultima ta vizită, acum {days} de zile}}",
+  "profileCardUnwatched": "Videoclipuri pe care nu le-ai văzut încă",
   "profileAwardBadgeDisplayName": "Acordă o insignă pentru {displayName}",
   "profileAddToListDisplayName": "Adaugă {displayName} la o listă",
   "profileNoCollabsTitle": "Încă nicio colaborare",

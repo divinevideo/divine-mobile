@@ -262,7 +262,7 @@ class _DeleteIdentityHeader extends StatelessWidget {
             child: UserAvatar(
               imageUrl: confirmation.avatarUrl,
               name: confirmation.displayName,
-              placeholderSeed: confirmation.pubkeyHex,
+              pubkey: confirmation.pubkeyHex,
             ),
           ),
           const SizedBox(width: 12),

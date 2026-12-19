@@ -460,7 +460,7 @@ class _UserResultTile extends ConsumerWidget {
       leading: UserAvatar(
         imageUrl: avatar.imageUrl,
         name: displayName,
-        placeholderSeed: user.pubkey,
+        pubkey: user.pubkey,
         size: 48,
         contentOverride: avatar.contentOverride,
       ),

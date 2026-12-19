@@ -302,7 +302,7 @@ class _RoomContributorAvatar extends ConsumerWidget {
       imageUrl: avatar.imageUrl,
       contentOverride: avatar.contentOverride,
       name: name.name,
-      placeholderSeed: pubkey,
+      pubkey: pubkey,
     );
   }
 }

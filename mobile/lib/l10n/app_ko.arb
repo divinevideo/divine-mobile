@@ -341,7 +341,7 @@
   "profileUnblockDisplayName": "{displayName}님 차단 해제",
   "profileReportDisplayName": "{displayName} 신고",
   "profileCardAwardBadge": "배지 주기",
-  "profileCardSinceLastVisit": "{days, plural, =0{마지막 방문(오늘) 이후} =1{마지막 방문(어제) 이후} other{마지막 방문({days}일 전) 이후}}",
+  "profileCardUnwatched": "아직 보지 않은 동영상",
   "profileAwardBadgeDisplayName": "{displayName}에게 배지 주기",
   "profileAddToListDisplayName": "{displayName}을(를) 목록에 추가",
   "profileNoCollabsTitle": "아직 콜라보 없음",

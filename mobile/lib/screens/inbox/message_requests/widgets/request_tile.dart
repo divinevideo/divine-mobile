@@ -169,7 +169,7 @@ class RequestTile extends ConsumerWidget {
                         : UserAvatar(
                             imageUrl: avatar.imageUrl,
                             name: visualDisplayName,
-                            placeholderSeed: namedPubkey,
+                            pubkey: namedPubkey,
                             size: 40,
                             contentOverride: avatar.contentOverride,
                           ),

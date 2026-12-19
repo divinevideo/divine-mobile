@@ -1,0 +1,267 @@
+// ABOUTME: Shares pending publications between profile cards and visible avatars.
+// ABOUTME: Reads watch history locally before requesting a batch of authors.
+
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:models/models.dart';
+import 'package:openvine/repositories/profile_visits_repository.dart';
+import 'package:rxdart/rxdart.dart';
+import 'package:videos_repository/videos_repository.dart';
+
+class NewProfileVideosRepository {
+  NewProfileVideosRepository({
+    required ProfileVisitsRepository history,
+    required VideosRepository Function() videos,
+  }) : _history = history,
+       _videos = videos;
+
+  final ProfileVisitsRepository _history;
+  final VideosRepository Function() _videos;
+  final _entries = <String, _Author>{};
+  final _queued = <String>{};
+  static const _pageSize = 100;
+  static const _freshFor = Duration(minutes: 2);
+  Timer? _refreshTimer;
+  final _writes = <Future<void>>{};
+  bool _disposed = false;
+  bool _scheduled = false;
+
+  bool accepts(String author) {
+    final owner = _history.ownerPubkey;
+    return !_disposed &&
+        owner != null &&
+        owner.isNotEmpty &&
+        author.isNotEmpty &&
+        author != owner;
+  }
+
+  /// A repeated avatar replays the last answer without opening another read.
+  Stream<List<VideoEvent>> watch(String author) {
+    if (!accepts(author)) return Stream.value(const []);
+    final entry = _entries.remove(author) ?? _Author();
+    _entries[author] = entry;
+    if (_entries.length > 128) {
+      final evict = _entries.keys
+          .where((key) => key != author && !_entries[key]!.result.hasListener)
+          .firstOrNull;
+      if (evict != null) unawaited(_entries.remove(evict)!.result.close());
+    }
+    final last = entry.loaded;
+    if (!entry.loading &&
+        (last == null || clock.now().difference(last) >= _freshFor)) {
+      refresh(author);
+    }
+    _refreshTimer ??= Timer.periodic(_freshFor, _refreshVisible);
+    return entry.result.stream;
+  }
+
+  void _refreshVisible(Timer timer) {
+    var visible = false;
+    for (final item in _entries.entries) {
+      final entry = item.value;
+      if (!entry.result.hasListener) continue;
+      visible = true;
+      final last = entry.loaded;
+      if (!entry.loading &&
+          (last == null ||
+              (entry.since != null &&
+                  clock.now().difference(last) >= _freshFor))) {
+        refresh(item.key);
+      }
+    }
+    if (!visible) {
+      timer.cancel();
+      _refreshTimer = null;
+    }
+  }
+
+  /// Re-read when relays become available after an early API-only answer.
+  void refresh(String author) {
+    final entry = _entries[author];
+    if (entry == null || _disposed) return;
+    entry.generation++;
+    entry.loading = true;
+    _queued.add(author);
+    if (_scheduled) return;
+    _scheduled = true;
+    // Coalesce all avatar builds from the same frame.
+    scheduleMicrotask(_flush);
+  }
+
+  void _flush() {
+    _scheduled = false;
+    final authors = _queued.toList();
+    _queued.clear();
+    for (var start = 0; start < authors.length; start += 20) {
+      final batch = <String, _Author>{};
+      for (final author in authors.skip(start).take(20)) {
+        final entry = _entries[author];
+        if (entry == null) continue;
+        if (entry.result.hasListener) {
+          batch[author] = entry;
+        } else {
+          entry.loading = false;
+        }
+      }
+      if (batch.isNotEmpty) unawaited(_load(batch));
+    }
+  }
+
+  /// Playback, not visiting a profile or simply mounting a feed page, counts.
+  Future<void> recordPlayback(VideoEvent video) async {
+    final author = video.pubkey;
+    if (!accepts(author)) return;
+    final key = video.feedDedupKey;
+    final entry = _entries[author];
+    if (entry != null) {
+      entry.watched.add(key);
+      entry.publish();
+    }
+    final write = _history.recordPlayback(author, key);
+    _writes.add(write);
+    try {
+      await write;
+    } finally {
+      _writes.remove(write);
+    }
+    if (_disposed) return;
+    final current = _entries[author];
+    if (current != null) {
+      if (current.watched.add(key)) current.publish();
+      if (current.since == null) {
+        current.loaded = null;
+        if (current.result.hasListener) refresh(author);
+      }
+    }
+  }
+
+  Future<void> _load(Map<String, _Author> batch) async {
+    final generations = {for (final e in batch.values) e: e.generation};
+    bool stale(String author, _Author entry) =>
+        _disposed ||
+        _entries[author] != entry ||
+        generations[entry] != entry.generation;
+    try {
+      final history = await _history.playbacks(batch.keys);
+      batch.removeWhere(stale);
+      for (final watch in history) {
+        final entry = batch[watch.authorPubkey];
+        if (entry == null) continue;
+        entry.watched.add(watch.videoKey);
+        if (entry.since == null || watch.watchedAt < entry.since!) {
+          entry.since = watch.watchedAt;
+        }
+      }
+      // A first playback this second cannot have any later publications.
+      // Avoid fetching an author feed for every new person swiped past.
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      final active = Map.of(batch)
+        ..removeWhere(
+          (_, e) =>
+              e.since == null ||
+              e.since! ~/ 1000 >= now ||
+              !e.result.hasListener,
+        );
+      batch.removeWhere((_, e) => !e.result.hasListener);
+      final found = <String, Map<String, VideoEvent>>{
+        for (final key in active.keys) key: {},
+      };
+      int? until;
+      while (active.isNotEmpty) {
+        var page = <VideoEvent>[];
+        await for (final videos in _videos().watchVideosByAuthors(
+          authorPubkeys: active.keys.toList(),
+          limit: _pageSize,
+          until: until,
+        )) {
+          active.removeWhere(stale);
+          if (active.isEmpty) return;
+          page = videos;
+          for (final video in videos) {
+            final entry = active[video.pubkey];
+            if (entry == null ||
+                video.isRepost ||
+                video.createdAt * 1000 <= entry.since!) {
+              continue;
+            }
+            found[video.pubkey]![video.feedDedupKey] = video;
+          }
+          // The API and relay snapshots can arrive separately.
+          for (final author in active.keys) {
+            final entry = active[author]!;
+            if (until == null && entry.loaded == null) {
+              entry.replace(found[author]!.values);
+            }
+          }
+        }
+        active.removeWhere(stale);
+        if (page.length < _pageSize) break;
+        // The repository's cursor is inclusive. Keep the boundary second
+        // and deduplicate, stepping back when the whole page ties.
+        final oldest = page.last.createdAt;
+        if (until != null && oldest > until) break;
+        until = oldest == until ? oldest - 1 : oldest;
+        final boundary = until * 1000;
+        // Never cache a partial page as complete when a list scrolls away.
+        batch.removeWhere(
+          (key, e) => active.containsKey(key) && !e.result.hasListener,
+        );
+        active.removeWhere(
+          (key, e) => e.since! >= boundary || !batch.containsKey(key),
+        );
+      }
+      batch.removeWhere(stale);
+      for (final item in batch.entries) {
+        final entry = item.value;
+        entry.replace(found[item.key]?.values ?? const []);
+        entry.loaded = clock.now();
+      }
+    } on Object catch (error, stack) {
+      batch.removeWhere(stale);
+      for (final entry in batch.values) {
+        entry.result.addError(error, stack);
+      }
+    } finally {
+      for (final entry in generations.keys) {
+        if (generations[entry] == entry.generation) entry.loading = false;
+      }
+    }
+  }
+
+  Future<void> close() async {
+    _disposed = true;
+    _refreshTimer?.cancel();
+    _queued.clear();
+    for (final entry in _entries.values) {
+      unawaited(entry.result.close());
+    }
+    _entries.clear();
+    // The playback caller reports failures. A failed write is also drained.
+    await Future.wait(_writes.map((write) => write.catchError((Object _) {})));
+  }
+}
+
+class _Author {
+  final result = BehaviorSubject<List<VideoEvent>>();
+  final watched = <String>{};
+  List<VideoEvent> videos = const [];
+  int? since;
+  int generation = 0;
+  bool loading = false;
+  DateTime? loaded;
+
+  void replace(Iterable<VideoEvent> items) {
+    videos =
+        items.where((video) => !watched.contains(video.feedDedupKey)).toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    publish();
+  }
+
+  void publish() {
+    result.add([
+      for (final video in videos)
+        if (!watched.contains(video.feedDedupKey)) video,
+    ]);
+  }
+}

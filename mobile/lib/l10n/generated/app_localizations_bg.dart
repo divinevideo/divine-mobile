@@ -781,16 +781,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get profileCardAwardBadge => 'Раздай знак';
 
   @override
-  String profileCardSinceLastVisit(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'От последното ти посещение, преди $days дни',
-      one: 'От последното ти посещение, вчера',
-      zero: 'От последното ти посещение, по-рано днес',
-    );
-    return '$_temp0';
-  }
+  String get profileCardUnwatched => 'Видеоклипове, които още не си гледал';
 
   @override
   String profileAwardBadgeDisplayName(String displayName) {

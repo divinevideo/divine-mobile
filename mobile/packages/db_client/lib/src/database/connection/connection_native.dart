@@ -327,6 +327,8 @@ const salvageableLocalOnlyTables = <String>[
   'personal_events',
   'personal_reactions',
   'personal_reposts',
+  // First playbacks and watched publication keys are account-local.
+  'author_video_watches',
   'vanished_profiles',
   // DM push-ticket tombstones: a revocation not yet published has no other
   // copy, and dropping it would let the revoked ticket be registered again.
@@ -402,8 +404,7 @@ const tablesDroppedBySalvage = <String>[
   // Watch history. SharedPreferences holds the recent part, which is all the
   // feed looks at.
   'seen_videos',
-  // Only means something beside the watch history above. A visit is recorded
-  // again the next time the profile is opened.
+  // Legacy profile visits no longer determine which videos are new.
   'profile_visits',
   // Best-effort telemetry.
   'pending_view_events',
@@ -1516,6 +1517,10 @@ bool _databaseHasTable(Database db, String tableName) {
 }
 
 const _localOnlyDataQueries = [
+  _LocalOnlyDataQuery(
+    'author_video_watches',
+    'SELECT 1 FROM author_video_watches LIMIT 1',
+  ),
   _LocalOnlyDataQuery(
     'challenge_records',
     'SELECT 1 FROM challenge_records LIMIT 1',

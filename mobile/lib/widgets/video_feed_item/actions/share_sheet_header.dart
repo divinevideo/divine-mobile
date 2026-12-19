@@ -43,6 +43,7 @@ class _ShareSheetHeader extends ConsumerWidget {
         children: [
           profileAsync.when(
             data: (profile) => UserAvatar(
+              pubkey: video.pubkey,
               imageUrl: profile?.picture,
               name: profile?.displayName,
               size: 40,

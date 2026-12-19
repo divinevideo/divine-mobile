@@ -842,7 +842,7 @@ class _AccountHeaderProfile extends ConsumerWidget {
         UserAvatar(
           imageUrl: profile?.picture,
           name: displayName,
-          placeholderSeed: pubkey,
+          pubkey: pubkey,
           size: 96,
         ),
         const SizedBox(height: 16),
@@ -993,7 +993,7 @@ class _AccountSwitchTile extends ConsumerWidget {
                 UserAvatar(
                   imageUrl: profile?.picture,
                   name: displayName,
-                  placeholderSeed: account.pubkeyHex,
+                  pubkey: account.pubkeyHex,
                   size: 40,
                 ),
                 Expanded(

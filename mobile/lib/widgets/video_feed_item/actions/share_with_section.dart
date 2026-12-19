@@ -310,6 +310,7 @@ class _ContactItem extends ConsumerWidget {
                 Stack(
                   children: [
                     UserAvatar(
+                      pubkey: user.pubkey,
                       imageUrl: avatar.imageUrl,
                       name: displayName,
                       size: _ShareWithSection._avatarSize,

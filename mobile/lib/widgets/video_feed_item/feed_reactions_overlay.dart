@@ -685,7 +685,7 @@ class _TopCommentAuthor extends ConsumerWidget {
           child: UserAvatar(
             size: FeedReactionsOverlayLayout.authorAvatarSize,
             imageUrl: profile?.picture,
-            placeholderSeed: authorPubkey,
+            pubkey: authorPubkey,
           ),
         ),
         Flexible(

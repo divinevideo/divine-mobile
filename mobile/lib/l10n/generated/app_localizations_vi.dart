@@ -742,16 +742,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileCardAwardBadge => 'Trao huy hiệu';
 
   @override
-  String profileCardSinceLastVisit(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'Từ lần ghé thăm trước của bạn, $days ngày trước',
-      one: 'Từ lần ghé thăm trước của bạn, hôm qua',
-      zero: 'Từ lần ghé thăm trước của bạn, hôm nay',
-    );
-    return '$_temp0';
-  }
+  String get profileCardUnwatched => 'Video bạn chưa xem';
 
   @override
   String profileAwardBadgeDisplayName(String displayName) {

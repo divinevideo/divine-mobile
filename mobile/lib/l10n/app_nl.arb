@@ -466,7 +466,7 @@
   },
   "profileReportDisplayName": "{displayName} rapporteren",
   "profileCardAwardBadge": "Een badge uitreiken",
-  "profileCardSinceLastVisit": "{days, plural, =0{Sinds je laatste bezoek, eerder vandaag} =1{Sinds je laatste bezoek, gisteren} other{Sinds je laatste bezoek, {days} dagen geleden}}",
+  "profileCardUnwatched": "Video’s die je nog niet hebt bekeken",
   "profileAwardBadgeDisplayName": "{displayName} een badge uitreiken",
   "profileAddToListDisplayName": "{displayName} aan een lijst toevoegen",
   "profileNoCollabsTitle": "Nog geen samenwerkingen",

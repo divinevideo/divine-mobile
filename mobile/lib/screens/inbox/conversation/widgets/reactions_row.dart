@@ -440,6 +440,7 @@ class _PillAvatar extends ConsumerWidget {
         border: Border.all(color: context.vineColors.primaryText, width: 1.5),
       ),
       child: UserAvatar(
+        pubkey: pubkey,
         imageUrl: isVanished ? null : profile?.picture,
         // The initial is derived from the name, so a stale row would leak the
         // account's first letter even with the picture suppressed.

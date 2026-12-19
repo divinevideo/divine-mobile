@@ -597,8 +597,25 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 45', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 45);
+    test('current schema version is 46', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 46);
+    });
+
+    test('v46 keeps visits separate from actual playbacks', () async {
+      final schema = await verifier.schemaAt(45);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO profile_visits (owner_pubkey, profile_pubkey, visited_at) '
+        "VALUES ('viewer', 'author', 4102444800000)",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 46);
+      expect(
+        await db.profileVisitsDao.playbacks('viewer', ['author']),
+        isEmpty,
+      );
+      expect(await db.select(db.profileVisits).get(), hasLength(1));
     });
 
     test('v45 adds profile_visits and keeps the watch history', () async {

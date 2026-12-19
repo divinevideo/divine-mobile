@@ -632,6 +632,8 @@ class VideoOverlayActions extends ConsumerWidget {
                               // Avatar (tappable for the author). Its box is
                               // its tap target; nothing pads it.
                               UserAvatar(
+                                pubkey: authorPubkey,
+                                playingVideoId: video?.id,
                                 imageUrl: avatarUrl,
                                 name: displayName,
                                 // Pinned explicitly even though it equals the

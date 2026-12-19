@@ -136,6 +136,7 @@ const _v34Columns = <(String, String)>[
     DmPushTicketHandoffs,
     DmNotifyRequests,
     ProfileVisits,
+    AuthorVideoWatches,
   ],
   daos: [
     UserProfilesDao,
@@ -190,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 45;
+  int get schemaVersion => 46;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -509,6 +510,9 @@ class AppDatabase extends _$AppDatabase {
         // Composite primary key, no `@TableIndex.sql`, so `createTable` is
         // the whole job; see the `from < 13` step.
         await m.createTable(profileVisits);
+      }
+      if (from < 46 && to >= 46) {
+        await m.createTable(authorVideoWatches);
       }
     },
     beforeOpen: (details) async {

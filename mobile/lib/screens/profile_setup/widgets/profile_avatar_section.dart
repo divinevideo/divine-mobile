@@ -90,7 +90,7 @@ class _ProfileAvatarSectionState extends ConsumerState<ProfileAvatarSection> {
                   UserAvatar(
                     imageProvider: _buildProfilePictureProvider(editorState),
                     name: widget.nameController.text.trim(),
-                    placeholderSeed: pubkey,
+                    pubkey: pubkey,
                     size: avatarDiameter,
                     semanticLabel:
                         context.l10n.profileSetupProfilePicturePreview,

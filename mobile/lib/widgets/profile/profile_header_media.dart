@@ -327,7 +327,7 @@ class _ProfileAvatarWithColor extends StatelessWidget {
     } else {
       final avatarWidget = UserAvatar(
         imageUrl: imageUrl,
-        placeholderSeed: userIdHex,
+        pubkey: userIdHex,
         size: avatarSize,
       );
       final hasAvatar = imageUrl != null && imageUrl!.isNotEmpty;
@@ -635,7 +635,7 @@ class _AvatarHeroFlightShuttle extends StatelessWidget {
         final boxSize = constraints.biggest.shortestSide;
         return UserAvatar(
           imageUrl: imageUrl,
-          placeholderSeed: userIdHex,
+          pubkey: userIdHex,
           size: boxSize,
           cornerRadius: boxSize * _avatarHeroCornerRatio,
           // Reuse the header's decode, already in memory, and scale it.
@@ -758,7 +758,7 @@ class _AvatarLightbox extends StatelessWidget {
                       tag: _avatarHeroTag(userIdHex),
                       child: UserAvatar(
                         imageUrl: imageUrl,
-                        placeholderSeed: userIdHex,
+                        pubkey: userIdHex,
                         size: _lightboxAvatarSize,
                         cornerRadius: _lightboxAvatarCornerRadius,
                         previewDecodeSize: _headerAvatarSize,

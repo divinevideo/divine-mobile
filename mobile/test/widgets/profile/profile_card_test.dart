@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
+import 'package:db_client/db_client.dart' show AuthorVideoWatch;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/gestures.dart';
@@ -34,7 +35,6 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
-import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/community_warning_preview.dart';
@@ -70,8 +70,6 @@ class _MockProfileVisitsRepository extends Mock
     implements ProfileVisitsRepository {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
-
-class _MockSeenVideosService extends Mock implements SeenVideosService {}
 
 class _MockFeedRepository extends Mock implements FeedRepository {}
 
@@ -111,7 +109,6 @@ void main() {
     late MockFollowRepository follows;
     late _MockProfileVisitsRepository visits;
     late _MockVideosRepository videos;
-    late _MockSeenVideosService watchHistory;
     late GoRouter router;
     late ValueNotifier<bool> playerShown;
     late Object? playedExtra;
@@ -119,9 +116,9 @@ void main() {
     setUp(() {
       visits = _MockProfileVisitsRepository();
       videos = _MockVideosRepository();
-      watchHistory = _MockSeenVideosService();
       playedExtra = null;
-      when(() => visits.lastVisit(any())).thenAnswer((_) async => null);
+      when(() => visits.ownerPubkey).thenReturn(_viewer);
+      when(() => visits.playbacks(any())).thenAnswer((_) async => []);
       badges = _MockBadgeRepository();
       blocklist = _MockContentBlocklistRepository();
       profiles = createMockProfileRepository();
@@ -193,18 +190,25 @@ void main() {
       ).thenAnswer((_) => const Stream.empty());
     }
 
-    /// Stubs [count] videos posted since [lastVisit], newest first. The video
+    /// Stubs [count] videos posted since [firstPlayback], newest first. The video
     /// at an index in [warnLabels] or [contentWarningLabels] carries those
     /// labels. Every video has a picture.
     void stubNewVideos({
-      required DateTime lastVisit,
+      required DateTime firstPlayback,
       required int count,
       Map<int, List<String>> warnLabels = const {},
       Map<int, List<String>> contentWarningLabels = const {},
     }) {
-      when(() => visits.lastVisit(_author)).thenAnswer((_) async => lastVisit);
-      when(() => watchHistory.initialize()).thenAnswer((_) async {});
-      when(() => watchHistory.lastSeenAt(any())).thenReturn(null);
+      when(() => visits.playbacks(any())).thenAnswer(
+        (_) async => [
+          AuthorVideoWatch(
+            ownerPubkey: _viewer,
+            authorPubkey: _author,
+            videoKey: badgeTestEventId(1),
+            watchedAt: firstPlayback.millisecondsSinceEpoch,
+          ),
+        ],
+      );
       when(
         () => videos.watchVideosByAuthors(
           authorPubkeys: [_author],
@@ -217,12 +221,12 @@ void main() {
               id: badgeTestEventId(500 + i),
               pubkey: _author,
               createdAt:
-                  lastVisit
+                  firstPlayback
                       .add(Duration(minutes: count - i))
                       .millisecondsSinceEpoch ~/
                   1000,
               content: '',
-              timestamp: lastVisit,
+              timestamp: firstPlayback,
               thumbnailUrl: 'https://example.com/new-$i.jpg',
               blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
               warnLabels: warnLabels[i] ?? const [],
@@ -332,7 +336,6 @@ void main() {
             badgeRepositoryProvider.overrideWithValue(badges),
             profileVisitsRepositoryProvider.overrideWithValue(visits),
             videosRepositoryProvider.overrideWithValue(videos),
-            seenVideosServiceProvider.overrideWithValue(watchHistory),
             feedRepositoryProvider.overrideWithValue(_MockFeedRepository()),
             contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
             if (isVanished)
@@ -504,13 +507,13 @@ void main() {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
-        final lastVisit = DateTime(2026, 12);
-        stubNewVideos(lastVisit: lastVisit, count: 0);
+        final firstPlayback = DateTime(2026, 12);
+        stubNewVideos(firstPlayback: firstPlayback, count: 0);
         await openCard(tester, isConnecting: true);
         expect(find.text(_l10n.profileCardAwardBadge), findsNothing);
 
         stubBadges(viewerHasBadges: true, shown: ['Open Mic Hero']);
-        stubNewVideos(lastVisit: lastVisit, count: 2);
+        stubNewVideos(firstPlayback: firstPlayback, count: 2);
         final client = createMockNostrService();
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(_viewer);
@@ -535,7 +538,7 @@ void main() {
         stubBadges(viewerHasBadges: false);
         stubBlocklist(isBlocked: true);
         stubProfile();
-        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        stubNewVideos(firstPlayback: DateTime(2026, 12), count: 2);
         await openCard(tester, isConnecting: true);
 
         final client = createMockNostrService();
@@ -562,32 +565,34 @@ void main() {
     });
 
     group('new videos', () {
-      testWidgets('shows how many, and since when', (tester) async {
+      testWidgets('shows the number of unwatched videos', (tester) async {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
         stubNewVideos(
-          lastVisit: DateTime.now().subtract(const Duration(days: 9)),
+          firstPlayback: DateTime.now().subtract(const Duration(days: 9)),
           count: 3,
         );
 
         await openCard(tester);
 
         expect(find.text(_l10n.exploreNewVideosCount(3)), findsOneWidget);
-        expect(find.text(_l10n.profileCardSinceLastVisit(9)), findsOneWidget);
+        expect(find.text(_l10n.profileCardUnwatched), findsOneWidget);
       });
 
-      testWidgets('opening the card is not a visit', (tester) async {
+      testWidgets('opening the card does not mark a video watched', (
+        tester,
+      ) async {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
-        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        stubNewVideos(firstPlayback: DateTime(2026, 12), count: 2);
 
         await openCard(tester);
 
         expect(find.text(_l10n.exploreNewVideosCount(2)), findsOneWidget);
         verifyNever(
-          () => visits.recordVisit(any(), at: any(named: 'at')),
+          () => visits.recordPlayback(any(), any()),
         );
       });
 
@@ -598,7 +603,7 @@ void main() {
         stubBlocklist();
         stubProfile();
         stubNewVideos(
-          lastVisit: DateTime(2026, 12),
+          firstPlayback: DateTime(2026, 12),
           count: 2,
           warnLabels: {
             0: ['nudity'],
@@ -622,7 +627,7 @@ void main() {
           stubBlocklist();
           stubProfile();
           stubNewVideos(
-            lastVisit: DateTime(2026, 12),
+            firstPlayback: DateTime(2026, 12),
             count: 2,
             contentWarningLabels: {
               1: ['flashing images'],
@@ -646,7 +651,7 @@ void main() {
           stubBlocklist();
           stubProfile();
           stubNewVideos(
-            lastVisit: DateTime(2026, 12),
+            firstPlayback: DateTime(2026, 12),
             count: 2,
           );
 
@@ -682,7 +687,7 @@ void main() {
         stubBlocklist();
         stubProfile();
         stubNewVideos(
-          lastVisit: DateTime(2026, 12),
+          firstPlayback: DateTime(2026, 12),
           count: 1,
           contentWarningLabels: const {
             0: ['flashing-lights'],
@@ -735,7 +740,7 @@ void main() {
         });
 
         testWidgets('does not request labels while disabled', (tester) async {
-          stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+          stubNewVideos(firstPlayback: DateTime(2026, 12), count: 1);
           final labels = _CommunityLabels();
           await openCard(
             tester,
@@ -751,7 +756,7 @@ void main() {
           tester,
         ) async {
           stubNewVideos(
-            lastVisit: DateTime(2026, 12),
+            firstPlayback: DateTime(2026, 12),
             count: 2,
             contentWarningLabels: const {
               0: ['flashing-lights'],
@@ -766,7 +771,7 @@ void main() {
 
         testWidgets('checks only visible previews and keeps a pending then '
             'warned video covered', (tester) async {
-          stubNewVideos(lastVisit: DateTime(2026, 12), count: 4);
+          stubNewVideos(firstPlayback: DateTime(2026, 12), count: 4);
           final labels = _CommunityLabels();
           await openCard(tester, communityLabels: () => labels);
 
@@ -790,7 +795,7 @@ void main() {
         testWidgets('reveals a clear preview only while its result is fresh', (
           tester,
         ) async {
-          stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+          stubNewVideos(firstPlayback: DateTime(2026, 12), count: 1);
           final labels = _CommunityLabels();
           await openCard(tester, communityLabels: () => labels);
           expectPosters(tester, []);
@@ -814,7 +819,7 @@ void main() {
         testWidgets(
           'expires a result another surface fetched after a failure',
           (tester) async {
-            stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+            stubNewVideos(firstPlayback: DateTime(2026, 12), count: 1);
             final labels = _CommunityLabels();
             SharedPreferences.setMockInitialValues({});
             addTearDown(() => SharedPreferences.setMockInitialValues({}));
@@ -858,7 +863,7 @@ void main() {
         testWidgets(
           'waits for the current service even if an earlier read finishes',
           (tester) async {
-            stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+            stubNewVideos(firstPlayback: DateTime(2026, 12), count: 1);
             _CommunityLabels? active;
             await openCard(tester, communityLabels: () => active);
             expectPosters(tester, []);
@@ -892,14 +897,14 @@ void main() {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
-        stubNewVideos(lastVisit: DateTime(2026, 12), count: 0);
+        stubNewVideos(firstPlayback: DateTime(2026, 12), count: 0);
 
         await openCard(tester);
 
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 
-      testWidgets('shows no row for someone never visited', (tester) async {
+      testWidgets('shows no row for an author never watched', (tester) async {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
@@ -919,7 +924,7 @@ void main() {
         stubBadges(viewerHasBadges: false);
         stubBlocklist(isBlocked: true);
         stubProfile();
-        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        stubNewVideos(firstPlayback: DateTime(2026, 12), count: 2);
 
         await openCard(tester);
 
@@ -930,7 +935,7 @@ void main() {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
-        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        stubNewVideos(firstPlayback: DateTime(2026, 12), count: 2);
         await openCard(tester);
 
         await tester.tap(find.text(_l10n.exploreNewVideosCount(2)));
@@ -1038,7 +1043,7 @@ void main() {
         stubBadges(viewerHasBadges: false);
         stubBlocklist();
         stubProfile();
-        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        stubNewVideos(firstPlayback: DateTime(2026, 12), count: 2);
         await openCard(tester);
 
         playerShown.value = false;

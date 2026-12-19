@@ -466,7 +466,7 @@
   },
   "profileReportDisplayName": "Denunciar {displayName}",
   "profileCardAwardBadge": "Entregar um selo",
-  "profileCardSinceLastVisit": "{days, plural, =0{Desde sua última visita, hoje mais cedo} =1{Desde sua última visita, ontem} many{Desde sua última visita, há {days} de dias} other{Desde sua última visita, há {days} dias}}",
+  "profileCardUnwatched": "Vídeos que você ainda não viu",
   "profileAwardBadgeDisplayName": "Entregar um selo a {displayName}",
   "profileAddToListDisplayName": "Adicionar {displayName} a uma lista",
   "profileNoCollabsTitle": "Sem colabs ainda",

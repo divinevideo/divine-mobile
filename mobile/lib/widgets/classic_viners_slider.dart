@@ -175,7 +175,7 @@ class _VinerAvatar extends ConsumerWidget {
                   child: UserAvatar(
                     imageUrl: avatarUrl,
                     name: displayName,
-                    placeholderSeed: viner.pubkey,
+                    pubkey: viner.pubkey,
                     size: 56,
                   ),
                 ),

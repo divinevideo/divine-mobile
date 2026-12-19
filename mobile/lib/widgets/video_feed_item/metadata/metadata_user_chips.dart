@@ -655,6 +655,7 @@ class _TappableUserChip extends ConsumerWidget {
         spacing: 8,
         children: [
           UserAvatar(
+            pubkey: pubkey,
             imageUrl: profileAsync.value?.picture,
             name: name,
             size: 24,

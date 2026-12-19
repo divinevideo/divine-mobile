@@ -28178,6 +28178,338 @@ class ProfileVisitsCompanion extends UpdateCompanion<ProfileVisitRow> {
   }
 }
 
+class $AuthorVideoWatchesTable extends AuthorVideoWatches
+    with TableInfo<$AuthorVideoWatchesTable, AuthorVideoWatch> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AuthorVideoWatchesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorPubkeyMeta = const VerificationMeta(
+    'authorPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> authorPubkey = GeneratedColumn<String>(
+    'author_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _videoKeyMeta = const VerificationMeta(
+    'videoKey',
+  );
+  @override
+  late final GeneratedColumn<String> videoKey = GeneratedColumn<String>(
+    'video_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _watchedAtMeta = const VerificationMeta(
+    'watchedAt',
+  );
+  @override
+  late final GeneratedColumn<int> watchedAt = GeneratedColumn<int>(
+    'watched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    authorPubkey,
+    videoKey,
+    watchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'author_video_watches';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AuthorVideoWatch> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('author_pubkey')) {
+      context.handle(
+        _authorPubkeyMeta,
+        authorPubkey.isAcceptableOrUnknown(
+          data['author_pubkey']!,
+          _authorPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_authorPubkeyMeta);
+    }
+    if (data.containsKey('video_key')) {
+      context.handle(
+        _videoKeyMeta,
+        videoKey.isAcceptableOrUnknown(data['video_key']!, _videoKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_videoKeyMeta);
+    }
+    if (data.containsKey('watched_at')) {
+      context.handle(
+        _watchedAtMeta,
+        watchedAt.isAcceptableOrUnknown(data['watched_at']!, _watchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_watchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, authorPubkey, videoKey};
+  @override
+  AuthorVideoWatch map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AuthorVideoWatch(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      authorPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_pubkey'],
+      )!,
+      videoKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}video_key'],
+      )!,
+      watchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}watched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AuthorVideoWatchesTable createAlias(String alias) {
+    return $AuthorVideoWatchesTable(attachedDatabase, alias);
+  }
+}
+
+class AuthorVideoWatch extends DataClass
+    implements Insertable<AuthorVideoWatch> {
+  final String ownerPubkey;
+  final String authorPubkey;
+  final String videoKey;
+  final int watchedAt;
+  const AuthorVideoWatch({
+    required this.ownerPubkey,
+    required this.authorPubkey,
+    required this.videoKey,
+    required this.watchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['author_pubkey'] = Variable<String>(authorPubkey);
+    map['video_key'] = Variable<String>(videoKey);
+    map['watched_at'] = Variable<int>(watchedAt);
+    return map;
+  }
+
+  AuthorVideoWatchesCompanion toCompanion(bool nullToAbsent) {
+    return AuthorVideoWatchesCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      authorPubkey: Value(authorPubkey),
+      videoKey: Value(videoKey),
+      watchedAt: Value(watchedAt),
+    );
+  }
+
+  factory AuthorVideoWatch.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AuthorVideoWatch(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      authorPubkey: serializer.fromJson<String>(json['authorPubkey']),
+      videoKey: serializer.fromJson<String>(json['videoKey']),
+      watchedAt: serializer.fromJson<int>(json['watchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'authorPubkey': serializer.toJson<String>(authorPubkey),
+      'videoKey': serializer.toJson<String>(videoKey),
+      'watchedAt': serializer.toJson<int>(watchedAt),
+    };
+  }
+
+  AuthorVideoWatch copyWith({
+    String? ownerPubkey,
+    String? authorPubkey,
+    String? videoKey,
+    int? watchedAt,
+  }) => AuthorVideoWatch(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    authorPubkey: authorPubkey ?? this.authorPubkey,
+    videoKey: videoKey ?? this.videoKey,
+    watchedAt: watchedAt ?? this.watchedAt,
+  );
+  AuthorVideoWatch copyWithCompanion(AuthorVideoWatchesCompanion data) {
+    return AuthorVideoWatch(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      authorPubkey: data.authorPubkey.present
+          ? data.authorPubkey.value
+          : this.authorPubkey,
+      videoKey: data.videoKey.present ? data.videoKey.value : this.videoKey,
+      watchedAt: data.watchedAt.present ? data.watchedAt.value : this.watchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AuthorVideoWatch(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('authorPubkey: $authorPubkey, ')
+          ..write('videoKey: $videoKey, ')
+          ..write('watchedAt: $watchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(ownerPubkey, authorPubkey, videoKey, watchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AuthorVideoWatch &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.authorPubkey == this.authorPubkey &&
+          other.videoKey == this.videoKey &&
+          other.watchedAt == this.watchedAt);
+}
+
+class AuthorVideoWatchesCompanion extends UpdateCompanion<AuthorVideoWatch> {
+  final Value<String> ownerPubkey;
+  final Value<String> authorPubkey;
+  final Value<String> videoKey;
+  final Value<int> watchedAt;
+  final Value<int> rowid;
+  const AuthorVideoWatchesCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.authorPubkey = const Value.absent(),
+    this.videoKey = const Value.absent(),
+    this.watchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AuthorVideoWatchesCompanion.insert({
+    required String ownerPubkey,
+    required String authorPubkey,
+    required String videoKey,
+    required int watchedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       authorPubkey = Value(authorPubkey),
+       videoKey = Value(videoKey),
+       watchedAt = Value(watchedAt);
+  static Insertable<AuthorVideoWatch> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? authorPubkey,
+    Expression<String>? videoKey,
+    Expression<int>? watchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (authorPubkey != null) 'author_pubkey': authorPubkey,
+      if (videoKey != null) 'video_key': videoKey,
+      if (watchedAt != null) 'watched_at': watchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AuthorVideoWatchesCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? authorPubkey,
+    Value<String>? videoKey,
+    Value<int>? watchedAt,
+    Value<int>? rowid,
+  }) {
+    return AuthorVideoWatchesCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      authorPubkey: authorPubkey ?? this.authorPubkey,
+      videoKey: videoKey ?? this.videoKey,
+      watchedAt: watchedAt ?? this.watchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (authorPubkey.present) {
+      map['author_pubkey'] = Variable<String>(authorPubkey.value);
+    }
+    if (videoKey.present) {
+      map['video_key'] = Variable<String>(videoKey.value);
+    }
+    if (watchedAt.present) {
+      map['watched_at'] = Variable<int>(watchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AuthorVideoWatchesCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('authorPubkey: $authorPubkey, ')
+          ..write('videoKey: $videoKey, ')
+          ..write('watchedAt: $watchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -28264,6 +28596,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $ProfileVisitsTable profileVisits = $ProfileVisitsTable(this);
+  late final $AuthorVideoWatchesTable authorVideoWatches =
+      $AuthorVideoWatchesTable(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -28514,6 +28848,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dmPushTicketHandoffs,
     dmNotifyRequests,
     profileVisits,
+    authorVideoWatches,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -42267,6 +42602,204 @@ typedef $$ProfileVisitsTableProcessedTableManager =
       ProfileVisitRow,
       PrefetchHooks Function()
     >;
+typedef $$AuthorVideoWatchesTableCreateCompanionBuilder =
+    AuthorVideoWatchesCompanion Function({
+      required String ownerPubkey,
+      required String authorPubkey,
+      required String videoKey,
+      required int watchedAt,
+      Value<int> rowid,
+    });
+typedef $$AuthorVideoWatchesTableUpdateCompanionBuilder =
+    AuthorVideoWatchesCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> authorPubkey,
+      Value<String> videoKey,
+      Value<int> watchedAt,
+      Value<int> rowid,
+    });
+
+class $$AuthorVideoWatchesTableFilterComposer
+    extends Composer<_$AppDatabase, $AuthorVideoWatchesTable> {
+  $$AuthorVideoWatchesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authorPubkey => $composableBuilder(
+    column: $table.authorPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get videoKey => $composableBuilder(
+    column: $table.videoKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get watchedAt => $composableBuilder(
+    column: $table.watchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AuthorVideoWatchesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AuthorVideoWatchesTable> {
+  $$AuthorVideoWatchesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authorPubkey => $composableBuilder(
+    column: $table.authorPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get videoKey => $composableBuilder(
+    column: $table.videoKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get watchedAt => $composableBuilder(
+    column: $table.watchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AuthorVideoWatchesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AuthorVideoWatchesTable> {
+  $$AuthorVideoWatchesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get authorPubkey => $composableBuilder(
+    column: $table.authorPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get videoKey =>
+      $composableBuilder(column: $table.videoKey, builder: (column) => column);
+
+  GeneratedColumn<int> get watchedAt =>
+      $composableBuilder(column: $table.watchedAt, builder: (column) => column);
+}
+
+class $$AuthorVideoWatchesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AuthorVideoWatchesTable,
+          AuthorVideoWatch,
+          $$AuthorVideoWatchesTableFilterComposer,
+          $$AuthorVideoWatchesTableOrderingComposer,
+          $$AuthorVideoWatchesTableAnnotationComposer,
+          $$AuthorVideoWatchesTableCreateCompanionBuilder,
+          $$AuthorVideoWatchesTableUpdateCompanionBuilder,
+          (
+            AuthorVideoWatch,
+            BaseReferences<
+              _$AppDatabase,
+              $AuthorVideoWatchesTable,
+              AuthorVideoWatch
+            >,
+          ),
+          AuthorVideoWatch,
+          PrefetchHooks Function()
+        > {
+  $$AuthorVideoWatchesTableTableManager(
+    _$AppDatabase db,
+    $AuthorVideoWatchesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AuthorVideoWatchesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AuthorVideoWatchesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AuthorVideoWatchesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> authorPubkey = const Value.absent(),
+                Value<String> videoKey = const Value.absent(),
+                Value<int> watchedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AuthorVideoWatchesCompanion(
+                ownerPubkey: ownerPubkey,
+                authorPubkey: authorPubkey,
+                videoKey: videoKey,
+                watchedAt: watchedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String authorPubkey,
+                required String videoKey,
+                required int watchedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AuthorVideoWatchesCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                authorPubkey: authorPubkey,
+                videoKey: videoKey,
+                watchedAt: watchedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AuthorVideoWatchesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AuthorVideoWatchesTable,
+      AuthorVideoWatch,
+      $$AuthorVideoWatchesTableFilterComposer,
+      $$AuthorVideoWatchesTableOrderingComposer,
+      $$AuthorVideoWatchesTableAnnotationComposer,
+      $$AuthorVideoWatchesTableCreateCompanionBuilder,
+      $$AuthorVideoWatchesTableUpdateCompanionBuilder,
+      (
+        AuthorVideoWatch,
+        BaseReferences<
+          _$AppDatabase,
+          $AuthorVideoWatchesTable,
+          AuthorVideoWatch
+        >,
+      ),
+      AuthorVideoWatch,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -42376,4 +42909,6 @@ class $AppDatabaseManager {
       $$DmNotifyRequestsTableTableManager(_db, _db.dmNotifyRequests);
   $$ProfileVisitsTableTableManager get profileVisits =>
       $$ProfileVisitsTableTableManager(_db, _db.profileVisits);
+  $$AuthorVideoWatchesTableTableManager get authorVideoWatches =>
+      $$AuthorVideoWatchesTableTableManager(_db, _db.authorVideoWatches);
 }

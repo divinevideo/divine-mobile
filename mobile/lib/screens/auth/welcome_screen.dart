@@ -722,7 +722,7 @@ class _AvatarWithSwitchButton extends StatelessWidget {
     return UserAvatar(
       imageUrl: imageUrl,
       name: displayName,
-      placeholderSeed: pubkeyHex,
+      pubkey: pubkeyHex,
       size: _avatarSize,
     );
   }

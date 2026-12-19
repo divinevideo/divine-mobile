@@ -466,7 +466,7 @@
   },
   "profileReportDisplayName": "Segnala {displayName}",
   "profileCardAwardBadge": "Assegna un badge",
-  "profileCardSinceLastVisit": "{days, plural, =0{Dalla tua ultima visita, oggi} =1{Dalla tua ultima visita, ieri} many{Dalla tua ultima visita, {days} di giorni fa} other{Dalla tua ultima visita, {days} giorni fa}}",
+  "profileCardUnwatched": "Video che non hai ancora visto",
   "profileAwardBadgeDisplayName": "Assegna un badge a {displayName}",
   "profileAddToListDisplayName": "Aggiungi {displayName} a una lista",
   "profileNoCollabsTitle": "Ancora nessuna collab",

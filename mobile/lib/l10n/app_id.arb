@@ -466,7 +466,7 @@
   },
   "profileReportDisplayName": "Laporkan {displayName}",
   "profileCardAwardBadge": "Berikan lencana",
-  "profileCardSinceLastVisit": "{days, plural, =0{Sejak kunjungan terakhirmu, hari ini} =1{Sejak kunjungan terakhirmu, kemarin} other{Sejak kunjungan terakhirmu, {days} hari yang lalu}}",
+  "profileCardUnwatched": "Video yang belum kamu tonton",
   "profileAwardBadgeDisplayName": "Berikan lencana ke {displayName}",
   "profileAddToListDisplayName": "Tambahkan {displayName} ke daftar",
   "profileNoCollabsTitle": "Belum Ada Kolaborasi",

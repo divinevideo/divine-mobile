@@ -19,7 +19,6 @@ import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
-import 'package:openvine/providers/profile_visits_repository_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -89,7 +88,6 @@ class OtherProfileScreen extends ConsumerWidget {
     final identityClaimsRepository = ref.watch(
       identityClaimsRepositoryProvider,
     );
-    final profileVisitsRepository = ref.watch(profileVisitsRepositoryProvider);
 
     return BlocProvider(
       // Re-create the bloc when captured dependencies change. A keyless
@@ -101,7 +99,6 @@ class OtherProfileScreen extends ConsumerWidget {
         currentUserPubkey,
         followRepository,
         identityClaimsRepository,
-        profileVisitsRepository,
       )),
       create: (context) => OtherProfileBloc(
         pubkey: pubkey,
@@ -110,7 +107,6 @@ class OtherProfileScreen extends ConsumerWidget {
         currentUserPubkey: currentUserPubkey,
         followRepository: followRepository,
         identityClaimsRepository: identityClaimsRepository,
-        profileVisitsRepository: profileVisitsRepository,
       )..add(const OtherProfileLoadRequested()),
       child: OtherProfileView(
         pubkey: pubkey,

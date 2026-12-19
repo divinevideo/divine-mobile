@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 45** (see `app_database.dart`).
+**Version: 46** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -794,3 +794,16 @@ published. Rows expire after a year in the startup cleanup, stay across an
 account switch, and are deleted when the account leaves the device. Salvage
 drops the table beside `seen_videos`, which it is read with: the next visit
 writes the row again.
+
+## Version 46: author playback history
+
+The new author_video_watches table records the first playback per account,
+author and publication. A v45 profile visit does not prove playback. Existing
+seen_videos rows lack an owner and author, so they cannot safely seed this
+account-specific history. Removing an account removes its playback records.
+
+The playback keys form a deduplication ledger for as long as the account is
+on this device. Expiring one while its publication is still available would
+bring back a watched video or advance the first playback past an unseen one.
+Keep one key per publication across revisions, retain it on salvage, and
+remove it with the account, including the startup sweep for removed accounts.

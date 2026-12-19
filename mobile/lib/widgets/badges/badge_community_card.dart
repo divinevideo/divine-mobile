@@ -172,7 +172,7 @@ class BadgeCommunityCard extends ConsumerWidget {
                     size: 20,
                     imageUrl: issuerProfile?.picture,
                     name: issuerName,
-                    placeholderSeed: issuer,
+                    pubkey: issuer,
                   ),
                   Expanded(
                     child: Text(
@@ -253,7 +253,7 @@ class _MemberFace extends ConsumerWidget {
       size: 28,
       imageUrl: profile?.picture,
       name: profile?.bestDisplayName,
-      placeholderSeed: pubkey,
+      pubkey: pubkey,
     );
   }
 }
