@@ -554,11 +554,21 @@ class PublishBundleTest(unittest.TestCase):
         manifest = self.ledger.read_json(downloads)
         # Restore only the APK manifest from a completed upload, then replay
         # the same job with SKIP_PLAY_UPLOAD=true.
-        self.ledger = MemoryLedgerStore({downloads: manifest})
         self.env['SKIP_PLAY_UPLOAD'] = 'true'
-        with self.assertRaisesRegex(ProviderError, 'original Play skip decision'):
+        for restored in (manifest, manifest | {'play_upload_skipped': True}):
+            self.ledger = MemoryLedgerStore({downloads: restored})
+            with self.assertRaisesRegex(ProviderError, 'original Play skip decision'):
+                self.publish()
+            self.assertFalse(self.ledger.creates)
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_rejected_identity_alone_blocks_a_bundle_that_now_passes_verification(self):
+        self.publish()
+        claim = 'artifacts/android-identities/123.json'
+        identity = self.ledger.read_json(claim) | {'play_bundle_error': 'missing library'}
+        self.ledger = MemoryLedgerStore({claim: identity})
+        with self.assertRaisesRegex(ProviderError, 'already rejected'):
             self.publish()
-        self.assertEqual(set(self.ledger.files), {downloads})
         self.assertFalse(self.ledger.creates)
         self.assertEqual(len(self.play.calls), 1)
 

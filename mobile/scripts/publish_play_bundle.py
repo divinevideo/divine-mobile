@@ -154,15 +154,10 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     elif manifest is not None:
         if not skip_play_upload:
             raise ProviderError("APK manifest alone cannot establish upload status. Reconcile with Play")
-        # An APK manifest alone cannot prove the original job skipped Google
-        # Play. Require a surviving skip-bound identity (or explicit skip flag
-        # on the manifest) before granting Play retry eligibility.
+        # Only the bound identity can prove the original job skipped Play.
         if not bundle_error:
             existing_claim = ledger.read_json(claim) if claim in paths else None
-            if not (
-                (existing_claim is not None and existing_claim.get("play_upload_skipped") is True)
-                or manifest.get("play_upload_skipped") is True
-            ):
+            if existing_claim is None or existing_claim.get("play_upload_skipped") is not True:
                 raise ProviderError(
                     "APK manifest alone cannot establish original Play skip decision. Reconcile with Play"
                 )

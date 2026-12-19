@@ -33,7 +33,7 @@ def unsupported_android_bundle():
     data = bytearray(android_bundle_bytes())
     # The first central directory entry requires an unknown extractor version.
     data[data.index(b"PK\x01\x02") + 6] = 255
-    return data
+    return bytes(data)
 
 
 class MemoryLedgerStore:
