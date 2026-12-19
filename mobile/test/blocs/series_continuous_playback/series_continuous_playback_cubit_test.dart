@@ -604,6 +604,22 @@ void main() {
         expect(cubit.state.pausedByViewer, isTrue);
         await cubit.close();
       });
+
+      test('ignores a toggle while the player is off screen', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        await cubit.start();
+        expect(cubit.state.isReady, isTrue);
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        cubit.togglePlayback();
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        player.calls.clear();
+        cubit.exposureChanged(exposed: true);
+        expect(player.calls, isNot(contains('play')));
+        await cubit.close();
+      });
     });
   });
 }

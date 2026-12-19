@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:convert';
-
 import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -38,6 +38,32 @@ void main() {
   });
 
   tearDown(() => tempDir.deleteSync(recursive: true));
+
+  final playLabel = lookupAppLocalizations(
+    const Locale('en'),
+  ).videoPlayerPlayVideo;
+
+  Widget wrapHosted(
+    Widget child, {
+    required Future<bool> Function() requiresExplicitPlayback,
+    bool reduceMotion = false,
+  }) {
+    return testProviderScope(
+      additionalOverrides: [
+        explicitPlaybackRequiredProvider.overrideWith(
+          (ref) => requiresExplicitPlayback(),
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduceMotion),
+          child: child,
+        ),
+      ),
+    );
+  }
 
   String currentPath(WidgetTester tester) {
     final image = tester.widget<Image>(find.byType(Image));
@@ -79,7 +105,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 110));
         expect(currentPath(tester), frames[0].path);
-        await tester.tap(find.bySemanticsLabel('Play video'));
+        await tester.tap(find.bySemanticsLabel(playLabel));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 110));
         expect(currentPath(tester), frames[1].path);
@@ -94,8 +120,8 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 110));
         expect(currentPath(tester), held);
-        expect(find.bySemanticsLabel('Play video'), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel('Play video'));
+        expect(find.bySemanticsLabel(playLabel), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(playLabel));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 110));
         final beforeSleep = currentPath(tester);
@@ -112,9 +138,62 @@ void main() {
         }
         await tester.pump(const Duration(milliseconds: 110));
         expect(currentPath(tester), beforeSleep);
-        expect(find.bySemanticsLabel('Play video'), findsOneWidget);
+        expect(find.bySemanticsLabel(playLabel), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'an iOS build holds still until it knows it is not on a Mac, then plays',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        final hostPolicy = Completer<bool>();
+        await tester.pumpWidget(
+          wrapHosted(
+            StopMotionPlayer(frames: frames),
+            requiresExplicitPlayback: () => hostPolicy.future,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), frames[0].path);
+        expect(find.bySemanticsLabel(playLabel), findsNothing);
+
+        hostPolicy.complete(false);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), frames[1].path);
+        expect(find.bySemanticsLabel(playLabel), findsNothing);
+      },
+    );
+
+    testWidgets('a Mac host offers no Play when animations are disabled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapHosted(
+          StopMotionPlayer(frames: frames),
+          requiresExplicitPlayback: () async => true,
+          reduceMotion: true,
+        ),
+      );
+      await tester.pump();
+      expect(currentPath(tester), frames[0].path);
+      expect(find.bySemanticsLabel(playLabel), findsNothing);
+    });
+
+    testWidgets('a Mac host offers no Play for a single still', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapHosted(
+          StopMotionPlayer(frames: frames.take(1).toList()),
+          requiresExplicitPlayback: () async => true,
+        ),
+      );
+      await tester.pump();
+      expect(find.bySemanticsLabel(playLabel), findsNothing);
+    });
 
     testWidgets('autonomous clips pause while inactive', (tester) async {
       addTearDown(

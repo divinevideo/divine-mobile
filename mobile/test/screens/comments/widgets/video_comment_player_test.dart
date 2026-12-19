@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/comments/widgets/video_comment_player.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
@@ -26,6 +27,9 @@ void main() {
   // When true, the mocked native `play` call throws, exercising the widget's
   // start-playback error path.
   var failNextPlay = false;
+
+  // When true, the native player reports a Mac host that waits for Play.
+  var requiresExplicitPlayback = false;
 
   void installPlayerChannels(int id) {
     final methodChannel = 'divine_video_player/player_$id';
@@ -68,6 +72,7 @@ void main() {
     installedMethodChannels.clear();
     installedEventChannels.clear();
     failNextPlay = false;
+    requiresExplicitPlayback = false;
     DivineVideoPlayerController.resetIdCounterForTesting();
 
     // The global channel dynamically mocks each per-player channel on `create`,
@@ -81,7 +86,10 @@ void main() {
           if (call.method == 'create') {
             final arguments = call.arguments! as Map<Object?, Object?>;
             installPlayerChannels(arguments['id']! as int);
-            return <String, Object?>{'textureId': 1};
+            return <String, Object?>{
+              'textureId': 1,
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            };
           }
           return null;
         });
@@ -334,6 +342,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(methodCalls, contains('pause'));
+    });
+  });
+
+  group('on a Mac host', () {
+    testWidgets('a tap plays it, and a pause shows only its own control', (
+      tester,
+    ) async {
+      requiresExplicitPlayback = true;
+      await tester.pumpWidget(buildPlayer());
+      await startPlayback(tester);
+      expect(methodCalls, contains('play'));
+
+      playerEvents[0]!.add(<Object?, Object?>{'status': 'playing'});
+      await tester.pump();
+      playerEvents[0]!.add(<Object?, Object?>{
+        'status': 'paused',
+        'isFirstFrameRendered': true,
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is DivineIcon && widget.icon == DivineIconName.play,
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(CenterPlaybackControl), findsNothing);
     });
   });
 
