@@ -30,7 +30,13 @@ class CommunityLabelPublishException implements Exception {
 /// degraded "no warnings" answer, so the next attempt retries.
 class CommunityLabelUnavailableException implements Exception {
   /// Creates the exception with an optional [message].
-  const CommunityLabelUnavailableException([this.message]);
+  const CommunityLabelUnavailableException([
+    this.message,
+    this.confirmedLabels = const {},
+  ]);
+
+  /// Labels that crossed the threshold despite an incomplete lookup.
+  final Set<String> confirmedLabels;
 
   /// Human-readable context for logs (never surfaced directly to the UI).
   final String? message;
@@ -75,9 +81,9 @@ class CommunityContentLabelRepository {
   ///
   /// Throws [CommunityLabelUnavailableException] when the result could not be
   /// determined — the relay query failed, or an undetermined identity lookup
-  /// could have tipped an otherwise-empty result over the threshold. Callers
-  /// use that to avoid caching a degraded "no warnings" answer. A genuine
-  /// empty (successful query, nothing crossed) returns an empty set.
+  /// could have tipped another label over the threshold. The exception carries
+  /// any labels that did cross. A successful query where nothing crossed
+  /// returns an empty set.
   Future<Set<String>> communityLabelsForVideo(VideoEvent video) async {
     final events = await _queryLabelEvents(video);
     if (events == null) {
@@ -124,12 +130,11 @@ class CommunityContentLabelRepository {
       if (confirmed + undetermined >= threshold) couldHaveCrossed = true;
     }
 
-    // Only signal degradation when the uncertainty actually matters: nothing
-    // surfaced, but a label might have crossed had the failed lookups
-    // resolved. A non-empty result already blurs the video, so caching it is
-    // correct even if a secondary label stayed uncertain.
-    if (surfaced.isEmpty && couldHaveCrossed) {
-      throw const CommunityLabelUnavailableException('identity lookup failed');
+    if (couldHaveCrossed) {
+      throw CommunityLabelUnavailableException(
+        'identity lookup failed',
+        surfaced,
+      );
     }
     return surfaced;
   }

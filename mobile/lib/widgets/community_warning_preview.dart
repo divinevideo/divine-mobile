@@ -123,7 +123,7 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
   Widget build(BuildContext context) {
     final labels = ref.watch(communityContentLabelServiceProvider);
     if (labels.warnLabelsFor(widget.video).isNotEmpty ||
-        labels.remainingValidity(widget.video) == null) {
+        !labels.hasCompleteResultFor(widget.video)) {
       return widget.placeholder;
     }
     return widget.child;

@@ -289,6 +289,33 @@ void main() {
         );
       });
 
+      test(
+        'reports incomplete results even when another label crosses',
+        () async {
+          final unresolvedAuthor = _hex('e');
+          when(
+            () => profileRepository.resolveDivineIdentity(unresolvedAuthor),
+          ).thenAnswer((_) async => null);
+          stubQuery([
+            _labelEvent(authorA, ['gambling', 'violence'], videoId: videoId),
+            _labelEvent(authorB, ['gambling', 'violence'], videoId: videoId),
+            _labelEvent(authorC, ['gambling'], videoId: videoId),
+            _labelEvent(unresolvedAuthor, ['violence'], videoId: videoId),
+          ]);
+
+          await expectLater(
+            repository.communityLabelsForVideo(video),
+            throwsA(
+              isA<CommunityLabelUnavailableException>().having(
+                (error) => error.confirmedLabels,
+                'confirmed labels',
+                {'gambling'},
+              ),
+            ),
+          );
+        },
+      );
+
       test('does not throw when confirmed authors already cross, despite an '
           'undetermined lookup', () async {
         // 4 raw authors, 3 confirmed Divine + 1 undetermined: the label

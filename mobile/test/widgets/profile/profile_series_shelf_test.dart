@@ -511,6 +511,13 @@ void main() {
         when(() => communityLabels.remainingValidity(any())).thenReturn(
           const Duration(minutes: 5),
         );
+        when(() => communityLabels.hasCompleteResultFor(any())).thenAnswer(
+          (call) =>
+              communityLabels.remainingValidity(
+                call.positionalArguments.single as VideoEvent,
+              ) !=
+              null,
+        );
         answerSeries([_series('story', 3)]);
         when(
           () =>

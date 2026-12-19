@@ -45,14 +45,19 @@ class CommunityContentLabelService extends ChangeNotifier {
   static const _cacheMax = 500;
   static const _cacheTtl = Duration(minutes: 5);
 
-  /// Remaining lifetime of a successful lookup, including an empty answer.
-  /// Pending, unavailable or expired answers have no lifetime.
+  /// Time before a cached lookup can be retried.
+  /// A partial result keeps known warnings without causing a retry on every
+  /// rebuild. A wholly unavailable lookup has no cache entry.
   Duration? remainingValidity(VideoEvent video) {
     final cached = _cache[video.id];
     if (cached == null) return null;
     final remaining = _cacheTtl - _now().difference(cached.cachedAt);
     return remaining > Duration.zero ? remaining : null;
   }
+
+  /// Whether the cached result can rule out further community warnings.
+  bool hasCompleteResultFor(VideoEvent video) =>
+      _cache[video.id]?.isComplete == true && remainingValidity(video) != null;
 
   /// Shares an in-flight lookup so callers can await even an empty answer
   /// without rebuilding every listener in the feed.
@@ -74,23 +79,29 @@ class CommunityContentLabelService extends ChangeNotifier {
     CommunityContentLabelRepository repository,
   ) async {
     final id = video.id;
+    Set<String> labels;
+    var isComplete = true;
     try {
-      final labels = await repository.communityLabelsForVideo(video);
-      if (_cache.length >= _cacheMax) {
-        _cache.remove(_cache.keys.first);
-      }
-      _cache[id] = _CommunityLabelCacheEntry(labels: labels, cachedAt: _now());
-      // Only notify when something visible changed. Empty is the common
-      // case while scrolling; notifying then would rebuild every mounted
-      // feed item for nothing.
-      // The account may have replaced this service during the read.
-      if (labels.isNotEmpty && hasListeners) {
-        notifyListeners();
-      }
-    } on CommunityLabelUnavailableException {
-      // Degraded (transient relay/identity failure): leave the video
-      // uncached so the next prefetch retries, rather than freezing an empty
-      // "no warnings" that would suppress a real warning for the session.
+      labels = await repository.communityLabelsForVideo(video);
+    } on CommunityLabelUnavailableException catch (error) {
+      labels = error.confirmedLabels;
+      if (labels.isEmpty) return;
+      isComplete = false;
+    }
+
+    final previous = _cache[id];
+    if (previous == null && _cache.length >= _cacheMax) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[id] = _CommunityLabelCacheEntry(
+      labels: labels,
+      cachedAt: _now(),
+      isComplete: isComplete,
+    );
+    // Initial empty reads need no feed-wide rebuild. A completed retry can
+    // uncover a mounted preview even if the new label set is empty.
+    if ((labels.isNotEmpty || previous?.isComplete == false) && hasListeners) {
+      notifyListeners();
     }
   }
 
@@ -119,8 +130,10 @@ class _CommunityLabelCacheEntry {
   const _CommunityLabelCacheEntry({
     required this.labels,
     required this.cachedAt,
+    required this.isComplete,
   });
 
   final Set<String> labels;
   final DateTime cachedAt;
+  final bool isComplete;
 }
