@@ -312,10 +312,11 @@ class VideoEditorProviderState {
         };
 
   /// Content warnings the edit makes mandatory until [finalRenderedClip]
-  /// holds a flash check that decides alone: [effectContentWarnings], plus flashing
-  /// lights while the export of [clips], which stops at [maxOutputDuration],
-  /// shows a flash transition (see [transitionContentWarningsFor]). The clips
-  /// and where the export stops live in the clip manager, not in this state.
+  /// holds a flash check that decides alone (see [flashCheckDecides]):
+  /// [effectContentWarnings], plus flashing lights while the export of
+  /// [clips], which stops at [maxOutputDuration], shows a flash transition
+  /// (see [transitionContentWarningsFor]). The clips and where the export
+  /// stops live in the clip manager, not in this state.
   Set<ContentLabel> editContentWarnings(
     List<DivineVideoClip> clips, {
     Duration maxOutputDuration = VideoEditorConstants.maxDuration,

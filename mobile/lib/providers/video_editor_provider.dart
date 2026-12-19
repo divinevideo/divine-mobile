@@ -1994,6 +1994,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final stillStickers = state.stillStickers;
     final editorStateHistory = state.editorStateHistory;
     final renderDraftId = draftId;
+    final maxOutputDuration = clipManager.maxOutputDuration;
     // Take the cover at the same moment as the other export inputs.
     final coverTimestamp = state.customThumbnailPath == null
         ? state.thumbnailTimestamp
@@ -2032,7 +2033,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         parameters: parameters,
         editorStateHistory: editorStateHistory,
         taskId: renderDraftId,
-        maxOutputDuration: clipManager.maxOutputDuration,
+        // A 60s recording renders its whole minute; publishing cuts it into
+        // parts.
+        maxOutputDuration: maxOutputDuration,
         coverTimestamp: coverTimestamp,
         recorder: trace,
       );
