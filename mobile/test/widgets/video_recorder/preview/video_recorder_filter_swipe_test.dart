@@ -93,6 +93,20 @@ void main() {
         expect(steps, isEmpty);
       });
 
+      testWidgets('ignores a swipe released after the viewfinder unmounts', (
+        tester,
+      ) async {
+        await pumpSwipe(tester);
+        final finger = await tester.startGesture(tester.getCenter(viewfinder));
+        await finger.moveBy(const Offset(-120, 0));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await finger.up();
+
+        expect(tester.takeException(), isNull);
+        expect(steps, isEmpty);
+      });
+
       testWidgets('leaves a touch with a second finger alone', (tester) async {
         await pumpSwipe(tester);
         final center = tester.getCenter(viewfinder);

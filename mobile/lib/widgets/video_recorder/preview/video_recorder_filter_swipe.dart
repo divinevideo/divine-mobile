@@ -72,6 +72,8 @@ class _VideoRecorderFilterSwipeState extends State<VideoRecorderFilterSwipe> {
   }
 
   void _onPointerUp(PointerUpEvent event) {
+    // A camera flip can remove the viewfinder between down and up.
+    if (!mounted) return;
     _pointersDown.remove(event.pointer);
     if (event.pointer != _pointer) return;
     final start = _start;

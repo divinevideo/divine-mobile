@@ -58,6 +58,7 @@ void main() {
       List<String> stopMotionFrames = const [],
       bool showsEveryRailControl = false,
       bool showFilters = false,
+      TextDirection direction = TextDirection.ltr,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
@@ -94,7 +95,10 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: VideoRecorderCaptureStack(fromEditor: fromEditor),
+              body: Directionality(
+                textDirection: direction,
+                child: VideoRecorderCaptureStack(fromEditor: fromEditor),
+              ),
             ),
           ),
         ),
@@ -357,6 +361,42 @@ void main() {
           tester.getCenter(find.byType(VideoRecorderFilterButtonPreview)),
           recordButton.center,
         );
+      });
+
+      testWidgets('keeps the options button tappable on a short RTL screen', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(375, 456);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final clips = [
+          DivineVideoClip(
+            id: 'clip1',
+            video: EditorVideo.file('/test/clip1.mp4'),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+        ];
+        await tester.pumpWidget(
+          buildWidget(
+            clips: clips,
+            showFilters: true,
+            direction: TextDirection.rtl,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final options = find.bySemanticsIdentifier(
+          SemanticIds.cameraRailOptionsButton,
+        );
+        expect(options, findsOneWidget);
+        await tester.tapAt(tester.getCenter(options));
+        await tester.pump();
+        verify(() => recorderBloc.add(const VideoRecorderActionRailToggled()))
+            .called(1);
       });
 
       testWidgets('moves the delete button above the filter strip', (

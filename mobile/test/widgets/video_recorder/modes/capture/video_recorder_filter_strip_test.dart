@@ -248,6 +248,148 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('a batched drag reversal keeps the original filter', (
+        tester,
+      ) async {
+        const original = VideoRecorderBlocState(showFilters: true);
+        await pumpStrip(tester, original);
+        final finger = TestPointer(17);
+        final start = tester.getCenter(tile('Juno'));
+        final dispatch = tester.binding.handlePointerEvent;
+        dispatch(finger.down(start));
+        dispatch(finger.move(start - const Offset(24, 0)));
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        expect(position.isScrollingNotifier.value, isTrue);
+
+        // Both moves reach the strip before the Bloc can acknowledge either.
+        final aim = finger.location! + Offset(position.pixels, 0);
+        dispatch(finger.move(aim - const Offset(36, 0)));
+        dispatch(finger.move(aim - const Offset(30, 0)));
+        final picks = verify(
+          () => recorderBloc.add(captureAny()),
+        ).captured.cast<VideoRecorderCaptureLookChanged>();
+        expect(picks.map((event) => event.look.filter), [firstFilter, null]);
+
+        for (final event in picks) {
+          states.add(
+            original.copyWith(
+              captureLook: event.look,
+              captureLookFromFilterScroll: event.fromFilterScroll,
+            ),
+          );
+        }
+        await tester.pump();
+        dispatch(finger.move(aim - const Offset(20, 0)));
+        expect(position.pixels, closeTo(20, 0.5));
+        dispatch(finger.up(timeStamp: const Duration(seconds: 1)));
+        await tester.pumpAndSettle();
+        expect(position.pixels, 0);
+      });
+      testWidgets('centers a viewfinder pick made while holding a drag', (
+        tester,
+      ) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+        );
+        final finger = await tester.startGesture(
+          tester.getCenter(tile('Juno')),
+        );
+        await finger.moveBy(const Offset(-24, 0)); // Clear touch slop.
+        await finger.moveBy(const Offset(-68, 0)); // One slot.
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        await tester.pump();
+        expect(tester.getCenter(tile('Clarendon')).dx, middleOf(tester));
+        expect(
+          tester
+              .state<ScrollableState>(find.byType(Scrollable))
+              .position
+              .isScrollingNotifier
+              .value,
+          isTrue,
+        );
+        clearInteractions(recorderBloc);
+
+        // A second finger steps forward on the viewfinder.
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Juno'),
+          ),
+        );
+        await tester.pump();
+        await finger.up();
+        await tester.pumpAndSettle();
+
+        expect(tester.getCenter(tile('Juno')).dx, middleOf(tester));
+        verifyNever(() => recorderBloc.add(any()));
+      });
+
+      testWidgets(
+        'a touch interrupting a swipe keeps the selected tile centered',
+        (
+          tester,
+        ) async {
+          await pumpStrip(
+            tester,
+            const VideoRecorderBlocState(showFilters: true),
+          );
+          states.add(
+            const VideoRecorderBlocState(
+              showFilters: true,
+              captureLook: CaptureLook(filter: 'Clarendon'),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 30));
+          final position = tester
+              .state<ScrollableState>(find.byType(Scrollable))
+              .position;
+          expect(position.pixels, inExclusiveRange(0, 34));
+
+          // Touch the strip outside a tile before the swipe reaches halfway.
+          await tester.tapAt(
+            tester.getTopLeft(find.byType(ListView)) + const Offset(100, 10),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.getCenter(tile('Clarendon')).dx, middleOf(tester));
+          verifyNever(() => recorderBloc.add(any()));
+        },
+      );
+
+      testWidgets('reverses a swipe before the next tile reaches the middle', (
+        tester,
+      ) async {
+        const original = VideoRecorderBlocState(showFilters: true);
+        await pumpStrip(tester, original);
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 30));
+        final picture = tile(l10n.videoRecorderFilterOriginal);
+        expect(tester.getCenter(picture).dx, lessThan(middleOf(tester)));
+
+        states.add(original);
+        await tester.pumpAndSettle();
+
+        expect(tester.getCenter(picture).dx, middleOf(tester));
+        verifyNever(() => recorderBloc.add(any()));
+      });
+
       testWidgets('scrolling picks the filter that comes to rest in the '
           'middle', (tester) async {
         await pumpStrip(
@@ -265,6 +407,7 @@ void main() {
           () => recorderBloc.add(
             VideoRecorderCaptureLookChanged(
               CaptureLook(filter: firstFilter, contrast: 0.1),
+              fromFilterScroll: true,
             ),
           ),
         ).called(1);
@@ -293,6 +436,7 @@ void main() {
           picks.last,
           VideoRecorderCaptureLookChanged(
             CaptureLook(filter: CaptureLook.filterChoices[restingIndex]),
+            fromFilterScroll: true,
           ),
         );
       });
@@ -328,6 +472,45 @@ void main() {
         );
         expect(position.pixels, 0);
       });
+
+      final choices = CaptureLook.filterChoices;
+      for (final direction in TextDirection.values) {
+        for (final (picked, target) in [
+          (null, 'Clarendon'),
+          ('Clarendon', null),
+          (choices[choices.length - 2], choices.last),
+        ]) {
+          final label = target ?? l10n.videoRecorderFilterOriginal;
+          testWidgets(
+            'tapping the outer edge selects $label in ${direction.name}',
+            (
+              tester,
+            ) async {
+              await pumpStrip(
+                tester,
+                VideoRecorderBlocState(
+                  showFilters: true,
+                  captureLook: CaptureLook(filter: picked),
+                ),
+                child: Directionality(
+                  textDirection: direction,
+                  child: const VideoRecorderFilterStrip(),
+                ),
+              );
+
+              final center = tester.getCenter(circleOf(label));
+              final outward = (center.dx - middleOf(tester)).sign;
+              await tester.tapAt(center + Offset(20 * outward, 0));
+
+              verify(
+                () => recorderBloc.add(
+                  VideoRecorderCaptureLookChanged(CaptureLook(filter: target)),
+                ),
+              ).called(1);
+            },
+          );
+        }
+      }
 
       testWidgets('tapping a filter picks it and keeps the Adjust values', (
         tester,

@@ -116,6 +116,7 @@ class _FilterRowState extends State<_FilterRow> {
   /// The tile a move started here is heading for. Tiles it passes on the way
   /// are not picks.
   int? _movingTo;
+  int _moveId = 0;
 
   @override
   void initState() {
@@ -147,8 +148,14 @@ class _FilterRowState extends State<_FilterRow> {
     if (_isTakeRunning(bloc.state)) return;
     final look = bloc.state.captureLook;
     final name = _filterNames[index];
-    if (look.filterModel?.name == name) return;
-    bloc.add(VideoRecorderCaptureLookChanged(look.withFilter(name)));
+    // Dispatch each crossing. Several moves can arrive before the Bloc
+    // responds, including a return to the Bloc’s still-current filter.
+    bloc.add(
+      VideoRecorderCaptureLookChanged(
+        look.withFilter(name),
+        fromFilterScroll: true,
+      ),
+    );
     runDetached(
       HapticFeedback.selectionClick(),
       'play filter strip tick',
@@ -168,13 +175,12 @@ class _FilterRowState extends State<_FilterRow> {
     _movingTo = null;
   }
 
-  /// Brings the filter [name] to the middle, unless it is there already or
-  /// the user is scrolling the strip, which picks filters as it goes.
+  /// A viewfinder swipe can change the pick even during a drag. Ignore the
+  /// strip's own picks, but let a new pick reverse an unfinished animation.
   void _bringToMiddle(String? name) {
     final index = _filterNames.indexOf(name);
-    if (!_controller.hasClients || index < 0 || index == _middleIndex) return;
-    final position = _controller.position;
-    if (position.isScrollingNotifier.value && _movingTo == null) return;
+    if (!_controller.hasClients || index < 0) return;
+    if (index == (_movingTo ?? _middleIndex)) return;
     final offset = index * _slotWidth;
     // animateTo asserts on a zero duration.
     if (context.reduceMotion) {
@@ -184,10 +190,16 @@ class _FilterRowState extends State<_FilterRow> {
       return;
     }
     _movingTo = index;
+    final moveId = ++_moveId;
     _controller
         .animateTo(offset, duration: _scrollDuration, curve: Curves.easeOut)
         .whenComplete(() {
-          if (_movingTo == index) _movingTo = null;
+          if (!mounted || moveId != _moveId || _movingTo != index) return;
+          _movingTo = null;
+          // Touching the strip cancels animateTo, even when the finger
+          // lifts without dragging. Finish the pick before the old slot
+          // can snap back under the button.
+          if (_middleIndex != index) _parkOn(name);
         })
         .ignore();
   }
@@ -201,8 +213,9 @@ class _FilterRowState extends State<_FilterRow> {
       listeners: [
         BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
           listenWhen: (previous, current) =>
+              !current.captureLookFromFilterScroll &&
               previous.captureLook.filterModel?.name !=
-              current.captureLook.filterModel?.name,
+                  current.captureLook.filterModel?.name,
           listener: (context, state) =>
               _bringToMiddle(state.captureLook.filterModel?.name),
         ),
@@ -218,40 +231,53 @@ class _FilterRowState extends State<_FilterRow> {
         container: true,
         explicitChildNodes: true,
         child: LayoutBuilder(
-          builder: (context, constraints) => ListView.builder(
-            controller: _controller,
-            scrollDirection: .horizontal,
-            physics: const _SlotSnapPhysics(),
-            // Lets the first and the last tile reach the middle.
-            padding: .symmetric(
-              horizontal: ((constraints.maxWidth - _slotWidth) / 2).clamp(
-                0,
-                double.infinity,
-              ),
-            ),
-            itemExtent: _slotWidth,
-            itemCount: _filterNames.length,
-            itemBuilder: (context, index) {
-              final name = _filterNames[index];
-              final filtered = look.withFilter(name);
-              return _AroundRecordButton(
-                index: index,
-                controller: _controller,
-                child: Center(
-                  child: _FilterTile(
-                    label: name ?? l10n.videoRecorderFilterOriginal,
-                    isSelected: name == picked,
-                    matrix: filtered.previewMatrix,
-                    onTap: () {
-                      final bloc = context.read<VideoRecorderBloc>();
-                      if (_isTakeRunning(bloc.state)) return;
-                      bloc.add(VideoRecorderCaptureLookChanged(filtered));
-                    },
+          builder: (context, constraints) {
+            // Center the end tiles. Keep one slot of each margin inside
+            // the list when it fits, so the first and last tiles can still
+            // take taps where they move out over that margin.
+            final margin = ((constraints.maxWidth - _slotWidth) / 2).clamp(
+              0.0,
+              double.infinity,
+            );
+            final spacer = margin >= _slotWidth ? 1 : 0;
+            return ListView.builder(
+              controller: _controller,
+              scrollDirection: .horizontal,
+              physics: const _SlotSnapPhysics(),
+              padding: .symmetric(horizontal: margin - spacer * _slotWidth),
+              itemExtent: _slotWidth,
+              itemCount: _filterNames.length + 2 * spacer,
+              semanticChildCount: _filterNames.length,
+              // Put these inside the translation in _AroundRecordButton.
+              // Wrapping it would clip taps to the untranslated slot.
+              addSemanticIndexes: false,
+              addRepaintBoundaries: false,
+              itemBuilder: (context, slot) {
+                final index = slot - spacer;
+                if (index < 0 || index >= _filterNames.length) {
+                  return const SizedBox.shrink();
+                }
+                final name = _filterNames[index];
+                final filtered = look.withFilter(name);
+                return _AroundRecordButton(
+                  index: index,
+                  controller: _controller,
+                  child: Center(
+                    child: _FilterTile(
+                      label: name ?? l10n.videoRecorderFilterOriginal,
+                      isSelected: name == picked,
+                      matrix: filtered.previewMatrix,
+                      onTap: () {
+                        final bloc = context.read<VideoRecorderBloc>();
+                        if (_isTakeRunning(bloc.state)) return;
+                        bloc.add(VideoRecorderCaptureLookChanged(filtered));
+                      },
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -293,12 +319,12 @@ class _AroundRecordButton extends StatelessWidget {
         final nearness = Curves.easeIn.transform(
           (1 - distance / (_slotWidth * 0.8)).clamp(0.0, 1.0),
         );
-        return Opacity(
-          opacity: 1 - nearness,
-          // The picked tile still tells a screen reader it is picked.
-          alwaysIncludeSemantics: true,
-          child: Transform.translate(
-            offset: Offset(towardsEnd * fromMiddle.sign * stepOut, 0),
+        return Transform.translate(
+          offset: Offset(towardsEnd * fromMiddle.sign * stepOut, 0),
+          child: Opacity(
+            opacity: 1 - nearness,
+            // The picked tile still tells a screen reader it is picked.
+            alwaysIncludeSemantics: true,
             child: Transform.scale(
               scale: lerpDouble(1, _tileBehindButtonScale, nearness),
               child: child,
@@ -306,7 +332,10 @@ class _AroundRecordButton extends StatelessWidget {
           ),
         );
       },
-      child: child,
+      child: IndexedSemantics(
+        index: index,
+        child: RepaintBoundary(child: child),
+      ),
     );
   }
 }
