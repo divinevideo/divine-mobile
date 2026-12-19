@@ -722,6 +722,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionHashtags(title: state.title, description: state.description),
     );
     setSeriesSelection(selection);
+    // Tags kept from the caption now belong to the creator, even if the
+    // next pick has no defaults or its lookup is still pending.
+    if (state.seriesTags.isNotEmpty) {
+      state = state.copyWith(seriesTags: const {});
+    }
     if (filled.isNotEmpty) {
       updateMetadata(tags: state.tags.difference(filled));
     }

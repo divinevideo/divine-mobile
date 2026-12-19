@@ -803,6 +803,25 @@ void main() {
         },
       );
 
+      test(
+        'counts caption tags as the creator’s after an untagged pick',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+          await notifier.pickSeries(kitchen);
+          expect(
+            container.read(videoEditorProvider).seriesTags,
+            contains('cooking'),
+          );
+          notifier.updateMetadata(description: 'Dinner #cooking');
+
+          await notifier.pickSeries(const NewVideoSeries(name: 'Meals'));
+
+          final editor = container.read(videoEditorProvider);
+          expect(editor.tags, {'cooking'});
+          expect(editor.seriesTags, isEmpty);
+        },
+      );
+
       test('fills in the tags a new series gives its episodes', () async {
         final notifier = container.read(videoEditorProvider.notifier);
 
