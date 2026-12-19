@@ -2490,6 +2490,19 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Wala nang ibang video na maidadagdag';
 
   @override
+  String get seriesCreateNext => 'Susunod';
+
+  @override
+  String get seriesCreateSkip => 'Laktawan';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Magdagdag ng mga episode mamaya?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Hindi lalabas ang mga walang lamang series sa Tuklasin o sa pampublikong profile mo. Mabubuksan ang mga ito ng sinumang may link.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Pamahalaan ang mga episode';
 
   @override

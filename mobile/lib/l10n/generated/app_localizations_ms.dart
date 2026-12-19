@@ -2465,6 +2465,19 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Tiada video lain untuk ditambah';
 
   @override
+  String get seriesCreateNext => 'Seterusnya';
+
+  @override
+  String get seriesCreateSkip => 'Langkau';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Tambah episod kemudian?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Siri kosong tidak muncul di Terokai atau profil awam anda. Sesiapa yang mempunyai pautan boleh membukanya.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Urus episod';
 
   @override

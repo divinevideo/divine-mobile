@@ -29,6 +29,21 @@ enum PublicListSeriesFilter {
   final String value;
 }
 
+/// The order list discovery returns its lists in.
+enum PublicListSort {
+  /// The most recently updated list first, the server's default.
+  recent('recent'),
+
+  /// The list watched the most this week first. A series counts only its
+  /// owner's episodes.
+  popular('popular');
+
+  const PublicListSort(this.value);
+
+  /// The `sort` query value.
+  final String value;
+}
+
 /// One video previewed on a video-list card.
 ///
 /// An ordinary video list previews its first videos that have a thumbnail,

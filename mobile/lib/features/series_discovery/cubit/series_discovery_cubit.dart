@@ -10,7 +10,8 @@ import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.d
 
 part 'series_discovery_state.dart';
 
-/// Loads the public series of every creator for Explore's Series tab.
+/// Loads the public series of every creator for Explore's Series tab, in
+/// the order it was created with.
 ///
 /// Each page shows as soon as the list index answers, and again once its
 /// series are read from their own events. Which episodes the viewer watched
@@ -22,12 +23,17 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
   SeriesDiscoveryCubit({
     required CuratedListRepository curatedListRepository,
     required LastSeenLookup lastSeenAt,
+    SeriesDiscoveryOrder order = SeriesDiscoveryOrder.newest,
   }) : _curatedListRepository = curatedListRepository,
        _lastSeenAt = lastSeenAt,
+       _order = order,
        super(const SeriesDiscoveryState());
 
   final CuratedListRepository _curatedListRepository;
   final LastSeenLookup _lastSeenAt;
+
+  /// The order every page is read in.
+  final SeriesDiscoveryOrder _order;
 
   /// Counts loads, so a page from a load that a newer one replaced, such as
   /// a pull to refresh, is dropped when it arrives.
@@ -47,7 +53,9 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
     }
     var arrived = false;
     try {
-      await for (final page in _curatedListRepository.discoverSeries()) {
+      await for (final page in _curatedListRepository.discoverSeries(
+        order: _order,
+      )) {
         if (isClosed || generation != _generation) return;
         if (arrived) {
           _emitCompleted(page, index: 0);
@@ -103,6 +111,7 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
     try {
       await for (final page in _curatedListRepository.discoverSeries(
         cursor: cursor,
+        order: _order,
       )) {
         if (isClosed || generation != _generation) return;
         if (arrived) {

@@ -132,6 +132,10 @@ class BuildConfiguration {
           'FF_MANAGE_SERIES_EPISODES',
           defaultValue: true,
         );
+      case FeatureFlag.seriesTabSelector:
+        // Default OFF until the Popular order and the create button are
+        // settled (#11402).
+        return const bool.fromEnvironment('FF_SERIES_TAB_SELECTOR');
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).
@@ -209,6 +213,8 @@ class BuildConfiguration {
         return 'FF_VIDEO_SERIES';
       case FeatureFlag.manageSeriesEpisodes:
         return 'FF_MANAGE_SERIES_EPISODES';
+      case FeatureFlag.seriesTabSelector:
+        return 'FF_SERIES_TAB_SELECTOR';
     }
   }
 }

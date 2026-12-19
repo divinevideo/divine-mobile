@@ -2512,6 +2512,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'لا توجد مقاطع فيديو أخرى لإضافتها';
 
   @override
+  String get seriesCreateNext => 'التالي';
+
+  @override
+  String get seriesCreateSkip => 'تخطّي';
+
+  @override
+  String get seriesCreateEmptyTitle => 'إضافة الحلقات لاحقًا؟';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'لا تظهر السلاسل الفارغة في «استكشاف» أو في الملف الشخصي العام. ويمكن لأي شخص لديه الرابط فتحها.';
+
+  @override
   String get seriesManageEpisodesTitle => 'إدارة الحلقات';
 
   @override

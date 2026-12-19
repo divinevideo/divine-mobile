@@ -2552,6 +2552,19 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu mai sunt alte videoclipuri de adăugat';
 
   @override
+  String get seriesCreateNext => 'Înainte';
+
+  @override
+  String get seriesCreateSkip => 'Sari peste';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Adaugi episoade mai târziu?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Seriile goale nu apar în Explorează sau pe profilul tău public. Oricine are linkul le poate deschide.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Gestionează episoadele';
 
   @override

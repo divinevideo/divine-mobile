@@ -5932,6 +5932,25 @@ void main() {
         }
       });
 
+      test('asks for an order when one is given', () async {
+        for (final sort in PublicListSort.values) {
+          answer('{"data": [], "pagination": {"has_more": false}}');
+
+          await client.discoverLists(
+            kind: PublicListKind.videos,
+            series: PublicListSeriesFilter.only,
+            sort: sort,
+          );
+
+          expect(requestedUri().queryParameters, {
+            'kind': '30005',
+            'limit': '25',
+            'series': 'only',
+            'sort': sort.value,
+          }, reason: sort.name);
+        }
+      });
+
       test('refuses a series filter on people lists', () {
         expect(
           () => client.discoverLists(

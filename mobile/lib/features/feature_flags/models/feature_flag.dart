@@ -176,6 +176,12 @@ enum FeatureFlag {
         'out or add to, instead of the grid where you pick videos to remove '
         '(#11408).',
     audience: FeatureFlagAudience.internal,
+  ),
+  seriesTabSelector(
+    'Series Tab Selector',
+    "Put a New / Popular switch and a create button on top of Explore's "
+        'Series tab, as on the Lists tab (#11402).',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(

@@ -2493,6 +2493,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'No other videos to add';
 
   @override
+  String get seriesCreateNext => 'Next';
+
+  @override
+  String get seriesCreateSkip => 'Skip';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Add episodes later?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Empty series stay off Explore and your public profile. Anyone with the link can open them.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Manage episodes';
 
   @override

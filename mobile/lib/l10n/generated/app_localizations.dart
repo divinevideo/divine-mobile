@@ -4109,6 +4109,30 @@ abstract class AppLocalizations {
   /// **'No other videos to add'**
   String get seriesAddEpisodesEmpty;
 
+  /// Header button of the New series sheet opened from Explore's Series tab. Creates the series and moves on to picking its episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get seriesCreateNext;
+
+  /// Header button of the New series sheet while the creator picks episodes for the series they just created, and the confirm button of the prompt it opens. Finishes adding episodes for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get seriesCreateSkip;
+
+  /// Title of the prompt shown when the creator skips adding episodes to the series they just created.
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes later?'**
+  String get seriesCreateEmptyTitle;
+
+  /// Body of the prompt shown when the creator skips adding episodes to the series they just created. Empty series are unlisted in Explore and public profiles, but accessible by direct link.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty series stay off Explore and your public profile. Anyone with the link can open them.'**
+  String get seriesCreateEmptyBody;
+
   /// Title of the list where a creator drags the episodes of their series into order, takes some out and adds others.
   ///
   /// In en, this message translates to:

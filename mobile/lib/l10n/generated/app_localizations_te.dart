@@ -2537,6 +2537,19 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'జోడించడానికి వేరే వీడియోలు లేవు';
 
   @override
+  String get seriesCreateNext => 'తదుపరి';
+
+  @override
+  String get seriesCreateSkip => 'దాటవేయండి';
+
+  @override
+  String get seriesCreateEmptyTitle => 'ఎపిసోడ్‌లను తర్వాత జోడించాలా?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'ఖాళీ సిరీస్‌లు అన్వేషించండి విభాగంలో లేదా మీ పబ్లిక్ ప్రొఫైల్‌లో కనిపించవు. లింక్ ఉన్న ఎవరైనా వాటిని తెరవవచ్చు.';
+
+  @override
   String get seriesManageEpisodesTitle => 'ఎపిసోడ్‌లను నిర్వహించండి';
 
   @override

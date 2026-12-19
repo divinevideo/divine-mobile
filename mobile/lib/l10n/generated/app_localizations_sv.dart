@@ -2486,6 +2486,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Inga andra videor att lägga till';
 
   @override
+  String get seriesCreateNext => 'Nästa';
+
+  @override
+  String get seriesCreateSkip => 'Hoppa över';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Lägga till avsnitt senare?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Tomma serier visas inte under Upptäck eller på din offentliga profil. Alla som har länken kan öppna dem.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Hantera avsnitt';
 
   @override

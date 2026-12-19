@@ -2310,6 +2310,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '追加できる動画はほかにありません';
 
   @override
+  String get seriesCreateNext => '次へ';
+
+  @override
+  String get seriesCreateSkip => 'スキップ';
+
+  @override
+  String get seriesCreateEmptyTitle => 'エピソードは後で追加しますか？';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      '空のシリーズは「探索」や公開プロフィールには表示されません。リンクを知っている人は誰でも開けます。';
+
+  @override
   String get seriesManageEpisodesTitle => 'エピソードを管理';
 
   @override

@@ -2452,6 +2452,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Không còn video nào khác để thêm';
 
   @override
+  String get seriesCreateNext => 'Tiếp theo';
+
+  @override
+  String get seriesCreateSkip => 'Bỏ qua';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Thêm tập sau?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Loạt video trống không xuất hiện trong Khám phá hoặc trên hồ sơ công khai của bạn. Bất kỳ ai có đường liên kết đều có thể mở chúng.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Quản lý các tập';
 
   @override
