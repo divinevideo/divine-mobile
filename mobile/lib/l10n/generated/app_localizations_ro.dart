@@ -9111,6 +9111,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get publishErrorGeneric => 'Ceva nu a mers bine. Încearcă din nou.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Episodul acesta e publicat, dar nu e încă în seria ta. Încearcă din nou ca să-l adaugi.';
+
+  @override
   String get publishErrorRateLimited =>
       'Prea multe încărcări chiar acum. Așteaptă o clipă și încearcă din nou.';
 
@@ -15781,6 +15785,32 @@ class AppLocalizationsRo extends AppLocalizations {
       'Parcurge videoclipul pentru a selecta cadrul copertei';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episodul $number din $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Taie aici';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Elimină tăietura';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Tăietură între episodul $first și episodul $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Serie 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Un minut, în episoade';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Videoclipurile Divine durează cel mult 6,3 secunde, așa că minutul tău e tăiat în episoade publicate în ordine ca o serie. Vrei alte tăieturi? Mută-le sau adaugă altele în editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Caută sau adaugă etichete';
 
   @override
@@ -19621,6 +19651,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Ține apăsat oriunde pentru bucle pătrate de 6s';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Filmează până la un minut, publicat ca serie';
 
   @override
   String get videoRecorderModeHintUpload =>

@@ -131,6 +131,25 @@ void main() {
       );
     });
 
+    test('sixtySecondSeries is internal and off by default', () {
+      // Turned on once a 60s series has been posted end to end and its run of
+      // posts checked in followers' feeds.
+      expect(
+        FeatureFlag.sixtySecondSeries.audience,
+        FeatureFlagAudience.internal,
+      );
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.sixtySecondSeries),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.sixtySecondSeries,
+        ),
+        'FF_SIXTY_SECOND_SERIES',
+      );
+    });
+
     test('dmPushNotify is internal and off by default', () {
       // The relay endpoint that sends the alert is not live yet, so asking
       // for one would only spend a request the relay cannot serve.

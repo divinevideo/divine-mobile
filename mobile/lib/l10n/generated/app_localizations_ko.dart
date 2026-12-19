@@ -8482,6 +8482,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get publishErrorGeneric => '문제가 생겼어요. 다시 시도해주세요.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      '이 에피소드는 올라갔지만 아직 시리즈에 들어가지 않았어요. 다시 시도해서 추가해 주세요.';
+
+  @override
   String get publishErrorRateLimited => '지금 업로드가 너무 많아요. 잠시 후 다시 시도해주세요.';
 
   @override
@@ -14798,6 +14802,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '커버 프레임 선택을 위해 동영상 탐색';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '$count화 중 $number화';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => '여기서 자르기';
+
+  @override
+  String get videoEditorSeriesRemoveCut => '자르기 삭제';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '$first화와 $second화 사이 자르기';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60초 시리즈';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '1분을 여러 화로 나눠서';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine 영상은 최대 6.3초라서, 1분 영상은 여러 화로 잘려 시리즈로 순서대로 게시돼요. 다르게 자르고 싶다면 편집기에서 자르기를 옮기거나 추가해 보세요.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '태그 검색 또는 추가';
 
   @override
@@ -18404,6 +18434,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds => '최대 1분 촬영, 시리즈로 게시';
 
   @override
   String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';

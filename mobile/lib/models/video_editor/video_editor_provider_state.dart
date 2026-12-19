@@ -4,17 +4,22 @@
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart'
     show AudioEvent, InspiredByInfo, StickerData;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -64,6 +69,12 @@ class VideoEditorProviderState {
     this.proofManifestJson,
     this.thumbnailTimestamp,
     this.customThumbnailPath,
+    this.seriesParts = const {},
+    this.seriesPartsPublished = 0,
+    this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
+    this.seriesCheckpoint = const SeriesCheckpoint(),
+    this.seriesOriginalClips = const [],
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
@@ -308,22 +319,32 @@ class VideoEditorProviderState {
   /// Content warnings the edit makes mandatory until [finalRenderedClip]
   /// holds a flash check that decides alone (see [flashCheckDecides]):
   /// [effectContentWarnings], plus flashing lights while the export of
-  /// [clips] shows a flash transition (see [transitionContentWarningsFor]).
-  /// The clips live in the clip manager, not in this state.
-  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
-      flashCheckDecides(finalRenderedClip)
+  /// [clips], which stops at [maxOutputDuration], shows a flash transition
+  /// (see [transitionContentWarningsFor]). The clips and where the export
+  /// stops live in the clip manager, not in this state.
+  Set<ContentLabel> editContentWarnings(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => flashCheckDecides(finalRenderedClip)
       ? const {}
-      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+      : {
+          ...effectContentWarnings,
+          ...transitionContentWarningsFor(
+            clips,
+            maxOutputDuration: maxOutputDuration,
+          ),
+        };
 
-  /// The content warnings a video made of [clips] is published with: the
-  /// creator's [contentWarnings], [requiredContentWarnings] and
-  /// [editContentWarnings].
+  /// The content warnings a video made of [clips], stopping at
+  /// [maxOutputDuration], is published with: the creator's
+  /// [contentWarnings], [requiredContentWarnings] and [editContentWarnings].
   Set<ContentLabel> effectiveContentWarningsWith(
-    List<DivineVideoClip> clips,
-  ) => {
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => {
     ...contentWarnings,
     ...requiredContentWarnings,
-    ...editContentWarnings(clips),
+    ...editContentWarnings(clips, maxOutputDuration: maxOutputDuration),
   };
 
   /// Content warnings the measurement of [finalRenderedClip] makes
@@ -349,15 +370,81 @@ class VideoEditorProviderState {
   /// profile grid) survive the rendered clip being cleared on invalidation.
   final String? customThumbnailPath;
 
-  /// Whether the video is valid and ready to be posted.
+  /// What the user set for the parts after the first of a 60s recording,
+  /// keyed by part index. The first part is the post itself and uses
+  /// [title], [description] and the cover above.
+  final Map<int, VideoSeriesPartDetails> seriesParts;
+
+  /// How many parts of a 60s recording are already out, kept from the draft
+  /// it was opened from so posting it again goes on with the next part; see
+  /// [DivineVideoDraft.seriesPartsPublished].
+  final int seriesPartsPublished;
+
+  /// The part after the [seriesPartsPublished] ones when it is out but not in
+  /// its series yet; see [DivineVideoDraft.seriesEpisodeNotAdded].
+  final String? seriesEpisodeNotAdded;
+
+  /// Where the parts already out end in the rendered video; see
+  /// [DivineVideoDraft.seriesPublishedUntil].
+  final Duration? seriesPublishedUntil;
+  final SeriesCheckpoint seriesCheckpoint;
+
+  /// Timeline the checkpoint belongs to, unchanged across undo and redo.
+  final List<DivineVideoClip> seriesOriginalClips;
+
+  Duration? seriesPublishedUntilFor(List<DivineVideoClip> clips) =>
+      seriesCheckpoint.prefixAfterEdit(
+        until: seriesPublishedUntil,
+        original: seriesOriginalClips,
+        edited: clips,
+      );
+
+  /// The strip and the metadata guard share the same remaining windows.
+  VideoSeriesPartPlan seriesPlanFor(ClipManagerState timeline) {
+    if (!timeline.postsAsSeries) return const VideoSeriesPartPlan(windows: []);
+    final total =
+        finalRenderedClip?.duration ??
+        TransitionTimelineMap.fromClips(
+          timeline.clips,
+          maxOutputDuration: timeline.maxOutputDuration,
+        ).loopPoint;
+    return VideoSeriesPartPlan.remaining(
+      total: total,
+      cuts: timeline.seriesCuts,
+      published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
+      publishedUntil: seriesPublishedUntilFor(timeline.clips),
+      publishedWindows: seriesCheckpoint.publishedWindows(timeline.clips),
+    );
+  }
+
+  /// A retry can no longer change the text of an episode already posted.
+  bool metadataLimitReachedFor(ClipManagerState timeline) {
+    if (!timeline.postsAsSeries) return metadataLimitReached;
+    final plan = seriesPlanFor(timeline);
+    return (plan.firstIndex == 0 && _reportedMetadataLimitReached) ||
+        plan.exceedsMetadataLimit(
+          title: title,
+          description: description,
+          parts: seriesParts,
+          tags: stickerCredits.hashtagsWith(tags),
+        );
+  }
+
+  /// Validates all episodes about to be posted from this timeline.
+  bool isValidToPostFor(ClipManagerState timeline) => timeline.postsAsSeries
+      ? _readyToPost && !metadataLimitReachedFor(timeline)
+      : isValidToPost;
+
+  /// Whether a single video is valid and ready to be posted.
   ///
   /// Returns true if:
   /// - Metadata is within the 64KB limit
   /// - No processing is in progress
   /// - Final rendered clip is available
   /// - Required public audio attribution is valid
-  bool get isValidToPost =>
-      !metadataLimitReached &&
+  bool get isValidToPost => _readyToPost && !metadataLimitReached;
+
+  bool get _readyToPost =>
       !isProcessing &&
       finalRenderedClip != null &&
       hasValidPublicAudioAttribution;
@@ -481,6 +568,14 @@ class VideoEditorProviderState {
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
+    Map<int, VideoSeriesPartDetails>? seriesParts,
+    int? seriesPartsPublished,
+    String? seriesEpisodeNotAdded,
+    bool clearSeriesEpisodeNotAdded = false,
+    Duration? seriesPublishedUntil,
+    SeriesCheckpoint? seriesCheckpoint,
+    List<DivineVideoClip>? seriesOriginalClips,
+    bool clearSeriesPublishedUntil = false,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
     // false below, so passing either as `true` in the same call would be
@@ -577,6 +672,16 @@ class VideoEditorProviderState {
       customThumbnailPath: clearCustomThumbnailPath
           ? null
           : (customThumbnailPath ?? this.customThumbnailPath),
+      seriesParts: seriesParts ?? this.seriesParts,
+      seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
+      seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
+          ? null
+          : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+      seriesCheckpoint: seriesCheckpoint ?? this.seriesCheckpoint,
+      seriesOriginalClips: seriesOriginalClips ?? this.seriesOriginalClips,
+      seriesPublishedUntil: clearSeriesPublishedUntil
+          ? null
+          : (seriesPublishedUntil ?? this.seriesPublishedUntil),
     );
   }
 }

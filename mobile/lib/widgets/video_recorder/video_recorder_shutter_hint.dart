@@ -101,7 +101,8 @@ class _VideoRecorderShutterHintState
     }
 
     final hintText = switch (recorderMode) {
-      VideoRecorderMode.capture => context.l10n.videoRecorderShutterHintCapture,
+      VideoRecorderMode.capture || VideoRecorderMode.sixtySeconds =>
+        context.l10n.videoRecorderShutterHintCapture,
       VideoRecorderMode.stopMotion =>
         context.l10n.videoRecorderShutterHintStopMotion,
       VideoRecorderMode.classic => context.l10n.videoRecorderShutterHintClassic,

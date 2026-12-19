@@ -8377,6 +8377,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get publishErrorGeneric => '出了点问题，请重试。';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded => '这一集已发布，但还没加入你的系列。请重试以添加。';
+
+  @override
   String get publishErrorRateLimited => '现在上传太多了。等一会儿再试。';
 
   @override
@@ -14600,6 +14603,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '拖动进度选择封面帧';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '第 $number 集，共 $count 集';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => '在此剪切';
+
+  @override
+  String get videoEditorSeriesRemoveCut => '移除剪切点';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '第 $first 集与第 $second 集之间的剪切点';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60秒系列';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '一分钟，分集发布';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine 视频最长 6.3 秒，所以你的一分钟会被剪成几集，按顺序作为系列发布。想换个剪法？在编辑器中移动或添加剪切点。';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '搜索或添加标签';
 
   @override
@@ -18135,6 +18164,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds => '最长拍摄一分钟，作为系列发布';
 
   @override
   String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';

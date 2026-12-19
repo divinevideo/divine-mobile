@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/routes/library_routes.dart';
@@ -23,7 +24,13 @@ import 'package:openvine/widgets/video_metadata/video_series_scheduled_snack_bar
 /// Handles shared gallery-save logic for both actions (DRY).
 class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   /// Creates a video metadata bottom bar.
-  const VideoMetadataCaptureBottomBar({super.key});
+  const VideoMetadataCaptureBottomBar({
+    this.retrySeriesMembership = false,
+    super.key,
+  });
+
+  /// The video is already posted. Only adding the episode to its list failed.
+  final bool retrySeriesMembership;
 
   void _showStatusSnackBar(
     BuildContext context, {
@@ -123,8 +130,10 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
       // it failed does not copy the video twice.
       await notifier.createRequestedSeries();
       if (!context.mounted) return;
-      await saveToGallery(context, ref);
-      if (!context.mounted) return;
+      if (!retrySeriesMembership) {
+        await saveToGallery(context, ref);
+        if (!context.mounted) return;
+      }
 
       await notifier.postVideo(context);
     } on VideoSeriesScheduledException {
@@ -154,12 +163,18 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
           crossAxisAlignment: .end,
           spacing: 10,
           children: [
+            if (!retrySeriesMembership)
+              Expanded(
+                child: _SaveForLaterButton(
+                  onTap: () => _onSaveForLater(context, ref),
+                ),
+              ),
             Expanded(
-              child: _SaveForLaterButton(
-                onTap: () => _onSaveForLater(context, ref),
+              child: _PostButton(
+                onTap: () => _onPost(context, ref),
+                retrySeriesMembership: retrySeriesMembership,
               ),
             ),
-            Expanded(child: _PostButton(onTap: () => _onPost(context, ref))),
           ],
         ),
       ),
@@ -227,15 +242,18 @@ class _SaveForLaterButton extends ConsumerWidget {
 /// Filled button to publish the video to the feed.
 class _PostButton extends ConsumerWidget {
   /// Creates a post button.
-  const _PostButton({required this.onTap});
+  const _PostButton({required this.onTap, required this.retrySeriesMembership});
+
+  final bool retrySeriesMembership;
 
   /// Called when the button is tapped.
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(clipManagerProvider);
     final isValidToPost = ref.watch(
-      videoEditorProvider.select((s) => s.isValidToPost),
+      videoEditorProvider.select((s) => s.isValidToPostFor(timeline)),
     );
     // A post time turns "Post" into "Schedule" (#3538).
     final scheduledAt = ref.watch(
@@ -245,11 +263,18 @@ class _PostButton extends ConsumerWidget {
       videoEditorProvider.select((s) => s.isPosting),
     );
     final l10n = context.l10n;
+    final actionLabel = switch ((retrySeriesMembership, scheduledAt)) {
+      (true, _) => l10n.commonRetry,
+      (false, null) => null,
+      _ => l10n.videoMetadataScheduleButton,
+    };
     final String hint;
     if (isPosting) {
       hint = l10n.videoMetadataPostingVideoHint;
     } else if (!isValidToPost) {
       hint = l10n.videoMetadataFormNotReadyHint;
+    } else if (retrySeriesMembership) {
+      hint = l10n.publishErrorSeriesEpisodeNotAdded;
     } else if (scheduledAt != null) {
       hint = l10n.videoMetadataScheduleVideoHint(
         formatScheduledDateTime(context, scheduledAt),
@@ -266,9 +291,7 @@ class _PostButton extends ConsumerWidget {
       child: Semantics(
         identifier: 'post_button',
         // The child's text is excluded below, so the name has to follow it.
-        label: scheduledAt == null
-            ? l10n.videoMetadataPostSemanticLabel
-            : l10n.videoMetadataScheduleButton,
+        label: actionLabel ?? l10n.videoMetadataPostSemanticLabel,
         hint: hint,
         button: true,
         enabled: enabled,
@@ -278,9 +301,7 @@ class _PostButton extends ConsumerWidget {
           onPressed: enabled ? onTap : null,
           expanded: true,
           isLoading: isPosting,
-          label: scheduledAt == null
-              ? l10n.videoMetadataPostButton
-              : l10n.videoMetadataScheduleButton,
+          label: actionLabel ?? l10n.videoMetadataPostButton,
         ),
       ),
     );

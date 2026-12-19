@@ -9015,6 +9015,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get publishErrorGeneric => 'Qualcosa è andato storto. Riprova.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Questo episodio è online, ma non è ancora nella tua serie. Riprova per aggiungerlo.';
+
+  @override
   String get publishErrorRateLimited =>
       'Troppi caricamenti in questo momento. Aspetta un attimo e riprova.';
 
@@ -15682,6 +15686,32 @@ class AppLocalizationsIt extends AppLocalizations {
       'Scorri il video per selezionare il fotogramma di copertina';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episodio $number di $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Taglia qui';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Rimuovi taglio';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Taglio tra l’episodio $first e l’episodio $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Serie 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Un minuto, in episodi';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'I video di Divine durano al massimo 6,3 secondi, quindi il tuo minuto viene tagliato in episodi pubblicati in ordine come una serie. Vuoi tagli diversi? Spostali o aggiungine altri nell’editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cerca o aggiungi tag';
 
   @override
@@ -19514,6 +19544,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Tieni premuto ovunque per loop quadrati da 6s';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Fino a un minuto, pubblicato come serie';
 
   @override
   String get videoRecorderModeHintUpload =>

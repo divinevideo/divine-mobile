@@ -60,6 +60,10 @@ void main() {
         CameraTipsContext.fromRecorderMode(VideoRecorderMode.upload),
         CameraTipsContext.recorderUpload,
       );
+      expect(
+        CameraTipsContext.fromRecorderMode(VideoRecorderMode.sixtySeconds),
+        CameraTipsContext.recorderCapture,
+      );
     });
 
     test('maps SubEditorType and null main editor', () {

@@ -36,6 +36,7 @@ import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/schedule_time_policy.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -967,6 +968,23 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       challengeContext: _challengeContext,
       shareReplyToFeed: state.shareReplyToFeed,
       seriesSelection: state.seriesSelection,
+      maxOutputDuration: _clipManager.postsAsSeries
+          ? _clipManager.maxOutputDuration
+          : null,
+      seriesParts: _clipManager.postsAsSeries ? state.seriesParts : const {},
+      seriesCuts: _clipManager.postsAsSeries
+          ? _clipManager.seriesCuts
+          : const [],
+      seriesPartsPublished: _clipManager.postsAsSeries
+          ? state.seriesPartsPublished
+          : 0,
+      seriesEpisodeNotAdded: _clipManager.postsAsSeries
+          ? state.seriesEpisodeNotAdded
+          : null,
+      seriesCheckpoint: state.seriesCheckpoint,
+      seriesPublishedUntil: _clipManager.postsAsSeries
+          ? state.seriesPublishedUntilFor(_clips)
+          : null,
     );
   }
 
@@ -1580,6 +1598,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
                 ScheduleTimeValidation.ok
         ? savedScheduledAt
         : null;
+    final resumePosition = draft.seriesResumePosition;
     final restoredTags = HashtagExtractor.normalizeVideoHashtags(
       draft.hashtags,
     ).toSet();
@@ -1625,13 +1644,29 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clearThumbnailTimestamp: draft.thumbnailTimestamp == null,
       customThumbnailPath: draft.customThumbnailPath,
       clearCustomThumbnailPath: draft.customThumbnailPath == null,
+      seriesParts: draft.seriesParts,
+      // Parts already out stay out: posting the draft again goes on after them.
+      seriesPartsPublished: draft.seriesPartsPublished,
+      seriesEpisodeNotAdded: draft.seriesEpisodeNotAdded,
+      clearSeriesEpisodeNotAdded: draft.seriesEpisodeNotAdded == null,
+      seriesOriginalClips: resumePosition == null ? const [] : draft.clips,
+      seriesCheckpoint: draft.seriesProgress,
+      seriesPublishedUntil: resumePosition,
+      clearSeriesPublishedUntil: resumePosition == null,
     );
 
     // Restoring is read-only: don't autosave here. An autosave would bump the
     // draft's lastModified (reordering it to the top of the drafts list as if
     // freshly saved) and invalidate/delete the finalRenderedClip we just
     // restored above — mutating a draft the user only opened to view (#5956).
-    _clipManager.replaceClips(clipsWithThumbnails, autosave: false);
+    // A 60s draft reopens with its minute, so the editor renders all of it
+    // and the post goes out as a series again.
+    _clipManager
+      ..setMaxOutputDuration(
+        draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
+      )
+      ..replaceClips(clipsWithThumbnails, autosave: false)
+      ..setSeriesCuts(draft.seriesCuts, autosave: false);
     if (clipsWithThumbnails.isEmpty) {
       Log.warning(
         '⚠️ Draft restored with no clips',
@@ -1731,6 +1766,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       return null;
     }
     final kept = autosave.duplicate().copyWith(
+      // Keeping a session moves the same project out of the autosave slot.
+      seriesSelection: autosave.seriesSelection,
+      seriesPartsPublished: autosave.seriesPartsPublished,
+      seriesCheckpoint: autosave.seriesCheckpoint,
+      seriesPublishedUntil: autosave.seriesPublishedUntil,
+      seriesEpisodeNotAdded: autosave.seriesEpisodeNotAdded,
       challengeContext: autosave.challengeContext,
       scheduledAt: autosave.scheduledAt,
       skipUpdateLastModified: true,
@@ -1795,6 +1836,40 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         category: .video,
       );
     }
+  }
+
+  /// Sets the title or description of a later part of a 60s recording.
+  ///
+  /// [index] counts from zero and must be past the first part, whose text is
+  /// the post's own ([updateMetadata]). Each later part keeps its own text.
+  void updateSeriesPart(int index, {String? title, String? description}) {
+    assert(index > 0, 'The first part uses updateMetadata');
+    final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
+    final next = current.copyWith(
+      title: title?.trim(),
+      description: description?.trim(),
+    );
+    if (next == current) return;
+    state = state.copyWith(seriesParts: {...state.seriesParts, index: next});
+    triggerAutosave();
+  }
+
+  /// Sets the cover of a later part of a 60s recording to the frame at
+  /// [timestamp] in the whole rendered video.
+  void updateSeriesPartCover(int index, Duration timestamp) {
+    assert(index > 0, 'The first part uses updateCover');
+    final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
+    state = state.copyWith(
+      seriesParts: {
+        ...state.seriesParts,
+        index: current.copyWith(coverTimestamp: timestamp),
+      },
+    );
+    runProviderDetached(
+      autosaveChanges(),
+      'autosave the updated series part cover',
+      logName: 'VideoEditorNotifier',
+    );
   }
 
   // === RENDERING & PUBLISHING ===
@@ -1932,6 +2007,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final stillStickers = state.stillStickers;
     final editorStateHistory = state.editorStateHistory;
     final renderDraftId = draftId;
+    final maxOutputDuration = clipManager.maxOutputDuration;
     // Take the cover at the same moment as the other export inputs.
     final coverTimestamp = state.customThumbnailPath == null
         ? state.thumbnailTimestamp
@@ -1970,6 +2046,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         parameters: parameters,
         editorStateHistory: editorStateHistory,
         taskId: renderDraftId,
+        // A 60s recording renders its whole minute; publishing cuts it into
+        // parts.
+        maxOutputDuration: maxOutputDuration,
         coverTimestamp: coverTimestamp,
         recorder: trace,
       );
@@ -2178,6 +2257,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         clips: _clips,
         editorStateHistory: state.editorStateHistory,
         parameters: _buildRenderParameters(),
+        maxOutputDuration: _clipManager.maxOutputDuration,
       );
 
       // A newer render/re-sign superseded this one — discard.
@@ -2338,7 +2418,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Throws:
   ///
   /// * [StateError] if no rendered clip exists or the state is not
-  ///   [VideoEditorProviderState.isValidToPost].
+  ///   [VideoEditorProviderState.isValidToPostFor].
   /// * [VideoSeriesScheduledException] if the post would join a series and
   ///   also has a post time. Nothing was created or published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
@@ -2352,11 +2432,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         category: .video,
       );
       throw StateError('Cannot post video without a rendered clip');
-    } else if (!state.isValidToPost) {
+    }
+    final timeline = ref.read(clipManagerProvider);
+    if (!state.isValidToPostFor(timeline)) {
       Log.error(
         '❌ Cannot post video: metadata invalid '
         '(title empty: ${state.title.isEmpty}, '
-        'limit reached: ${state.metadataLimitReached})',
+        'limit reached: ${state.metadataLimitReachedFor(timeline)})',
         name: 'VideoEditorNotifier',
         category: .video,
       );
@@ -2414,6 +2496,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       throw const VideoSeriesScheduledException();
     }
     if (requested is! NewVideoSeries) return;
+    if (state.metadataLimitReachedFor(ref.read(clipManagerProvider))) {
+      throw const VideoSeriesNotCreatedException();
+    }
     final created = await (_seriesCreation ??= createSeries(
       requested,
     ).whenComplete(() => _seriesCreation = null));

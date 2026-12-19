@@ -8903,6 +8903,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get publishErrorGeneric => 'Sesuatu telah berlaku. Sila cuba lagi.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Episod ini sudah disiarkan, tetapi belum ada dalam siri anda. Cuba lagi untuk menambahkannya.';
+
+  @override
   String get publishErrorRateLimited =>
       'Terlalu banyak muat naik sekarang. Tunggu sebentar dan cuba lagi.';
 
@@ -15489,6 +15493,32 @@ class AppLocalizationsMs extends AppLocalizations {
       'Gerak melalui video untuk memilih bingkai muka depan';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episod $number daripada $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Potong di sini';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Buang potongan';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Potongan antara episod $first dan episod $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Siri 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Satu minit, dalam episod';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine paling lama 6.3 saat, jadi minit anda dipotong kepada episod yang disiarkan mengikut urutan sebagai satu siri. Mahu potongan lain? Alihkan atau tambah potongan dalam editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambah tag';
 
   @override
@@ -19249,6 +19279,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Tahan di mana-mana untuk gelung segi empat 6s';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Rakam sehingga satu minit, disiarkan sebagai siri';
 
   @override
   String get videoRecorderModeHintUpload =>

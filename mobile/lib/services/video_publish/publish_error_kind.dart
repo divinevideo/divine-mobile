@@ -132,6 +132,10 @@ enum PublishErrorKind {
   /// UTF-8 metadata budget. The user must shorten the metadata before posting.
   metadataLimitReached,
 
+  /// A part of a 60s series went out, but its series does not hold it. A
+  /// retry adds it to the series instead of posting it again.
+  seriesEpisodeNotAdded,
+
   /// Unclassified failure — generic "try again" copy.
   generic,
 }

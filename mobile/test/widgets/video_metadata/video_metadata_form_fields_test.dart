@@ -20,6 +20,7 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -59,6 +60,7 @@ void main() {
       bool publishingIdeasEnabled = false,
       bool videoSeriesEnabled = false,
       bool seriesPlayerEnabled = true,
+      bool sixtySecondRecording = false,
       VideoReplyContext? replyContext,
       String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
@@ -79,7 +81,9 @@ void main() {
           isFeatureEnabledProvider(
             FeatureFlag.publishingIdeas,
           ).overrideWithValue(publishingIdeasEnabled),
-          clipManagerProvider.overrideWith(_IdeasClipManager.new),
+          clipManagerProvider.overrideWith(
+            () => _IdeasClipManager(sixtySeconds: sixtySecondRecording),
+          ),
           isFeatureEnabledProvider(
             FeatureFlag.videoSeries,
           ).overrideWithValue(videoSeriesEnabled),
@@ -216,6 +220,107 @@ void main() {
       expect(mockNotifier.lastDescription, equals('A description'));
     });
 
+    group('series part', () {
+      final state = VideoEditorProviderState(
+        title: 'Summit day',
+        description: 'The whole climb',
+        seriesParts: const {
+          1: VideoSeriesPartDetails(title: 'The climb'),
+          2: VideoSeriesPartDetails(description: 'Made it'),
+        },
+      );
+
+      Future<_MockVideoEditorNotifier> pumpPart(
+        WidgetTester tester,
+        ValueNotifier<int> partIndex,
+      ) async {
+        final notifier = _MockVideoEditorNotifier(state);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(createMockAuthService()),
+              videoEditorProvider.overrideWith(() => notifier),
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(false),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: partIndex,
+                    builder: (_, index, _) =>
+                        VideoMetadataFormFields(seriesPartIndex: index),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return notifier;
+      }
+
+      Finder field(String label) => find.byWidgetPredicate(
+        (w) => w is DivineTextField && w.labelText == label,
+      );
+
+      String textOf(WidgetTester tester, String label) =>
+          tester.widget<DivineTextField>(field(label)).controller!.text;
+
+      testWidgets('shows the text of the open part', (tester) async {
+        final partIndex = ValueNotifier(1);
+        addTearDown(partIndex.dispose);
+        await pumpPart(tester, partIndex);
+
+        expect(textOf(tester, 'Title'), equals('The climb'));
+        expect(textOf(tester, 'Description'), isEmpty);
+
+        partIndex.value = 2;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), isEmpty);
+        expect(textOf(tester, 'Description'), equals('Made it'));
+
+        partIndex.value = 0;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), equals('Summit day'));
+        expect(textOf(tester, 'Description'), equals('The whole climb'));
+      });
+
+      testWidgets("leaves a later part's empty field empty", (tester) async {
+        final partIndex = ValueNotifier(2);
+        addTearDown(partIndex.dispose);
+        await pumpPart(tester, partIndex);
+
+        expect(textOf(tester, 'Title'), isEmpty);
+        expect(find.text('Summit day'), findsNothing);
+
+        partIndex.value = 1;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Description'), isEmpty);
+        expect(find.text('The whole climb'), findsNothing);
+      });
+
+      testWidgets('writes a later part, not the post', (tester) async {
+        final partIndex = ValueNotifier(1);
+        addTearDown(partIndex.dispose);
+        final notifier = await pumpPart(tester, partIndex);
+
+        await tester.enterText(field('Title'), 'The scramble');
+        await tester.enterText(field('Description'), 'Hands needed');
+        await tester.pumpAndSettle();
+
+        expect(
+          notifier.seriesPartEdits,
+          equals([(1, 'The scramble', null), (1, null, 'Hands needed')]),
+        );
+        expect(notifier.lastTitle, isNull);
+        expect(notifier.lastDescription, isNull);
+      });
+    });
+
     group('post time tile (#3538)', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -270,6 +375,35 @@ void main() {
 
         expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
         expect(gapBetweenExpirationAndCollaborators(tester), equals(16));
+      });
+
+      testWidgets('hides for a 60s recording, which keeps its series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, sixtySecondRecording: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
+      });
+
+      testWidgets('shows a post time a 60s draft already holds, so it can be '
+          'cleared', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            sixtySecondRecording: true,
+            state: VideoEditorProviderState(
+              scheduledAt: DateTime.utc(2030, 1, 1, 9),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
       });
     });
 
@@ -1110,6 +1244,13 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     if (description != null) lastDescription = description;
   }
 
+  final seriesPartEdits = <(int, String?, String?)>[];
+
+  @override
+  void updateSeriesPart(int index, {String? title, String? description}) {
+    seriesPartEdits.add((index, title, description));
+  }
+
   @override
   void setShareReplyToFeed(bool shareReplyToFeed) {
     lastShareReplyToFeed = shareReplyToFeed;
@@ -1137,8 +1278,17 @@ class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
 }
 
 class _IdeasClipManager extends ClipManagerNotifier {
+  _IdeasClipManager({this.sixtySeconds = false});
+
+  /// Whether the clips are a 60s recording, posted as a series.
+  final bool sixtySeconds;
+
   @override
-  ClipManagerState build() => ClipManagerState();
+  ClipManagerState build() => sixtySeconds
+      ? ClipManagerState(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        )
+      : ClipManagerState();
 }
 
 /// The account's lists, loaded without a list service: no series to offer.

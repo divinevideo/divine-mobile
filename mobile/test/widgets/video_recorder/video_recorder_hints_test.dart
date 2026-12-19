@@ -95,6 +95,19 @@ void main() {
       expect(hintOpacity(tester), 0);
     });
 
+    testWidgets('describes the 60s mode when switching to it', (tester) async {
+      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
+      await tester.pump();
+
+      await tester.pumpWidget(
+        buildHint(mode: VideoRecorderMode.sixtySeconds, selectionRevision: 1),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text(l10n.videoRecorderModeHintSixtySeconds), findsOneWidget);
+      expect(hintOpacity(tester), 1);
+    });
+
     testWidgets('hides immediately when isHidden becomes true', (tester) async {
       await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
       await tester.pumpWidget(
@@ -227,6 +240,24 @@ void main() {
 
       expect(
         hintOpacity(tester, l10n.videoRecorderShutterHintStopMotion),
+        equals(1),
+      );
+    });
+
+    testWidgets('shows the capture hint in 60s mode', (tester) async {
+      await tester.pumpWidget(
+        buildShutterHint(
+          state: const VideoRecorderBlocState(
+            isCameraInitialized: true,
+            canRecord: true,
+            recorderMode: VideoRecorderMode.sixtySeconds,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        hintOpacity(tester, l10n.videoRecorderShutterHintCapture),
         equals(1),
       );
     });

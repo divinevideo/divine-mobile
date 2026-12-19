@@ -33,7 +33,9 @@ enum CameraTipsContext {
   /// Maps a [VideoRecorderMode] to its [CameraTipsContext].
   static CameraTipsContext fromRecorderMode(VideoRecorderMode mode) =>
       switch (mode) {
-        VideoRecorderMode.capture => CameraTipsContext.recorderCapture,
+        // 60s records like capture and only stops later.
+        VideoRecorderMode.capture ||
+        VideoRecorderMode.sixtySeconds => CameraTipsContext.recorderCapture,
         VideoRecorderMode.stopMotion => CameraTipsContext.recorderStopMotion,
         VideoRecorderMode.together => CameraTipsContext.recorderTogether,
         VideoRecorderMode.classic => CameraTipsContext.recorderClassic,

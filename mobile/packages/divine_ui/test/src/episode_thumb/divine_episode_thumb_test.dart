@@ -2,14 +2,28 @@
 // ABOUTME: episode strip with its number and how much was watched.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   group(DivineEpisodeThumb, () {
+    // A run from mobile/ bundles the app's fonts, and one that finishes loading
+    // as a test ends fails it. A run from the package has none to load.
+    setUpAll(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final assets = await AssetManifest.loadFromAssetBundle(rootBundle);
+      if (!assets.listAssets().any((asset) => asset.contains('Inter-'))) return;
+      final _ = VineTheme.theme;
+      VineTheme.labelSmallFont();
+      await GoogleFonts.pendingFonts();
+    });
+
     Widget buildSubject({
       DivineEpisodeThumbStatus status = DivineEpisodeThumbStatus.unwatched,
       double progress = 0,
+      bool showsProgress = true,
       bool isNew = false,
       Widget? thumbnail,
       VoidCallback? onTap,
@@ -27,6 +41,7 @@ void main() {
                 episodeLabel: '4',
                 status: status,
                 progress: progress,
+                showsProgress: showsProgress,
                 isNew: isNew,
                 thumbnail: thumbnail,
                 onTap: onTap,
@@ -79,6 +94,22 @@ void main() {
         );
 
         expect(filledWidth(tester), DivineEpisodeThumb.thumbnailWidth / 2);
+      });
+
+      testWidgets('the picture alone without showsProgress', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            status: DivineEpisodeThumbStatus.current,
+            progress: 0.5,
+            showsProgress: false,
+          ),
+        );
+
+        expect(find.byType(FractionallySizedBox), findsNothing);
+        expect(
+          tester.getSize(find.byType(DivineEpisodeThumb)).height,
+          DivineEpisodeThumb.thumbnailHeight,
+        );
       });
 
       testWidgets('a full bar when progress runs past the end', (tester) async {
