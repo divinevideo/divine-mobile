@@ -99,6 +99,7 @@ void main() {
           awaitRecipientOk: any(named: 'awaitRecipientOk'),
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((_) async => const NIP17SendResult.failure('stubbed'));
       when(
@@ -189,6 +190,7 @@ void main() {
           awaitRecipientOk: any(named: 'awaitRecipientOk'),
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       );
     });
@@ -267,6 +269,7 @@ void main() {
           awaitRecipientOk: any(named: 'awaitRecipientOk'),
           selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).called(1);
     });

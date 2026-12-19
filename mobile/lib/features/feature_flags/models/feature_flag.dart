@@ -158,6 +158,15 @@ enum FeatureFlag {
         'until other messaging apps are checked to ignore it.',
     audience: FeatureFlagAudience.internal,
   ),
+  dmTypingSend(
+    'DM Typing Signals Sent',
+    'Tell the person you are writing to that you are typing, when you share '
+        'typing and their last message does. A signal goes only to the '
+        'Divine relay, and only if they list that relay as their DM inbox. '
+        'Off until the relay serves typing signals to their recipient alone '
+        '(#11819, divinevideo/divine-funnelcake#1810).',
+    audience: FeatureFlagAudience.internal,
+  ),
   videoSeries(
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '

@@ -1,5 +1,5 @@
 // ABOUTME: BLoC for the "Typing…" indicator in an open 1:1 conversation.
-// ABOUTME: Shows for 30 s after an accepted typing signal; a newer signal
+// ABOUTME: Shows for 35 s after an accepted typing signal; a newer signal
 // ABOUTME: restarts it and a new message from the peer clears it.
 
 import 'package:bloc/bloc.dart';

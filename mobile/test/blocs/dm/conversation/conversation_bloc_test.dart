@@ -16,6 +16,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -2666,6 +2667,191 @@ void main() {
       );
     });
 
+    group(ConversationComposerTyped, () {
+      setUp(() {
+        when(
+          () => mockDmRepository.sendTypingSignal(
+            peerPubkey: any(named: 'peerPubkey'),
+            canContinue: any(named: 'canContinue'),
+          ),
+        ).thenAnswer((_) async => DmTypingSendOutcome.sent);
+      });
+
+      test(
+        'closing the conversation revokes a pending typing signal',
+        () async {
+          final mayContinue = Completer<bool Function()>();
+          final signal = Completer<DmTypingSendOutcome>();
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenAnswer((call) {
+            mayContinue.complete(
+              call.namedArguments[#canContinue] as bool Function(),
+            );
+            return signal.future;
+          });
+          final bloc = buildBloc();
+          bloc.add(
+            const ConversationComposerTyped(
+              recipientPubkeys: [recipientPubkey],
+            ),
+          );
+
+          final canContinue = await mayContinue.future;
+          expect(canContinue(), isTrue);
+          final closing = bloc.close();
+          expect(canContinue(), isFalse);
+          signal.complete(DmTypingSendOutcome.dropped);
+          await closing;
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'asks the repository to signal for a 1:1 chat and emits nothing',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does nothing for a group',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey, recipientPubkey2],
+          ),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verifyNever(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does nothing when there is no other participant',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: []),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verifyNever(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'asks the repository again while an earlier request is still pending',
+        setUp: () {
+          final inFlight = Completer<DmTypingSendOutcome>();
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenAnswer((_) => inFlight.future);
+          addTearDown(() => inFlight.complete(DmTypingSendOutcome.sent));
+        },
+        build: buildBloc,
+        act: (bloc) async {
+          const event = ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          );
+          bloc.add(event);
+          await pumpEventQueue();
+          bloc
+            ..add(event)
+            ..add(event);
+          await pumpEventQueue();
+        },
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).called(3);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'signals again once the previous signal has finished',
+        build: buildBloc,
+        act: (bloc) async {
+          const event = ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          );
+          bloc.add(event);
+          await pumpEventQueue();
+          bloc.add(event);
+        },
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).called(2);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'logs only the error type when the typing repository fails',
+        setUp: () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenThrow(
+            StateError('eligibility read failed for $recipientPubkey'),
+          );
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          final logs = LogCaptureService().getRecentLogs();
+          expect(
+            logs.map((entry) => entry.message),
+            contains('Typing signal request failed (StateError)'),
+          );
+          expect(
+            logs.map((entry) => '${entry.message} ${entry.error}'),
+            everyElement(isNot(contains(recipientPubkey))),
+          );
+        },
+      );
+    });
+
     group('video sends', () {
       setUpAll(() => registerFallbackValue(File('/documents/fallback.mp4')));
 
@@ -3381,6 +3567,34 @@ void main() {
             ),
           ),
         );
+      });
+    });
+
+    group(ConversationComposerTyped, () {
+      test('compares composer events by their recipients', () {
+        const event = ConversationComposerTyped(
+          recipientPubkeys: [recipientPubkey],
+        );
+        final recipients = [recipientPubkey];
+
+        expect(
+          ConversationComposerTyped(recipientPubkeys: recipients),
+          equals(event),
+        );
+        expect(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey2],
+          ),
+          isNot(equals(event)),
+        );
+      });
+
+      test('omits the recipient from diagnostic text', () {
+        const event = ConversationComposerTyped(
+          recipientPubkeys: [recipientPubkey],
+        );
+
+        expect(event.toString(), 'ConversationComposerTyped');
       });
     });
 

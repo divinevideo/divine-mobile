@@ -106,6 +106,7 @@ void main() {
           recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
           selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer(
         (_) async => NIP17SendResult.success(
@@ -199,6 +200,7 @@ void main() {
                     ),
                     selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;

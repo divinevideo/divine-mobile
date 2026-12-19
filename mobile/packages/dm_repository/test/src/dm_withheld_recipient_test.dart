@@ -127,6 +127,7 @@ void main() {
         recipientWrapNotifyRequest: any(named: 'recipientWrapNotifyRequest'),
         notifyRelayUrl: any(named: 'notifyRelayUrl'),
         onRecipientNotify: any(named: 'onRecipientNotify'),
+        onRecipientAccepted: any(named: 'onRecipientAccepted'),
       );
 
   Future<NIP17SendResult> ownCopyPublish() => messageService.publishSelfWrap(
@@ -506,6 +507,7 @@ void main() {
       recipientNotify: any(named: 'recipientNotify'),
       notifyRelayUrl: any(named: 'notifyRelayUrl'),
       onRecipientNotify: any(named: 'onRecipientNotify'),
+      onRecipientAccepted: any(named: 'onRecipientAccepted'),
     );
 
     setUp(() async {

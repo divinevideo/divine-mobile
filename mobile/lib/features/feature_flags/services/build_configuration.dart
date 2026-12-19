@@ -116,6 +116,10 @@ class BuildConfiguration {
         // Default OFF until at least two other NIP-17 clients are checked to
         // ignore the hidden kind-30078 handoff rumor.
         return const bool.fromEnvironment('FF_DM_PUSH_TICKET_HANDOFF');
+      case FeatureFlag.dmTypingSend:
+        // Default OFF until the Divine relay gives a typing wrap only to the
+        // person it is for (#11819, divinevideo/divine-funnelcake#1810).
+        return const bool.fromEnvironment('FF_DM_TYPING_SEND');
       case FeatureFlag.manageSeriesEpisodes:
         // Both Library and the creator's series page open the same editor.
         return const bool.fromEnvironment(
@@ -197,6 +201,8 @@ class BuildConfiguration {
         return 'FF_DM_PUSH_TICKET_ISSUANCE';
       case FeatureFlag.dmPushTicketHandoff:
         return 'FF_DM_PUSH_TICKET_HANDOFF';
+      case FeatureFlag.dmTypingSend:
+        return 'FF_DM_TYPING_SEND';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
       case FeatureFlag.manageSeriesEpisodes:

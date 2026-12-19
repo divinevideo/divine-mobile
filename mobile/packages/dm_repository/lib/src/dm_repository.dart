@@ -35,6 +35,7 @@ import 'package:dm_repository/src/dm_subject.dart';
 import 'package:dm_repository/src/dm_subscription_ids.dart';
 import 'package:dm_repository/src/dm_sync_state.dart';
 import 'package:dm_repository/src/dm_typing_receiver.dart';
+import 'package:dm_repository/src/dm_typing_sender.dart';
 import 'package:dm_repository/src/dm_typing_signals.dart';
 import 'package:dm_repository/src/dm_verify_isolate.dart';
 import 'package:dm_repository/src/dm_wrap_lookup.dart';
@@ -710,6 +711,11 @@ class DmRepository {
   /// after the in-repo [Log.error] call. Defaults to `null` so existing
   /// test fixtures keep working without rewiring; production wires it
   /// through `dmRepositoryProvider` to forward to Crashlytics.
+  ///
+  /// The streams [watchWrapAudience] and [watchTypingActive] return must emit
+  /// their current value as soon as they are listened to: typing waits for
+  /// the first value of a chat's eligibility, which needs both, before it
+  /// sends a signal.
   DmRepository({
     required NostrClient nostrClient,
     required DirectMessagesDao directMessagesDao,
@@ -751,12 +757,20 @@ class DmRepository {
     bool? Function()? ticketHandoffsEnabled,
     DmTypingPolicy? typingPolicy,
     Stream<bool> Function()? watchTypingActive,
+    bool Function()? isTypingSendEnabled,
+    Set<String> typingRelayAllowlist = const <String>{},
+    @visibleForTesting DateTime Function() typingNow = DateTime.now,
+    @visibleForTesting Duration Function()? typingMonotonicClock,
     @visibleForTesting DateTime Function() alertNow = DateTime.now,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
        _typingPolicy = typingPolicy ?? DmTypingPolicy.off,
        _watchTypingActive = watchTypingActive,
+       _isTypingSendEnabled = isTypingSendEnabled ?? _neverSendTyping,
+       _typingRelayAllowlist = typingRelayAllowlist,
+       _typingNow = typingNow,
+       _typingMonotonicClock = typingMonotonicClock,
        _pushTickets = pushTickets,
        _notify = notify,
        _notifyRequests = notifyRequestsDao,
@@ -806,8 +820,36 @@ class DmRepository {
   final DmTypingPolicy _typingPolicy;
 
   /// Whether the host app lifecycle currently allows keeping the typing read
-  /// open (false while `hidden`, `paused`, or `detached`).
+  /// open (false while `hidden`, `paused`, or `detached`). Each stream emits
+  /// its current value on listen.
   final Stream<bool> Function()? _watchTypingActive;
+
+  /// Whether typing signals may be sent now. It must be false whenever the
+  /// account cannot sign right now, such as a restored session with no
+  /// signer: it is asked before anything else, so a false answer costs no
+  /// signer call and no lookup. Off unless the app supplies it.
+  final bool Function() _isTypingSendEnabled;
+
+  static bool _neverSendTyping() => false;
+
+  /// The kinds of a message that restarts typing once the person's relay
+  /// accepts it.
+  static const Set<int> _typingMessageKinds = {
+    EventKind.privateDirectMessage,
+    EventKind.fileMessage,
+  };
+
+  /// Relays known to deliver typing wraps only to their recipients. Both
+  /// typing inbox discovery and the signal itself are limited to these relays.
+  /// A local URL is allowed only when configured here, as in the local stack.
+  final Set<String> _typingRelayAllowlist;
+
+  /// The clock typing signals are dated, spaced and aged by.
+  final DateTime Function() _typingNow;
+
+  /// A clock that cannot be set back, which times a typing signal's 30 s;
+  /// `null` reads the device's.
+  final Duration Function()? _typingMonotonicClock;
 
   /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
   /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
@@ -898,6 +940,9 @@ class DmRepository {
   /// remote-signer RPC each). Nullable to keep older test fixtures working
   /// without rewiring. See #5452.
   final ProcessedGiftWrapsDao? _processedGiftWrapsDao;
+
+  /// The owner's blocks, mutes and follows, `null` while unknown. Each stream
+  /// emits its current value on listen.
   final Stream<DmWrapAudience?> Function(String owner)? _watchWrapAudience;
 
   /// Resolves only verified inbound rows belonging to the current account.
@@ -7077,18 +7122,7 @@ class DmRepository {
     String pubkey,
     _DmRelayListSource source,
   ) {
-    // Accept both `relay` (the kind-10050 spec tag) and `r` tags. The whole
-    // point of #4974 is reading a 10050 a user advertised from ANOTHER client,
-    // and some clients write `r` tags; within a kind-10050 event both
-    // unambiguously denote DM inbox relays. Matches divine-web's
-    // resolveDmReadRelays.
-    final advertised = [
-      for (final tag in list.tags)
-        if (tag.length >= 2 &&
-            (tag[0] == 'relay' || tag[0] == 'r') &&
-            tag[1].isNotEmpty)
-          tag[1],
-    ];
+    final advertised = _advertisedInboxRelays(list);
     final relays = _admitDmRelays(advertised, pubkey, source);
     if (relays.isNotEmpty) {
       return (state: _OwnDmInboxState.found, relays: relays);
@@ -7104,6 +7138,16 @@ class DmRepository {
     );
     return (state: _OwnDmInboxState.failed, relays: null);
   }
+
+  /// A kind-10050 names its inbox relays with `relay` tags. Some clients
+  /// use `r` instead, which also denotes an inbox relay in this event kind.
+  static List<String> _advertisedInboxRelays(Event list) => [
+    for (final tag in list.tags)
+      if (tag.length >= 2 &&
+          (tag[0] == 'relay' || tag[0] == 'r') &&
+          tag[1].isNotEmpty)
+        tag[1],
+  ];
 
   /// Runs one kind-10050 lookup leg, keeping why the client skipped it when
   /// it did.
@@ -8203,11 +8247,19 @@ class DmRepository {
         return _queuedForDelivery(rumor.id);
       }
     }
+    // Before the recipient publish: a typing signal still in flight must not
+    // be written once they have the message. It is released when their relay
+    // accepts the message, not after the sender's own copy (#11819).
+    _typingSender.messageStarting(recipientPubkey);
     final publishResult = await _sendRumorWithTimeout(
       generation: generation,
       rumor: rumor,
       recipientPubkey: recipientPubkey,
       notifyOutgoingId: outgoingDao == null ? null : rumor.id,
+      onRecipientAccepted: () {
+        if (_ingestSessionEnded(owner, generation)) return;
+        _typingSender.messageSent(recipientPubkey, rumor.createdAt);
+      },
       publishRefusal: _beforeDirectPublish(
         isVideoShare: isVideoShare,
         isGroupRow: false,
@@ -9426,6 +9478,8 @@ class DmRepository {
         _shareRefusal(isVideoShare, row.recipientPubkey) ??
         (keepsOrSettles ? await _heldRetryRefusal(rumor, row) : null);
     if (!isCurrent()) return _queuedForDelivery(rumorId);
+    final isTypingMessage =
+        !isGroupRow && _typingMessageKinds.contains(row.messageKind);
     final NIP17SendResult result;
     if (refusal != null) {
       result = refusal;
@@ -9446,10 +9500,19 @@ class DmRepository {
       );
     } else {
       Event? prebuiltOwnCopy;
+      // As in sendMessage: before the recipient publish, and released when
+      // their relay accepts it (#11819).
+      if (isTypingMessage) _typingSender.messageStarting(row.recipientPubkey);
       final publishResult = await _sendRumorWithTimeout(
         generation: generation,
         rumor: rumor,
         recipientPubkey: row.recipientPubkey,
+        onRecipientAccepted: isTypingMessage
+            ? () {
+                if (!isCurrent()) return;
+                _typingSender.messageSent(row.recipientPubkey, row.createdAt);
+              }
+            : null,
         targetRelays: inbox.relays,
         selfWrapTargetRelays: selfWrapRelays,
         awaitRecipientOk: true,
@@ -11306,6 +11369,11 @@ class DmRepository {
   /// [onSelfWrapDue] takes the sender's copy over instead, for a group send
   /// whose members share one copy (#10016). [withholdSelfWrap] wins when both
   /// are set.
+  ///
+  /// [onRecipientAccepted] runs once when the recipient's relay accepts the
+  /// wrap, before the sender's copy (see [NIP17MessageService.sendRumor]). It
+  /// can still run after the timeout here has settled the result, and for a
+  /// pool `OK` that [_holdFallbackPoolDelivery] later downgrades.
   Future<NIP17SendResult> _sendRumorWithTimeout({
     required int generation,
     required Event rumor,
@@ -11315,6 +11383,7 @@ class DmRepository {
     bool awaitRecipientOk = false,
     bool withholdSelfWrap = false,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    void Function()? onRecipientAccepted,
     Event? recipientWrap,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyOutgoingId,
@@ -11361,6 +11430,7 @@ class DmRepository {
         awaitRecipientOk: awaitRecipientOk,
         withholdSelfWrap: withholdSelfWrap,
         onSelfWrapDue: onSelfWrapDue,
+        onRecipientAccepted: onRecipientAccepted,
         recipientWrap: recipientWrap,
         publishRefusal: publishRefusal,
         canNotify: alerts ? canNotify : null,
@@ -11404,6 +11474,7 @@ class DmRepository {
     required bool awaitRecipientOk,
     required bool withholdSelfWrap,
     required void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    required void Function()? onRecipientAccepted,
     required Event? recipientWrap,
     required FutureOr<NIP17SendResult?> Function()? publishRefusal,
     required bool Function()? canNotify,
@@ -11436,6 +11507,7 @@ class DmRepository {
           // a sent-looking row for a message the recipient may never have
           // received (#6046). Reactions keep the service default.
           selfWrapOnSoftUnconfirmed: false,
+          onRecipientAccepted: onRecipientAccepted,
           onSelfWrapDue: withholdSelfWrap
               ? (_) => Log.info(
                   'Withholding the self-wrap for rumor ${rumor.id}: the '
@@ -13564,6 +13636,9 @@ class DmRepository {
     grant = await _issuedTicketGuard(originalRumor, recipient);
     if (ended()) return accountChanged;
     if (grant?.refusal() case final refused?) return refused;
+    // As for a text message: before the recipient publish, released when
+    // their relay accepts it (#11819).
+    _typingSender.messageStarting(recipient);
     DmNotifyRequest? armed;
     int? ackWatchUntil;
     NIP17SendResult? kept;
@@ -13581,6 +13656,10 @@ class DmRepository {
         selfWrapOnSoftUnconfirmed: false,
         sessionRefusal: () => ended() ? accountChanged : null,
         grantRefusal: grant?.refusal,
+        onRecipientAccepted: () {
+          if (ended()) return;
+          _typingSender.messageSent(recipient, rumorCreatedAt);
+        },
         canNotify: alerts ? canNotify : null,
         publishRefusal: () {
           if (ended()) return accountChanged;
@@ -17822,11 +17901,10 @@ class DmRepository {
   Stream<String> get userPubkeyStream => _userPubkeyController.stream;
 
   /// Emits the time (unix seconds) of each typing signal accepted from
-  /// [peerPubkey] while the 1:1 chat with them is open: the rumor's
-  /// `created_at`, capped at this device's clock like [DmMessage.createdAt],
-  /// so a message the peer sends after a signal is never older than it. Emits
-  /// `null` when the typing window closes (eligibility drops or the app is
-  /// hidden or paused) so an active indicator clears immediately.
+  /// [peerPubkey] while the 1:1 chat with them is open, using the rumor's
+  /// `created_at` capped at the local clock like stored messages. Emits `null`
+  /// when the typing window closes (eligibility drops or the app is hidden or
+  /// paused) to clear an active indicator.
   ///
   /// Listen while the chat is on screen and cancel when it closes. The
   /// kind-21059 read is open only while the chat is accepted, the peer is
@@ -17843,6 +17921,147 @@ class DmRepository {
   /// stream does.
   Stream<int?> watchTypingSignals({required String peerPubkey}) =>
       _typingReceiver.watch(peerPubkey: peerPubkey);
+
+  /// Watches whether the newest message [peerPubkey] sent in the 1:1 chat
+  /// with the current user carries the typing marker.
+  ///
+  /// Kind-4 rows count so a NIP-04 copy stored without tags, which drops its
+  /// NIP-17 twin, only turns a yes into a no. A row the peer later deleted
+  /// still counts: what they last wrote decides. False with no owner, no such
+  /// message, or tags that do not decode.
+  Stream<bool> watchPeerSharesTyping(String peerPubkey) {
+    final owner = _ownerPubkey;
+    if (owner == null) return Stream.value(false);
+    return _directMessagesDao
+        .watchNewestMessageFromSender(
+          conversationId: computeConversationId([owner, peerPubkey]),
+          senderPubkey: peerPubkey,
+          ownerPubkey: owner,
+          kinds: const {
+            EventKind.directMessage,
+            EventKind.privateDirectMessage,
+            EventKind.fileMessage,
+          },
+        )
+        .map((row) {
+          final tagsJson = row?.tagsJson;
+          if (tagsJson == null) return false;
+          try {
+            return dmSignalsListTyping(jsonDecode(tagsJson));
+          } on FormatException {
+            return false;
+          }
+        })
+        .distinct();
+  }
+
+  /// Sends one typing signal to [peerPubkey], the other person in an open
+  /// 1:1 chat, when every gate allows it, and says what happened.
+  ///
+  /// At most one signal goes to a person per [dmTypingSendInterval], and only
+  /// to their kind-10050 relays on the typing allowlist: never to the relay
+  /// pool, never a copy for this account, and no queue row, ledger row,
+  /// cached event or alert. A message to them stops a signal still in flight
+  /// as it starts going out. Once the recipient publish settles with a relay
+  /// acceptance, the next call may signal while this account's own copy is
+  /// still publishing. That signal is dated after the message.
+  ///
+  /// A refusal that takes no slot (`notEligible` from the chat's own check,
+  /// `peerDoesNotShare`, `noQualifyingRelay`) is repeated for
+  /// [dmTypingSendInterval] without checking again, until the person's relay
+  /// accepts a message to them. A `notEligible` from a missing session, a send
+  /// to oneself, the app not being in the foreground or the account's own
+  /// sharing or restriction is never repeated. The person's inbox lookup
+  /// stays cached across message acceptance, so `noQualifyingRelay` can return
+  /// until that lookup expires ([dmTypingInboxMemory]).
+  ///
+  /// [canContinue] lets the composer stop the signal when its chat closes.
+  ///
+  /// A refusing send policy or a failing signer is an outcome; an error
+  /// reading the chat's eligibility or the person's stored messages
+  /// propagates.
+  Future<DmTypingSendOutcome> sendTypingSignal({
+    required String peerPubkey,
+    bool Function()? canContinue,
+  }) => _typingSender.send(peerPubkey, canContinue: canContinue);
+
+  late final DmTypingSender _typingSender = DmTypingSender(
+    nostrClient: _nostrClient,
+    isEnabled: _isTypingSendEnabled,
+    policy: _typingPolicy,
+    session: () {
+      final owner = _ownerPubkey;
+      final signer = _signer;
+      if (_disposed || owner == null || signer == null) return null;
+      return (owner: owner, generation: _resetGeneration, signer: signer);
+    },
+    isCurrent: (session) =>
+        !_ingestSessionEnded(session.owner, session.generation),
+    watchEligibility: (peer) =>
+        _typingReceiver.watchEligibility(peerPubkey: peer),
+    watchPeerSharesTyping: watchPeerSharesTyping,
+    inboxRelays: _typingInbox,
+    isPermitted: (peer) async {
+      final service = _messageService;
+      return service != null && await service.preSendRefusal(peer) == null;
+    },
+    isHidden: (peer, owner) => _dmHiddenState(peer, owner: owner) != false,
+    now: _typingNow,
+    monotonicClock: _typingMonotonicClock,
+  );
+
+  /// Looks for [peer]'s inbox only on the relays that may carry their typing
+  /// signal. Querying the rest of the pool would reveal the peer and timing
+  /// of a keystroke to unrelated relays.
+  Future<DmTypingInbox> _typingInbox(String peer) async {
+    final targets = {
+      for (final url in _typingRelayAllowlist)
+        if (normalizeRelayUrl(url) case final String normalized)
+          if (_nostrClient.isRelayAllowed(normalized)) normalized,
+    };
+    if (targets.isEmpty) return (relays: null, unreadable: false);
+    try {
+      final read = await _nostrClient
+          .queryEventsDetailed(
+            [
+              nostr_filter.Filter(
+                authors: [peer],
+                kinds: const [EventKind.dmRelaysList],
+                limit: 1,
+              ),
+            ],
+            useCache: false,
+            tempRelays: targets.toList(),
+            relayTypes: const [RelayType.temp],
+            requireAllRelaysSettled: true,
+          )
+          .timeout(inboxResolutionBudget);
+      final lists = [
+        for (final event in read.events)
+          if (event.kind == EventKind.dmRelaysList && event.pubkey == peer)
+            event,
+      ]..sort(_compareInboxLists);
+      if (lists.isEmpty) {
+        return (relays: null, unreadable: read.timedOut || read.noRelays);
+      }
+      return (
+        relays: targets
+            .intersection(
+              _advertisedInboxRelays(
+                lists.first,
+              ).map(normalizeRelayUrl).whereType<String>().toSet(),
+            )
+            .toList(),
+        unreadable: false,
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Failed to resolve a typing inbox (${error.runtimeType})',
+        category: LogCategory.system,
+      );
+      return (relays: null, unreadable: true);
+    }
+  }
 
   late final DmTypingReceiver _typingReceiver = DmTypingReceiver(
     nostrClient: _nostrClient,

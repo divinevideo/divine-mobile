@@ -179,6 +179,87 @@ class RelayPool {
   final LinkedHashSet<String> _recentlyReleasedSubIds = LinkedHashSet<String>();
   static const int _recentlyReleasedSubIdLimit = 64;
 
+  /// Ids of the ordinary events (any kind but the ephemeral gift wrap) this
+  /// pool wrote, newest last. The `OK` and replay lines name an event only
+  /// when its id is here: a kind 21059 wrap carries a typing signal (#11819),
+  /// and its id is what would tie a support log to the moment someone typed.
+  /// Listing what is safe to name, rather than what is not, means an id that
+  /// was evicted or never sent loses detail instead of gaining it.
+  final LinkedHashSet<String> _ordinaryEventIds = LinkedHashSet<String>();
+
+  /// How many ids [_ordinaryEventIds] keeps before dropping the oldest.
+  @visibleForTesting
+  static const int ordinaryEventIdLimit = 1024;
+
+  static const String _unknownEventId = '<unknown event id>';
+  static const String _malformedEventId = '<malformed event id>';
+
+  /// The id of [message] when it is an ephemeral gift wrap EVENT.
+  String? _ephemeralWrapId(List<dynamic> message) {
+    if (message.length < 2 || message[0] != 'EVENT') return null;
+    final event = message[1];
+    if (event is! Map || event['kind'] != EventKind.ephemeralGiftWrap) {
+      return null;
+    }
+    final id = event['id'];
+    return id is String ? id : null;
+  }
+
+  /// Remembers the id of [message] when it is an EVENT of a known kind other
+  /// than the ephemeral gift wrap. A frame that cannot be classified is not
+  /// remembered.
+  void _rememberOrdinaryEvent(List<dynamic> message) {
+    if (message.length < 2 || message[0] != 'EVENT') return;
+    final event = message[1];
+    if (event is! Map) return;
+    final kind = event['kind'];
+    final id = event['id'];
+    if (kind is! int || kind == EventKind.ephemeralGiftWrap || id is! String) {
+      return;
+    }
+    _ordinaryEventIds
+      ..remove(id)
+      ..add(id);
+    if (_ordinaryEventIds.length > ordinaryEventIdLimit) {
+      _ordinaryEventIds.remove(_ordinaryEventIds.first);
+    }
+  }
+
+  /// Whether [id] may be named in a log: the 64-hex id of an ordinary event
+  /// this pool wrote, or of the AUTH answer it is still waiting on an `OK` for.
+  bool _isNameableEventId(Object? id) =>
+      id is String &&
+      _hexEventId.hasMatch(id) &&
+      (_ordinaryEventIds.contains(id) || _pendingAuthEvents.containsKey(id));
+
+  /// [eventId] for a log line when it is [_isNameableEventId], else a
+  /// placeholder: unknown for a well-formed id, malformed for anything that
+  /// cannot be an event id (the `OK` id slot is relay text until checked, and a
+  /// non-hex id cannot be a wrap id).
+  String _sentEventIdForLog(Object? eventId) {
+    if (_isNameableEventId(eventId)) return eventId as String;
+    return eventId is String && _hexEventId.hasMatch(eventId)
+        ? _unknownEventId
+        : _malformedEventId;
+  }
+
+  /// The developer log omits an id that is not [_isNameableEventId], and the
+  /// relay's free-text reply with it: the reply can quote the event or its
+  /// identifiers.
+  List<dynamic> _okFrameForLog(List<dynamic> frame) {
+    if (frame.length < 2 || _isNameableEventId(frame[1])) return frame;
+    return [
+      'OK',
+      _sentEventIdForLog(frame[1]),
+      if (frame.length > 2 && frame[2] is bool) frame[2],
+    ];
+  }
+
+  /// The developer log line for an `OK` [frame] from [relay].
+  @visibleForTesting
+  String okResponseLine(Relay relay, List<dynamic> frame) =>
+      '📡 OK response from ${relay.url}: ${_okFrameForLog(frame)}';
+
   List<EventFilter> eventFilters;
 
   Function(String, String)? onNotice;
@@ -459,11 +540,6 @@ class RelayPool {
   /// [_isExplicitAuthRequiredReason] and [_isRestrictedReason] read it too.
   String _closedReasonCategory(String reason) =>
       relayRefusalCategoryForDiagnostics(reason);
-
-  /// [eventId] when it is 64 lowercase hex characters, or a placeholder:
-  /// the `OK` id slot is relay text until checked.
-  static String _eventIdForDiagnostics(String eventId) =>
-      _hexEventId.hasMatch(eventId) ? eventId : '<malformed event id>';
 
   static final RegExp _hexEventId = RegExp(r'^[0-9a-f]{64}$');
 
@@ -791,7 +867,7 @@ class RelayPool {
       retry.resent = true;
       log(
         '🔐 Re-publishing auth-required EVENT after AUTH '
-        'eventId=$eventId relay=${relay.url}',
+        'eventId=${_sentEventIdForLog(eventId)} relay=${relay.url}',
       );
       retry.tracker.clearDeferredRejection(relay.url);
       final sent = await relay
@@ -851,13 +927,18 @@ class RelayPool {
   /// handshake succeeds, `authed` is set and nothing needs replaying at all.
   /// Deadline-bound publishes are excluded because [PublishTracker] already
   /// carries their message through [_trackAuthRequiredPublish]; retaining them
-  /// here as well would republish the same event twice after AUTH.
+  /// here as well would republish the same event twice after AUTH. Ephemeral
+  /// gift wraps are dropped if the first write does not deliver them.
   void _retainForAuthRetry(
     Relay relay,
     List<dynamic> message,
     DateTime? deadline,
   ) {
-    if (deadline != null || relay.relayStatus.authed) return;
+    if (deadline != null ||
+        relay.relayStatus.authed ||
+        _ephemeralWrapId(message) != null) {
+      return;
+    }
     relay.recordSentFrame(message);
   }
 
@@ -1748,16 +1829,38 @@ class RelayPool {
   }
 
   void _broadcaseToCache(Map<String, dynamic> event) {
+    // Not remembered in [_ordinaryEventIds]: this runs for every received
+    // event, and that volume would evict the ids of in-flight publishes.
     for (final relay in _cacheRelaysSnapshot()) {
       relay.send(["EVENT", event]);
     }
   }
 
-  String? _stringAt(Relay relay, List<dynamic> frame, int index, String field) {
+  /// The developer log text for a [frame] from [relay] whose field at [index]
+  /// should have been a [type] named [field].
+  @visibleForTesting
+  String malformedFrameLine(
+    Relay relay,
+    String field,
+    String type,
+    int index,
+    List<dynamic> frame,
+  ) =>
+      'Malformed relay frame from ${relay.url}: expected $field '
+      'as $type at index $index: $frame';
+
+  /// [frameForLog] stands in for [frame] in the malformed-frame log, for a
+  /// frame that names an id which must not be logged.
+  String? _stringAt(
+    Relay relay,
+    List<dynamic> frame,
+    int index,
+    String field, {
+    List<dynamic>? frameForLog,
+  }) {
     if (frame.length <= index || frame[index] is! String) {
       log(
-        'Malformed relay frame from ${relay.url}: expected $field '
-        'as String at index $index: $frame',
+        malformedFrameLine(relay, field, 'String', index, frameForLog ?? frame),
       );
       return null;
     }
@@ -1770,18 +1873,24 @@ class RelayPool {
     int index,
     String field, {
     required String defaultValue,
+    List<dynamic>? frameForLog,
   }) {
     if (frame.length <= index) {
       return defaultValue;
     }
-    return _stringAt(relay, frame, index, field);
+    return _stringAt(relay, frame, index, field, frameForLog: frameForLog);
   }
 
-  bool? _boolAt(Relay relay, List<dynamic> frame, int index, String field) {
+  bool? _boolAt(
+    Relay relay,
+    List<dynamic> frame,
+    int index,
+    String field, {
+    List<dynamic>? frameForLog,
+  }) {
     if (frame.length <= index || frame[index] is! bool) {
       log(
-        'Malformed relay frame from ${relay.url}: expected $field '
-        'as bool at index $index: $frame',
+        malformedFrameLine(relay, field, 'bool', index, frameForLog ?? frame),
       );
       return null;
     }
@@ -2671,10 +2780,13 @@ class RelayPool {
       final msgSubId = json[1];
       if (messageType == 'CLOSED' || messageType == 'NOTICE') {
         log('📡 Raw message from ${relay.url}: $json');
-      } else if (messageType != 'EVENT') {
+      } else if (messageType != 'EVENT' && messageType != 'OK') {
         // EVENT is excluded: it is the highest-volume frame, and a reconnect
-        // replays a whole subscription window at once. OK and COUNT log
-        // themselves below, so this mainly covers EOSE and unknown types.
+        // replays a whole subscription window at once. OK is excluded too:
+        // its second field is an event id, which may be an ephemeral gift
+        // wrap's this pool wrote, and OK logs itself below without naming
+        // one. COUNT logs itself below as well, so this mainly covers EOSE
+        // and unknown types.
         // Debug-only — the assert closure never runs in profile/release, and
         // logging here unconditionally cost ~6% of main-isolate CPU in
         // on-device profiling (#5957).
@@ -3590,12 +3702,26 @@ class RelayPool {
         }
       }
     } else if (messageType == "OK") {
-      log('📡 OK response from ${relay.url}: $json');
+      log(okResponseLine(relay, json));
 
+      // A mistyped field is logged with its frame, which can name a wrap.
+      final loggedFrame = _okFrameForLog(json);
       // Check if this OK is for an AUTH event
-      final eventId = _stringAt(relay, json, 1, 'OK event id');
+      final eventId = _stringAt(
+        relay,
+        json,
+        1,
+        'OK event id',
+        frameForLog: loggedFrame,
+      );
       if (eventId == null) return;
-      final success = _boolAt(relay, json, 2, 'OK success');
+      final success = _boolAt(
+        relay,
+        json,
+        2,
+        'OK success',
+        frameForLog: loggedFrame,
+      );
       if (success == null) return;
       final message = _optionalStringAt(
         relay,
@@ -3603,6 +3729,7 @@ class RelayPool {
         3,
         'OK message',
         defaultValue: '',
+        frameForLog: loggedFrame,
       );
       if (message == null) return;
       if (success) _onWatchedAcceptance(eventId, relay.url);
@@ -3613,7 +3740,8 @@ class RelayPool {
         RelayDiagnosticSite.requestSettlement,
         success ? RelayDiagnosticLevel.info : RelayDiagnosticLevel.warning,
         relay.url,
-        'Relay settled event ${_eventIdForDiagnostics(eventId)} with OK '
+        'Relay settled event '
+        '${_sentEventIdForLog(eventId)} with OK '
         'accepted=$success$settlementReason',
       );
 
@@ -3646,7 +3774,8 @@ class RelayPool {
           : null;
       if (pendingPublish != null && publishTracker == null) {
         log(
-          '📡 Ignoring OK for $eventId from ${relay.url}: not a publish target',
+          '📡 Ignoring OK for ${_sentEventIdForLog(eventId)} from '
+          '${relay.url}: not a publish target',
         );
       }
       if (publishTracker != null) {
@@ -4664,6 +4793,7 @@ class RelayPool {
     List<String>? targetRelays,
     DateTime? deadline,
   }) async {
+    _rememberOrdinaryEvent(message);
     final sentTo = <String>[];
     final attemptedRelayUrls = <String>{};
 

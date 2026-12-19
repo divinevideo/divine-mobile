@@ -66,6 +66,7 @@ import 'package:openvine/screens/inbox/conversation/dm_share_notice.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
+import 'package:openvine/screens/inbox/conversation/typing_input.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/conversation_focus_list.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
@@ -1351,10 +1352,33 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   /// The text last sent, put back if the send is refused as too long.
   String? _lastSubmitted;
 
+  /// The composer text the last change was compared against.
+  String _previousText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onComposerChanged);
+  }
+
   @override
   void dispose() {
-    _controller.dispose();
+    _controller
+      ..removeListener(_onComposerChanged)
+      ..dispose();
     super.dispose();
+  }
+
+  void _onComposerChanged() {
+    final current = _controller.text;
+    final typed = isTypingInput(previous: _previousText, current: current);
+    _previousText = current;
+    // Only a 1:1 chat signals. In a group every keystroke would become the
+    // bloc's last event, the one a crash report names.
+    if (!typed || widget.participantPubkeys.length != 1) return;
+    context.read<ConversationBloc>().add(
+      ConversationComposerTyped(recipientPubkeys: widget.participantPubkeys),
+    );
   }
 
   /// Records clips with the camera and puts them in the field.
@@ -1479,6 +1503,8 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
       listener: (context, state) {
         final rejected = _lastSubmitted;
         if (rejected == null || _controller.text.isNotEmpty) return;
+        // Putting the message back is not the person typing.
+        _previousText = rejected;
         _controller.value = TextEditingValue(
           text: rejected,
           selection: TextSelection.collapsed(offset: rejected.length),

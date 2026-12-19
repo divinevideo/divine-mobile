@@ -1319,6 +1319,233 @@ void main() {
         });
       });
 
+      group('onRecipientAccepted (typing release, #11819)', () {
+        const relay = 'wss://relay.example.com';
+
+        late int accepted;
+        late Completer<void> ownCopyReached;
+        late Completer<void> ownCopyGate;
+
+        setUp(() {
+          accepted = 0;
+          ownCopyReached = Completer<void>();
+          ownCopyGate = Completer<void>();
+        });
+
+        /// Answers the recipient wrap with [recipient]; the sender's own copy
+        /// waits for [ownCopyGate].
+        void answerRecipientWith(
+          PublishOutcome recipient, {
+          void Function()? afterRecipientPublish,
+        }) {
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((inv) async {
+            if (!isOwnCopy(inv.positionalArguments[0] as Event)) {
+              afterRecipientPublish?.call();
+              return recipient;
+            }
+            ownCopyReached.complete();
+            await ownCopyGate.future;
+            return outcome(accepted: const [relay]);
+          });
+        }
+
+        Future<NIP17SendResult> send({
+          void Function()? onRecipientAccepted,
+          List<String>? targetRelays,
+          bool selfWrapOnSoftUnconfirmed = false,
+          NIP17SendResult? Function()? sessionRefusal,
+          void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+        }) {
+          final rumor = okService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'hi',
+          );
+          return okService.sendRumor(
+            rumorEvent: rumor,
+            recipientPubkey: _recipientPubkey,
+            awaitRecipientOk: true,
+            selfWrapOnSoftUnconfirmed: selfWrapOnSoftUnconfirmed,
+            targetRelays: targetRelays,
+            sessionRefusal: sessionRefusal,
+            onSelfWrapDue: onSelfWrapDue,
+            onRecipientAccepted: onRecipientAccepted ?? () => accepted++,
+          );
+        }
+
+        test("runs once, before the sender's own copy is published", () async {
+          answerRecipientWith(outcome(accepted: const [relay]));
+
+          final sending = send();
+          await ownCopyReached.future;
+
+          expect(accepted, 1, reason: 'the own copy is still being published');
+          ownCopyGate.complete();
+          final result = await sending;
+          expect(result.success, isTrue);
+          expect(result.selfWrapPublished, isTrue);
+          expect(accepted, 1);
+        });
+
+        test('runs before the own copy is handed to onSelfWrapDue', () async {
+          answerRecipientWith(outcome(accepted: const [relay]));
+          final order = <String>[];
+
+          final result = await send(
+            onRecipientAccepted: () => order.add('accepted'),
+            onSelfWrapDue: (_) => order.add('copy due'),
+          );
+
+          expect(result.success, isTrue);
+          expect(order, ['accepted', 'copy due']);
+        });
+
+        test(
+          'runs for an OK from a relay the recipient wrap was routed to',
+          () async {
+            answerRecipientWith(outcome(accepted: const [relay]));
+            ownCopyGate.complete();
+
+            final result = await send(targetRelays: const [relay]);
+
+            expect(result.success, isTrue);
+            expect(accepted, 1);
+          },
+        );
+
+        test('does not run when a relay rejects the recipient wrap', () async {
+          answerRecipientWith(outcome(rejected: const {relay: 'blocked'}));
+
+          final result = await send();
+
+          expect(result.success, isFalse);
+          expect(accepted, 0);
+        });
+
+        test('does not run when no relay was reached', () async {
+          answerRecipientWith(outcome());
+
+          final result = await send();
+
+          expect(result.success, isFalse);
+          expect(result.reachedNoRelay, isTrue);
+          expect(accepted, 0);
+        });
+
+        test('does not run when the recipient wrap is unconfirmed', () async {
+          answerRecipientWith(outcome(noResponse: const [relay]));
+          ownCopyGate.complete();
+
+          final result = await send(selfWrapOnSoftUnconfirmed: true);
+
+          expect(result.retryablePending, isTrue);
+          expect(accepted, 0);
+        });
+
+        test('does not run when the only OK came from a relay outside the '
+            'route', () async {
+          answerRecipientWith(
+            outcome(accepted: const ['wss://elsewhere.example.com']),
+          );
+          ownCopyGate.complete();
+
+          final result = await send(
+            targetRelays: const [relay],
+            selfWrapOnSoftUnconfirmed: true,
+          );
+
+          expect(result.retryablePending, isTrue);
+          expect(accepted, 0);
+        });
+
+        test('does not run when the session ended while the recipient wrap '
+            'was publishing', () async {
+          var sessionEnded = false;
+          answerRecipientWith(
+            outcome(accepted: const [relay]),
+            afterRecipientPublish: () => sessionEnded = true,
+          );
+          ownCopyGate.complete();
+          const ended = NIP17SendResult.failure('account changed');
+
+          final result = await send(
+            sessionRefusal: () => sessionEnded ? ended : null,
+          );
+
+          expect(result.success, isFalse);
+          expect(accepted, 0);
+        });
+
+        test('does not fail the send when the callback throws', () async {
+          answerRecipientWith(outcome(accepted: const [relay]));
+          ownCopyGate.complete();
+
+          final result = await send(
+            onRecipientAccepted: () => throw StateError('callback failed'),
+          );
+
+          expect(result.success, isTrue);
+          expect(result.selfWrapPublished, isTrue);
+        });
+
+        test('logs only the type of a callback error', () async {
+          answerRecipientWith(outcome(accepted: const [relay]));
+          ownCopyGate.complete();
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+
+          final result = await send(
+            onRecipientAccepted: () =>
+                throw StateError('secret-detail-in-error'),
+          );
+
+          expect(result.success, isTrue);
+          final lines = [
+            for (final entry in LogCaptureService().getRecentLogs())
+              '${entry.message} ${entry.error ?? ''}',
+          ];
+          expect(lines.any((line) => line.contains('StateError')), isTrue);
+          expect(
+            lines.any((line) => line.contains('secret-detail-in-error')),
+            isFalse,
+          );
+        });
+
+        test('is not reported by the frame-accept path', () async {
+          when(() => mockNostrClient.publishEvent(any())).thenAnswer(
+            (
+              inv,
+            ) async =>
+                PublishSuccess(event: inv.positionalArguments[0] as Event),
+          );
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((_) async => outcome(accepted: const [relay]));
+          final rumor = okService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'hi',
+          );
+
+          final result = await okService.sendRumor(
+            rumorEvent: rumor,
+            recipientPubkey: _recipientPubkey,
+            onRecipientAccepted: () => accepted++,
+          );
+
+          expect(result.success, isTrue);
+          expect(accepted, 0);
+        });
+      });
+
       group('the recipient wrap of an unconfirmed attempt (#8441)', () {
         late List<Event> published;
 

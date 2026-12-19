@@ -251,6 +251,7 @@ void main() {
           selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
           publishRefusal: any(named: 'publishRefusal'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((invocation) async {
         final publishRefusal =
@@ -676,6 +677,7 @@ void main() {
                 ),
                 selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).thenAnswer((_) async {
               await OutgoingDmsDao(db).deleteById(rumorId);
