@@ -59,6 +59,7 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   final SeriesEpisodeClip _clipFor;
   Future<void>? _initializing;
   StreamSubscription<DivineVideoPlayerState>? _playerStates;
+  StreamSubscription<bool>? _hostForeground;
 
   /// Creates the player and loads the episodes into it.
   Future<void> start() async {
@@ -66,8 +67,16 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
       _initializing = player.initialize();
       await _initializing;
       if (isClosed) return;
-      if (player.requiresExplicitPlayback && !state.pausedByViewer) {
+      if (player.requiresExplicitPlayback) {
         emitIfOpen(state.copyWith(pausedByViewer: true));
+        // Sleep can leave the view exposed. Revoke Play synchronously so an
+        // episode refresh cannot restart playback before the next frame.
+        _hostForeground = DivineVideoPlayerController.hostForegroundChanges
+            .listen((foreground) {
+              if (foreground || isClosed || state.pausedByViewer) return;
+              emitIfOpen(state.copyWith(pausedByViewer: true));
+              _syncPlayback();
+            });
       }
       _playerStates = player.stateStream.listen(_onPlayerState);
       await player.setVolume(state.volume);
@@ -330,6 +339,7 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   Future<void> close() async {
     // Closed first, so a load the disposal breaks is not taken for a bug.
     final closing = super.close();
+    await _hostForeground?.cancel();
     await _playerStates?.cancel();
     try {
       await _initializing;

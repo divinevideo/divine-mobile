@@ -24,6 +24,39 @@ struct PlaybackLifecycleTests {
             precondition(lifecycle.foreground(pendingSeek: true) == !macHosted,
                          "A seek completing during sleep must not start a Mac player")
         }
+        // A clip can finish loading after resign-active, or the player can
+        // be created while Control Center is already covering the app.
+        for alreadyBackgrounded in [true, false] {
+            var phone = PlaybackLifecycle(requiresExplicitPlayback: false)
+            if alreadyBackgrounded { phone.background(wasPlaying: false) }
+            precondition(!phone.requestPlay(applicationActive: false, allowDeferredStart: true))
+            phone.background(wasPlaying: false)
+            precondition(phone.foreground(pendingSeek: false),
+                         "An interrupted iPhone start must play on return")
+            precondition(!phone.foreground(pendingSeek: false),
+                         "The interrupted start may only be consumed once")
+        }
+
+        var phone = PlaybackLifecycle(requiresExplicitPlayback: false)
+        phone.background(wasPlaying: false)
+        precondition(!phone.requestPlay(applicationActive: false, allowDeferredStart: true))
+        phone.cancelPendingPlay()
+        precondition(!phone.foreground(pendingSeek: false),
+                     "Cancelling an interrupted start must keep it paused")
+        precondition(phone.requestPlay(applicationActive: true, allowDeferredStart: true))
+        phone.background(wasPlaying: true)
+        phone.cancelPendingPlay()
+        precondition(!phone.foreground(pendingSeek: false),
+                     "A pause while inactive must cancel the earlier resume too")
+
+        for explicit in [true, false] {
+            var mac = PlaybackLifecycle(requiresExplicitPlayback: explicit)
+            mac.background(wasPlaying: false)
+            precondition(!mac.requestPlay(applicationActive: false, allowDeferredStart: false))
+            precondition(!mac.foreground(pendingSeek: false),
+                         "A Mac must not queue a new start while inactive")
+            precondition(mac.requestPlay(applicationActive: true, allowDeferredStart: false))
+        }
         print("PlaybackLifecycleTests passed")
     }
 }

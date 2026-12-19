@@ -456,9 +456,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             result(nil)
         case "play":
-            guard mayPlay else {
+            // Only ordinary iOS may queue a new start. Even a Mac editor
+            // that allows autoplay must discard an inactive Play request.
+            guard playbackLifecycle.requestPlay(
+                applicationActive: applicationIsActive,
+                allowDeferredStart: !Self.requiresExplicitPlayback && currentStatus != "completed"
+            ) else {
                 DivineVideoPlayerLog.shared.info(
-                    "\(logTarget): play ignored while the app is inactive or in the background",
+                    "\(logTarget): play blocked while the app is inactive or in the background",
                     name: "DivineVideoPlayer.Lifecycle"
                 )
                 result(nil)
@@ -481,6 +486,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             result(nil)
         case "pause":
+            playbackLifecycle.cancelPendingPlay()
             resumesSeekOnForeground = false
             playsWhenLeavingEnd = false
             resumesAfterLoopingRebuild = false
@@ -594,7 +600,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
-        playbackLifecycle.wasPlayingBeforePause = false
+        playbackLifecycle.cancelPendingPlay()
         armSetClipsTimeout()
         setClipsGeneration += 1
         let callGeneration = setClipsGeneration
@@ -636,7 +642,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.invalidatePendingSeek()
                 self.playsWhenLeavingEnd = false
                 self.resumesSeekOnForeground = false
-                self.playbackLifecycle.wasPlayingBeforePause = false
+                self.playbackLifecycle.cancelPendingPlay()
                 self.currentStatus = "idle"
                 self.errorMessage = nil
                 self.errorCode = nil
@@ -1622,6 +1628,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
         speed = spd
         if spd == 0 {
+            playbackLifecycle.cancelPendingPlay()
             playsWhenLeavingEnd = false
             resumesSeekOnForeground = false
         }
@@ -1730,7 +1737,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func handleStop(result: @escaping FlutterResult) {
         setClipsGeneration += 1
-        playbackLifecycle.wasPlayingBeforePause = false
+        playbackLifecycle.cancelPendingPlay()
         resumesSeekOnForeground = false
         invalidatePendingSeek()
         audioOverlayManager.pauseAndDeactivateAll()
@@ -2930,6 +2937,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// messenger's own shell-guarded paths.
     func dispose(engineTearingDown: Bool = false) {
         diagnosticDisposed = true
+        playbackLifecycle.cancelPendingPlay()
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
