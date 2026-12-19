@@ -90,6 +90,23 @@ void main() {
       });
     });
 
+    testWidgets('announces the failure without moving focus', (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpBanner(tester);
+        await showSlot(tester, PendingProfileSaveStatus.failed);
+
+        final notice = tester.getSemantics(
+          find.text(l10n.profileSaveFailedTitle),
+        );
+        expect(notice.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+        expect(notice.label, contains(l10n.profileSaveFailedTitle));
+        expect(notice.label, contains(l10n.profileSaveFailedDetail));
+      } finally {
+        semantics.dispose();
+      }
+    });
+
     testWidgets('fits a narrow screen with large Dutch text', (tester) async {
       await tester.binding.setSurfaceSize(const Size(320, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));

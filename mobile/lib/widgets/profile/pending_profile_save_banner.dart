@@ -83,23 +83,27 @@ class _PendingProfileSaveBannerView extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: _BannerTokens.textSpacing,
-                      children: [
-                        Text(
-                          l10n.profileSaveFailedTitle,
-                          style: VineTheme.titleMediumFont(
-                            color: colors.onSurface,
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: _BannerTokens.textSpacing,
+                        children: [
+                          Text(
+                            l10n.profileSaveFailedTitle,
+                            style: VineTheme.titleMediumFont(
+                              color: colors.onSurface,
+                            ),
                           ),
-                        ),
-                        Text(
-                          l10n.profileSaveFailedDetail,
-                          style: VineTheme.bodySmallFont(
-                            color: colors.onSurfaceVariant,
+                          Text(
+                            l10n.profileSaveFailedDetail,
+                            style: VineTheme.bodySmallFont(
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
