@@ -83,21 +83,29 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
     super.dispose();
   }
 
+  // Android can lose window focus without an Activity pause or resume.
+  // Let native phone playback handle inactivity, including a deferred iOS
+  // start. Hidden and paused players must still stop on every host.
+  static bool _mayContinuePlayback(
+    DivineVideoPlayerController controller,
+    AppLifecycleState? state,
+  ) =>
+      playbackEligibleForLifecycleState(state) ||
+      (state == AppLifecycleState.inactive &&
+          !controller.requiresExplicitPlayback);
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Stop decoding when the app leaves the foreground; the native guard keeps
-    // frame delivery safe, this just avoids burning battery on a hidden video.
-    if (!playbackEligibleForLifecycleState(state)) {
-      _foregroundEpoch++;
-      final controller = _controller;
-      if (controller != null) {
-        runDetached(
-          controller.pause(),
-          'pause comment video in background',
-          logName: 'VideoCommentPlayer',
-          category: LogCategory.video,
-        );
-      }
+    // The host policy may still be unknown while the controller initializes.
+    if (!playbackEligibleForLifecycleState(state)) _foregroundEpoch++;
+    final controller = _controller;
+    if (controller != null && !_mayContinuePlayback(controller, state)) {
+      runDetached(
+        controller.pause(),
+        'pause comment video in background',
+        logName: 'VideoCommentPlayer',
+        category: LogCategory.video,
+      );
     }
   }
 
@@ -133,7 +141,8 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
     // A phone may finish loading after a brief interruption. Only a Mac
     // host requires another Play when focus returned before setup finished.
     bool leftForeground() =>
-        !playbackEligibleForLifecycleState(
+        !_mayContinuePlayback(
+          controller,
           WidgetsBinding.instance.lifecycleState,
         ) ||
         (controller.requiresExplicitPlayback &&

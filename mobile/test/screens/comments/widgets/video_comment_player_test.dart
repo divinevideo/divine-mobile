@@ -192,38 +192,93 @@ void main() {
 
   group('playback lifecycle', () {
     for (final explicit in [false, true]) {
+      final hosts = explicit
+          ? const TargetPlatformVariant({TargetPlatform.iOS})
+          : const TargetPlatformVariant({
+              TargetPlatform.iOS,
+              TargetPlatform.android,
+            });
+
       testWidgets(
-        'source loading across an inactive interruption '
-        '(explicit Play: $explicit)',
+        'an inactive window during playback (explicit Play: $explicit)',
         (tester) async {
           requiresExplicitPlayback = explicit;
-          pendingClips = Completer<void>();
           await tester.pumpWidget(buildPlayer());
           await startPlayback(tester);
-          expect(methodCalls, contains('setClips'));
-          expect(methodCalls, isNot(contains('play')));
+          expect(methodCalls, contains('play'));
+          playerEvents[0]!.add(<Object?, Object?>{'status': 'playing'});
+          await tester.pump();
+          methodCalls.clear();
 
-          tester.binding
-            ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-            ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-          pendingClips!.complete();
+          // Android can lose window focus without an Activity pause or resume.
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await tester.pump();
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
           await tester.pump();
           expect(
-            methodCalls.where((m) => m == 'play'),
-            hasLength(explicit ? 0 : 1),
+            methodCalls.where((m) => m == 'pause'),
+            hasLength(explicit ? 1 : 0),
           );
-          expect(
-            DivineVideoPlayerController.liveControllerCount,
-            explicit ? 0 : 1,
-          );
+          expect(methodCalls, isNot(contains('play')));
         },
-        variant: explicit
-            ? const TargetPlatformVariant({TargetPlatform.iOS})
-            : const TargetPlatformVariant({
-                TargetPlatform.iOS,
-                TargetPlatform.android,
-              }),
+        variant: hosts,
       );
+
+      for (final completeWhileInactive in [true, false]) {
+        testWidgets(
+          'source loading across an inactive interruption '
+          '(explicit Play: $explicit, '
+          'complete while inactive: $completeWhileInactive)',
+          (tester) async {
+            requiresExplicitPlayback = explicit;
+            pendingClips = Completer<void>();
+            await tester.pumpWidget(buildPlayer());
+            await startPlayback(tester);
+            expect(methodCalls, contains('setClips'));
+            expect(methodCalls, isNot(contains('play')));
+
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.inactive,
+            );
+            if (!completeWhileInactive) {
+              tester.binding.handleAppLifecycleStateChanged(
+                AppLifecycleState.resumed,
+              );
+            }
+            pendingClips!.complete();
+            await tester.pump();
+            expect(
+              methodCalls.where((m) => m == 'play'),
+              hasLength(explicit ? 0 : 1),
+            );
+            expect(
+              DivineVideoPlayerController.liveControllerCount,
+              explicit ? 0 : 1,
+            );
+          },
+          variant: hosts,
+        );
+      }
+    }
+
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      testWidgets('does not finish starting a comment while ${state.name}', (
+        tester,
+      ) async {
+        pendingClips = Completer<void>();
+        await tester.pumpWidget(buildPlayer());
+        await startPlayback(tester);
+        expect(methodCalls, contains('setClips'));
+        tester.binding.handleAppLifecycleStateChanged(state);
+        pendingClips!.complete();
+        await tester.pump();
+        expect(methodCalls, isNot(contains('play')));
+        expect(DivineVideoPlayerController.liveControllerCount, 0);
+      });
     }
 
     testWidgets('creates and plays a Divine controller when tapped', (
