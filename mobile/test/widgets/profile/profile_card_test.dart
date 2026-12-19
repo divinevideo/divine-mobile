@@ -480,6 +480,37 @@ void main() {
         expect(find.text('Open Mic Hero'), findsOneWidget);
         expect(find.text(_l10n.exploreNewVideosCount(2)), findsOneWidget);
       });
+
+      testWidgets('looks for no new videos of a blocked person once they do', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist(isBlocked: true);
+        stubProfile();
+        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        await openCard(tester, isConnecting: true);
+
+        final client = createMockNostrService();
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(_viewer);
+        ProviderScope.containerOf(tester.element(find.byType(ProfileCard)))
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(
+                pubkey: _viewer,
+                client: client,
+              ),
+            );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfileCard), findsOneWidget);
+        verifyNever(
+          () => videos.watchVideosByAuthors(
+            authorPubkeys: any(named: 'authorPubkeys'),
+            limit: any(named: 'limit'),
+          ),
+        );
+      });
     });
 
     group('new videos', () {

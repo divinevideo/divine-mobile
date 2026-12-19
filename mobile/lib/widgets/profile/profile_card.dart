@@ -646,12 +646,19 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
       logName: 'ProfileCard',
       category: LogCategory.ui,
     );
-    runDetached(
-      context.read<NewProfileVideosCubit>().load(),
-      'look again for videos posted since the last visit',
-      logName: 'ProfileCard',
-      category: LogCategory.ui,
-    );
+    // No row for a deleted or blocked account, so nothing to read for it;
+    // reading the cubit here would create it just to look.
+    final showsNewVideos =
+        !ref.read(profileVanishedProvider(widget.pubkey)) &&
+        !ref.read(contentBlocklistRepositoryProvider).canUnblock(widget.pubkey);
+    if (showsNewVideos) {
+      runDetached(
+        context.read<NewProfileVideosCubit>().load(),
+        'look again for videos posted since the last visit',
+        logName: 'ProfileCard',
+        category: LogCategory.ui,
+      );
+    }
     final profileBloc = context.read<OtherProfileBloc>();
     if (profileBloc.state is OtherProfileError) {
       profileBloc.add(const OtherProfileLoadRequested());
