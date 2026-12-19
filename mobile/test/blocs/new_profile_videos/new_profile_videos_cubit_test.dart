@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart' show AuthorVideoWatch;
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -200,6 +202,31 @@ void main() {
     early.add([]);
     await pumpEventQueue();
     expect(card.state.videos, [second, first]);
+  });
+
+  test('expires pending posts while offline, including on reopen', () {
+    fakeAsync((time) {
+      final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;
+      final post = first.copyWith(expirationTimestamp: expires);
+      stub(Stream.value([post]));
+      NewProfileVideosCubit open() => NewProfileVideosCubit(
+        repository: repository,
+        profilePubkey: _person,
+      );
+      final avatar = open();
+      time.flushMicrotasks();
+      expect(avatar.state.videos, [post]);
+      stub(Stream.error(Exception('offline')));
+      avatar.refresh();
+      time.elapse(const Duration(seconds: 3));
+      final reopened = open();
+      time.flushMicrotasks();
+      expect(avatar.state.videos, isEmpty);
+      expect(reopened.state.videos, isEmpty);
+      unawaited(avatar.close());
+      unawaited(reopened.close());
+      time.flushMicrotasks();
+    });
   });
 
   test('keeps the previous answer through a failed refresh', () async {

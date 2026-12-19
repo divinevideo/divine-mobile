@@ -26810,6 +26810,37 @@ void main() {
         expect(filters.single.limit, equals(10));
       });
 
+      test('refills a relay page shortened by a hidden author', () async {
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((call) async {
+          final filter =
+              (call.positionalArguments.single as List<Filter>).single;
+          final events = [
+            for (var i = 3; i > 0; i--)
+              if (filter.until == null || 1704067200 + i <= filter.until!)
+                relayVideo(i),
+          ];
+          return (
+            events: events.take(2).toList(),
+            timedOut: false,
+            noRelays: false,
+          );
+        });
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          blockFilter: (author) => author == memberKey(2),
+        );
+        final result = await repo.getVideosByAuthors(
+          authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
+          limit: 2,
+        );
+        expect(result.map((v) => v.id), [videoIdFor(3), videoIdFor(1)]);
+      });
+
       test('bounds the relay filter by until when paging', () async {
         when(
           () => mockNostrClient.queryEventsDetailed(

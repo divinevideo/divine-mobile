@@ -45,7 +45,7 @@ class NewProfileVideosRepository {
       final evict = _entries.keys
           .where((key) => key != author && !_entries[key]!.result.hasListener)
           .firstOrNull;
-      if (evict != null) unawaited(_entries.remove(evict)!.result.close());
+      if (evict != null) _entries.remove(evict)!.close();
     }
     final last = entry.loaded;
     if (!entry.loading &&
@@ -254,7 +254,7 @@ class NewProfileVideosRepository {
     _refreshTimer?.cancel();
     _queued.clear();
     for (final entry in _entries.values) {
-      unawaited(entry.result.close());
+      entry.close();
     }
     _entries.clear();
     // The playback caller reports failures. A failed write is also drained.
@@ -270,6 +270,7 @@ class _Author {
   int generation = 0;
   bool loading = false;
   DateTime? loaded;
+  Timer? _expiry;
 
   void replace(Iterable<VideoEvent> items) {
     videos =
@@ -279,9 +280,28 @@ class _Author {
   }
 
   void publish() {
-    result.add([
-      for (final video in videos)
-        if (!watched.contains(video.feedDedupKey)) video,
-    ]);
+    _expiry?.cancel();
+    final now = clock.now().millisecondsSinceEpoch;
+    int? next;
+    final pending = <VideoEvent>[];
+    for (final video in videos) {
+      if (watched.contains(video.feedDedupKey)) continue;
+      final expires = video.expirationTimestamp;
+      if (expires != null) {
+        final remaining = expires * 1000 - now;
+        if (remaining <= 0) continue;
+        if (next == null || remaining < next) next = remaining;
+      }
+      pending.add(video);
+    }
+    // Expiration applies to cached and in-flight posts even while offline.
+    if (next != null) _expiry = Timer(Duration(milliseconds: next), publish);
+    videos = pending;
+    result.add(pending);
+  }
+
+  void close() {
+    _expiry?.cancel();
+    unawaited(result.close());
   }
 }

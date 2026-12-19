@@ -6331,9 +6331,9 @@ class VideosRepository {
     }
     if (fromApi != null && fromApi.isNotEmpty) yield fromApi;
 
-    final List<Event> events;
+    final List<VideoEvent> relayVideos;
     try {
-      events = await relayRead;
+      relayVideos = await relayRead;
     } on Exception catch (error, stackTrace) {
       if (fromApi == null) rethrow;
       Log.warning(
@@ -6349,7 +6349,7 @@ class VideosRepository {
 
     final merged = await _withMembersFeedRelayVideos(
       fromApi ?? const [],
-      _transformAndFilter(events),
+      relayVideos,
       limit: limit,
     );
     if (merged != null) {
@@ -6489,7 +6489,7 @@ class VideosRepository {
   /// layer reports those as an empty list, the same value a genuinely empty
   /// answer has, and a feed missing those members' videos would pass for the
   /// complete one.
-  Future<List<Event>> _videosByAuthorsFromRelays(
+  Future<List<VideoEvent>> _videosByAuthorsFromRelays(
     List<String> authors, {
     required int limit,
     int? until,
@@ -6500,28 +6500,51 @@ class VideosRepository {
         start < authors.length;
         start += _membersFeedRelayFilterAuthors
       )
-        _nostrClient.queryEventsDetailed([
-          Filter(
-            kinds: [_videoKind],
-            authors: authors
-                .skip(start)
-                .take(_membersFeedRelayFilterAuthors)
-                .toList(),
-            limit: limit,
-            until: until,
-          ),
-        ], requireAllRelaysSettled: true),
+        _readAuthorGroup(
+          authors.skip(start).take(_membersFeedRelayFilterAuthors).toList(),
+          limit,
+          until,
+        ),
     ]);
-    final events = <Event>[];
-    for (final read in reads) {
+    return reads.expand((group) => group).toList();
+  }
+
+  /// A relay limits raw events before the viewer's filters are applied.
+  /// Follow the raw cursor when hidden events would leave a short page.
+  Future<List<VideoEvent>> _readAuthorGroup(
+    List<String> authors,
+    int limit,
+    int? until,
+  ) async {
+    final videos = <VideoEvent>[];
+    final keys = <String>{};
+    final seen = <String>{};
+    var cursor = until;
+    while (keys.length < limit) {
+      final read = await _nostrClient.queryEventsDetailed([
+        Filter(
+          kinds: [_videoKind],
+          authors: authors,
+          limit: limit,
+          until: cursor,
+        ),
+      ], requireAllRelaysSettled: true);
       if (read.events.isEmpty && (read.noRelays || read.timedOut)) {
         throw RelayReadUnavailableException(
           read.noRelays ? 'no relay took the read' : 'the read timed out',
         );
       }
-      events.addAll(read.events);
+      final fresh = read.events.where((event) => seen.add(event.id)).toList();
+      final page = _transformAndFilter(fresh);
+      videos.addAll(page);
+      keys.addAll(page.map((video) => video.feedDedupKey));
+      if (read.events.length < limit) break;
+      final oldest = read.events.map((event) => event.createdAt).reduce(min);
+      if (cursor != null && oldest > cursor) break;
+      // Relay bounds are inclusive. Keep ties once, then step past them.
+      cursor = cursor == oldest ? oldest - 1 : oldest;
     }
-    return events;
+    return videos;
   }
 
   /// Composes a single author's video feed page (profile feed).
