@@ -7,12 +7,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/config/bug_report_config.dart';
 import 'package:openvine/config/zendesk_config.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/zendesk_native_ticket_failure.dart';
+import 'package:openvine/services/zendesk_rest_ticket_client.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 typedef JwtIdentityRefresh = Future<bool> Function({
@@ -139,17 +139,7 @@ class ZendeskSupportService {
 
   static List<Map<String, dynamic>>? _sanitizeCustomFields(
     List<Map<String, dynamic>>? customFields,
-  ) {
-    if (customFields == null) return null;
-    return [
-      for (final field in customFields)
-        {
-          ...field,
-          if (field['value'] is String)
-            'value': sanitizeDiagnosticText(field['value'] as String),
-        },
-    ];
-  }
+  ) => ZendeskRestTicketClient.sanitizeCustomFields(customFields);
 
   /// Store Zendesk credentials for lazy native SDK initialization.
   ///
@@ -355,9 +345,8 @@ class ZendeskSupportService {
     }
   }
 
-  /// Blocks until [initialize] has settled, so identity calls made during the
-  /// deferred startup phase do not read a [_initialized] that is only
-  /// transiently false.
+  /// Blocks until [configure] or direct [initialize] has settled, so early
+  /// calls do not read a [_initialized] that is only transiently false.
   static Future<void> _awaitInitialization() async {
     try {
       await _initializationCompleter.future.timeout(_initializationTimeout);
@@ -413,9 +402,7 @@ class ZendeskSupportService {
 
   /// Set anonymous identity on native SDK with user info.
   ///
-  /// This provides a baseline identity so createTicket() works immediately
-  /// after login without a network call. JWT identity upgrade happens
-  /// asynchronously afterward and overrides this when successful.
+  /// Used as the fallback identity when JWT refresh is unavailable or fails.
   static Future<bool> setAnonymousIdentityWithUserInfo() async {
     final generation = _identityGeneration;
     // Races startup for the same reason setJwtIdentity does: this is the
@@ -538,7 +525,7 @@ class ZendeskSupportService {
   // ==========================================================================
 
   /// Store auth context for automatic JWT refresh before SDK actions.
-  /// Call once at login alongside setUserIdentity/setJwtIdentity.
+  /// Call once at login alongside [setUserIdentity].
   /// These references are used by _ensureFreshJwt to refresh the pre-auth
   /// token transparently before any SDK call, avoiding the 5-minute expiry.
   static void storeAuthContext({
@@ -1195,18 +1182,6 @@ class ZendeskSupportService {
   /// Check if REST API is available (for platforms without native SDK)
   static bool get isRestApiAvailable => ZendeskConfig.isRestApiConfigured;
 
-  /// Build requester object with optional external_id for JWT identity linking
-  static Map<String, dynamic> _buildRequester({String? name, String? email}) {
-    final requester = <String, dynamic>{
-      'name': name ?? _userName ?? 'Divine App User',
-      'email': email ?? _userEmail ?? ZendeskConfig.apiEmail,
-    };
-    if (_userNpub != null) {
-      requester['external_id'] = _userNpub;
-    }
-    return requester;
-  }
-
   /// Create a Zendesk ticket via REST API (no native SDK required)
   ///
   /// This works on ALL platforms including macOS, Windows, and Web.
@@ -1219,118 +1194,24 @@ class ZendeskSupportService {
     String? requesterName,
     List<String>? tags,
     String? externalId,
-  }) async {
-    if (!ZendeskConfig.isRestApiConfigured) {
-      Log.error(
-        '❌ Zendesk REST API not configured - ZENDESK_API_TOKEN not set in build',
-        category: LogCategory.system,
-      );
-      return false;
-    }
-
-    final sanitizedSubject = sanitizeDiagnosticText(subject);
-    final sanitizedDescription = sanitizeDiagnosticText(description);
-    try {
-      Log.info(
-        'Creating Zendesk ticket via REST API: $sanitizedSubject',
-        category: LogCategory.system,
-      );
-
-      final requestBody = {
-        'ticket': {
-          'subject': sanitizedSubject,
-          'comment': {'body': sanitizedDescription},
-          'requester': _buildRequester(
-            name: requesterName,
-            email: requesterEmail,
-          ),
-          if (tags != null && tags.isNotEmpty) 'tags': tags,
-          // Best-effort idempotency handle for retried report tickets (#8053).
-          // Zendesk does not upsert on external_id, so this does not prevent a
-          // duplicate on a lost-ACK retry; it lets moderation tooling merge the
-          // rare duplicate by report id.
-          'external_id': ?externalId,
-        },
-      };
-
-      // Use /api/v2/tickets (agent API) instead of /api/v2/requests (end-user API)
-      // to avoid Zendesk's anonymous request email verification (Mar 2026 rollout)
-      const apiUrl = '${ZendeskConfig.zendeskUrl}/api/v2/tickets.json';
-
-      // Create Basic Auth header: email/token:api_token
-      const credentials =
-          '${ZendeskConfig.apiEmail}/token:${ZendeskConfig.apiToken}';
-      final encodedCredentials = base64Encode(utf8.encode(credentials));
-
-      final response = await http.post(
-        Uri.parse(apiUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Basic $encodedCredentials',
-        },
-        body: jsonEncode(requestBody),
-      );
-
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        final responseData = jsonDecode(response.body);
-        final ticketId = responseData['ticket']?['id'];
-        Log.info(
-          '✅ Zendesk ticket created via API: #$ticketId - $sanitizedSubject',
-          category: LogCategory.system,
-        );
-        return true;
-      } else {
-        Log.error(
-          'Zendesk API error: ${response.statusCode} - ${response.body}',
-          category: LogCategory.system,
-        );
-        crashlytics.log(
-          'Zendesk REST API error ${response.statusCode}: $sanitizedSubject',
-        );
-        unawaited(
-          crashlytics.recordError(
-            Exception('Zendesk REST API HTTP error'),
-            StackTrace.current,
-            reason: 'zendesk_rest_api_http_error',
-          ),
-        );
-        return false;
-      }
-    } catch (e, stackTrace) {
-      Log.error(
-        'Exception creating Zendesk ticket via API: $e',
-        category: LogCategory.system,
-        error: e,
-        stackTrace: stackTrace,
-      );
-      crashlytics.log(
-        'Zendesk REST API exception for ticket: $sanitizedSubject',
-      );
-      unawaited(
-        crashlytics.recordError(
-          e,
-          stackTrace,
-          reason: 'zendesk_rest_api_exception',
-        ),
-      );
-      return false;
-    }
-  }
+  }) => ZendeskRestTicketClient.createTicketViaApi(
+    subject: subject,
+    description: description,
+    crashlytics: crashlytics,
+    requesterEmail: requesterEmail,
+    requesterName: requesterName,
+    fallbackName: _userName,
+    fallbackEmail: _userEmail,
+    userNpub: _userNpub,
+    tags: tags,
+    externalId: externalId,
+  );
 
   /// Create a structured bug report with user-provided fields
   ///
   /// This method submits bug reports via native SDK (iOS/Android) or REST API
   /// (desktop). Using SDK ensures tickets are linked to the user's identity
   /// and visible in "View Past Messages".
-  ///
-  /// Custom field IDs (configured in Zendesk):
-  /// - 14772963437071: ticket_form_id (Bug Report form)
-  /// - 14332953477519: Ticket Type (incident)
-  /// - 14884176561807: Platform (ios/android/macos/etc)
-  /// - 14884157556111: OS Version
-  /// - 14884184890511: Build Number
-  /// - 14677364166031: Steps to Reproduce
-  /// - 14677341431695: Expected Behavior
   static Future<bool> createStructuredBugReport({
     required String subject,
     required String description,
@@ -1351,117 +1232,21 @@ class ZendeskSupportService {
       category: LogCategory.system,
     );
 
-    // Extract platform info for custom fields
-    final platform =
-        deviceInfo['platform']?.toString().toLowerCase() ?? 'unknown';
-    final osVersion =
-        deviceInfo['version']?.toString() ??
-        deviceInfo['systemVersion']?.toString() ??
-        'unknown';
-    // appVersion format is "1.2.3+456" - extract build number after +
-    final buildNumber = appVersion.contains('+')
-        ? appVersion.split('+').last
-        : appVersion;
-
-    // Build comprehensive ticket description
-    // Lead with subject so Zendesk SDK ticket list preview is recognizable
-    // (SDK shows first line of description body, not the subject field)
-    final effectiveSubject = subject.isNotEmpty
-        ? subject
-        : 'Bug Report: $reportId';
-    // Every contributed value is sanitized here, before assembly, rather than
-    // once over the finished description. Redaction consumes a bounded run of
-    // text around what it matches, so sanitizing the assembled blob lets an
-    // unbalanced `{` in one typed field erase the fields printed after it -
-    // device info, pubkey, logs - and the ticket arrives empty with nothing
-    // saying why. Per-field keeps that blast radius inside the field that
-    // caused it. `createTicket` sanitizes the assembled result again as
-    // defense in depth; the pass is idempotent.
-    final buffer = StringBuffer();
-    buffer.writeln(sanitizeDiagnosticText(effectiveSubject));
-    buffer.writeln();
-    buffer.writeln(sanitizeDiagnosticText(description));
-    buffer.writeln();
-    buffer.writeln('App Version: ${sanitizeDiagnosticText(appVersion)}');
-    buffer.writeln();
-    if (stepsToReproduce != null && stepsToReproduce.isNotEmpty) {
-      buffer.writeln('### Steps to Reproduce');
-      buffer.writeln(sanitizeDiagnosticText(stepsToReproduce));
-      buffer.writeln();
-    }
-    if (expectedBehavior != null && expectedBehavior.isNotEmpty) {
-      buffer.writeln('### Expected Behavior');
-      buffer.writeln(sanitizeDiagnosticText(expectedBehavior));
-      buffer.writeln();
-    }
-    buffer.writeln('### Device Information');
-    deviceInfo.forEach((key, value) {
-      // The composed line, not the value alone: the rules match a credential
-      // *key* next to its value, so sanitizing `$value` by itself hands them a
-      // bare string with no key attached and `sessionKey: <secret>` survives.
-      // One line is still a tight enough unit to bound the blast radius.
-      buffer.writeln(sanitizeDiagnosticText('- **$key:** $value'));
-    });
-    if (currentScreen != null) {
-      buffer.writeln();
-      buffer.writeln(
-        '**Current Screen:** ${sanitizeDiagnosticText(currentScreen)}',
-      );
-    }
-    if (recentScreens != null && recentScreens.isNotEmpty) {
-      final sanitizedScreens = recentScreens
-          .take(5)
-          .map(sanitizeDiagnosticText);
-      buffer.writeln(
-        '**Recent Screens:** ${sanitizedScreens.join(' → ')}',
-      );
-    }
-    final effectivePubkey = userPubkey ?? _userNpub;
-    if (effectivePubkey != null) {
-      buffer.writeln('**User Pubkey:** ${pubkeyForLogs(effectivePubkey)}');
-    }
-    if (errorCounts != null && errorCounts.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('### Recent Error Summary');
-      final sortedErrors = errorCounts.entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-      for (final entry in sortedErrors.take(10)) {
-        buffer.writeln(
-          sanitizeDiagnosticText('- ${entry.key}: ${entry.value} occurrences'),
-        );
-      }
-    }
-    if (logsSummary != null && logsSummary.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('### Recent Logs (errors/warnings + recent context)');
-      buffer.writeln('```');
-      buffer.writeln(logsSummary);
-      buffer.writeln('```');
-    }
-
-    final tags = ['bug_report', 'divine_app', 'mobile', platform];
-
-    // Build custom fields list for SDK
-    final customFields = <Map<String, dynamic>>[
-      {'id': 14332953477519, 'value': 'incident'}, // Ticket Type
-      {'id': 14884176561807, 'value': platform}, // Platform
-      {'id': 14884157556111, 'value': osVersion}, // OS Version
-      {'id': 14884184890511, 'value': buildNumber}, // Build Number
-    ];
-
-    // Add optional text fields if provided
-    if (stepsToReproduce != null && stepsToReproduce.isNotEmpty) {
-      customFields.add({
-        'id': 14677364166031,
-        'value': stepsToReproduce,
-      }); // Steps to Reproduce
-    }
-    if (expectedBehavior != null && expectedBehavior.isNotEmpty) {
-      customFields.add({
-        'id': 14677341431695,
-        'value': expectedBehavior,
-      }); // Expected Behavior
-    }
+    final payload = ZendeskRestTicketClient.buildBugReportPayload(
+      subject: subject,
+      description: description,
+      reportId: reportId,
+      appVersion: appVersion,
+      deviceInfo: deviceInfo,
+      stepsToReproduce: stepsToReproduce,
+      expectedBehavior: expectedBehavior,
+      currentScreen: currentScreen,
+      recentScreens: recentScreens,
+      userPubkey: userPubkey,
+      fallbackUserNpub: _userNpub,
+      errorCounts: errorCounts,
+      logsSummary: logsSummary,
+    );
 
     // Try native SDK first (iOS/Android) - this links tickets to user identity.
     await _ensureInitialized();
@@ -1471,11 +1256,11 @@ class ZendeskSupportService {
         category: LogCategory.system,
       );
       return createTicket(
-        subject: effectiveSubject,
-        description: buffer.toString(),
-        tags: tags,
+        subject: payload.subject,
+        description: payload.description,
+        tags: payload.tags,
         ticketFormId: 14772963437071,
-        customFields: customFields,
+        customFields: payload.customFields,
         attachmentPaths: attachmentPaths,
       );
     }
@@ -1485,116 +1270,21 @@ class ZendeskSupportService {
       '🎫 Native SDK not available, using REST API fallback',
       category: LogCategory.system,
     );
-    return _createTicketWithFormViaApi(
-      subject: effectiveSubject,
-      description: buffer.toString(),
-      tags: tags,
-      customFields: customFields,
+    return ZendeskRestTicketClient.createTicketWithFormViaApi(
+      subject: payload.subject,
+      description: payload.description,
+      tags: payload.tags,
+      customFields: payload.customFields,
       ticketFormId: 14772963437071,
       label: 'bug report',
+      crashlytics: crashlytics,
+      fallbackName: _userName,
+      fallbackEmail: _userEmail,
+      userNpub: _userNpub,
     );
   }
 
-  /// Internal: Create ticket via REST API with form and custom fields
-  static Future<bool> _createTicketWithFormViaApi({
-    required String subject,
-    required String description,
-    required List<String> tags,
-    required List<Map<String, dynamic>> customFields,
-    required int ticketFormId,
-    required String label,
-  }) async {
-    if (!ZendeskConfig.isRestApiConfigured) {
-      Log.error(
-        '❌ Zendesk REST API not configured - ZENDESK_API_TOKEN not set',
-        category: LogCategory.system,
-      );
-      return false;
-    }
-
-    final sanitizedSubject = sanitizeDiagnosticText(subject);
-    final sanitizedDescription = sanitizeDiagnosticText(description);
-    final sanitizedCustomFields = _sanitizeCustomFields(customFields) ?? [];
-    try {
-      final requestBody = {
-        'ticket': {
-          'subject': sanitizedSubject,
-          'comment': {'body': sanitizedDescription},
-          'requester': _buildRequester(),
-          'ticket_form_id': ticketFormId,
-          'tags': tags,
-          'custom_fields': sanitizedCustomFields,
-        },
-      };
-
-      const apiUrl = '${ZendeskConfig.zendeskUrl}/api/v2/tickets.json';
-      const credentials =
-          '${ZendeskConfig.apiEmail}/token:${ZendeskConfig.apiToken}';
-      final encodedCredentials = base64Encode(utf8.encode(credentials));
-
-      final response = await http.post(
-        Uri.parse(apiUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Basic $encodedCredentials',
-        },
-        body: jsonEncode(requestBody),
-      );
-
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        final responseData = jsonDecode(response.body);
-        final ticketId = responseData['ticket']?['id'];
-        Log.info(
-          '✅ Zendesk $label created via API: #$ticketId',
-          category: LogCategory.system,
-        );
-        return true;
-      } else {
-        Log.error(
-          'Zendesk API error: ${response.statusCode} - ${response.body}',
-          category: LogCategory.system,
-        );
-        crashlytics.log(
-          'Zendesk form API error ${response.statusCode}: $label',
-        );
-        unawaited(
-          crashlytics.recordError(
-            Exception('Zendesk form API HTTP error'),
-            StackTrace.current,
-            reason: 'zendesk_form_api_http_error',
-          ),
-        );
-        return false;
-      }
-    } catch (e, stackTrace) {
-      Log.error(
-        'Exception creating Zendesk $label via API: $e',
-        category: LogCategory.system,
-        error: e,
-        stackTrace: stackTrace,
-      );
-      crashlytics.log('Zendesk form API exception for: $label');
-      unawaited(
-        crashlytics.recordError(
-          e,
-          stackTrace,
-          reason: 'zendesk_form_api_exception',
-        ),
-      );
-      return false;
-    }
-  }
-
-  // ==========================================================================
-  // Feature Requests
-  // ==========================================================================
-
   /// Create a feature request ticket
-  ///
-  /// Custom field IDs (configured in Zendesk):
-  /// - 15081095878799: ticket_form_id (Feature Request form)
-  /// - 15081108558863: How would this be useful for you?
-  /// - 15081142424847: When would you use this?
   static Future<bool> createFeatureRequest({
     required String subject,
     required String description,
@@ -1607,53 +1297,14 @@ class ZendeskSupportService {
       category: LogCategory.system,
     );
 
-    // Build ticket description
-    // Lead with subject so Zendesk SDK ticket list preview is recognizable
-    // (SDK shows first line of description body, not the subject field)
-    final effectiveSubject = subject.isNotEmpty ? subject : 'Feature Request';
-    // Per-field, before assembly, for the same reason as the bug report
-    // builder: redaction spans lines, so sanitizing the finished blob lets one
-    // typed field erase the ones printed after it.
-    final buffer = StringBuffer();
-    buffer.writeln(sanitizeDiagnosticText(effectiveSubject));
-    buffer.writeln();
-    buffer.writeln(sanitizeDiagnosticText(description));
-    if (usefulness != null && usefulness.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('### How would this be useful for you?');
-      buffer.writeln(sanitizeDiagnosticText(usefulness));
-    }
-    if (whenToUse != null && whenToUse.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('### When would you use this?');
-      // No test distinguishes this call from the whole-ticket pass in
-      // `createTicket`, because nothing user-controlled is appended after it -
-      // the containment it provides has nothing left to contain. Keep it: it
-      // stops being redundant the moment a section is added below.
-      buffer.writeln(sanitizeDiagnosticText(whenToUse));
-    }
-    final effectivePubkey = userPubkey ?? _userNpub;
-    if (effectivePubkey != null) {
-      buffer.writeln();
-      buffer.writeln('**User Pubkey:** ${pubkeyForLogs(effectivePubkey)}');
-    }
-
-    final tags = ['feature_request', 'divine_app', 'mobile'];
-
-    // Build custom fields list
-    final customFields = <Map<String, dynamic>>[];
-    if (usefulness != null && usefulness.isNotEmpty) {
-      customFields.add({
-        'id': 15081108558863,
-        'value': usefulness,
-      }); // How would this be useful for you?
-    }
-    if (whenToUse != null && whenToUse.isNotEmpty) {
-      customFields.add({
-        'id': 15081142424847,
-        'value': whenToUse,
-      }); // When would you use this?
-    }
+    final payload = ZendeskRestTicketClient.buildFeatureRequestPayload(
+      subject: subject,
+      description: description,
+      usefulness: usefulness,
+      whenToUse: whenToUse,
+      userPubkey: userPubkey,
+      fallbackUserNpub: _userNpub,
+    );
 
     // Try native SDK first (iOS/Android) - this links tickets to user identity.
     await _ensureInitialized();
@@ -1663,11 +1314,11 @@ class ZendeskSupportService {
         category: LogCategory.system,
       );
       return createTicket(
-        subject: effectiveSubject,
-        description: buffer.toString(),
-        tags: tags,
+        subject: payload.subject,
+        description: payload.description,
+        tags: payload.tags,
         ticketFormId: 15081095878799,
-        customFields: customFields,
+        customFields: payload.customFields,
       );
     }
 
@@ -1676,13 +1327,17 @@ class ZendeskSupportService {
       '💡 Native SDK not available, using REST API fallback',
       category: LogCategory.system,
     );
-    return _createTicketWithFormViaApi(
-      subject: effectiveSubject,
-      description: buffer.toString(),
-      tags: tags,
-      customFields: customFields,
+    return ZendeskRestTicketClient.createTicketWithFormViaApi(
+      subject: payload.subject,
+      description: payload.description,
+      tags: payload.tags,
+      customFields: payload.customFields,
       ticketFormId: 15081095878799,
       label: 'feature request',
+      crashlytics: crashlytics,
+      fallbackName: _userName,
+      fallbackEmail: _userEmail,
+      userNpub: _userNpub,
     );
   }
 }

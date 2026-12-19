@@ -146,11 +146,14 @@ class SeenVideosService {
   bool _isInitialized = false;
   Future<void>? _initializeFuture;
   Timer? _saveDebounceTimer;
+  Timer? _hydrateYieldTimer;
+  Completer<void>? _hydrateYieldCompleter;
   Completer<void>? _pendingSaveCompleter;
   Future<void> _saveWriteChain = Future<void>.value();
 
   /// Set by [suspend] for the length of an account switch.
   bool _suspended = false;
+  bool _disposed = false;
 
   /// True while [_loadSeenVideos] is reading/decoding persisted preferences, so
   /// concurrent cold-start writes cannot overwrite the stored metrics blob with
@@ -330,7 +333,7 @@ class SeenVideosService {
           _isLoadingPrefs = false;
         }
       }
-      if (_saveDeferredDuringLoad && !_suspended) {
+      if (_saveDeferredDuringLoad && !_suspended && !_disposed) {
         _saveDeferredDuringLoad = false;
         unawaited(_scheduleSeenVideosSave());
       }
@@ -351,7 +354,8 @@ class SeenVideosService {
               }
             }
             if ((i + 1) % _dbMergeChunkSize == 0 && i + 1 < dbRows.length) {
-              await Future<void>.delayed(Duration.zero);
+              await _yieldToEventLoop();
+              if (_disposed) return;
             }
           }
           // Keep what was read, so a switch that rolls back keeps it, but do
@@ -386,6 +390,10 @@ class SeenVideosService {
       }
     } catch (e) {
       _isLoadingPrefs = false;
+      if (_saveDeferredDuringLoad && !_suspended && !_disposed) {
+        _saveDeferredDuringLoad = false;
+        unawaited(_scheduleSeenVideosSave());
+      }
       trace
         ..putAttribute('completion', 'partial')
         ..putAttribute('failed_phase', phases.currentPhase ?? 'finalize');
@@ -395,6 +403,21 @@ class SeenVideosService {
         category: LogCategory.system,
       );
     }
+  }
+
+  /// Yields one event-loop turn via an owned, cancellable timer so chunked
+  /// Drift hydration lets frames paint without introducing `Future.delayed` or
+  /// an uncancellable timer wait.
+  Future<void> _yieldToEventLoop() {
+    if (_disposed) return Future<void>.value();
+    final completer = Completer<void>();
+    _hydrateYieldCompleter = completer;
+    _hydrateYieldTimer = Timer(Duration.zero, () {
+      _hydrateYieldTimer = null;
+      _hydrateYieldCompleter = null;
+      if (!completer.isCompleted) completer.complete();
+    });
+    return completer.future;
   }
 
   Future<void> _migrateMetricsToDb(
@@ -505,6 +528,7 @@ class SeenVideosService {
   }
 
   Future<void> _scheduleSeenVideosSave() {
+    if (_disposed) return Future.value();
     if (_isLoadingPrefs || (_initializeFuture != null && _prefs == null)) {
       _saveDeferredDuringLoad = true;
       return Future.value();
@@ -780,6 +804,14 @@ class SeenVideosService {
   void resume() => _suspended = false;
 
   Future<void> dispose() async {
+    _disposed = true;
+    _hydrateYieldTimer?.cancel();
+    _hydrateYieldTimer = null;
+    final yieldCompleter = _hydrateYieldCompleter;
+    _hydrateYieldCompleter = null;
+    if (yieldCompleter != null && !yieldCompleter.isCompleted) {
+      yieldCompleter.complete();
+    }
     await _flushPendingSeenVideosSave();
     await _saveWriteChain;
   }

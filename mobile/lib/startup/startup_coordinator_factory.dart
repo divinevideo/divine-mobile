@@ -225,9 +225,9 @@ StartupCoordinator createStartupCoordinator(
   // Intentionally essential (not deferred): the manifest must be ready before
   // the first frame so getCachedFileSync() can serve already-cached videos
   // instantly on cold launch without falling through to the slower async path.
-  // The I/O cost (aliases.json read + existsSync per entry) is accepted as
-  // the price for zero-latency cache hits from frame 1. If this ever regresses
-  // cold-start on low-end devices, profile first before moving back to deferred.
+  // Filesystem verification (`aliases.json` read + `existsSync` per entry)
+  // runs off the UI isolate via `compute` so manifest hydration stays
+  // non-blocking on frame 1.
   coordinator.registerService(
     name: 'VideoCacheManifest',
     phase: StartupPhase.essential,

@@ -1539,5 +1539,180 @@ void main() {
         expect(aliasFile.readAsStringSync(), isNot(contains('alias_a')));
       },
     );
+
+    test(
+      'falls back to in-isolate scans under IOOverrides, logs unreadable '
+      'subtrees, and protects files added to the manifest mid-reclamation',
+      () async {
+        final cacheKey = 'enforce_io_${DateTime.now().microsecondsSinceEpoch}';
+        final dir = Directory('$testTempPath/$cacheKey')
+          ..createSync(recursive: true);
+        const trackedName = 'vid_zoned_1723600000000000_1.mp4';
+        const orphanA = 'vid_orphan_a_1723600000000001_2.mp4';
+        const orphanB = 'vid_orphan_b_1723600000000002_3.mp4';
+        writeFile(dir, trackedName, 10);
+        final orphanFileA = writeFile(dir, orphanA, 10);
+        final orphanFileB = writeFile(dir, orphanB, 10);
+        final unreadableSubdir = Directory('${dir.path}/unreadable')
+          ..createSync();
+
+        final manager = TestableMediaCacheManager(
+          config: MediaCacheConfig(
+            cacheKey: cacheKey,
+            enableSyncManifest: true,
+            maxCacheSizeBytes: 500,
+          ),
+          repoOverride: repo,
+          mockGetFileFromCache: (key) async {
+            final file = key == 'key_$orphanA' ? orphanFileA : orphanFileB;
+            final mockFile = MockFile();
+            when(mockFile.existsSync).thenReturn(true);
+            when(() => mockFile.path).thenReturn(file.path);
+            final mockInfo = MockFileInfo();
+            when(() => mockInfo.file).thenReturn(mockFile);
+            return mockInfo;
+          },
+        );
+
+        when(repo.getAllObjects).thenAnswer(
+          (_) async => [obj(trackedName, id: 1)],
+        );
+
+        Directory realDir(String p) => IOOverrides.runWithIOOverrides(
+          () => Directory(p),
+          _RealIOOverrides(),
+        );
+        File realFile(String p) => IOOverrides.runWithIOOverrides(
+          () => File(p),
+          _RealIOOverrides(),
+        );
+
+        var deletedFirstOrphan = false;
+        await IOOverrides.runZoned(
+          () async {
+            await manager.initialize();
+            await manager.enforceCacheLimits(force: true);
+          },
+          createDirectory: (p) {
+            if (p == dir.path) {
+              return _InterceptingListDirectory(
+                realDir(p),
+                unreadableChildPath: unreadableSubdir.path,
+                wrapUnreadable: (childPath) =>
+                    _UnreadableDirectory(realDir(childPath)),
+              );
+            }
+            if (p == unreadableSubdir.path) {
+              return _UnreadableDirectory(realDir(p));
+            }
+            return realDir(p);
+          },
+          createFile: (p) {
+            if (p == orphanFileA.path || p == orphanFileB.path) {
+              return _CallbackDeleteFile(
+                realFile(p),
+                onBeforeDelete: () async {
+                  if (!deletedFirstOrphan) {
+                    deletedFirstOrphan = true;
+                    // Populate the sync manifest with the other orphan while
+                    // reclamation is mid-loop so _manifestWriteVersion changes.
+                    final otherKey = p == orphanFileA.path
+                        ? 'key_$orphanB'
+                        : 'key_$orphanA';
+                    await manager.isFileCached(otherKey);
+                  }
+                },
+              );
+            }
+            return realFile(p);
+          },
+        );
+
+        expect(manager.getCachedFileSync('key_$trackedName'), isNotNull);
+        expect(
+          orphanFileA.existsSync() || orphanFileB.existsSync(),
+          isTrue,
+          reason: 'the orphan promoted into the manifest mid-loop survives',
+        );
+      },
+    );
   });
+}
+
+final class _RealIOOverrides extends IOOverrides {}
+
+class _InterceptingListDirectory extends _DelegatingDirectory {
+  _InterceptingListDirectory(
+    super._inner, {
+    required this.unreadableChildPath,
+    required this.wrapUnreadable,
+  });
+
+  final String unreadableChildPath;
+  final Directory Function(String path) wrapUnreadable;
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => _inner
+      .listSync(recursive: recursive, followLinks: followLinks)
+      .map(
+        (entity) => entity is Directory && entity.path == unreadableChildPath
+            ? wrapUnreadable(entity.path)
+            : entity,
+      )
+      .toList();
+}
+
+class _UnreadableDirectory extends _DelegatingDirectory {
+  _UnreadableDirectory(super._inner);
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => throw FileSystemException('Permission denied', path);
+}
+
+class _DelegatingDirectory implements Directory {
+  _DelegatingDirectory(this._inner);
+
+  final Directory _inner;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  bool existsSync() => _inner.existsSync();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      Function.apply(_inner.noSuchMethod, [invocation]);
+}
+
+class _CallbackDeleteFile implements File {
+  _CallbackDeleteFile(this._inner, {required this.onBeforeDelete});
+
+  final File _inner;
+  final Future<void> Function() onBeforeDelete;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    await onBeforeDelete();
+    return _inner.delete(recursive: recursive);
+  }
+
+  @override
+  bool existsSync() => _inner.existsSync();
+
+  @override
+  FileStat statSync() => _inner.statSync();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      Function.apply(_inner.noSuchMethod, [invocation]);
 }
