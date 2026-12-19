@@ -859,19 +859,21 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                 cli = root / "shorebird"
                 cli.write_text(
                     '#!/bin/sh\necho "$*" >> calls\n'
-                    'case " $* " in *" --dry-run "*) echo "$PREVIEW";; esac\n'
+                    'case " $* " in *" --dry-run "*) echo "$PREVIEW"; exit "$PREVIEW_EXIT";; esac\n'
                 )
                 cli.chmod(0o755)
                 clean = {"dry_run": True, "app_id": "fixture", "platform": platform,
-                         "release_version": "1.2.3+456", "release_id": 1}
+                         "release_version": "1.2.3+456", "release_id": 1,
+                         "link_percentage": None}
                 calls = root / "calls"
 
-                def run(version, report):
+                def run(version, report, *, preview_exit=0, raw=None, script=command):
                     calls.write_text("")
                     return subprocess.run(
-                        ["bash", "-c", command], cwd=root, text=True, capture_output=True,
+                        ["bash", "-c", script], cwd=root, text=True, capture_output=True,
                         env={"PATH": f"{root}:{os.environ['PATH']}", "FLUTTER_VERSION": version,
-                             "SHOREBIRD_PLATFORM": platform, "PREVIEW": json.dumps(report)},
+                             "SHOREBIRD_PLATFORM": platform, "PREVIEW_EXIT": str(preview_exit),
+                             "PREVIEW": json.dumps(report) if raw is None else raw},
                     )
 
                 for change in (
@@ -887,7 +889,24 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                         self.assertEqual(1, len(calls.read_text().splitlines()))
                         self.assertIn("--dry-run --json", calls.read_text())
 
-                result = run("3.50.3", {"status": "success", "data": clean})
+                success = {"status": "success", "data": clean}
+                for name, kwargs in (
+                    ("failed preview", {"report": success, "preview_exit": 1}),
+                    ("error status", {"report": {"status": "error", "data": clean}}),
+                    ("invalid JSON", {"report": None, "raw": "not json"}),
+                ):
+                    with self.subTest(platform=platform, refused=name):
+                        self.assertNotEqual(0, run("3.50.3", **kwargs).returncode)
+                        self.assertEqual(1, len(calls.read_text().splitlines()))
+                for track in ("", "--track=stable", "--track=staging --track=stable",
+                              "--track=staging --track stable"):
+                    with self.subTest(platform=platform, track=track):
+                        script = command.replace("--track=staging", track)
+                        self.assertNotEqual(0, run("3.50.3", success, script=script).returncode)
+                        self.assertNotEqual(0, run("3.47.9", success, script=script).returncode)
+                        self.assertEqual("", calls.read_text())
+
+                result = run("3.50.3", success)
                 self.assertEqual(0, result.returncode, result.stderr)
                 preview, publish = calls.read_text().splitlines()
                 self.assertEqual(publish + " --dry-run --json", preview)

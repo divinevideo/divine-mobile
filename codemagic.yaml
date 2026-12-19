@@ -1471,7 +1471,8 @@ workflows:
   ios-patch:
     name: iOS Patch (Shorebird)
     working_directory: mobile
-    max_build_duration: 60
+    # Flutter 3.50.3 releases build twice: the asset preview, then the patch.
+    max_build_duration: 120
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: API key for Codemagic # Setup in Codemagic UI
@@ -1576,7 +1577,8 @@ workflows:
   android-patch:
     name: Android Patch (Shorebird)
     working_directory: mobile
-    max_build_duration: 60
+    # Flutter 3.50.3 releases build twice: the asset preview, then the patch.
+    max_build_duration: 120
     instance_type: mac_mini_m4
     inputs:
       CONFIRM_PATCH:

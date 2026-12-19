@@ -8,8 +8,8 @@ require 'yaml'
 
 platform = ENV.fetch('SHOREBIRD_PLATFORM')
 unless %w[android ios].include?(platform) && ARGV.first(3) == ['shorebird', 'patch', platform] &&
-       ARGV.include?('--track=staging')
-  abort 'Expected a Shorebird patch command for the selected platform on staging.'
+       ARGV.grep(/\A--track(=|\z)/) == ['--track=staging']
+  abort 'Expected a Shorebird patch command for the selected platform on staging only.'
 end
 
 case ENV.fetch('FLUTTER_VERSION')

@@ -37,7 +37,10 @@ Even a Dart icon change can alter the generated font. For Flutter 3.50.3,
 the patch workflow first runs the signed command in dry-run mode and rejects
 any changed or excluded asset, including empty files. The release configuration
 excludes every Flutter asset from upload and sets a zero-byte cap so the
-subsequent staging build cannot bundle assets. Keep these settings when
+subsequent staging build cannot bundle assets. The dry-run report omits removed
+assets and generated registry files such as `FontManifest.json`; the patch
+source check covers those by rejecting asset and pubspec changes. Keep these
+settings when
 upgrading the CLI and verify the dry-run report format against the new pin.
 
 ## How Divine is set up
