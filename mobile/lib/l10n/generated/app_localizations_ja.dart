@@ -5719,11 +5719,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      '動画は非公開のまま。名前、説明、タグは表示されたままです。カバーに選んだエピソードはカバーではなくなります。';
+      '保存すると、選んだカバーが外れます。エピソード一覧は自分だけに表示されます。名前、説明、タグは表示されたままです。';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      '動画は暗号化されて、見られるのはあなただけになるよ。名前、説明、タグは見えたままで、すでに共有したコピーは残ることがあるよ。カバーに選んだエピソードはカバーではなくなるよ。シリーズをまた公開しても戻らないよ。';
+      '保存すると、選んだカバーが外れます。エピソード一覧は暗号化され、自分だけが見られるようになります。名前、説明、タグは表示されたままで、すでに共有したコピーは残ることがあります。';
 
   @override
   String get seriesEditTitle => 'シリーズを編集';

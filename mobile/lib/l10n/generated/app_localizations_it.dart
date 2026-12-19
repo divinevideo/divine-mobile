@@ -6147,11 +6147,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'I video restano privati. Nome, descrizione e tag restano visibili. L\'episodio scelto come copertina non lo è più.';
+      'Quando salvi, la copertina che hai scelto viene rimossa. Solo tu puoi vedere l’elenco degli episodi. Nome, descrizione e tag restano visibili.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'I video vengono cifrati, così puoi vederli solo tu. Nome, descrizione e tag restano visibili, e le copie già condivise possono rimanere. L\'episodio scelto come copertina non lo è più, anche se rendi di nuovo pubblica la serie.';
+      'Quando salvi, la copertina che hai scelto viene rimossa. L’elenco degli episodi viene cifrato così puoi vederlo solo tu. Nome, descrizione e tag restano visibili, e le copie già condivise possono rimanere.';
 
   @override
   String get seriesEditTitle => 'Modifica serie';

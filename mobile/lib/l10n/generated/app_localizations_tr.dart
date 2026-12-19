@@ -6011,11 +6011,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Videolar gizli kalır. Ad, açıklama ve etiketler görünür kalır. Kapak olarak seçtiğin bölüm artık kapak olmaz.';
+      'Kaydettiğinde seçtiğin kapak kaldırılır. Bölüm listesini yalnızca sen görebilirsin. Ad, açıklama ve etiketler görünür kalır.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Videolar şifrelenir, böylece onları yalnızca sen görürsün. Ad, açıklama ve etiketler görünür kalır; daha önce paylaşılan kopyalar kalabilir. Kapak olarak seçtiğin bölüm, seriyi yeniden herkese açık yapsan bile artık kapak olmaz.';
+      'Kaydettiğinde seçtiğin kapak kaldırılır. Bölüm listesi şifrelenir, böylece listeyi yalnızca sen görebilirsin. Ad, açıklama ve etiketler görünür kalır. Daha önce paylaşılan kopyalar kalabilir.';
 
   @override
   String get seriesEditTitle => 'Seriyi düzenle';

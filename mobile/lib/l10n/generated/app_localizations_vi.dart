@@ -6023,11 +6023,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Video vẫn riêng tư. Tên, mô tả và thẻ vẫn hiển thị. Tập bạn chọn làm ảnh bìa sẽ không còn là ảnh bìa.';
+      'Khi bạn lưu, ảnh bìa bạn đã chọn sẽ bị gỡ. Chỉ bạn mới xem được danh sách tập. Tên, mô tả và thẻ vẫn hiển thị.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Video sẽ được mã hóa nên chỉ mình bạn xem được. Tên, mô tả và thẻ vẫn hiển thị, và những bản đã chia sẻ trước đó vẫn có thể còn. Tập bạn chọn làm ảnh bìa sẽ không còn là ảnh bìa, kể cả khi bạn công khai lại loạt video.';
+      'Khi bạn lưu, ảnh bìa bạn đã chọn sẽ bị gỡ. Danh sách tập sẽ được mã hóa để chỉ bạn mới xem được. Tên, mô tả và thẻ vẫn hiển thị, và những bản đã chia sẻ trước đó vẫn có thể còn.';
 
   @override
   String get seriesEditTitle => 'Sửa loạt video';

@@ -6067,11 +6067,11 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Videorna förblir privata. Namn, beskrivning och taggar förblir synliga. Avsnittet du valde som omslag slutar vara omslaget.';
+      'När du sparar tas omslaget du valde bort. Bara du kan se avsnittslistan. Namn, beskrivning och taggar förblir synliga.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Videorna krypteras så att bara du kan se dem. Namn, beskrivning och taggar förblir synliga, och redan delade kopior kan finnas kvar. Avsnittet du valde som omslag slutar vara omslaget, även om du gör serien offentlig igen.';
+      'När du sparar tas omslaget du valde bort. Avsnittslistan krypteras så att bara du kan se den. Namn, beskrivning och taggar förblir synliga, och redan delade kopior kan finnas kvar.';
 
   @override
   String get seriesEditTitle => 'Redigera serien';

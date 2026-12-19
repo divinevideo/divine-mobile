@@ -5685,11 +5685,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      '视频保持私密。名称、描述和标签仍会显示。你选作封面的剧集将不再是封面。';
+      '保存后将移除你选择的封面。只有你能看到分集列表。名称、描述和标签仍会显示。';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      '视频会被加密，只有你能看到。名称、描述和标签仍然可见，之前分享出去的副本可能仍会留存。你选作封面的剧集将不再是封面，即使再次公开系列也不会恢复。';
+      '保存后将移除你选择的封面。分集列表会被加密，只有你能看到。名称、描述和标签仍然可见，之前分享出去的副本可能仍会留存。';
 
   @override
   String get seriesEditTitle => '编辑系列';

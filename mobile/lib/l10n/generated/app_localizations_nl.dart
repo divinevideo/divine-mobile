@@ -6099,11 +6099,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Video\'s blijven privé. Naam, beschrijving en tags blijven zichtbaar. De aflevering die je als omslag koos, is niet langer de omslag.';
+      'Als je opslaat, verdwijnt je gekozen cover. Alleen jij kunt de lijst met afleveringen zien. Naam, beschrijving en tags blijven zichtbaar.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'De video\'s worden versleuteld, zodat alleen jij ze kunt zien. Naam, beschrijving en tags blijven zichtbaar, en al gedeelde kopieën kunnen blijven bestaan. De aflevering die je als omslag koos, is niet langer de omslag, ook niet als je de serie weer openbaar maakt.';
+      'Als je opslaat, verdwijnt je gekozen cover. De lijst met afleveringen wordt versleuteld zodat alleen jij die kunt zien. Naam, beschrijving en tags blijven zichtbaar, en al gedeelde kopieën kunnen blijven bestaan.';
 
   @override
   String get seriesEditTitle => 'Serie bewerken';

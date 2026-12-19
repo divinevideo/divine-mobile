@@ -5923,11 +5923,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'ቪዲዮዎቹ የግል ሆነው ይቆያሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ። እንደ ሽፋን የመረጡት ክፍል ሽፋን መሆኑን ያቆማል።';
+      'ሲያስቀምጡ የመረጡት ሽፋን ይወገዳል። የክፍሎቹን ዝርዝር እርስዎ ብቻ ማየት ይችላሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ።';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'ቪዲዮዎቹ ይመሰጠራሉ፤ ስለዚህ እርስዎ ብቻ ማየት ይችላሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ፣ እስካሁን የተጋሩ ቅጂዎችም ሊቀሩ ይችላሉ። እንደ ሽፋን የመረጡት ክፍል ሽፋን መሆኑን ያቆማል፣ ተከታታዩን እንደገና ይፋዊ ቢያደርጉትም እንኳ።';
+      'ሲያስቀምጡ የመረጡት ሽፋን ይወገዳል። የክፍሎቹ ዝርዝር እርስዎ ብቻ እንዲያዩት ይመሰጠራል። ስም፣ መግለጫ እና መለያዎች ይታያሉ፣ እስካሁን የተጋሩ ቅጂዎችም ሊቀሩ ይችላሉ።';
 
   @override
   String get seriesEditTitle => 'ተከታታይ አርትዕ';

@@ -6064,11 +6064,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Video kekal peribadi. Nama, keterangan dan tag kekal kelihatan. Episod yang anda pilih sebagai kulit tidak lagi menjadi kulit.';
+      'Kulit yang anda pilih akan dialih keluar apabila anda menyimpan perubahan. Hanya anda boleh melihat senarai episod. Nama, keterangan dan tag kekal kelihatan.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Video akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan dan tag kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada. Episod yang anda pilih sebagai kulit tidak lagi menjadi kulit, walaupun siri dijadikan awam semula.';
+      'Kulit yang anda pilih akan dialih keluar apabila anda menyimpan perubahan. Senarai episod akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan dan tag kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada.';
 
   @override
   String get seriesEditTitle => 'Edit siri';

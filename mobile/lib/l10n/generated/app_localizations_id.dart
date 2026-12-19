@@ -5990,11 +5990,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Videonya tetap privat. Nama, deskripsi, dan tag tetap terlihat. Episode yang kamu pilih sebagai sampul tidak lagi jadi sampul.';
+      'Saat kamu menyimpan, sampul pilihanmu akan dihapus. Cuma kamu yang bisa lihat daftar episode. Nama, deskripsi, dan tag tetap terlihat.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Videonya dienkripsi jadi cuma kamu yang bisa lihat. Nama, deskripsi, dan tag tetap terlihat, dan salinan yang sudah dibagikan bisa tetap ada. Episode yang kamu pilih sebagai sampul tidak lagi jadi sampul, meskipun seri dibuat publik lagi.';
+      'Saat kamu menyimpan, sampul pilihanmu akan dihapus. Daftar episode dienkripsi jadi cuma kamu yang bisa melihatnya. Nama, deskripsi, dan tag tetap terlihat, dan salinan yang sudah dibagikan bisa tetap ada.';
 
   @override
   String get seriesEditTitle => 'Edit seri';

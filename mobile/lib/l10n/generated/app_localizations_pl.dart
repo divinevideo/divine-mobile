@@ -6238,11 +6238,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Filmy zostają prywatne. Nazwa, opis i tagi pozostają widoczne. Odcinek wybrany jako okładka przestaje nią być.';
+      'Zapisanie zmian usunie wybraną okładkę. Tylko ty widzisz listę odcinków. Nazwa, opis i tagi pozostają widoczne.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Filmy zostaną zaszyfrowane, więc zobaczysz je tylko ty. Nazwa, opis i tagi pozostają widoczne, a już udostępnione kopie mogą się zachować. Odcinek wybrany jako okładka przestaje nią być, nawet jeśli znów upublicznisz serię.';
+      'Zapisanie zmian usunie wybraną okładkę. Lista odcinków zostanie zaszyfrowana, więc zobaczysz ją tylko ty. Nazwa, opis i tagi pozostają widoczne, a już udostępnione kopie mogą się zachować.';
 
   @override
   String get seriesEditTitle => 'Edytuj serię';

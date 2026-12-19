@@ -6109,11 +6109,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Mananatiling pribado ang mga video. Nakikita pa rin ang pangalan, description, at tags. Hindi na magiging cover ang episode na pinili mo bilang cover.';
+      'Mawawala ang pinili mong cover kapag nag-save ka. Ikaw lang ang makakakita ng listahan ng mga episode. Nakikita pa rin ang pangalan, description, at tags.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Ie-encrypt ang mga video kaya ikaw lang ang makakakita. Nakikita pa rin ang pangalan, description, at tags, at puwedeng manatili ang mga kopyang naipamahagi na. Hindi na magiging cover ang episode na pinili mo bilang cover, kahit gawin mo ulit na public ang series.';
+      'Mawawala ang pinili mong cover kapag nag-save ka. Ie-encrypt ang listahan ng mga episode kaya ikaw lang ang makakakita nito. Nakikita pa rin ang pangalan, description, at tags, at puwedeng manatili ang mga kopyang naipamahagi na.';
 
   @override
   String get seriesEditTitle => 'I-edit ang series';

@@ -6236,11 +6236,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Videoclipurile rămân private. Numele, descrierea și etichetele rămân vizibile. Episodul ales drept copertă nu mai este coperta.';
+      'La salvare, coperta aleasă va fi eliminată. Doar tu poți vedea lista de episoade. Numele, descrierea și etichetele rămân vizibile.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Videoclipurile sunt criptate, așa că doar tu le poți vedea. Numele, descrierea și etichetele rămân vizibile, iar copiile deja distribuite pot rămâne. Episodul ales drept copertă nu mai este coperta, chiar dacă faci seria din nou publică.';
+      'La salvare, coperta aleasă va fi eliminată. Lista de episoade este criptată, așa că doar tu o poți vedea. Numele, descrierea și etichetele rămân vizibile, iar copiile deja distribuite pot rămâne.';
 
   @override
   String get seriesEditTitle => 'Editează seria';

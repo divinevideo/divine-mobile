@@ -6147,11 +6147,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get seriesPrivateDropsCoverSubtitle =>
-      'Videos stay private. Name, description, and tags stay visible. The episode you chose as cover stops being the cover.';
+      'Saving removes the cover you chose. Only you can see the episode list. The name, description, and tags stay visible.';
 
   @override
   String get seriesMakePrivateDropsCoverWarning =>
-      'Its videos get encrypted so only you can see them. The name, description, and tags stay visible, and copies shared before now may persist. The episode you chose as cover stops being the cover, even if you make the series public again.';
+      'Saving removes the cover you chose. The episode list is encrypted so only you can see it. The name, description, and tags stay visible, and copies shared before now may persist.';
 
   @override
   String get seriesEditTitle => 'Edit series';
