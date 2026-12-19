@@ -1854,6 +1854,60 @@ void main() {
     });
 
     group('an action racing a sweep', () {
+      group('the last post needs a series retry', () {
+        late Event event;
+
+        setUp(() async {
+          event = buildEvent(series: 'plants');
+          await enqueue(event, status: ScheduledPostStatus.scheduled);
+          await coordinator.initialize();
+          await pumpEventQueue();
+          seriesOutcome = SeriesEpisodeOutcome.retryLater;
+          // Let the sweep woken by markPublished finish while the action
+          // still holds the row and the series append is in flight.
+          duringSeriesAppend = pumpEventQueue;
+        });
+
+        Future<void> expectSeriesRetry() async {
+          expect(await repository.pending(), isEmpty);
+          expect(
+            repository.isAwaitingSeries((await repository.list()).single),
+            isTrue,
+          );
+          expect(coordinator.hasTimer, isTrue);
+          expect(coordinator.armedDelay, const Duration(minutes: 5));
+        }
+
+        test('publishNow arms a retry for the replacement', () async {
+          when(
+            () => client.cancel(event.id),
+          ).thenAnswer((_) async => const ScheduleCancelled());
+
+          final outcome = await coordinator.publishNow(event.id);
+
+          expect(outcome, ScheduledPostActionOutcome.done);
+          expect(seriesAppends.single.$1.id, isNot(event.id));
+          await expectSeriesRetry();
+        });
+
+        test('cancel arms a retry if the relay already published', () async {
+          when(
+            () => client.cancel(event.id),
+          ).thenAnswer((_) async => const ScheduleCancelConflict('published'));
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              serverEntry(event, ScheduledPostServerState.published),
+            ]),
+          );
+
+          final outcome = await coordinator.cancel(event.id);
+
+          expect(outcome, ScheduledPostActionOutcome.alreadyPublished);
+          expect(seriesAppends.single.$1.id, event.id);
+          await expectSeriesRetry();
+        });
+      });
+
       test(
         'post now publishes and finishes once while the coordinator runs',
         () async {

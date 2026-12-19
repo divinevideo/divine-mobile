@@ -719,6 +719,11 @@ class ScheduledPostCoordinator {
       return await action(hold);
     } finally {
       held.forEach(_acting.remove);
+      // The sweep woken by markPublished may have skipped the held row
+      // and disarmed the timer before the series append asked for a retry.
+      if (_timer == null && _awaitingSeries.isNotEmpty) {
+        await _scheduleNext();
+      }
     }
   }
 
