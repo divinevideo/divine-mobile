@@ -7673,52 +7673,11 @@
   "minorAccountReviewUnder13HonestyTitle": "వెనుకకు క్లిక్ చేయమని మేము మీకు ఎందుకు చెప్పము",
   "minorAccountReviewUnder13HonestyBody": "చాలా ఇంటర్నెట్‌లు గేట్ ద్వారా ప్రజలకు ఏది వచ్చినా వారికి రివార్డ్ చేయడానికి సెట్ చేయబడింది. మేము అది గొప్పగా భావించడం లేదు. అవును, మీరు తిరిగి వెళ్లి, మీరు మీ కంటే పెద్దవారని చెప్పవచ్చు, కానీ అది నిజాయితీగా ఉండదు, మరియు మీరు కోరుకున్నది పొందడానికి మేము మీకు అబద్ధం చెప్పడంలో శిక్షణ ఇవ్వబోము.",
   "minorAccountReviewUnder13LegalBody": "మేము Divineని యువతకు మరియు వారి చుట్టూ ఉన్న వ్యక్తులకు ఆరోగ్యకరమైన మరియు అనుకూలమైన మార్గాలలో ఉపయోగించడంలో సహాయం చేయడానికి ప్రయత్నిస్తున్నాము. మేము కూడా వివిధ ప్రదేశాలలో వేర్వేరుగా ఉన్న చట్టాలను అనుసరించాలి. కాబట్టి, మీరు 13 ఏళ్లలోపు వారైతే, ఈరోజు మీకు మీ స్వంత ఖాతా ఉండదని సమాధానం.",
-  "minorAccountReviewParentConsentTitle": "ఖాతా 13 నుండి 15 ఏళ్ల వారికి చెందినదైతే",
-  "minorAccountReviewParentConsentBody": "తల్లిదండ్రులు లేదా సంరక్షకులు చిన్న ప్రైవేట్ వీడియోతో Divine మద్దతుకు ఇమెయిల్ చేయాలి. మా బృందం దీన్ని సమీక్షించి, తదుపరి దశల్లో సహాయం చేస్తుంది.\n\nతల్లిదండ్రులు లేదా సంరక్షకుల పరిచయం సాధ్యం కాకపోతే లేదా ఎవరైనా ప్రమాదంలో పడినట్లయితే, Divine మద్దతుకు ఇమెయిల్ చేసి మాకు తెలియజేయండి.",
-  "minorAccountReviewParentConsentHonestyTitle": "మేము తల్లిదండ్రులను లేదా సంరక్షకులను ఎందుకు పాలుపంచుకోమని అడుగుతాము",
-  "minorAccountReviewParentConsentHonestyBody": "Divine ప్రపంచవ్యాప్తంగా వయస్సు-సంబంధిత చట్టాలను అనుసరించాలి. చాలా సాంకేతిక వయస్సు గేట్లు అసంపూర్ణంగా ఉన్నాయని కూడా మాకు తెలుసు. నియమాలు లేవని లేదా మీ వయస్సు గురించి అబద్ధాలు చెప్పడం మంచిదని భావించే బదులు, Divineని ఎలా ఉపయోగించాలనే దాని గురించి టీనేజ్ యువకులు మరియు కుటుంబాలు ఆలోచించి నిర్ణయాలు తీసుకోవాలని మేము కోరుకుంటున్నాము. అందుకే, 13-15 సంవత్సరాల వయస్సు గల వారి కోసం, ఖాతా సృష్టి ప్రక్రియలో భాగం కావాలని మేము తల్లిదండ్రులను కోరుతున్నాము.",
-  "minorAccountReviewParentConsentChecklist": "వీడియో ఏమి చూపాలి",
-  "minorAccountReviewParentConsentChecklistKid": "వీడియోలో యువకుడు",
-  "minorAccountReviewParentConsentChecklistPermission": "కెమెరాలో మాట్లాడుతున్న తల్లిదండ్రులు లేదా సంరక్షకులు",
-  "minorAccountReviewParentConsentChecklistAgeBand": "యువకుడికి 13 నుండి 15 సంవత్సరాలు మరియు Divineని ఉపయోగించడానికి అనుమతి ఉందని స్పష్టమైన ప్రకటన",
-  "minorAccountReviewParentConsentChecklistSupervision": "ఖాతా గురించి తల్లిదండ్రులు లేదా సంరక్షకులకు తెలుసు మరియు దాని వినియోగాన్ని పర్యవేక్షిస్తారనే స్పష్టమైన ప్రకటన",
-  "minorAccountReviewParentConsentPrivacy": "దీన్ని ఎలా పంపాలి",
-  "minorAccountReviewParentConsentNeverPost": "మీరు Divine మద్దతుకు ఇమెయిల్ చేసినప్పుడు వీడియోను అటాచ్ చేయండి",
-  "minorAccountReviewParentConsentDoNotSave": "వీడియోను ప్రైవేట్‌గా ఉంచండి మరియు యాప్‌లో పోస్ట్ చేయవద్దు",
-  "minorAccountReviewParentConsentOneMove": "మా బృందం దీన్ని సమీక్షించి తదుపరి దశలతో ప్రత్యుత్తరం ఇస్తుంది",
-  "minorAccountReviewParentConsentEmailCta": "ఇమెయిల్ Divine మద్దతు",
-  "minorAccountReviewParentConsentEmailSubject": "Divine గ్రీన్‌లైట్ సమీక్ష సహాయం (వయస్సు 13-15)",
-  "minorAccountReviewParentConsentEmailBody": "హాయ్ Divine సపోర్ట్,\n\nనేను Divineని సంప్రదిస్తున్నాను Divine గ్రీన్‌లైట్ 13-15 ఏళ్ల ప్రైవేట్ యువకుడి కోసం.\n⟧N యువకుడు\n- కెమెరాలో మాట్లాడుతున్న తల్లిదండ్రులు లేదా సంరక్షకులు\n- టీనేజ్‌కి Divine\n-ని ఉపయోగించడానికి అనుమతి ఉందని తల్లిదండ్రులు లేదా సంరక్షకులకు ఖాతా గురించి తెలుసు మరియు దాని వినియోగాన్ని పర్యవేక్షిస్తారు\n\nదేశం సందర్భం:\n\nధన్యవాదాలు.",
   "minorAccountReviewParentSupportInstructions": "పేరెంట్ సపోర్ట్ సూచనలు",
   "minorAccountReviewErrorTitle": "మేము మీ ఖాతా సమీక్ష స్థితిని లోడ్ చేయలేకపోయాము.",
   "minorAccountReviewErrorBody": "దయచేసి ఒక క్షణంలో మళ్లీ ప్రయత్నించండి.",
   "minorAccountReviewTryAgain": "మళ్లీ ప్రయత్నించండి",
-  "minorAccountReviewParentContactTitle": "తల్లిదండ్రుల సంప్రదింపు",
-  "minorAccountReviewParentContactHeading": "తల్లిదండ్రులు లేదా సంరక్షకుల ఇమెయిల్‌ను జోడించండి",
-  "minorAccountReviewParentContactBody": "కేసుపై తల్లిదండ్రుల సమ్మతి సమీక్ష కోసం మేము ఈ చిరునామాను ఉపయోగిస్తాము {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "తల్లిదండ్రులు లేదా సంరక్షకుల ఇమెయిల్",
-  "minorAccountReviewSubmitting": "సమర్పిస్తోంది...",
-  "minorAccountReviewSubmitEmail": "ఇమెయిల్‌ను సమర్పించండి",
   "minorAccountReviewBackToReview": "ఖాతా సమీక్షకు తిరిగి వెళ్లండి",
-  "minorAccountReviewSubmissionReceivedTitle": "ఇమెయిల్ సమర్పించబడింది",
-  "minorAccountReviewSubmissionReceivedBody": "మేము సమర్పించాము \nసమీక్ష కోసం {email}. మేము నిర్ధారించడానికి ఈ చిరునామాకు ఇమెయిల్ చేస్తాము. మీ తల్లిదండ్రులు లేదా సంరక్షకులు ప్రతిస్పందించిన తర్వాత, మీ కేసు ముందుకు సాగుతుంది. అప్‌డేట్‌ల కోసం ఖాతా సమీక్ష స్క్రీన్ నుండి మళ్లీ తనిఖీ చేయండి.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "మేము ఈ ఖాతా కోసం తల్లిదండ్రులు లేదా సంరక్షకుల పరిచయాన్ని అందుకున్నాము. యాక్సెస్‌ని పునరుద్ధరించే ముందు మా బృందం దాన్ని సమీక్షిస్తుంది.",
-  "minorAccountReviewMissingCase": "మేము ఈ ఖాతా కోసం సక్రియ సమీక్ష కేసును కనుగొనలేకపోయాము.",
-  "minorAccountReviewParentContactError": "పేరెంట్ ఇమెయిల్‌ను సమర్పించడం సాధ్యపడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
   "minorAccountReviewUnder13SupportTitle": "పేరెంట్ సపోర్ట్",
   "minorAccountReviewUnder13Heading": "తల్లిదండ్రులు లేదా సంరక్షకులు తప్పనిసరిగా Divineని సంప్రదించాలి",
   "minorAccountReviewUnder13SupportBody": "13 ఏళ్లలోపు ఖాతాల కోసం, తదుపరి దశ ఇమెయిల్ ద్వారా తల్లిదండ్రులు లేదా సంరక్షకుల సంప్రదింపు.",
@@ -9833,10 +9792,6 @@
   "@creatorHighlightAnalytics": {
     "description": "Private daily creator celebration in Inbox. Uses real publication and view facts; week means the current local calendar week."
   },
-  "minorAccountReviewVideoSubmittedBody": "మీ వీడియో సమీక్ష కోసం సమర్పించబడింది.",
-  "minorAccountReviewVideoSubmittedTitle": "వీడియో సమర్పించబడింది",
-  "minorAccountReviewRecordConsentPrivacyBody": "మీ వీడియో సమీక్ష కోసం Divine మద్దతు మరియు నమ్మకం, భద్రత బృందాలకు ప్రైవేట్‌గా పంపబడుతుంది. ఇది ప్రచురించబడదు లేదా ఇతర వినియోగదారులతో పంచుకోబడదు.",
-  "minorAccountReviewRecordConsentRejected": "మీ సమర్పణ అంగీకరించబడలేదు. మీ ఇమెయిల్ చిరునామాను తనిఖీ చేయండి, వీడియోను మళ్లీ రికార్డ్ చేయండి లేదా ఇమెయిల్ ఉపయోగించండి.",
   "dmPendingVideoWaiting": "వేచి ఉంది…",
   "dmPendingVideoPreparing": "సిద్ధం చేస్తోంది…",
   "dmPendingVideoUploading": "అప్‌లోడ్ అవుతోంది {percent}",

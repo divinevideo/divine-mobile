@@ -5144,49 +5144,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Încă nu îți putem da un cont",
   "minorAccountReviewUnder13PublicBody": "Divine nu e construit pentru copii sub 13 ani, iar regulile rețelelor sociale din întreaga lume ne leagă mâinile.\n\nMulte lucruri de pe internet te împing să minți ca să obții ce vrei, iar noi detestăm asta. E lecția greșită pentru viață și nu ți-o vom preda aici.",
-  "minorAccountReviewParentConsentTitle": "Dacă contul va aparține unei persoane între 13 și 15 ani",
-  "minorAccountReviewParentConsentBody": "Un părinte sau tutore ar trebui să scrie asistenței Divine și să atașeze un scurt videoclip privat. Echipa noastră îl va analiza și te va ajuta cu pașii următori.\n\nDacă nu poți contacta un părinte sau tutore ori dacă asta ar pune pe cineva în pericol, scrie asistenței Divine și spune-ne.",
-  "minorAccountReviewParentConsentChecklist": "Ce trebuie să arate videoclipul",
-  "minorAccountReviewParentConsentChecklistKid": "Adolescentul din videoclip",
-  "minorAccountReviewParentConsentChecklistPermission": "Un părinte sau tutore vorbind în fața camerei",
-  "minorAccountReviewParentConsentChecklistSupervision": "O declarație clară că părintele sau tutorele știe de cont și îi va supraveghea folosirea",
-  "minorAccountReviewParentConsentPrivacy": "Cum îl trimiți",
-  "minorAccountReviewParentConsentNeverPost": "Atașează videoclipul când scrii asistenței Divine",
-  "minorAccountReviewParentConsentDoNotSave": "Păstrează videoclipul privat și nu îl posta în aplicație",
-  "minorAccountReviewParentConsentOneMove": "Echipa noastră îl va analiza și va răspunde cu pașii următori",
-  "minorAccountReviewParentConsentEmailCta": "Scrie asistenței Divine",
-  "minorAccountReviewParentConsentEmailSubject": "Ajutor pentru verificarea Divine Greenlight (13-15 ani)",
-  "minorAccountReviewParentConsentEmailBody": "Bună ziua, echipă de asistență Divine,\n\nvă scriu despre Divine Greenlight pentru un adolescent între 13 și 15 ani.\n\nAm atașat un scurt videoclip privat care arată:\n- adolescentul\n- un părinte sau tutore vorbind în fața camerei\n- că adolescentul are permisiunea de a folosi Divine\n- că părintele sau tutorele știe de cont și îi va supraveghea folosirea\n\nȚara/țările de reședință:\n\nContext util:\n\nMulțumesc.",
   "minorAccountReviewParentSupportInstructions": "Instrucțiuni de asistență pentru părinți",
   "minorAccountReviewErrorTitle": "Nu am putut încărca starea verificării contului tău.",
   "minorAccountReviewErrorBody": "Încearcă din nou în scurt timp.",
   "minorAccountReviewTryAgain": "Încearcă din nou",
-  "minorAccountReviewParentContactTitle": "Contact părinte",
-  "minorAccountReviewParentContactHeading": "Adaugă e-mailul unui părinte sau tutore",
-  "minorAccountReviewParentContactBody": "Vom folosi această adresă pentru verificarea acordului părintesc în cazul {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "E-mailul părintelui sau tutorelui",
-  "minorAccountReviewSubmitting": "Se trimite...",
-  "minorAccountReviewSubmitEmail": "Trimite e-mailul",
   "minorAccountReviewBackToReview": "Înapoi la verificarea contului",
-  "minorAccountReviewSubmissionReceivedTitle": "E-mail trimis",
-  "minorAccountReviewSubmissionReceivedBody": "Am trimis {email} spre verificare. Vom scrie la această adresă pentru confirmare. După ce părintele sau tutorele răspunde, cazul tău merge mai departe. Folosește „Verifică din nou” din ecranul de verificare a contului pentru noutăți.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Am primit datele de contact ale părintelui sau tutorelui pentru acest cont. Echipa noastră le va verifica înainte de a reda accesul.",
-  "minorAccountReviewMissingCase": "Nu am găsit un caz de verificare activ pentru acest cont.",
-  "minorAccountReviewParentContactError": "Nu am putut trimite e-mailul părintelui. Încearcă din nou.",
   "minorAccountReviewUnder13SupportTitle": "Asistență pentru părinți",
   "minorAccountReviewUnder13Heading": "Un părinte sau tutore trebuie să contacteze Divine",
   "minorAccountReviewUnder13SupportBody": "Pentru conturile care par să aparțină unor persoane sub 13 ani, pasul următor e contactul prin e-mail al părintelui sau tutorelui.",
@@ -5252,7 +5214,6 @@
   "devOptionsProtectedMinorEnabledToast": "Starea de minor protejat a fost forțată",
   "devOptionsProtectedMinorNonMinorToast": "Starea de minor protejat a fost dezactivată",
   "devOptionsProtectedMinorClearedToast": "Suprascrierea de minor protejat a fost ștearsă",
-  "minorAccountReviewParentConsentChecklistAgeBand": "O declarație clară că adolescentul are între 13 și 15 ani și are permisiunea de a folosi Divine",
   "minorAccountReviewUnder13FamilyTitle": "Ce poate face familia ta în schimb",
   "minorAccountReviewUnder13FamilyBody": "Un părinte sau tutore poate deține contul și poate posta, iar tu poți apărea liniștit în videoclipuri alături de ei. Vrem ca familiile să se bucure de Divine așa cum le e lor bine.",
   "minorAccountReviewUnder13ComeBackTitle": "Când împlinești 13 ani",
@@ -5998,8 +5959,6 @@
   "minorAccountReviewUnder13HonestyTitle": "De ce nu îți spunem doar să dai înapoi",
   "minorAccountReviewUnder13HonestyBody": "O mare parte din internet este construită ca să răsplătească oamenii pentru că spun orice îi trece de poartă. Noi nu credem că e grozav așa. Da, ai putea da înapoi și spune că ești mai mare decât ești, dar asta nu ar fi cinstit, iar noi n-o să te învățăm să minți ca să obții ce vrei.",
   "minorAccountReviewUnder13LegalBody": "Încercăm să ajutăm tinerii să folosească Divine în moduri sănătoase și pozitive pentru ei și pentru cei din jurul lor. De asemenea, trebuie să respectăm legi care sunt diferite în locuri diferite. Așa că, dacă ai sub 13 ani, răspunsul este că nu poți avea propriul cont astăzi.",
-  "minorAccountReviewParentConsentHonestyTitle": "De ce cerem implicarea unui părinte sau tutore",
-  "minorAccountReviewParentConsentHonestyBody": "Divine trebuie să respecte legi legate de vârstă din întreaga lume. Știm și că majoritatea barierelor tehnice de vârstă sunt imperfecte. În loc să pretindem că regulile nu există sau că e cool să minți despre vârsta ta, vrem ca adolescenții și familiile să ia decizii bine gândite despre cum să folosească Divine cel mai bine. De aceea, pentru cei între 13 și 15 ani, le cerem părinților să facă parte din procesul de creare a contului.",
   "authUnder16Prefix": "Încă n-ai 16 ani? E în regulă. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6979,10 +6938,6 @@
   "badgeSubscribeAction": "Urmărește comunitatea",
   "badgeAcceptedHoldersTitle": "Oameni din această comunitate",
   "badgeSubscriptionLoadError": "Abonamentele tale la insigne nu au putut fi încărcate. Încearcă din nou.",
-  "minorAccountReviewVideoSubmittedBody": "Videoclipul tău a fost trimis pentru verificare.",
-  "minorAccountReviewVideoSubmittedTitle": "Videoclip trimis",
-  "minorAccountReviewRecordConsentPrivacyBody": "Videoclipul tău este trimis în privat echipelor de asistență și de încredere și siguranță ale Divine pentru verificare. Nu este publicat sau distribuit altor utilizatori.",
-  "minorAccountReviewRecordConsentRejected": "Trimiterea nu a fost acceptată. Verifică adresa de e-mail, înregistrează din nou videoclipul sau folosește e-mailul.",
   "dmPendingVideoWaiting": "În așteptare…",
   "dmPendingVideoPreparing": "Se pregătește…",
   "dmPendingVideoUploading": "Se încarcă {percent}",

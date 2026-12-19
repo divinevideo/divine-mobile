@@ -5144,49 +5144,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Sana henüz hesap veremiyoruz",
   "minorAccountReviewUnder13PublicBody": "Divine 13 yaşından küçük çocuklar için tasarlanmadı ve dünyadaki sosyal medya kuralları da elimizi bağlıyor.\n\nİnternette birçok şey istediğini elde etmek için yalan söylemeye itiyor; bundan hiç hoşlanmıyoruz. Bu, hayat için yanlış bir ders ve burada sana onu öğretmeyeceğiz.",
-  "minorAccountReviewParentConsentTitle": "Hesap 13-15 yaş arası birine ait olacaksa",
-  "minorAccountReviewParentConsentBody": "Bir ebeveyn ya da vasi, kısa ve özel bir videoyla Divine desteğine e-posta göndermeli. Ekibimiz inceleyip sonraki adımlarda yardımcı olacak.\n\nEbeveyn ya da vasiyle iletişim kurmak mümkün değilse veya bu birini riske atacaksa, Divine desteğine e-posta gönder ve bize bildir.",
-  "minorAccountReviewParentConsentChecklist": "Video neyi göstermeli",
-  "minorAccountReviewParentConsentChecklistKid": "Videodaki genci",
-  "minorAccountReviewParentConsentChecklistPermission": "Kamera karşısında konuşan bir ebeveyn veya vasi",
-  "minorAccountReviewParentConsentChecklistSupervision": "Ebeveyn veya vasinin hesaptan haberdar olduğunu ve kullanımını denetleyeceğini açıkça belirten bir ifade",
-  "minorAccountReviewParentConsentPrivacy": "Nasıl gönderilir",
-  "minorAccountReviewParentConsentNeverPost": "Divine desteğine e-posta gönderirken videoyu ekle",
-  "minorAccountReviewParentConsentDoNotSave": "Videoyu özel tut ve uygulamada paylaşma",
-  "minorAccountReviewParentConsentOneMove": "Ekibimiz inceleyip sonraki adımlarla dönüş yapacak",
-  "minorAccountReviewParentConsentEmailCta": "Divine desteğine e-posta gönder",
-  "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight inceleme yardımı (13-15 yaş)",
-  "minorAccountReviewParentConsentEmailBody": "Merhaba Divine destek ekibi,\n\n13-15 yaş arası bir genç için Divine Greenlight hakkında yazıyorum.\n\nŞunları gösteren kısa ve özel bir video ekledim:\n- genci\n- kamera karşısında konuşan bir ebeveyn veya vasiyi\n- gencin Divine'ı kullanma izni olduğunu\n- ebeveyn veya vasinin hesaptan haberdar olduğunu ve kullanımını denetleyeceğini\n\nİkamet edilen ülke/ülkeler:\n\nFaydalı bilgiler:\n\nTeşekkürler.",
   "minorAccountReviewParentSupportInstructions": "Ebeveyn destek talimatları",
   "minorAccountReviewErrorTitle": "Hesap inceleme durumunu yükleyemedik.",
   "minorAccountReviewErrorBody": "Lütfen birazdan tekrar dene.",
   "minorAccountReviewTryAgain": "Tekrar dene",
-  "minorAccountReviewParentContactTitle": "Ebeveyn iletişimi",
-  "minorAccountReviewParentContactHeading": "Bir ebeveyn veya vasi e-postası ekle",
-  "minorAccountReviewParentContactBody": "Bu adresi {caseId} numaralı vakadaki ebeveyn onayı incelemesi için kullanacağız.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "Ebeveyn veya vasi e-postası",
-  "minorAccountReviewSubmitting": "Gönderiliyor...",
-  "minorAccountReviewSubmitEmail": "E-postayı gönder",
   "minorAccountReviewBackToReview": "Hesap incelemesine dön",
-  "minorAccountReviewSubmissionReceivedTitle": "E-posta gönderildi",
-  "minorAccountReviewSubmissionReceivedBody": "{email} adresini incelemeye gönderdik. Onay için bu adrese e-posta atacağız. Ebeveynin veya vasin yanıt verdiğinde vakan ilerleyecek. Güncellemeler için hesap inceleme ekranındaki «Tekrar kontrol et»i kullan.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Bu hesap için ebeveyn veya vasi iletişim bilgisini aldık. Erişimi geri vermeden önce ekibimiz inceleyecek.",
-  "minorAccountReviewMissingCase": "Bu hesap için aktif bir inceleme vakası bulamadık.",
-  "minorAccountReviewParentContactError": "Ebeveyn e-postası gönderilemedi. Lütfen tekrar dene.",
   "minorAccountReviewUnder13SupportTitle": "Ebeveyn desteği",
   "minorAccountReviewUnder13Heading": "Bir ebeveyn veya vasi Divine ile iletişime geçmeli",
   "minorAccountReviewUnder13SupportBody": "13 yaşından küçük olma ihtimali olan hesaplarda sonraki adım, ebeveyn veya vasinin e-posta ile iletişime geçmesidir.",
@@ -5252,7 +5214,6 @@
   "devOptionsProtectedMinorEnabledToast": "Korunan-reşit olmayan durumu zorlandı",
   "devOptionsProtectedMinorNonMinorToast": "Korunan-reşit olmayan durumu kapatıldı",
   "devOptionsProtectedMinorClearedToast": "Korunan-reşit olmayan geçersiz kılması temizlendi",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Gencin 13-15 yaş arasında olduğunu ve Divine'ı kullanma izni olduğunu açıkça belirten bir ifade",
   "minorAccountReviewUnder13FamilyTitle": "Ailen bunun yerine ne yapabilir",
   "minorAccountReviewUnder13FamilyBody": "Bir ebeveyn veya vasi hesabı tutabilir ve paylaşımları yapabilir; sen de kesinlikle onlarla birlikte videolarda olabilirsin. Ailelerin Divine'ı kendilerine uyan şekilde kullanmasını istiyoruz.",
   "minorAccountReviewUnder13ComeBackTitle": "13 yaşına geldiğinde",
@@ -5998,8 +5959,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Neden sana \"geri git\" demeyeceğiz",
   "minorAccountReviewUnder13HonestyBody": "İnternetin büyük bir kısmı, insanları kapıdan geçmek için ne söylemeleri gerekiyorsa onu söylediklerinde ödüllendirmek üzere kurulmuş. Bunun iyi olduğunu düşünmüyoruz. Evet, geri dönüp olduğundan büyük olduğunu söyleyebilirsin ama bu dürüst olmazdı ve istediğini elde etmek için sana yalan söylemeyi öğretmeyeceğiz.",
   "minorAccountReviewUnder13LegalBody": "Genç insanların Divine'ı kendileri ve çevrelerindekiler için sağlıklı ve olumlu şekillerde kullanmalarına yardımcı olmaya çalışıyoruz. Ayrıca farklı yerlerde farklı olan yasalara uymak zorundayız. Yani 13 yaşından küçüksen, cevap bugün kendi hesabına sahip olamayacağın.",
-  "minorAccountReviewParentConsentHonestyTitle": "Neden bir ebeveynin ya da vasinin dahil olmasını istiyoruz",
-  "minorAccountReviewParentConsentHonestyBody": "Divine, dünya çapındaki yaşla ilgili yasalara uymak zorunda. Ayrıca çoğu teknik yaş kapısının kusurlu olduğunu da biliyoruz. Kuralların yokmuş gibi davranmak ya da yaşın hakkında yalan söylemenin havalı olduğunu düşünmek yerine, gençlerin ve ailelerin Divine'ı en iyi nasıl kullanacaklarına dair düşünceli kararlar vermelerini istiyoruz. Bu yüzden 13-15 yaş arası kişiler için ebeveynlerin hesap oluşturma sürecinin bir parçası olmasını istiyoruz.",
   "authUnder16Prefix": "Henüz 16 değil misin? Sorun değil. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6979,10 +6938,6 @@
   "badgeSubscribeAction": "Topluluğu takip et",
   "badgeAcceptedHoldersTitle": "Bu topluluktaki insanlar",
   "badgeSubscriptionLoadError": "Rozet aboneliklerin yüklenemedi. Tekrar dene.",
-  "minorAccountReviewVideoSubmittedBody": "Videon incelenmek üzere gönderildi.",
-  "minorAccountReviewVideoSubmittedTitle": "Video gönderildi",
-  "minorAccountReviewRecordConsentPrivacyBody": "Videonuz incelenmek üzere Divine Destek ve Güven ve Güvenlik ekiplerine özel olarak gönderilir. Yayınlanmaz veya diğer kullanıcılarla paylaşılmaz.",
-  "minorAccountReviewRecordConsentRejected": "Gönderimin kabul edilmedi. E-posta adresini kontrol et, videoyu yeniden kaydet veya e-posta kullan.",
   "dmPendingVideoWaiting": "Bekliyor…",
   "dmPendingVideoPreparing": "Hazırlanıyor…",
   "dmPendingVideoUploading": "Yükleniyor {percent}",

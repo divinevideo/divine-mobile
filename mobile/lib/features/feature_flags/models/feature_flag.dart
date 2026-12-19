@@ -158,12 +158,6 @@ enum FeatureFlag {
         'until other messaging apps are checked to ignore it.',
     audience: FeatureFlagAudience.internal,
   ),
-  // Retired with Divine Greenlight: FeatureFlagService.isAvailable keeps it
-  // off in every build, so it never reaches the flag screen.
-  minorConsentInAppRecording(
-    'In-App Parent Consent Recording',
-    'Retired. Divine Greenlight no longer accepts parent consent.',
-  ),
   videoSeries(
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '

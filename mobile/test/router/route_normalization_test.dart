@@ -133,7 +133,7 @@ void main() {
           '/video/:eventId/likers',
           '/video/:eventId/reposters',
           '/apps/:appId/sandbox',
-          '/account-review/parent-consent',
+          '/account-review/under-13-support',
           '/profile/:npub/:index',
           '/welcome/login-options/reset-password',
         ]),

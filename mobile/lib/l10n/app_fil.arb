@@ -4197,49 +4197,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Hindi ka pa namin mabibigyan ng account",
   "minorAccountReviewUnder13PublicBody": "Hindi ginawa ang Divine para sa mga batang wala pang 13, at nakatali ang kamay namin sa mga patakaran sa social media sa buong mundo.\n\nMaraming bagay sa internet ang nagtutulak sa iyong magsinungaling para makuha ang gusto mo, at ayaw na ayaw namin iyon. Maling aral iyon sa buhay, at hindi namin iyon ituturo sa iyo dito.",
-  "minorAccountReviewParentConsentTitle": "Kung ang account ay mapupunta sa 13 hanggang 15 taong gulang",
-  "minorAccountReviewParentConsentBody": "Dapat mag-email ang magulang o tagapag-alaga sa Divine support kasama ang maikling pribadong video. Susuriin ito ng team namin at tutulong sa mga susunod na hakbang.\n\nKung hindi posibleng makontak ang magulang o tagapag-alaga o kung maglalagay ito sa panganib ng kahit sino, mag-email sa Divine support at sabihin sa amin.",
-  "minorAccountReviewParentConsentChecklist": "Ano ang dapat ipakita ng video",
-  "minorAccountReviewParentConsentChecklistKid": "Ang teenager sa video",
-  "minorAccountReviewParentConsentChecklistPermission": "Isang magulang o tagapag-alaga na nagsasalita sa harap ng camera",
-  "minorAccountReviewParentConsentChecklistSupervision": "Malinaw na pahayag na alam ng magulang o tagapag-alaga ang account at babantayan nila ang paggamit nito",
-  "minorAccountReviewParentConsentPrivacy": "Paano ito ipadala",
-  "minorAccountReviewParentConsentNeverPost": "Ilakip ang video kapag nag-email ka sa Divine support",
-  "minorAccountReviewParentConsentDoNotSave": "Panatilihing pribado ang video at huwag itong i-post sa app",
-  "minorAccountReviewParentConsentOneMove": "Susuriin ito ng team namin at sasagot kami ng mga susunod na hakbang",
-  "minorAccountReviewParentConsentEmailCta": "Mag-email sa Divine support",
-  "minorAccountReviewParentConsentEmailSubject": "Tulong sa pagsusuri ng Divine Greenlight (edad 13-15)",
-  "minorAccountReviewParentConsentEmailBody": "Kumusta Divine support,\n\nnakikipag-ugnayan ako tungkol sa Divine Greenlight para sa isang teenager na 13-15 taong gulang.\n\nNaglakip ako ng maikli at pribadong video na nagpapakita ng:\n- ang teenager\n- isang magulang o tagapag-alaga na nagsasalita sa harap ng camera\n- na may pahintulot ang teenager na gumamit ng Divine\n- na alam ng magulang o tagapag-alaga ang account at babantayan nila ang paggamit nito\n\nBansang tinitirhan:\n\nKaragdagang impormasyon:\n\nSalamat.",
   "minorAccountReviewParentSupportInstructions": "Mga tagubilin sa support para sa magulang",
   "minorAccountReviewErrorTitle": "Hindi namin na-load ang status ng pagsusuri sa account mo.",
   "minorAccountReviewErrorBody": "Subukan ulit mamaya.",
   "minorAccountReviewTryAgain": "Subukan ulit",
-  "minorAccountReviewParentContactTitle": "Kontak ng magulang",
-  "minorAccountReviewParentContactHeading": "Magdagdag ng email ng magulang o tagapag-alaga",
-  "minorAccountReviewParentContactBody": "Gagamitin namin ang address na ito para sa pagsusuri ng pahintulot ng magulang sa kaso {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "Email ng magulang o tagapag-alaga",
-  "minorAccountReviewSubmitting": "Ipinapadala...",
-  "minorAccountReviewSubmitEmail": "Ipadala ang email",
   "minorAccountReviewBackToReview": "Bumalik sa pagsusuri ng account",
-  "minorAccountReviewSubmissionReceivedTitle": "Naipadala ang email",
-  "minorAccountReviewSubmissionReceivedBody": "Isinumite namin ang {email} para suriin. Mag-e-email kami sa address na ito para kumpirmahin. Kapag sumagot na ang magulang o tagapag-alaga mo, tutuloy na ang kaso mo. Gamitin ang Suriin ulit sa screen ng pagsusuri ng account para sa mga update.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Natanggap namin ang kontak ng magulang o tagapag-alaga para sa account na ito. Susuriin ito ng team namin bago ibalik ang access.",
-  "minorAccountReviewMissingCase": "Wala kaming nakitang aktibong kaso ng pagsusuri para sa account na ito.",
-  "minorAccountReviewParentContactError": "Hindi naipadala ang email ng magulang. Subukan ulit.",
   "minorAccountReviewUnder13SupportTitle": "Support para sa magulang",
   "minorAccountReviewUnder13Heading": "Kailangang makipag-ugnayan sa Divine ang magulang o tagapag-alaga",
   "minorAccountReviewUnder13SupportBody": "Para sa mga account na malamang wala pang 13, ang susunod na hakbang ay pakikipag-ugnayan ng magulang o tagapag-alaga sa pamamagitan ng email.",
@@ -4289,7 +4251,6 @@
   "devOptionsProtectedMinorEnabledToast": "Pinilit ang status na protektadong menor de edad",
   "devOptionsProtectedMinorNonMinorToast": "Pinatay ang status na protektadong menor de edad",
   "devOptionsProtectedMinorClearedToast": "Na-clear ang override na protektadong menor de edad",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Malinaw na pahayag na ang teenager ay 13 hanggang 15 at may pahintulot gumamit ng Divine",
   "minorAccountReviewUnder13FamilyTitle": "Ano ang pwedeng gawin ng pamilya mo sa halip",
   "minorAccountReviewUnder13FamilyBody": "Pwedeng ang magulang o tagapag-alaga ang may hawak ng account at siyang mag-post, at pwedeng-pwede kang lumabas sa mga video kasama nila. Gusto naming ma-enjoy ng mga pamilya ang Divine sa paraang bagay sa kanila.",
   "minorAccountReviewUnder13ComeBackTitle": "Kapag naging 13 ka na",
@@ -5035,8 +4996,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Bakit hindi ka namin sasabihang mag-back na lang",
   "minorAccountReviewUnder13HonestyBody": "Maraming bahagi ng internet ang naka-set up para gantimpalaan ang mga taong nagsasabi ng kahit ano para makapasok. Sa tingin namin, hindi iyon maganda. Oo, puwede kang bumalik at sabihing mas matanda ka kaysa sa totoong edad mo, pero hindi iyon tapat, at hindi ka namin tuturuang magsinungaling para makuha ang gusto mo.",
   "minorAccountReviewUnder13LegalBody": "Sinusubukan naming tulungan ang mga kabataan na gamitin ang Divine sa mga paraang malusog at positibo para sa kanila at sa mga tao sa paligid nila. Kailangan din naming sumunod sa mga batas na magkakaiba sa iba't ibang lugar. Kaya, kung wala ka pang 13, ang sagot ay hindi ka pa maaaring magkaroon ng sarili mong account sa ngayon.",
-  "minorAccountReviewParentConsentHonestyTitle": "Bakit hinihiling namin na masangkot ang isang magulang o guardian",
-  "minorAccountReviewParentConsentHonestyBody": "Kailangang sumunod ng Divine sa mga batas na may kinalaman sa edad sa buong mundo. Alam din namin na karamihan sa mga technical age gate ay hindi perpekto. Sa halip na magpanggap na walang mga panuntunan o na cool ang magsinungaling tungkol sa edad, gusto namin na ang mga teen at pamilya ay gumawa ng maingat na desisyon kung paano pinakamainam na gamitin ang Divine. Kaya naman, para sa mga 13-15 taong gulang, hinihiling namin na maging bahagi ang mga magulang sa proseso ng paggawa ng account.",
   "authUnder16Prefix": "Wala pang 16? Okay lang iyon. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6016,10 +5975,6 @@
   "badgeSubscribeAction": "I-follow ang community",
   "badgeAcceptedHoldersTitle": "Mga tao sa community na ito",
   "badgeSubscriptionLoadError": "Hindi ma-load ang iyong mga subscription sa badge. Subukan muli.",
-  "minorAccountReviewVideoSubmittedBody": "Naipasa na ang video mo para sa pagsusuri.",
-  "minorAccountReviewVideoSubmittedTitle": "Naipasa na ang video",
-  "minorAccountReviewRecordConsentPrivacyBody": "Pribadong ipinapadala ang iyong video sa mga team ng Suporta at Tiwala at Kaligtasan ng Divine para suriin. Hindi ito inilalathala o ibinabahagi sa ibang mga user.",
-  "minorAccountReviewRecordConsentRejected": "Hindi tinanggap ang ipinasa mo. Suriin ang email mo, i-record muli ang video, o gumamit ng email.",
   "dmPendingVideoWaiting": "Naghihintay…",
   "dmPendingVideoPreparing": "Inihahanda…",
   "dmPendingVideoUploading": "Ina-upload {percent}",

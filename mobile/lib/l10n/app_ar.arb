@@ -5144,49 +5144,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "لا يمكننا منحك حسابًا بعد",
   "minorAccountReviewUnder13PublicBody": "Divine ليس مصممًا للأطفال دون 13 عامًا، وقواعد وسائل التواصل حول العالم تقيّد أيدينا.\n\nأشياء كثيرة على الإنترنت تدفعك للكذب كي تحصل على ما تريد، ونحن نكره ذلك. إنه الدرس الخاطئ في الحياة، ولن نعلّمك إياه هنا.",
-  "minorAccountReviewParentConsentTitle": "إذا كان الحساب سيعود لشخص بين 13 و15",
-  "minorAccountReviewParentConsentBody": "يجب أن يرسل أحد الوالدين أو ولي الأمر بريدًا إلكترونيًا إلى دعم Divine مع فيديو خاص قصير. سيراجعه فريقنا ويساعدك في الخطوات التالية.\n\nإذا كان التواصل مع أحد الوالدين أو ولي الأمر غير ممكن أو قد يعرّض أحدًا للخطر، راسل دعم Divine وأخبرنا.",
-  "minorAccountReviewParentConsentChecklist": "ما ينبغي أن يظهره الفيديو",
-  "minorAccountReviewParentConsentChecklistKid": "المراهق في الفيديو",
-  "minorAccountReviewParentConsentChecklistPermission": "أحد الوالدين أو الوصي يتحدث أمام الكاميرا",
-  "minorAccountReviewParentConsentChecklistSupervision": "تصريح واضح بأن أحد الوالدين أو الوصي يعلم بالحساب وسيشرف على استخدامه",
-  "minorAccountReviewParentConsentPrivacy": "كيفية إرساله",
-  "minorAccountReviewParentConsentNeverPost": "أرفق الفيديو عند مراسلة دعم Divine",
-  "minorAccountReviewParentConsentDoNotSave": "أبقِ الفيديو خاصًا ولا تنشره في التطبيق",
-  "minorAccountReviewParentConsentOneMove": "سيراجعه فريقنا ويرد عليك بالخطوات التالية",
-  "minorAccountReviewParentConsentEmailCta": "راسل دعم Divine",
-  "minorAccountReviewParentConsentEmailSubject": "مساعدة بشأن مراجعة Divine Greenlight (من 13 إلى 15 عامًا)",
-  "minorAccountReviewParentConsentEmailBody": "مرحبًا فريق دعم Divine،\n\nأتواصل معكم بشأن Divine Greenlight لمراهق يتراوح عمره بين 13 و15.\n\nأرفقت فيديو قصيرًا خاصًا يُظهر:\n- المراهق\n- أحد الوالدين أو الوصي يتحدث أمام الكاميرا\n- أن المراهق لديه إذن باستخدام Divine\n- أن أحد الوالدين أو الوصي يعلم بالحساب وسيشرف على استخدامه\n\nبلد/بلدان الإقامة:\n\nسياق مفيد:\n\nشكرًا لكم.",
   "minorAccountReviewParentSupportInstructions": "تعليمات دعم الوالدين",
   "minorAccountReviewErrorTitle": "تعذّر علينا تحميل حالة مراجعة حسابك.",
   "minorAccountReviewErrorBody": "يرجى المحاولة مرة أخرى بعد قليل.",
   "minorAccountReviewTryAgain": "حاول مرة أخرى",
-  "minorAccountReviewParentContactTitle": "التواصل مع الوالدين",
-  "minorAccountReviewParentContactHeading": "أضف بريد أحد الوالدين أو الوصي",
-  "minorAccountReviewParentContactBody": "سنستخدم هذا العنوان لمراجعة موافقة الوالدين في الحالة {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "بريد أحد الوالدين أو الوصي",
-  "minorAccountReviewSubmitting": "جارٍ الإرسال...",
-  "minorAccountReviewSubmitEmail": "إرسال البريد",
   "minorAccountReviewBackToReview": "العودة إلى مراجعة الحساب",
-  "minorAccountReviewSubmissionReceivedTitle": "تم إرسال البريد",
-  "minorAccountReviewSubmissionReceivedBody": "أرسلنا {email} للمراجعة. سنراسل هذا العنوان للتأكيد. بمجرد رد أحد الوالدين أو الوصي، ستتقدم حالتك. استخدم «تحقق مرة أخرى» من شاشة مراجعة الحساب لمتابعة المستجدات.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "استلمنا بيانات التواصل مع أحد الوالدين أو الوصي لهذا الحساب. سيراجعها فريقنا قبل إعادة الوصول.",
-  "minorAccountReviewMissingCase": "لم نجد حالة مراجعة نشطة لهذا الحساب.",
-  "minorAccountReviewParentContactError": "تعذّر إرسال بريد الوالدين. حاول مرة أخرى.",
   "minorAccountReviewUnder13SupportTitle": "دعم الوالدين",
   "minorAccountReviewUnder13Heading": "يجب على أحد الوالدين أو الوصي التواصل مع Divine",
   "minorAccountReviewUnder13SupportBody": "بالنسبة للحسابات التي يُرجَّح أن أصحابها دون 13 عامًا، الخطوة التالية هي تواصل أحد الوالدين أو الوصي عبر البريد.",
@@ -5252,7 +5214,6 @@
   "devOptionsProtectedMinorEnabledToast": "تم فرض حالة القاصر المحمي",
   "devOptionsProtectedMinorNonMinorToast": "تم إيقاف حالة القاصر المحمي",
   "devOptionsProtectedMinorClearedToast": "تم مسح تجاوز القاصر المحمي",
-  "minorAccountReviewParentConsentChecklistAgeBand": "تصريح واضح بأن عمر المراهق بين 13 و15 وأن لديه إذنًا باستخدام Divine",
   "minorAccountReviewUnder13FamilyTitle": "ما يمكن لعائلتك فعله بدلاً من ذلك",
   "minorAccountReviewUnder13FamilyBody": "يمكن لأحد الوالدين أو الوصي أن يملك الحساب ويتولى النشر، ويمكنك بالتأكيد أن تظهر في الفيديوهات معهم. نريد للعائلات أن تستمتع بـ Divine بالطريقة التي تناسبها.",
   "minorAccountReviewUnder13ComeBackTitle": "عندما تبلغ 13",
@@ -5998,8 +5959,6 @@
   "minorAccountReviewUnder13HonestyTitle": "لماذا لن نطلب منك ببساطة الرجوع",
   "minorAccountReviewUnder13HonestyBody": "الكثير من الإنترنت مُصمَّم لمكافأة الناس على قول أي شيء يعبرهم البوابة. لا نظن أن هذا أمر جيد. نعم، يمكنك الرجوع والقول إنك أكبر سنًا مما أنت عليه، لكن ذلك لن يكون صادقًا، ولن ندرّبك على الكذب لتحصل على ما تريد.",
   "minorAccountReviewUnder13LegalBody": "نحاول مساعدة الشباب على استخدام Divine بطرق صحية وإيجابية لهم وللأشخاص من حولهم. علينا أيضًا اتباع قوانين تختلف من مكان لآخر. لذا، إذا كنت دون 13 عامًا، فالجواب هو أنه لا يمكنك امتلاك حسابك الخاص اليوم.",
-  "minorAccountReviewParentConsentHonestyTitle": "لماذا نطلب مشاركة أحد الوالدين أو ولي الأمر",
-  "minorAccountReviewParentConsentHonestyBody": "على Divine اتباع القوانين المتعلّقة بالعمر حول العالم. نعلم أيضًا أن معظم بوابات التحقق من العمر التقنية غير مثالية. بدلاً من التظاهر بأن القواعد غير موجودة أو أن الكذب بشأن عمرك أمر رائع، نريد من المراهقين والعائلات اتخاذ قرارات مدروسة حول أفضل طريقة لاستخدام Divine. لهذا السبب، بالنسبة لمن هم بين 13 و15 عامًا، نطلب من الوالدين أن يكونوا جزءًا من عملية إنشاء الحساب.",
   "authUnder16Prefix": "لست في السادسة عشرة بعد؟ لا بأس. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6979,10 +6938,6 @@
   "badgeSubscribeAction": "متابعة المجتمع",
   "badgeAcceptedHoldersTitle": "أشخاص في هذا المجتمع",
   "badgeSubscriptionLoadError": "تعذر تحميل اشتراكات الشارات الخاصة بك. حاول مرة أخرى.",
-  "minorAccountReviewVideoSubmittedBody": "تم إرسال الفيديو للمراجعة.",
-  "minorAccountReviewVideoSubmittedTitle": "تم إرسال الفيديو",
-  "minorAccountReviewRecordConsentPrivacyBody": "يُرسل الفيديو بشكل خاص إلى فريقي الدعم والثقة والسلامة في Divine لمراجعته. لن يُنشر أو يُشارك مع مستخدمين آخرين.",
-  "minorAccountReviewRecordConsentRejected": "لم يُقبل الإرسال. تحقق من بريدك الإلكتروني أو أعد تسجيل الفيديو أو استخدم البريد الإلكتروني بدلاً من ذلك.",
   "dmPendingVideoWaiting": "في الانتظار…",
   "dmPendingVideoPreparing": "جارٍ التجهيز…",
   "dmPendingVideoUploading": "جارٍ الرفع {percent}",

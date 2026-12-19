@@ -5144,49 +5144,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Kami belum bisa memberimu akun",
   "minorAccountReviewUnder13PublicBody": "Divine tidak dibuat untuk anak di bawah 13 tahun, dan aturan media sosial di berbagai negara mengikat tangan kami.\n\nBanyak hal di internet mendorongmu berbohong demi mendapat yang kamu mau, dan kami benci itu. Itu pelajaran yang salah untuk hidup, dan kami tidak akan mengajarkannya di sini.",
-  "minorAccountReviewParentConsentTitle": "Kalau akunnya akan dipakai seseorang berusia 13 sampai 15",
-  "minorAccountReviewParentConsentBody": "Orang tua atau wali harus mengirim email ke dukungan Divine dengan video pribadi singkat. Tim kami akan meninjaunya dan membantu langkah berikutnya.\n\nKalau menghubungi orang tua atau wali tidak memungkinkan atau justru membahayakan seseorang, kirim email ke dukungan Divine dan beri tahu kami.",
-  "minorAccountReviewParentConsentChecklist": "Yang harus terlihat di video",
-  "minorAccountReviewParentConsentChecklistKid": "Remaja yang bersangkutan di video",
-  "minorAccountReviewParentConsentChecklistPermission": "Orang tua atau wali yang berbicara di depan kamera",
-  "minorAccountReviewParentConsentChecklistSupervision": "Pernyataan jelas bahwa orang tua atau wali tahu soal akun ini dan akan mengawasi penggunaannya",
-  "minorAccountReviewParentConsentPrivacy": "Cara mengirimnya",
-  "minorAccountReviewParentConsentNeverPost": "Lampirkan videonya saat mengirim email ke dukungan Divine",
-  "minorAccountReviewParentConsentDoNotSave": "Simpan videonya secara privat dan jangan diposting di aplikasi",
-  "minorAccountReviewParentConsentOneMove": "Tim kami akan meninjaunya dan membalas dengan langkah berikutnya",
-  "minorAccountReviewParentConsentEmailCta": "Email dukungan Divine",
-  "minorAccountReviewParentConsentEmailSubject": "Bantuan peninjauan Divine Greenlight (usia 13-15)",
-  "minorAccountReviewParentConsentEmailBody": "Halo tim dukungan Divine,\n\nsaya menghubungi Divine soal Divine Greenlight untuk remaja berusia 13-15.\n\nSaya melampirkan video privat singkat yang memperlihatkan:\n- remaja tersebut\n- orang tua atau wali yang berbicara di depan kamera\n- bahwa remaja tersebut diizinkan memakai Divine\n- bahwa orang tua atau wali tahu soal akun ini dan akan mengawasi penggunaannya\n\nNegara tempat tinggal:\n\nKonteks tambahan:\n\nTerima kasih.",
   "minorAccountReviewParentSupportInstructions": "Petunjuk dukungan untuk orang tua",
   "minorAccountReviewErrorTitle": "Kami tidak bisa memuat status peninjauan akunmu.",
   "minorAccountReviewErrorBody": "Coba lagi sebentar lagi.",
   "minorAccountReviewTryAgain": "Coba lagi",
-  "minorAccountReviewParentContactTitle": "Kontak orang tua",
-  "minorAccountReviewParentContactHeading": "Tambahkan email orang tua atau wali",
-  "minorAccountReviewParentContactBody": "Kami akan memakai alamat ini untuk peninjauan izin orang tua pada kasus {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "Email orang tua atau wali",
-  "minorAccountReviewSubmitting": "Mengirim...",
-  "minorAccountReviewSubmitEmail": "Kirim email",
   "minorAccountReviewBackToReview": "Kembali ke peninjauan akun",
-  "minorAccountReviewSubmissionReceivedTitle": "Email terkirim",
-  "minorAccountReviewSubmissionReceivedBody": "Kami mengirim {email} untuk ditinjau. Kami akan mengirim email konfirmasi ke alamat itu. Begitu orang tua atau walimu membalas, kasusmu berlanjut. Pakai Periksa lagi di layar peninjauan akun untuk melihat perkembangannya.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Kami sudah menerima kontak orang tua atau wali untuk akun ini. Tim kami akan meninjaunya sebelum mengembalikan akses.",
-  "minorAccountReviewMissingCase": "Kami tidak menemukan kasus peninjauan yang aktif untuk akun ini.",
-  "minorAccountReviewParentContactError": "Email orang tua gagal dikirim. Coba lagi.",
   "minorAccountReviewUnder13SupportTitle": "Dukungan orang tua",
   "minorAccountReviewUnder13Heading": "Orang tua atau wali harus menghubungi Divine",
   "minorAccountReviewUnder13SupportBody": "Untuk akun yang kemungkinan di bawah 13 tahun, langkah berikutnya adalah orang tua atau wali menghubungi lewat email.",
@@ -5252,7 +5214,6 @@
   "devOptionsProtectedMinorEnabledToast": "Status anak-dilindungi dipaksa aktif",
   "devOptionsProtectedMinorNonMinorToast": "Status anak-dilindungi dipaksa nonaktif",
   "devOptionsProtectedMinorClearedToast": "Penggantian anak-dilindungi dibersihkan",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Pernyataan jelas bahwa remaja tersebut berusia 13 sampai 15 dan diizinkan memakai Divine",
   "minorAccountReviewUnder13FamilyTitle": "Yang bisa dilakukan keluargamu sebagai gantinya",
   "minorAccountReviewUnder13FamilyBody": "Orang tua atau wali bisa memegang akunnya dan yang memposting, dan kamu tentu boleh ikut tampil di videonya bersama mereka. Kami ingin keluarga menikmati Divine dengan cara yang pas buat mereka.",
   "minorAccountReviewUnder13ComeBackTitle": "Saat kamu berusia 13",
@@ -5998,8 +5959,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Kenapa kami tidak akan menyuruhmu sekadar klik kembali",
   "minorAccountReviewUnder13HonestyBody": "Banyak bagian internet dirancang untuk memberi imbalan kepada orang yang mengatakan apa pun asal bisa lolos gerbang. Kami rasa itu tidak bagus. Ya, kamu bisa kembali dan bilang usiamu lebih tua dari sebenarnya, tapi itu tidak jujur, dan kami tidak akan mengarahkanmu untuk berbohong demi mendapat apa yang kamu mau.",
   "minorAccountReviewUnder13LegalBody": "Kami berusaha membantu anak muda memakai Divine dengan cara yang sehat dan positif untuk mereka dan orang-orang di sekitar mereka. Kami juga harus mengikuti hukum yang berbeda-beda di tiap tempat. Jadi, kalau kamu di bawah 13 tahun, jawabannya adalah kamu belum bisa punya akun sendiri hari ini.",
-  "minorAccountReviewParentConsentHonestyTitle": "Kenapa kami meminta orang tua atau wali untuk terlibat",
-  "minorAccountReviewParentConsentHonestyBody": "Divine harus mengikuti hukum terkait usia di seluruh dunia. Kami juga tahu bahwa sebagian besar gerbang usia teknis tidak sempurna. Alih-alih berpura-pura aturan tidak ada atau bahwa berbohong soal usia itu keren, kami ingin remaja dan keluarga membuat keputusan yang bijak tentang cara terbaik memakai Divine. Itulah kenapa, untuk usia 13-15 tahun, kami meminta orang tua untuk menjadi bagian dari proses pembuatan akun.",
   "authUnder16Prefix": "Belum 16 tahun? Tidak apa-apa. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6979,10 +6938,6 @@
   "badgeSubscribeAction": "Ikuti komunitas",
   "badgeAcceptedHoldersTitle": "Orang di komunitas ini",
   "badgeSubscriptionLoadError": "Langganan lencana kamu tidak dapat dimuat. Coba lagi.",
-  "minorAccountReviewVideoSubmittedBody": "Videomu telah dikirim untuk ditinjau.",
-  "minorAccountReviewVideoSubmittedTitle": "Video terkirim",
-  "minorAccountReviewRecordConsentPrivacyBody": "Video Anda dikirim secara pribadi ke tim Dukungan serta Kepercayaan dan Keamanan Divine untuk ditinjau. Video tidak dipublikasikan atau dibagikan kepada pengguna lain.",
-  "minorAccountReviewRecordConsentRejected": "Kirimanmu tidak diterima. Periksa alamat emailmu, rekam ulang video, atau gunakan email.",
   "dmPendingVideoWaiting": "Menunggu…",
   "dmPendingVideoPreparing": "Menyiapkan…",
   "dmPendingVideoUploading": "Mengunggah {percent}",

@@ -873,7 +873,6 @@ const _knownUntranslatedDebt = <String>{
   'minorAccountReviewFollowUpBody',
   'minorAccountReviewSupportReviewBody',
   'minorAccountReviewContentReviewBody',
-  'minorAccountReviewGreenlightRetired',
   'accountStatusAgeClosureAgeRuleBody',
   'accountStatusAgeClosureFamilyBody',
   // Restricted-minor age/deletion copy (#8238). This is load-bearing copy,
@@ -956,30 +955,6 @@ const _knownUntranslatedDebt = <String>{
   // Create-account marketing opt-in translation is deferred until the locale
   // pass for this new consent copy.
   'authCreateAccountMarketingOptIn',
-  // In-app parent-consent capture copy. Load-bearing age and moderation
-  // instructions that a parent has to follow exactly, so non-English locales
-  // fall back to English until a human translation pass rather than being
-  // machine-translated.
-  'minorAccountReviewRecordConsentTitle',
-  'minorAccountReviewRecordConsentBody',
-  'minorAccountReviewRecordConsentPromptTitle',
-  'minorAccountReviewRecordConsentRecordCta',
-  'minorAccountReviewRecordConsentStopCta',
-  'minorAccountReviewRecordConsentPreviewLabel',
-  'minorAccountReviewRecordConsentReviewTitle',
-  'minorAccountReviewRecordConsentReviewBody',
-  'minorAccountReviewRecordConsentRetakeCta',
-  'minorAccountReviewRecordConsentUseVideoCta',
-  'minorAccountReviewRecordConsentDeniedTitle',
-  'minorAccountReviewRecordConsentDeniedBody',
-  'minorAccountReviewRecordConsentEmailInsteadCta',
-  'minorAccountReviewRecordConsentErrorTitle',
-  'minorAccountReviewRecordConsentErrorBody',
-  'minorAccountReviewRecordConsentTryAgainCta',
-  'minorAccountReviewRecordConsentConfirmEmailTitle',
-  'minorAccountReviewRecordConsentSubmitCta',
-  'minorAccountReviewRecordConsentSubmitError',
-  'minorAccountReviewParentConsentRecordCta',
   // The four social-proof keys and searchUserVideoCount left this list when
   // this branch translated them into every locale.
   // Crossposting CTA copy. Every locale except Amharic and Telugu received a

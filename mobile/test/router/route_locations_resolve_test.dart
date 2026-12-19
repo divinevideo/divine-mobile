@@ -75,9 +75,6 @@ final _locations = <String, List<String>>{
   'librarySounds': [RoutePaths.librarySounds],
   'messageRequests': [RoutePaths.messageRequests],
   'minorAccountReview': [RoutePaths.minorAccountReview],
-  'minorAccountReviewConsentRecord': [
-    RoutePaths.minorAccountReviewConsentRecord,
-  ],
   'minorAccountReviewWelcome': [RoutePaths.minorAccountReviewWelcome],
   'monetizationLinksSettings': [RoutePaths.monetizationLinksSettings],
   'nip05Settings': [RoutePaths.nip05Settings],

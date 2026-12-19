@@ -6,17 +6,11 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 
 class BuildConfiguration {
   const BuildConfiguration({
-    this.consentDeliveryVerified = const bool.fromEnvironment(
-      'PARENT_CONSENT_DELIVERY_VERIFIED',
-    ),
     this.songCatalogConfigured = SongCatalogConfig.isConfigured,
     this.newDivinersBackendVerified = const bool.fromEnvironment(
       'NEW_DIVINERS_BACKEND_VERIFIED',
     ),
   });
-
-  /// Enabled only in builds targeting a verified consent deployment.
-  final bool consentDeliveryVerified;
 
   /// Whether this build carries the developer token the song catalog needs.
   final bool songCatalogConfigured;
@@ -122,10 +116,6 @@ class BuildConfiguration {
         // Default OFF until at least two other NIP-17 clients are checked to
         // ignore the hidden kind-30078 handoff rumor.
         return const bool.fromEnvironment('FF_DM_PUSH_TICKET_HANDOFF');
-      case FeatureFlag.minorConsentInAppRecording:
-        // A preference cannot override the build's verified-deployment gate.
-        return consentDeliveryVerified &&
-            const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.manageSeriesEpisodes:
         // Both Library and the creator's series page open the same editor.
         return const bool.fromEnvironment(
@@ -207,8 +197,6 @@ class BuildConfiguration {
         return 'FF_DM_PUSH_TICKET_ISSUANCE';
       case FeatureFlag.dmPushTicketHandoff:
         return 'FF_DM_PUSH_TICKET_HANDOFF';
-      case FeatureFlag.minorConsentInAppRecording:
-        return 'FF_MINOR_CONSENT_IN_APP_RECORDING';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
       case FeatureFlag.manageSeriesEpisodes:

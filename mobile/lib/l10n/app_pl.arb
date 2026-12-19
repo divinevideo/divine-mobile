@@ -5144,49 +5144,11 @@
   },
   "minorAccountReviewUnder13PublicTitle": "Nie możemy jeszcze dać ci konta",
   "minorAccountReviewUnder13PublicBody": "Divine nie jest tworzone dla dzieci poniżej 13 lat, a przepisy o mediach społecznościowych na świecie wiążą nam ręce.\n\nWiele rzeczy w internecie popycha cię do kłamstwa, żeby dostać to, czego chcesz, i tego nie znosimy. To zła lekcja na życie i nie będziemy cię jej tu uczyć.",
-  "minorAccountReviewParentConsentTitle": "Jeśli konto ma należeć do osoby w wieku 13–15 lat",
-  "minorAccountReviewParentConsentBody": "Rodzic lub opiekun powinien napisać do wsparcia Divine i dołączyć krótki prywatny film. Nasz zespół sprawdzi go i pomoże z kolejnymi krokami.\n\nJeśli kontakt z rodzicem lub opiekunem nie jest możliwy albo naraziłby kogoś na niebezpieczeństwo, napisz do wsparcia Divine i daj nam znać.",
-  "minorAccountReviewParentConsentChecklist": "Co ma pokazywać film",
-  "minorAccountReviewParentConsentChecklistKid": "Nastolatka na filmie",
-  "minorAccountReviewParentConsentChecklistPermission": "Rodzica lub opiekuna mówiącego do kamery",
-  "minorAccountReviewParentConsentChecklistSupervision": "Wyraźne stwierdzenie, że rodzic lub opiekun wie o koncie i będzie nadzorował jego używanie",
-  "minorAccountReviewParentConsentPrivacy": "Jak to wysłać",
-  "minorAccountReviewParentConsentNeverPost": "Załącz film do e-maila do wsparcia Divine",
-  "minorAccountReviewParentConsentDoNotSave": "Zachowaj film prywatnie i nie publikuj go w aplikacji",
-  "minorAccountReviewParentConsentOneMove": "Nasz zespół sprawdzi go i odpisze z kolejnymi krokami",
-  "minorAccountReviewParentConsentEmailCta": "Napisz do wsparcia Divine",
-  "minorAccountReviewParentConsentEmailSubject": "Pomoc przy weryfikacji Divine Greenlight (13–15 lat)",
-  "minorAccountReviewParentConsentEmailBody": "Dzień dobry, wsparcie Divine,\n\npiszę w sprawie Divine Greenlight dla nastolatka w wieku 13–15 lat.\n\nZałączam krótki prywatny film, który pokazuje:\n- nastolatka\n- rodzica lub opiekuna mówiącego do kamery\n- że nastolatek ma zgodę na korzystanie z Divine\n- że rodzic lub opiekun wie o koncie i będzie nadzorował jego używanie\n\nKraj/kraje zamieszkania:\n\nPrzydatny kontekst:\n\nDziękuję.",
   "minorAccountReviewParentSupportInstructions": "Instrukcje wsparcia dla rodziców",
   "minorAccountReviewErrorTitle": "Nie udało nam się wczytać stanu weryfikacji twojego konta.",
   "minorAccountReviewErrorBody": "Spróbuj ponownie za chwilę.",
   "minorAccountReviewTryAgain": "Spróbuj ponownie",
-  "minorAccountReviewParentContactTitle": "Kontakt do rodzica",
-  "minorAccountReviewParentContactHeading": "Dodaj e-mail rodzica lub opiekuna",
-  "minorAccountReviewParentContactBody": "Użyjemy tego adresu do weryfikacji zgody rodzica w sprawie {caseId}.",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "E-mail rodzica lub opiekuna",
-  "minorAccountReviewSubmitting": "Wysyłanie...",
-  "minorAccountReviewSubmitEmail": "Wyślij e-mail",
   "minorAccountReviewBackToReview": "Wróć do weryfikacji konta",
-  "minorAccountReviewSubmissionReceivedTitle": "E-mail wysłany",
-  "minorAccountReviewSubmissionReceivedBody": "Przesłaliśmy {email} do weryfikacji. Napiszemy na ten adres z potwierdzeniem. Gdy rodzic lub opiekun odpowie, sprawa ruszy dalej. Po aktualizacje użyj „Sprawdź ponownie” na ekranie weryfikacji konta.",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "Otrzymaliśmy kontakt do rodzica lub opiekuna dla tego konta. Nasz zespół sprawdzi go przed przywróceniem dostępu.",
-  "minorAccountReviewMissingCase": "Nie znaleźliśmy aktywnej sprawy weryfikacyjnej dla tego konta.",
-  "minorAccountReviewParentContactError": "Nie udało się wysłać e-maila rodzica. Spróbuj ponownie.",
   "minorAccountReviewUnder13SupportTitle": "Wsparcie dla rodziców",
   "minorAccountReviewUnder13Heading": "Rodzic lub opiekun musi skontaktować się z Divine",
   "minorAccountReviewUnder13SupportBody": "W przypadku kont prawdopodobnie należących do osób poniżej 13 lat kolejnym krokiem jest kontakt e-mailowy od rodzica lub opiekuna.",
@@ -5252,7 +5214,6 @@
   "devOptionsProtectedMinorEnabledToast": "Wymuszono stan chronionej osoby niepełnoletniej",
   "devOptionsProtectedMinorNonMinorToast": "Wyłączono stan chronionej osoby niepełnoletniej",
   "devOptionsProtectedMinorClearedToast": "Wyczyszczono nadpisanie chronionej osoby niepełnoletniej",
-  "minorAccountReviewParentConsentChecklistAgeBand": "Wyraźne stwierdzenie, że nastolatek ma od 13 do 15 lat i ma zgodę na korzystanie z Divine",
   "minorAccountReviewUnder13FamilyTitle": "Co zamiast tego może zrobić twoja rodzina",
   "minorAccountReviewUnder13FamilyBody": "Rodzic lub opiekun może prowadzić konto i publikować, a ty spokojnie możesz występować z nimi w filmach. Chcemy, żeby rodziny korzystały z Divine tak, jak im pasuje.",
   "minorAccountReviewUnder13ComeBackTitle": "Gdy skończysz 13 lat",
@@ -5998,8 +5959,6 @@
   "minorAccountReviewUnder13HonestyTitle": "Dlaczego nie powiemy ci po prostu „kliknij wstecz”",
   "minorAccountReviewUnder13HonestyBody": "Duża część internetu jest tak ustawiona, by nagradzać ludzi za mówienie tego, co pozwoli im przejść przez bramkę. Nie uważamy, że to dobre. Tak, mógłbyś wrócić i powiedzieć, że jesteś starszy, niż jesteś, ale to nie byłoby uczciwe, a my nie zamierzamy uczyć cię kłamania, żeby dostać to, czego chcesz.",
   "minorAccountReviewUnder13LegalBody": "Staramy się pomóc młodym ludziom korzystać z Divine w sposób zdrowy i pozytywny dla nich i osób wokół nich. Musimy też przestrzegać praw, które są różne w różnych miejscach. Więc jeśli masz mniej niż 13 lat, odpowiedź jest taka, że dzisiaj nie możesz mieć własnego konta.",
-  "minorAccountReviewParentConsentHonestyTitle": "Dlaczego prosimy o zaangażowanie rodzica lub opiekuna",
-  "minorAccountReviewParentConsentHonestyBody": "Divine musi przestrzegać przepisów dotyczących wieku na całym świecie. Wiemy też, że większość technicznych bramek wiekowych jest niedoskonała. Zamiast udawać, że zasady nie istnieją, albo że fajnie jest kłamać na temat swojego wieku, chcemy, by nastolatki i rodziny podejmowały przemyślane decyzje o tym, jak najlepiej korzystać z Divine. Dlatego w przypadku osób w wieku 13-15 lat prosimy rodziców, by byli częścią procesu zakładania konta.",
   "authUnder16Prefix": "Nie masz jeszcze 16 lat? To w porządku. ",
   "@authUnder16Prefix": {
     "description": "Lead-in white text rendered on the welcome screen immediately before the green 'Here are your choices.' link."
@@ -6979,10 +6938,6 @@
   "badgeSubscribeAction": "Obserwuj społeczność",
   "badgeAcceptedHoldersTitle": "Osoby w tej społeczności",
   "badgeSubscriptionLoadError": "Nie udało się wczytać twoich subskrypcji odznak. Spróbuj ponownie.",
-  "minorAccountReviewVideoSubmittedBody": "Twój film został przesłany do sprawdzenia.",
-  "minorAccountReviewVideoSubmittedTitle": "Film przesłany",
-  "minorAccountReviewRecordConsentPrivacyBody": "Twój film jest przesyłany prywatnie do zespołów wsparcia oraz zaufania i bezpieczeństwa Divine do sprawdzenia. Nie jest publikowany ani udostępniany innym użytkownikom.",
-  "minorAccountReviewRecordConsentRejected": "Nie przyjęto zgłoszenia. Sprawdź adres e-mail, nagraj film ponownie lub skorzystaj z poczty e-mail.",
   "dmPendingVideoWaiting": "Oczekiwanie…",
   "dmPendingVideoPreparing": "Przygotowywanie…",
   "dmPendingVideoUploading": "Przesyłanie {percent}",

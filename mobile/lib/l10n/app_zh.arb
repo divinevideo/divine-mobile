@@ -6765,52 +6765,11 @@
   "minorAccountReviewUnder13HonestyTitle": "为什么我们不会叫你直接点返回",
   "minorAccountReviewUnder13HonestyBody": "互联网上的很多东西，都在奖励那些说什么能混过门槛就说什么的人。我们不认为这是好事。没错，你可以回去谎称自己的年龄，但那不诚实，我们也不会教你靠撒谎来得到想要的东西。",
   "minorAccountReviewUnder13LegalBody": "我们希望帮助年轻人以健康、积极的方式使用 Divine，对自己和身边的人都有益。我们也必须遵守各地不同的法律。所以，如果你未满 13 岁，答案就是：今天你还不能拥有自己的账号。",
-  "minorAccountReviewParentConsentTitle": "如果账号将属于 13 到 15 岁的人",
-  "minorAccountReviewParentConsentBody": "家长或监护人应向 Divine 客服发送邮件，附上一段简短的私密视频。我们的团队会审核并协助后续步骤。\n\n如果无法联系到家长或监护人，或这样做会让某人陷入危险，请发邮件告知 Divine 客服。",
-  "minorAccountReviewParentConsentHonestyTitle": "为什么我们要求家长或监护人参与",
-  "minorAccountReviewParentConsentHonestyBody": "Divine 必须遵守世界各地与年龄相关的法律。我们也知道，大多数技术上的年龄门槛并不完美。与其假装规则不存在，或者觉得谎报年龄很酷，我们更希望青少年和家庭认真考虑如何更好地使用 Divine。所以对于 13-15 岁的用户，我们要求家长参与账号创建过程。",
-  "minorAccountReviewParentConsentChecklist": "视频需要包含的内容",
-  "minorAccountReviewParentConsentChecklistKid": "青少年本人出现在视频中",
-  "minorAccountReviewParentConsentChecklistPermission": "家长或监护人在镜头前讲话",
-  "minorAccountReviewParentConsentChecklistAgeBand": "明确说明该青少年年龄在 13 到 15 岁之间，并获准使用 Divine",
-  "minorAccountReviewParentConsentChecklistSupervision": "明确说明家长或监护人知晓该账号，并将监督其使用",
-  "minorAccountReviewParentConsentPrivacy": "如何发送",
-  "minorAccountReviewParentConsentNeverPost": "在给 Divine 客服的邮件中附上该视频",
-  "minorAccountReviewParentConsentDoNotSave": "请保持视频私密，不要发布到应用里",
-  "minorAccountReviewParentConsentOneMove": "我们的团队会审核并回复后续步骤",
-  "minorAccountReviewParentConsentEmailCta": "发邮件给 Divine 客服",
-  "minorAccountReviewParentConsentEmailSubject": "Divine Greenlight 审核协助（13-15 岁）",
-  "minorAccountReviewParentConsentEmailBody": "Divine 客服团队，你们好：\n\n我就 Divine Greenlight 联系你们，对象是一位 13-15 岁的青少年。\n\n我附上了一段简短的私密视频，视频中包含：\n- 青少年本人\n- 家长或监护人在镜头前讲话\n- 该青少年获准使用 Divine\n- 家长或监护人知晓该账号，并将监督其使用\n\n居住国家/地区：\n\n其他有帮助的背景信息：\n\n谢谢。",
   "minorAccountReviewParentSupportInstructions": "家长协助指引",
   "minorAccountReviewErrorTitle": "无法加载你的账号审核状态。",
   "minorAccountReviewErrorBody": "请稍后再试。",
   "minorAccountReviewTryAgain": "再试一次",
-  "minorAccountReviewParentContactTitle": "家长联系方式",
-  "minorAccountReviewParentContactHeading": "添加家长或监护人邮箱",
-  "minorAccountReviewParentContactBody": "我们会用这个邮箱进行案件 {caseId} 的家长同意审核。",
-  "@minorAccountReviewParentContactBody": {
-    "placeholders": {
-      "caseId": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewParentContactFieldLabel": "家长或监护人邮箱",
-  "minorAccountReviewSubmitting": "提交中...",
-  "minorAccountReviewSubmitEmail": "提交邮箱",
   "minorAccountReviewBackToReview": "返回账号审核",
-  "minorAccountReviewSubmissionReceivedTitle": "邮箱已提交",
-  "minorAccountReviewSubmissionReceivedBody": "我们已提交 {email} 进行审核。我们会向该邮箱发送确认邮件。等你的家长或监护人回复后，你的案件就会推进。可以在账号审核页面点“再查一次”查看最新进展。",
-  "@minorAccountReviewSubmissionReceivedBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
-  "minorAccountReviewSubmissionReceivedLocalBody": "我们已收到该账号的家长或监护人联系方式。我们的团队会先审核，再恢复访问。",
-  "minorAccountReviewMissingCase": "我们找不到该账号的进行中的审核案件。",
-  "minorAccountReviewParentContactError": "无法提交家长邮箱，请重试。",
   "minorAccountReviewUnder13SupportTitle": "家长协助",
   "minorAccountReviewUnder13Heading": "家长或监护人必须联系 Divine",
   "minorAccountReviewUnder13SupportBody": "对于疑似 13 岁以下的账号，下一步需要家长或监护人通过邮件联系我们。",
@@ -8224,10 +8183,6 @@
   "@creatorHighlightAnalytics": {
     "description": "Private daily creator celebration in Inbox. Uses real publication and view facts; week means the current local calendar week."
   },
-  "minorAccountReviewVideoSubmittedBody": "你的视频已提交审核。",
-  "minorAccountReviewVideoSubmittedTitle": "视频已提交",
-  "minorAccountReviewRecordConsentPrivacyBody": "你的视频将私下发送给 Divine 支持及信任与安全团队审核，不会公开发布或与其他用户分享。",
-  "minorAccountReviewRecordConsentRejected": "提交未被接受。请检查邮箱地址、重新录制视频，或改用电子邮件。",
   "dmPendingVideoWaiting": "等待中…",
   "dmPendingVideoPreparing": "准备中…",
   "dmPendingVideoUploading": "正在上传 {percent}",
