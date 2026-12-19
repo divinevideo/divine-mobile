@@ -450,7 +450,6 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       name: 'WelcomeBloc',
       category: LogCategory.auth,
     );
-    emit(state.copyWith(status: WelcomeStatus.accepting));
     if (!await _acceptTermsOrShowError(emit)) return;
     emit(state.copyWith(status: WelcomeStatus.navigatingToCreateAccount));
     emit(state.copyWith(status: WelcomeStatus.loaded));
@@ -466,7 +465,6 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       name: 'WelcomeBloc',
       category: LogCategory.auth,
     );
-    emit(state.copyWith(status: WelcomeStatus.accepting));
     if (!await _acceptTermsOrShowError(emit)) return;
     emit(state.copyWith(status: WelcomeStatus.navigatingToLoginOptions));
     emit(state.copyWith(status: WelcomeStatus.loaded));
@@ -480,10 +478,13 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       // Consent must survive storage readback before any navigation. Keep the
       // welcome actions available for an explicit retry after storage fails.
       addError(error, stackTrace);
+      final recoveryStatus = state.status == WelcomeStatus.initial
+          ? WelcomeStatus.initial
+          : WelcomeStatus.loaded;
       emit(state.copyWith(status: WelcomeStatus.error, clearSigningIn: true));
-      // The loaded state restores every eligible welcome action, including
-      // guest entry, after the listener displays the error.
-      emit(state.copyWith(status: WelcomeStatus.loaded));
+      // Restore eligible actions without declaring pending account discovery
+      // complete: guest entry requires a confirmed empty account registry.
+      emit(state.copyWith(status: recoveryStatus));
       return false;
     }
   }

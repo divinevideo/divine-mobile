@@ -349,6 +349,37 @@ void main() {
         'Create a new Divine account',
         'Sign in with an existing account',
       ]) {
+        testWidgets(
+          '$label failure does not finish pending account discovery',
+          (tester) async {
+            await useTallSurface(tester);
+            final accounts = Completer<List<KnownAccount>>();
+            when(() => mockUserProfilesDao.getProfile(_testPubkeyHex))
+                .thenAnswer((_) async => _testProfile);
+            when(() => mockAuthService.getKnownAccounts())
+                .thenAnswer((_) => accounts.future);
+            when(() => mockAuthService.acceptTerms()).thenThrow(
+              const AccountStorageException(
+                'Terms acceptance readback did not match',
+              ),
+            );
+            await tester.pumpWidget(createTestWidget(guestEntry: true));
+            await tester.pump();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(find.text('Watch Classics as a guest'), findsNothing);
+            accounts.complete([_testKnownAccount]);
+            await tester.pumpAndSettle();
+            expect(find.text('Watch Classics as a guest'), findsNothing);
+            expect(find.text('Continue as Test User'), findsOneWidget);
+          },
+        );
+      }
+
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
         testWidgets('$label failure restores consent-gated guest entry', (
           tester,
         ) async {

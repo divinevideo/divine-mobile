@@ -855,19 +855,17 @@ void main() {
           seed: () => const WelcomeState(status: WelcomeStatus.loaded),
           act: (bloc) async {
             final persisted = Completer<void>();
-            when(() => mockAuthService.acceptTerms()).thenAnswer(
-              (_) => persisted.future,
-            );
-            final accepting = bloc.stream.firstWhere(
-              (state) => state.status == WelcomeStatus.accepting,
-            );
+            final saving = Completer<void>();
+            when(() => mockAuthService.acceptTerms()).thenAnswer((_) {
+              saving.complete();
+              return persisted.future;
+            });
             bloc.add(action);
-            await accepting;
-            expect(bloc.state.status, WelcomeStatus.accepting);
+            await saving.future;
+            expect(bloc.state.status, WelcomeStatus.loaded);
             persisted.complete();
           },
           expect: () => [
-            const WelcomeState(status: WelcomeStatus.accepting),
             WelcomeState(
               status: action is WelcomeCreateAccountRequested
                   ? WelcomeStatus.navigatingToCreateAccount
@@ -900,10 +898,8 @@ void main() {
             bloc.add(action);
           },
           expect: () => [
-            const WelcomeState(status: WelcomeStatus.accepting),
             const WelcomeState(status: WelcomeStatus.error),
             const WelcomeState(status: WelcomeStatus.loaded),
-            const WelcomeState(status: WelcomeStatus.accepting),
             WelcomeState(
               status: action is WelcomeCreateAccountRequested
                   ? WelcomeStatus.navigatingToCreateAccount
@@ -926,7 +922,6 @@ void main() {
         seed: () => const WelcomeState(status: WelcomeStatus.loaded),
         act: (bloc) => bloc.add(const WelcomeCreateAccountRequested()),
         expect: () => [
-          const WelcomeState(status: WelcomeStatus.accepting),
           const WelcomeState(status: WelcomeStatus.navigatingToCreateAccount),
           const WelcomeState(status: WelcomeStatus.loaded),
         ],
@@ -943,7 +938,6 @@ void main() {
         seed: () => const WelcomeState(status: WelcomeStatus.loaded),
         act: (bloc) => bloc.add(const WelcomeLoginOptionsRequested()),
         expect: () => [
-          const WelcomeState(status: WelcomeStatus.accepting),
           const WelcomeState(status: WelcomeStatus.navigatingToLoginOptions),
           const WelcomeState(status: WelcomeStatus.loaded),
         ],
