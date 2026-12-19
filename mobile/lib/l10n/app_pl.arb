@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
   "authContinueWithApple": "Kontynuuj z Apple",
   "authContinueWithGoogle": "Kontynuuj z Google",
+  "authContinueWithNostr": "Kontynuuj z Nostr",
   "authSocialSignInUnavailable": "Ta metoda logowania nie jest dostępna na tym urządzeniu.",
   "authSocialMailboxCodeTitle": "Sprawdź pocztę",
   "authSocialMailboxCodeBody": "Właśnie wysłaliśmy Ci kod, żeby potwierdzić, że ten adres należy do Ciebie. Wpisz go, aby dokończyć logowanie. Jest ważny przez 5 minut.",

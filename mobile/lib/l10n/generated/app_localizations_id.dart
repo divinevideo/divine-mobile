@@ -4024,6 +4024,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get authContinueWithGoogle => 'Lanjutkan dengan Google';
 
   @override
+  String get authContinueWithNostr => 'Lanjutkan dengan Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Opsi masuk ini tidak tersedia di perangkat ini.';
 

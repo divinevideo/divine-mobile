@@ -80,7 +80,12 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
     @TypedQueryParameter(name: AuthQueryParameters.email) this.email,
     @TypedQueryParameter(name: AuthQueryParameters.error) this.error,
     @TypedQueryParameter(name: AuthQueryParameters.recovery) this.recovery,
+    @TypedQueryParameter(name: AuthQueryParameters.method) this.method,
   });
+
+  const LoginOptionsRouteData.nostr() : this(method: _nostrMethod);
+
+  static const _nostrMethod = 'nostr';
 
   /// An email to prefill, from create-account recovery.
   ///
@@ -96,9 +101,21 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   /// Only `true` signals recovery; other values leave normal sign-in intact.
   final String? recovery;
 
+  /// Optional presentation for a specific sign-in method.
+  final String? method;
+
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      LoginOptionsScreen(initialEmail: email, initialError: error);
+  Widget build(BuildContext context, GoRouterState state) => LoginOptionsScreen(
+    initialEmail: email,
+    initialError: error,
+    // Keep the email form available when a recovery link prefills it or
+    // depends on the anonymous account recovery route.
+    nostrOnly:
+        method == _nostrMethod &&
+        email == null &&
+        error == null &&
+        recovery == null,
+  );
 }
 
 /// The password-reset form a reset link lands on.

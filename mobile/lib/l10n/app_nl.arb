@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Er ging iets mis. Probeer het opnieuw.",
   "authContinueWithApple": "Doorgaan met Apple",
   "authContinueWithGoogle": "Doorgaan met Google",
+  "authContinueWithNostr": "Doorgaan met Nostr",
   "authSocialSignInUnavailable": "Deze inlogoptie is niet beschikbaar op dit apparaat.",
   "authSocialMailboxCodeTitle": "Check je e-mail",
   "authSocialMailboxCodeBody": "We hebben je net een code gemaild om te bevestigen dat dit adres van jou is. Vul hem in om het inloggen af te ronden. Hij is 5 minuten geldig.",

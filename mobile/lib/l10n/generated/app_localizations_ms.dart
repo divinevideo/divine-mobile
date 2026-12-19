@@ -4086,6 +4086,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get authContinueWithGoogle => 'Teruskan dengan Google';
 
   @override
+  String get authContinueWithNostr => 'Teruskan dengan Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Pilihan log masuk ini tidak tersedia pada peranti ini.';
 

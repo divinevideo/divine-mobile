@@ -6207,6 +6207,7 @@
   "authSignInErrorGeneric": "Etwas ist schiefgelaufen. Bitte versuch es noch mal.",
   "authContinueWithApple": "Mit Apple fortfahren",
   "authContinueWithGoogle": "Mit Google fortfahren",
+  "authContinueWithNostr": "Mit Nostr fortfahren",
   "authSocialSignInUnavailable": "Diese Anmeldung ist auf diesem Gerät nicht verfügbar.",
   "authSocialMailboxCodeTitle": "Schau in dein Postfach",
   "authSocialMailboxCodeBody": "Wir haben dir gerade einen Code geschickt, damit klar ist, dass die Adresse dir gehört. Gib ihn ein, um die Anmeldung abzuschließen. Er gilt 5 Minuten.",

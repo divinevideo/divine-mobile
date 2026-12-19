@@ -3855,6 +3855,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authContinueWithGoogle => '通过 Google 继续';
 
   @override
+  String get authContinueWithNostr => '通过 Nostr 继续';
+
+  @override
   String get authSocialSignInUnavailable => '此设备不支持这种登录方式。';
 
   @override

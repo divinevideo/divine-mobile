@@ -4065,6 +4065,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authContinueWithGoogle => 'Tiếp tục với Google';
 
   @override
+  String get authContinueWithNostr => 'Tiếp tục với Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Cách đăng nhập này không khả dụng trên thiết bị này.';
 

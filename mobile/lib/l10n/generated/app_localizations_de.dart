@@ -4151,6 +4151,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authContinueWithGoogle => 'Mit Google fortfahren';
 
   @override
+  String get authContinueWithNostr => 'Mit Nostr fortfahren';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Diese Anmeldung ist auf diesem Gerät nicht verfügbar.';
 

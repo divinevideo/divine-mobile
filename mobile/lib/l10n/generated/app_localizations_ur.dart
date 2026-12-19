@@ -4109,6 +4109,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authContinueWithGoogle => 'Google کے ساتھ جاری رکھیں';
 
   @override
+  String get authContinueWithNostr => 'Nostr کے ساتھ جاری رکھیں';
+
+  @override
   String get authSocialSignInUnavailable =>
       'سائن ان کا یہ طریقہ اس ڈیوائس پر دستیاب نہیں ہے۔';
 

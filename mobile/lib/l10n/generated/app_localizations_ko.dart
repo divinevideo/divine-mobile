@@ -3871,6 +3871,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authContinueWithGoogle => 'Google로 계속하기';
 
   @override
+  String get authContinueWithNostr => 'Nostr로 계속하기';
+
+  @override
   String get authSocialSignInUnavailable => '이 기기에서는 이 로그인 방법을 쓸 수 없어요.';
 
   @override

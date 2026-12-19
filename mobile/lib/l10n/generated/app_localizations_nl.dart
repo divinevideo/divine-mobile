@@ -4124,6 +4124,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authContinueWithGoogle => 'Doorgaan met Google';
 
   @override
+  String get authContinueWithNostr => 'Doorgaan met Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Deze inlogoptie is niet beschikbaar op dit apparaat.';
 

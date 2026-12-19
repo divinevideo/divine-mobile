@@ -4246,6 +4246,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get authContinueWithGoogle => 'Googleతో కొనసాగండి';
 
   @override
+  String get authContinueWithNostr => 'Nostrతో కొనసాగండి';
+
+  @override
   String get authSocialSignInUnavailable =>
       'ఈ సైన్ ఇన్ ఎంపిక ఈ పరికరంలో అందుబాటులో లేదు.';
 

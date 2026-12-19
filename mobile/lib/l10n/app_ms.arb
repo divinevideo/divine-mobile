@@ -1891,6 +1891,7 @@
   "authSignInErrorGeneric": "Sesuatu telah berlaku. Sila cuba lagi.",
   "authContinueWithApple": "Teruskan dengan Apple",
   "authContinueWithGoogle": "Teruskan dengan Google",
+  "authContinueWithNostr": "Teruskan dengan Nostr",
   "authSocialSignInUnavailable": "Pilihan log masuk ini tidak tersedia pada peranti ini.",
   "authSocialMailboxCodeTitle": "Semak e-mel anda",
   "authSocialMailboxCodeBody": "Kami baru sahaja menghantar kod ke e-mel anda untuk mengesahkan alamat ini milik anda. Masukkan kod itu untuk melengkapkan log masuk. Kod sah selama 5 minit.",

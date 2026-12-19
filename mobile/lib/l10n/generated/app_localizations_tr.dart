@@ -4040,6 +4040,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authContinueWithGoogle => 'Google ile devam et';
 
   @override
+  String get authContinueWithNostr => 'Nostr ile devam et';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Bu giriş seçeneği bu cihazda kullanılamıyor.';
 

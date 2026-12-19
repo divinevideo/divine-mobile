@@ -4124,6 +4124,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authContinueWithGoogle => 'المتابعة باستخدام Google';
 
   @override
+  String get authContinueWithNostr => 'المتابعة باستخدام Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'خيار تسجيل الدخول هذا غير متاح على هذا الجهاز.';
 

@@ -3858,6 +3858,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authContinueWithGoogle => 'Googleで続ける';
 
   @override
+  String get authContinueWithNostr => 'Nostrで続ける';
+
+  @override
   String get authSocialSignInUnavailable => 'このサインイン方法はこのデバイスでは利用できません。';
 
   @override

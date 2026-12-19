@@ -214,6 +214,44 @@ void main() {
       });
     });
 
+    group('Nostr sign-in', () {
+      testWidgets(
+        'opens the Nostr presentation on the existing sign-in route',
+        (
+          tester,
+        ) async {
+          await captureContext(tester);
+          final location = const LoginOptionsRouteData.nostr().location;
+          expect(location, '${RoutePaths.welcomeLoginOptions}?method=nostr');
+          final screen = build('login-options', location) as LoginOptionsScreen;
+          expect(screen.nostrOnly, isTrue);
+          expect(
+            authenticatedRedirectsFromAuthEntry(
+              location,
+              hasExpiredOAuthSession: false,
+              isAnonymous: true,
+            ),
+            isTrue,
+          );
+        },
+      );
+
+      testWidgets('keeps the full form for account recovery', (tester) async {
+        await captureContext(tester);
+        for (final query in [
+          'recovery=true',
+          'email=person%40example.com',
+          'error=Recover%20your%20account',
+        ]) {
+          final screen = build(
+            'login-options',
+            '${RoutePaths.welcomeLoginOptions}?method=nostr&$query',
+          ) as LoginOptionsScreen;
+          expect(screen.nostrOnly, isFalse, reason: query);
+        }
+      });
+    });
+
     group('locations', () {
       test('every route keeps its literal path', () {
         expect(const WelcomeRouteData().location, equals('/welcome'));

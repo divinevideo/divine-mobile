@@ -80,10 +80,12 @@ final class WelcomeCreateAccountRequested extends WelcomeEvent {
 ///
 /// Calls [AuthService.acceptTerms] and signals the UI to navigate.
 final class WelcomeLoginOptionsRequested extends WelcomeEvent {
-  const WelcomeLoginOptionsRequested();
+  const WelcomeLoginOptionsRequested({this.nostrOnly = false});
+
+  final bool nostrOnly;
 
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [nostrOnly];
 }
 
 /// Internal event: profiles have been hydrated from SQLite cache.

@@ -3249,6 +3249,10 @@
   "@authContinueWithGoogle": {
     "description": "Sign in with Google button label."
   },
+  "authContinueWithNostr": "Continue with Nostr",
+  "@authContinueWithNostr": {
+    "description": "Welcome button and sign-in heading for people using an existing Nostr identity"
+  },
   "authSocialSignInUnavailable": "This sign-in option isn't available on this device.",
   "@authSocialSignInUnavailable": {
     "description": "Shown when Google or Apple sign-in cannot run on this device or build."

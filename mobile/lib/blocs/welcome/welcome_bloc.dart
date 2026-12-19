@@ -466,7 +466,13 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       category: LogCategory.auth,
     );
     await _authService.acceptTerms();
-    emit(state.copyWith(status: WelcomeStatus.navigatingToLoginOptions));
+    emit(
+      state.copyWith(
+        status: event.nostrOnly
+            ? WelcomeStatus.navigatingToNostrLogin
+            : WelcomeStatus.navigatingToLoginOptions,
+      ),
+    );
     emit(state.copyWith(status: WelcomeStatus.loaded));
   }
 

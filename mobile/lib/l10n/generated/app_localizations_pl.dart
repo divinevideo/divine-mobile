@@ -4234,6 +4234,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authContinueWithGoogle => 'Kontynuuj z Google';
 
   @override
+  String get authContinueWithNostr => 'Kontynuuj z Nostr';
+
+  @override
   String get authSocialSignInUnavailable =>
       'Ta metoda logowania nie jest dostępna na tym urządzeniu.';
 
