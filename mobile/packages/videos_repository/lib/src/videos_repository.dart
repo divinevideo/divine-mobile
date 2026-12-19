@@ -82,6 +82,49 @@ class _RecentRelayFallbackWindow {
   final Set<String> deliveredIds;
 }
 
+/// Accumulates a Following read across raw pages. A clip may become seen
+/// or unavailable during the stats request. If we need to keep reading,
+/// hydrate only the newly appended tail on the next attempt.
+class _FollowingBatch {
+  _FollowingBatch(this.repository, {required this.hideSeen});
+
+  final VideosRepository repository;
+  final bool hideSeen;
+  final videos = <VideoEvent>[];
+  int _hydrated = 0;
+
+  bool get _canSwipe {
+    var playable = 0;
+    for (final video in videos) {
+      if (video.videoUrl == null ||
+          repository.isVideoKnownDeleted(video) ||
+          (hideSeen && repository._wasSeen(video)) ||
+          !(repository._canPlayFollowingVideo?.call(video) ?? !video.isWebM)) {
+        continue;
+      }
+      if (++playable == 2) return true;
+    }
+    return false;
+  }
+
+  Future<bool> canYield() async {
+    if (!_canSwipe) return false;
+    await hydrate();
+    return _canSwipe;
+  }
+
+  Future<List<VideoEvent>> hydrate() async {
+    if (_hydrated < videos.length) {
+      final tail = await repository._hydrateVideosWithBulkStats(
+        videos.sublist(_hydrated),
+      );
+      videos.setAll(_hydrated, tail);
+      _hydrated = videos.length;
+    }
+    return videos;
+  }
+}
+
 class _FollowingFetchResult {
   const _FollowingFetchResult({
     required this.videos,
@@ -614,9 +657,9 @@ class VideosRepository {
   ///   addressable coordinates (`kind:pubkey:d-tag`). Defaults to empty.
   /// - [userPubkey]: The current user's pubkey for Funnelcake API lookups.
   ///   Required for API-first path; when null, goes directly to Nostr.
-  /// - [limit]: Minimum number of visible videos to collect before stopping
-  ///   (default 25). A page can carry more: rows fetched past [limit] are
-  ///   kept, because the returned cursor already resumes after them.
+  /// - [limit]: Target number of visible videos (default 25). After two
+  ///   raw pages, a playable pair can be returned with a continuation.
+  ///   Keep rows fetched past [limit] since the cursor resumes after them.
   /// - [cursor]: A previous result's [HomeFeedResult.paginationCursor], or
   ///   `null` for the newest page.
   /// - [hideSeen]: Leaves out videos the viewer has already seen (default).
@@ -741,28 +784,6 @@ class VideosRepository {
     );
   }
 
-  // Following requests more on a page change. Only yield a partial page
-  // early if the viewer can swipe at least once after player-side filtering.
-  // Recheck earlier clips in case they were removed while the next page loaded.
-  bool _canYieldFollowingPage(
-    List<VideoEvent> videos,
-    int pageCount, {
-    required bool hideSeen,
-  }) {
-    if (pageCount < 2) return false;
-    var playable = 0;
-    for (final video in videos) {
-      if (video.videoUrl == null ||
-          isVideoKnownDeleted(video) ||
-          (hideSeen && _wasSeen(video)) ||
-          !(_canPlayFollowingVideo?.call(video) ?? !video.isWebM)) {
-        continue;
-      }
-      if (++playable == 2) return true;
-    }
-    return false;
-  }
-
   Future<_FollowingFetchResult> _fetchVisibleHomeVideosFromStatsApi({
     required String userPubkey,
     required int limit,
@@ -770,15 +791,16 @@ class VideosRepository {
     int? before,
   }) async {
     var cursor = before;
-    final visible = <VideoEvent>[];
+    final batch = _FollowingBatch(this, hideSeen: hideSeen);
+    final visible = batch.videos;
     final seenVideoKeys = <String>{};
     var pageCount = 0;
     var seenOnlyPages = 0;
     var seenVideosHidden = false;
     int? nextBefore;
 
-    while (visible.length < limit &&
-        !_canYieldFollowingPage(visible, pageCount, hideSeen: hideSeen)) {
+    while (visible.length < limit) {
+      if (pageCount >= 2 && await batch.canYield()) break;
       nextBefore = null;
       pageCount++;
       final response = await _funnelcakeApiClient!.getHomeFeed(
@@ -824,7 +846,7 @@ class VideosRepository {
 
     // Hydrate bulk stats once for the surviving unseen videos instead of once
     // per fetched page (which wasted round-trips on seen-only pages).
-    final hydratedVisible = await _hydrateVideosWithBulkStats(visible);
+    final hydratedVisible = await batch.hydrate();
 
     // Return the over-fetched tail too: the next page resumes after the last
     // fetched page, so trimming it here would skip it for good.
@@ -847,7 +869,8 @@ class VideosRepository {
     if (authors.isEmpty) return const _FollowingFetchResult(videos: []);
 
     var pageBefore = before;
-    final visible = <VideoEvent>[];
+    final batch = _FollowingBatch(this, hideSeen: hideSeen);
+    final visible = batch.videos;
     final seenVideoKeys = <String>{};
     var pageCount = 0;
     var seenOnlyPages = 0;
@@ -857,8 +880,8 @@ class VideosRepository {
     // oldest second is left for the next read.
     final readLimit = limit + 1;
 
-    while (visible.length < limit &&
-        !_canYieldFollowingPage(visible, pageCount, hideSeen: hideSeen)) {
+    while (visible.length < limit) {
+      if (pageCount >= 2 && await batch.canYield()) break;
       nextBefore = null;
       pageCount++;
       final filter = Filter(
@@ -918,7 +941,7 @@ class VideosRepository {
     }
 
     return _FollowingFetchResult(
-      videos: await _hydrateVideosWithBulkStats(visible),
+      videos: await batch.hydrate(),
       pageCount: pageCount,
       nextBefore: nextBefore,
       seenVideosHidden: seenVideosHidden,

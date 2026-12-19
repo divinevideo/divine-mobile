@@ -538,14 +538,21 @@ void main() {
       },
     );
 
-    for (final survivors in [0, 1]) {
+    for (final change in [
+      'deleted',
+      'broken',
+      'both',
+      'seen during stats',
+      'broken during stats',
+    ]) {
       test(
-        'Following keeps reading when only $survivors clips can play',
+        'Following reads past clips that become $change',
         () async {
           final ids = [
             for (final n in [1, 2, 3, 4]) '$n' * 64,
           ];
           final cursors = <int?>[];
+          final hydratedIds = <String>[];
           when(
             () => mockFunnelcake.getHomeFeed(
               pubkey: any(named: 'pubkey'),
@@ -566,21 +573,40 @@ void main() {
             );
           });
           when(() => mockFunnelcake.getBulkVideoStats(any())).thenAnswer(
-            (_) async => const BulkVideoStatsResponse(stats: {}),
+            (invocation) async {
+              hydratedIds.addAll(
+                invocation.positionalArguments.first as List<String>,
+              );
+              return const BulkVideoStatsResponse(stats: {});
+            },
           );
           final repository = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            // A deletion may arrive while we wait for the second page.
             deletedFilter: (v) =>
-                survivors == 0 && cursors.length >= 2 && v.id == ids.first,
-            canPlayFollowingVideo: (v) => v.id != ids[1],
+                (change == 'deleted' || change == 'both') &&
+                cursors.length >= 2 &&
+                v.id == ids.first,
+            canPlayFollowingVideo: (v) {
+              if (change == 'broken during stats' && hydratedIds.isNotEmpty) {
+                return !ids.take(2).contains(v.id);
+              }
+              return !(change == 'broken' || change == 'both') ||
+                  v.id != ids[1];
+            },
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  change == 'seen during stats' &&
+                  hydratedIds.isNotEmpty &&
+                  id == ids.first,
+            ),
           );
           final result = await repository.getHomeFeedVideos(
             authors: ['b' * 64],
             userPubkey: 'c' * 64,
           );
           expect(cursors, [null, 999, 998]);
+          expect(hydratedIds, ids);
           expect(result.videos.map((v) => v.id), containsAll(ids.skip(2)));
           expect(result.hasMore, isFalse);
         },
