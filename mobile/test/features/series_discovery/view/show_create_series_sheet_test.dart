@@ -20,6 +20,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 import 'package:openvine/widgets/video_metadata/series_picker/new_video_series_form.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
@@ -375,9 +376,13 @@ void main() {
             .focusNode
             .hasFocus;
         final name = find.byType(TextField).first;
-        final description = find.byType(TextField).last;
+        final description = find.descendant(
+          of: find.byType(ListDescriptionField),
+          matching: find.byType(TextField),
+        );
 
         await openSheet(tester);
+        expect(description, findsOneWidget);
         expect(focused(name), isTrue);
         await nameAndCreate(tester);
         expect(focused(name), isFalse);
