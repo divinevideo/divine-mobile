@@ -523,3 +523,60 @@ class PublishBundleTest(unittest.TestCase):
             self.publish()
         self.assertEqual(self.play.calls, [])
         self.assertFalse(self.ledger.creates)
+
+    def test_manifest_only_replay_with_skip_play_upload_cannot_grant_retry_eligibility(self):
+        apk_root = Path('build/app/outputs/apk/release')
+        apk_root.mkdir(parents=True)
+        for name in ('app-arm64-v8a-release.apk', 'app-armeabi-v7a-release.apk'):
+            (apk_root / name).write_bytes(name.encode())
+        self.env['RELEASE_TRAIN_SCHEDULED'] = 'true'
+        self.publish()
+        downloads = 'artifacts/android-downloads/123.json'
+        manifest = self.ledger.read_json(downloads)
+        # Restore only the APK manifest from a completed upload, then replay
+        # the same job with SKIP_PLAY_UPLOAD=true.
+        self.ledger = MemoryLedgerStore({downloads: manifest})
+        self.env['SKIP_PLAY_UPLOAD'] = 'true'
+        with self.assertRaisesRegex(ProviderError, 'original Play skip decision'):
+            self.publish()
+        self.assertEqual(set(self.ledger.files), {downloads})
+        self.assertFalse(self.ledger.creates)
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_non_skipped_identity_blocks_replay_with_skip_play_upload(self):
+        apk_root = Path('build/app/outputs/apk/release')
+        apk_root.mkdir(parents=True)
+        for name in ('app-arm64-v8a-release.apk', 'app-armeabi-v7a-release.apk'):
+            (apk_root / name).write_bytes(name.encode())
+        self.env['RELEASE_TRAIN_SCHEDULED'] = 'true'
+        self.publish()
+        claim = 'artifacts/android-identities/123.json'
+        downloads = 'artifacts/android-downloads/123.json'
+        self.ledger = MemoryLedgerStore({
+            claim: self.ledger.read_json(claim),
+            downloads: self.ledger.read_json(downloads),
+        })
+        self.env['SKIP_PLAY_UPLOAD'] = 'true'
+        with self.assertRaisesRegex(ProviderError, 'original Play skip decision|identity is already spent'):
+            self.publish()
+        self.assertNotIn('artifacts/android/123.json', self.ledger.files)
+
+    def test_interrupted_skip_play_upload_recovers_with_skip_bound_identity(self):
+        apk_root = Path('build/app/outputs/apk/release')
+        apk_root.mkdir(parents=True)
+        for name in ('app-arm64-v8a-release.apk', 'app-armeabi-v7a-release.apk'):
+            (apk_root / name).write_bytes(name.encode())
+        self.env['RELEASE_TRAIN_SCHEDULED'] = 'true'
+        self.env['SKIP_PLAY_UPLOAD'] = 'true'
+        self.publish()
+        claim = 'artifacts/android-identities/123.json'
+        downloads = 'artifacts/android-downloads/123.json'
+        self.assertTrue(self.ledger.read_json(claim)['play_upload_skipped'])
+        # Simulate crash after writing claim + APK manifest, before artifacts/android/123.json.
+        self.ledger = MemoryLedgerStore({
+            claim: self.ledger.read_json(claim),
+            downloads: self.ledger.read_json(downloads),
+        })
+        self.publish()
+        self.assertTrue(self.ledger.read_json('artifacts/android/123.json')['play_upload_skipped'])
+        self.assertEqual(self.play.calls, [])

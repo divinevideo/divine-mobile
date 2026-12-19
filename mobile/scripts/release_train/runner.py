@@ -1569,8 +1569,16 @@ class Runtime:
                 evidence, record, artifact = self.candidate_evidence(number, path, finished, paths)
                 # Descending order: an unreadable newer record must not
                 # silently authorize an older Play upload.
+                claim_path = f"artifacts/android-identities/{number}.json"
+                identity = self.ledger.read_json(claim_path) if claim_path in paths else None
+                if identity is not None and any(
+                    identity.get(field) != artifact.get(field)
+                    for field in ("number", "version", "sha", "digest", "build_id", "artifact_name")
+                ):
+                    raise ProviderError("Retained Android artifact conflicts with build-recorded identity")
                 if (checking_play and not data.get("unreadable_play")
                         and artifact.get("play_upload_skipped") is True
+                        and (identity is None or identity.get("play_upload_skipped") is True)
                         and evidence["ci_verified"] and evidence["build_finished"]):
                     data.setdefault("play_upload_candidates", []).append({
                         field: artifact[field] for field in (
@@ -1979,17 +1987,34 @@ class Runtime:
             ) from None
 
     def retry_artifact_record(self, action):
+        number = action["number"]
         try:
-            record = self.ledger.read_json(f"artifacts/android/{action['number']}.json")
+            record = self.ledger.read_json(f"artifacts/android/{number}.json")
+            claim_path = f"artifacts/android-identities/{number}.json"
+            paths = self.ledger.paths(refresh=True) if hasattr(self.ledger, "paths") else ()
+            identity = (
+                self.ledger.read_json(claim_path)
+                if isinstance(paths, (set, frozenset, list, tuple)) and claim_path in paths
+                else None
+            )
         except LedgerError:
             raise BeforeStoreMutationError(
-                f"Cannot read retained Android artifact {action['number']}. Google Play was not contacted"
+                f"Cannot read retained Android artifact {number}. Google Play was not contacted"
             ) from None
-        for field in ["number", "version", "sha", "digest", "build_id", "artifact_name"]:
+        fields = ("number", "version", "sha", "digest", "build_id", "artifact_name")
+        for field in fields:
             if record.get(field) != action.get(field):
                 raise BeforeStoreMutationError(
                     "Deferred AAB identity conflicts with build-recorded signed artifact"
                 )
+        if identity is not None:
+            if identity.get("play_bundle_error"):
+                raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
+            for field in fields:
+                if identity.get(field) != action.get(field):
+                    raise BeforeStoreMutationError(
+                        "Deferred AAB identity conflicts with build-recorded identity"
+                    )
         return record
 
     def prepared_bundle(self, action):

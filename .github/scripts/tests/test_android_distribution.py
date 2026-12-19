@@ -664,9 +664,8 @@ class OriginalDownloadsTest(unittest.TestCase):
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime
 
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
         self.approved_fixture()
-        retained = self.ledger.files["artifacts/android/123.json"]
-        retained.update(play_upload_skipped=True, digest="d" * 64, artifact_name="app.aab")
         runtime = Runtime.__new__(Runtime)
         runtime.ledger = self.ledger
         for status, ci_passed in [("finished", True), ("failed", True), ("finished", False)]:

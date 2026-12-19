@@ -324,6 +324,103 @@ class RetryIdentityTest(unittest.TestCase):
         runtime.refresh_store_authorization.assert_not_called()
         runtime.play.upload.assert_not_called()
 
+    def test_retry_rejects_mismatched_identity_before_validation_or_upload(self):
+        import hashlib
+
+        for bad_bytes in (False, True):
+            data = (
+                release_train_fakes.android_bundle_bytes(omit="base/lib/x86_64/libflutter.so")
+                if bad_bytes
+                else release_train_fakes.android_bundle_bytes()
+            )
+            record = {
+                "number": 10, "version": "1.0.1", "sha": "a" * 40,
+                "digest": hashlib.sha256(data).hexdigest(),
+                "build_id": "cm-1", "artifact_name": "app-release.aab",
+                "release_notes": release_train_fakes.release_notes_bundle("android"),
+            }
+            identity_base = {
+                k: record[k] for k in ("number", "version", "sha", "digest", "build_id", "artifact_name")
+            }
+            for field, bad_value in (
+                ("number", 11),
+                ("version", "1.0.2"),
+                ("sha", "b" * 40),
+                ("digest", "0" * 64),
+                ("build_id", "cm-other"),
+                ("artifact_name", "other.aab"),
+            ):
+                with self.subTest(bad_bytes=bad_bytes, field=field):
+                    runtime = runner.Runtime.__new__(runner.Runtime)
+                    runtime.cm = lambda method, path: {"data": {
+                        "artefacts": [{"name": "app-release.aab", "url": "https://example.test/app.aab"}],
+                    }}
+                    runtime.download = lambda url, path: path.write_bytes(data)
+                    runtime.refresh_store_authorization = Mock()
+                    runtime.play = Mock()
+                    runtime.ledger = release_train_fakes.MemoryLedgerStore({
+                        "artifacts/android/10.json": record,
+                        "artifacts/android-identities/10.json": identity_base | {field: bad_value},
+                    })
+                    action = record | {"kind": "retry-android-upload", "platform": "android"}
+                    state = {}
+                    with self.assertRaisesRegex(runner.BeforeStoreMutationError, "build-recorded identity"):
+                        runtime.execute(action, state, {})
+                    self.assertNotIn("uploads/android/10.invalid.json", runtime.ledger.files)
+                    self.assertNotIn("invalid_android_uploads", state)
+                    runtime.refresh_store_authorization.assert_not_called()
+                    runtime.play.upload.assert_not_called()
+
+    def test_retry_allows_legacy_build_without_identity_binding(self):
+        import hashlib
+
+        data = release_train_fakes.android_bundle_bytes()
+        record = {
+            "number": 10, "version": "1.0.1", "sha": "a" * 40,
+            "digest": hashlib.sha256(data).hexdigest(),
+            "build_id": "cm-1", "artifact_name": "app-release.aab",
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
+        action = record | {"kind": "retry-android-upload", "platform": "android"}
+        self.assertEqual(runtime.retry_artifact_record(action), record)
+
+    def test_collect_distribution_withholds_play_retry_when_identity_lacks_skip_evidence(self):
+        from release_train.android_distribution import APK_NAMES
+
+        sha = "a" * 40
+        manifest = {
+            "schema": 1, "scheduled": True, "number": 10, "version": "1.0.1", "sha": sha, "build_id": "cm-1",
+            "apks": [{"name": n, "sha256": "1" * 64, "size": 10} for n in APK_NAMES],
+            "release_notes": release_train_fakes.release_notes_bundle("android"),
+        }
+        artifact = {
+            "schema": 1, "number": 10, "version": "1.0.1", "sha": sha,
+            "digest": "2" * 64, "build_id": "cm-1", "artifact_name": "app.aab",
+            "recorded_at": "2026-12-01T00:00:00+00:00",
+            "play_upload_skipped": True,
+        }
+        identity = {k: artifact[k] for k in ("number", "version", "sha", "digest", "build_id", "artifact_name")}
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.identity = lambda platform, number: {"number": number, "version": "1.0.1", "sha": sha}
+        runtime.source_ci = lambda commit: True
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android-downloads/10.json": manifest,
+            "artifacts/android/10.json": artifact,
+            "artifacts/android-identities/10.json": identity,
+        })
+        snapshot = {"cm": [{"id": "cm-1", "platform": "android", "status": "finished"}]}
+        runtime.collect_distribution(snapshot, {})
+        self.assertEqual([d["number"] for d in snapshot["distribution"]["downloads"]], [10])
+        self.assertFalse(snapshot["distribution"].get("play_upload_candidates"))
+
+        # With explicit skip evidence on the identity, Play retry is eligible.
+        runtime.ledger.files["artifacts/android-identities/10.json"] = identity | {"play_upload_skipped": True}
+        snapshot2 = {"cm": [{"id": "cm-1", "platform": "android", "status": "finished"}]}
+        runtime.collect_distribution(snapshot2, {})
+        self.assertEqual([c["number"] for c in snapshot2["distribution"]["play_upload_candidates"]], [10])
+
     def bundle_retry(self, contents=None):
         import hashlib
 

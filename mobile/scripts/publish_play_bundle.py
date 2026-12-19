@@ -83,12 +83,19 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     def claim_identity(*, rejection=None):
         # Save the verdict with the identity so even an interrupted rejection
         # cannot leave a known bad bundle eligible for production.
-        evidence = binding if rejection is None else binding | {"play_bundle_error": str(rejection)}
+        if rejection is not None:
+            evidence = binding | {"play_bundle_error": str(rejection)}
+        elif skip_play_upload:
+            evidence = binding | {"play_upload_skipped": True}
+        else:
+            evidence = binding
         if claim in paths or not ledger.create_json(claim, evidence, f"Bind Android build {number}"):
             existing = ledger.read_json(claim)
             check_identity(existing)
             if rejection is None and existing.get("play_bundle_error"):
                 raise ProviderError("Android build number already rejected; use a new build number")
+            if rejection is None and bool(existing.get("play_upload_skipped")) != skip_play_upload:
+                raise ProviderError("Artifact identity is already spent; do not rebuild it")
 
     bundle_error = None
     try:
@@ -146,6 +153,18 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
     elif manifest is not None:
         if not skip_play_upload:
             raise ProviderError("APK manifest alone cannot establish upload status. Reconcile with Play")
+        # An APK manifest alone cannot prove the original job skipped Google
+        # Play. Require a surviving skip-bound identity (or explicit skip flag
+        # on the manifest) before granting Play retry eligibility.
+        if not bundle_error:
+            existing_claim = ledger.read_json(claim) if claim in paths else None
+            if not (
+                (existing_claim is not None and existing_claim.get("play_upload_skipped") is True)
+                or manifest.get("play_upload_skipped") is True
+            ):
+                raise ProviderError(
+                    "APK manifest alone cannot establish original Play skip decision. Reconcile with Play"
+                )
         record["release_notes"] = bundle_from_env(
             {"RELEASE_NOTES_BUNDLE": json.dumps(manifest.get("release_notes"))}, source, "android"
         )
