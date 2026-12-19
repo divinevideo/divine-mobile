@@ -1,5 +1,10 @@
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_app_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
@@ -7,34 +12,122 @@ import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.d
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
 
 class VideoMetadataCaptureStack extends StatelessWidget {
   const VideoMetadataCaptureStack({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => VideoSeriesPartsCubit(),
+      child: const _CaptureStackView(),
+    );
+  }
+}
+
+class _CaptureStackView extends ConsumerWidget {
+  const _CaptureStackView();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plan = videoSeriesPartPlanOf(ref);
+    // Every episode is already public. The retry only attaches the last
+    // one to its series, so no next episode can receive edits or a cover.
+    if (plan.firstIndex > 0 &&
+        plan.windows.isEmpty &&
+        ref.watch(
+          videoEditorProvider.select((s) => s.seriesEpisodeNotAdded != null),
+        )) {
+      return const _SeriesMembershipRetry();
+    }
+    final activeIndex = context.select(
+      (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
+    );
+    return BlocListener<VideoSeriesPartsCubit, VideoSeriesPartsState>(
+      listenWhen: (previous, current) =>
+          previous.activeIndex != current.activeIndex,
+      // The form's text fields keep focus across tabs otherwise, and the
+      // keyboard would cover the part the user just switched to.
+      listener: (_, _) => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        backgroundColor: context.vineColors.surfaceContainerHigh,
+        appBar: const VideoMetadataCaptureAppBar(),
+        body: VideoMetadataLayout(
+          // The episodes lead the screen: the cover and the form below are
+          // the open one's. The strip stays in reach while the form scrolls
+          // under it.
+          pinnedHeader: plan.count > 1 && plan.windows.isNotEmpty
+              ? ColoredBox(
+                  color: context.vineColors.surfaceContainerHigh,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: VideoMetadataSeriesEpisodeStrip(plan: plan),
+                  ),
+                )
+              : null,
+          preview: const Padding(
+            padding: EdgeInsets.only(top: 8, bottom: 16),
+            child: VideoMetadataCaptureClipPreview(),
+          ),
+          sidePreview: (maxSize) =>
+              VideoMetadataCaptureClipPreview(maxSize: maxSize),
+          details: [
+            // Why the render failed, when the card is too small to say
+            const VideoMetadataRenderFailureBanner(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ),
+            // The flashing lights warning the flash check added
+            const VideoMetadataFlashingNotice(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ),
+            VideoMetadataFormFields(
+              enableIdeas: true,
+              seriesPartIndex: plan.openIndex(activeIndex),
+            ),
+          ],
+          bottomBar: const VideoMetadataCaptureBottomBar(),
+        ),
+      ),
+    );
+  }
+}
+
+class _SeriesMembershipRetry extends ConsumerWidget {
+  const _SeriesMembershipRetry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needsRender = ref.watch(
+      videoEditorProvider.select((s) => s.finalRenderedClip == null),
+    );
     return Scaffold(
       backgroundColor: context.vineColors.surfaceContainerHigh,
       appBar: const VideoMetadataCaptureAppBar(),
-      body: VideoMetadataLayout(
-        preview: const Padding(
-          padding: EdgeInsets.only(top: 8, bottom: 16),
-          child: VideoMetadataCaptureClipPreview(),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  // Keep the render retry accessible until a render exists.
+                  // Without a render the preview cannot open the cover editor.
+                  if (needsRender) ...[
+                    const VideoMetadataCaptureClipPreview(),
+                    const VideoMetadataRenderFailureBanner(),
+                    const SizedBox(height: 16),
+                  ],
+                  DivineInfoCard(
+                    message: context.l10n.publishErrorSeriesEpisodeNotAdded,
+                  ),
+                ],
+              ),
+            ),
+            const VideoMetadataCaptureBottomBar(retrySeriesMembership: true),
+          ],
         ),
-        sidePreview: (maxSize) =>
-            VideoMetadataCaptureClipPreview(maxSize: maxSize),
-        details: const [
-          // Why the render failed, when the card is too small to say
-          VideoMetadataRenderFailureBanner(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-          ),
-          // The flashing lights warning the flash check added
-          VideoMetadataFlashingNotice(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-          ),
-          VideoMetadataFormFields(enableIdeas: true),
-        ],
-        bottomBar: const VideoMetadataCaptureBottomBar(),
       ),
     );
   }

@@ -23,12 +23,17 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
     required this.controller,
     required this.focusNode,
     this.enableMentionAutocomplete = true,
+    this.onChanged,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool enableMentionAutocomplete;
+
+  /// Takes the typed caption instead of the post's description, as for a
+  /// later part of a series.
+  final ValueChanged<String>? onChanged;
 
   @override
   ConsumerState<VideoMetadataCaptionField> createState() =>
@@ -80,6 +85,7 @@ class _VideoMetadataCaptionFieldState
         controller: widget.controller,
         focusNode: widget.focusNode,
         enableMentionAutocomplete: widget.enableMentionAutocomplete,
+        onChanged: widget.onChanged,
       ),
     );
   }
@@ -90,14 +96,20 @@ class _CaptionFieldView extends ConsumerWidget {
     required this.controller,
     required this.focusNode,
     required this.enableMentionAutocomplete,
+    required this.onChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool enableMentionAutocomplete;
+  final ValueChanged<String>? onChanged;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
-    ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
+    if (onChanged case final onChanged?) {
+      onChanged(value);
+    } else {
+      ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
+    }
     if (!enableMentionAutocomplete) return;
     unawaited(
       context.read<CaptionMentionsCubit>().search(

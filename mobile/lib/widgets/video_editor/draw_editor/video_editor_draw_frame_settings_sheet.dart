@@ -34,6 +34,10 @@ class VideoEditorDrawFrameSettingsButton extends StatelessWidget {
         playhead: VideoEditorScope.of(context).playTimeNotifier.value,
         timeline: DrawFrameTimeline.fromClips(
           context.read<ClipEditorBloc>().state.clips,
+          maxOutputDuration: context
+              .read<ClipEditorBloc>()
+              .state
+              .maxOutputDuration,
         ),
       ),
     );

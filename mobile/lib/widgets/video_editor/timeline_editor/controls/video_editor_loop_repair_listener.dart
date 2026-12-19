@@ -55,6 +55,7 @@ void alignEditorLoop(BuildContext context) {
         clipState.clips,
         audioTracks: overlays.audioTracks,
         timelineMarkers: overlays.timelineMarkers,
+        maxOutputDuration: clipState.maxOutputDuration,
       ),
     ),
     'repair loop',
@@ -159,7 +160,7 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
     final cubit = context.read<LoopSuggestionCubit>();
     if (cubit.state.request == null) return;
     final editor = VideoEditorScope.of(context).editor;
-    final clips = context.read<ClipEditorBloc>().state.clips;
+    final clipState = context.read<ClipEditorBloc>().state;
     final overlays = context.read<TimelineOverlayBloc>().state;
     if (editor == null ||
         !editor.mounted ||
@@ -170,9 +171,10 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
     cubit.compositionChanged(
       editor
           .loopRepairInput(
-            clips,
+            clipState.clips,
             audioTracks: overlays.audioTracks,
             timelineMarkers: overlays.timelineMarkers,
+            maxOutputDuration: clipState.maxOutputDuration,
           )
           .revision,
     );
@@ -253,11 +255,16 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
       newClips: result.after,
       markers: overlay.state.timelineMarkers,
     );
+    final maxOutputDuration = context
+        .read<ClipEditorBloc>()
+        .state
+        .maxOutputDuration;
     editor.setLengthenedClipState(
       previousClips: result.before,
       clips: result.after,
       timelineMarkers: markers,
       replacedClipIds: {for (final clip in result.after) clip.id},
+      maxOutputDuration: maxOutputDuration,
     );
     overlay.add(TimelineMarkersRebased(markers));
     overlay.add(
@@ -272,9 +279,8 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
         : (start: Duration.zero, end: duration);
     _sawNotReady = !context.read<VideoEditorMainBloc>().state.isPlayerReady;
     final previousDuration = compositionDuration(result.before);
-    final previousExportDuration =
-        previousDuration > VideoEditorConstants.maxDuration
-        ? VideoEditorConstants.maxDuration
+    final previousExportDuration = previousDuration > maxOutputDuration
+        ? maxOutputDuration
         : previousDuration;
     final removed = previousExportDuration - duration;
     final message = removed > Duration.zero

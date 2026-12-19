@@ -8,7 +8,6 @@ import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:meta/meta.dart';
-import 'package:models/models.dart' show VideoStickerKind, VideoStickerRegion;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/nip71_migration.dart';
@@ -35,11 +34,14 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
+import 'package:openvine/services/video_publish/draft_sticker_regions.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
+import 'package:openvine/services/video_publish/legacy_draft_render_recovery.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_room_notification.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
@@ -75,6 +77,7 @@ class VideoPublishService {
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
     AppendSeriesEpisode? appendToSeries,
+    CutSeriesPart? cutSeriesPart,
     PerformanceTraceMonitor? performanceMonitor,
     DraftUploadMaterializer draftMaterializer = const DraftUploadMaterializer(),
     Duration subtitlePublishTimeout = _defaultSubtitlePublishTimeout,
@@ -84,6 +87,12 @@ class VideoPublishService {
          send: onCollabVideoPublished,
        ),
        _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
+       _seriesParts = SeriesPartsPublish(
+         drafts: draftService,
+         onProgress: onProgressChanged,
+         cut: cutSeriesPart,
+         addEpisode: PublishedSeriesEpisode(append: appendToSeries).addAgain,
+       ),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor(),
@@ -114,6 +123,9 @@ class VideoPublishService {
 
   final PublishedRoomNotification _roomNotification;
   final PublishedSeriesEpisode _seriesEpisode;
+
+  /// Publishes a 60s draft as its series, one part after the other.
+  final SeriesPartsPublish _seriesParts;
 
   /// Callback when upload progress changes.
   final OnProgressChanged onProgressChanged;
@@ -175,7 +187,7 @@ class VideoPublishService {
 
   /// Maps an upload's own 0..1 progress onto the share of the bar it owns.
   void _reportUploadProgress(String draftId, double uploadProgress) {
-    onProgressChanged(
+    _seriesParts.report(
       draftId: draftId,
       progress: uploadProgress.clamp(0.0, 1.0) * _uploadProgressShare,
     );
@@ -200,6 +212,38 @@ class VideoPublishService {
   Future<PublishResult> publishVideo({required DivineVideoDraft draft}) async {
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
+    }
+    if (draft.postsAsSeries) {
+      // Background retries enter here without the form's feature gate. A
+      // disabled series must keep its draft, not publish standalone parts.
+      if (!_seriesEpisode.includes(draft)) {
+        Log.warning(
+          'Series publishing is unavailable for draft ${draft.id}',
+          category: LogCategory.video,
+        );
+        return const PublishError(PublishErrorKind.generic);
+      }
+      if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+        return const PublishError(PublishErrorKind.accountChanged);
+      }
+      try {
+        _backgroundUploadId = null;
+        final rendered = await recoverLegacyDraftRender(
+          draft,
+          currentPubkey: () => authService.currentPublicKeyHex,
+          render: rerenderDraft,
+        );
+        if (rendered == null) {
+          return const PublishError(.accountChanged);
+        }
+        return await _seriesParts.publish(rendered, (part) {
+          _backgroundUploadId = null; // Each part uploads a file of its own.
+          return publishVideo(draft: part);
+        });
+      } catch (error) {
+        // Keep the durable part/membership checkpoint intact on render failure.
+        return _publishErrorFor(error);
+      }
     }
     final timeline = PublishTimeline(
       draft.id,
@@ -265,31 +309,15 @@ class VideoPublishService {
       if (draft.finalRenderVersion !=
           DivineVideoDraft.currentFinalRenderVersion) {
         _backgroundUploadId = null;
-        final render = rerenderDraft;
-        if (render == null) {
-          throw StateError(
-            'A legacy draft requires a fresh render before upload',
-          );
+        final rendered = await recoverLegacyDraftRender(
+          draft,
+          currentPubkey: () => authService.currentPublicKeyHex,
+          render: rerenderDraft,
+        );
+        if (rendered == null) {
+          return const PublishError(.accountChanged);
         }
-        // Rendering can outlive an account switch. Neither a successful
-        // render nor its error handler may save/upload under the new account.
-        final renderPubkey = authService.currentPublicKeyHex;
-        try {
-          draft = await render(draft);
-        } catch (_) {
-          if (authService.currentPublicKeyHex != renderPubkey) {
-            return const PublishError(PublishErrorKind.accountChanged);
-          }
-          rethrow;
-        }
-        if (authService.currentPublicKeyHex != renderPubkey) {
-          return const PublishError(PublishErrorKind.accountChanged);
-        }
-        if (draft.finalRenderedClip == null || draft.hasStaleFinalRender) {
-          throw StateError(
-            'Draft re-render did not produce a current final render',
-          );
-        }
+        draft = rendered;
       }
 
       // The editor offers a protected minor neither a question nor an RSVP
@@ -420,7 +448,7 @@ class VideoPublishService {
             )
           : const <String>[];
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterMetadata);
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
 
       if (draft.scheduledAt != null && scheduledPostsRepository == null) {
         // No outbox to hold the signed event: the session cannot schedule
@@ -457,7 +485,7 @@ class VideoPublishService {
           collaboratorPubkeys: collaboratorPubkeys.toList(),
           mentionedPubkeys: mentionedPubkeys,
           linkUrls: stickerCredits.links.toList(),
-          stickerRegions: _publishedStickerRegions(draft),
+          stickerRegions: publishedDraftStickerRegions(draft),
           // Published ahead of the video, whose poll sticker then points to it.
           poll: stickerCredits.poll,
           // Likewise for the calendar event an RSVP sticker points to.
@@ -483,7 +511,7 @@ class VideoPublishService {
           textTrackLang: captionTrack != null
               ? _languageCode(captionTrack.languageTag)
               : 'en',
-          onEventSigned: () => onProgressChanged(
+          onEventSigned: () => _seriesParts.report(
             draftId: draft.id,
             progress: _progressAfterSigning,
           ),
@@ -505,7 +533,7 @@ class VideoPublishService {
         );
       }
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterNostr);
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterNostr);
 
       if (scheduledAt != null) {
         // The publisher hands a scheduled event over before it returns true.
@@ -525,7 +553,7 @@ class VideoPublishService {
             audioReuseDegraded: audioReuseDegraded,
           ),
         );
-        onProgressChanged(draftId: draft.id, progress: 1);
+        _seriesParts.report(draftId: draft.id, progress: 1);
         return result;
       }
 
@@ -547,14 +575,19 @@ class VideoPublishService {
         ),
       );
 
-      onProgressChanged(draftId: draft.id, progress: 1);
+      _seriesParts.report(draftId: draft.id, progress: 1);
 
       Log.info('📝 Published successfully', category: .video);
       // Empty is as unusable as absent: it would route to `/video/` and share
       // `divine.video/video/`. Same guard _sendCollaboratorInvites applies to
       // this field.
       final videoId = pendingUpload.videoId;
-      await _seriesEpisode.append(draft, publishedEvent, pubkey, videoId);
+      final seriesEpisodeNotAdded = await _seriesEpisode.append(
+        draft,
+        publishedEvent,
+        pubkey,
+        videoId,
+      );
       final notified = await _roomNotification.notify(
         draft,
         pubkey: publishedEvent?.pubkey ?? pubkey,
@@ -576,6 +609,7 @@ class VideoPublishService {
         // Only a kept copy can retry the room's update; an unkept one is
         // still saved as publishing and must go with the source draft.
         collabRoomNotificationPending: recorded && !notified,
+        seriesEpisodeNotAdded: seriesEpisodeNotAdded,
       );
     } catch (e, stackTrace) {
       return _handleUploadError(e, stackTrace, draft);
@@ -740,30 +774,6 @@ class VideoPublishService {
     return credits.mentionPubkeys.where(
       (pubkey) => pubkey != self && !collaboratorPubkeys.contains(pubkey),
     );
-  }
-
-  /// The stickers of [draft]'s final render a viewer can tap, without a
-  /// sound sticker that names no sound of its own and credits a sound other
-  /// than the one the video points to: a tap on it opens the video's sound.
-  /// A reply sticker is kept only on a video published as a reply to what it
-  /// shows, which a viewer's tap opens through the video's reply tags.
-  List<VideoStickerRegion> _publishedStickerRegions(DivineVideoDraft draft) {
-    final sound = draft.selectedSound;
-    final repliesTo = draft.videoReplyContext?.replyToEventId.toLowerCase();
-    return [
-      for (final region
-          in draft.finalRenderedClip?.stickerRegions ??
-              const <VideoStickerRegion>[])
-        if (switch (region.kind) {
-          VideoStickerKind.sound =>
-            region.target.isNotEmpty ||
-                (sound != null &&
-                    SocialStickerData.regionCreditsSound(region, sound)),
-          VideoStickerKind.reply => region.target == repliesTo,
-          _ => true,
-        })
-          region,
-    ];
   }
 
   Future<List<String>> _resolveMentionedPubkeys(

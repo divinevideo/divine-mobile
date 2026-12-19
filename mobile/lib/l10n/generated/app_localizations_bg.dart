@@ -8969,6 +8969,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get publishErrorGeneric => 'Нещо се обърка. Опитай пак.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Този епизод е публикуван, но още не е в поредицата ти. Опитай пак, за да го добавиш.';
+
+  @override
   String get publishErrorRateLimited =>
       'Твърде много качвания в момента. Изчакай малко и опитай пак.';
 
@@ -15585,6 +15589,32 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превърти видеото, за да избереш кадър за корица';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Епизод $number от $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Срежи тук';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Премахни среза';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Срез между епизод $first и епизод $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s поредица';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Една минута, на епизоди';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Видеата в Divine са до 6,3 секунди, затова минутата ти се нарязва на епизоди, които се публикуват подред като поредица. Искаш други срезове? Премести или добави срезове в редактора.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Търсене или добавяне на тагове';
 
@@ -19393,6 +19423,10 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Задръж някъде за квадратни 6-сек. цикли';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Снимай до минута, публикува се като поредица';
 
   @override
   String get videoRecorderModeHintUpload =>

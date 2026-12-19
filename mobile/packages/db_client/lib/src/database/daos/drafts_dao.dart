@@ -51,6 +51,8 @@ class DraftSummaryRow {
     required this.finalRenderVersion,
     required this.canAddToSeries,
     required this.seriesName,
+    this.maxOutputDurationMs,
+    this.sourceDraftId,
   });
 
   final String id;
@@ -63,6 +65,8 @@ class DraftSummaryRow {
   final int finalRenderVersion;
   final bool canAddToSeries;
   final String? seriesName;
+  final int? maxOutputDurationMs;
+  final String? sourceDraftId;
 }
 
 @DriftAccessor(tables: [Drafts, Clips])
@@ -137,6 +141,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   static const _seriesCandidate = r'''
     publish_status = 'draft'
     AND json_extract(data, '$.scheduledAt') IS NULL
+    AND json_extract(data, '$.maxOutputDurationMs') IS NULL
     AND json_extract(data, '$.series') IS NULL
     AND json_extract(data, '$.videoReplyContext') IS NULL
     AND json_extract(data, '$.collabRoomId') IS NULL
@@ -191,6 +196,12 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// The render version predates a dedicated column; extract only that scalar
   /// in SQLite so checking cover freshness cannot expand an editor history.
   Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) {
+    const sourceId = CustomExpression<String>(
+      r"CAST(json_extract(data, '$.sourceDraftId') AS TEXT)",
+    );
+    const duration = CustomExpression<int>(
+      r"CAST(json_extract(data, '$.maxOutputDurationMs') AS INTEGER)",
+    );
     const canAdd = CustomExpression<bool>(_seriesCandidate);
     const seriesName = CustomExpression<String>(
       r"CAST(coalesce(json_extract(data, '$.series.name'), "
@@ -211,6 +222,8 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         drafts.renderedThumbnailPath,
         version,
         canAdd,
+        duration,
+        sourceId,
         seriesName,
       ])
       ..where(const CustomExpression<bool>('json_valid(data)'))
@@ -228,6 +241,8 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
             finalRenderVersion: row.read(version)!,
             canAddToSeries: row.read(canAdd)!,
+            maxOutputDurationMs: row.read(duration),
+            sourceDraftId: row.read(sourceId),
             seriesName: row.read(seriesName),
           ),
         )

@@ -126,11 +126,13 @@ void _syncClipsToEditor(
   // last clamped against.
   final previousClips = clipEditorBloc.state.clips;
 
-  final updatedClips = ref.read(clipManagerProvider).clips;
+  final clipManager = ref.read(clipManagerProvider);
+  final updatedClips = clipManager.clips;
   clipEditorBloc.add(ClipEditorInitialized(updatedClips));
 
   editor?.setLengthenedClipState(
     previousClips: previousClips,
     clips: updatedClips,
+    maxOutputDuration: clipManager.maxOutputDuration,
   );
 }

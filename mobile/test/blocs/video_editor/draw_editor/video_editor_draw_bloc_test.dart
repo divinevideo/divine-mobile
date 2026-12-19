@@ -824,6 +824,19 @@ void main() {
       expect(dissolve.frameCount, 45);
     });
 
+    test('counts the frames of a 60s session past a single video', () {
+      final twentySeconds = [clip('a', const Duration(seconds: 20))];
+
+      expect(DrawFrameTimeline.fromClips(twentySeconds).frameCount, 189);
+      expect(
+        DrawFrameTimeline.fromClips(
+          twentySeconds,
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ).frameCount,
+        600,
+      );
+    });
+
     test('lays frames out as the helpers do without a transition', () {
       for (final index in [0, 1, 29, 149]) {
         expect(

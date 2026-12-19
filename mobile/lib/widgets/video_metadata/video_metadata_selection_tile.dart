@@ -13,6 +13,9 @@ class VideoMetadataSelectionTile extends StatefulWidget {
   final String semanticsLabel;
   final String labelText;
   final String value;
+
+  /// Opens what the field picks from; without it the field only shows
+  /// [value].
   final VoidCallback? onTap;
 
   @override
@@ -47,7 +50,7 @@ class _VideoMetadataSelectionTileState
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: true,
+      button: widget.onTap != null,
       label: widget.semanticsLabel,
       value: widget.value,
       child: GestureDetector(
@@ -70,10 +73,11 @@ class _VideoMetadataSelectionTileState
                     ),
                   ),
                 ),
-                DivineIcon(
-                  icon: .caretDown,
-                  color: context.vineColors.accentPositive,
-                ),
+                if (widget.onTap != null)
+                  DivineIcon(
+                    icon: .caretDown,
+                    color: context.vineColors.accentPositive,
+                  ),
               ],
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as models;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -10,6 +11,7 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -43,6 +45,8 @@ void main() {
       TextScaler textScaler = TextScaler.noScaling,
       EdgeInsets viewInsets = EdgeInsets.zero,
       VideoEditorProviderState? state,
+      ClipManagerState? timeline,
+      VoidCallback? onPost,
     }) {
       return ProviderScope(
         overrides: [
@@ -52,11 +56,14 @@ void main() {
           isFeatureEnabledProvider(FeatureFlag.videoSeries)
               .overrideWithValue(false),
           clipManagerProvider.overrideWith(
-            () => _MockClipManagerNotifier([testClip]),
+            () => _MockClipManagerNotifier(
+              timeline ?? ClipManagerState(clips: [testClip]),
+            ),
           ),
           videoEditorProvider.overrideWith(
             () => _MockVideoEditorNotifier(
               state ?? VideoEditorProviderState(),
+              onPost,
             ),
           ),
         ],
@@ -142,6 +149,163 @@ void main() {
       expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
     });
 
+    for (final withTag in [false, true]) {
+      testWidgets(
+        'checks later metadata before enabling Post (shared tag: $withTag)',
+        (tester) async {
+          final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+          await tester.pumpWidget(
+            buildWidget(
+              state: VideoEditorProviderState(
+                finalRenderedClip: clip,
+                tags: withTag ? {'cat'} : {},
+                seriesParts: {
+                  1: VideoSeriesPartDetails(
+                    description: 'x' * (withTag ? 65534 : 65537),
+                  ),
+                },
+              ),
+              timeline: ClipManagerState(
+                clips: [clip],
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              ),
+            ),
+          );
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final post = tester.widget<DivineButton>(
+            find.widgetWithText(DivineButton, l10n.videoMetadataPostButton),
+          );
+          expect(post.onPressed, isNull);
+          expect(
+            find.text(l10n.videoMetadataLimitReachedWarning),
+            findsOneWidget,
+          );
+        },
+      );
+    }
+
+    testWidgets('checks later metadata only for remaining episodes', (
+      tester,
+    ) async {
+      final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: clip,
+            title: 'x' * 65537,
+            tags: {'cat'},
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+            seriesParts: {
+              1: VideoSeriesPartDetails(description: 'x' * 65533),
+              2: VideoSeriesPartDetails(description: 'x' * 65537),
+            },
+          ),
+          timeline: ClipManagerState(
+            clips: [clip],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final post = tester.widget<DivineButton>(
+        find.widgetWithText(DivineButton, l10n.videoMetadataPostButton),
+      );
+      expect(post.onPressed, isNotNull);
+      expect(find.text(l10n.videoMetadataLimitReachedWarning), findsNothing);
+    });
+
+    testWidgets('only retries membership when the final episode is up', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+      var posts = 0;
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: clip,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: clip.duration,
+            seriesEpisodeNotAdded: '34236:${'a' * 64}:second',
+          ),
+          timeline: ClipManagerState(
+            clips: [clip],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+          onPost: () => posts++,
+        ),
+      );
+      expect(find.byType(VideoMetadataFormFields), findsNothing);
+      expect(find.byType(VideoMetadataCaptureClipPreview), findsNothing);
+      expect(find.byType(DivineEpisodeThumb), findsNothing);
+      expect(find.text(l10n.publishErrorSeriesEpisodeNotAdded), findsOneWidget);
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+      expect(posts, 1);
+    });
+
+    testWidgets('keeps the next episode editable when a prior append failed', (
+      tester,
+    ) async {
+      final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            seriesPublishedUntil: const Duration(seconds: 6),
+            seriesEpisodeNotAdded: '34236:${'a' * 64}:first',
+          ),
+          timeline: ClipManagerState(
+            clips: [clip],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<VideoMetadataFormFields>(
+              find.byType(VideoMetadataFormFields),
+            )
+            .seriesPartIndex,
+        1,
+      );
+      expect(find.byType(VideoMetadataCaptureClipPreview), findsOneWidget);
+    });
+
+    testWidgets('a cut in a posted part does not renumber the next form', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          ),
+          timeline: ClipManagerState(
+            clips: [testClip.copyWith(duration: const Duration(seconds: 12))],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesCuts: const [Duration(seconds: 3), Duration(seconds: 6)],
+          ),
+        ),
+      );
+      expect(
+        find.text(
+          '${l10n.videoMetadataSeriesEpisodeLabel('2', '2')} · 0:06–0:12',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<VideoMetadataFormFields>(
+              find.byType(VideoMetadataFormFields),
+            )
+            .seriesPartIndex,
+        1,
+      );
+    });
+
     testWidgets('uses correct background color', (tester) async {
       await tester.pumpWidget(buildWidget());
 
@@ -152,8 +316,8 @@ void main() {
     testWidgets('body scroll dismisses the keyboard', (tester) async {
       await tester.pumpWidget(buildWidget());
 
-      final scrollView = tester.widget<SingleChildScrollView>(
-        find.byType(SingleChildScrollView),
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
       );
       expect(
         scrollView.keyboardDismissBehavior,
@@ -222,16 +386,24 @@ void main() {
 }
 
 class _MockClipManagerNotifier extends ClipManagerNotifier {
-  _MockClipManagerNotifier(this._clips);
+  _MockClipManagerNotifier(this._timeline);
 
-  final List<DivineVideoClip> _clips;
+  final ClipManagerState _timeline;
 
   @override
-  ClipManagerState build() => ClipManagerState(clips: _clips);
+  ClipManagerState build() => _timeline;
 }
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
-  _MockVideoEditorNotifier(this._state);
+  _MockVideoEditorNotifier(this._state, this.onPost);
+
+  final VoidCallback? onPost;
+
+  @override
+  Future<void> createRequestedSeries() async {}
+
+  @override
+  Future<void> postVideo(BuildContext context) async => onPost?.call();
 
   final VideoEditorProviderState _state;
 

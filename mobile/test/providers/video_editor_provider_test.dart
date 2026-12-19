@@ -39,6 +39,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -1022,6 +1023,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (rendered, null);
         final pending = flashChecks.pending = Completer();
 
@@ -1238,6 +1240,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               rendered = clips;
               return (clips.single, null);
@@ -1262,6 +1265,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               renders++;
               return (
@@ -1301,6 +1305,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 rendered = true;
                 return (clips.single, null);
@@ -1345,6 +1350,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (renderedClip, null);
 
         await notifier.startRenderVideo();
@@ -1374,6 +1380,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.nativeRender,
             );
@@ -1417,6 +1424,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async => throw const VideoRenderFailedException(
               VideoRenderFailureReason.insufficientStorage,
             );
@@ -1438,6 +1446,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw Exception('proof step hung');
 
         await notifier.startRenderVideo();
@@ -1472,6 +1481,7 @@ void main() {
             ({
               required clips,
               required editorStateHistory,
+              maxOutputDuration,
               parameters,
               taskId,
             }) async {
@@ -1540,6 +1550,7 @@ void main() {
               ({
                 required clips,
                 required editorStateHistory,
+                maxOutputDuration,
                 parameters,
                 taskId,
               }) async {
@@ -1576,6 +1587,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw Exception('C2PA network failure'); // hung proof
 
         await notifier.startRenderVideo();
@@ -1603,6 +1615,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (renderedClip, null);
 
         await notifier.startRenderVideo();
@@ -1636,6 +1649,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) {
               callCount++;
               // First call = slow render, second call = fast render
@@ -1709,6 +1723,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) {
               callCount++;
               return callCount == 1
@@ -1776,6 +1791,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               capturedTaskId = taskId;
               throw const VideoRenderFailedException(
@@ -1812,6 +1828,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               capturedTaskId = taskId;
               throw const VideoRenderFailedException(
@@ -1856,6 +1873,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) => hung.future;
 
           unawaited(notifier.startRenderVideo());
@@ -2064,6 +2082,7 @@ void main() {
               required editorStateHistory,
               parameters,
               taskId,
+              maxOutputDuration,
             }) async {
               reRendered = true;
               throw const VideoRenderFailedException(
@@ -2335,6 +2354,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 renderedHistories.add(editorStateHistory);
                 return (
@@ -2457,6 +2477,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 final (clip, proof) = await render(
                   clips: clips,
@@ -2506,6 +2527,7 @@ void main() {
                   required editorStateHistory,
                   parameters,
                   taskId,
+                  maxOutputDuration,
                 }) async {
                   renderedClips.add(clips);
                   await gate.future;
@@ -2674,6 +2696,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) {
                 callCount++;
                 return callCount == 1
@@ -2739,6 +2762,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) {
                 callCount++;
                 return callCount == 1
@@ -2785,6 +2809,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => (clips.single, null);
 
         await notifier.startRenderVideo();
@@ -2839,6 +2864,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async => (clips.single, null);
 
           await pendingContainer
@@ -2858,6 +2884,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw failure;
       }
 
@@ -2954,6 +2981,7 @@ void main() {
           required editorStateHistory,
           parameters,
           taskId,
+          maxOutputDuration,
         }) async => throw StateError('render boom');
 
         await notifier.startRenderVideo();
@@ -3060,6 +3088,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) {
                 renderStarted.complete();
                 return renderCompleter.future;
@@ -3220,6 +3249,63 @@ void main() {
 
       expect(draft.clips, hasLength(1));
       expect(draft.id, equals('test-draft'));
+    });
+
+    group('series parts', () {
+      test('carries the minute and the later parts of a 60s recording', () {
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        container.read(videoEditorProvider.notifier)
+          ..updateSeriesPart(1, title: '  The climb ')
+          ..updateSeriesPart(1, description: 'Almost there')
+          ..updateSeriesPartCover(2, const Duration(seconds: 13));
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(
+          draft.maxOutputDuration,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+        expect(
+          draft.seriesParts,
+          equals(const {
+            1: VideoSeriesPartDetails(
+              title: 'The climb',
+              description: 'Almost there',
+            ),
+            2: VideoSeriesPartDetails(coverTimestamp: Duration(seconds: 13)),
+          }),
+        );
+      });
+
+      test('carries where the user cut a 60s recording', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 4)]);
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(draft.seriesCuts, equals(const [Duration(seconds: 4)]));
+      });
+
+      test('leaves the parts out of a single post', () {
+        container
+            .read(videoEditorProvider.notifier)
+            .updateSeriesPart(1, title: 'The climb');
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(draft.maxOutputDuration, isNull);
+        expect(draft.seriesParts, isEmpty);
+        expect(draft.seriesCuts, isEmpty);
+      });
     });
 
     group('audio reuse', () {
@@ -3908,6 +3994,113 @@ void main() {
 
           expect(restored, isTrue);
           expect(container.read(videoEditorProvider).seriesSelection, series);
+        });
+
+        test('restores where a 60s draft was cut', () async {
+          when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
+            (_) async => draftWith(null).copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesCuts: const [Duration(seconds: 2)],
+            ),
+          );
+
+          await container
+              .read(videoEditorProvider.notifier)
+              .restoreDraft('draft-series');
+
+          expect(
+            container.read(clipManagerProvider).seriesCuts,
+            equals(const [Duration(seconds: 2)]),
+          );
+        });
+
+        test(
+          'preview and autosave skip a posted clip moved to the end',
+          () async {
+            const six = Duration(seconds: 6);
+            final original = draftWith(null);
+            final first = original.clips.single.copyWith(duration: six);
+            final next = first.copyWith(id: 'next');
+            when(() => mockDraftStorage.getDraftById('draft-series'))
+                .thenAnswer(
+                  (_) async => original.copyWith(
+                    clips: [first, next],
+                    maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                    seriesPartsPublished: 1,
+                    seriesPublishedUntil: six,
+                  ),
+                );
+            final notifier = container.read(videoEditorProvider.notifier);
+            await notifier.restoreDraft('draft-series');
+            container.read(clipManagerProvider.notifier).replaceClips(
+              [next, first],
+              autosave: false,
+            );
+            final preview = container
+                .read(videoEditorProvider)
+                .seriesPlanFor(
+                  container.read(clipManagerProvider),
+                );
+            expect(preview.indexed, [
+              (1, const VideoSeriesPartWindow(start: Duration.zero, end: six)),
+            ]);
+            final saved = notifier.getActiveDraft(isAutosave: true);
+            expect(saved.remainingSeriesPlan, preview);
+          },
+        );
+
+        for (final delete in [true, false]) {
+          test(
+            'repositions the checkpoint after ${delete ? 'deleting' : 'trimming'} the published clip',
+            () async {
+              final original = draftWith(null);
+              final first = original.clips.single.copyWith(
+                duration: const Duration(seconds: 6),
+              );
+              final next = first.copyWith(id: 'next');
+              when(() => mockDraftStorage.getDraftById('draft-series'))
+                  .thenAnswer(
+                    (_) async => original.copyWith(
+                      clips: [first, next],
+                      maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                      seriesPartsPublished: 1,
+                      seriesPublishedUntil: const Duration(seconds: 6),
+                    ),
+                  );
+              final notifier = container.read(videoEditorProvider.notifier);
+              await notifier.restoreDraft('draft-series');
+              container.read(clipManagerProvider.notifier).replaceClips([
+                if (!delete)
+                  first.copyWith(trimEnd: const Duration(seconds: 2)),
+                next,
+              ], autosave: false);
+              final saved = notifier.getActiveDraft(isAutosave: true);
+              expect(saved.seriesPartsPublished, 1);
+              expect(
+                saved.seriesPublishedUntil,
+                Duration(seconds: delete ? 0 : 4),
+              );
+            },
+          );
+        }
+
+        test('keeps the parts of a 60s draft already out', () async {
+          when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
+            (_) async => draftWith(null).copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesPartsPublished: 2,
+              seriesEpisodeNotAdded: '34236:owner:part-3',
+              seriesPublishedUntil: const Duration(seconds: 18),
+            ),
+          );
+
+          final notifier = container.read(videoEditorProvider.notifier);
+          await notifier.restoreDraft('draft-series');
+
+          final draft = notifier.getActiveDraft();
+          expect(draft.seriesPartsPublished, 2);
+          expect(draft.seriesEpisodeNotAdded, '34236:owner:part-3');
+          expect(draft.seriesPublishedUntil, const Duration(seconds: 18));
         });
 
         test('drops a series chosen earlier when the draft has none', () async {
@@ -5777,6 +5970,31 @@ void main() {
       },
     );
 
+    test(
+      'keeping an autosave preserves its series and retry checkpoint',
+      () async {
+        final existing = ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:travel',
+        );
+        stubAutosaveRow(
+          autosave().copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: existing,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          ),
+        );
+        stubSaveDraft();
+        await container
+            .read(videoEditorProvider.notifier)
+            .keepAutosaveAsDraft();
+        final kept = keptDrafts().single;
+        expect(kept.seriesSelection, existing);
+        expect(kept.seriesPartsPublished, 1);
+        expect(kept.seriesPublishedUntil, const Duration(seconds: 6));
+      },
+    );
+
     test('saves an autosave holding clips as a new draft', () async {
       stubAutosaveRow(autosave());
       stubSaveDraft();
@@ -6231,6 +6449,26 @@ void main() {
       }
       return container;
     }
+
+    test(
+      'checks later metadata against custom cuts before creating a series',
+      () async {
+        final container = await containerFor();
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 3)], autosave: false);
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(requested)
+          ..updateSeriesPart(1, title: 'x' * 65537);
+        creation.complete(created);
+        await expectLater(
+          notifier.createRequestedSeries(),
+          throwsA(isA<VideoSeriesNotCreatedException>()),
+        );
+        expect(requests, isEmpty);
+        expect(container.read(videoEditorProvider).seriesSelection, requested);
+      },
+    );
 
     test(
       'creates the series and points the post and its autosave at it',
