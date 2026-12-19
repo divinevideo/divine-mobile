@@ -6244,8 +6244,9 @@ class VideosRepository {
   ).last;
 
   /// The newest videos published by any of [authorPubkeys], newest first, at
-  /// most [limit], each time more of them arrive. When [includeOverflow] is
-  /// true the final merge retains additional relay posts. A caller paging
+  /// most [limit], each time more of them arrive. For profile history,
+  /// [publishedAfter] bounds the scan to newer publications (Unix seconds).
+  /// The final merge then keeps extra relay posts. A caller paging
   /// through all publications keeps these too, since an edit's revision
   /// time may put it outside the next query's upper bound. Advance from
   /// the last publication within [limit], ignoring overflow for paging.
@@ -6299,7 +6300,7 @@ class VideosRepository {
   Stream<List<VideoEvent>> watchVideosByAuthors({
     required List<String> authorPubkeys,
     int limit = _defaultLimit,
-    bool includeOverflow = false,
+    int? publishedAfter,
     int? until,
   }) async* {
     if (authorPubkeys.isEmpty) {
@@ -6315,6 +6316,7 @@ class VideosRepository {
     final relayRead = _videosByAuthorsFromRelays(
       authorPubkeys,
       onIncomplete: incomplete,
+      publishedAfter: publishedAfter,
       limit: limit,
       until: until,
     )..ignore();
@@ -6327,7 +6329,7 @@ class VideosRepository {
           api,
           authorPubkeys,
           onIncomplete: incomplete,
-          includeOverflow: includeOverflow,
+          publishedAfter: publishedAfter,
           limit: limit,
           until: until,
         );
@@ -6348,7 +6350,7 @@ class VideosRepository {
     try {
       relayVideos = await relayRead;
     } on Exception catch (error, stackTrace) {
-      if (fromApi == null || includeOverflow) rethrow;
+      if (fromApi == null || publishedAfter != null) rethrow;
       Log.warning(
         'Members feed relay read failed; keeping the API answer',
         name: 'VideosRepository',
@@ -6360,10 +6362,13 @@ class VideosRepository {
       return;
     }
 
+    if (publishedAfter != null) {
+      relayVideos.removeWhere((video) => video.createdAt <= publishedAfter);
+    }
     final merged = await _withMembersFeedRelayVideos(
       fromApi ?? const [],
       relayVideos,
-      limit: includeOverflow ? null : limit,
+      limit: publishedAfter != null ? null : limit,
     );
     if (merged != null) {
       yield merged;
@@ -6372,7 +6377,7 @@ class VideosRepository {
     }
     // A profile may show the usable rows immediately, but must retry a
     // partial read instead of treating it as the end of the author's posts.
-    if (includeOverflow && refillError != null) throw refillError!;
+    if (publishedAfter != null && refillError != null) throw refillError!;
   }
 
   /// [apiVideos] with the [relayVideos] they lack, newest first, at most
@@ -6429,7 +6434,7 @@ class VideosRepository {
   Future<List<VideoEvent>> _videosByAuthorsFromApi(
     FunnelcakeApiClient api,
     List<String> authorPubkeys, {
-    required bool includeOverflow,
+    required int? publishedAfter,
     required void Function(Exception) onIncomplete,
     required int limit,
     int? until,
@@ -6462,7 +6467,7 @@ class VideosRepository {
       // When a page ties on the inclusive time bound, only the offset
       // can reach the remaining posts from that same second.
       while (videos.length - groupStart < limit ||
-          (includeOverflow &&
+          (publishedAfter != null &&
               until != null &&
               videos.length > groupStart &&
               videos.last.createdAt == until)) {
@@ -6492,6 +6497,14 @@ class VideosRepository {
           _transformVideoStats(page.videos),
           seenVideoKeys: seenVideoKeys,
         );
+        // The API is ordered by publication time. Check before local
+        // filtering can hide the row that crosses the playback bound.
+        if (publishedAfter != null && page.videos.isNotEmpty) {
+          final last = page.videos.last;
+          final time =
+              last.publishedAt ?? last.createdAt.millisecondsSinceEpoch ~/ 1000;
+          if (time <= publishedAfter) break;
+        }
         if (page.serverItemCount == 0 ||
             !(page.hasMore ?? (page.serverItemCount == requested))) {
           break;
@@ -6506,8 +6519,11 @@ class VideosRepository {
         lastBoundary = boundary;
       }
     }
+    if (publishedAfter != null) {
+      videos.removeWhere((video) => video.createdAt <= publishedAfter);
+    }
     videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return includeOverflow ? videos : videos.take(limit).toList();
+    return publishedAfter != null ? videos : videos.take(limit).toList();
   }
 
   /// Every member's videos from relays: one filter per
@@ -6526,6 +6542,7 @@ class VideosRepository {
   /// complete one.
   Future<List<VideoEvent>> _videosByAuthorsFromRelays(
     List<String> authors, {
+    required int? publishedAfter,
     required void Function(Exception) onIncomplete,
     required int limit,
     int? until,
@@ -6540,6 +6557,7 @@ class VideosRepository {
           authors.skip(start).take(_membersFeedRelayFilterAuthors).toList(),
           limit,
           until,
+          publishedAfter,
           onIncomplete,
         ),
     ]);
@@ -6552,6 +6570,7 @@ class VideosRepository {
     List<String> authors,
     int limit,
     int? until,
+    int? publishedAfter,
     void Function(Exception) onIncomplete,
   ) async {
     final videos = <VideoEvent>[];
@@ -6567,6 +6586,7 @@ class VideosRepository {
             authors: authors,
             limit: requested,
             until: cursor,
+            since: publishedAfter == null ? null : publishedAfter + 1,
           ),
         ], requireAllRelaysSettled: true);
         if (read.noRelays || read.timedOut) {
@@ -6586,6 +6606,7 @@ class VideosRepository {
         }
         if (read.events.length < requested) break;
         final oldest = read.events.map((event) => event.createdAt).reduce(min);
+        if (publishedAfter != null && oldest <= publishedAfter) break;
         if (cursor != null && oldest > cursor) break;
         // A relay has no offset. Widen an all-tied boundary read while it
         // is still returning additional IDs from that second.

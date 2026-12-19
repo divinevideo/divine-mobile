@@ -2,6 +2,7 @@
 // ABOUTME: Reads watch history locally before requesting a batch of authors.
 
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:clock/clock.dart';
 import 'package:models/models.dart';
@@ -191,11 +192,12 @@ class NewProfileVideosRepository {
         await for (final videos in _videos().watchVideosByAuthors(
           authorPubkeys: active.keys.toList(),
           limit: _pageSize,
-          includeOverflow: true,
+          publishedAfter:
+              active.values.map((e) => e.since!).reduce(min) ~/ 1000,
           until: until,
         )) {
           active.removeWhere(stale);
-          if (active.isEmpty) return;
+          if (active.isEmpty) break;
           page = videos;
           for (final video in videos) {
             final entry = active[video.pubkey];

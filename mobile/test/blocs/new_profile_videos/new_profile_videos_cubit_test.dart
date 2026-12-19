@@ -52,7 +52,7 @@ void main() {
   void stub(Stream<List<VideoEvent>> answers) {
     when(
       () => videos.watchVideosByAuthors(
-        includeOverflow: true,
+        publishedAfter: 1,
         authorPubkeys: [_person],
         limit: any(named: 'limit'),
       ),
@@ -106,7 +106,7 @@ void main() {
         expect(card.state.videos, isEmpty);
         verify(
           () => videos.watchVideosByAuthors(
-            includeOverflow: true,
+            publishedAfter: 1,
             authorPubkeys: [_person],
             limit: any(named: 'limit'),
           ),
@@ -144,7 +144,7 @@ void main() {
         final otherVideo = _video(4, author: _other);
         when(
           () => videos.watchVideosByAuthors(
-            includeOverflow: true,
+            publishedAfter: 1,
             authorPubkeys: [_person, _other],
             limit: any(named: 'limit'),
           ),
@@ -162,6 +162,65 @@ void main() {
     );
 
     test(
+      'a superseded page still commits the other completed author',
+      () async {
+        rows = [
+          AuthorVideoWatch(
+            ownerPubkey: _viewer,
+            authorPubkey: _person,
+            videoKey: 'initial',
+            watchedAt: 5000,
+          ),
+          watched(_other, 'initial'),
+        ];
+        final late = StreamController<List<VideoEvent>>();
+        addTearDown(late.close);
+        final post = _video(110);
+        final full = [
+          post,
+          for (var i = 101; i >= 3; i--) _video(i, author: _other),
+        ];
+        var initial = true;
+        when(
+          () => videos.watchVideosByAuthors(
+            authorPubkeys: [_person, _other],
+            limit: 100,
+            publishedAfter: 1,
+          ),
+        ).thenAnswer((_) => Stream.value(initial ? [_video(109)] : full));
+        when(
+          () => videos.watchVideosByAuthors(
+            authorPubkeys: [_other],
+            limit: 100,
+            publishedAfter: 1,
+            until: 3,
+          ),
+        ).thenAnswer((_) => late.stream);
+        when(
+          () => videos.watchVideosByAuthors(
+            authorPubkeys: [_other],
+            limit: 100,
+            publishedAfter: 1,
+          ),
+        ).thenAnswer((_) => Stream.value([]));
+        final a = observe();
+        final b = observe(author: _other);
+        await pumpEventQueue();
+        initial = false;
+        a.refresh();
+        b.refresh();
+        await pumpEventQueue();
+        expect(late.hasListener, isTrue);
+        b.refresh();
+        await pumpEventQueue();
+        late.add([]);
+        await pumpEventQueue();
+        expect(a.state.videos, [post]);
+        expect(b.state.videos, isEmpty);
+      },
+    );
+
+    test(
       'paginates past 100 newer watched publications with an inclusive cursor',
       () async {
         final page = List.generate(100, (i) => _video(102 - i));
@@ -169,7 +228,7 @@ void main() {
         stub(Stream.value(page));
         when(
           () => videos.watchVideosByAuthors(
-            includeOverflow: true,
+            publishedAfter: 1,
             authorPubkeys: [_person],
             limit: 100,
             until: 3,
@@ -191,7 +250,7 @@ void main() {
         stub(Stream.value([...page, edit]));
         when(
           () => videos.watchVideosByAuthors(
-            includeOverflow: true,
+            publishedAfter: 1,
             authorPubkeys: [_person],
             limit: 100,
             until: 3,

@@ -26810,49 +26810,112 @@ void main() {
         expect(filters.single.limit, equals(10));
       });
 
-      test(
-        'a refill timeout preserves the first page and signals a retry',
-        () async {
-          final api = availableApi();
-          answerApi(api, (_) async => pageOf([]));
-          when(
-            () => mockNostrClient.queryEventsDetailed(
-              any(),
-              requireAllRelaysSettled: true,
+      test('a failed API refill retains its initial usable posts', () async {
+        final api = availableApi();
+        answerRelays([]);
+        answerApi(api, (call) async {
+          if (call.namedArguments[#offset] != 0) throw Exception('offline');
+          return pageOf([statsFor(2), statsFor(1)], hasMore: true);
+        });
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+          blockFilter: (author) => author == memberKey(2),
+        );
+        await expectLater(
+          repo.watchVideosByAuthors(
+            authorPubkeys: [memberKey(1), memberKey(2)],
+            limit: 2,
+            publishedAfter: 0,
+          ),
+          emitsInOrder([
+            isA<List<VideoEvent>>().having(
+              (page) => page.single.id,
+              'retained ID',
+              videoIdFor(1),
             ),
-          ).thenAnswer((call) async {
-            final filter =
-                (call.positionalArguments.single as List<Filter>).single;
-            final refill = filter.until != null;
-            return (
-              events: refill ? [relayVideo(2)] : [relayVideo(3), relayVideo(2)],
-              timedOut: refill,
-              noRelays: false,
-            );
-          });
-          final repo = VideosRepository(
-            nostrClient: mockNostrClient,
-            funnelcakeApiClient: api,
-            blockFilter: (author) => author == memberKey(2),
-          );
-          await expectLater(
-            repo.watchVideosByAuthors(
-              authorPubkeys: [memberKey(2), memberKey(3)],
-              limit: 2,
-              includeOverflow: true,
-            ),
-            emitsInOrder([
-              isA<List<VideoEvent>>().having(
-                (page) => page.single.id,
-                'retained ID',
-                videoIdFor(3),
-              ),
-              emitsError(isA<RelayReadUnavailableException>()),
-            ]),
-          );
-        },
-      );
+            emitsError(isA<Exception>()),
+          ]),
+        );
+      });
 
+      test('widens an inclusive relay read to retain all tied posts', () async {
+        const boundary = 1704067200;
+        final tied = [
+          for (var i = 1; i <= 3; i++)
+            indexedRelayVideo(i, createdAt: boundary),
+        ];
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((call) async {
+          final filter =
+              (call.positionalArguments.single as List<Filter>).single;
+          return (
+            events: tied.take(filter.limit!).toList(),
+            timedOut: false,
+            noRelays: false,
+          );
+        });
+        final page = await repository
+            .watchVideosByAuthors(
+              authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
+              limit: 2,
+              until: boundary,
+              publishedAfter: 0,
+            )
+            .last;
+        expect(page, hasLength(3));
+      });
+
+      for (final cached in [0, 1]) {
+        test(
+          'a refill timeout with $cached cached rows preserves the first page',
+          () async {
+            final api = availableApi();
+            answerApi(api, (_) async => pageOf([]));
+            when(
+              () => mockNostrClient.queryEventsDetailed(
+                any(),
+                requireAllRelaysSettled: true,
+              ),
+            ).thenAnswer((call) async {
+              final filter =
+                  (call.positionalArguments.single as List<Filter>).single;
+              final refill = filter.until != null;
+              return (
+                events: refill
+                    ? [if (cached == 1) relayVideo(2)]
+                    : [relayVideo(3), relayVideo(2)],
+                timedOut: refill,
+                noRelays: false,
+              );
+            });
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: api,
+              blockFilter: (author) => author == memberKey(2),
+            );
+            await expectLater(
+              repo.watchVideosByAuthors(
+                authorPubkeys: [memberKey(2), memberKey(3)],
+                limit: 2,
+                publishedAfter: 0,
+              ),
+              emitsInOrder([
+                isA<List<VideoEvent>>().having(
+                  (page) => page.single.id,
+                  'retained ID',
+                  videoIdFor(3),
+                ),
+                emitsError(isA<RelayReadUnavailableException>()),
+              ]),
+            );
+          },
+        );
+      }
       test(
         'a failed API and empty relays leave the profile retryable',
         () async {
@@ -26867,13 +26930,52 @@ void main() {
             repo
                 .watchVideosByAuthors(
                   authorPubkeys: [memberKey(1)],
-                  includeOverflow: true,
+                  publishedAfter: 0,
                 )
                 .last,
             throwsA(isA<Exception>()),
           );
         },
       );
+
+      test('filtered rows older than first playback stop both reads', () async {
+        final api = availableApi();
+        var apiReads = 0;
+        var relayReads = 0;
+        answerApi(
+          api,
+          (_) async => ++apiReads == 1
+              ? pageOf([statsFor(2), statsFor(1)], hasMore: true)
+              : pageOf([]),
+        );
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: ++relayReads == 1
+                ? [relayVideo(2), relayVideo(1)]
+                : <Event>[],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+          blockFilter: (_) => true,
+        );
+        await repo
+            .watchVideosByAuthors(
+              authorPubkeys: [memberKey(1), memberKey(2)],
+              limit: 2,
+              publishedAfter: 1704067300,
+            )
+            .last;
+        expect((apiReads, relayReads), (1, 1));
+      });
 
       test('drains publication ties at the inclusive API cursor', () async {
         answerRelays([]);
@@ -26899,7 +27001,7 @@ void main() {
               authorPubkeys: [memberKey(1)],
               limit: 2,
               until: 1704067200,
-              includeOverflow: true,
+              publishedAfter: 0,
             )
             .last;
         expect(page, hasLength(3));
@@ -26990,7 +27092,7 @@ void main() {
               .watchVideosByAuthors(
                 authorPubkeys: [memberKey(1)],
                 limit: 100,
-                includeOverflow: true,
+                publishedAfter: 0,
               )
               .last;
           expect(all, hasLength(101));
