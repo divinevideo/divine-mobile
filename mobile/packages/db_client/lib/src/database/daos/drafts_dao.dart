@@ -51,6 +51,7 @@ class DraftSummaryRow {
     required this.finalRenderVersion,
     required this.canAddToSeries,
     required this.seriesName,
+    this.sourceDraftId,
   });
 
   final String id;
@@ -63,6 +64,7 @@ class DraftSummaryRow {
   final int finalRenderVersion;
   final bool canAddToSeries;
   final String? seriesName;
+  final String? sourceDraftId;
 }
 
 @DriftAccessor(tables: [Drafts, Clips])
@@ -191,6 +193,9 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// The render version predates a dedicated column; extract only that scalar
   /// in SQLite so checking cover freshness cannot expand an editor history.
   Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) {
+    const sourceId = CustomExpression<String>(
+      r"CAST(json_extract(data, '$.sourceDraftId') AS TEXT)",
+    );
     const canAdd = CustomExpression<bool>(_seriesCandidate);
     const seriesName = CustomExpression<String>(
       r"CAST(coalesce(json_extract(data, '$.series.name'), "
@@ -211,6 +216,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         drafts.renderedThumbnailPath,
         version,
         canAdd,
+        sourceId,
         seriesName,
       ])
       ..where(const CustomExpression<bool>('json_valid(data)'))
@@ -228,6 +234,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
             finalRenderVersion: row.read(version)!,
             canAddToSeries: row.read(canAdd)!,
+            sourceDraftId: row.read(sourceId),
             seriesName: row.read(seriesName),
           ),
         )

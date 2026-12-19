@@ -781,6 +781,7 @@ class DraftStorageService {
         summaries.add(
           DraftSummary(
             id: row.id,
+            sourceDraftId: row.sourceDraftId,
             title: row.title,
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),

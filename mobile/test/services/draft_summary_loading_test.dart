@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
@@ -102,6 +103,38 @@ void main() {
         hashtags: {'travel'},
         selectedApproach: 'video',
       );
+
+      test('failed episode stays available only to its series retry', () async {
+        final parent = makeDraft('publish_1').copyWith(
+          publishStatus: PublishStatus.failed,
+          sourceDraftId: 'original',
+        );
+        final part = makeDraft('publish_1_part2').copyWith(
+          publishStatus: PublishStatus.failed,
+          sourceDraftId: parent.id,
+        );
+        await service.saveDraft(parent);
+        await service.saveDraft(part);
+        for (final share in [false, true]) {
+          final library = DraftsLibraryBloc(
+            draftStorageService: service,
+            onlyShareable: share,
+          );
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          final loaded = await library.stream.firstWhere(
+            (state) =>
+                state is DraftsLibraryLoaded || state is DraftsLibraryError,
+          );
+          expect((loaded as DraftsLibraryLoaded).drafts.map((d) => d.id), [
+            parent.id,
+          ]);
+          expect(await library.loadDraftForPost(part.id), isNull);
+          expect(await library.loadDraftForShare(part.id), isNull);
+          expect((await library.loadDraftForPost(parent.id))?.id, parent.id);
+        }
+        expect((await service.getDraftById(part.id))?.sourceDraftId, parent.id);
+      });
 
       test(
         'preserves clips and editor data while saving multiple local choices',
