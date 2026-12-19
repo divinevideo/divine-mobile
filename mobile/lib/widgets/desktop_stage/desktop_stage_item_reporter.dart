@@ -16,15 +16,27 @@ import 'package:openvine/providers/repository_providers.dart';
 class SuspendedDesktopStage extends InheritedWidget {
   const SuspendedDesktopStage({
     required this.stage,
+    required this.holdsViewer,
     required super.child,
     super.key,
   });
 
   final DesktopStageCubit stage;
 
+  /// The current item's Comments tab is still mounted. Advancing to
+  /// another video would discard the draft, even while it is hidden.
+  final bool holdsViewer;
+
+  static SuspendedDesktopStage? maybeOf(
+    BuildContext context, {
+    bool listen = true,
+  }) => listen
+      ? context.dependOnInheritedWidgetOfExactType<SuspendedDesktopStage>()
+      : context.getInheritedWidgetOfExactType<SuspendedDesktopStage>();
+
   @override
   bool updateShouldNotify(SuspendedDesktopStage oldWidget) =>
-      stage != oldWidget.stage;
+      stage != oldWidget.stage || holdsViewer != oldWidget.holdsViewer;
 }
 
 /// Tells the [DesktopStageCubit] above it, when there is one, that [video]
@@ -67,9 +79,7 @@ class _DesktopStageItemReporterState
     super.didChangeDependencies();
     final stage =
         context.read<DesktopStageCubit?>() ??
-        context
-            .dependOnInheritedWidgetOfExactType<SuspendedDesktopStage>()
-            ?.stage;
+        SuspendedDesktopStage.maybeOf(context)?.stage;
     if (!identical(stage, _stage)) {
       _withdraw();
       _stage = stage;

@@ -602,7 +602,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// dropping a comment being written.
   bool get _holdsViewerOnVideo =>
       (context.read<FeedReactionsCubit?>()?.state ?? false) ||
-      context.read<DesktopStageCubit?>()?.state.tab == DesktopStageTab.comments;
+      context.read<DesktopStageCubit?>()?.state.tab ==
+          DesktopStageTab.comments ||
+      (SuspendedDesktopStage.maybeOf(context, listen: false)?.holdsViewer ??
+          false);
 
   void _handleVideoLoopCompleted(int currentIndex) {
     if (_playbackBudget.isPaused) return;
@@ -1620,10 +1623,12 @@ class __OverlayState extends ConsumerState<_Overlay> {
 
     // The comments beside the desktop stage hold the viewer on this video:
     // the next one would replace them with its own and drop a comment being
-    // written. Nullable: only the desktop stage provides the cubit.
-    final commentsHoldViewer = context.select<DesktopStageCubit?, bool>(
-      (cubit) => cubit?.state.tab == DesktopStageTab.comments,
-    );
+    // written. The compact feed can have the same panel hidden offstage.
+    final commentsHoldViewer =
+        context.select<DesktopStageCubit?, bool>(
+          (cubit) => cubit?.state.tab == DesktopStageTab.comments,
+        ) ||
+        (SuspendedDesktopStage.maybeOf(context)?.holdsViewer ?? false);
 
     // Watch the kill-switch so the blur re-evaluates on a flip, and start
     // prefetching if it flips on for an already-mounted overlay (initState's

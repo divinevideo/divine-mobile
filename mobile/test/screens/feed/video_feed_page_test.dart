@@ -26,6 +26,7 @@ import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
+import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -425,8 +426,9 @@ void main() {
           find.bySemanticsIdentifier('desktop_stage_tab_comments');
 
       Future<StreamController<VideoFeedBlocState>> typeAndNarrow(
-        WidgetTester tester,
-      ) async {
+        WidgetTester tester, {
+        bool auto = false,
+      }) async {
         final states = StreamController<VideoFeedBlocState>.broadcast();
         addTearDown(states.close);
         tester.view.devicePixelRatio = 1;
@@ -474,6 +476,8 @@ void main() {
             status: VideoFeedStatus.success,
             videos: [
               createTestVideoEvent(id: 'a' * 64, pubkey: _testPeopleCreator),
+              if (auto)
+                createTestVideoEvent(id: 'b' * 64, pubkey: _testPeopleCreator),
             ],
           ),
         );
@@ -510,6 +514,13 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 3));
+        if (auto) {
+          tester
+              .element(find.byType(FeedVideos))
+              .read<FeedAutoAdvanceCubit>()
+              .setEnabled(enabled: true);
+          await tester.pump();
+        }
         await tester.tap(comments());
         await tester.pump();
         await tester.pump();
@@ -530,6 +541,12 @@ void main() {
               .hasFocus,
           isFalse,
         );
+        if (auto) {
+          final cubit = tester
+              .element(find.byType(FeedVideos))
+              .read<FeedAutoAdvanceCubit>();
+          expect(cubit.state.isEffectivelyActive, isTrue);
+        }
         return states;
       }
 
@@ -557,6 +574,58 @@ void main() {
         await typeAndNarrow(tester);
         await widenAndCheck(tester, hasDraft: true);
       }, variant: desktop);
+
+      Future<void> settlePageChange(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+      testWidgets('Auto holds the hidden draft when the video loops', (
+        tester,
+      ) async {
+        await typeAndNarrow(tester, auto: true);
+        final feed = find.byType(InfiniteVideoFeed);
+        tester.widget<InfiniteVideoFeed>(feed).onVideoLoopCompleted!(0);
+        await settlePageChange(tester);
+        expect(tester.state<InfiniteVideoFeedState>(feed).currentIndex, 0);
+        await widenAndCheck(tester, hasDraft: true);
+      }, variant: windows);
+
+      testWidgets('Auto holds the hidden draft on a transient error', (
+        tester,
+      ) async {
+        await typeAndNarrow(tester, auto: true);
+        final feed = find.byType(InfiniteVideoFeed);
+        tester
+            .element(feed)
+            .read<VideoPlaybackStatusCubit>()
+            .report('a' * 64, PlaybackStatus.generic);
+        await settlePageChange(tester);
+        expect(tester.state<InfiniteVideoFeedState>(feed).currentIndex, 0);
+        await widenAndCheck(tester, hasDraft: true);
+      }, variant: windows);
+
+      testWidgets('moving on manually releases Auto even after coming back', (
+        tester,
+      ) async {
+        await typeAndNarrow(tester, auto: true);
+        final feed = find.byType(InfiniteVideoFeed);
+        final state = tester.state<InfiniteVideoFeedState>(feed);
+        unawaited(state.nextPage());
+        await settlePageChange(tester);
+        expect(state.currentIndex, 1);
+        unawaited(state.previousPage());
+        await settlePageChange(tester);
+        expect(state.currentIndex, 0);
+        tester.widget<InfiniteVideoFeed>(feed).onVideoLoopCompleted!(0);
+        await settlePageChange(tester);
+        expect(state.currentIndex, 1);
+        await widenAndCheck(tester, hasDraft: false);
+      }, variant: windows);
 
       testWidgets('clears the draft on account change', (tester) async {
         await typeAndNarrow(tester);
