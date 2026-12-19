@@ -144,6 +144,50 @@ void main() {
         expect(emitted.map((p) => p.today), equals([3, 4]));
       });
 
+      for (final watchFirst in [true, false]) {
+        test(
+          'the later live response wins when watchFirst is $watchFirst',
+          () async {
+            final started = Completer<void>();
+            final slow = Completer<QuestProgressDocument>();
+            when(
+              () => client.fetchProgress(
+                pubkey: _alice,
+                timeZone: any(named: 'timeZone'),
+              ),
+            ).thenAnswer((_) {
+              started.complete();
+              return slow.future;
+            });
+            final repository = build();
+            final first = watchFirst
+                ? repository.watchProgress().toList()
+                : repository.refreshProgress().then((progress) => [progress]);
+            await started.future;
+            stubFetch(progressDocument(today: 6));
+            if (watchFirst) {
+              expect((await repository.refreshProgress()).today, 6);
+            } else {
+              expect((await repository.watchProgress().last).today, 6);
+            }
+            slow.complete(progressDocument(today: 5));
+            final result = await first;
+            expect(repository.currentProgress?.today, 6);
+            expect(
+              result.map((progress) => progress.today),
+              watchFirst ? isEmpty : [6],
+            );
+            final cached = await cacheDao.readEntry(
+              repository.progressCacheKey,
+            );
+            expect(
+              QuestProgressDocument.parse(cached!.payload).progress.today,
+              6,
+            );
+          },
+        );
+      }
+
       test('a stale cache cannot replace known live progress', () async {
         final repository = build();
         stubFetch(progressDocument(today: 4));
