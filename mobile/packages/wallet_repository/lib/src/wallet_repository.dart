@@ -84,8 +84,26 @@ abstract class WalletRepository {
 
   /// Retracts public receiving endpoints (D14 Lightning address registration
   /// and NIP-61 kind `10019` receive advertisement) while keeping local proofs
-  /// intact for withdrawal/export.
-  Future<void> retractReceiveEndpoints();
+  /// intact for withdrawal/export. Unconfirmed retractions throw so the
+  /// caller can retry.
+  ///
+  /// Background callers leave [allowInteractiveSigner] `false` so external
+  /// signers (NIP-46 / Amber) are never prompted unsolicited; explicit
+  /// user-initiated retries pass `true` (and optionally
+  /// [canUseInteractiveSigner] to bind interactive prompting to the initiating
+  /// foreground session) to complete pending retraction. Callers may pass
+  /// [isRetractionActive] so a superseded or invalidated retraction aborts
+  /// without sending a late Lightning deletion or kind `5` event, and
+  /// [isLightningAddressRetracted] / [onLightningAddressRetracted] so retries
+  /// after a partial retraction skip an already-completed Lightning address
+  /// deletion.
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
+  });
 
   /// Explicitly claims a single incoming NIP-61 kind `9321` Nutzap event by
   /// hand (e.g., from a blocked sender skipped by automatic collection).
@@ -204,7 +222,13 @@ class DisabledWalletRepository implements WalletRepository {
   );
 
   @override
-  Future<void> retractReceiveEndpoints() async {}
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
+  }) async {}
 
   @override
   Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;

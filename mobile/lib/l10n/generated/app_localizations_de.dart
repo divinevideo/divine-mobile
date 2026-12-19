@@ -19829,4 +19829,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Dieser Token stammt von einer unbekannten Mint ($mintHost). Löse nur Token von Mints ein, denen du vertraust.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Du hast eine aktive Lightning-Einzahlungsrechnung, die noch nicht abgelaufen ist. Öffne deine Wallet und prüfe die Zahlung, bevor du dieses Konto löschst.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Deine Wallet enthält noch $count Sats. Hebe dein Guthaben ab oder exportiere es, bevor du dieses Konto löschst — gelöschte Signierschlüssel können nicht wiederhergestellt werden.',
+      one:
+          'Deine Wallet enthält noch $count Sat. Hebe dein Guthaben ab oder exportiere es, bevor du dieses Konto löschst — gelöschte Signierschlüssel können nicht wiederhergestellt werden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Trotzdem löschen';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Wallet-Guthaben dauerhaft verlieren?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Durch das Löschen dieses Kontos werden dessen Signierschlüssel dauerhaft gelöscht. Jedes verbleibende Ecash-Guthaben oder jede ausstehende Zahlung geht unwiderruflich verloren und kann von Divine nicht wiederhergestellt werden.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Durch das Löschen dieses Kontos werden dessen Signierschlüssel dauerhaft gelöscht. Deine verbleibenden $count Sats gehen unwiderruflich verloren und können von Divine nicht wiederhergestellt werden.',
+      one:
+          'Durch das Löschen dieses Kontos werden dessen Signierschlüssel dauerhaft gelöscht. Dein verbleibender $count Sat geht unwiderruflich verloren und kann von Divine nicht wiederhergestellt werden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Löschen und Guthaben verlieren';
 }

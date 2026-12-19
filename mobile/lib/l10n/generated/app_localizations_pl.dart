@@ -20009,4 +20009,56 @@ class AppLocalizationsPl extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Ten token pochodzi z nieznanego mintu ($mintHost). Realizuj tylko tokeny z mintów, którym ufasz.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Masz aktywną fakturę wpłaty Lightning, która jeszcze nie wygasła. Otwórz portfel i sprawdź płatność przed usunięciem tego konta.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Twój portfel nadal zawiera $count sats. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.',
+      many:
+          'Twój portfel nadal zawiera $count sats. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.',
+      few:
+          'Twój portfel nadal zawiera $count sats. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.',
+      one:
+          'Twój portfel nadal zawiera $count sat. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Usuń mimo to';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Trwale utracić środki z portfela?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Usunięcie tego konta trwale usuwa jego klucze podpisu. Każde pozostałe saldo ecash lub oczekująca płatność przepadnie na zawsze i Divine nie będzie mogło ich odzyskać.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe $count sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.',
+      many:
+          'Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe $count sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.',
+      few:
+          'Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe $count sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.',
+      one:
+          'Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostały $count sat przepadnie na zawsze i Divine nie będzie mogło go odzyskać.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'Usuń i utrać środki';
 }

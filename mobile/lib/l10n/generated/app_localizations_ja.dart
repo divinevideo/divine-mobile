@@ -18718,4 +18718,43 @@ class AppLocalizationsJa extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'このトークンは未登録のミント（$mintHost）から発行されています。信頼できるミントのトークンのみ受け取ってください。';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'まだ有効期限内のLightning入金インボイスがあります。アカウントを削除する前にウォレットを開いて支払い状況を確認してください。';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ウォレットにまだ $count sats が残っています。アカウントを削除する前に残高を出金またはエクスポートしてください — 削除した署名鍵は復元できません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'このまま削除';
+
+  @override
+  String get walletDeleteAccountForfeitTitle => 'ウォレット残高を永久に失いますか？';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'このアカウントを削除すると署名鍵が永久に消去されます。残っているecash残高や処理中の支払いは永久に失われ、Divineでも復旧できません。';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'このアカウントを削除すると署名鍵が永久に消去されます。残りの $count sats は永久に失われ、Divineでも復旧できません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => '残高を放棄して削除';
 }

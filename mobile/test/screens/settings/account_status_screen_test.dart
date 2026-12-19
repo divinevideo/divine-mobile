@@ -13,6 +13,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/repositories/account_enforcement_repository.dart';
 import 'package:openvine/screens/settings/account_status_screen.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -343,9 +344,7 @@ void main() {
       // ban, so the reload must not swap in the generic paths a closure drops.
       testWidgets(
         'keeps the closure while a publish-confirmed screen reloads',
-        (
-          tester,
-        ) async {
+        (tester) async {
           final reload = Completer<AccountEnforcementStatus>();
           var fetches = 0;
           final container = ProviderContainer(
@@ -353,7 +352,11 @@ void main() {
               activeEnforcementPubkeyProvider.overrideWithValue(_pubkey),
               accountEnforcementStatusProvider.overrideWith((ref) {
                 fetches++;
-                return fetches == 1 ? Future.value(_closure) : reload.future;
+                if (fetches != 1) return reload.future;
+                ref
+                    .read(accountRestrictionMemoryProvider)
+                    .record(_pubkey, _closure);
+                return Future.value(_closure);
               }),
             ],
           );
@@ -395,9 +398,7 @@ void main() {
       // screen opens with nothing cached and only the session's memory.
       testWidgets(
         'explains a closure confirmed earlier while the status loads',
-        (
-          tester,
-        ) async {
+        (tester) async {
           final load = Completer<AccountEnforcementStatus>();
           tester.view.physicalSize = const Size(1080, 2600);
           tester.view.devicePixelRatio = 1.0;
@@ -807,9 +808,13 @@ void main() {
           accountEnforcementStatusProvider.overrideWith((ref) async {
             call++;
             if (call == 1) {
-              return const AccountEnforcementStatus(
+              const status = AccountEnforcementStatus(
                 kind: AccountEnforcementKind.suspended,
               );
+              ref
+                  .read(accountRestrictionMemoryProvider)
+                  .record(_pubkey, status);
+              return status;
             }
             throw const AccountStatusUnavailable();
           }),
@@ -854,10 +859,10 @@ void main() {
           accountEnforcementStatusProvider.overrideWith((ref) async {
             call++;
             if (call == 1) {
-              return const AccountEnforcementStatus(
-                kind: AccountEnforcementKind.banned,
-                category: AccountEnforcementCategory.ageReview,
-              );
+              ref
+                  .read(accountRestrictionMemoryProvider)
+                  .record(_pubkey, _closure);
+              return _closure;
             }
             throw const AccountStatusUnavailable();
           }),
@@ -936,5 +941,40 @@ void main() {
       expect(find.text(l10n.accountStatusAllClearHeading), findsOneWidget);
       expect(find.text(l10n.accountStatusRetry), findsNothing);
     });
+
+    testWidgets(
+      'offers retry in data state when a wallet receive-endpoint retraction '
+      'is pending',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              activeEnforcementPubkeyProvider.overrideWithValue(_pubkey),
+              accountEnforcementStatusProvider.overrideWith(
+                (ref) async => const AccountEnforcementStatus(
+                  kind: AccountEnforcementKind.noRestrictionReported,
+                ),
+              ),
+              walletReceiveEndpointRetractionPendingProvider.overrideWithValue(
+                true,
+              ),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: AccountStatusScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.accountStatusAllClearHeading), findsOneWidget);
+        expect(find.text(l10n.accountStatusRetry), findsOneWidget);
+      },
+    );
   });
 }

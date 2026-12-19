@@ -8537,5 +8537,12 @@
   "walletWithdrawFeeReserveLabel": "最高手续费预留",
   "walletPreviewMintLabel": "铸币厂",
   "walletEditInputAction": "编辑",
-  "walletUnfamiliarMintWarning": "此代币来自不熟悉的铸币厂（{mintHost}）。请仅兑换你信任的铸币厂发行的代币。"
+  "walletUnfamiliarMintWarning": "此代币来自不熟悉的铸币厂（{mintHost}）。请仅兑换你信任的铸币厂发行的代币。",
+  "walletDeleteAccountBlockedDeposit": "你有一笔尚未过期的活跃 Lightning 充值发票。删除此账号前，请先打开钱包检查支付状态。",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, other{你的钱包中仍有 {count} sats。删除此账号前请先提现或导出余额——已删除的签名密钥无法恢复。}}",
+  "walletDeleteAccountAnywayAction": "仍然删除",
+  "walletDeleteAccountForfeitTitle": "永久放弃钱包资金？",
+  "walletDeleteAccountForfeitWarning": "删除此账号将永久删除其签名密钥。任何剩余的 ecash 余额或待处理支付都将永久丢失，Divine 无法找回。",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{删除此账号将永久删除其签名密钥。你剩余的 {count} sats 将永久丢失，Divine 无法找回。}}",
+  "walletDeleteAccountConfirmForfeitAction": "确认删除并放弃资金"
 }

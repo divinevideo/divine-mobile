@@ -19717,4 +19717,65 @@ class AppLocalizationsAr extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'هذا الرمز صادر من مزوّد غير معروف ($mintHost). استرد الرموز فقط من المزوّدين الذين تثق بهم.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'لديك فاتورة إيداع Lightning نشطة لم تنتهِ صلاحيتها بعد. افتح محفظتك وتحقق من الدفع قبل حذف هذا الحساب.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لا تزال محفظتك تحتوي على $count sats. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.',
+      many:
+          'لا تزال محفظتك تحتوي على $count sats. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.',
+      few:
+          'لا تزال محفظتك تحتوي على $count sats. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.',
+      two:
+          'لا تزال محفظتك تحتوي على $count sats. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.',
+      one:
+          'لا تزال محفظتك تحتوي على $count sat. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.',
+      zero:
+          'لا تزال محفظتك تحتوي على $count sats. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'الحذف على أي حال';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'هل تريد فقدان أموال المحفظة نهائياً؟';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع الخاصة به نهائياً. سيُفقد أي رصيد ecash متبقٍ أو دفعة معلقة إلى الأبد ولن تتمكن Divine من استعادتها.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ $count sats إلى الأبد ولن تتمكن Divine من استعادته.',
+      many:
+          'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ $count sats إلى الأبد ولن تتمكن Divine من استعادته.',
+      few:
+          'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ $count sats إلى الأبد ولن تتمكن Divine من استعادته.',
+      two:
+          'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ $count sats إلى الأبد ولن تتمكن Divine من استعادته.',
+      one:
+          'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ $count sat إلى الأبد ولن تتمكن Divine من استعادته.',
+      zero:
+          'يؤدي حذف هذا الحساب إلى حذف مفاتيح التوقيع نهائياً. سيُفقد رصيدك المتبقي البالغ $count sats إلى الأبد ولن تتمكن Divine من استعادته.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'احذف وتنازل عن الأموال';
 }

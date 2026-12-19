@@ -19918,4 +19918,53 @@ class AppLocalizationsFr extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Ce jeton provient d’un mint inconnu ($mintHost). N’encaissez que les jetons provenant de mints de confiance.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Vous avez une facture de dépôt Lightning active qui n’a pas encore expiré. Ouvrez votre portefeuille et vérifiez le paiement avant de supprimer ce compte.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Votre portefeuille contient encore $count sats. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.',
+      many:
+          'Votre portefeuille contient encore $count sats. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.',
+      one:
+          'Votre portefeuille contient encore $count sat. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Supprimer quand même';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Perdre définitivement les fonds du portefeuille ?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'La suppression de ce compte efface définitivement ses clés de signature. Tout solde ecash restant ou paiement en cours sera perdu à jamais et ne pourra pas être récupéré par Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'La suppression de ce compte efface définitivement ses clés de signature. Vos $count sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.',
+      many:
+          'La suppression de ce compte efface définitivement ses clés de signature. Vos $count sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.',
+      one:
+          'La suppression de ce compte efface définitivement ses clés de signature. Votre $count sat restant sera perdu à jamais et ne pourra pas être récupéré par Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Supprimer et perdre les fonds';
 }

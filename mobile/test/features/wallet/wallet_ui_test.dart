@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
@@ -18,7 +19,31 @@ import 'package:openvine/features/wallet/widgets/zap_bottom_sheet.dart';
 import 'package:openvine/features/wallet/widgets/zap_profile_action.dart';
 import 'package:openvine/features/wallet/widgets/zap_video_action.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/auth_rpc_capability.dart';
+import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
+import 'package:openvine/repositories/account_enforcement_repository.dart';
+import 'package:openvine/services/account_status_api_client.dart';
+import 'package:openvine/services/auth_service.dart';
 import 'package:wallet_repository/wallet_repository.dart';
+
+class _MockAuthService extends Mock implements AuthService {}
+
+class _ControlledAccountStatusClient extends AccountStatusApiClient {
+  _ControlledAccountStatusClient(this._results)
+    : super(
+        baseUri: Uri.parse('https://api.divine.video'),
+        authHeaderProvider: ({required url, required method}) async => null,
+      );
+
+  final List<Completer<FunnelcakeAccountStatus>> _results;
+
+  @override
+  Future<FunnelcakeAccountStatusResponse> fetchStatus({
+    required String expectedPubkey,
+  }) => _results.removeAt(0).future.then(FunnelcakeAccountStatusResponse.new);
+}
 
 class _TestWalletRepository implements WalletRepository {
   _TestWalletRepository({
@@ -123,7 +148,13 @@ class _TestWalletRepository implements WalletRepository {
       );
 
   @override
-  Future<void> retractReceiveEndpoints() async {}
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
+  }) async {}
 
   @override
   Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;
@@ -719,6 +750,168 @@ void main() {
 
         expect(find.text('Wallet'), findsNothing);
         expect(find.text('Zap'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'WalletScreen keeps Withdraw sheet open across foreground status refresh',
+      (tester) async {
+        const pubkey =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        final authService = _MockAuthService();
+        when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+        when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+
+        final initialFetch = Completer<FunnelcakeAccountStatus>()
+          ..complete(FunnelcakeAccountStatus.active);
+        final resumeFetch = Completer<FunnelcakeAccountStatus>();
+        final createdRepos = <_TestWalletRepository>[];
+
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            authServiceProvider.overrideWithValue(authService),
+            accountEnforcementRepositoryProvider.overrideWithValue(
+              AccountEnforcementRepository(
+                apiClient: _ControlledAccountStatusClient([
+                  initialFetch,
+                  resumeFetch,
+                ]),
+              ),
+            ),
+            walletAccessModeProvider.overrideWith(
+              (ref) => resolveWalletAccessMode(
+                isAuthenticated: true,
+                isNostrSessionReady: true,
+                isProtectedMinor: false,
+                isProtectedMinorCleared: true,
+                hasLocalWallet: false,
+                isEnforcementCleared: ref.watch(
+                  isAccountEnforcementClearedProvider,
+                ),
+                isAccountEnforced: ref.watch(isAccountEnforcedProvider),
+              ),
+            ),
+            walletRepositoryProvider.overrideWith((ref) {
+              final mode = ref.watch(walletAccessModeProvider);
+              if (mode == WalletAccessMode.disabled) {
+                return const DisabledWalletRepository();
+              }
+              final repo = _TestWalletRepository(
+                snapshot: const WalletSnapshot(
+                  isEnabled: true,
+                  isInitialized: true,
+                  balances: <WalletUnitBalance>[
+                    WalletUnitBalance(
+                      mintUrl: 'https://mint.example.com',
+                      unit: 'sat',
+                      amount: 500,
+                      proofCount: 2,
+                    ),
+                  ],
+                  mints: <String>['https://mint.example.com'],
+                ),
+              );
+              createdRepos.add(repo);
+              ref.onDispose(() => unawaited(repo.dispose()));
+              return repo;
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const WalletScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(createdRepos, hasLength(1));
+
+        await tester.tap(find.text('Withdraw'));
+        await tester.pumpAndSettle();
+
+        // Simulate switching apps to copy an invoice and returning to Divine:
+        // AppLifecycleHandler invalidates accountEnforcementStatusProvider
+        // while the refreshed status read is still pending.
+        container.invalidate(accountEnforcementStatusProvider);
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          createdRepos,
+          hasLength(1),
+          reason:
+              'a pending same-account resume refresh must not tear down '
+              'the live repository or close WalletBloc',
+        );
+
+        await tester.enterText(find.byType(TextField).first, 'lnbc500n1ptest');
+        await tester.tap(find.text('Review payment'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('50 sats'), findsOneWidget);
+        expect(find.text('2 sats'), findsOneWidget);
+
+        resumeFetch.complete(FunnelcakeAccountStatus.active);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Pay invoice'));
+        await tester.pumpAndSettle();
+        expect(createdRepos.single.meltedInvoices, equals(['lnbc500n1ptest']));
+      },
+    );
+
+    testWidgets(
+      'WalletView invokes onUserRefresh from both the app bar refresh button '
+      'and pull-to-refresh',
+      (tester) async {
+        final repo = _TestWalletRepository(
+          snapshot: const WalletSnapshot(
+            isEnabled: true,
+            isInitialized: true,
+            mints: <String>['https://mint.example.com'],
+          ),
+        );
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo, isWithdrawOnly: true)
+          ..add(const WalletStarted());
+        addTearDown(bloc.close);
+
+        var userRefreshCalls = 0;
+        await tester.pumpWidget(
+          _wrap(
+            BlocProvider<WalletBloc>.value(
+              value: bloc,
+              child: WalletView(onUserRefresh: () => userRefreshCalls++),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // App bar refresh button (wallet_screen.dart:105).
+        await tester.tap(find.bySemanticsLabel('Refresh wallet'));
+        await tester.pumpAndSettle();
+        expect(userRefreshCalls, 1);
+
+        // Pull-to-refresh RefreshIndicator (wallet_screen.dart:254).
+        await tester.fling(
+          find.byType(ListView).first,
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(userRefreshCalls, 2);
       },
     );
   });

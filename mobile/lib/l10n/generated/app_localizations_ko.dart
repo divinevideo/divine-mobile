@@ -18735,4 +18735,43 @@ class AppLocalizationsKo extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return '이 토큰은 익숙하지 않은 민트($mintHost)에서 발행되었습니다. 신뢰하는 민트의 토큰만 수령하세요.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      '아직 만료되지 않은 활성 Lightning 입금 인보이스가 있습니다. 이 계정을 삭제하기 전에 지갑을 열어 결제를 확인하세요.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '지갑에 아직 $count sats가 남아 있습니다. 이 계정을 삭제하기 전에 잔액을 출금하거나 내보내세요 — 삭제된 서명 키는 복구할 수 없습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => '그래도 삭제';
+
+  @override
+  String get walletDeleteAccountForfeitTitle => '지갑 자금을 영구적으로 포기할까요?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      '이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 ecash 잔액이나 대기 중인 결제는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 $count sats는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => '자금 포기 후 삭제';
 }

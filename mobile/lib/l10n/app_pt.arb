@@ -7295,5 +7295,12 @@
   "walletWithdrawFeeReserveLabel": "Reserva máxima de taxa",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Editar",
-  "walletUnfamiliarMintWarning": "Este token é de um mint desconhecido ({mintHost}). Resgate apenas tokens de mints em que você confia."
+  "walletUnfamiliarMintWarning": "Este token é de um mint desconhecido ({mintHost}). Resgate apenas tokens de mints em que você confia.",
+  "walletDeleteAccountBlockedDeposit": "Você tem uma fatura de depósito Lightning ativa que ainda não expirou. Abra sua carteira e verifique o pagamento antes de excluir esta conta.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Sua carteira ainda contém {count} sat. Saque ou exporte seu saldo antes de excluir esta conta — chaves de assinatura excluídas não podem ser recuperadas.} many{Sua carteira ainda contém {count} sats. Saque ou exporte seu saldo antes de excluir esta conta — chaves de assinatura excluídas não podem ser recuperadas.} other{Sua carteira ainda contém {count} sats. Saque ou exporte seu saldo antes de excluir esta conta — chaves de assinatura excluídas não podem ser recuperadas.}}",
+  "walletDeleteAccountAnywayAction": "Excluir mesmo assim",
+  "walletDeleteAccountForfeitTitle": "Perder permanentemente os fundos da carteira?",
+  "walletDeleteAccountForfeitWarning": "Excluir esta conta apaga permanentemente suas chaves de assinatura. Qualquer saldo ecash restante ou pagamento pendente será perdido para sempre e não poderá ser recuperado pela Divine.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seu {count} sat restante será perdido para sempre e não poderá ser recuperado pela Divine.} many{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus {count} sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.} other{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus {count} sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Excluir e perder fundos"
 }

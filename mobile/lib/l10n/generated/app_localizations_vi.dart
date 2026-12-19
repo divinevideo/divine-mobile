@@ -19524,4 +19524,44 @@ class AppLocalizationsVi extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Token này đến từ một mint lạ ($mintHost). Chỉ nhận token từ các mint bạn tin tưởng.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Bạn đang có một hóa đơn nạp Lightning chưa hết hạn. Hãy mở ví và kiểm tra thanh toán trước khi xóa tài khoản này.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Ví của bạn vẫn còn $count sats. Hãy rút hoặc xuất số dư trước khi xóa tài khoản này — khóa ký đã xóa không thể khôi phục.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Vẫn xóa';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Chấp nhận mất vĩnh viễn tiền trong ví?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Xóa tài khoản này sẽ xóa vĩnh viễn khóa ký của tài khoản. Mọi số dư ecash còn lại hoặc giao dịch đang chờ sẽ mất mãi mãi và Divine không thể khôi phục.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Xóa tài khoản này sẽ xóa vĩnh viễn khóa ký của tài khoản. $count sats còn lại của bạn sẽ mất mãi mãi và Divine không thể khôi phục.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'Xóa và mất tiền';
 }

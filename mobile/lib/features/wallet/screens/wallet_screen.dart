@@ -43,7 +43,13 @@ class WalletScreen extends ConsumerWidget {
         walletRepository: repository,
         isWithdrawOnly: isWithdrawOnly,
       )..add(const WalletStarted()),
-      child: const WalletView(),
+      child: WalletView(
+        onUserRefresh: isWithdrawOnly
+            ? () => retryWalletReceiveEndpointRetractionInteractively(
+                ProviderScope.containerOf(context, listen: false),
+              )
+            : null,
+      ),
     );
   }
 }
@@ -53,7 +59,11 @@ class WalletScreen extends ConsumerWidget {
 @visibleForTesting
 class WalletView extends StatelessWidget {
   /// Creates a [WalletView].
-  const WalletView({super.key});
+  const WalletView({this.onUserRefresh, super.key});
+
+  /// Optional callback invoked when the user explicitly triggers a refresh
+  /// (used in withdraw-only mode to allow interactive retraction retries).
+  final VoidCallback? onUserRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -91,9 +101,12 @@ class WalletView extends StatelessWidget {
                     semanticLabel: l10n.walletRefreshTooltip,
                     onPressed: state.isBusy
                         ? null
-                        : () => context.read<WalletBloc>().add(
-                            const WalletRefreshRequested(),
-                          ),
+                        : () {
+                            onUserRefresh?.call();
+                            context.read<WalletBloc>().add(
+                              const WalletRefreshRequested(),
+                            );
+                          },
                   ),
                 ),
             ],
@@ -112,7 +125,10 @@ class WalletView extends StatelessWidget {
               onRetry: () =>
                   context.read<WalletBloc>().add(const WalletStarted()),
             ),
-            WalletViewStatus.ready => _WalletReadyBody(state: state),
+            WalletViewStatus.ready => _WalletReadyBody(
+              state: state,
+              onUserRefresh: onUserRefresh,
+            ),
           },
         );
       },
@@ -212,9 +228,10 @@ class _ApprovalNeededBody extends StatelessWidget {
 }
 
 class _WalletReadyBody extends StatelessWidget {
-  const _WalletReadyBody({required this.state});
+  const _WalletReadyBody({required this.state, this.onUserRefresh});
 
   final WalletState state;
+  final VoidCallback? onUserRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -234,6 +251,7 @@ class _WalletReadyBody extends StatelessWidget {
     return RefreshIndicator(
       color: colors.accentBrand,
       onRefresh: () async {
+        onUserRefresh?.call();
         bloc.add(const WalletRefreshRequested());
         await bloc.stream.firstWhere((s) => !s.isBusy);
       },
@@ -512,7 +530,7 @@ class _WalletReadyBody extends StatelessWidget {
                   final amount = int.tryParse(controller.text.trim()) ?? 0;
                   if (amount <= 0) return;
                   Navigator.of(context).pop();
-                  bloc.add(WalletDepositRequested(amountSats: amount));
+                  bloc.addIfOpen(WalletDepositRequested(amountSats: amount));
                 },
               ),
             ],
@@ -580,7 +598,9 @@ class _WalletReadyBody extends StatelessWidget {
                   final amount = int.tryParse(controller.text.trim()) ?? 0;
                   if (amount <= 0) return;
                   Navigator.of(context).pop();
-                  bloc.add(WalletExportTokenRequested(amountSats: amount));
+                  bloc.addIfOpen(
+                    WalletExportTokenRequested(amountSats: amount),
+                  );
                 },
               ),
             ],
@@ -615,7 +635,7 @@ class _WalletReadyBody extends StatelessWidget {
                   final url = controller.text.trim();
                   if (url.isEmpty) return;
                   Navigator.of(context).pop();
-                  bloc.add(WalletAddMintRequested(url));
+                  bloc.addIfOpen(WalletAddMintRequested(url));
                 },
               ),
             ],
@@ -929,7 +949,7 @@ class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
                           : () {
                               final bolt11 = _controller.text.trim();
                               if (bolt11.isEmpty) return;
-                              bloc.add(
+                              bloc.addIfOpen(
                                 WalletWithdrawPreviewRequested(bolt11: bolt11),
                               );
                             },
@@ -960,7 +980,7 @@ class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
                           ? null
                           : () {
                               Navigator.of(context).pop();
-                              bloc.add(
+                              bloc.addIfOpen(
                                 WalletWithdrawInvoiceRequested(
                                   bolt11: preview.bolt11,
                                   mintUrl: preview.mintUrl,
@@ -974,7 +994,7 @@ class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
                       expanded: true,
                       onPressed: state.isBusy
                           ? null
-                          : () => bloc.add(
+                          : () => bloc.addIfOpen(
                               const WalletWithdrawPreviewCleared(),
                             ),
                     ),
@@ -1029,7 +1049,9 @@ class _RedeemSheetContentState extends State<_RedeemSheetContent> {
                           : () {
                               final token = _controller.text.trim();
                               if (token.isEmpty) return;
-                              bloc.add(WalletRedeemPreviewRequested(token));
+                              bloc.addIfOpen(
+                                WalletRedeemPreviewRequested(token),
+                              );
                             },
                     ),
                   ],
@@ -1069,7 +1091,7 @@ class _RedeemSheetContentState extends State<_RedeemSheetContent> {
                           ? null
                           : () {
                               Navigator.of(context).pop();
-                              bloc.add(
+                              bloc.addIfOpen(
                                 WalletRedeemTokenRequested(
                                   preview.encodedToken,
                                 ),
@@ -1082,7 +1104,7 @@ class _RedeemSheetContentState extends State<_RedeemSheetContent> {
                       expanded: true,
                       onPressed: state.isBusy
                           ? null
-                          : () => bloc.add(
+                          : () => bloc.addIfOpen(
                               const WalletRedeemPreviewCleared(),
                             ),
                     ),

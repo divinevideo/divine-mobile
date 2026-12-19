@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:bip340/bip340.dart' as bip340;
 import 'package:cashu_client/cashu_client.dart';
@@ -85,6 +86,9 @@ class CashuWalletRepository implements WalletRepository {
     DateTime Function()? clock,
     bool Function()? isSessionActive,
     bool Function()? canSendZaps,
+    Future<Event?> Function(Event)? signRetractionEvent,
+    int? Function()? readPendingNutzapRetractionAt,
+    void Function(int? createdAt)? writePendingNutzapRetractionAt,
     bool Function(String senderPubkey)? isSenderBlocked,
     Future<void>? previousSessionClosed,
   }) : _accountPubkey = accountPubkey.toLowerCase(),
@@ -125,6 +129,9 @@ class CashuWalletRepository implements WalletRepository {
        _clock = clock ?? DateTime.now,
        _isSessionActive = isSessionActive,
        _canSendZaps = canSendZaps,
+       _signRetractionEvent = signRetractionEvent,
+       _readPendingNutzapRetractionAt = readPendingNutzapRetractionAt,
+       _writePendingNutzapRetractionAt = writePendingNutzapRetractionAt,
        _isSenderBlocked = isSenderBlocked,
        _queue = previousSessionClosed ?? Future<void>.value();
 
@@ -140,8 +147,33 @@ class CashuWalletRepository implements WalletRepository {
   final bool _ownsLightningAddressClient;
   final DateTime Function() _clock;
   final bool Function()? _isSessionActive;
+  int? _lastNutzapRetractionAt;
   final bool Function()? _canSendZaps;
+  final Future<Event?> Function(Event)? _signRetractionEvent;
+  final int? Function()? _readPendingNutzapRetractionAt;
+  final void Function(int? createdAt)? _writePendingNutzapRetractionAt;
   final bool Function(String senderPubkey)? _isSenderBlocked;
+
+  int? get _pendingNutzapRetractionAt {
+    final external = _readPendingNutzapRetractionAt?.call();
+    if (external == null) return _lastNutzapRetractionAt;
+    if (_lastNutzapRetractionAt == null) return external;
+    return math.max(_lastNutzapRetractionAt!, external);
+  }
+
+  void _recordPendingNutzapRetractionAt(int createdAt) {
+    final next = math.max(_pendingNutzapRetractionAt ?? 0, createdAt);
+    _lastNutzapRetractionAt = next;
+    _writePendingNutzapRetractionAt?.call(next);
+  }
+
+  void _clearPendingNutzapRetractionAt(int publishedCreatedAt) {
+    _lastNutzapRetractionAt = null;
+    final external = _readPendingNutzapRetractionAt?.call();
+    if (external != null && external < publishedCreatedAt) {
+      _writePendingNutzapRetractionAt?.call(null);
+    }
+  }
 
   static const int _maxTrackedUnredeemableNutzapIds = 2000;
 
@@ -188,10 +220,13 @@ class CashuWalletRepository implements WalletRepository {
     if (!isEnabled) throw StateError('Wallet session ended');
   }
 
-  Future<Event?> _signWalletEvent(Event event) async {
+  Future<Event?> _signWalletEvent(
+    Event event, {
+    Future<Event?> Function(Event)? sign,
+  }) async {
     if (!isEnabled) return null;
     final expectedId = event.id;
-    final signed = await _signer.signEvent(event);
+    final signed = await (sign ?? _signer.signEvent)(event);
     if (!isEnabled ||
         signed == null ||
         signed.pubkey != _accountPubkey ||
@@ -206,10 +241,11 @@ class CashuWalletRepository implements WalletRepository {
   Future<PublishOutcome> _publishWalletEvent(
     Event event, {
     List<String>? targetRelays,
+    bool Function()? canPublish,
   }) => _nostrClient.publishEventAwaitOk(
     event,
     targetRelays: targetRelays,
-    canPublish: () => isEnabled,
+    canPublish: canPublish ?? () => isEnabled,
   );
 
   Future<WalletLocalState> _loadState() async {
@@ -229,23 +265,6 @@ class CashuWalletRepository implements WalletRepository {
   }
 
   void _emitSnapshot(WalletLocalState state) {
-    final balances = <WalletUnitBalance>[];
-    for (final entry in state.proofsByBucket.entries) {
-      final parts = entry.key.split('|');
-      if (parts.length != 2) continue;
-      final deduped = deduplicateProofsBySecret(entry.value);
-      final total = deduped.fold<int>(0, (sum, p) => sum + p.amount);
-      if (total > 0) {
-        balances.add(
-          WalletUnitBalance(
-            mintUrl: parts[0],
-            unit: parts[1],
-            amount: total,
-            proofCount: deduped.length,
-          ),
-        );
-      }
-    }
     final privkey = state.walletPrivkeyHex;
     final xOnly = privkey != null && privkey.length == 64
         ? bip340.getPublicKey(privkey).toLowerCase()
@@ -255,7 +274,7 @@ class CashuWalletRepository implements WalletRepository {
       isInitialized: privkey != null,
       walletPubkeyXOnly: xOnly,
       mints: List<String>.unmodifiable(state.mints),
-      balances: List<WalletUnitBalance>.unmodifiable(balances),
+      balances: state.balances,
       lightningAddress: state.lightningAddress,
       unsettledOperationCount: state.pendingOperations.length,
       nutzapsEnabled: _config.nutzapsEnabled,
@@ -576,7 +595,13 @@ class CashuWalletRepository implements WalletRepository {
       if (existingInfo != null) ...existingInfo.relays,
     }.toList();
 
+    final retractionAt = state.nutzapRetractionAt;
+    final pendingRetractionAt = _pendingNutzapRetractionAt;
+    final hasRetraction = retractionAt != null || pendingRetractionAt != null;
     final needsPublish =
+        read is CurrentVersionAbsent ||
+        hasRetraction ||
+        local10019 == null ||
         existingInfo == null ||
         existingInfo.pubkeyXOnly != expectedXOnly ||
         !usableLocalMints.every(
@@ -585,9 +610,6 @@ class CashuWalletRepository implements WalletRepository {
         !existingInfo.relays.contains(_config.primaryRelayUrl);
 
     if (!needsPublish) {
-      if (read is CurrentVersionAbsent && winning10019 != null) {
-        await _publishWalletEvent(winning10019);
-      }
       return;
     }
 
@@ -597,7 +619,27 @@ class CashuWalletRepository implements WalletRepository {
       relayUrls: mergedRelays,
       allowInsecureLocalhost: _config.allowInsecureLocalhost,
     );
-    final unsigned = Event(_accountPubkey, WalletKind.nutzapInfo, tags, '');
+    final now = _clock().millisecondsSinceEpoch ~/ 1000;
+    final lastEventAt = math.max(
+      math.max(retractionAt ?? 0, pendingRetractionAt ?? 0),
+      winning10019?.createdAt ?? 0,
+    );
+    // When relays affirmatively report absence (e.g. a fresh-install
+    // retraction ran without local wallet state, a retraction ran while local
+    // storage was unreadable, or another device retracted the coordinate),
+    // never replay an old cached event verbatim and bump past `now` as well so
+    // a same-second NIP-09 coordinate deletion cannot reject the fresh
+    // advertisement.
+    final createdAt = read is CurrentVersionAbsent
+        ? math.max(now + 1, lastEventAt + 1)
+        : math.max(now, lastEventAt + 1);
+    final unsigned = Event(
+      _accountPubkey,
+      WalletKind.nutzapInfo,
+      tags,
+      '',
+      createdAt: createdAt,
+    );
     final signed = await _signWalletEvent(unsigned);
     if (signed == null) return;
 
@@ -605,7 +647,16 @@ class CashuWalletRepository implements WalletRepository {
       localNutzapInfoEventJson: jsonEncode(signed.toJson()),
     );
     await _saveState(updated);
-    await _publishWalletEvent(signed);
+    final outcome = await _publishWalletEvent(
+      signed,
+      targetRelays: hasRetraction ? _nostrClient.writableRelays : null,
+    );
+    if (outcome.acceptedByAll) {
+      _clearPendingNutzapRetractionAt(signed.createdAt);
+      if (retractionAt != null) {
+        await _saveState(updated.copyWith(clearNutzapRetraction: true));
+      }
+    }
   }
 
   @override
@@ -767,6 +818,11 @@ class CashuWalletRepository implements WalletRepository {
       // Collect incoming NIP-61 kind 9321 nutzaps only when enabled and not
       // in withdraw-only posture.
       if (_config.nutzapsEnabled && (_canSendZaps?.call() ?? true)) {
+        if (state.nutzapRetractionAt != null ||
+            _pendingNutzapRetractionAt != null) {
+          await _ensureNutzapInfoSynced(state);
+          state = await _loadState();
+        }
         state = await _collectIncomingNutzaps(state);
       }
       // Register and collect D14 Lightning-address quotes if configured and
@@ -2578,21 +2634,75 @@ class CashuWalletRepository implements WalletRepository {
   }
 
   @override
-  Future<void> retractReceiveEndpoints() => _enqueue(() async {
-    var state = await _loadState();
-    final api = _lightningAddressClient;
-    if (api != null) {
-      try {
-        await api.deleteWallet();
-      } on Object {
-        // Best-effort server retraction; still clear local registration and
-        // attempt NIP-61 retraction below.
-      }
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
+  }) => _enqueue(() async {
+    bool canRetract() => isEnabled && (isRetractionActive?.call() ?? true);
+    if (!canRetract()) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
     }
 
-    // Retract any published NIP-61 kind 10019 receive info via NIP-09 e-tag
-    // deletion (Funnelcake honors e-tag deletion on replaceable kinds).
+    Future<Event?> signForRetraction(Event event) async {
+      if (!canRetract()) return null;
+      final interactiveAllowed =
+          allowInteractiveSigner && (canUseInteractiveSigner?.call() ?? true);
+      final Event? signed;
+      if (interactiveAllowed) {
+        signed = await _signer.signEvent(event);
+      } else {
+        final nonInteractive = _signRetractionEvent;
+        signed = await (nonInteractive != null
+            ? nonInteractive(event)
+            : _signer.signEvent(event));
+      }
+      if (!canRetract()) return null;
+      return signed;
+    }
+
+    WalletLocalState? state;
+    try {
+      state = await _loadState();
+    } on Object {
+      // An unreadable wallet cannot supply cached event IDs, but the public
+      // endpoints still need to be retracted.
+    }
+    if (!canRetract()) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
+    }
+    final api = _lightningAddressClient;
+    var lightningRetracted =
+        api == null || (isLightningAddressRetracted?.call() ?? false);
+    if (api != null && !lightningRetracted) {
+      try {
+        lightningRetracted = await api.deleteWallet(sign: signForRetraction);
+      } on Object {
+        // A Lightning outage must not prevent the NIP-61 attempt below.
+      }
+      if (lightningRetracted) {
+        onLightningAddressRetracted?.call();
+      }
+    }
+    if (!canRetract()) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
+    }
+
+    // Retract any published NIP-61 kind 10019 receive info via NIP-09 deletion.
+    // Include the current and cached event IDs (`e`) and the replaceable
+    // coordinate (`a`: `10019:<pubkey>:`) so relays that support coordinate
+    // deletion can also drop copies missed by our read. Publish unless relays
+    // confirmed absence and the readable local wallet has no cached event ID.
     final existingIds = <String>{};
+    var confirmedAbsent = false;
     try {
       final current = await _nostrClient.readCurrentVersion(
         kind: WalletKind.nutzapInfo,
@@ -2600,26 +2710,24 @@ class CashuWalletRepository implements WalletRepository {
       );
       if (current is CurrentVersionFound) {
         existingIds.add(current.event.id);
+      } else if (current is CurrentVersionAbsent) {
+        confirmedAbsent = true;
       }
     } on Object {
-      // Fall back to any cached local 10019 event ID if relays are unreachable.
+      // Relay read threw — still publish coordinate deletion below.
     }
-    if (state.localNutzapInfoEventJson != null) {
-      try {
-        final localEvent = Event.fromJson(
-          jsonDecode(state.localNutzapInfoEventJson!) as Map<String, dynamic>,
-        );
-        if (localEvent.id.isNotEmpty) {
-          existingIds.add(localEvent.id);
-        }
-      } on Object {
-        // Ignore malformed local cache.
-      }
+    final localEvent = _tryParseEventJson(state?.localNutzapInfoEventJson);
+    if (localEvent != null && localEvent.id.isNotEmpty) {
+      existingIds.add(localEvent.id);
     }
-    if (existingIds.isNotEmpty) {
+    var nutzapRetracted =
+        existingIds.isEmpty && confirmedAbsent && state != null;
+    var cutoffPersisted = true;
+    if (!nutzapRetracted) {
       try {
         final deleteTags = <List<String>>[
           for (final id in existingIds) <String>['e', id],
+          <String>['a', '${WalletKind.nutzapInfo}:$_accountPubkey:'],
           const <String>['k', '10019'],
         ];
         final signedDelete = await _signWalletEvent(
@@ -2628,21 +2736,62 @@ class CashuWalletRepository implements WalletRepository {
             WalletKind.deletion,
             deleteTags,
             'retract nutzap receive info',
+            createdAt: _clock().millisecondsSinceEpoch ~/ 1000,
           ),
+          sign: signForRetraction,
         );
-        if (signedDelete != null) {
-          await _publishWalletEvent(signedDelete);
+        // Implicit publishing omits relays that were already disconnected,
+        // which can make a partial retraction appear complete.
+        final targets = _nostrClient.writableRelays;
+        if (signedDelete != null && targets.isNotEmpty && canRetract()) {
+          _recordPendingNutzapRetractionAt(signedDelete.createdAt);
+          if (state != null &&
+              (state.walletPrivkeyHex != null || localEvent != null)) {
+            // A relay can apply the deletion even if its acknowledgement
+            // never arrives. Persist the cutoff before sending the request.
+            state = state.copyWith(
+              nutzapRetractionAt: math.max(
+                state.nutzapRetractionAt ?? 0,
+                signedDelete.createdAt,
+              ),
+            );
+            try {
+              await _saveState(state);
+            } on Object {
+              // Remove the public endpoint even if the cutoff cannot yet be
+              // saved locally. Retry the write once the publish settles.
+              cutoffPersisted = false;
+            }
+          }
+          final outcome = await _publishWalletEvent(
+            signedDelete,
+            targetRelays: targets,
+            canPublish: canRetract,
+          );
+          nutzapRetracted = outcome.acceptedByAll;
         }
       } on Object {
-        // Best-effort relay retraction.
+        // Keep the cached ID for a retry if publishing could not finish.
       }
     }
 
-    state = state.copyWith(
-      clearLocalNutzapInfo: true,
-      clearLightningAddress: true,
-    );
-    await _saveState(state);
+    if (canRetract() &&
+        state != null &&
+        (!cutoffPersisted ||
+            (nutzapRetracted && state.localNutzapInfoEventJson != null) ||
+            (lightningRetracted && state.lightningAddress != null))) {
+      await _saveState(
+        state.copyWith(
+          clearLocalNutzapInfo: nutzapRetracted,
+          clearLightningAddress: lightningRetracted,
+        ),
+      );
+    }
+    if (!lightningRetracted || !nutzapRetracted) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
+    }
   });
 
   @override

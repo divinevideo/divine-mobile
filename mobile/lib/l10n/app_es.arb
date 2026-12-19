@@ -7295,5 +7295,12 @@
   "walletWithdrawFeeReserveLabel": "Reserva máxima de comisión",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Editar",
-  "walletUnfamiliarMintWarning": "Este token proviene de un mint desconocido ({mintHost}). Canjea tokens solo de mints en los que confíes."
+  "walletUnfamiliarMintWarning": "Este token proviene de un mint desconocido ({mintHost}). Canjea tokens solo de mints en los que confíes.",
+  "walletDeleteAccountBlockedDeposit": "Tienes una factura de depósito de Lightning activa que aún no ha caducado. Abre tu billetera y comprueba el pago antes de eliminar esta cuenta.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Tu billetera todavía tiene {count} sat. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.} many{Tu billetera todavía tiene {count} sats. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.} other{Tu billetera todavía tiene {count} sats. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.}}",
+  "walletDeleteAccountAnywayAction": "Eliminar de todos modos",
+  "walletDeleteAccountForfeitTitle": "¿Perder los fondos de la billetera para siempre?",
+  "walletDeleteAccountForfeitWarning": "Eliminar esta cuenta borra permanentemente sus claves de firma. Cualquier saldo ecash restante o pago pendiente se perderá para siempre y Divine no podrá recuperarlo.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Eliminar esta cuenta borra permanentemente sus claves de firma. Tu {count} sat restante se perderá para siempre y Divine no podrá recuperarlo.} many{Eliminar esta cuenta borra permanentemente sus claves de firma. Tus {count} sats restantes se perderán para siempre y Divine no podrá recuperarlos.} other{Eliminar esta cuenta borra permanentemente sus claves de firma. Tus {count} sats restantes se perderán para siempre y Divine no podrá recuperarlos.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Eliminar y perder fondos"
 }

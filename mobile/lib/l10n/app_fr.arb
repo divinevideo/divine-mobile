@@ -7295,5 +7295,12 @@
   "walletWithdrawFeeReserveLabel": "Réserve de frais max",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Modifier",
-  "walletUnfamiliarMintWarning": "Ce jeton provient d’un mint inconnu ({mintHost}). N’encaissez que les jetons provenant de mints de confiance."
+  "walletUnfamiliarMintWarning": "Ce jeton provient d’un mint inconnu ({mintHost}). N’encaissez que les jetons provenant de mints de confiance.",
+  "walletDeleteAccountBlockedDeposit": "Vous avez une facture de dépôt Lightning active qui n’a pas encore expiré. Ouvrez votre portefeuille et vérifiez le paiement avant de supprimer ce compte.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Votre portefeuille contient encore {count} sat. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.} many{Votre portefeuille contient encore {count} sats. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.} other{Votre portefeuille contient encore {count} sats. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.}}",
+  "walletDeleteAccountAnywayAction": "Supprimer quand même",
+  "walletDeleteAccountForfeitTitle": "Perdre définitivement les fonds du portefeuille ?",
+  "walletDeleteAccountForfeitWarning": "La suppression de ce compte efface définitivement ses clés de signature. Tout solde ecash restant ou paiement en cours sera perdu à jamais et ne pourra pas être récupéré par Divine.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{La suppression de ce compte efface définitivement ses clés de signature. Votre {count} sat restant sera perdu à jamais et ne pourra pas être récupéré par Divine.} many{La suppression de ce compte efface définitivement ses clés de signature. Vos {count} sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.} other{La suppression de ce compte efface définitivement ses clés de signature. Vos {count} sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Supprimer et perdre les fonds"
 }

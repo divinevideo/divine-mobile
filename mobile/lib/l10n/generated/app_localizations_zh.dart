@@ -18461,4 +18461,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return '此代币来自不熟悉的铸币厂（$mintHost）。请仅兑换你信任的铸币厂发行的代币。';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      '你有一笔尚未过期的活跃 Lightning 充值发票。删除此账号前，请先打开钱包检查支付状态。';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '你的钱包中仍有 $count sats。删除此账号前请先提现或导出余额——已删除的签名密钥无法恢复。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => '仍然删除';
+
+  @override
+  String get walletDeleteAccountForfeitTitle => '永久放弃钱包资金？';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      '删除此账号将永久删除其签名密钥。任何剩余的 ecash 余额或待处理支付都将永久丢失，Divine 无法找回。';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '删除此账号将永久删除其签名密钥。你剩余的 $count sats 将永久丢失，Divine 无法找回。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => '确认删除并放弃资金';
 }

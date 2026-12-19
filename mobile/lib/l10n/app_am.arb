@@ -7345,5 +7345,12 @@
   "walletWithdrawFeeReserveLabel": "ከፍተኛ የክፍያ መጠባበቂያ",
   "walletPreviewMintLabel": "ሚንት",
   "walletEditInputAction": "አርትዕ",
-  "walletUnfamiliarMintWarning": "ይህ ቶከን ከማይታወቅ mint ({mintHost}) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።"
+  "walletUnfamiliarMintWarning": "ይህ ቶከን ከማይታወቅ mint ({mintHost}) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።",
+  "walletDeleteAccountBlockedDeposit": "ገና ጊዜው ያላለፈበት ንቁ የLightning ማስቀመጫ ደረሰኝ አለዎት። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ይክፈቱና ክፍያውን ያረጋግጡ።",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{ዋሌትዎ አሁንም {count} sat ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።} other{ዋሌትዎ አሁንም {count} sats ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።}}",
+  "walletDeleteAccountAnywayAction": "ለማንኛውም ሰርዝ",
+  "walletDeleteAccountForfeitTitle": "የዋሌት ገንዘብን በቋሚነት ይጣሉ?",
+  "walletDeleteAccountForfeitWarning": "ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ማንኛውም ቀሪ የecash ሂሳብ ወይም በመጠባበቅ ላይ ያለ ክፍያ ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው {count} sat ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።} other{ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው {count} sats ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።}}",
+  "walletDeleteAccountConfirmForfeitAction": "ሰርዝ እና ገንዘቡን ጣል"
 }

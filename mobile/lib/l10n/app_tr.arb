@@ -7295,5 +7295,12 @@
   "walletWithdrawFeeReserveLabel": "Maks. ücret rezervi",
   "walletPreviewMintLabel": "Darphane",
   "walletEditInputAction": "Düzenle",
-  "walletUnfamiliarMintWarning": "Bu jeton tanınmayan bir darphaneden ({mintHost}) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın."
+  "walletUnfamiliarMintWarning": "Bu jeton tanınmayan bir darphaneden ({mintHost}) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.",
+  "walletDeleteAccountBlockedDeposit": "Henüz süresi dolmamış etkin bir Lightning yatırma faturanız var. Bu hesabı silmeden önce cüzdanınızı açıp ödemeyi kontrol edin.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Cüzdanınızda hâlâ {count} sat bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.} other{Cüzdanınızda hâlâ {count} sats bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.}}",
+  "walletDeleteAccountAnywayAction": "Yine de sil",
+  "walletDeleteAccountForfeitTitle": "Cüzdan fonları kalıcı olarak kaybedilsin mi?",
+  "walletDeleteAccountForfeitWarning": "Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan ecash bakiyesi veya bekleyen ödeme sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan {count} sat sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.} other{Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan {count} sats sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Sil ve fonları kaybet"
 }

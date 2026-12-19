@@ -1,6 +1,7 @@
 // ABOUTME: End-to-end unit tests for CashuWalletRepository and WAL recovery.
 // ABOUTME: Uses synthetic keys, mocked mint HTTP, and mocked NostrClient.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,6 +15,8 @@ import 'package:test/test.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockWalletLocalStore extends Mock implements WalletLocalStore {}
 
 class _RefusingSigner implements NostrSigner {
   @override
@@ -1992,6 +1995,9 @@ void main() {
 
     setUp(() async {
       nostr = _MockNostrClient();
+      when(() => nostr.writableRelays).thenReturn(
+        const ['wss://relay.divine.video'],
+      );
       store = InMemoryWalletLocalStore();
       mint = _SyntheticMint();
       now = DateTime.utc(2027);
@@ -2615,7 +2621,7 @@ void main() {
       expect(melted.outcome, PaymentOutcome.paid);
     });
 
-    test('retractReceiveEndpoints deletes Lightning address and kind 10019 '
+    test('retractReceiveEndpoints retries failed deletions '
         'while preserving local proofs', () async {
       await fund(16);
       final signer = LocalNostrSigner(accountPriv);
@@ -2640,6 +2646,7 @@ void main() {
       );
 
       var deleteWalletCalls = 0;
+      var servicesReady = false;
       final lnAddrClient = LightningAddressClient(
         baseUrl: 'https://names.divine.video',
         signer: signer,
@@ -2648,10 +2655,15 @@ void main() {
           if (request.method == 'DELETE' &&
               request.url.path == '/api/lightning/wallet') {
             deleteWalletCalls++;
-            return http.Response(jsonEncode({'ok': true}), 200);
+            return http.Response('{}', servicesReady ? 200 : 503);
           }
           return http.Response('not found', 404);
         }),
+      );
+      const connectedRelay = 'wss://relay.divine.video';
+      const offlineRelay = 'wss://relay.example.com';
+      when(() => nostr.writableRelays).thenReturn(
+        const [connectedRelay, offlineRelay],
       );
       final published = <Event>[];
       when(
@@ -2670,7 +2682,17 @@ void main() {
       ).thenAnswer((call) async {
         final ev = call.positionalArguments.first as Event;
         published.add(ev);
-        return okPublish(ev);
+        final targets = call.namedArguments[#targetRelays] as List<String>?;
+        final offlineTargeted = targets?.contains(offlineRelay) ?? false;
+        return PublishOutcome(
+          eventId: ev.id,
+          acceptedBy: [connectedRelay, if (servicesReady) offlineRelay],
+          rejectedBy: const {},
+          noResponseFrom: const [],
+          unreachableTargets: [
+            if (offlineTargeted && !servicesReady) offlineRelay,
+          ],
+        );
       });
 
       final retractingRepo = CashuWalletRepository(
@@ -2685,13 +2707,29 @@ void main() {
       );
       addTearDown(retractingRepo.dispose);
 
+      await expectLater(
+        retractingRepo.retractReceiveEndpoints(),
+        throwsA(isA<CashuException>()),
+      );
+      expect(
+        (await store.read(accountPub))?.localNutzapInfoEventJson,
+        isNotNull,
+      );
+      expect((await store.read(accountPub))?.lightningAddress, isNotNull);
+
+      published.clear();
+      servicesReady = true;
       await retractingRepo.retractReceiveEndpoints();
 
-      expect(deleteWalletCalls, 1);
+      expect(deleteWalletCalls, 2);
       final deletion = published.singleWhere(
         (ev) => ev.kind == WalletKind.deletion,
       );
       expect(deletion.tags, contains(equals(['e', nutzapInfo.id])));
+      expect(
+        deletion.tags,
+        contains(equals(['a', '${WalletKind.nutzapInfo}:$accountPub:'])),
+      );
       expect(
         deletion.tags,
         contains(equals(['k', WalletKind.nutzapInfo.toString()])),
@@ -2701,6 +2739,1084 @@ void main() {
       expect(after.localNutzapInfoEventJson, isNull);
       // Local proofs remain intact for withdrawal.
       expect(retractingRepo.currentSnapshot.totalSats, 16);
+
+      // When relays fail to answer and no local 10019 exists, retraction still
+      // publishes coordinate deletion (`a` + `k`) so unseen copies are deleted.
+      published.clear();
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+      await retractingRepo.retractReceiveEndpoints();
+      expect(deleteWalletCalls, 3);
+      final fallbackDeletion = published.singleWhere(
+        (ev) => ev.kind == WalletKind.deletion,
+      );
+      expect(
+        fallbackDeletion.tags,
+        contains(equals(['a', '${WalletKind.nutzapInfo}:$accountPub:'])),
+      );
+      expect(
+        fallbackDeletion.tags,
+        contains(equals(['k', WalletKind.nutzapInfo.toString()])),
+      );
+
+      // When relays confirm CurrentVersionAbsent and no local 10019 exists,
+      // skip publishing an unnecessary kind-5 deletion (still deletes LN addr).
+      published.clear();
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      await retractingRepo.retractReceiveEndpoints();
+      expect(deleteWalletCalls, 4);
+      expect(published.where((ev) => ev.kind == WalletKind.deletion), isEmpty);
+    });
+
+    test(
+      'retracts public receiving endpoints without creating a wallet',
+      () async {
+        await store.delete(accountPub);
+        final signer = LocalNostrSigner(accountPriv);
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final freshInstall = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+        );
+        addTearDown(freshInstall.dispose);
+
+        await freshInstall.retractReceiveEndpoints();
+
+        final published =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(published.kind, WalletKind.deletion);
+        expect(published.tags, contains(equals(['a', '10019:$accountPub:'])));
+        expect(await store.read(accountPub), isNull);
+      },
+    );
+
+    test(
+      'retracts a cached advertisement even when relays report none',
+      () async {
+        // A relay read can miss an advertisement this device published, so
+        // the cached copy still gets its own deletion.
+        final signer = LocalNostrSigner(accountPriv);
+        final cached = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzapInfo,
+            buildNutzapInfoTags(
+              walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(accountPriv),
+              mintUrls: const [mintUrl],
+              relayUrls: const ['wss://relay.divine.video'],
+            ),
+            '',
+          ),
+        ))!;
+        await store.write(
+          WalletLocalState(
+            accountPubkey: accountPub,
+            localNutzapInfoEventJson: jsonEncode(cached.toJson()),
+          ),
+        );
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionAbsent());
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+        );
+        addTearDown(repository.dispose);
+
+        await repository.retractReceiveEndpoints();
+
+        final deletion =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(deletion.kind, WalletKind.deletion);
+        expect(deletion.tags, contains(equals(['e', cached.id])));
+      },
+    );
+
+    test(
+      'signs the Lightning address removal with the background signer',
+      () async {
+        await store.delete(accountPub);
+        final signer = LocalNostrSigner(accountPriv);
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final lightningAddressClient = LightningAddressClient(
+          baseUrl: 'https://names.example.com',
+          signer: signer,
+          expectedAccountPubkey: accountPub,
+          httpClient: MockClient((_) async => http.Response('{}', 200)),
+        );
+        final backgroundSigned = <int>[];
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          lightningAddressClient: lightningAddressClient,
+          signRetractionEvent: (event) {
+            backgroundSigned.add(event.kind);
+            return signer.signEvent(event);
+          },
+        );
+        addTearDown(repository.dispose);
+
+        await repository.retractReceiveEndpoints();
+
+        // Background retraction must not open the signer's approval UI, so
+        // both the NIP-98 request and the NIP-09 deletion use the callback.
+        expect(
+          backgroundSigned,
+          unorderedEquals([WalletKind.httpAuth, WalletKind.deletion]),
+        );
+      },
+    );
+
+    test(
+      'retracts public receiving endpoints when local wallet is unreadable',
+      () async {
+        final unreadableStore = _MockWalletLocalStore();
+        when(
+          () => unreadableStore.read(accountPub),
+        ).thenThrow(StateError('Wallet encryption key unavailable'));
+        final signer = LocalNostrSigner(accountPriv);
+        var lightningAddressDeletes = 0;
+        final lightningAddressClient = LightningAddressClient(
+          baseUrl: 'https://names.example.com',
+          signer: signer,
+          expectedAccountPubkey: accountPub,
+          httpClient: MockClient((request) async {
+            expect(request.method, 'DELETE');
+            lightningAddressDeletes++;
+            return http.Response('{}', 200);
+          }),
+        );
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: unreadableStore,
+          lightningAddressClient: lightningAddressClient,
+        );
+        addTearDown(repository.dispose);
+
+        await repository.retractReceiveEndpoints();
+
+        expect(lightningAddressDeletes, 1);
+        final deletion =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(deletion.kind, WalletKind.deletion);
+        expect(deletion.tags, contains(equals(['a', '10019:$accountPub:'])));
+      },
+    );
+
+    test(
+      'still publishes retraction if the local cutoff cannot be saved',
+      () async {
+        registerFallbackValue(WalletLocalState.empty(accountPub));
+        final unwritableStore = _MockWalletLocalStore();
+        when(() => unwritableStore.read(accountPub)).thenAnswer(
+          (_) => store.read(accountPub),
+        );
+        when(() => unwritableStore.write(any())).thenThrow(
+          StateError('Could not save wallet'),
+        );
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: LocalNostrSigner(accountPriv),
+          nostrClient: nostr,
+          localStore: unwritableStore,
+        );
+        addTearDown(repository.dispose);
+
+        await expectLater(
+          repository.retractReceiveEndpoints(),
+          throwsStateError,
+        );
+
+        final deletion =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(deletion.kind, WalletKind.deletion);
+      },
+    );
+
+    test(
+      'publishes a newer advertisement after a partial retraction',
+      () async {
+        final signer = LocalNostrSigner(accountPriv);
+        final oldAdvertisement = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzapInfo,
+            buildNutzapInfoTags(
+              walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(accountPriv),
+              mintUrls: const [mintUrl],
+              relayUrls: const ['wss://relay.divine.video'],
+            ),
+            '',
+          ),
+        ))!;
+        final saved = (await store.read(accountPub))!;
+        await store.write(
+          saved.copyWith(
+            localNutzapInfoEventJson: jsonEncode(oldAdvertisement.toJson()),
+          ),
+        );
+        const connected = 'wss://relay.divine.video';
+        const other = 'wss://relay.example.com';
+        when(() => nostr.writableRelays).thenReturn(const [connected, other]);
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer((_) async => CurrentVersionFound(oldAdvertisement));
+        final sent = <Event>[];
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.single as Event;
+          sent.add(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: [
+              connected,
+              if (event.kind != WalletKind.deletion) other,
+            ],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+            unreachableTargets: [
+              if (event.kind == WalletKind.deletion) other,
+            ],
+          );
+        });
+        var canSend = false;
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          canSendZaps: () => canSend,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          clock: () => DateTime.fromMillisecondsSinceEpoch(
+            oldAdvertisement.createdAt * 1000,
+          ),
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(repository.dispose);
+
+        await expectLater(
+          repository.retractReceiveEndpoints(),
+          throwsA(isA<CashuException>()),
+        );
+        final deletion = sent.single;
+        final restricted = (await store.read(accountPub))!;
+        expect(
+          WalletLocalState.fromJsonString(
+            restricted.toJsonString(),
+          ).nutzapRetractionAt,
+          deletion.createdAt,
+        );
+        expect(restricted.localNutzapInfoEventJson, isNotNull);
+
+        canSend = true;
+        await repository.refresh();
+
+        final newAdvertisement = sent.singleWhere(
+          (event) => event.kind == WalletKind.nutzapInfo,
+        );
+        expect(newAdvertisement.createdAt, greaterThan(deletion.createdAt));
+        expect(newAdvertisement.id, isNot(oldAdvertisement.id));
+        expect((await store.read(accountPub))?.nutzapRetractionAt, isNull);
+      },
+    );
+
+    test(
+      'publishes a fresh newer advertisement after retraction ran during a '
+      'local-storage read failure',
+      () async {
+        registerFallbackValue(WalletLocalState.empty(accountPub));
+        final signer = LocalNostrSigner(accountPriv);
+        final oldAdvertisement = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzapInfo,
+            buildNutzapInfoTags(
+              walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(accountPriv),
+              mintUrls: const [mintUrl],
+              relayUrls: const ['wss://relay.divine.video'],
+            ),
+            '',
+            createdAt: 1765500000,
+          ),
+        ))!;
+        final saved = (await store.read(accountPub))!;
+        await store.write(
+          saved.copyWith(
+            localNutzapInfoEventJson: jsonEncode(oldAdvertisement.toJson()),
+          ),
+        );
+
+        var storageReadable = false;
+        final flakyStore = _MockWalletLocalStore();
+        when(() => flakyStore.read(accountPub)).thenAnswer((_) async {
+          if (!storageReadable) {
+            throw StateError('Temporary local keystore read failure');
+          }
+          return store.read(accountPub);
+        });
+        when(() => flakyStore.write(any())).thenAnswer((call) {
+          return store.write(
+            call.positionalArguments.single as WalletLocalState,
+          );
+        });
+
+        var relaysHaveAdvertisement = true;
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (_) async => relaysHaveAdvertisement
+              ? CurrentVersionFound(oldAdvertisement)
+              : const CurrentVersionAbsent(),
+        );
+        final sent = <Event>[];
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.single as Event;
+          sent.add(event);
+          if (event.kind == WalletKind.deletion) {
+            relaysHaveAdvertisement = false;
+          }
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://relay.divine.video'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+
+        final retractionTime = DateTime.fromMillisecondsSinceEpoch(
+          1765500010 * 1000,
+          isUtc: true,
+        );
+        final retractingRepo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: flakyStore,
+          canSendZaps: () => false,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          clock: () => retractionTime,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(retractingRepo.dispose);
+
+        await retractingRepo.retractReceiveEndpoints();
+        final deletion = sent.single;
+        expect(deletion.kind, WalletKind.deletion);
+
+        // Storage was unreadable during retraction, so local cache still holds
+        // the old 10019 and no nutzapRetractionAt cutoff.
+        storageReadable = true;
+        final cachedAfterRetraction = (await store.read(accountPub))!;
+        expect(cachedAfterRetraction.nutzapRetractionAt, isNull);
+        expect(cachedAfterRetraction.localNutzapInfoEventJson, isNotNull);
+
+        // Enforcement lifts on a fresh repository instance even in the same
+        // clock second; relays report CurrentVersionAbsent() after honoring
+        // the NIP-09 deletion.
+        final recoveredRepo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: flakyStore,
+          canSendZaps: () => true,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          clock: () => retractionTime,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(recoveredRepo.dispose);
+
+        await recoveredRepo.ensureInitialized();
+
+        final newAdvertisement = sent.singleWhere(
+          (event) => event.kind == WalletKind.nutzapInfo,
+        );
+        expect(newAdvertisement.id, isNot(oldAdvertisement.id));
+        expect(newAdvertisement.createdAt, greaterThan(deletion.createdAt));
+        final persisted = Event.fromJson(
+          jsonDecode((await store.read(accountPub))!.localNutzapInfoEventJson!)
+              as Map<String, dynamic>,
+        );
+        expect(persisted.id, newAdvertisement.id);
+      },
+    );
+
+    test(
+      'publishes a fresh newer advertisement after fresh-install retraction '
+      'without local wallet state',
+      () async {
+        final signer = LocalNostrSigner(accountPriv);
+        final freshStore = InMemoryWalletLocalStore();
+        const remoteWalletKey = accountPriv;
+        final remoteWalletEnc = (await signer.nip44Encrypt(
+          accountPub,
+          encodeWalletMetadataPlaintext(
+            const WalletMetadataPayload(
+              privkeyHex: remoteWalletKey,
+              mints: <String>[mintUrl],
+            ),
+          ),
+        ))!;
+        final remoteWalletEvent = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.walletMetadata,
+            const <List<String>>[],
+            remoteWalletEnc,
+            createdAt: 1765500000,
+          ),
+        ))!;
+        final oldAdvertisement = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzapInfo,
+            buildNutzapInfoTags(
+              walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(remoteWalletKey),
+              mintUrls: const [mintUrl],
+              relayUrls: const ['wss://relay.divine.video'],
+            ),
+            '',
+            createdAt: 1765500000,
+          ),
+        ))!;
+
+        var relaysHaveAdvertisement = true;
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.walletMetadata,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer((_) async => CurrentVersionFound(remoteWalletEvent));
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (_) async => relaysHaveAdvertisement
+              ? CurrentVersionFound(oldAdvertisement)
+              : const CurrentVersionAbsent(),
+        );
+        final sent = <Event>[];
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.single as Event;
+          sent.add(event);
+          if (event.kind == WalletKind.deletion) {
+            relaysHaveAdvertisement = false;
+          }
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://relay.divine.video'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+
+        final retractionTime = DateTime.fromMillisecondsSinceEpoch(
+          1765500010 * 1000,
+          isUtc: true,
+        );
+        final retractingRepo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: freshStore,
+          canSendZaps: () => false,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          clock: () => retractionTime,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+
+        await retractingRepo.retractReceiveEndpoints();
+        await retractingRepo.dispose();
+
+        final deletion = sent.single;
+        expect(deletion.kind, WalletKind.deletion);
+        // Fresh-install retraction must not create an empty local wallet blob.
+        expect(await freshStore.read(accountPub), isNull);
+
+        // Clearance returns in the same clock second on a fresh repository that
+        // adopts the relay 17375 wallet metadata while relays report 10019
+        // absent.
+        final recoveredRepo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: freshStore,
+          canSendZaps: () => true,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          clock: () => retractionTime,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(recoveredRepo.dispose);
+
+        await recoveredRepo.ensureInitialized();
+
+        final newAdvertisement = sent.singleWhere(
+          (event) => event.kind == WalletKind.nutzapInfo,
+        );
+        expect(newAdvertisement.id, isNot(oldAdvertisement.id));
+        expect(newAdvertisement.createdAt, greaterThan(deletion.createdAt));
+      },
+    );
+
+    group('advertising again after a retraction', () {
+      late List<Event> sent;
+      late List<List<String>?> sentTargetRelays;
+      late Event? relayAdvertisement;
+      late bool relaysHonorDeletion;
+      final deletionTime = DateTime.fromMillisecondsSinceEpoch(
+        1765500010 * 1000,
+        isUtc: true,
+      );
+
+      CashuWalletRepository walletOn(
+        WalletLocalStore localStore, {
+        bool Function()? canSendZaps,
+        DateTime? at,
+        int? Function()? readPendingNutzapRetractionAt,
+        void Function(int? createdAt)? writePendingNutzapRetractionAt,
+      }) {
+        final wallet = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: LocalNostrSigner(accountPriv),
+          nostrClient: nostr,
+          localStore: localStore,
+          canSendZaps: canSendZaps,
+          readPendingNutzapRetractionAt: readPendingNutzapRetractionAt,
+          writePendingNutzapRetractionAt: writePendingNutzapRetractionAt,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          // Unless told otherwise, a step runs in the deletion's clock
+          // second, the case where a NIP-09 coordinate deletion still covers
+          // an advertisement.
+          clock: () => at ?? deletionTime,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(wallet.dispose);
+        return wallet;
+      }
+
+      setUp(() {
+        sent = [];
+        sentTargetRelays = [];
+        relayAdvertisement = null;
+        relaysHonorDeletion = true;
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (_) async => relayAdvertisement == null
+              ? const CurrentVersionAbsent()
+              : CurrentVersionFound(relayAdvertisement!),
+        );
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.first as Event;
+          sent.add(event);
+          sentTargetRelays.add(
+            call.namedArguments[#targetRelays] as List<String>?,
+          );
+          if (event.kind == WalletKind.deletion && relaysHonorDeletion) {
+            relayAdvertisement = null;
+          }
+          return okPublish(event);
+        });
+      });
+
+      Iterable<Event> advertisements() =>
+          sent.where((event) => event.kind == WalletKind.nutzapInfo);
+
+      test(
+        'signs a fresh advertisement when relays report none, even if the '
+        'cached one still matches',
+        () async {
+          final localStore = InMemoryWalletLocalStore();
+          await walletOn(localStore).ensureInitialized();
+          final cached = advertisements().single;
+          sent.clear();
+
+          // Relays dropped it (for example, a deletion this device could not
+          // record), while the cached copy is still exactly what the wallet
+          // would advertise.
+          await walletOn(localStore).ensureInitialized();
+
+          final fresh = advertisements().single;
+          expect(fresh.id, isNot(cached.id));
+          expect(fresh.createdAt, greaterThan(cached.createdAt));
+        },
+      );
+
+      for (final honored in [true, false]) {
+        test(
+          'the same wallet advertises past the deletion second after a '
+          'retraction it could not record locally '
+          '(relays ${honored ? 'honor' : 'ignore'} the deletion)',
+          () async {
+            relaysHonorDeletion = honored;
+            registerFallbackValue(WalletLocalState.empty(accountPub));
+            final backing = InMemoryWalletLocalStore();
+            var readable = true;
+            final flakyStore = _MockWalletLocalStore();
+            when(() => flakyStore.read(accountPub)).thenAnswer((_) async {
+              if (!readable) throw StateError('keystore unavailable');
+              return backing.read(accountPub);
+            });
+            when(() => flakyStore.write(any())).thenAnswer(
+              (call) => backing.write(
+                call.positionalArguments.single as WalletLocalState,
+              ),
+            );
+            await walletOn(
+              backing,
+              at: deletionTime.subtract(const Duration(minutes: 1)),
+            ).ensureInitialized();
+            relayAdvertisement = advertisements().single;
+            sent.clear();
+
+            // A wallet caches its state after the first read, so the failure
+            // has to hit the instance's first load: the retraction itself.
+            var receiving = false;
+            final wallet = walletOn(flakyStore, canSendZaps: () => receiving);
+            readable = false;
+            await wallet.retractReceiveEndpoints();
+            final deletion = sent.single;
+            expect(deletion.kind, WalletKind.deletion);
+            sent.clear();
+
+            // Storage recovers without the cutoff, and receiving is allowed
+            // again on the same instance.
+            readable = true;
+            receiving = true;
+            expect(
+              (await backing.read(accountPub))?.nutzapRetractionAt,
+              isNull,
+            );
+            await wallet.refresh();
+
+            expect(
+              advertisements().single.createdAt,
+              greaterThan(deletion.createdAt),
+            );
+          },
+        );
+      }
+
+      test(
+        'republishes to all writable relays after disposing the retracting '
+        'repository when local storage failed and another relay kept the '
+        'old 10019',
+        () async {
+          relaysHonorDeletion = false;
+          registerFallbackValue(WalletLocalState.empty(accountPub));
+          final backing = InMemoryWalletLocalStore();
+          var readable = true;
+          final flakyStore = _MockWalletLocalStore();
+          when(() => flakyStore.read(accountPub)).thenAnswer((_) async {
+            if (!readable) throw StateError('keystore unavailable');
+            return backing.read(accountPub);
+          });
+          when(() => flakyStore.write(any())).thenAnswer(
+            (call) => backing.write(
+              call.positionalArguments.single as WalletLocalState,
+            ),
+          );
+          await walletOn(
+            backing,
+            at: deletionTime.subtract(const Duration(minutes: 1)),
+          ).ensureInitialized();
+          relayAdvertisement = advertisements().single;
+          sent.clear();
+          sentTargetRelays.clear();
+
+          int? sharedPendingRetractionAt;
+          final retractingWallet = walletOn(
+            flakyStore,
+            canSendZaps: () => false,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          readable = false;
+          await retractingWallet.retractReceiveEndpoints();
+          await retractingWallet.dispose();
+          final deletion = sent.single;
+          expect(deletion.kind, WalletKind.deletion);
+          expect(sharedPendingRetractionAt, deletion.createdAt);
+          sent.clear();
+          sentTargetRelays.clear();
+
+          // Storage recovers without persisted nutzapRetractionAt, relay B
+          // still returns the matching old 10019, and a replacement
+          // repository starts for the same account.
+          readable = true;
+          expect(
+            (await backing.read(accountPub))?.nutzapRetractionAt,
+            isNull,
+          );
+          final replacementWallet = walletOn(
+            flakyStore,
+            canSendZaps: () => true,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          await replacementWallet.ensureInitialized();
+
+          expect(
+            advertisements().single.createdAt,
+            greaterThan(deletion.createdAt),
+          );
+          final adIndex = sent.indexWhere(
+            (event) => event.kind == WalletKind.nutzapInfo,
+          );
+          expect(sentTargetRelays[adIndex], nostr.writableRelays);
+          expect(sharedPendingRetractionAt, isNull);
+        },
+      );
+
+      test(
+        'republishes past the deletion second on a fresh install after '
+        'disposing the retracting repository when one relay still returns '
+        'the old 10019',
+        () async {
+          relaysHonorDeletion = false;
+          final priorStore = InMemoryWalletLocalStore();
+          await walletOn(
+            priorStore,
+            at: deletionTime.subtract(const Duration(minutes: 1)),
+          ).ensureInitialized();
+          relayAdvertisement = advertisements().single;
+          sent.clear();
+          sentTargetRelays.clear();
+
+          final freshStore = InMemoryWalletLocalStore();
+          int? sharedPendingRetractionAt;
+          final retractingWallet = walletOn(
+            freshStore,
+            canSendZaps: () => false,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          await retractingWallet.retractReceiveEndpoints();
+          await retractingWallet.dispose();
+          final deletion = sent.single;
+          expect(deletion.kind, WalletKind.deletion);
+          expect(await freshStore.read(accountPub), isNull);
+          expect(sharedPendingRetractionAt, deletion.createdAt);
+          sent.clear();
+          sentTargetRelays.clear();
+
+          // Same clock second, fresh install (no local cache), and relay B
+          // still returns the pre-retraction 10019 (CurrentVersionFound).
+          final replacementWallet = walletOn(
+            freshStore,
+            canSendZaps: () => true,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          await replacementWallet.ensureInitialized();
+
+          expect(
+            advertisements().single.createdAt,
+            greaterThan(deletion.createdAt),
+          );
+          final adIndex = sent.indexWhere(
+            (event) => event.kind == WalletKind.nutzapInfo,
+          );
+          expect(sentTargetRelays[adIndex], nostr.writableRelays);
+          expect(sharedPendingRetractionAt, isNull);
+        },
+      );
+
+      test(
+        'retractReceiveEndpoints does not sign NIP-98 DELETE after disposal',
+        () async {
+          final signer = LocalNostrSigner(accountPriv);
+          final loadStarted = Completer<void>();
+          final releaseLoad = Completer<WalletLocalState?>();
+          final store = _MockWalletLocalStore();
+          when(() => store.read(accountPub)).thenAnswer((_) {
+            if (!loadStarted.isCompleted) loadStarted.complete();
+            return releaseLoad.future;
+          });
+          var deleteRequests = 0;
+          var signCalls = 0;
+          final httpClient = MockClient((request) async {
+            deleteRequests++;
+            return http.Response('{}', 200);
+          });
+          addTearDown(httpClient.close);
+          final repository = CashuWalletRepository(
+            accountPubkey: accountPub,
+            signer: signer,
+            nostrClient: nostr,
+            localStore: store,
+            httpClient: httpClient,
+            config: const CashuWalletConfig(
+              defaultMintUrl: 'https://mint.example.com',
+              lightningAddressApiBaseUrl: 'https://lightning.example.com',
+            ),
+            signRetractionEvent: (event) async {
+              signCalls++;
+              return signer.signEvent(event);
+            },
+          );
+
+          final retractFuture = repository.retractReceiveEndpoints();
+          await loadStarted.future;
+          final disposeFuture = repository.dispose();
+          releaseLoad.complete(null);
+
+          await expectLater(retractFuture, throwsA(isA<CashuException>()));
+          await disposeFuture;
+          expect(signCalls, 0);
+          expect(deleteRequests, 0);
+        },
+      );
+
+      test(
+        'retractReceiveEndpoints drops NIP-98 DELETE if disposed while '
+        'awaiting signature',
+        () async {
+          final signer = LocalNostrSigner(accountPriv);
+          final store = InMemoryWalletLocalStore();
+          final signStarted = Completer<void>();
+          final releaseSign = Completer<void>();
+          var deleteRequests = 0;
+          final httpClient = MockClient((request) async {
+            deleteRequests++;
+            return http.Response('{}', 200);
+          });
+          addTearDown(httpClient.close);
+          final repository = CashuWalletRepository(
+            accountPubkey: accountPub,
+            signer: signer,
+            nostrClient: nostr,
+            localStore: store,
+            httpClient: httpClient,
+            config: const CashuWalletConfig(
+              defaultMintUrl: 'https://mint.example.com',
+              lightningAddressApiBaseUrl: 'https://lightning.example.com',
+            ),
+            signRetractionEvent: (event) async {
+              if (!signStarted.isCompleted) signStarted.complete();
+              await releaseSign.future;
+              return signer.signEvent(event);
+            },
+          );
+
+          final retractFuture = repository.retractReceiveEndpoints();
+          await signStarted.future;
+          final disposeFuture = repository.dispose();
+          releaseSign.complete();
+
+          await expectLater(retractFuture, throwsA(isA<CashuException>()));
+          await disposeFuture;
+          expect(deleteRequests, 0);
+        },
+      );
+    });
+
+    test('withdraw-only refresh skips both Lightning address sync and '
+        'incoming Nutzap collection', () async {
+      final signer = LocalNostrSigner(accountPriv);
+      final senderSigner = LocalNostrSigner(recipientPriv);
+      final walletXOnly = xOnlyPubkeyFromPrivateKey(accountPriv);
+      final out = blindMessage(
+        secret: createP2pkSecret('02$walletXOnly'),
+        amount: 8,
+        keysetId: mint.keysetId,
+      );
+      final proof = unblindSignature(
+        signature: mint._signOutput(out.message),
+        output: out,
+        mintPublicKeyHex: mint._pubKeys[8]!,
+      );
+      final incomingNutzap = (await senderSigner.signEvent(
+        Event(
+          recipientPub,
+          WalletKind.nutzap,
+          buildNutzapTags(
+            lockedProofs: [proof],
+            recipientMintRawUrl: mintUrl,
+            recipientPubkey: accountPub,
+            relayHint: 'wss://relay.divine.video',
+          ),
+          'incoming',
+        ),
+      ))!;
+      when(
+        () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
+        final filters = call.positionalArguments.first as List<Filter>;
+        final wantsNutzaps = filters.any(
+          (f) => f.kinds?.contains(WalletKind.nutzap) ?? false,
+        );
+        return QueryResult(
+          events: wantsNutzaps ? [incomingNutzap] : const [],
+          endedBy: QueryEnd.complete,
+        );
+      });
+
+      var lightningSyncCalls = 0;
+      final lnAddrClient = LightningAddressClient(
+        baseUrl: 'https://names.divine.video',
+        signer: signer,
+        expectedAccountPubkey: accountPub,
+        httpClient: MockClient((request) async {
+          lightningSyncCalls++;
+          return http.Response(jsonEncode({'ok': true}), 200);
+        }),
+      );
+
+      final withdrawOnlyRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: mintUrl,
+          nutzapsEnabled: true,
+        ),
+        canSendZaps: () => false,
+        lightningAddressClient: lnAddrClient,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(withdrawOnlyRepo.dispose);
+
+      await withdrawOnlyRepo.refresh();
+
+      expect(lightningSyncCalls, 0);
+      expect(mint.swapCalls, 0);
+      expect(withdrawOnlyRepo.currentSnapshot.totalSats, 0);
     });
 
     test('nutzapsEnabled false skips auto-collection, blocked senders are '

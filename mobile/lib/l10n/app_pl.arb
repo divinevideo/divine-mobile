@@ -7295,5 +7295,12 @@
   "walletWithdrawFeeReserveLabel": "Maks. rezerwa opłaty",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Edytuj",
-  "walletUnfamiliarMintWarning": "Ten token pochodzi z nieznanego mintu ({mintHost}). Realizuj tylko tokeny z mintów, którym ufasz."
+  "walletUnfamiliarMintWarning": "Ten token pochodzi z nieznanego mintu ({mintHost}). Realizuj tylko tokeny z mintów, którym ufasz.",
+  "walletDeleteAccountBlockedDeposit": "Masz aktywną fakturę wpłaty Lightning, która jeszcze nie wygasła. Otwórz portfel i sprawdź płatność przed usunięciem tego konta.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Twój portfel nadal zawiera {count} sat. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.} few{Twój portfel nadal zawiera {count} sats. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.} many{Twój portfel nadal zawiera {count} sats. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.} other{Twój portfel nadal zawiera {count} sats. Wypłać lub wyeksportuj saldo przed usunięciem tego konta — usuniętych kluczy podpisu nie można odzyskać.}}",
+  "walletDeleteAccountAnywayAction": "Usuń mimo to",
+  "walletDeleteAccountForfeitTitle": "Trwale utracić środki z portfela?",
+  "walletDeleteAccountForfeitWarning": "Usunięcie tego konta trwale usuwa jego klucze podpisu. Każde pozostałe saldo ecash lub oczekująca płatność przepadnie na zawsze i Divine nie będzie mogło ich odzyskać.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostały {count} sat przepadnie na zawsze i Divine nie będzie mogło go odzyskać.} few{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe {count} sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.} many{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe {count} sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.} other{Usunięcie tego konta trwale usuwa jego klucze podpisu. Pozostałe {count} sats przepadną na zawsze i Divine nie będzie mogło ich odzyskać.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Usuń i utrać środki"
 }

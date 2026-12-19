@@ -7,6 +7,7 @@ import 'package:cashu_client/cashu_client.dart';
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
 import 'package:wallet_repository/src/models/wallet_models.dart';
+import 'package:wallet_repository/src/protocols/nip60_codec.dart';
 
 /// Kind of in-flight mint operation tracked in the pre-send WAL for NUT-09
 /// crash/lost-response recovery.
@@ -509,6 +510,7 @@ class WalletLocalState extends Equatable {
     this.pendingHistoryEntries = const <PendingHistoryEntry>[],
     this.localWalletEventJson,
     this.localNutzapInfoEventJson,
+    this.nutzapRetractionAt,
     this.decryptedTokenCache = const <String, CachedTokenEvent>{},
     this.pendingOperations = const <PendingMintOperation>[],
     this.processedNutzapIds = const <String>{},
@@ -587,6 +589,7 @@ class WalletLocalState extends Equatable {
               .toList(),
       localWalletEventJson: json['localWalletEventJson'] as String?,
       localNutzapInfoEventJson: json['localNutzapInfoEventJson'] as String?,
+      nutzapRetractionAt: json['nutzapRetractionAt'] as int?,
       decryptedTokenCache: decryptedTokenCache,
       pendingOperations:
           (json['pendingOperations'] as List<dynamic>? ?? const [])
@@ -654,8 +657,33 @@ class WalletLocalState extends Equatable {
   /// write-to-read visibility lag).
   final String? localWalletEventJson;
 
+  /// Spendable proofs grouped by mint and unit, with duplicate proofs removed.
+  List<WalletUnitBalance> get balances {
+    final balances = <WalletUnitBalance>[];
+    for (final entry in proofsByBucket.entries) {
+      final parts = entry.key.split('|');
+      if (parts.length != 2) continue;
+      final deduped = deduplicateProofsBySecret(entry.value);
+      final total = deduped.fold<int>(0, (sum, p) => sum + p.amount);
+      if (total > 0) {
+        balances.add(
+          WalletUnitBalance(
+            mintUrl: parts[0],
+            unit: parts[1],
+            amount: total,
+            proofCount: deduped.length,
+          ),
+        );
+      }
+    }
+    return List<WalletUnitBalance>.unmodifiable(balances);
+  }
+
   /// Local signed `10019` event JSON saved before publishing.
   final String? localNutzapInfoEventJson;
+
+  /// New advertisements must be newer than this NIP-09 deletion timestamp.
+  final int? nutzapRetractionAt;
 
   /// Decrypt-once cache of immutable `7375` events keyed by event ID.
   final Map<String, CachedTokenEvent> decryptedTokenCache;
@@ -702,6 +730,8 @@ class WalletLocalState extends Equatable {
     String? localWalletEventJson,
     String? localNutzapInfoEventJson,
     bool clearLocalNutzapInfo = false,
+    int? nutzapRetractionAt,
+    bool clearNutzapRetraction = false,
     Map<String, CachedTokenEvent>? decryptedTokenCache,
     List<PendingMintOperation>? pendingOperations,
     Set<String>? processedNutzapIds,
@@ -726,6 +756,9 @@ class WalletLocalState extends Equatable {
     localNutzapInfoEventJson: clearLocalNutzapInfo
         ? null
         : (localNutzapInfoEventJson ?? this.localNutzapInfoEventJson),
+    nutzapRetractionAt: clearNutzapRetraction
+        ? null
+        : nutzapRetractionAt ?? this.nutzapRetractionAt,
     decryptedTokenCache: decryptedTokenCache ?? this.decryptedTokenCache,
     pendingOperations: pendingOperations ?? this.pendingOperations,
     processedNutzapIds: processedNutzapIds ?? this.processedNutzapIds,
@@ -762,6 +795,7 @@ class WalletLocalState extends Equatable {
           .toList(),
     'localWalletEventJson': ?localWalletEventJson,
     'localNutzapInfoEventJson': ?localNutzapInfoEventJson,
+    'nutzapRetractionAt': ?nutzapRetractionAt,
     if (decryptedTokenCache.isNotEmpty)
       'decryptedTokenCache': <String, dynamic>{
         for (final entry in decryptedTokenCache.entries)
@@ -814,6 +848,7 @@ class WalletLocalState extends Equatable {
     pendingHistoryEntries,
     localWalletEventJson,
     localNutzapInfoEventJson,
+    nutzapRetractionAt,
     decryptedTokenCache,
     pendingOperations,
     processedNutzapIds,

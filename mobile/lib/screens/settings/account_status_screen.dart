@@ -11,6 +11,7 @@ import 'package:openvine/l10n/account_enforcement_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
@@ -73,16 +74,30 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
       // fetch is left alone, since invalidating would discard and repeat it.
       final current = ref.read(accountEnforcementStatusProvider);
       if (!current.isLoading) {
-        ref.invalidate(accountEnforcementStatusProvider);
+        refreshAccountEnforcementOnVisit(
+          ProviderScope.containerOf(context, listen: false),
+        );
       }
     });
   }
+
+  void _retryStatus() => retryAccountEnforcementStatus(
+    ProviderScope.containerOf(context, listen: false),
+  );
+
+  void _retryPendingWalletRetraction() =>
+      retryWalletReceiveEndpointRetractionInteractively(
+        ProviderScope.containerOf(context, listen: false),
+      );
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final async = ref.watch(accountEnforcementStatusProvider);
     final lastConfirmed = ref.watch(lastConfirmedRestrictionProvider);
+    final hasPendingWalletRetraction = ref.watch(
+      walletReceiveEndpointRetractionPendingProvider,
+    );
     final publishRestriction = widget.publishRestrictionConfirmed
         ? const AccountEnforcementStatus(
             kind: AccountEnforcementKind.unknownRestriction,
@@ -141,22 +156,21 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
               error: (_, _) {
                 final retained = lastConfirmed ?? publishRestriction;
                 if (retained == null) {
-                  return _UnavailableBody(
-                    onRetry: () =>
-                        ref.invalidate(accountEnforcementStatusProvider),
-                  );
+                  return _UnavailableBody(onRetry: _retryStatus);
                 }
                 return _ExplainedStatus(
                   status: retained,
                   isLastKnown: true,
-                  onRetry: () =>
-                      ref.invalidate(accountEnforcementStatusProvider),
+                  onRetry: _retryStatus,
                   openSupportMessages: widget.openSupportMessages,
                   composeEmail: widget.composeEmail,
                 );
               },
               data: (status) => _ExplainedStatus(
                 status: effective(status),
+                onRetry: hasPendingWalletRetraction
+                    ? _retryPendingWalletRetraction
+                    : null,
                 openSupportMessages: widget.openSupportMessages,
                 composeEmail: widget.composeEmail,
               ),
@@ -289,7 +303,7 @@ class _StatusBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!_hasEnforcementToReport) return const _AllClearBody();
+    if (!_hasEnforcementToReport) return _AllClearBody(onRetry: onRetry);
 
     final l10n = context.l10n;
     final kind = status.kind;
@@ -450,7 +464,9 @@ class _AgeReviewClosurePaths extends StatelessWidget {
 /// Sticker and heading only. A second line here could only describe how
 /// Divine checks an account, and the screen exists to stay out of that.
 class _AllClearBody extends StatelessWidget {
-  const _AllClearBody();
+  const _AllClearBody({this.onRetry});
+
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -462,9 +478,7 @@ class _AllClearBody extends StatelessWidget {
         children: [
           // Decorative: the heading below carries the whole message.
           const ExcludeSemantics(
-            child: DivineSticker(
-              sticker: DivineStickerName.hangLoose,
-            ),
+            child: DivineSticker(sticker: DivineStickerName.hangLoose),
           ),
           Text(
             context.l10n.accountStatusAllClearHeading,
@@ -473,6 +487,13 @@ class _AllClearBody extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (onRetry != null)
+            DivineButton(
+              label: context.l10n.accountStatusRetry,
+              type: DivineButtonType.secondary,
+              expanded: true,
+              onPressed: onRetry,
+            ),
         ],
       ),
     );

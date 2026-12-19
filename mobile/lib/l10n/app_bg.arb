@@ -7409,5 +7409,12 @@
   "walletWithdrawFeeReserveLabel": "Макс. резерв за такса",
   "walletPreviewMintLabel": "Минт",
   "walletEditInputAction": "Редактирай",
-  "walletUnfamiliarMintWarning": "Този токен е от непознат mint ({mintHost}). Осребрявайте токени само от mint-ове, на които имате доверие."
+  "walletUnfamiliarMintWarning": "Този токен е от непознат mint ({mintHost}). Осребрявайте токени само от mint-ове, на които имате доверие.",
+  "walletDeleteAccountBlockedDeposit": "Имате активна фактура за депозит през Lightning, чийто срок още не е изтекъл. Отворете портфейла си и проверете плащането, преди да изтриете този акаунт.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Портфейлът ви все още съдържа {count} sat. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.} other{Портфейлът ви все още съдържа {count} sats. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.}}",
+  "walletDeleteAccountAnywayAction": "Изтрий въпреки това",
+  "walletDeleteAccountForfeitTitle": "Да загубите ли средствата в портфейла завинаги?",
+  "walletDeleteAccountForfeitWarning": "Изтриването на този акаунт премахва завинаги ключовете му за подписване. Всеки останал ecash баланс или чакащо плащане ще бъде загубен завинаги и Divine не може да го възстанови.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Изтриването на този акаунт премахва завинаги ключовете му за подписване. Оставащият ви {count} sat ще бъде загубен завинаги и Divine не може да го възстанови.} other{Изтриването на този акаунт премахва завинаги ключовете му за подписване. Оставащите ви {count} sats ще бъдат загубени завинаги и Divine не може да ги възстанови.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Изтрий и загуби средствата"
 }

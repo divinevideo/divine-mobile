@@ -19473,4 +19473,45 @@ class AppLocalizationsId extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Token ini berasal dari mint yang tidak dikenal ($mintHost). Hanya tukarkan token dari mint yang Anda percaya.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Anda memiliki faktur setoran Lightning aktif yang belum kedaluwarsa. Buka dompet Anda dan periksa pembayaran sebelum menghapus akun ini.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Dompet Anda masih menyimpan $count sats. Tarik atau ekspor saldo Anda sebelum menghapus akun ini — kunci penandatanganan yang dihapus tidak dapat dipulihkan.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Tetap hapus';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Kehilangan dana dompet secara permanen?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa saldo ecash atau pembayaran tertunda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa $count sats Anda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Hapus dan lepaskan dana';
 }

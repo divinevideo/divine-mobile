@@ -19721,4 +19721,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'This token is from an unfamiliar mint ($mintHost). Only redeem tokens from mints you trust.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'You have an active Lightning deposit invoice that has not expired yet. Open your wallet and check payment before deleting this account.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Your wallet still holds $count sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.',
+      one:
+          'Your wallet still holds $count sat. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Delete anyway';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Permanently lose wallet funds?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Deleting this account permanently deletes its signing keys. Any remaining ecash balance or pending payment will be lost forever and cannot be recovered by Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Deleting this account permanently deletes its signing keys. Your remaining $count sats will be lost forever and cannot be recovered by Divine.',
+      one:
+          'Deleting this account permanently deletes its signing keys. Your remaining $count sat will be lost forever and cannot be recovered by Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'Delete and lose funds';
 }

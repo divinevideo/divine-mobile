@@ -7295,5 +7295,12 @@
   "walletWithdrawFeeReserveLabel": "Cadangan biaya maks",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Ubah",
-  "walletUnfamiliarMintWarning": "Token ini berasal dari mint yang tidak dikenal ({mintHost}). Hanya tukarkan token dari mint yang Anda percaya."
+  "walletUnfamiliarMintWarning": "Token ini berasal dari mint yang tidak dikenal ({mintHost}). Hanya tukarkan token dari mint yang Anda percaya.",
+  "walletDeleteAccountBlockedDeposit": "Anda memiliki faktur setoran Lightning aktif yang belum kedaluwarsa. Buka dompet Anda dan periksa pembayaran sebelum menghapus akun ini.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, other{Dompet Anda masih menyimpan {count} sats. Tarik atau ekspor saldo Anda sebelum menghapus akun ini — kunci penandatanganan yang dihapus tidak dapat dipulihkan.}}",
+  "walletDeleteAccountAnywayAction": "Tetap hapus",
+  "walletDeleteAccountForfeitTitle": "Kehilangan dana dompet secara permanen?",
+  "walletDeleteAccountForfeitWarning": "Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa saldo ecash atau pembayaran tertunda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa {count} sats Anda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Hapus dan lepaskan dana"
 }

@@ -105,7 +105,13 @@ class _FakeWalletRepository implements WalletRepository {
   }
 
   @override
-  Future<void> retractReceiveEndpoints() async {}
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
+  }) async {}
 
   @override
   Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;

@@ -19591,4 +19591,45 @@ class AppLocalizationsMs extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Token ini datang daripada mint yang tidak dikenali ($mintHost). Hanya tebus token daripada mint yang anda percayai.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Anda mempunyai invois deposit Lightning aktif yang belum tamat tempoh. Buka dompet anda dan semak pembayaran sebelum memadamkan akaun ini.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Dompet anda masih menyimpan $count sats. Keluarkan atau eksport baki anda sebelum memadamkan akaun ini — kunci tandatangan yang dipadam tidak dapat dipulihkan.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Padam juga';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Hilang dana dompet secara kekal?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Sebarang baki ecash yang tinggal atau pembayaran belum selesai akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Baki $count sats anda akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Padam dan korbankan dana';
 }

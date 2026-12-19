@@ -352,9 +352,13 @@ class LightningAddressClient {
   }
 
   /// Removes the Lightning-address registration (`DELETE /api/lightning/wallet`).
-  Future<bool> deleteWallet() async {
+  Future<bool> deleteWallet({Future<Event?> Function(Event)? sign}) async {
     final url = '$baseUrl/api/lightning/wallet';
-    final auth = await _buildNip98Header(url: url, method: 'DELETE');
+    final auth = await _buildNip98Header(
+      url: url,
+      method: 'DELETE',
+      sign: sign,
+    );
     if (auth == null) return false;
     final response = await _send('DELETE', url, authHeader: auth);
     return response.statusCode >= 200 && response.statusCode < 300;
@@ -371,6 +375,7 @@ class LightningAddressClient {
     required String url,
     required String method,
     String? body,
+    Future<Event?> Function(Event)? sign,
   }) async {
     final signerPubkey = (await _signer.getPublicKey())?.toLowerCase();
     // Never act unless the signer's pubkey matches the wallet's account.
@@ -387,7 +392,7 @@ class LightningAddressClient {
         ],
     ];
     final event = Event(signerPubkey, WalletKind.httpAuth, tags, '');
-    final signed = await _signer.signEvent(event);
+    final signed = await (sign ?? _signer.signEvent)(event);
     if (signed == null) return null;
     final encoded = base64Encode(utf8.encode(jsonEncode(signed.toJson())));
     return 'Nostr $encoded';

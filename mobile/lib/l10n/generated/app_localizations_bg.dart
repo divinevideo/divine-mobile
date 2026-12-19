@@ -19768,4 +19768,49 @@ class AppLocalizationsBg extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Този токен е от непознат mint ($mintHost). Осребрявайте токени само от mint-ове, на които имате доверие.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Имате активна фактура за депозит през Lightning, чийто срок още не е изтекъл. Отворете портфейла си и проверете плащането, преди да изтриете този акаунт.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Портфейлът ви все още съдържа $count sats. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.',
+      one:
+          'Портфейлът ви все още съдържа $count sat. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Изтрий въпреки това';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Да загубите ли средствата в портфейла завинаги?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Изтриването на този акаунт премахва завинаги ключовете му за подписване. Всеки останал ecash баланс или чакащо плащане ще бъде загубен завинаги и Divine не може да го възстанови.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Изтриването на този акаунт премахва завинаги ключовете му за подписване. Оставащите ви $count sats ще бъдат загубени завинаги и Divine не може да ги възстанови.',
+      one:
+          'Изтриването на този акаунт премахва завинаги ключовете му за подписване. Оставащият ви $count sat ще бъде загубен завинаги и Divine не може да го възстанови.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Изтрий и загуби средствата';
 }
