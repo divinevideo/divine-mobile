@@ -3918,6 +3918,41 @@ void main() {
         },
       );
 
+      for (final savedKind in [EventKind.profileBadges, EventKind.badgeSet]) {
+        test('a newer saved removal (kind $savedKind) wins over the other '
+            'profile list format on the relay', () async {
+          final savedIsLegacy = savedKind == EventKind.badgeSet;
+          final removal = _profileBadgesEvent(
+            id: _eventId(40),
+            pubkey: _pubkey(2),
+            kind: savedKind,
+            createdAt: 2000,
+            tags: [
+              if (savedIsLegacy) ['d', 'profile_badges'],
+            ],
+          );
+          final older = _profileBadgesEvent(
+            id: _eventId(41),
+            pubkey: _pubkey(2),
+            kind: savedIsLegacy ? EventKind.profileBadges : EventKind.badgeSet,
+            tags: [
+              if (!savedIsLegacy) ['d', 'profile_badges'],
+              ['a', coordinate('weekly')],
+              ['e', _eventId(16)],
+            ],
+          );
+          nostrClient.saved = [removal];
+          when(() => api.getUserBadges(_pubkey(2))).thenAnswer(
+            (_) async => [indexed('weekly', awardId: 16)],
+          );
+          answerFromRelays([older, definition('weekly')]);
+
+          final answers = await names();
+
+          expect(answers.last, isEmpty);
+        });
+      }
+
       test('leaves out a Funnelcake badge its coordinate does not tie to its '
           'issuer', () async {
         when(() => api.getUserBadges(_pubkey(2))).thenAnswer(

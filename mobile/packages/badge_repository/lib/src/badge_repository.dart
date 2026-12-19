@@ -1958,7 +1958,11 @@ class BadgeRepository {
     String pubkey,
   ) async {
     try {
-      return await _acceptedBadges(pubkey, _queryRelaysThenSaved);
+      return await _acceptedBadges(
+        pubkey,
+        (filter) => _nostrClient.queryEvents([filter], useCache: false),
+        supplement: _readSavedEvents,
+      );
     } on Exception catch (error, stackTrace) {
       Log.warning(
         'Could not read profile badges from the relays',
@@ -2002,24 +2006,10 @@ class BadgeRepository {
     }
   }
 
-  /// The relays' answer supplemented by saved events.
-  ///
-  /// An unanswered profile list read stays empty so a cached list cannot
-  /// masquerade as a relay answer. When the relays do answer, a newer saved
-  /// list can still win. Once a list is found, its definitions and immutable
-  /// award events can be read from either source, even if the relay returned
-  /// nothing for an individual detail query.
-  Future<List<Event>> _queryRelaysThenSaved(Filter filter) async {
-    final fromRelays = await _nostrClient.queryEvents([
-      filter,
-    ], useCache: false);
-    final readsProfileList = filter.kinds?.any(
-      (kind) => kind == EventKind.profileBadges || kind == EventKind.badgeSet,
-    );
-    if (fromRelays.isEmpty && readsProfileList == true) return fromRelays;
-    List<Event> saved;
+  /// A cache failure must not discard the relays' answer.
+  Future<List<Event>> _readSavedEvents(Filter filter) async {
     try {
-      saved = await _nostrClient.readCachedEvents(filter);
+      return await _nostrClient.readCachedEvents(filter);
     } on Exception catch (error, stackTrace) {
       Log.warning(
         'Could not read saved badge events',
@@ -2028,25 +2018,36 @@ class BadgeRepository {
         error: error,
         stackTrace: stackTrace,
       );
-      saved = const [];
+      return const [];
     }
-    return [...fromRelays, ...saved];
   }
 
   Future<List<Event>> _queryRelays(Filter filter) =>
       _nostrClient.queryEvents([filter]);
 
   /// Null when [read] finds no profile badge list for [pubkey].
+  /// Once it does, [supplement] can supply newer lists and missing details.
   Future<List<ProfileBadgeViewData>?> _acceptedBadges(
     String pubkey,
-    _BadgeEventReader read,
-  ) async {
+    _BadgeEventReader read, {
+    _BadgeEventReader? supplement,
+  }) async {
     if (pubkey.isEmpty) return null;
 
-    final profileBadges = await _latestProfileBadges(pubkey, read: read);
+    final profileBadges = await _latestProfileBadges(
+      pubkey,
+      read: read,
+      supplement: supplement,
+    );
     if (profileBadges == null) return null;
     final refs = profileBadges.badges;
     if (refs.isEmpty) return const [];
+
+    Future<List<Event>> readDetails(Filter filter) async {
+      final events = await read(filter);
+      if (supplement == null) return events;
+      return [...events, ...await supplement(filter)];
+    }
 
     // Some profiles show dozens of badges. One read per badge would queue
     // behind the client's few query slots and drop the ones that wait too long.
@@ -2057,11 +2058,11 @@ class BadgeRepository {
     await Future.wait<void>([
       _definitionsFor(
         {for (final ref in refs) ref.definitionCoordinate},
-        read,
+        readDetails,
       ).then((result) => definitions = result),
       _awardsById(
         {for (final ref in refs) ref.awardEventId},
-        read,
+        readDetails,
       ).then((result) => awards = result),
     ]);
 
@@ -2125,10 +2126,8 @@ class BadgeRepository {
     };
   }
 
-  /// The award events with [eventIds], parsed, by id.
-  ///
-  /// A returned but malformed award maps to null. A missing key means the
-  /// event could not be read, so the reference could not be checked.
+  // Keep a null value for a returned but malformed award. A missing key
+  // alone means we could not retrieve the event to validate the reference.
   Future<Map<String, Nip58BadgeAward?>> _awardsById(
     Set<String> eventIds,
     _BadgeEventReader read,
@@ -3235,30 +3234,37 @@ class BadgeRepository {
     String pubkey, {
     List<String>? tempRelays,
     _BadgeEventReader? read,
+    _BadgeEventReader? supplement,
   }) async {
     final ask =
         read ??
         (Filter filter) =>
             _nostrClient.queryEvents([filter], tempRelays: tempRelays);
-    final results = await Future.wait([
-      ask(
-        Filter(authors: [pubkey], kinds: [EventKind.profileBadges], limit: 10),
+    final filters = [
+      Filter(authors: [pubkey], kinds: [EventKind.profileBadges], limit: 10),
+      Filter(
+        authors: [pubkey],
+        kinds: [EventKind.badgeSet],
+        d: ['profile_badges'],
+        limit: 10,
       ),
-      ask(
-        Filter(
-          authors: [pubkey],
-          kinds: [EventKind.badgeSet],
-          d: ['profile_badges'],
-          limit: 10,
-        ),
-      ),
-    ]);
-    // NIP-58 treats legacy 30008/d=profile_badges as equivalent to 10008,
-    // so resolve both encodings as one newest-wins profile badge list.
-    final fromRelays = _newestParsedProfileBadges([
+    ];
+    final results = await Future.wait(filters.map(ask));
+    // NIP-58 treats legacy 30008/d=profile_badges as equivalent to 10008.
+    // A reply in either format competes with both saved forms. Without a
+    // relay list the cache must not override the index.
+    var fromRelays = _newestParsedProfileBadges([
       ...results[0],
       ...results[1],
     ]);
+    if (fromRelays != null && supplement != null) {
+      final saved = await Future.wait(filters.map(supplement));
+      fromRelays = _newestParsedProfileBadges([
+        fromRelays.event,
+        ...saved[0],
+        ...saved[1],
+      ]);
+    }
 
     return _preferPublishedProfileBadges(pubkey, fromRelays);
   }
