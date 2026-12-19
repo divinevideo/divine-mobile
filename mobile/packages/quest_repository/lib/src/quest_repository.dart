@@ -48,6 +48,7 @@ class QuestRepository {
   // A later failed request must not discard a successful earlier answer.
   var _nextRead = 0;
   var _latestSuccessfulRead = 0;
+  late QuestProgress _winningProgress;
   Future<void> _reports = Future<void>.value();
   Future<void> _featuring = Future<void>.value();
 
@@ -120,9 +121,10 @@ class QuestRepository {
     final requestedAt = _now();
     final read = ++_nextRead;
     final document = await _fetch(read);
-    if (_writeEpoch != epoch || read != _latestSuccessfulRead) {
-      return _latest ?? document.progress;
-    }
+    if (_writeEpoch != epoch) return _latest ?? document.progress;
+    // A winning watch may still be writing its result to disk, so _latest
+    // can describe yesterday even after today's live response has arrived.
+    if (read != _latestSuccessfulRead) return _winningProgress;
     await _store(document, requestedAt: requestedAt);
     return document.progress;
   }
@@ -191,7 +193,10 @@ class QuestRepository {
       pubkey: pubkey,
       timeZone: await _resolveTimeZone(),
     );
-    if (read > _latestSuccessfulRead) _latestSuccessfulRead = read;
+    if (read > _latestSuccessfulRead) {
+      _latestSuccessfulRead = read;
+      _winningProgress = document.progress;
+    }
     return document;
   }
 

@@ -16,6 +16,26 @@ class _FakeQuestReferral extends Fake implements QuestReferral {}
 
 class _FakeQuestFeaturingChoice extends Fake implements QuestFeaturingChoice {}
 
+/// Delays the completion signal for a single write, after storing the data.
+class _PendingWriteDao extends FakeCacheDao {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  bool holdNext = false;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async {
+    await super.write(key: key, payload: payload, ttl: ttl);
+    if (!holdNext) return;
+    holdNext = false;
+    started.complete();
+    await release.future;
+  }
+}
+
 /// A cache whose storage fails, as a full or corrupt disk would.
 class _FailingCacheDao extends FakeCacheDao {
   @override
@@ -187,6 +207,48 @@ void main() {
           },
         );
       }
+
+      test(
+        'an action sees a winning watch before its cache write returns',
+        () async {
+          final pending = _PendingWriteDao();
+          await CacheSync.init(dao: pending);
+          final repository = build();
+          stubFetch(progressDocument(today: 10));
+          await repository.refreshProgress();
+          now = now.add(const Duration(days: 1));
+
+          final started = Completer<void>();
+          final slow = Completer<QuestProgressDocument>();
+          when(
+            () => client.fetchProgress(
+              pubkey: _alice,
+              timeZone: any(named: 'timeZone'),
+            ),
+          ).thenAnswer((_) {
+            started.complete();
+            return slow.future;
+          });
+          final action = repository.reportAppAction(QuestAppAction.messageSent);
+          await started.future;
+          stubFetch(progressDocument(today: 11));
+          stubReport(
+            progressDocument(today: 11, days: {11: withState('done')}),
+          );
+          pending.holdNext = true;
+          final watch = repository.watchProgress().toList();
+          await pending.started.future;
+          slow.complete(progressDocument(today: 11));
+          final reported = await action;
+          pending.release.complete();
+          await watch;
+          expect(reported?.day, 11);
+          expect(
+            repository.currentProgress?.days[10].state,
+            QuestDayState.done,
+          );
+        },
+      );
 
       test('a stale cache cannot replace known live progress', () async {
         final repository = build();
