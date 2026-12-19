@@ -73,12 +73,22 @@ class _InviteFriendsViewState extends State<_InviteFriendsView> {
             sharePositionOrigin: origin,
           );
           // The sheet can outlive this page. Credit the share anyway, but only
-          // while the account that started it is still active.
-          if (result.status == ShareResultStatus.success &&
-              providers.read(authServiceProvider).currentPublicKeyHex ==
-                  sharer) {
-            providers.read(reportQuestActionProvider)(
-              QuestAppAction.inviteLinkShared,
+          // while the account that started it is still active. Detached, so a
+          // quest error cannot make the share look failed.
+          if (result.status == ShareResultStatus.success) {
+            runDetached(
+              Future<void>.sync(() {
+                final current = providers
+                    .read(authServiceProvider)
+                    .currentPublicKeyHex;
+                if (current != sharer) return;
+                providers.read(reportQuestActionProvider)(
+                  QuestAppAction.inviteLinkShared,
+                );
+              }),
+              'credit invite share',
+              logName: 'InviteFriendsScreen',
+              category: LogCategory.ui,
             );
           }
           return switch (result.status) {

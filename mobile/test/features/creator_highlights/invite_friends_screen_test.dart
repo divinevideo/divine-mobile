@@ -32,6 +32,7 @@ void main() {
     // Holds the sheet open until completed, like a person choosing an app.
     Completer<String>? openSheet;
     Object? shareError;
+    Exception? questError;
     late List<QuestAppAction> questActions;
     late _MockAuthService authService;
 
@@ -45,6 +46,7 @@ void main() {
       shareResult = 'com.apple.UIKit.activity.Message';
       openSheet = null;
       shareError = null;
+      questError = null;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_shareChannel, (call) async {
             if (call.method != 'share') return null;
@@ -90,7 +92,10 @@ void main() {
         ProviderScope(
           overrides: [
             authServiceProvider.overrideWithValue(authService),
-            reportQuestActionProvider.overrideWithValue(questActions.add),
+            reportQuestActionProvider.overrideWithValue((action) {
+              if (questError case final error?) throw error;
+              questActions.add(action);
+            }),
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -217,6 +222,18 @@ void main() {
 
         expect(shareCalls, hasLength(1));
         expect(questActions, isEmpty);
+      });
+
+      testWidgets('a failed quest report does not make the share look failed', (
+        tester,
+      ) async {
+        questError = Exception('quests unavailable');
+        await pumpPushed(tester);
+        await share(tester);
+
+        expect(shareCalls, hasLength(1));
+        expect(find.text(l10n.inviteFriendsShareFailed), findsNothing);
+        expect(find.byType(InviteFriendsScreen), findsNothing);
       });
 
       testWidgets('reports nothing when the sheet is dismissed', (
