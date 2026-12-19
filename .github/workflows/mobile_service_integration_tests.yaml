@@ -130,7 +130,7 @@ jobs:
             libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev \
             libwebkit2gtk-4.1-dev libmpv-dev mpv \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libsqlite3-dev xvfb dbus-daemon gdb
+            libsqlite3-dev xvfb
           flutter config --enable-linux-desktop
       - name: 📦 Install dependencies
         run: flutter pub get
@@ -157,7 +157,6 @@ jobs:
       # The suites below need no local stack — they stand up their own in-process relay
       # (integration_test/helpers/fake_relay.dart).
       - name: 🚀 Run service integration tests
-        id: service_run
         env:
           RUN_FOCUSED_SUITES: ${{ needs.changes.outputs.focused }}
           RUN_APP_SUITES: ${{ needs.changes.outputs.app }}
@@ -195,48 +194,22 @@ jobs:
             bundled+=("${app_suites[@]}")
             standalone+=("${app_launch_suites[@]}")
           fi
-          # Only a lost VM warrants diagnosing the native launch below.
-          # Keep the original test status even if the log filter succeeds.
-          set -o pipefail
-          run_linux_suite() {
-            # Match the native launch tests. Xvfb supplies only a display,
-            # while GTK accessibility and GApplication need a session bus.
-            xvfb-run -a dbus-run-session -- flutter test --no-pub "$1" --tags service -d linux 2>&1 |
-              awk '{ print; fflush() } /VmServiceDisappearedException/ { print "lost_vm=true" >> ENVIRON["GITHUB_OUTPUT"] }'
-          }
+          # A headless runner has no default mixer. The volume plugin catches
+          # that error, but mixing Flutter and libgcc exception handlers can
+          # abort the process before the first test is discovered.
+          LD_PRELOAD="$(gcc -print-file-name=libgcc_s.so.1)"
+          export LD_PRELOAD
           # Dependencies were resolved once above; every invocation reuses them.
           if (( ${#bundled[@]} > 0 )); then
             bundle=integration_test/service_suites_bundle_test.dart
             bash scripts/ci/write_service_suite_bundle.sh "$bundle" "${bundled[@]}"
             echo "── $bundle"
-            run_linux_suite "$bundle"
+            xvfb-run -a flutter test --no-pub "$bundle" --tags service -d linux
           fi
           for suite in "${standalone[@]}"; do
             echo "── $suite"
-            run_linux_suite "$suite"
+            xvfb-run -a flutter test --no-pub "$suite" --tags service -d linux
           done
-      # Flutter disconnects from the desktop log stream as soon as the VM
-      # advertises its port. If the process then dies before test discovery,
-      # repeat only the launch and report native locations, never app logs.
-      - name: Diagnose Linux startup after a failed service run
-        if: failure() && steps.service_run.outputs.lost_vm == 'true'
-        run: |
-          app=build/linux/x64/debug/bundle/nostrvine_app
-          [[ -x "$app" ]] || exit 0
-          ulimit -c 0
-          set +e
-          # Never print application output, arguments, locals or memory.
-          # Only the failing signal, native symbols and library locations
-          # are useful when the engine aborts before discovery.
-          timeout -k 5s 45s xvfb-run -a dbus-run-session -- \
-            gdb -nx -batch -iex 'set auto-load off' -ex 'set print frame-arguments none' \
-            -ex 'set debuginfod enabled off' -ex 'set print thread-events off' \
-            -ex run -ex 'bt 32' --args "$app" 2>&1 |
-            sed -nE 's/^.*received signal (SIG[A-Z]+).*/signal \1/p;
-              h; s/^#([0-9]+) +((0x[0-9a-f]+ in )?)([[:alnum:]_:?.~<>-]+) .*/frame \1 \4/p;
-              g; s/^#([0-9]+) .* from .*\/([[:alnum:]_.-]+\.so[.0-9]*).*/library \1 \2/p;
-              s/^.*(FATAL|ERROR):[^ ]*\/([[:alnum:]_.-]+\.(cc|cpp|c|h)\([0-9]+\)).*/\1 \2/p'
-          echo "Linux diagnostic launch exit code ${PIPESTATUS[0]} (124 means still running at timeout)"
   daily-signal:
     name: Publish daily service-test result
     needs: [changes, service-tests]
