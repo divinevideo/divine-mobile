@@ -237,6 +237,12 @@ class OthersFollowersBloc
     final rawPubkeys = state.rawFollowersPubkeys;
     final isViewer = event.followerPubkey == _currentUserPubkey;
     final isListed = rawPubkeys.contains(event.followerPubkey);
+    // The follow button can be used before the first snapshot. An unfollow
+    // tells us that the pending count included the viewer even when we have
+    // no rows to remove yet. A rollback then restores the original count.
+    if (isViewer && state.status == OthersFollowersStatus.loading) {
+      _viewerCountedBeforeEdit ??= true;
+    }
     if (!isListed && !(isViewer && state.isFollowingTarget)) return;
 
     if (isViewer) _viewerCountedBeforeEdit ??= true;

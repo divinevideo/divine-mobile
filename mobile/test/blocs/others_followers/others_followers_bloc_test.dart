@@ -739,6 +739,47 @@ void main() {
         testCurrentUserPubkey,
       );
 
+      for (final rollback in [false, true]) {
+        test(
+          'unfollow before the first snapshot, rollback $rollback',
+          () async {
+            final target = validPubkey('target');
+            final results = StreamController<CacheResult<FollowersSnapshot>>();
+            var following = true;
+            when(() => mockFollowRepository.isFollowing(target))
+                .thenAnswer((_) => following);
+            when(() => mockFollowRepository.watchOthersFollowersCached(target))
+                .thenAnswer((_) => results.stream);
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            addTearDown(results.close);
+            bloc.add(OthersFollowersListLoadRequested(target));
+            await pumpEventQueue();
+            expect(bloc.state.status, OthersFollowersStatus.loading);
+            following = false;
+            bloc.add(unfollow);
+            await pumpEventQueue();
+            if (rollback) {
+              following = true;
+              bloc.add(follow);
+              await pumpEventQueue();
+            }
+            results.add(
+              CacheResult.live(
+                FollowersSnapshot(pubkeys: [validPubkey('relay')], count: 10),
+              ),
+            );
+            await pumpEventQueue();
+            expect(bloc.state.followerCount, rollback ? 10 : 9);
+            expect(bloc.state.isFollowingTarget, rollback);
+            expect(
+              bloc.state.followersPubkeys.contains(testCurrentUserPubkey),
+              rollback,
+            );
+          },
+        );
+      }
+
       for (final wasFollowing in [false, true]) {
         for (final viewerListed in wasFollowing ? [false, true] : [false]) {
           for (final fails in [false, true]) {
