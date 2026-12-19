@@ -44,6 +44,9 @@ class InstallHooksTest(unittest.TestCase):
         (self.root / "scripts" / "hooks").mkdir(parents=True)
         (self.root / "mobile").mkdir()
         (self.root / "mobile" / ".gitkeep").touch()
+        filter_path = Path("mobile/scripts/lib/dart_code_only.awk")
+        (self.root / filter_path).parent.mkdir(parents=True)
+        shutil.copy(REPO_ROOT / filter_path, self.root / filter_path)
         shutil.copy(INSTALLER, self.root / "scripts" / "install-hooks.sh")
         for name in HOOKS:
             self.write_tracked_hook(name, fake_hook(f"main-{name}"))
@@ -410,6 +413,36 @@ class InstallHooksTest(unittest.TestCase):
             [
                 "tests in alpha: exec -- flutter test --exclude-tags integration "
                 "test/c_test.dart"
+            ],
+        )
+
+    def test_pre_push_recognizes_multiline_integration_annotations(self):
+        path = "packages/alpha/test/a_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            '@Tags([\n  "skip_very_good_optimization",\n  "integration",\n])\nlibrary;\n'
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(runs, [])
+
+    def test_pre_push_runs_tests_containing_integration_tag_examples(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "const example = \"\"\"\n@Tags(['integration'])\nlibrary;\n\"\"\";\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/example_test.dart"
             ],
         )
 

@@ -33,12 +33,19 @@ run_flutter_tests() {
 # Integration-tagged tests include manual staging writes and need explicit runs.
 # Tagged files are dropped first: a run left with no tests exits 79, and so does
 # one whose test process crashed, so that code cannot be let through.
+# Strip comments and string examples before matching multiline annotations.
 run_changed_tests() {
-    local file files=""
+    local file tag_body
+    local files=()
     for file in "$@"; do
-        grep -qE "^@Tags\\(.*'integration'" "$file" || files="$files $file"
+        if grep -q '@Tags' "$file" &&
+            tag_body=$(awk -v preserve_tag_literals=1 -f "$REPO_ROOT/mobile/scripts/lib/dart_code_only.awk" "$file") &&
+            grep -qE "@Tags[[:space:]]*\([[:space:]]*\[[^]]*['\"]integration['\"]" <<< "${tag_body//$'\n'/ }"; then
+            continue
+        fi
+        files+=("$file")
     done
-    [ -z "$files" ] || run_flutter_tests --exclude-tags integration $files 2>&1
+    [ "${#files[@]}" -eq 0 ] || run_flutter_tests --exclude-tags integration "${files[@]}" 2>&1
 }
 
 list_codegen_inputs() {
