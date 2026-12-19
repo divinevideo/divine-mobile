@@ -679,6 +679,48 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             r"(?s)&shorebird_install.*?script: \|\n\s+set -euo pipefail\n",
         )
 
+    def test_patch_toolchains_follow_the_selected_release(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        pins = {
+            "3.50.3": ("Shorebird 1.6.159", "4a9958649e6c997fdfe07ac296de44894446beb8"),
+            "3.47.9": ("Shorebird 1.6.138", "86b9685a87ba8945ddca2d1dfcd20b6828233f59"),
+        }
+        for platform in ("ios", "android"):
+            release = workflows[f"{platform}-build"]["environment"]
+            self.assertEqual("3.50.3", release["flutter"])
+            self.assertEqual("3.50.3", release["vars"]["FLUTTER_VERSION"])
+            patch = workflows[f"{platform}-patch"]
+            choice = patch["inputs"]["PATCH_FLUTTER_VERSION"]
+            self.assertEqual("choice", choice["type"])
+            self.assertEqual(release["flutter"], choice["default"])
+            self.assertCountEqual(pins, choice["options"])
+            for value in (patch["environment"]["flutter"],
+                          patch["environment"]["vars"]["FLUTTER_VERSION"]):
+                self.assertEqual("${{ inputs.PATCH_FLUTTER_VERSION }}", value)
+
+            steps = {step["name"]: step["script"] for step in patch["scripts"]}
+            verify = steps["Verify private Shorebird release provenance"]
+            self.assertIn('--flutter-version "$FLUTTER_VERSION"', verify)
+            self.assertIn('--shorebird-cli-version "$SHOREBIRD_CLI_VERSION"', verify)
+            self.assertIn('--shorebird-cli-revision "$SHOREBIRD_REVISION"', verify)
+            # Exercise only pin selection. Never run the installer or fetch a CLI.
+            installer = steps["Install Shorebird"]
+            select, separator, _ = installer.partition('SHOREBIRD_VERSION_OUTPUT=""')
+            self.assertTrue(separator)
+            select += 'echo "$EXPECTED_SHOREBIRD_VERSION $EXPECTED_SHOREBIRD_REVISION"'
+            for version in (*pins, "unsupported"):
+                with self.subTest(platform=platform, flutter=version):
+                    result = subprocess.run(
+                        ["bash", "-c", select],
+                        env={"HOME": "/unused", "FLUTTER_VERSION": version},
+                        text=True, capture_output=True,
+                    )
+                    if version in pins:
+                        self.assertEqual(0, result.returncode, result.stderr)
+                        self.assertEqual(" ".join(pins[version]), result.stdout.strip())
+                    else:
+                        self.assertNotEqual(0, result.returncode)
+
     def test_shorebird_cli_install_is_pinned_to_a_full_commit(self) -> None:
         self.assertRegex(
             self.contents,
@@ -878,40 +920,69 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                             self.assertEqual(0o600, output.stat().st_mode & 0o777)
                             self.assertNotIn("synthetic", result.stdout + result.stderr)
 
-    def test_patch_workflows_bootstrap_package_map_before_paired_writer(self) -> None:
-        # A fresh runner has no .dart_tool map. Simulate pub get and Dart's
-        # package-map prerequisite while exercising the real release writer.
+    def test_patch_validator_resolves_packages_outside_the_checkout(self) -> None:
         workflows = self._resolved_config()["workflows"]
-        invite = json.loads((CODEMAGIC_PATH.parent / "mobile/packages/concord_protocol/test/fixtures/community-interop.json").read_text())["inviteUrl"]
+        mobile = CODEMAGIC_PATH.parent / "mobile"
+        invite = json.loads((mobile / "packages/concord_protocol/test/fixtures/community-interop.json").read_text())["inviteUrl"]
         for name in ("ios-patch", "android-patch"):
             with self.subTest(workflow=name), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 (root / "scripts").mkdir()
                 (root / "bin").mkdir()
-                shutil.copy(CODEMAGIC_PATH.parent / "mobile/scripts/write_concord_release_defines.rb", root / "scripts")
-                (root / "bin/flutter").write_text('#!/bin/sh\n[ "$*" = "pub get" ] || exit 1\nmkdir -p .dart_tool\nprintf "{}" > .dart_tool/package_config.json\n')
+                shutil.copy(mobile / "scripts/write_concord_release_defines.rb", root / "scripts")
+                (root / "pubspec.lock").write_text("current")
+                # The older SDK rewrites the current lock during resolution.
+                (root / "bin/flutter").write_text(
+                    '#!/bin/sh\n[ "$*" = "pub get" ] || exit 1\n'
+                    'echo legacy > pubspec.lock\nmkdir -p .dart_tool\n'
+                    'echo "{}" > .dart_tool/package_config.json\n'
+                )
                 (root / "bin/dart").write_text('#!/bin/sh\nmap=${1#--packages=}\ntest -f "$map"\n')
-                (root / "bin/flutter").chmod(0o755)
-                (root / "bin/dart").chmod(0o755)
-                output = root / "defines.json"
+                for tool in ("flutter", "dart"):
+                    (root / "bin" / tool).chmod(0o755)
+                git_env = {"PATH": os.environ["PATH"], "GIT_CONFIG_GLOBAL": os.devnull,
+                           "GIT_CONFIG_NOSYSTEM": "1"}
+                for args in (["init", "-q"], ["add", "scripts", "pubspec.lock"],
+                             ["-c", "user.name=fixture", "-c", "user.email=fixture@example.test",
+                              "commit", "-qm", "fixture"]):
+                    subprocess.run(["git", *args], cwd=root, env=git_env, check=True)
+                output = root / "build/shorebird/dart_defines.json"
+                output.parent.mkdir(parents=True)
                 output.write_text('{"DEFAULT_ENV":"PRODUCTION"}')
-                env = {"PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
+                env = {**git_env, "PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
                        "CONCORD_INVITE_URL": invite,
-                       "CONCORD_RELAY_URL": "wss://synthetic.divine.video/relay"}
-                for step in workflows[name]["scripts"]:
-                    if step["name"] == "Get Flutter dependencies":
-                        result = subprocess.run(["bash", "-c", step["script"]], cwd=root,
-                                                env=env, text=True, capture_output=True)
-                        self.assertEqual(0, result.returncode, result.stderr)
-                    if step["name"] == "Verify private Shorebird release provenance":
-                        result = subprocess.run(["ruby", str(root / "scripts/write_concord_release_defines.rb"),
-                                                 "--output", str(output), "--required"], cwd=root,
-                                                env=env, text=True, capture_output=True)
-                        self.assertEqual(0, result.returncode, result.stderr)
-                        self.assertEqual(invite, json.loads(output.read_text())["CONCORD_INVITE_URL"])
-                        break
-                else:
-                    self.fail("missing provenance step")
+                       "CONCORD_RELAY_URL": "wss://synthetic.divine.video/relay",
+                       "CONCORD_INVITE_REQUIRED": "true"}
+                steps = {step["name"]: step["script"] for step in workflows[name]["scripts"]}
+                names = list(steps)
+                self.assertGreater(names.index("Get Flutter dependencies"),
+                                   names.index("Verify patch source"))
+                self.assertEqual("flutter pub get --enforce-lockfile",
+                                 steps["Get Flutter dependencies"].strip())
+                verify = steps["Verify private Shorebird release provenance"]
+                start = verify.index('if [ "$CONCORD_INVITE_REQUIRED"')
+                end = verify.index('\nfi', start) + len('\nfi')
+                command = ["bash", "-c", "set -euo pipefail\n" + verify[start:end]]
+                result = subprocess.run(
+                    command,
+                    cwd=root, env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(invite, json.loads(output.read_text())["CONCORD_INVITE_URL"])
+                self.assertEqual("current", (root / "pubspec.lock").read_text())
+                self.assertFalse((root / ".dart_tool").exists())
+
+                # A prepared checkout should validate without network access.
+                (root / ".dart_tool").mkdir()
+                (root / ".dart_tool/package_config.json").write_text("{}")
+                (root / "bin/flutter").write_text("#!/bin/sh\nexit 1\n")
+                output.write_text('{"DEFAULT_ENV":"PRODUCTION"}')
+                result = subprocess.run(
+                    command,
+                    cwd=root, env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(invite, json.loads(output.read_text())["CONCORD_INVITE_URL"])
 
     def test_concord_release_and_patch_defines_follow_original_release_shape(self) -> None:
         base = self._definition_block("write_shorebird_dart_defines")

@@ -132,20 +132,25 @@ duplicates the workflow's `flutter:` setting and is passed to
 bumping Flutter, confirm the target is in `shorebird flutter versions list`
 first — Shorebird supports a subset.
 
-The Codemagic installer also pins the Shorebird CLI version and its full source
-revision. That CLI must be the release that introduced support for the selected
-Flutter version or newer. Flutter 3.50.3 is paired with Shorebird 1.6.159 at
-revision `4a9958649e6c997fdfe07ac296de44894446beb8`; update the pin and its
-configuration test together when either side moves.
+Codemagic pins each supported Flutter version to a specific Shorebird CLI
+release and source revision. New store builds use Flutter 3.50.3.
 
-The pin moves as one unit across the repo, every CI workflow, and every
-Codemagic workflow. The rule is not cosmetic: while the repo ran Flutter 3.44,
-Shorebird's 3.44.0 engine crashed at launch in the Dart async FFI path used by
-`cupertino_http`, and recovering meant moving every pin together to the
-refreshed 3.44.9 engine. Do not move the pin in one workflow independently.
+| Flutter | Shorebird CLI | CLI revision |
+|---|---|---|
+| 3.50.3 | 1.6.159 | `4a9958649e6c997fdfe07ac296de44894446beb8` |
+| 3.47.9 | 1.6.138 | `86b9685a87ba8945ddca2d1dfcd20b6828233f59` |
 
-Patch commands take no `--flutter-version`. A patch is compiled against
-whatever version its release used, which Shorebird resolves from the release.
+Move the app, CI, and store build pins together. During the Flutter 3.44
+release train, Shorebird's 3.44.0 engine crashed at launch in the Dart async
+FFI path used by `cupertino_http`. Recovery required moving every build pin
+to the refreshed 3.44.9 engine. Add new pairs to the installer and its
+configuration tests, and retain every pair still needed by a patchable release.
+
+For a patch, `PATCH_FLUTTER_VERSION` selects the SDK and its pinned CLI on the
+build machine. Both platforms check the Flutter version, CLI version, and full
+CLI revision against private release provenance before checking out the patch
+branch. Shorebird resolves the patch engine from the release itself, so the
+patch command takes no `--flutter-version`.
 
 ## Public community Rooms configuration
 
@@ -469,6 +474,10 @@ test-backed.
    isolated app source. Use:
    - `CONFIRM_PATCH` = `YES` (defaults to `NO`; the build aborts otherwise)
    - `RELEASE_VERSION` = the exact release string, e.g. `1.0.9+247`
+   - `PATCH_FLUTTER_VERSION` = the Flutter version in the original release
+     build log. The default is `3.50.3`. Select `3.47.9` for releases made
+     with Shorebird 1.6.138. If verification rejects the pair, check the
+     release record before retrying.
    - iOS only: `XCODE_VERSION` = the Xcode version in the original release
      build log; it defaults to the version `ios-build` pins. Releases recorded
      with an Xcode build ID in provenance reject a patch built with any other.
@@ -479,10 +488,13 @@ test-backed.
    - `RELEASE_COMMIT` = optional source assertion; normally leave it empty
    - `DEFAULT_ENV` = **the same value the release was built with**
 1. The workflow authenticates provenance and configuration before fetching the
-   exact remote patch branch. It then verifies the branch name, release
-   ancestry, linear history, that no patch commit is already on main, blocked
-   paths, and non-empty Dart diff. It prints
-   every included commit and Dart file. The incident owner and a mobile
+   exact remote patch branch. When the invite validator needs Dart packages,
+   it resolves them in a temporary copy of `main` so the selected SDK cannot
+   rewrite the checkout's lockfile. The workflow then verifies the branch
+   name, release ancestry, linear history, that no patch commit is already on
+   main, blocked paths, and non-empty Dart diff. It resolves dependencies with
+   `flutter pub get --enforce-lockfile` on the verified patch source. It
+   prints every included commit and Dart file. The incident owner and a mobile
    reviewer must read that complete output before proceeding; the relevant iOS
    or Android platform owner must approve promotion.
 1. The workflow publishes to `staging`, never directly to `stable`. Validate
