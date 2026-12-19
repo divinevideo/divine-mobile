@@ -412,6 +412,10 @@ class DivineVideoPlayerController {
   var _isWebBackend = false;
   bool _requiresExplicitPlayback = false;
 
+  // A newer command can supersede Play while a sibling is still pausing,
+  // even if the host never lost focus (e.g. a feed warning just arrived).
+  int _playbackRevision = 0;
+
   /// Whether this player starts only from the viewer's Play.
   ///
   /// True on macOS, and for an iOS build running on a Mac once [initialize]
@@ -598,6 +602,7 @@ class DivineVideoPlayerController {
     if (clips.isEmpty) {
       throw ArgumentError.value(clips, 'clips', 'must not be empty');
     }
+    _playbackRevision++;
     if (_linuxBackend is! DesktopVideoFrameReadiness &&
         _firstFrameCompleter.isCompleted) {
       _firstFrameCompleter = Completer<bool>();
@@ -663,9 +668,10 @@ class DivineVideoPlayerController {
 
   /// Starts or resumes playback.
   ///
-  /// Stops if the controller is disposed or an explicit-Play host loses
-  /// focus while the other players are being paused. On iOS and macOS it
-  /// also does nothing while the app is in the background or inactive.
+  /// Disposal cancels a pending start. On an explicit-Play host, losing focus,
+  /// replacing the media, pausing, stopping or pressing Play again while other
+  /// players are pausing also cancels it. On iPhone and iPad, a start made
+  /// while inactive waits for the app to return to the foreground.
   Future<void> play() async {
     _ensureInitialized();
     Log.debug(
@@ -675,9 +681,11 @@ class DivineVideoPlayerController {
     );
     if (exclusivePlayback) {
       final epoch = _hostPlaybackEpoch;
+      final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      if (_disposed ||
-          (requiresExplicitPlayback && epoch != _hostPlaybackEpoch)) {
+      if (_disposed) return;
+      if (requiresExplicitPlayback &&
+          (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
         return;
       }
     }
@@ -689,6 +697,7 @@ class DivineVideoPlayerController {
   /// Pauses playback.
   Future<void> pause() async {
     _ensureInitialized();
+    _playbackRevision++;
     Log.debug(
       '$_logTarget: pause() requested',
       name: _logName,
@@ -706,6 +715,7 @@ class DivineVideoPlayerController {
   /// be reused by calling [setSource] or [setClips] again.
   Future<void> stop() async {
     _ensureInitialized();
+    _playbackRevision++;
     Log.debug(
       '$_logTarget: stop() requested',
       name: _logName,
@@ -794,6 +804,7 @@ class DivineVideoPlayerController {
   /// Sets the playback speed multiplier.
   Future<void> setPlaybackSpeed(double speed) async {
     _ensureInitialized();
+    if (speed == 0) _playbackRevision++;
     if (_isWebBackend) return _webBackend!.setPlaybackSpeed(speed);
     if (_isLinuxBackend) return _linuxBackend!.setPlaybackSpeed(speed);
     await _methodChannel.invokeMethod<void>('setPlaybackSpeed', {

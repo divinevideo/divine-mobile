@@ -142,7 +142,7 @@ void main() {
       }
     }
 
-    test('sleep during sibling pause cancels a pending Play', () async {
+    Future<void> duringSiblingPause(Future<void> Function() interrupt) async {
       await initController(requiresExplicitPlayback: true);
       addTearDown(controller.dispose);
       final sibling = DivineVideoPlayerController();
@@ -166,12 +166,52 @@ void main() {
 
       final play = controller.play();
       await pauseReceived.future;
-      await sleepAndWake();
+      await interrupt();
       pauseGate.complete();
       await play;
-      expect(playerCalls.where((call) => call.method == 'play'), isEmpty);
+    }
 
-      await controller.play();
+    final interruptions = <String, Future<void> Function()>{
+      'sleep': sleepAndWake,
+      'pause': () => controller.pause(),
+      'stop': () => controller.stop(),
+      'speed zero': () => controller.setPlaybackSpeed(0),
+      'source replacement': () => controller.setSource(
+        const VideoClip.file('/replacement.mp4'),
+      ),
+    };
+    for (final entry in interruptions.entries) {
+      test(
+        '${entry.key} during sibling pause cancels a pending Play',
+        () async {
+          await duringSiblingPause(entry.value);
+          expect(playerCalls.where((call) => call.method == 'play'), isEmpty);
+
+          await controller.play();
+          expect(
+            playerCalls.where((call) => call.method == 'play'),
+            hasLength(1),
+          );
+        },
+      );
+    }
+
+    test('volume and nonzero speed during sibling pause keep Play', () async {
+      await duringSiblingPause(() async {
+        await controller.setVolume(0);
+        await controller.setPlaybackSpeed(1.25);
+      });
+      expect(playerCalls.where((call) => call.method == 'play'), hasLength(1));
+    });
+
+    test('a fresh Play during sibling pause supersedes the first', () async {
+      await duringSiblingPause(() async {
+        await controller.play();
+        expect(
+          playerCalls.where((call) => call.method == 'play'),
+          hasLength(1),
+        );
+      });
       expect(playerCalls.where((call) => call.method == 'play'), hasLength(1));
     });
 
