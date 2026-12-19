@@ -109,6 +109,8 @@ class MessageInputBar extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.actions = const [],
     this.attachments,
+    this.suggestions,
+    this.footerMinimumHeight = 0,
     this.canSendWithoutText = false,
     this.sending = false,
     this.focusNode,
@@ -147,6 +149,12 @@ class MessageInputBar extends StatefulWidget {
 
   /// What waits to be sent with the text, shown above it.
   final Widget? attachments;
+
+  /// Optional suggestions above the bubble, sharing room with the composer.
+  final Widget? suggestions;
+
+  /// Minimum height of [footer], for allocating space to [suggestions].
+  final double footerMinimumHeight;
 
   /// Whether there is something to send besides the text, such as
   /// [attachments], so send works with the field empty.
@@ -548,101 +556,116 @@ class _MessageInputBarState extends State<MessageInputBar>
               // With less room than it wants, the bar gives up lines of text:
               // the field scrolls, and the actions and send stay in view.
               Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      decoration: BoxDecoration(
-                        color: context.vineColors.surfaceContainer,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Flexible(
-                            child: _ComposerTextRegion(
-                              attachments: widget.attachments,
-                              style: fieldStyle,
-                              fieldBuilder: (verticalPadding) => _FieldSemantics(
-                                identifier: widget.fieldSemanticIdentifier,
-                                label: widget.fieldSemanticLabel,
-                                hint: widget.fieldSemanticHint,
-                                child: TextField(
-                                  controller: _controller,
-                                  focusNode: _focusNode,
-                                  enabled: widget.enabled,
-                                  // Read-only keeps the keyboard down while the emoji
-                                  // panel stands in for it; the cursor stays.
-                                  readOnly: _emojiOpen && _hasSoftKeyboard,
-                                  showCursor: true,
-                                  onTap: _emojiOpen ? _showKeyboard : null,
-                                  onChanged: widget.onChanged,
-                                  style: fieldStyle,
-                                  cursorColor:
-                                      context.vineColors.accentPositive,
-                                  keyboardType: TextInputType.multiline,
-                                  textCapitalization: widget.textCapitalization,
-                                  // DMs: Return = newline; send via button only
-                                  // (#4620).
-                                  textInputAction: widget.sendsOnEnter
-                                      ? TextInputAction.send
-                                      : TextInputAction.newline,
-                                  onSubmitted: widget.sendsOnEnter
-                                      ? (_) => _handleSend()
-                                      : null,
-                                  // A raw TextField leaves spell check off unless a
-                                  // config is passed.
-                                  spellCheckConfiguration: widget.checksSpelling
-                                      ? DivineTextField
-                                            .defaultSpellCheckConfiguration
-                                      : null,
-                                  minLines: 1,
-                                  maxLines: 5,
-                                  maxLength: widget.maxLength,
-                                  buildCounter: _buildCounter,
-                                  contextMenuBuilder: widget.offersFormatting
-                                      ? _buildContextMenu
-                                      : _buildPlainContextMenu,
-                                  decoration: InputDecoration(
-                                    hintText:
-                                        widget.hintText ??
-                                        context.l10n.dmMessageInputHint,
-                                    hintStyle: VineTheme.bodyLargeFont(
-                                      color: context.vineColors.onSurfaceMuted,
+                child: _ComposerWithSuggestions(
+                  suggestions: widget.suggestions,
+                  fieldStyle: fieldStyle,
+                  footerMinimumHeight: widget.footerMinimumHeight,
+                  child: Padding(
+                    padding: _composerPadding,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        decoration: BoxDecoration(
+                          color: context.vineColors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Flexible(
+                              child: _ComposerTextRegion(
+                                attachments: widget.attachments,
+                                style: fieldStyle,
+                                fieldBuilder: (verticalPadding) =>
+                                    _FieldSemantics(
+                                      identifier:
+                                          widget.fieldSemanticIdentifier,
+                                      label: widget.fieldSemanticLabel,
+                                      hint: widget.fieldSemanticHint,
+                                      child: TextField(
+                                        controller: _controller,
+                                        focusNode: _focusNode,
+                                        enabled: widget.enabled,
+                                        // Read-only keeps the keyboard down while the emoji
+                                        // panel stands in for it; the cursor stays.
+                                        readOnly:
+                                            _emojiOpen && _hasSoftKeyboard,
+                                        showCursor: true,
+                                        onTap: _emojiOpen
+                                            ? _showKeyboard
+                                            : null,
+                                        onChanged: widget.onChanged,
+                                        style: fieldStyle,
+                                        cursorColor:
+                                            context.vineColors.accentPositive,
+                                        keyboardType: TextInputType.multiline,
+                                        textCapitalization:
+                                            widget.textCapitalization,
+                                        // DMs: Return = newline; send via button only
+                                        // (#4620).
+                                        textInputAction: widget.sendsOnEnter
+                                            ? TextInputAction.send
+                                            : TextInputAction.newline,
+                                        onSubmitted: widget.sendsOnEnter
+                                            ? (_) => _handleSend()
+                                            : null,
+                                        // A raw TextField leaves spell check off unless a
+                                        // config is passed.
+                                        spellCheckConfiguration:
+                                            widget.checksSpelling
+                                            ? DivineTextField
+                                                  .defaultSpellCheckConfiguration
+                                            : null,
+                                        minLines: 1,
+                                        maxLines: 5,
+                                        maxLength: widget.maxLength,
+                                        buildCounter: _buildCounter,
+                                        contextMenuBuilder:
+                                            widget.offersFormatting
+                                            ? _buildContextMenu
+                                            : _buildPlainContextMenu,
+                                        decoration: InputDecoration(
+                                          hintText:
+                                              widget.hintText ??
+                                              context.l10n.dmMessageInputHint,
+                                          hintStyle: VineTheme.bodyLargeFont(
+                                            color: context
+                                                .vineColors
+                                                .onSurfaceMuted,
+                                          ),
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: verticalPadding,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                    border: InputBorder.none,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: verticalPadding,
-                                    ),
-                                  ),
-                                ),
                               ),
                             ),
-                          ),
-                          ?widget.footer,
-                          _ActionRowReveal(
-                            expanded: expanded,
-                            builder: (reveal) => _ActionRow(
-                              reveal: reveal,
-                              actions: widget.actions,
-                              enabled: widget.enabled && !widget.sending,
-                              emojiOpen: _emojiOpen,
-                              onToggleEmoji: _toggleEmojiPanel,
-                              sending: widget.sending,
-                              onSend: _canSend ? _handleSend : null,
-                              sendSemanticLabel:
-                                  widget.sendSemanticLabel ??
-                                  context.l10n.dmMessageSendLabel,
-                              sendSemanticIdentifier:
-                                  widget.sendSemanticIdentifier,
+                            ?widget.footer,
+                            _ActionRowReveal(
+                              expanded: expanded,
+                              builder: (reveal) => _ActionRow(
+                                reveal: reveal,
+                                actions: widget.actions,
+                                enabled: widget.enabled && !widget.sending,
+                                emojiOpen: _emojiOpen,
+                                onToggleEmoji: _toggleEmojiPanel,
+                                sending: widget.sending,
+                                onSend: _canSend ? _handleSend : null,
+                                sendSemanticLabel:
+                                    widget.sendSemanticLabel ??
+                                    context.l10n.dmMessageSendLabel,
+                                sendSemanticIdentifier:
+                                    widget.sendSemanticIdentifier,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1166,6 +1189,79 @@ class _ComposerBottomRoom extends StatelessWidget {
   }
 }
 
+const _composerPadding = EdgeInsets.fromLTRB(16, 16, 16, 8);
+
+double _preferredLineHeight(BuildContext context, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: ' ', style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  final height = painter.preferredLineHeight;
+  painter.dispose();
+  return height;
+}
+
+/// Keeps a suggestion row above the composer when possible, shrinking the
+/// gaps and suggestions before the editable viewport drops below one line.
+class _ComposerWithSuggestions extends StatelessWidget {
+  const _ComposerWithSuggestions({
+    required this.suggestions,
+    required this.fieldStyle,
+    required this.footerMinimumHeight,
+    required this.child,
+  });
+
+  final Widget? suggestions;
+  final TextStyle fieldStyle;
+  final double footerMinimumHeight;
+  final Widget child;
+
+  static const double _suggestionRowHeight = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final minimumBarHeight =
+        _composerPadding.vertical +
+        math.max(
+          _InFieldButton.extent,
+          DivineIcon.scaleSize(context, 48),
+        ) +
+        _preferredLineHeight(context, fieldStyle) +
+        footerMinimumHeight;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = math.max(
+          0.0,
+          constraints.maxHeight - minimumBarHeight,
+        );
+        final row = suggestions == null
+            ? 0.0
+            : math.min(_suggestionRowHeight, available);
+        final gap = suggestions == null
+            ? 0.0
+            : math.min(_composerPadding.top, available - row);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (suggestions != null) ...[
+              SizedBox(height: gap),
+              Flexible(child: suggestions!),
+            ],
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, constraints.maxHeight - row - gap),
+              ),
+              child: child,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Gives the attachment its natural height while leaving room for at least
 /// one line of text; in a tight composer, the attachment and padding compact.
 class _ComposerTextRegion extends StatelessWidget {
@@ -1181,13 +1277,7 @@ class _ComposerTextRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: ' ', style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
-    final lineHeight = painter.preferredLineHeight;
-    painter.dispose();
+    final lineHeight = _preferredLineHeight(context, style);
 
     return LayoutBuilder(
       builder: (context, constraints) => Column(
