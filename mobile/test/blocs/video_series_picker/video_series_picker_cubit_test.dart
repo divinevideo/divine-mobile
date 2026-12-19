@@ -312,5 +312,45 @@ void main() {
         ],
       );
     });
+
+    group('createForPublishedEpisode', () {
+      test(
+        'creates the series with the tags its episodes start with',
+        () async {
+          final created = list('road-trip');
+          when(
+            () => service.createSeries(
+              'Road trip',
+              description: any(named: 'description'),
+              continuous: any(named: 'continuous'),
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer((_) async => SeriesCreated(created));
+          final cubit = VideoSeriesPickerCubit(
+            service: service,
+            ownerPubkey: owner,
+            publishedEpisode: '34236:$owner:episode',
+          );
+          addTearDown(cubit.close);
+
+          final series = await cubit.createForPublishedEpisode(
+            const NewVideoSeries(
+              name: 'Road trip',
+              tags: ['travel', 'vanlife'],
+            ),
+          );
+
+          expect(series, created);
+          verify(
+            () => service.createSeries(
+              'Road trip',
+              description: any(named: 'description'),
+              continuous: any(named: 'continuous'),
+              tags: ['travel', 'vanlife'],
+            ),
+          ).called(1);
+        },
+      );
+    });
   });
 }

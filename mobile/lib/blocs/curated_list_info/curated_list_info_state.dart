@@ -150,7 +150,8 @@ class CuratedListInfoState extends Equatable {
   /// The address of the episode a save would leave covering the series.
   String? get coverEpisode => coverToSave ?? savedCoverEpisode;
 
-  /// Whether the list is a series, which alone can play as one video.
+  /// Whether the list is a series, which alone can play as one video and
+  /// whose new episodes start with [episodeTags].
   final bool isSeries;
 
   /// Whether the series plays as one video, its episodes running on into
