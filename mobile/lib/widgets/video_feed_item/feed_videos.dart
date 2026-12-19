@@ -1161,6 +1161,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// hold undoes this pause itself, so a play button over it, or a pause
   /// flash as it ends, would contradict the gesture.
   final _pausedForHold = ValueNotifier<DivineVideoPlayerController?>(null);
+  int? _holdPlaybackEpoch;
 
   /// Pointers currently down over this item, with each one's latest local
   /// position. The peek ends only when the last one lifts, so an incidental
@@ -1306,6 +1307,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
         PlayerTapAction.pause) {
       return;
     }
+    // A focus loss and return can both land before the next build.
+    _holdPlaybackEpoch = controller.requiresExplicitPlayback
+        ? ref.read(playbackRequestEpochProvider)
+        : null;
     _pausedForHold.value = controller;
     runDetached(
       controller.pause(),
@@ -1322,6 +1327,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
     _pausedForHold.value = null;
     if (controller == null || !mounted) return;
     if (controller != widget.controller) return;
+    if (_holdPlaybackEpoch != null &&
+        _holdPlaybackEpoch != ref.read(playbackRequestEpochProvider)) {
+      return;
+    }
     if (!widget.isActive ||
         !widget.isFeedActive ||
         !ref.read(playbackEligibleProvider)) {

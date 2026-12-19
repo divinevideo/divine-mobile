@@ -3473,6 +3473,58 @@ void main() {
           await tester.pump();
         }
 
+        Future<void> sleepAndWake() async {
+          const codec = StandardMethodCodec();
+          for (final foreground in [false, true]) {
+            await TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger
+                .handlePlatformMessage(
+                  'divine_video_player',
+                  codec.encodeMethodCall(
+                    MethodCall('onHostPlaybackForegroundChanged', foreground),
+                  ),
+                  (_) {},
+                );
+          }
+        }
+
+        testWidgets('sleep during volume setup cancels a pending Play', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+          await pumpFeed(tester, video: _makeVideo('pending_play'));
+          final state = feedState(tester);
+          final volumes = harness.countCalls('setVolume');
+          final volumeGate = Completer<void>();
+          harness.callDelays['player_0:setVolume'] = volumeGate;
+          state.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('setVolume'), volumes + 1);
+          expect(harness.countCalls('play'), 0);
+
+          await sleepAndWake();
+          volumeGate.complete();
+          await tester.pump();
+          expect(harness.countCalls('play'), 0);
+
+          state.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          await sleepAndWake();
+          state.resumeCurrentPlayback();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
         testWidgets('resumeCurrentPlayback plays only for the viewer', (
           tester,
         ) async {
@@ -3608,6 +3660,42 @@ void main() {
           );
           expect(harness.countCalls('play'), 0);
 
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets('sleep during failover volume setup cancels recovery', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+          await pumpFeed(
+            tester,
+            video: _makeVideo('failover_pending', videoUrl: divineUrl),
+          );
+          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          final volumes = harness.countCalls('setVolume');
+          final volumeGate = Completer<void>();
+          harness.callDelays['player_0:setVolume'] = volumeGate;
+          await harness.sendEvent(0, const <Object?, Object?>{
+            'status': 'error',
+            'errorCode': 'parse_error',
+            'errorMessage': 'parse failed',
+          });
+          await tester.pump();
+          await tester.pump();
+          expect(harness.countCalls('setVolume'), volumes + 1);
+          await sleepAndWake();
+          volumeGate.complete();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
         });

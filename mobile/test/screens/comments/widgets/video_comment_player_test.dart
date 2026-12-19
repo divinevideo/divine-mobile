@@ -30,6 +30,7 @@ void main() {
 
   // When true, the native player reports a Mac host that waits for Play.
   var requiresExplicitPlayback = false;
+  Completer<void>? pendingClips;
 
   void installPlayerChannels(int id) {
     final methodChannel = 'divine_video_player/player_$id';
@@ -41,6 +42,7 @@ void main() {
         .setMockMethodCallHandler(MethodChannel(methodChannel), (call) async {
           methodCalls.add(call.method);
           if (call.method == 'setClips') {
+            await pendingClips?.future;
             setClipsArguments.add(
               call.arguments! as Map<Object?, Object?>,
             );
@@ -73,6 +75,7 @@ void main() {
     installedEventChannels.clear();
     failNextPlay = false;
     requiresExplicitPlayback = false;
+    pendingClips = null;
     DivineVideoPlayerController.resetIdCounterForTesting();
 
     // The global channel dynamically mocks each per-player channel on `create`,
@@ -346,6 +349,36 @@ void main() {
   });
 
   group('on a Mac host', () {
+    testWidgets('sleep during source loading cancels a pending Play', (
+      tester,
+    ) async {
+      requiresExplicitPlayback = true;
+      pendingClips = Completer<void>();
+      await tester.pumpWidget(buildPlayer());
+      await startPlayback(tester);
+      expect(methodCalls, contains('setClips'));
+      expect(methodCalls, isNot(contains('play')));
+
+      const codec = StandardMethodCodec();
+      for (final foreground in [false, true]) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'divine_video_player',
+              codec.encodeMethodCall(
+                MethodCall('onHostPlaybackForegroundChanged', foreground),
+              ),
+              (_) {},
+            );
+      }
+      pendingClips!.complete();
+      await tester.pump();
+      expect(methodCalls, isNot(contains('play')));
+      expect(DivineVideoPlayerController.liveControllerCount, 0);
+
+      await startPlayback(tester);
+      expect(methodCalls, contains('play'));
+    });
+
     testWidgets('a tap plays it, and a pause shows only its own control', (
       tester,
     ) async {

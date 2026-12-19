@@ -582,13 +582,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// applied yet, so there is no transition to react to.
   bool? _lastAppliedGate;
 
-  /// The current page's controller after the viewer pressed Play on an
-  /// explicit-Play host, so a failover or retry may resume it.
-  ///
-  /// Cleared whenever the feed pauses the current video or changes page: a
-  /// Mac-hosted player that lost focus, slept or was covered waits for a new
-  /// Play.
-  DivineVideoPlayerController? _viewerStartedController;
+  /// The controller and foreground epoch the viewer started. A retry may
+  /// resume it until the feed pauses or changes page, or the host loses
+  /// focus or sleeps without a Flutter lifecycle transition.
+  (DivineVideoPlayerController, int)? _viewerPlay;
 
   // Current playback volume applied to the active controller and all
   // controllers that become active. Seeded from widget.initialVolume.
@@ -1018,7 +1015,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       sameVideos && bunnyRoutingChanged ? _currentIndex : widget.initialIndex,
     );
     _lastAppliedGate = null;
-    _viewerStartedController = null;
+    _viewerPlay = null;
     _pagePosition.value = _currentIndex.toDouble();
     _beginFirstFrameMeasurement(_currentIndex);
 
@@ -1315,7 +1312,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   }
 
   void _pauseCurrentPlayback() {
-    _viewerStartedController = null;
+    _viewerPlay = null;
     _subscriptions.resetLoopDetection(_currentIndex);
     _watchdog.stop(_currentIndex);
     _staleDetector.stop();
@@ -1349,15 +1346,15 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// Whether the feed may start the video at [index] on its own: the
   /// [InfiniteVideoFeed.canAutoPlay] gate allows it, and a player that waits
   /// for an explicit Play has had one since the feed last paused it.
-  bool _canAutoPlayAt(int index) {
-    final controller = _controllers[index];
-    if (controller != null &&
-        controller.requiresExplicitPlayback &&
-        !identical(controller, _viewerStartedController)) {
-      return false;
-    }
-    return _canAutoPlayGateAllows(index);
-  }
+  bool _canAutoPlayAt(int index) =>
+      _viewerAllowsPlayback(_controllers[index]) &&
+      _canAutoPlayGateAllows(index);
+
+  bool _viewerAllowsPlayback(DivineVideoPlayerController? controller) =>
+      controller == null ||
+      !controller.requiresExplicitPlayback ||
+      _viewerPlay ==
+          (controller, DivineVideoPlayerController.hostPlaybackEpoch);
 
   /// Starts or stops the current video when its autoplay gate has flipped
   /// since the last decision this widget applied.
@@ -1415,17 +1412,19 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     if (!stillOwnsController() || !controller.isInitialized) return;
     final gateAllowed = _canAutoPlayGateAllows(index);
     if (index == _currentIndex) _lastAppliedGate = gateAllowed;
-    final allowed = explicitPlay ? gateAllowed : _canAutoPlayAt(index);
+    if (explicitPlay && gateAllowed && controller.requiresExplicitPlayback) {
+      _viewerPlay = (controller, DivineVideoPlayerController.hostPlaybackEpoch);
+    }
+    final allowed = gateAllowed && _viewerAllowsPlayback(controller);
     _firstFrameTimerFor(index)?.markAutoPlay(allowed: allowed);
     if (applyVolume) {
       await controller.setVolume(_volume);
-      if (!stillOwnsController()) return;
+      if (!stillOwnsController() || !_viewerAllowsPlayback(controller)) return;
     }
     if (!allowed) return;
-    if (explicitPlay) _viewerStartedController = controller;
     _firstFrameTimerFor(index)?.markPlaybackRequested();
     await controller.play();
-    if (!stillOwnsController()) return;
+    if (!stillOwnsController() || !_viewerAllowsPlayback(controller)) return;
     // Playback resumed cleanly — clear any auto-retry budget spent on this
     // slot so a later, unrelated stall starts from a fresh backoff.
     _autoRetryAttempts.remove(index);
@@ -2331,8 +2330,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!ownsFailover()) return;
       if (index == _currentIndex && _isActive && _canAutoPlayAt(index)) {
         await controller.setVolume(_volume);
+        if (!ownsFailover() || !_viewerAllowsPlayback(controller)) return;
         await controller.play();
-        if (!ownsFailover()) return;
+        if (!ownsFailover() || !_viewerAllowsPlayback(controller)) return;
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
           _staleDetector.resetGrace();
@@ -2465,9 +2465,15 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!guardRetryOwnership('setSource')) return;
       if (index == _currentIndex && _isActive && _canAutoPlayAt(index)) {
         await controller.setVolume(_volume);
-        if (!guardRetryOwnership('setVolume')) return;
+        if (!guardRetryOwnership('setVolume') ||
+            !_viewerAllowsPlayback(controller)) {
+          return;
+        }
         await controller.play();
-        if (!guardRetryOwnership('play')) return;
+        if (!guardRetryOwnership('play') ||
+            !_viewerAllowsPlayback(controller)) {
+          return;
+        }
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
           _staleDetector.resetGrace();
@@ -2811,7 +2817,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
-    _viewerStartedController = null;
+    _viewerPlay = null;
     if (previousIndex != index) _updateSurfaceActivity(previousIndex);
     _updateSurfaceActivity(index);
     _beginFirstFrameMeasurement(index);

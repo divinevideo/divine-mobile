@@ -128,6 +128,53 @@ void main() {
   });
 
   group('explicit playback operations', () {
+    Future<void> sleepAndWake() async {
+      const codec = StandardMethodCodec();
+      for (final foreground in [false, true]) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'divine_video_player',
+              codec.encodeMethodCall(
+                MethodCall('onHostPlaybackForegroundChanged', foreground),
+              ),
+              (_) {},
+            );
+      }
+    }
+
+    test('sleep during sibling pause cancels a pending Play', () async {
+      await initController(requiresExplicitPlayback: true);
+      addTearDown(controller.dispose);
+      final sibling = DivineVideoPlayerController();
+      addTearDown(sibling.dispose);
+      await sibling.initialize();
+      final pauseReceived = Completer<void>();
+      final pauseGate = Completer<void>();
+      final channel = MethodChannel(
+        'divine_video_player/player_${sibling.playerId}',
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'pause' && !pauseReceived.isCompleted) {
+                pauseReceived.complete();
+                await pauseGate.future;
+              }
+              return null;
+            });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final play = controller.play();
+      await pauseReceived.future;
+      await sleepAndWake();
+      pauseGate.complete();
+      await play;
+      expect(playerCalls.where((call) => call.method == 'play'), isEmpty);
+
+      await controller.play();
+      expect(playerCalls.where((call) => call.method == 'play'), hasLength(1));
+    });
+
     for (final requiredPlay in [false, true]) {
       test('autoplay respects native host policy: $requiredPlay', () async {
         await initController(requiresExplicitPlayback: requiredPlay);
@@ -211,23 +258,13 @@ void main() {
     test(
       'forwards native sleep and wake without requiring a Flutter transition',
       () async {
+        final epoch = DivineVideoPlayerController.hostPlaybackEpoch;
         final events = DivineVideoPlayerController.hostForegroundChanges
             .take(2)
             .toList();
-        const codec = StandardMethodCodec();
-        for (final foreground in [false, true]) {
-          await TestDefaultBinaryMessengerBinding
-              .instance
-              .defaultBinaryMessenger
-              .handlePlatformMessage(
-                'divine_video_player',
-                codec.encodeMethodCall(
-                  MethodCall('onHostPlaybackForegroundChanged', foreground),
-                ),
-                (_) {},
-              );
-        }
+        await sleepAndWake();
         expect(await events, [false, true]);
+        expect(DivineVideoPlayerController.hostPlaybackEpoch, epoch + 1);
       },
     );
   });

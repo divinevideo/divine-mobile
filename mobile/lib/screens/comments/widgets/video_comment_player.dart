@@ -124,6 +124,13 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       return;
     }
     final epoch = _foregroundEpoch;
+    final hostEpoch = DivineVideoPlayerController.hostPlaybackEpoch;
+    bool leftForeground() =>
+        _foregroundEpoch != epoch ||
+        DivineVideoPlayerController.hostPlaybackEpoch != hostEpoch ||
+        !playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        );
 
     setState(() => _isInitializing = true);
     final controller = DivineVideoPlayerController(
@@ -141,13 +148,14 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       // lifecycle handler cannot pause a controller that isn't assigned yet.
       // If the app left the foreground while the awaits above ran, abort
       // instead of starting playback in the background.
-      final leftForeground =
-          _foregroundEpoch != epoch ||
-          !playbackEligibleForLifecycleState(
-            WidgetsBinding.instance.lifecycleState,
-          );
-      if (!mounted || leftForeground) {
-        await controller.dispose();
+      if (!mounted || leftForeground()) {
+        // Allow a fresh tap while the stale native player is released.
+        runDetached(
+          controller.dispose(),
+          'dispose interrupted comment video player',
+          logName: 'VideoCommentPlayer',
+          category: LogCategory.video,
+        );
         if (mounted) setState(() => _isInitializing = false);
         return;
       }
@@ -157,7 +165,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       if (mounted) {
         setState(() {
           _isInitializing = false;
-          _isPlaying = true;
+          _isPlaying = !leftForeground();
         });
       }
     } on Object catch (error) {

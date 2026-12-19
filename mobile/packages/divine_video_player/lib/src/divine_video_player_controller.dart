@@ -129,6 +129,16 @@ class DivineVideoPlayerController {
     sync: true,
   );
 
+  static int _hostPlaybackEpoch = 0;
+
+  /// Changes when an explicit-Play host loses focus or sleeps. Capture this
+  /// before awaiting player setup so a wake cannot revive a pending Play,
+  /// even when Flutter reported no lifecycle transition.
+  static int get hostPlaybackEpoch {
+    _ensureNativeLogHandler();
+    return _hostPlaybackEpoch;
+  }
+
   /// Emits `false` when a Mac-hosted app loses focus or, in the macOS build,
   /// the Mac sleeps, and `true` once it is active again.
   ///
@@ -142,7 +152,9 @@ class DivineVideoPlayerController {
   static Future<dynamic> _handleGlobalChannelCall(MethodCall call) async {
     if (call.method == 'onHostPlaybackForegroundChanged' &&
         call.arguments is bool) {
-      _hostForegroundChanges.add(call.arguments as bool);
+      final foreground = call.arguments as bool;
+      if (!foreground) _hostPlaybackEpoch++;
+      _hostForegroundChanges.add(foreground);
       return null;
     }
     if (call.method == 'onNativeLog') {
@@ -651,9 +663,9 @@ class DivineVideoPlayerController {
 
   /// Starts or resumes playback.
   ///
-  /// Does nothing if the controller is disposed while the other players are
-  /// being paused. On iOS and macOS it also does nothing while the app is in
-  /// the background or inactive.
+  /// Stops if the controller is disposed or an explicit-Play host loses
+  /// focus while the other players are being paused. On iOS and macOS it
+  /// also does nothing while the app is in the background or inactive.
   Future<void> play() async {
     _ensureInitialized();
     Log.debug(
@@ -662,9 +674,12 @@ class DivineVideoPlayerController {
       category: LogCategory.video,
     );
     if (exclusivePlayback) {
+      final epoch = _hostPlaybackEpoch;
       await _pauseOtherLiveControllers();
-      // Disposed during that await; don't start a player being torn down.
-      if (_disposed) return;
+      if (_disposed ||
+          (requiresExplicitPlayback && epoch != _hostPlaybackEpoch)) {
+        return;
+      }
     }
     if (_isWebBackend) return _webBackend!.play();
     if (_isLinuxBackend) return _linuxBackend!.play();
