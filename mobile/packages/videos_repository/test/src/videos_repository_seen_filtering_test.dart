@@ -538,6 +538,54 @@ void main() {
       },
     );
 
+    for (final firstClip in ['single', 'webm']) {
+      test(
+        'Following keeps walking past a $firstClip opening without a playable pair',
+        () async {
+          final firstId = '1' * 64;
+          final secondId = '2' * 64;
+          var reads = 0;
+          when(
+            () => mockFunnelcake.getHomeFeed(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return HomeFeedResponse(
+              videos: [
+                if (reads == 1 && firstClip == 'webm')
+                  _stats('3' * 64, videoUrl: 'https://example.com/clip.webm'),
+                if (reads == 2) _stats(firstId),
+                if (reads == 3) _stats(secondId),
+              ],
+              hasMore: reads < 3,
+              nextCursor: 1000 - reads,
+              rawBody: '{}',
+            );
+          });
+          when(() => mockFunnelcake.getBulkVideoStats(any())).thenAnswer(
+            (_) async => const BulkVideoStatsResponse(stats: {}),
+          );
+          final repository = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+          );
+          final result = await repository.getHomeFeedVideos(
+            authors: ['b' * 64],
+            userPubkey: 'c' * 64,
+          );
+          expect(result.videos.where((v) => !v.isWebM).map((v) => v.id), [
+            firstId,
+            secondId,
+          ]);
+          expect(result.hasMore, isFalse);
+          if (firstClip == 'webm') expect(result.videos.first.isWebM, isTrue);
+        },
+      );
+    }
+
     test(
       'Following batches relay stats and resumes at the withheld second',
       () async {

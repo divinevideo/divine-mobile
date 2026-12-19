@@ -38,10 +38,13 @@ const int _videoKind = EventKind.videoVertical;
 /// Default number of videos to fetch per page.
 const int _defaultLimit = 25;
 
-/// Stop topping up a partial Following result after two raw pages. Until
-/// there is something to show, keep looking past reply-only pages so they
-/// cannot create a false end of feed. The seen-only budget still applies.
-const int _followingTopUpPageLimit = 2;
+/// Following normally requests more on a page change. Only stop topping
+/// up early if the viewer can swipe at least once, even on players without
+/// WebM support. Keep WebM videos in the result for players that support them.
+/// Empty and single-clip windows still use the usual seen-page budget.
+bool _canYieldFollowingPage(List<VideoEvent> videos, int pageCount) =>
+    pageCount >= 2 &&
+    videos.where((v) => v.videoUrl != null && !v.isWebM).take(2).length == 2;
 
 /// Largest recommendations page Funnelcake serves; it clamps larger requests.
 const int _maxRecommendationPageLimit = 100;
@@ -758,7 +761,7 @@ class VideosRepository {
     int? nextBefore;
 
     while (visible.length < limit &&
-        (visible.isEmpty || pageCount < _followingTopUpPageLimit)) {
+        !_canYieldFollowingPage(visible, pageCount)) {
       nextBefore = null;
       pageCount++;
       final response = await _funnelcakeApiClient!.getHomeFeed(
@@ -838,7 +841,7 @@ class VideosRepository {
     final readLimit = limit + 1;
 
     while (visible.length < limit &&
-        (visible.isEmpty || pageCount < _followingTopUpPageLimit)) {
+        !_canYieldFollowingPage(visible, pageCount)) {
       nextBefore = null;
       pageCount++;
       final filter = Filter(
