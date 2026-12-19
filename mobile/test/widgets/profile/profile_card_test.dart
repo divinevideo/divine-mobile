@@ -71,6 +71,13 @@ class _MockProfileVisitsRepository extends Mock
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
+class _Removals extends MockVideoEventService {
+  final removed = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get removedVideoIds => removed.stream;
+}
+
 class _MockFeedRepository extends Mock implements FeedRepository {}
 
 class _MockContentBlocklistRepository extends Mock
@@ -596,6 +603,68 @@ void main() {
             .increment();
         await tester.pumpAndSettle();
         expect(find.text(_l10n.exploreNewVideosCount(2)), findsNothing);
+      });
+
+      testWidgets('an incoming block retires cached pending videos', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        final firstPlayback = DateTime(2026, 12);
+        stubNewVideos(firstPlayback: firstPlayback, count: 1);
+        await openCard(tester);
+        expect(find.text(_l10n.profileCardUnwatched), findsOneWidget);
+        when(() => blocklist.hasBlockedUs(_author)).thenReturn(true);
+        stubNewVideos(firstPlayback: firstPlayback, count: 0);
+        ProviderScope.containerOf(tester.element(find.byType(ProfileCard)))
+            .read(blocklistVersionProvider.notifier)
+            .increment();
+        await tester.pumpAndSettle();
+        expect(find.text(_l10n.profileCardUnwatched), findsNothing);
+      });
+
+      testWidgets('a late relay answer cannot restore a deleted last post', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        final events = _Removals();
+        final firstPlayback = DateTime(2026, 12);
+        stubNewVideos(firstPlayback: firstPlayback, count: 1);
+        final answers = StreamController<List<VideoEvent>>.broadcast();
+        final post = VideoEvent(
+          id: badgeTestEventId(500),
+          pubkey: _author,
+          createdAt: firstPlayback.millisecondsSinceEpoch ~/ 1000 + 1,
+          content: '',
+          timestamp: firstPlayback,
+        );
+        when(
+          () => videos.watchVideosByAuthors(
+            authorPubkeys: [_author],
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => answers.stream);
+        await openCard(
+          tester,
+          overrides: [
+            videoEventServiceProvider.overrideWithValue(events),
+          ],
+        );
+        answers.add([post]);
+        await tester.pumpAndSettle();
+        expect(find.text(_l10n.profileCardUnwatched), findsOneWidget);
+        stubNewVideos(firstPlayback: firstPlayback, count: 0);
+        events.removed.add(post.id);
+        await tester.pumpAndSettle();
+        expect(find.text(_l10n.profileCardUnwatched), findsNothing);
+        answers.add([post]);
+        unawaited(answers.close());
+        unawaited(events.removed.close());
+        await tester.pumpAndSettle();
+        expect(find.text(_l10n.profileCardUnwatched), findsNothing);
       });
 
       testWidgets('opening the card does not mark a video watched', (

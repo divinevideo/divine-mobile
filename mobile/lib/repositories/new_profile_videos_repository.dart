@@ -76,6 +76,23 @@ class NewProfileVideosRepository {
     }
   }
 
+  /// Retire cached and in-flight answers under the old visibility rules.
+  /// Keep watch history and the card's other state intact.
+  void invalidateVisibility() {
+    for (final item in _entries.entries) {
+      final entry = item.value;
+      if (entry.since == null) continue;
+      entry.loaded = null;
+      entry.replace(const []);
+      if (entry.result.hasListener) {
+        refresh(item.key);
+      } else {
+        entry.generation++;
+        entry.loading = false;
+      }
+    }
+  }
+
   /// Re-read when relays become available after an early API-only answer.
   void refresh(String author) {
     final entry = _entries[author];

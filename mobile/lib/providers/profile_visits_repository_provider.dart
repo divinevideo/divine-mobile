@@ -7,6 +7,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
@@ -32,17 +33,22 @@ final newProfileVideosRepositoryProvider = Provider<NewProfileVideosRepository>(
   (ref) {
     final history = ref.watch(profileVisitsRepositoryProvider);
     var listening = false;
-    void filtersChanged(int? previous, int next) => ref.invalidateSelf();
-    final repository = NewProfileVideosRepository(
+    late final NewProfileVideosRepository repository;
+    void filtersChanged(int? previous, int next) =>
+        repository.invalidateVisibility();
+    repository = NewProfileVideosRepository(
       history: history,
       videos: () {
         // Start observing visibility rules with the first video lookup.
         // Initializing them at app startup would start age checks too early.
         if (!listening) {
           listening = true;
+          ref.listen(blocklistVersionProvider, filtersChanged);
           ref.listen(contentFilterVersionProvider, filtersChanged);
           ref.listen(divineHostFilterVersionProvider, filtersChanged);
           ref.listen(videoProvenanceFilterVersionProvider, filtersChanged);
+          ref.listen(adultContentVerificationVersionProvider, filtersChanged);
+          ref.listen(videoDeletionVersionProvider, filtersChanged);
         }
         return ref.read(videosRepositoryProvider);
       },
