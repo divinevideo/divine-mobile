@@ -1,8 +1,38 @@
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 
 @main
 struct PlaybackLifecycleTests {
     static func main() {
+        #if os(macOS)
+        // Minimizing the last window need not send willResignActive.
+        let center = NotificationCenter()
+        var visible = true
+        var watching = PlaybackLifecycle(requiresExplicitPlayback: true)
+        var transitions = [Bool]()
+        let observer = MacPlaybackVisibility(center: center, isVisible: { visible }) { shown in
+            transitions.append(shown)
+            if shown {
+                precondition(!watching.foreground(pendingSeek: true),
+                             "Restoring the window must not resume a pending seek")
+            } else {
+                watching.background(wasPlaying: true)
+            }
+        }
+        withExtendedLifetime(observer) {
+            visible = false
+            center.post(name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+            precondition(!watching.requestPlay(applicationActive: true, allowDeferredStart: false),
+                         "A queued Play cannot start audio while minimized")
+            visible = true
+            center.post(name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+            precondition(transitions == [false, true])
+            precondition(watching.requestPlay(applicationActive: true, allowDeferredStart: false),
+                         "A fresh Play works after restore")
+        }
+        #endif
         for macHosted in [true, false] {
             var lifecycle = PlaybackLifecycle(requiresExplicitPlayback: macHosted)
             precondition(lifecycle.permitsPlayback(applicationActive: true))

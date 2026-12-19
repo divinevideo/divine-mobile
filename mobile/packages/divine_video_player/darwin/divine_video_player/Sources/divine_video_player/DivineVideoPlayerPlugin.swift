@@ -21,6 +21,11 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
     /// creation at its own messenger. See #5397.
     private var registrar: FlutterPluginRegistrar?
 
+    #if os(macOS)
+    private var visibility: MacPlaybackVisibility?
+    private var sleeping = false
+    #endif
+
     private var globalChannel: FlutterMethodChannel?
 
     /// Identity of the engine this instance serves, keyed by its binary
@@ -168,14 +173,21 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         #endif
 
         #if os(macOS)
+        plugin.visibility = MacPlaybackVisibility { [weak plugin] visible in
+            if visible {
+                plugin?.appDidBecomeActive()
+            } else {
+                plugin?.appWillResignActive()
+            }
+        }
         // Sleep need not change which app owns the key window. Treat it as a
         // background boundary even when no resign-active notification arrives.
         NSWorkspace.shared.notificationCenter.addObserver(
-            plugin, selector: #selector(appWillResignActive),
+            plugin, selector: #selector(willSleep),
             name: NSWorkspace.willSleepNotification, object: nil
         )
         NSWorkspace.shared.notificationCenter.addObserver(
-            plugin, selector: #selector(appDidBecomeActive),
+            plugin, selector: #selector(didWake),
             name: NSWorkspace.didWakeNotification, object: nil
         )
         #endif
@@ -203,6 +215,18 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         )
     }
 
+    #if os(macOS)
+    @objc private func willSleep() {
+        sleeping = true
+        appWillResignActive()
+    }
+
+    @objc private func didWake() {
+        sleeping = false
+        appDidBecomeActive()
+    }
+    #endif
+
     /// Only this engine's players: the registry is process-wide, and after
     /// a scene reconnect the new engine's plugin instance must not re-arm
     /// frame delivery on players that belong to the torn-down engine.
@@ -217,7 +241,7 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
     @objc private func appDidBecomeActive() {
         guard !isEngineTornDown, let engineId else { return }
         #if os(macOS)
-        guard NSApplication.shared.isActive else { return }
+        guard !sleeping, NSApplication.shared.isActive, MacPlaybackVisibility.applicationIsVisible else { return }
         #else
         guard UIApplication.shared.applicationState == .active else { return }
         #endif
@@ -303,6 +327,7 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         isEngineTornDown = true
         NotificationCenter.default.removeObserver(self)
         #if os(macOS)
+        visibility = nil
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         #endif
         DivineVideoPlayerLog.shared.info(

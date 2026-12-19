@@ -54,3 +54,32 @@ struct PlaybackLifecycle {
         !isBackgrounded && applicationActive
     }
 }
+
+#if os(macOS)
+import AppKit
+
+/// AppKit reports visibility independently of activation. Observe the same
+/// application-wide boundary as Flutter's macOS hidden lifecycle state.
+final class MacPlaybackVisibility: NSObject {
+    static var applicationIsVisible: Bool {
+        NSApplication.shared.occlusionState.contains(.visible)
+    }
+
+    private let isVisible: () -> Bool
+    private let onChange: (Bool) -> Void
+
+    init(center: NotificationCenter = .default,
+         isVisible: @escaping () -> Bool = { MacPlaybackVisibility.applicationIsVisible },
+         onChange: @escaping (Bool) -> Void) {
+        self.isVisible = isVisible
+        self.onChange = onChange
+        super.init()
+        center.addObserver(self, selector: #selector(visibilityChanged),
+                           name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+    }
+
+    @objc private func visibilityChanged() {
+        onChange(isVisible())
+    }
+}
+#endif

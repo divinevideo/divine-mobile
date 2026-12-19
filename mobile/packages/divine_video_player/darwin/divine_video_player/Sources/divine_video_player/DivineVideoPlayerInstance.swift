@@ -2858,7 +2858,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private var applicationIsActive: Bool {
         #if os(macOS)
-        return NSApplication.shared.isActive
+        // A player created after minimization missed the occlusion callback.
+        return NSApplication.shared.isActive && MacPlaybackVisibility.applicationIsVisible
         #else
         return UIApplication.shared.applicationState == .active
         #endif
