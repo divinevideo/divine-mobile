@@ -7281,5 +7281,20 @@
   "walletWithdrawFeeReserveLabel": "Reserva máxima de taxa",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Editar",
-  "walletUnfamiliarMintWarning": "Este token é de um mint desconhecido ({mintHost}). Resgate apenas tokens de mints em que você confia."
+  "walletUnfamiliarMintWarning": "Este token é de um mint desconhecido ({mintHost}). Resgate apenas tokens de mints em que você confia.",
+  "yearInReviewTitle": "2026 em loop",
+  "yearInReviewUnavailable": "Seu resumo não está disponível.",
+  "yearInReviewThrough": "Até {date}",
+  "yearInReviewIncludeStats": "Mostrar minhas estatísticas",
+  "yearInReviewTopVideos": "{count, plural, =0{Meu top {count} de vídeos por curtidas} =1{Meu vídeo com mais curtidas} many{Meu top {count} de vídeos por curtidas} other{Meu top {count} de vídeos por curtidas}}",
+  "yearInReviewTagline": "A gente se vê no próximo loop.",
+  "yearInReviewPreview": "Criar meu resumo",
+  "yearInReviewSharePost": "Compartilhar publicação",
+  "yearInReviewPublicPost": "Qualquer pessoa pode assistir a esta publicação e compartilhá-la.",
+  "yearInReviewPost": "Publicar no Divine",
+  "yearInReviewCommunity": "O ano do Divine em loops",
+  "yearInReviewPosts": "Vídeos que publiquei",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Pessoas que assistiram desde {date}",
+  "yearInReviewClipsUnavailable": "Alguns vídeos estavam indisponíveis e ficaram fora do resumo."
 }

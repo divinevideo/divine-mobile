@@ -310,6 +310,14 @@ Future<void> routeNotificationTap({
   // Keep provider initialization and analytics off the navigation critical path.
   if (notificationType != NotificationWireValues.directMessage) {
     cancelPendingDmPush(container);
+    if (notificationType == NotificationWireValues.campaign &&
+        tapTargetType == NotificationWireValues.yearInReview) {
+      final owner = container.read(nostrSessionProvider).signedInPubkey;
+      if (owner == null || owner != receiverPubkey) {
+        _navigateToNotificationInbox(container);
+        return;
+      }
+    }
     scheduleMicrotask(() {
       try {
         unawaited(

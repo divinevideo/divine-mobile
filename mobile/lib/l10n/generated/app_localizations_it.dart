@@ -19817,4 +19817,70 @@ class AppLocalizationsIt extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Questo token proviene da un mint sconosciuto ($mintHost). Riscatta solo token da mint di cui ti fidi.';
   }
+
+  @override
+  String get yearInReviewTitle => '2026 in loop';
+
+  @override
+  String get yearInReviewUnavailable => 'Il tuo riepilogo non è disponibile.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Fino al $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Mostra le mie statistiche';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'La top $countString dei miei video per Mi piace',
+      many: 'La top $countString dei miei video per Mi piace',
+      one: 'Il mio video con più Mi piace',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Ci vediamo nel prossimo loop.';
+
+  @override
+  String get yearInReviewPreview => 'Crea il mio riepilogo';
+
+  @override
+  String get yearInReviewSharePost => 'Condividi il post';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Chiunque può guardare e condividere questo post.';
+
+  @override
+  String get yearInReviewPost => 'Pubblica su Divine';
+
+  @override
+  String get yearInReviewCommunity => 'L’anno di Divine in loop';
+
+  @override
+  String get yearInReviewPosts => 'Video che ho pubblicato';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Persone che hanno guardato dal $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Alcuni video non erano disponibili e sono rimasti fuori dal riepilogo.';
 }

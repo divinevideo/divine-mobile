@@ -8526,5 +8526,20 @@
   "walletWithdrawFeeReserveLabel": "Rizab fi maksimum",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Sunting",
-  "walletUnfamiliarMintWarning": "Token ini datang daripada mint yang tidak dikenali ({mintHost}). Hanya tebus token daripada mint yang anda percayai."
+  "walletUnfamiliarMintWarning": "Token ini datang daripada mint yang tidak dikenali ({mintHost}). Hanya tebus token daripada mint yang anda percayai.",
+  "yearInReviewTitle": "2026 dalam Gelung",
+  "yearInReviewUnavailable": "Imbas kembali anda tidak tersedia.",
+  "yearInReviewThrough": "Hingga {date}",
+  "yearInReviewIncludeStats": "Paparkan statistik saya",
+  "yearInReviewTopVideos": "{count} video saya yang paling disukai",
+  "yearInReviewTagline": "Jumpa lagi dalam gelung seterusnya.",
+  "yearInReviewPreview": "Buat imbas kembali saya",
+  "yearInReviewSharePost": "Kongsi siaran",
+  "yearInReviewPublicPost": "Sesiapa sahaja boleh menonton dan berkongsi siaran ini.",
+  "yearInReviewPost": "Siarkan di Divine",
+  "yearInReviewCommunity": "Setahun Divine dalam gelung",
+  "yearInReviewPosts": "Video yang saya kongsi",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Orang yang menonton sejak {date}",
+  "yearInReviewClipsUnavailable": "Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini."
 }

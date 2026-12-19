@@ -122,6 +122,11 @@ enum FeatureFlag {
         'sheet. Off until the purchase exists (#8278).',
     audience: FeatureFlagAudience.internal,
   ),
+  yearInReview(
+    'Year in Review',
+    'Preview and share the 2026 recap after yearly analytics are available.',
+    audience: FeatureFlagAudience.internal,
+  ),
   seriesPlayer(
     'Series Player',
     'Play a series with a strip of its episodes under the video: each '

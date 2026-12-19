@@ -7281,5 +7281,20 @@
   "walletWithdrawFeeReserveLabel": "Max. Gebührenreserve",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Bearbeiten",
-  "walletUnfamiliarMintWarning": "Dieser Token stammt von einer unbekannten Mint ({mintHost}). Löse nur Token von Mints ein, denen du vertraust."
+  "walletUnfamiliarMintWarning": "Dieser Token stammt von einer unbekannten Mint ({mintHost}). Löse nur Token von Mints ein, denen du vertraust.",
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Dein Jahresrückblick ist nicht verfügbar.",
+  "yearInReviewThrough": "Bis {date}",
+  "yearInReviewIncludeStats": "Meine Zahlen zeigen",
+  "yearInReviewTopVideos": "{count, plural, =1{Mein Video mit den meisten Likes} other{Meine {count} Videos mit den meisten Likes}}",
+  "yearInReviewTagline": "Wir sehen uns im nächsten Loop.",
+  "yearInReviewPreview": "Meinen Rückblick erstellen",
+  "yearInReviewSharePost": "Beitrag teilen",
+  "yearInReviewPublicPost": "Alle können diesen Beitrag ansehen und teilen.",
+  "yearInReviewPost": "Auf Divine posten",
+  "yearInReviewCommunity": "Divines Jahr in Loops",
+  "yearInReviewPosts": "Videos, die ich gepostet habe",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Menschen, die seit {date} zugeschaut haben",
+  "yearInReviewClipsUnavailable": "Einige Videos waren nicht verfügbar und fehlen in diesem Rückblick."
 }

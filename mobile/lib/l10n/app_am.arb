@@ -7334,5 +7334,20 @@
   "walletWithdrawFeeReserveLabel": "ከፍተኛ የክፍያ መጠባበቂያ",
   "walletPreviewMintLabel": "ሚንት",
   "walletEditInputAction": "አርትዕ",
-  "walletUnfamiliarMintWarning": "ይህ ቶከን ከማይታወቅ mint ({mintHost}) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።"
+  "walletUnfamiliarMintWarning": "ይህ ቶከን ከማይታወቅ mint ({mintHost}) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።",
+  "yearInReviewTitle": "2026 በሉፖች",
+  "yearInReviewUnavailable": "የዓመቱ ማጠቃለያዎ አይገኝም።",
+  "yearInReviewThrough": "እስከ {date}",
+  "yearInReviewIncludeStats": "ስታቲስቲክሴን ማሳየት",
+  "yearInReviewTopVideos": "{count, plural, =1{ብዙ ሰዎች የወደዱት ቪዲዮዬ} other{ብዙ ሰዎች የወደዷቸው {count} ቪዲዮዎቼ}}",
+  "yearInReviewTagline": "በሚቀጥለው ሉፕ እንገናኝ።",
+  "yearInReviewPreview": "ማጠቃለያዬን ፍጠር",
+  "yearInReviewSharePost": "ልጥፉን አጋራ",
+  "yearInReviewPublicPost": "ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።",
+  "yearInReviewPost": "በDivine ላይ ለጥፍ",
+  "yearInReviewCommunity": "የDivine ዓመት በሉፖች",
+  "yearInReviewPosts": "የለጠፍኳቸው ቪዲዮዎች",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "ከ{date} ጀምሮ የተመለከቱ ሰዎች",
+  "yearInReviewClipsUnavailable": "አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።"
 }
