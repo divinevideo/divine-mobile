@@ -16864,6 +16864,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      '목록에 사람을 추가하면 최신 동영상이 누구나 볼 수 있는 피드 하나에 모여요.';
+
+  @override
   String get peopleListsPublicNotice =>
       '이 목록은 공개됩니다. 누구나 이름, 설명, 목록에 있는 사람을 볼 수 있어요.';
 

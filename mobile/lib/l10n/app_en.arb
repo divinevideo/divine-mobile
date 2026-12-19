@@ -15422,6 +15422,10 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Put people on a list and their newest videos land in one feed anyone can watch.",
+  "@peopleListsExplainer": {
+    "description": "Says what a people list does, in the sheet that adds someone to your lists and above the form for a new one. 'Newest' and 'anyone can watch' are facts to keep: the list's feed shows the members' most recent videos, and every people list is public."
+  },
   "peopleListsPublicNotice": "This list is public. Anyone can see its name, description, and people.",
   "peopleListsPeopleLabel": "People",
   "peopleListsPeopleNone": "No people added",

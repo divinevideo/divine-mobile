@@ -17722,6 +17722,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'عند إضافة أشخاص إلى قائمة، تجتمع أحدث مقاطع الفيديو الخاصة بهم في خلاصة واحدة يمكن لأي شخص مشاهدتها.';
+
+  @override
   String get peopleListsPublicNotice =>
       'هذه القائمة عامة. يمكن لأي شخص رؤية اسمها ووصفها والأشخاص فيها.';
 

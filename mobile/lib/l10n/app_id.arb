@@ -6643,6 +6643,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Masukkan orang ke daftar, dan video terbaru mereka terkumpul di satu feed yang bisa ditonton siapa saja.",
   "peopleListsPublicNotice": "Daftar ini bersifat publik. Siapa pun bisa melihat nama, deskripsi, dan orang di dalamnya.",
   "peopleListsPeopleLabel": "Orang",
   "peopleListsPeopleNone": "Belum ada orang yang ditambahkan",

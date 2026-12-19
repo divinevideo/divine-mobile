@@ -17746,6 +17746,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Put people on a list and their newest videos land in one feed anyone can watch.';
+
+  @override
   String get peopleListsPublicNotice =>
       'This list is public. Anyone can see its name, description, and people.';
 

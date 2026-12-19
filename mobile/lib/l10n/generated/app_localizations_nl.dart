@@ -17754,6 +17754,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Zet mensen op een lijst en hun nieuwste video\'s komen samen in één feed die iedereen kan bekijken.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Deze lijst is openbaar. Iedereen kan de naam, beschrijving en personen in de lijst zien.';
 

@@ -17868,6 +17868,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'Sumá personas a una lista y sus videos más nuevos llegan a un solo feed que cualquiera puede ver.';
+
+  @override
   String get peopleListsPublicNotice =>
       'Esta lista es pública. Cualquiera puede ver su nombre, descripción y las personas que incluye.';
 

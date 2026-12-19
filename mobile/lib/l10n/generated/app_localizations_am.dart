@@ -17255,6 +17255,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
+  String get peopleListsExplainer =>
+      'ሰዎችን ወደ ዝርዝር ሲያክሉ አዳዲስ ቪዲዮዎቻቸው ማንም ሰው ሊያየው በሚችል አንድ ቦታ ይሰባሰባሉ።';
+
+  @override
   String get peopleListsPublicNotice =>
       'ይህ ዝርዝር ይፋዊ ነው። ማንም ሰው ስሙን፣ መግለጫውን እና በውስጡ ያሉትን ሰዎች ማየት ይችላል።';
 

@@ -6643,6 +6643,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Kişileri bir listeye ekle, en yeni videoları herkesin izleyebileceği tek bir akışta toplansın.",
   "peopleListsPublicNotice": "Bu liste herkese açık. Adını, açıklamasını ve içindeki kişileri herkes görebilir.",
   "peopleListsPeopleLabel": "Kişiler",
   "peopleListsPeopleNone": "Henüz kimse eklenmedi",

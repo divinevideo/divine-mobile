@@ -6643,6 +6643,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "عند إضافة أشخاص إلى قائمة، تجتمع أحدث مقاطع الفيديو الخاصة بهم في خلاصة واحدة يمكن لأي شخص مشاهدتها.",
   "peopleListsPublicNotice": "هذه القائمة عامة. يمكن لأي شخص رؤية اسمها ووصفها والأشخاص فيها.",
   "peopleListsPeopleLabel": "الأشخاص",
   "peopleListsPeopleNone": "لم تتم إضافة أي أشخاص",

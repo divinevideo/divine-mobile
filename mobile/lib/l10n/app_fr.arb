@@ -6643,6 +6643,7 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Ajoute des personnes à une liste et leurs dernières vidéos arrivent dans un seul fil que tout le monde peut regarder.",
   "peopleListsPublicNotice": "Cette liste est publique. Tout le monde peut voir son nom, sa description et les personnes qui y figurent.",
   "peopleListsPeopleLabel": "Personnes",
   "peopleListsPeopleNone": "Aucune personne ajoutée",
