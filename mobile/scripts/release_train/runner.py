@@ -431,6 +431,29 @@ def reconcile_android_uploads(state, snapshot, ledger):
         elif number not in state.get("resolved_android_uploads", []):
             pending.append(record)
 
+    # An initial publisher can stop after binding a rejected identity, before
+    # either upload record exists. Inspect only outstanding builds: older
+    # numbers cannot hold dispatch after a newer healthy production release.
+    for path in sorted(ledger_paths):
+        match = re.fullmatch(r"artifacts/android-identities/([1-9][0-9]*)\.json", path)
+        if match is None:
+            continue
+        number = int(match[1])
+        if (number < state.get("healthy_android_production", 0)
+                or number in state.get("invalid_android_uploads", [])
+                or f"uploads/android/{number}.json" in ledger_paths):
+            continue
+        identity = ledger.read_json(path)
+        if type(identity.get("number")) is not int or identity["number"] != number:
+            raise LedgerError("Inconsistent Android build identity")
+        if identity.get("play_bundle_error"):
+            reject_android_upload(state, number)
+            # The next live tick repairs the missing immutable disposition.
+            # Until then, even a direct build must leave the recording hold in place.
+            if (state.get("holds", {}).get("android") is None
+                    and f"android-upload:{number}" not in state.get("acknowledged", [])):
+                state.setdefault("holds", {})["android"] = f"android-recording:{number}"
+
     for build in android.get("internal", []):
         try:
             if has_bundle_error(ledger, ledger_paths, build["number"]):

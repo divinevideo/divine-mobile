@@ -76,20 +76,22 @@ before selecting another retry.
 If only a receipt survives, the publisher restores its original release notes
 and timestamp so the six-hour wait does not restart.
 
-Only the publisher that creates the artifact record submits to Play.
-A second invocation reuses the uploaded or deferred receipt. The release
-train reconciles deferred uploads against Play and owns their retries.
-If the artifact or APK manifest exists without a receipt, check the
-original job and Play tracks before attempting recovery. An upload may
-still be in flight. The publisher binds the identity before authorization
-and writes the manifest and artifact afterward. If authorization fails,
-only the original job with identical bytes can retry under that number.
-An initial Play-bound rejection saves the identity and failure record
-only, without the AAB or scheduled downloads.
-The publisher stores a library failure in the identity itself. Both planning
-and the final check before promotion read it, even if the separate rejection
-write fails. If saving either record fails, keep the build off Play and
-verify the records before resuming production promotion.
+Only the publisher that creates both the identity and artifact records
+submits to Play. The publisher obtains authorization before creating either
+record, so the original job can retry after a token failure. A second
+invocation reuses the uploaded or deferred receipt. The release train
+reconciles deferred uploads against Play and owns their retries.
+
+If an identity, artifact or APK manifest survives without a receipt for a
+Play-bound build, check the original job and Play tracks before replaying it.
+An upload may still be in flight. A restored APK manifest must be backed by
+a record with the original AAB digest before a replay can record a rejection.
+
+An initial Play-bound rejection saves the identity and failure record.
+The publisher stores the library failure in the identity. If the failure
+record is missing and only the rejected identity survives, the train holds
+Android dispatch until a live tick restores the failure record. The final
+promotion check also reads the identity to exclude the rejected build.
 
 When `SKIP_PLAY_UPLOAD=true`, the publisher still records the separately
 built ARM APKs and their matching release identity. It records any AAB

@@ -1281,6 +1281,24 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertFalse(plan["actions"])
         self.assertTrue(any("123" in error for error in plan["errors"]))
 
+    def test_identity_only_rejection_holds_dispatch_until_ledger_repair(self):
+        ledger = release_train_fakes.MemoryLedgerStore({
+            "artifacts/android-identities/10.json": {
+                "number": 10, "play_bundle_error": "missing library",
+            },
+        })
+        android, saved, _ = self.mixed_tick("production", {}, ledger)
+        self.assertFalse(android)
+        self.assertEqual(saved["holds"]["android"], "android-recording:10")
+        self.assertEqual(saved["resolved_android_uploads"], [10])
+        self.assertFalse(ledger.creates)
+
+        saved["last_build_started"]["ios"] = 0
+        android, saved, _ = self.mixed_tick("production", saved, ledger, candidate="c" * 40)
+        self.assertEqual(saved["holds"]["android"], "android-upload:10")
+        self.assertEqual(ledger.creates, ["uploads/android/10.invalid.json"])
+        self.assertTrue(android[0]["skip_play_upload"])
+
     def test_rejection_discovery_and_backfill_agree_on_immutable_evidence(self):
         path = "uploads/android/10.invalid.json"
         record = {"schema": 1, "number": 10, "status": "failed", "reason": "invalid-bundle"}
