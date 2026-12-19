@@ -19,7 +19,6 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
@@ -55,7 +54,7 @@ import '../../helpers/test_pubkeys.dart';
 
 class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
   final requested = <String>[];
-  var firstVideoLabels = Completer<Set<String>>();
+  Completer<Set<String>> firstVideoLabels = Completer<Set<String>>();
 
   @override
   Future<Set<String>> communityLabelsForVideo(VideoEvent video) async {
