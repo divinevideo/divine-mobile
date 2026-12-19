@@ -387,6 +387,32 @@ void main() {
         expect(find.byType(ProfileBadgeChip), findsOneWidget);
       });
 
+      testWidgets(
+        'no Follow or Award a badge for an author who blocked or muted the '
+        'viewer, while the rest of the card shows',
+        (tester) async {
+          stubBadges(viewerHasBadges: true, shown: ['Open Mic Hero']);
+          stubBlocklist();
+          stubProfile();
+
+          await openCard(
+            tester,
+            overrides: [
+              canTargetUserProvider(_author).overrideWithValue(false),
+            ],
+          );
+
+          expect(find.byType(FollowFromProfileButtonView), findsNothing);
+          expect(find.text(_l10n.profileCardAwardBadge), findsNothing);
+          expect(find.text('Valentina'), findsOneWidget);
+          expect(find.byType(ProfileBadgeChip), findsOneWidget);
+          expect(
+            find.text(_l10n.inboxConversationViewProfileButton),
+            findsOneWidget,
+          );
+        },
+      );
+
       testWidgets('a deleted account without stats, badges or Follow', (
         tester,
       ) async {
