@@ -452,9 +452,14 @@ void main() {
           });
         },
         build: createBloc,
-        act: (b) => b.add(const CommentsLoadRequested()),
-        // The live comment is handed over when the batch window closes.
-        wait: const Duration(milliseconds: 200),
+        act: (b) async {
+          // The live comment is handed over when the batch window closes.
+          final merged = b.stream.firstWhere(
+            (state) => state.commentsById.length == 51,
+          );
+          b.add(const CommentsLoadRequested());
+          await merged;
+        },
         verify: (b) {
           expect(b.state.commentsById.length, 51);
           expect(b.state.hasMoreContent, isTrue);
