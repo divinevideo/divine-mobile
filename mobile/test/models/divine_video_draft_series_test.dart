@@ -152,6 +152,79 @@ void main() {
         expect(_draft().toJson(), isNot(contains('seriesPublishedUntilMs')));
       });
 
+      test(
+        'follows the source frame inside a clip across trims and speed changes',
+        () {
+          final draft =
+              _draft(
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              ).copyWith(
+                seriesPartsPublished: 1,
+                seriesPublishedUntil: const Duration(seconds: 6),
+              );
+          final edited = draft.copyWith(
+            clips: [
+              draft.clips.single.copyWith(
+                trimStart: const Duration(seconds: 2),
+                playbackSpeed: 2,
+              ),
+            ],
+          );
+          // Seconds 2–6 of the recording now play in two seconds.
+          expect(edited.seriesPublishedUntil, const Duration(seconds: 2));
+        },
+      );
+
+      test('pins a count-only checkpoint before the original cuts change', () {
+        final draft =
+            _draft(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ).copyWith(
+              seriesPartsPublished: 1,
+              seriesCuts: const [Duration(seconds: 4)],
+            );
+        expect(draft.seriesResumePosition, const Duration(seconds: 4));
+        expect(
+          draft
+              .copyWith(
+                clips: [
+                  draft.clips.single.copyWith(
+                    trimStart: const Duration(seconds: 1),
+                  ),
+                ],
+              )
+              .seriesPublishedUntil,
+          const Duration(seconds: 3),
+        );
+      });
+
+      test('starts at the first unpublished frame of an overlapping clip', () {
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        final first = draft.clips.single.copyWith(
+          duration: const Duration(seconds: 6),
+        );
+        final second = first.copyWith(id: 'second');
+        final posted = draft.copyWith(
+          clips: [first, second],
+          seriesPartsPublished: 1,
+          seriesPublishedUntil: const Duration(seconds: 6),
+        );
+        final edited = posted.copyWith(
+          clips: [
+            first.copyWith(
+              transition: const ClipTransition(
+                type: ClipTransitionType.dissolve,
+                duration: Duration(milliseconds: 500),
+              ),
+            ),
+            second,
+          ],
+        );
+        expect(edited.seriesPublishedUntil, const Duration(milliseconds: 5500));
+      });
+
       test('round-trips a part that is out but not in its series', () {
         final episode = '34236:${'a' * 64}:part-two';
         final draft = _draft(

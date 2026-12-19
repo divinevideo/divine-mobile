@@ -201,10 +201,11 @@ class SeriesPartsPublish {
       seriesEpisodeNotAdded: saved?.seriesEpisodeNotAdded,
       clearSeriesEpisodeNotAdded:
           saved != null && saved.seriesEpisodeNotAdded == null,
-      seriesPublishedUntil: saved?.seriesPublishedUntil,
+      seriesPublishedUntil: saved?.seriesPublishedUntilFor(series.clips),
       skipUpdateLastModified: true,
     );
-    if (progressed.seriesEpisodeNotAdded case final episode?) {
+    final pending = progressed.seriesEpisodeNotAdded;
+    if (pending case final episode?) {
       // The part is out already: add it to the series, without posting it
       // a second time.
       if (!await _addAgain(progressed, episode)) {
@@ -232,6 +233,11 @@ class SeriesPartsPublish {
       ).skip(published).toList(),
     };
     final count = published + windows.length;
+    // Only a membership-only retry can succeed without posting a video.
+    // Otherwise success would let draft cleanup erase an incomplete series.
+    if (windows.isEmpty && pending == null) {
+      return const PublishError(PublishErrorKind.generic);
+    }
     PublishSuccess? first;
     for (var offset = 0; offset < windows.length; offset++) {
       final index = published + offset;
