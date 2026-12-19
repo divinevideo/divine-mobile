@@ -6586,7 +6586,6 @@ class VideosRepository {
             authors: authors,
             limit: requested,
             until: cursor,
-            since: publishedAfter == null ? null : publishedAfter + 1,
           ),
         ], requireAllRelaysSettled: true);
         if (read.noRelays || read.timedOut) {
@@ -6606,6 +6605,8 @@ class VideosRepository {
         }
         if (read.events.length < requested) break;
         final oldest = read.events.map((event) => event.createdAt).reduce(min);
+        // The playback cutoff is local. Only publication cursors belong
+        // in requests to external video sources.
         if (publishedAfter != null && oldest <= publishedAfter) break;
         if (cursor != null && oldest > cursor) break;
         // The first inclusive retry can repeat an entire page of ties.

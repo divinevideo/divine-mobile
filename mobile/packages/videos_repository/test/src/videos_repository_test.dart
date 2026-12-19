@@ -26990,6 +26990,16 @@ void main() {
             )
             .last;
         expect((apiReads, relayReads), (1, 1));
+        final filters =
+            verify(
+                  () => mockNostrClient.queryEventsDetailed(
+                    captureAny(),
+                    requireAllRelaysSettled: true,
+                  ),
+                ).captured.single
+                as List<Filter>;
+        expect(filters.single.since, isNull);
+        expect(filters.single.until, isNull);
       });
 
       test('drains publication ties at the inclusive API cursor', () async {
