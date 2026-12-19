@@ -465,7 +465,7 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       name: 'WelcomeBloc',
       category: LogCategory.auth,
     );
-    await _authService.acceptTerms();
+    if (!await _acceptTermsOrShowError(emit)) return;
     emit(
       state.copyWith(
         status: event.nostrOnly
@@ -474,6 +474,25 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       ),
     );
     emit(state.copyWith(status: WelcomeStatus.loaded));
+  }
+
+  Future<bool> _acceptTermsOrShowError(Emitter<WelcomeState> emit) async {
+    try {
+      await _authService.acceptTerms();
+      return true;
+    } on Exception catch (error, stackTrace) {
+      // Consent must survive storage readback before any navigation. Keep the
+      // welcome actions available for an explicit retry after storage fails.
+      addError(error, stackTrace);
+      final recoveryStatus = state.status == WelcomeStatus.initial
+          ? WelcomeStatus.initial
+          : WelcomeStatus.loaded;
+      emit(state.copyWith(status: WelcomeStatus.error, clearSigningIn: true));
+      // Restore eligible actions without declaring pending account discovery
+      // complete: guest entry requires a confirmed empty account registry.
+      emit(state.copyWith(status: recoveryStatus));
+      return false;
+    }
   }
 
   void _onProfilesHydrated(

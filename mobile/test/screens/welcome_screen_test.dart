@@ -512,6 +512,38 @@ void main() {
         expect(find.text('Sign in'), findsNothing);
       });
 
+      testWidgets('Nostr sign-in recovers after consent storage fails', (
+        tester,
+      ) async {
+        await useTallSurface(tester);
+        when(() => mockAuthService.acceptTerms()).thenThrow(
+          const AccountStorageException(
+            'Terms acceptance readback did not match',
+          ),
+        );
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+        final action = find.bySemanticsIdentifier(
+          SemanticIds.authContinueWithNostrButton,
+        );
+
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authSignInFailed), findsOneWidget);
+        expect(find.text('Nostr sign-in'), findsNothing);
+        expect(action, findsOneWidget);
+
+        when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nostr sign-in'), findsOneWidget);
+        expect(find.text('Sign in'), findsNothing);
+        verify(() => mockAuthService.acceptTerms()).called(2);
+      });
+
       testWidgets('primary actions carry stable test anchors', (tester) async {
         // This one wants a phone viewport rather than the headroom above.
         await tester.binding.setSurfaceSize(const Size(390, 844));
