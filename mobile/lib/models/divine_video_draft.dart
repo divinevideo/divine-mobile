@@ -564,6 +564,21 @@ class DivineVideoDraft {
   /// which goes on after its first [seriesPartsPublished] parts.
   final Duration? seriesPublishedUntil;
 
+  Duration get _seriesDuration =>
+      finalRenderedClip?.duration ??
+      TransitionTimelineMap.fromClips(
+        clips,
+        maxOutputDuration: maxOutputDuration!,
+      ).loopPoint;
+
+  /// A pending append is already public and has no new metadata to sign.
+  VideoSeriesPartPlan get remainingSeriesPlan => VideoSeriesPartPlan.remaining(
+    total: _seriesDuration,
+    cuts: seriesCuts,
+    published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
+    publishedUntil: seriesPublishedUntil,
+  );
+
   /// Resolve count-only drafts against the original cuts before the editor
   /// can move them or remove footage.
   Duration? get seriesResumePosition {
@@ -573,13 +588,7 @@ class DivineVideoDraft {
     final posted =
         seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1);
     if (posted == 0) return null;
-    final duration =
-        finalRenderedClip?.duration ??
-        TransitionTimelineMap.fromClips(
-          clips,
-          maxOutputDuration: maxOutputDuration!,
-        ).loopPoint;
-    final windows = videoSeriesPartWindows(duration, cuts: seriesCuts);
+    final windows = videoSeriesPartWindows(_seriesDuration, cuts: seriesCuts);
     return posted <= windows.length ? windows[posted - 1].end : null;
   }
 

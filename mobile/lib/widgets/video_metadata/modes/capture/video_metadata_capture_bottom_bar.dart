@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/routes/library_routes.dart';
@@ -250,8 +251,9 @@ class _PostButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(clipManagerProvider);
     final isValidToPost = ref.watch(
-      videoEditorProvider.select((s) => s.isValidToPost),
+      videoEditorProvider.select((s) => s.isValidToPostFor(timeline)),
     );
     // A post time turns "Post" into "Schedule" (#3538).
     final scheduledAt = ref.watch(

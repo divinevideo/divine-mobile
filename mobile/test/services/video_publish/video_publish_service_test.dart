@@ -4889,6 +4889,91 @@ void main() {
           );
         });
 
+        for (final withTag in [false, true]) {
+          test(
+            'checks later metadata before any upload (shared tag: $withTag)',
+            () async {
+              final draft = minuteDraft().copyWith(
+                hashtags: withTag ? {'cat'} : {},
+                seriesParts: {
+                  1: VideoSeriesPartDetails(
+                    description: 'x' * (withTag ? 65534 : 65537),
+                  ),
+                },
+              );
+              final result = await minuteService.publishVideo(draft: draft);
+              expect(steps, isEmpty);
+              expect(cuts, isEmpty);
+              expect(
+                result,
+                const PublishError(PublishErrorKind.metadataLimitReached),
+              );
+              verifyNever(
+                () => mockUploadManager.startUpload(
+                  videoFile: any(named: 'videoFile'),
+                  nostrPubkey: any(named: 'nostrPubkey'),
+                  title: any(named: 'title'),
+                  description: any(named: 'description'),
+                  hashtags: any(named: 'hashtags'),
+                  videoWidth: any(named: 'videoWidth'),
+                  videoHeight: any(named: 'videoHeight'),
+                  videoDuration: any(named: 'videoDuration'),
+                  proofManifestJson: any(named: 'proofManifestJson'),
+                  thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+                  onProgress: any(named: 'onProgress'),
+                ),
+              );
+            },
+          );
+        }
+
+        test(
+          'checks later metadata before retrying a pending append',
+          () async {
+            final draft = minuteDraft().copyWith(
+              hashtags: {'cat'},
+              seriesParts: {1: VideoSeriesPartDetails(title: 'x' * 65534)},
+            );
+            final saved = draft.copyWith(
+              seriesPublishedUntil: const Duration(seconds: 6),
+              seriesEpisodeNotAdded: '34236:$creator:first',
+            );
+            when(() => mockDraftService.getDraftById(draft.id))
+                .thenAnswer((_) async => saved);
+            expect(
+              await minuteService.publishVideo(draft: draft),
+              const PublishError(PublishErrorKind.metadataLimitReached),
+            );
+            expect(steps, isEmpty);
+            expect(cuts, isEmpty);
+          },
+        );
+
+        test(
+          'checks later metadata only within the saved remaining plan',
+          () async {
+            final draft = minuteDraft().copyWith(
+              title: 'x' * 65537,
+              hashtags: {'cat'},
+              seriesParts: {
+                1: VideoSeriesPartDetails(description: 'x' * 65533),
+                2: VideoSeriesPartDetails(title: 'x' * 65537),
+              },
+            );
+            final saved = draft.copyWith(
+              seriesPartsPublished: 1,
+              seriesPublishedUntil: const Duration(seconds: 6),
+            );
+            when(() => mockDraftService.getDraftById(draft.id))
+                .thenAnswer((_) async => saved);
+            expect(
+              await minuteService.publishVideo(draft: draft),
+              isA<PublishSuccess>(),
+            );
+            expect(steps, ['publish', 'append']);
+          },
+        );
+
         for (final version in [1, DivineVideoDraft.currentFinalRenderVersion]) {
           test(
             'rerenders a missing v$version series render and keeps the checkpoint',
