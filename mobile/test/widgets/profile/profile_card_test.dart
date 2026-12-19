@@ -580,6 +580,24 @@ void main() {
         expect(find.text(_l10n.profileCardUnwatched), findsOneWidget);
       });
 
+      testWidgets('rechecks pending videos after the viewer changes filters', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        final firstPlayback = DateTime(2026, 12);
+        stubNewVideos(firstPlayback: firstPlayback, count: 2);
+        await openCard(tester);
+        expect(find.text(_l10n.exploreNewVideosCount(2)), findsOneWidget);
+        stubNewVideos(firstPlayback: firstPlayback, count: 0);
+        ProviderScope.containerOf(tester.element(find.byType(ProfileCard)))
+            .read(divineHostFilterVersionProvider.notifier)
+            .increment();
+        await tester.pumpAndSettle();
+        expect(find.text(_l10n.exploreNewVideosCount(2)), findsNothing);
+      });
+
       testWidgets('opening the card does not mark a video watched', (
         tester,
       ) async {

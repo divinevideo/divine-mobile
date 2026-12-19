@@ -6436,11 +6436,21 @@ class VideosRepository {
           .skip(start)
           .take(_membersFeedApiAuthorsPerRequest)
           .toList();
+      // The server offset counts raw rows. A short filtered page must not
+      // imply the end of the author's posts to a caller paging by time.
       var read = 0;
-      while (read < limit) {
+      final groupStart = videos.length;
+      String? lastBoundary;
+      while (videos.length - groupStart < limit) {
+        // After the initial budget, scan full pages instead of fetching
+        // one row at a time through a run of filtered publications.
+        final requested = min(
+          read < limit ? limit - read : limit,
+          _membersFeedApiPageLimit,
+        );
         final page = await api.getVideosByAuthors(
           authors: group,
-          limit: min(limit - read, _membersFeedApiPageLimit),
+          limit: requested,
           offset: read,
           before: before,
           sort: 'published',
@@ -6451,7 +6461,14 @@ class VideosRepository {
           _transformVideoStats(page.videos),
           seenVideoKeys: seenVideoKeys,
         );
-        if (page.hasMore != true || page.serverItemCount == 0) break;
+        if (page.serverItemCount == 0 ||
+            !(page.hasMore ?? (page.serverItemCount == requested))) {
+          break;
+        }
+        // A server ignoring offset must not trap a filtered read in a loop.
+        final boundary = page.videos.lastOrNull?.id ?? page.nextCursor;
+        if (read > page.serverItemCount && boundary == lastBoundary) break;
+        lastBoundary = boundary;
       }
     }
     videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));

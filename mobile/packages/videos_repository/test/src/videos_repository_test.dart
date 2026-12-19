@@ -27167,6 +27167,29 @@ void main() {
         );
 
         test(
+          'a filtered item does not hide a later page of authored videos',
+          () async {
+            final api = availableApi();
+            answerApi(api, (invocation) async {
+              final offset = invocation.namedArguments[#offset]! as int;
+              return offset == 0
+                  ? pageOf([statsFor(3), statsFor(2)], hasMore: true)
+                  : pageOf([statsFor(1)]);
+            });
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: api,
+              blockFilter: (pubkey) => pubkey == memberKey(2),
+            );
+            final result = await repo.getVideosByAuthors(
+              authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
+              limit: 2,
+            );
+            expect(result.map((v) => v.id), [videoIdFor(3), videoIdFor(1)]);
+          },
+        );
+
+        test(
           'pages a group until it has the limit, a hundred videos per read',
           () async {
             final api = availableApi();

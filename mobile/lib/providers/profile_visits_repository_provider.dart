@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/video_providers.dart';
@@ -30,9 +31,21 @@ final profileVisitsRepositoryProvider = Provider<ProfileVisitsRepository>((
 final newProfileVideosRepositoryProvider = Provider<NewProfileVideosRepository>(
   (ref) {
     final history = ref.watch(profileVisitsRepositoryProvider);
+    var listening = false;
+    void filtersChanged(int? previous, int next) => ref.invalidateSelf();
     final repository = NewProfileVideosRepository(
       history: history,
-      videos: () => ref.read(videosRepositoryProvider),
+      videos: () {
+        // Start observing visibility rules with the first video lookup.
+        // Initializing them at app startup would start age checks too early.
+        if (!listening) {
+          listening = true;
+          ref.listen(contentFilterVersionProvider, filtersChanged);
+          ref.listen(divineHostFilterVersionProvider, filtersChanged);
+          ref.listen(videoProvenanceFilterVersionProvider, filtersChanged);
+        }
+        return ref.read(videosRepositoryProvider);
+      },
     );
     final owner = history.ownerPubkey;
     final close = owner == null
