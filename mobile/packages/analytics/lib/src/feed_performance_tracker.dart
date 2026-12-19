@@ -24,6 +24,23 @@ const _maxSessionAge = Duration(seconds: 60);
 /// Why a user-visible feed load began.
 enum FeedLoadReason { appStart, sourceSwitch, refresh, pagination }
 
+/// How a viewer's wait after swiping past the loaded feed ended.
+enum FeedEndSwipeWaitOutcome {
+  /// A new clip is available to swipe to.
+  nextClipAvailable('next_clip_available'),
+
+  /// The pagination attempt settled with no next clip.
+  noNextClip('no_next_clip'),
+
+  /// The viewer left the clip or surface, or the feed was replaced.
+  interrupted('interrupted');
+
+  const FeedEndSwipeWaitOutcome(this.analyticsValue);
+
+  /// Stable value used in analytics exports.
+  final String analyticsValue;
+}
+
 /// Opaque identity for one feed-load telemetry session.
 ///
 /// Keep this handle with the asynchronous operation that started the load and
@@ -309,6 +326,22 @@ class FeedPerformanceTracker {
       name: 'FeedPerformance',
     );
   }
+
+  /// Measures from a viewer's forward swipe into an empty buffer.
+  Future<void> trackEndSwipeWait(
+    String feedType, {
+    required Duration wait,
+    required bool paginationInFlight,
+    required FeedEndSwipeWaitOutcome outcome,
+  }) => _analytics.logEvent(
+    name: 'feed_end_swipe_wait',
+    parameters: {
+      'feed_type': feedType,
+      'wait_time_ms': wait.inMilliseconds,
+      'pagination_in_flight': paginationInFlight ? 1 : 0,
+      'outcome': outcome.analyticsValue,
+    },
+  );
 
   /// Track scroll depth in feed
   void trackScrollDepth(

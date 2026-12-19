@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
+import 'package:clock/clock.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
 import 'package:flutter/services.dart';
@@ -260,6 +262,20 @@ class VideoFeedView extends ConsumerStatefulWidget {
   ConsumerState<VideoFeedView> createState() => _VideoFeedViewState();
 }
 
+class _EndSwipeWait {
+  _EndSwipeWait({
+    required this.anchorKey,
+    required this.feedSessionRevision,
+    required this.paginationInFlight,
+  }) : paginationStarted = paginationInFlight;
+
+  final String anchorKey;
+  final int feedSessionRevision;
+  final bool paginationInFlight;
+  final Stopwatch timer = clock.stopwatch()..start();
+  bool paginationStarted;
+}
+
 class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     with WidgetsBindingObserver {
   /// Tracks whether the new native player feed should be active.
@@ -290,6 +306,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   late int _currentIndex;
 
   final _feedVideosKey = GlobalKey<FeedVideosState>();
+  late final FeedPerformanceTracker _feedPerformanceTracker;
+
+  _EndSwipeWait? _endSwipeWait;
 
   // Automatic refreshes can unmount the player while the new page loads.
   final _playbackBudget = FeedPlaybackBudget();
@@ -309,6 +328,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   @override
   void initState() {
     super.initState();
+    _feedPerformanceTracker = ref.read(feedPerformanceTrackerProvider);
     _currentIndex = widget.initialIndex < 0 ? 0 : widget.initialIndex;
     _pagePosition = ValueNotifier<double>(_currentIndex.toDouble());
     WidgetsBinding.instance.addObserver(this);
@@ -337,6 +357,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
 
   @override
   void dispose() {
+    _finishEndSwipeWait(FeedEndSwipeWaitOutcome.interrupted);
     _pagePosition.dispose();
     unawaited(_autoAdvanceCubit.close());
     unawaited(_immersiveCubit.close());
@@ -349,6 +370,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _wasBackgrounded = true;
+      _finishEndSwipeWait(FeedEndSwipeWaitOutcome.interrupted);
       // A hold in progress ends here whether or not the platform delivers a
       // pointer cancel. Without this, a touch lost to backgrounding leaves
       // the item's pointer set non-empty, and that item can never lower the
@@ -364,6 +386,62 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
       _wasBackgrounded = false;
       context.read<VideoFeedBloc>().add(const VideoFeedAutoRefreshRequested());
     }
+  }
+
+  void _startEndSwipeWait(VideoEvent anchor) {
+    if (_endSwipeWait != null || !_isNewFeedActive || _wasBackgrounded) return;
+    final state = context.read<VideoFeedBloc>().state;
+    if (state.source.type != VideoFeedSourceType.forYou ||
+        !state.hasMore ||
+        state.videos.lastOrNull?.feedDedupKey != anchor.feedDedupKey) {
+      return;
+    }
+    _endSwipeWait = _EndSwipeWait(
+      anchorKey: anchor.feedDedupKey,
+      feedSessionRevision: state.feedSessionRevision,
+      paginationInFlight: state.isLoadingMore,
+    );
+  }
+
+  void _updateEndSwipeWait(VideoFeedBlocState current) {
+    final wait = _endSwipeWait;
+    if (wait == null) return;
+    if (current.source.type != VideoFeedSourceType.forYou ||
+        current.feedSessionRevision != wait.feedSessionRevision ||
+        current.status != VideoFeedStatus.success) {
+      _finishEndSwipeWait(FeedEndSwipeWaitOutcome.interrupted);
+      return;
+    }
+    final anchorIndex = current.videos.indexWhere(
+      (video) => video.feedDedupKey == wait.anchorKey,
+    );
+    if (anchorIndex == -1) {
+      _finishEndSwipeWait(FeedEndSwipeWaitOutcome.interrupted);
+    } else if (anchorIndex < current.videos.length - 1) {
+      _finishEndSwipeWait(FeedEndSwipeWaitOutcome.nextClipAvailable);
+    } else if (current.isLoadingMore) {
+      wait.paginationStarted = true;
+    } else if (!current.hasMore || wait.paginationStarted) {
+      _finishEndSwipeWait(FeedEndSwipeWaitOutcome.noNextClip);
+    }
+  }
+
+  void _finishEndSwipeWait(FeedEndSwipeWaitOutcome outcome) {
+    final wait = _endSwipeWait;
+    if (wait == null) return;
+    _endSwipeWait = null;
+    wait.timer.stop();
+    runDetached(
+      _feedPerformanceTracker.trackEndSwipeWait(
+        FeedMode.forYou.name,
+        wait: wait.timer.elapsed,
+        paginationInFlight: wait.paginationInFlight,
+        outcome: outcome,
+      ),
+      'record For You end-swipe wait',
+      logName: 'VideoFeedView',
+      category: LogCategory.ui,
+    );
   }
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
@@ -443,6 +521,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
       VideoFeedVisibilityChanged(isHomeRoute && !isObscured),
     );
     final shouldBeActive = isHomeRoute && !isObscured && !hasOverlay;
+    if (!shouldBeActive) {
+      _finishEndSwipeWait(FeedEndSwipeWaitOutcome.interrupted);
+    }
     if (shouldBeActive == _isNewFeedActive) return;
     setState(() => _isNewFeedActive = shouldBeActive);
   }
@@ -559,6 +640,10 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     ),
                   );
                 },
+              ),
+              BlocListener<VideoFeedBloc, VideoFeedBlocState>(
+                listenWhen: (_, _) => _endSwipeWait != null,
+                listener: (_, state) => _updateEndSwipeWait(state),
               ),
               // Reset page position when mode changes.
               BlocListener<VideoFeedBloc, VideoFeedBlocState>(
@@ -780,6 +865,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                                 hasMore: state.hasMore,
                                 isLoadingMore: state.isLoadingMore,
                                 prefetchOnMount: isForYou,
+                                onEndSwipe: isForYou
+                                    ? _startEndSwipeWait
+                                    : null,
                                 loadMoreOnEndSwipe:
                                     isForYou ||
                                     state.source.type ==
@@ -791,7 +879,14 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                                 // are indistinguishable in view_traffic_sources.
                                 sourceDetail: state.source.type.analyticsTag,
                                 feedSessionRevision: state.feedSessionRevision,
-                                onActiveVideoChanged: (_, index) {
+                                onActiveVideoChanged: (video, index) {
+                                  if (_endSwipeWait case final wait?
+                                      when video.feedDedupKey !=
+                                          wait.anchorKey) {
+                                    _finishEndSwipeWait(
+                                      FeedEndSwipeWaitOutcome.interrupted,
+                                    );
+                                  }
                                   peopleSlot.onVideoChanged?.call(index);
                                   final isTuningAutoAdvance =
                                       _pendingTuningAutoAdvanceIndex == index;

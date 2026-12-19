@@ -147,6 +147,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     required this.videos,
     required this.onNearEnd,
     this.onForwardBoundary,
+    this.onEndSwipe,
     this.contextTitle,
     this.currentIndex = 0,
     this.scrollPhysics,
@@ -178,6 +179,9 @@ class FeedVideos extends ConsumerStatefulWidget {
 
   /// Requests more videos when desktop paging reaches the last loaded item.
   final VoidCallback? onForwardBoundary;
+
+  /// A user drag reached the end of the loaded videos, even during prefetch.
+  final ValueChanged<VideoEvent>? onEndSwipe;
   final int currentIndex;
   final ScrollPhysics? scrollPhysics;
 
@@ -278,6 +282,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   final _feedKey = GlobalKey<InfiniteVideoFeedState>();
   bool _routeAllowsPlayback = true;
   bool _requestedPageForDrag = false;
+  bool _reportedEndSwipeForDrag = false;
 
   /// How Space plays or pauses the video on screen; see [_PlaybackToggles].
   final _playbackToggles = _PlaybackToggles();
@@ -568,12 +573,19 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     if (notification is ScrollStartNotification ||
         notification is ScrollEndNotification) {
       _requestedPageForDrag = false;
+      _reportedEndSwipeForDrag = false;
     }
-    if (isFeedEndSwipe(notification) &&
-        !_requestedPageForDrag &&
-        widget.hasMore &&
-        !widget.isLoadingMore &&
-        _feedKey.currentState?.currentIndex == widget.videos.length - 1) {
+    final lastVideo = widget.videos.lastOrNull;
+    if (!isFeedEndSwipe(notification) ||
+        lastVideo == null ||
+        _feedKey.currentState?.currentIndex != widget.videos.length - 1) {
+      return false;
+    }
+    if (!_reportedEndSwipeForDrag) {
+      _reportedEndSwipeForDrag = true;
+      widget.onEndSwipe?.call(lastVideo);
+    }
+    if (!_requestedPageForDrag && widget.hasMore && !widget.isLoadingMore) {
       _requestedPageForDrag = true;
       widget.onNearEnd();
     }

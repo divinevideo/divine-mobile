@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
@@ -49,6 +50,7 @@ import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../../helpers/recording_analytics_event_sink.dart';
 import '../../helpers/recording_consumption_analytics.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../test_data/video_test_data.dart';
@@ -629,6 +631,114 @@ void main() {
         await tester.pump();
       },
     );
+
+    group('For You end-swipe wait', () {
+      for (final outcome in [
+        'next_clip_available',
+        'no_next_clip',
+        'interrupted',
+      ]) {
+        testWidgets('records $outcome only after a viewer reaches the end', (
+          tester,
+        ) async {
+          const eventName = 'feed_end_swipe_wait';
+          final sink = RecordingAnalyticsEventSink();
+          final anchor = createTestVideoEvent();
+          final state = VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: const VideoFeedSource.forYou(),
+            videos: [anchor],
+            paginationCursor: 'continuation',
+            isLoadingMore: true,
+          );
+          final feedStates = StreamController<VideoFeedBlocState>();
+          addTearDown(feedStates.close);
+          whenListen(videoFeedBloc, feedStates.stream, initialState: state);
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                feedPerformanceTrackerProvider.overrideWithValue(
+                  FeedPerformanceTracker(sink: sink),
+                ),
+              ],
+              home: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                  BlocProvider<VideoPlaybackStatusCubit>(
+                    create: (_) => VideoPlaybackStatusCubit(),
+                  ),
+                  BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+                ],
+                child: const VideoFeedView(),
+              ),
+            ),
+          );
+
+          // A prefetch settles without making the viewer wait.
+          await tester.pump(const Duration(seconds: 8));
+          feedStates.add(state.copyWith(isLoadingMore: false));
+          await tester.pump();
+          expect(sink.parametersOf(eventName), isEmpty);
+
+          final paginationInFlight = outcome != 'no_next_clip';
+          if (paginationInFlight) {
+            feedStates.add(state);
+            await tester.pump();
+          }
+          final feed = find.byType(InfiniteVideoFeed);
+          clearInteractions(videoFeedBloc);
+          await tester.drag(feed, const Offset(0, -160));
+          if (!paginationInFlight) {
+            verify(
+              () => videoFeedBloc.add(const VideoFeedLoadMoreRequested()),
+            ).called(1);
+            feedStates.add(state);
+          }
+          await tester.pump(const Duration(seconds: 1));
+          await tester.drag(feed, const Offset(0, -160));
+          await tester.pump(const Duration(milliseconds: 1300));
+          expect(sink.parametersOf(eventName), isEmpty);
+
+          if (outcome == 'interrupted') {
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.hidden,
+            );
+            feedStates.add(state.copyWith(isLoadingMore: false));
+            await tester.pump();
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+          } else {
+            feedStates.add(
+              state.copyWith(
+                videos: [
+                  anchor,
+                  if (outcome == 'next_clip_available')
+                    createTestVideoEvent(id: 'b' * 64),
+                ],
+                isLoadingMore: false,
+              ),
+            );
+          }
+          await tester.pump();
+
+          expect(sink.parametersOf(eventName), [
+            {
+              'feed_type': 'forYou',
+              'wait_time_ms': 2300,
+              'pagination_in_flight': paginationInFlight ? 1 : 0,
+              'outcome': outcome,
+            },
+          ]);
+
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump();
+          expect(sink.parametersOf(eventName), hasLength(1));
+        });
+      }
+    });
 
     // Every home feed mode renders through this one page and reports
     // `source=home`, so the source detail is the only thing distinguishing

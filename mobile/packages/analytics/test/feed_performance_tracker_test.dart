@@ -168,6 +168,29 @@ void main() {
       });
     });
 
+    group('trackEndSwipeWait', () {
+      test('records wait duration independently of load sessions', () async {
+        final sink = _RecordingAnalyticsEventSink();
+        final tracker = FeedPerformanceTracker(sink: sink);
+
+        await tracker.trackEndSwipeWait(
+          'forYou',
+          wait: const Duration(milliseconds: 2300),
+          paginationInFlight: true,
+          outcome: FeedEndSwipeWaitOutcome.nextClipAvailable,
+        );
+
+        expect(tracker.activeSessionCount, 0);
+        expect(sink.events.single.name, 'feed_end_swipe_wait');
+        expect(sink.events.single.parameters, {
+          'feed_type': 'forYou',
+          'wait_time_ms': 2300,
+          'pagination_in_flight': 1,
+          'outcome': 'next_clip_available',
+        });
+      });
+    });
+
     group('trackSearchSource', () {
       late _RecordingAnalyticsEventSink sink;
       late FeedPerformanceTracker tracker;
