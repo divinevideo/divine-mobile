@@ -346,6 +346,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     if (!record.hasPublishSource) {
       return _refuse(
         listId,
@@ -358,8 +361,8 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       return const PeopleListPublishResult.noop();
     }
     // Only metadata owned by this operation changes. The codec carries
-    // through every other source tag, including member relay hints, and the
-    // opaque encrypted content without trying to reinterpret either.
+    // through every other source tag but `client`, including member relay
+    // hints, and the opaque encrypted content without reinterpreting either.
     final tags = <List<String>>[
       for (final tag in record.sourceTags!)
         if (tag.isEmpty || (tag.first != 'title' && tag.first != 'description'))
@@ -391,6 +394,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     if (!record.hasPublishSource) {
       return _refuse(
         listId,
@@ -408,8 +414,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       clearDescription: summary.isEmpty,
     );
     // The info editor preserves metadata positions as well as every untouched
-    // source tag. Publication uses the existing acknowledged publisher, which
-    // owns the monotonic revision and caches the final signed event only.
+    // source tag but `client`. Publication uses the existing acknowledged
+    // publisher, which owns the monotonic revision and caches the final
+    // signed event only.
     final payload = Nip51PeopleListCodec.encodeInfoEdit(
       updated,
       sourceTags: record.sourceTags!,
@@ -446,6 +453,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     final existing = record.list;
     if (existing.pubkeys.contains(pubkey)) {
       return const PeopleListPublishResult.noop();
@@ -496,6 +506,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
     final record = await _findList(ownerPubkey: ownerPubkey, listId: listId);
     if (record == null) return _refuse(listId, 'the list is not cached');
+    if (record.hasExpiredAt(clock.now())) {
+      return _refuse(listId, 'its NIP-40 expiration has passed');
+    }
     final existing = record.list;
     if (!existing.pubkeys.contains(pubkey)) {
       return const PeopleListPublishResult.noop();

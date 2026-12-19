@@ -25,6 +25,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:nostr_sdk/subscription.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -242,6 +243,66 @@ class _FakeNotificationPreferences extends Fake
 
 class _FakeFilter extends Fake implements nostr_filter.Filter {}
 
+/// Counts what the signer is asked: sealing a typing signal costs one
+/// encrypt and one sign.
+class _CountingSigner implements NostrSigner {
+  _CountingSigner(String secret) : _inner = LocalNostrSigner(secret);
+
+  final LocalNostrSigner _inner;
+
+  /// Every request, of any kind.
+  int calls = 0;
+  int encrypts = 0;
+  int signs = 0;
+
+  @override
+  Future<String?> getPublicKey() {
+    calls++;
+    return _inner.getPublicKey();
+  }
+
+  @override
+  Future<Event?> signEvent(Event event) {
+    calls++;
+    signs++;
+    return _inner.signEvent(event);
+  }
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() {
+    calls++;
+    return _inner.getRelays();
+  }
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) {
+    calls++;
+    return _inner.encrypt(pubkey, plaintext);
+  }
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) {
+    calls++;
+    return _inner.decrypt(pubkey, ciphertext);
+  }
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) {
+    calls++;
+    encrypts++;
+    return _inner.nip44Encrypt(pubkey, plaintext);
+  }
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) {
+    calls++;
+    return _inner.nip44Decrypt(pubkey, ciphertext);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
 class _TestNostrSession extends NostrSession {
   _TestNostrSession(this._readiness);
 
@@ -267,6 +328,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<nostr_filter.Filter>[_FakeFilter()]);
     registerFallbackValue(Duration.zero);
+    registerFallbackValue(Event(syntheticTestPubkey, 1, const [], ''));
   });
 
   group('dmRepositoryProvider (#2931)', () {
@@ -634,6 +696,159 @@ void main() {
       },
     );
 
+    /// The account whose key is `testPrivateKey`, which seals a typing
+    /// signal, and the person it signals, who lists [typingInboxRelay] and
+    /// [otherInboxRelay] as their inbox.
+    final sendingOwner = getPublicKey(testPrivateKey);
+    final typingPeer = testPubkeyFromSeed(7);
+    final typingInboxRelay = EnvironmentConfig.production.relayUrl;
+    const otherInboxRelay = 'wss://relay.other.example';
+
+    /// Feature flags with every switch off but typing send, set to [on].
+    FeatureFlagService typingSendFlags({required bool on}) {
+      final flags = _MockFeatureFlagService();
+      when(() => flags.isLoaded).thenReturn(true);
+      for (final flag in FeatureFlag.values) {
+        when(
+          () => flags.isEnabled(flag),
+        ).thenReturn(flag == FeatureFlag.dmTypingSend && on);
+      }
+      return flags;
+    }
+
+    /// Builds the container for an account signed in with [source] that
+    /// shares typing, in a 1:1 chat with [typingPeer], who shares it too.
+    /// Returns the events the client published and the signer, which only a
+    /// typing signal asks. A helper, not a nested group: under a group, this
+    /// file's shared setUp stubs would count as inherited (#8399).
+    Future<
+      ({
+        ProviderContainer container,
+        List<({Event event, List<String>? relays})> published,
+        _CountingSigner signer,
+      })
+    >
+    arrangeTypingSend({
+      required bool flagOn,
+      bool canSign = true,
+      AuthenticationSource source = AuthenticationSource.importedKeys,
+    }) async {
+      final following = _FollowListHarness(const []);
+      addTearDown(following.close);
+      when(() => mockAuthService.authenticationSource).thenReturn(source);
+      final typingSigner = _CountingSigner(testPrivateKey);
+      when(() => mockNostrClient.signer).thenReturn(typingSigner);
+      // The account already advertises its inbox, so nothing else signs.
+      await DmSyncState(prefs).markDmRelayListPublished(sendingOwner);
+      when(
+        () => mockAuthService.canPublishNostrWritesNow,
+      ).thenReturn(canSign);
+      when(() => mockNostrClient.publicKey).thenReturn(sendingOwner);
+      when(() => mockNostrClient.isRelayAllowed(any())).thenReturn(true);
+      final published = <({Event event, List<String>? relays})>[];
+      when(
+        () => mockNostrClient.publishEvent(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((call) async {
+        final event = call.positionalArguments.first as Event;
+        published.add((
+          event: event,
+          relays: call.namedArguments[#targetRelays] as List<String>?,
+        ));
+        return PublishSuccess(event: event);
+      });
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+          useCache: any(named: 'useCache'),
+          tempRelays: any(named: 'tempRelays'),
+          relayTypes: any(named: 'relayTypes'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          acceptRelayClosedWhenOthersAnswered: any(
+            named: 'acceptRelayClosedWhenOthersAnswered',
+          ),
+          timeout: any(named: 'timeout'),
+          silentRelayTimeout: any(named: 'silentRelayTimeout'),
+        ),
+      ).thenAnswer((call) async {
+        final filters =
+            call.positionalArguments.first as List<nostr_filter.Filter>;
+        final asksPeer = filters.any(
+          (filter) => filter.authors?.contains(typingPeer) ?? false,
+        );
+        return (
+          events: [
+            if (asksPeer)
+              Event(
+                typingPeer,
+                EventKind.dmRelaysList,
+                [
+                  ['relay', otherInboxRelay],
+                  ['relay', typingInboxRelay],
+                ],
+                '',
+                createdAt: 100,
+              ),
+          ],
+          noRelays: false,
+          timedOut: false,
+        );
+      });
+      await prefs.setString('blocklist_active_pubkey', sendingOwner);
+      await prefs.setBool(
+        DmTypingPreferenceService.storageKey(sendingOwner),
+        true,
+      );
+      final conversationId = DmRepository.computeConversationId([
+        sendingOwner,
+        typingPeer,
+      ]);
+      await database.conversationsDao.upsertConversation(
+        id: conversationId,
+        participantPubkeys: '["$sendingOwner","$typingPeer"]',
+        isGroup: false,
+        createdAt: 100,
+        currentUserHasSent: true,
+        ownerPubkey: sendingOwner,
+      );
+      await database.directMessagesDao.insertMessage(
+        id: 'peer-message',
+        conversationId: conversationId,
+        senderPubkey: typingPeer,
+        content: 'hi',
+        createdAt: 100,
+        giftWrapId: 'peer-wrap',
+        tagsJson: jsonEncode([
+          ['p', sendingOwner],
+          [dmSignalsTagName, dmSignalsTypingValue],
+        ]),
+        ownerPubkey: sendingOwner,
+      );
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: sendingOwner,
+          client: mockNostrClient,
+        ),
+        featureFlagService: typingSendFlags(on: flagOn),
+        followRepository: following.follows,
+        extraOverrides: [
+          isDmRestrictedProvider.overrideWithValue(false),
+          dmSendPolicyProvider.overrideWithValue(
+            (_) async => DmSendPolicyDecision.allowed,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await pumpEventQueue();
+      return (container: container, published: published, signer: typingSigner);
+    }
+
     for (final (source, typing) in [
       (AuthenticationSource.importedKeys, true),
       (AuthenticationSource.automatic, true),
@@ -740,7 +955,88 @@ void main() {
           typing,
         );
       });
+
+      test('$account ${typing ? 'sends' : 'never sends'} a typing '
+          'signal', () async {
+        final (:container, :published, :signer) = await arrangeTypingSend(
+          flagOn: true,
+          source: source,
+        );
+
+        final outcome = await container
+            .read(dmRepositoryProvider)
+            .sendTypingSignal(peerPubkey: typingPeer)
+            .timeout(const Duration(seconds: 10));
+
+        expect(
+          outcome,
+          typing ? DmTypingSendOutcome.sent : DmTypingSendOutcome.notEligible,
+        );
+        expect(published, hasLength(typing ? 1 : 0));
+        // Sealing a signal costs one encrypt and one sign. A signer that asks
+        // the person to approve each request must hear none.
+        expect(signer.encrypts, typing ? 1 : 0);
+        expect(signer.signs, typing ? 1 : 0);
+        expect(signer.calls, typing ? isPositive : isZero);
+      });
     }
+
+    test(
+      'typing send follows the dmTypingSend flag: off sends nothing',
+      () async {
+        final (:container, :published, signer: _) = await arrangeTypingSend(
+          flagOn: false,
+        );
+
+        final outcome = await container
+            .read(dmRepositoryProvider)
+            .sendTypingSignal(peerPubkey: typingPeer);
+
+        expect(outcome, DmTypingSendOutcome.sendDisabled);
+        expect(published, isEmpty);
+      },
+    );
+
+    // The sender waits for the first value of every stream the repository
+    // was given, so a stream that does not replay would hang this send.
+    test('typing send follows the dmTypingSend flag: on sends one wrap, to '
+        'the environment relay alone', () async {
+      final (:container, :published, signer: _) = await arrangeTypingSend(
+        flagOn: true,
+      );
+      expect(
+        container.read(currentEnvironmentProvider).relayUrl,
+        typingInboxRelay,
+        reason: 'the person lists the relay of the environment the app is in',
+      );
+
+      final outcome = await container
+          .read(dmRepositoryProvider)
+          .sendTypingSignal(peerPubkey: typingPeer)
+          .timeout(const Duration(seconds: 10));
+
+      expect(outcome, DmTypingSendOutcome.sent);
+      expect(published, hasLength(1));
+      expect(published.single.event.kind, EventKind.ephemeralGiftWrap);
+      expect(published.single.relays, [
+        container.read(currentEnvironmentProvider).relayUrl,
+      ]);
+    });
+
+    test('typing send stays off while the account cannot sign, whatever the '
+        'flag says', () async {
+      final (:container, :published, signer: _) = await arrangeTypingSend(
+        flagOn: true,
+        canSign: false,
+      );
+
+      final outcome = await container
+          .read(dmRepositoryProvider)
+          .sendTypingSignal(peerPubkey: typingPeer);
+
+      expect(outcome, DmTypingSendOutcome.sendDisabled);
+      expect(published, isEmpty);
+    });
 
     test('a protected minor sharing typing gets no read until the '
         'restriction lifts', () async {

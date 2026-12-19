@@ -15,9 +15,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/thumbnail_color_clouds.dart';
+import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:openvine/widgets/video_clip/video_clip_preview.dart';
@@ -550,6 +552,7 @@ void main() {
         id: 'stop-motion-clip-1',
         framePath: frameFile.path,
         thumbnailPath: frameFile.path,
+        captureLook: const CaptureLook(filter: 'Noir'),
       );
 
       await tester.pumpWidget(buildTestWidget(clip: clip));
@@ -572,7 +575,10 @@ void main() {
       // outside the image: `Image` returns its `errorBuilder` before applying
       // `excludeFromSemantics`, so the fallback icon would announce itself.
       final excluded = shuttle as ExcludeSemantics;
-      final thumbnail = excluded.child! as ClipThumbnailImage;
+      // The flight shows the take through its look, as both ends do.
+      final filtered = excluded.child! as CaptureLookFiltered;
+      expect(filtered.look, const CaptureLook(filter: 'Noir'));
+      final thumbnail = filtered.child as ClipThumbnailImage;
       expect(thumbnail.path, frameFile.path);
       expect(thumbnail.fit, BoxFit.cover);
       expect(thumbnail.excludeFromSemantics, isTrue);
@@ -883,6 +889,7 @@ DivineVideoClip _stopMotionClip({
   required String id,
   required String framePath,
   required String thumbnailPath,
+  CaptureLook? captureLook,
 }) {
   return DivineVideoClip(
     id: id,
@@ -898,6 +905,7 @@ DivineVideoClip _stopMotionClip({
     recordedAt: DateTime(2026),
     targetAspectRatio: .vertical,
     originalAspectRatio: 9 / 16,
+    captureLook: captureLook,
   );
 }
 

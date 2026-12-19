@@ -170,11 +170,16 @@ Extract code into a dedicated package when:
 
 Extracting into packages improves CI speed because only the affected package's workflow runs on changes, rather than the full mobile test suite.
 
-Package extraction does not automatically permit a runtime Flutter SDK
-dependency. `mobile/scripts/check_package_flutter_boundary.sh` freezes the
-allowed packages in the shrink-only
-`mobile/scripts/baseline/package_flutter_deps.txt`; `flutter_test` under
-`dev_dependencies` is not counted. After removing a runtime dependency, lock
+Package extraction does not automatically permit reaching Flutter.
+`mobile/scripts/check_package_flutter_boundary.sh` freezes how each package
+reaches the Flutter SDK through its runtime dependencies, as `package:kind`
+lines in `mobile/scripts/baseline/package_flutter_reach.txt`: `sdk` declares
+Flutter itself, `plugin` gets it through a dependency from outside the
+workspace such as `shared_preferences`, and `via` only through workspace
+packages. A new package may join only as `via`, or as `sdk` when it ships its
+own `flutter: plugin:` block; an existing package may not start reaching
+Flutter or move to a stronger kind. `flutter_test` under `dev_dependencies` is
+not counted. After a package stops reaching Flutter or weakens its kind, lock
 the reduction with:
 
 ```bash

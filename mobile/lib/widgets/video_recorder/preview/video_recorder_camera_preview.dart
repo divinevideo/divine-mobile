@@ -35,6 +35,7 @@ class VideoRecorderCameraPreview extends StatelessWidget {
   /// Creates a camera preview widget.
   const VideoRecorderCameraPreview({
     this.enableTapToFocus = true,
+    this.enableFilterSwipe = false,
     this.borderRadius = .zero,
     this.onColorPatchPicked,
     super.key,
@@ -42,6 +43,10 @@ class VideoRecorderCameraPreview extends StatelessWidget {
 
   final BorderRadius borderRadius;
   final bool enableTapToFocus;
+
+  /// Whether a sideways swipe across the picture switches the look's filter,
+  /// in the modes that offer one.
+  final bool enableFilterSwipe;
 
   /// When set, a tap on the picture reads the patch of raw camera pixels
   /// under the finger — below the color mask, so the wall's own color — and
@@ -89,6 +94,7 @@ class VideoRecorderCameraPreview extends StatelessWidget {
                   child: _CameraSwitchBlur(
                     child: _StackItems(
                       enableTapToFocus: enableTapToFocus,
+                      enableFilterSwipe: enableFilterSwipe,
                       onColorPatchPicked: onColorPatchPicked,
                     ),
                   ),
@@ -105,10 +111,12 @@ class VideoRecorderCameraPreview extends StatelessWidget {
 class _StackItems extends StatelessWidget {
   const _StackItems({
     required this.enableTapToFocus,
+    required this.enableFilterSwipe,
     required this.onColorPatchPicked,
   });
 
   final bool enableTapToFocus;
+  final bool enableFilterSwipe;
   final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
@@ -130,6 +138,7 @@ class _StackItems extends StatelessWidget {
         if (state.isCameraInitialized || ScreenshotMode.enabled)
           _CameraPreview(
             enableTapToFocus: enableTapToFocus,
+            enableFilterSwipe: enableFilterSwipe,
             onColorPatchPicked: onColorPatchPicked,
           )
         else
@@ -182,10 +191,12 @@ class _CropGuide extends StatelessWidget {
 class _CameraPreview extends StatelessWidget {
   const _CameraPreview({
     required this.enableTapToFocus,
+    required this.enableFilterSwipe,
     required this.onColorPatchPicked,
   });
 
   final bool enableTapToFocus;
+  final bool enableFilterSwipe;
   final ValueChanged<Uint8List>? onColorPatchPicked;
 
   @override
@@ -233,6 +244,7 @@ class _CameraPreview extends StatelessWidget {
                       child: VideoRecorderMobilePreview(
                         key: ValueKey(textureId),
                         enableTapToFocus: enableTapToFocus,
+                        enableFilterSwipe: enableFilterSwipe,
                       ),
                     ),
                   ),
@@ -261,14 +273,14 @@ class _TapToPickWhenAsked extends StatelessWidget {
   }
 }
 
-/// Previews the contrast and saturation of the recorder's look over the
-/// picture, and passes it through untouched while there is none.
+/// Previews the filter, contrast and saturation of the recorder's look over
+/// the picture, and passes it through untouched while there is none.
 ///
 /// Preview only, like the color mask: the recorder writes the raw camera
-/// frames, and the editor applies the look as an Adjust set. Wraps the keyed
-/// picture because the editor grades the keyed take, backdrop included. The
-/// second camera's window is left out, as the editor's Adjust leaves out the
-/// layer it becomes.
+/// frames, and the editor applies the look as a filter and an Adjust set.
+/// Wraps the keyed picture because the editor grades the keyed take, backdrop
+/// included. The second camera's window is left out, as the editor's filters
+/// and Adjust leave out the layer it becomes.
 class _CaptureLookViewfinder extends StatefulWidget {
   const _CaptureLookViewfinder({required this.child});
 

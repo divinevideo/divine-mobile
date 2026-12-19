@@ -75,7 +75,7 @@ void main() {
       );
     });
 
-    testWidgets('Explore grid → feed navigation', (tester) async {
+    testWidgets('Explore legacy index route is registered', (tester) async {
       final container = ProviderContainer(
         overrides: getStandardTestOverrides(),
       );
@@ -335,7 +335,7 @@ void main() {
       );
     });
 
-    testWidgets('Explore back to grid from feed', (tester) async {
+    testWidgets('Explore legacy index route back to grid', (tester) async {
       final container = ProviderContainer(
         overrides: getStandardTestOverrides(),
       );
@@ -343,7 +343,7 @@ void main() {
 
       final router = container.read(goRouterProvider);
 
-      // Navigate to feed mode
+      // Navigate to legacy feed-mode URL
       router.go(ExploreScreen.pathForIndex(5));
       await tester.pumpAndSettle();
       expect(
@@ -358,13 +358,13 @@ void main() {
         reason: 'route must resolve to a registered route, not the error route',
       );
 
-      // Back button should go to grid mode
+      // Staying on /explore remains in grid mode
       router.go(ExploreScreen.path);
       await tester.pumpAndSettle();
       expect(
         router.routeInformationProvider.value.uri.toString(),
         ExploreScreen.path,
-        reason: 'Back from explore feed should return to grid mode',
+        reason: 'Explore should remain in grid mode',
       );
       expect(
         router.configuration.findMatch(Uri.parse(ExploreScreen.path)).isError,

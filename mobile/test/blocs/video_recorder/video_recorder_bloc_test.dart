@@ -5085,6 +5085,22 @@ void main() {
         });
       });
 
+      group('filters', () {
+        test('shows the filters the user turned on before', () async {
+          when(
+            () => prefs.getBool(VideoRecorderBloc.filtersEnabledPrefsKey),
+          ).thenReturn(true);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          expect(bloc.state.showFilters, isFalse);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.showFilters, isTrue);
+        });
+      });
+
       group('microphone', () {
         test('hands the chosen microphone to the new camera', () async {
           when(

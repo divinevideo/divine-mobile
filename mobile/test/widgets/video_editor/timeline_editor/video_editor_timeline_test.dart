@@ -1157,6 +1157,7 @@ void main() {
       setUp(() {
         editor = _MockProImageEditorState();
         stateManager = _MockStateManager();
+        when(() => stateManager.activeFilters).thenReturn(const []);
         when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
 
         when(() => editor.stateManager).thenReturn(stateManager);

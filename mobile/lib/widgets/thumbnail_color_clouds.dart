@@ -1,17 +1,18 @@
 // ABOUTME: Soft colour clouds that stand in for a video's missing picture
-// ABOUTME: Shared by feed thumbnails and the library's clips and drafts
+// ABOUTME: Shared by feed thumbnails, list fans, and library clips and drafts
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Soft, low-brightness colour clouds drawn in place of a video's picture.
 ///
-/// [seed] picks one of [VineTheme.darkThumbnailPlaceholderPalettes], so a
-/// video keeps the same colours wherever it reappears.
+/// [seed] picks one of [VineTheme.darkThumbnailPlaceholderPalettes], so the
+/// same seed always draws the same clouds.
 class ThumbnailColorClouds extends StatelessWidget {
   const ThumbnailColorClouds({required this.seed, super.key});
 
-  /// Picks the palette; pass the video's, clip's or draft's id.
+  /// Picks the palette; pass a stable id, such as a video's, clip's or
+  /// draft's, or a list's id with the fan slot's index.
   final String seed;
 
   @override

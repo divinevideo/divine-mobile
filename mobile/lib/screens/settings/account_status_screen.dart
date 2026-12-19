@@ -351,12 +351,12 @@ class _StatusBody extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           Text(
-            l10n.accountStatusAppealHeading,
+            l10n.accountAppealHeading,
             style: VineTheme.titleMediumFont(color: colors.primaryText),
           ),
           const SizedBox(height: 8),
           Text(
-            l10n.accountStatusAppealBody,
+            l10n.accountAppealBody,
             style: VineTheme.bodyMediumFont(color: colors.primaryText),
           ),
           const SizedBox(height: 16),
@@ -420,7 +420,7 @@ class _AgeReviewClosurePaths extends StatelessWidget {
         ),
         const SizedBox(height: 32),
         Text(
-          l10n.accountStatusAgeClosureMistakeHeading,
+          l10n.accountAppealHeading,
           style: VineTheme.titleMediumFont(color: colors.primaryText),
         ),
         const SizedBox(height: 8),

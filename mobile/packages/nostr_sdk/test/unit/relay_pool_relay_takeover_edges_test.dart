@@ -266,13 +266,13 @@ void main() {
     test('a REQ still being written by the replaced object when it leaves does '
         'not hand the read back to it', () {
       fakeAsync((async) {
-        // A relay that challenged earlier in the session saves a read before
-        // writing its REQ, so the read is handed over while the write is
-        // still in flight on the old object.
-        final old = _Relay(_a, reqWriteTakes: const Duration(seconds: 2))
-          ..relayStatus.alwaysAuth = true;
-        final rig = _Rig(async, [old])
-          ..read(full: true, silentRelayTimeout: const Duration(seconds: 10));
+        // A relay that challenged this socket saves a read before writing
+        // its REQ, so the read is handed over while the write is still in
+        // flight on the old object.
+        final old = _Relay(_a, reqWriteTakes: const Duration(seconds: 2));
+        final rig = _Rig(async, [old]);
+        old.relayStatus.alwaysAuth = true;
+        rig.read(full: true, silentRelayTimeout: const Duration(seconds: 10));
         async.elapse(const Duration(milliseconds: 500));
 
         final replacement = _Relay(
@@ -360,14 +360,14 @@ void main() {
     test('a silent replacement after an in-flight REQ takeover still hits '
         'silentRelayTimeout', () {
       fakeAsync((async) {
-        final old = _Relay(_a, reqWriteTakes: const Duration(seconds: 2))
-          ..relayStatus.alwaysAuth = true;
-        final rig = _Rig(async, [old])
-          ..read(
-            full: true,
-            silentRelayTimeout: const Duration(seconds: 10),
-            timeout: const Duration(seconds: 60),
-          );
+        final old = _Relay(_a, reqWriteTakes: const Duration(seconds: 2));
+        final rig = _Rig(async, [old]);
+        old.relayStatus.alwaysAuth = true;
+        rig.read(
+          full: true,
+          silentRelayTimeout: const Duration(seconds: 10),
+          timeout: const Duration(seconds: 60),
+        );
         async.elapse(const Duration(milliseconds: 500));
 
         final replacement = _Relay(_a);
@@ -387,10 +387,10 @@ void main() {
     test('a failed replacement after an in-flight REQ takeover reports '
         'socketDropped', () {
       fakeAsync((async) {
-        final old = _Relay(_a, reqWriteTakes: const Duration(seconds: 2))
-          ..relayStatus.alwaysAuth = true;
-        final rig = _Rig(async, [old])
-          ..read(full: true, timeout: const Duration(seconds: 60));
+        final old = _Relay(_a, reqWriteTakes: const Duration(seconds: 2));
+        final rig = _Rig(async, [old]);
+        old.relayStatus.alwaysAuth = true;
+        rig.read(full: true, timeout: const Duration(seconds: 60));
         async.elapse(const Duration(milliseconds: 500));
 
         rig.replace(_a, _Relay(_a, connects: false));
@@ -488,8 +488,12 @@ void main() {
           events: events,
           first: const Duration(milliseconds: 500),
           eose: true,
-        )..relayStatus.alwaysAuth = true;
+        );
         rig.replace(_a, replacement);
+        async.flushMicrotasks();
+        // The replacement's own socket challenges, so its gate is the one the
+        // replaced relay's refusal must not shut.
+        replacement.relayStatus.alwaysAuth = true;
         async.elapse(const Duration(seconds: 10));
 
         expect(rig.result?.endedBy, QueryEnd.complete);

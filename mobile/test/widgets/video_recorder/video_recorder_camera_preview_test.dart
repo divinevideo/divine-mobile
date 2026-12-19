@@ -235,6 +235,27 @@ void main() {
       expect(filtered.colorFilter, ColorFilter.matrix(look.previewMatrix!));
     });
 
+    testWidgets('previews the filter over the picture', (tester) async {
+      const look = CaptureLook(filter: 'Clarendon');
+      when(() => recorderBloc.state).thenReturn(
+        const VideoRecorderBlocState(
+          isCameraInitialized: true,
+          captureLook: look,
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+
+      final filtered = tester.widget<ColorFiltered>(
+        find.ancestor(
+          of: find.byType(VideoRecorderMobilePreview),
+          matching: find.byType(ColorFiltered),
+        ),
+      );
+      expect(filtered.colorFilter, ColorFilter.matrix(look.previewMatrix!));
+    });
+
     testWidgets('shows the plain picture where no editor follows', (
       tester,
     ) async {

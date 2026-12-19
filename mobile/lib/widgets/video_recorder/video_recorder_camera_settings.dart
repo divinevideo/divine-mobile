@@ -1,5 +1,6 @@
 // ABOUTME: Camera settings page laid over the live recorder
-// ABOUTME: Level, exposure, focus, white balance and look; fades while dragging
+// ABOUTME: Level, exposure, focus, white balance, filter and look; fades while
+// ABOUTME: dragging
 
 import 'package:divine_camera/divine_camera.dart'
     show
@@ -74,6 +75,7 @@ enum _Section {
   exposure,
   focus,
   whiteBalance,
+  filter,
   look,
   microphone,
 }
@@ -296,6 +298,7 @@ class _CameraSettingsList extends StatelessWidget {
       if (showsExposure) _Section.exposure,
       if (showsFocus) _Section.focus,
       if (showsWhiteBalance) _Section.whiteBalance,
+      if (offersCaptureLook) _Section.filter,
       if (offersCaptureLook) _Section.look,
       if (audioInputs.isNotEmpty) _Section.microphone,
     ].firstOrNull;
@@ -514,6 +517,18 @@ class _CameraSettingsList extends StatelessWidget {
                     ),
                   ),
               ],
+            ],
+          ),
+        if (offersCaptureLook)
+          _SettingsSection(
+            title: l10n.videoEditorFilterLabel,
+            isFirst: firstSection == .filter,
+            isPreviewing: isPreviewing,
+            children: [
+              _PreviewFade(
+                visible: _isVisible(null),
+                child: const _FiltersTile(),
+              ),
             ],
           ),
         if (offersCaptureLook)
@@ -1200,6 +1215,28 @@ class _LevelTile extends StatelessWidget {
       value: showLevel,
       onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
         VideoRecorderLevelChanged(enabled: enabled),
+      ),
+    );
+  }
+}
+
+/// Turns the filter strip over the shutter, and the filter swipe across the
+/// viewfinder, on or off.
+class _FiltersTile extends StatelessWidget {
+  const _FiltersTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final showFilters = context.select(
+      (VideoRecorderBloc b) => b.state.showFilters,
+    );
+    return DivineSwitchTile(
+      title: l10n.videoRecorderCameraSettingsFiltersLabel,
+      subtitle: l10n.videoRecorderCameraSettingsFilterHint,
+      value: showFilters,
+      onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
+        VideoRecorderShowFiltersChanged(enabled: enabled),
       ),
     );
   }

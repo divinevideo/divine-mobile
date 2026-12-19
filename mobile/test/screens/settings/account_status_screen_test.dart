@@ -304,17 +304,15 @@ void main() {
           category: AccountEnforcementCategory.ageReview,
         );
 
-        expect(
-          find.text(l10n.accountStatusAgeClosureMistakeHeading),
-          findsOneWidget,
-        );
+        // One heading: the closure's own dispute section, not a second,
+        // generic appeal section beside it.
+        expect(find.text(l10n.accountAppealHeading), findsOneWidget);
         expect(
           find.text(l10n.accountStatusAgeClosureMistakeBody),
           findsOneWidget,
         );
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
-        expect(find.text(l10n.accountStatusAppealHeading), findsNothing);
-        expect(find.text(l10n.accountStatusAppealBody), findsNothing);
+        expect(find.text(l10n.accountAppealBody), findsNothing);
       });
 
       testWidgets('points the way back at the kids policy, not Greenlight', (
@@ -443,6 +441,23 @@ void main() {
 
       expect(find.text(l10n.supportContactSupport), findsOneWidget);
     });
+
+    // #8248: the restricted-minor review screen states the same reconsideration
+    // posture, so both screens read one shared heading and body.
+    for (final kind in [
+      AccountEnforcementKind.suspended,
+      AccountEnforcementKind.banned,
+      AccountEnforcementKind.unknownRestriction,
+    ]) {
+      testWidgets('the shared appeal copy shows when ${kind.name}', (
+        tester,
+      ) async {
+        await _pumpWith(tester, kind);
+
+        expect(find.text(l10n.accountAppealHeading), findsOneWidget);
+        expect(find.text(l10n.accountAppealBody), findsOneWidget);
+      });
+    }
 
     testWidgets('an unrestricted account is greeted, not reported to', (
       tester,

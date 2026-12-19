@@ -9997,6 +9997,27 @@ class AppLocalizationsAm extends AppLocalizations {
       'በአራሚው ውስጥ ይታያል እንጂ በመመልከቻው ውስጥ አይደለም';
 
   @override
+  String get videoRecorderFilterOriginal => 'ኦሪጅናል';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'ማጣሪያዎችን አሳይ';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'በመቅጃ ቁልፉ አጠገብ ማጣሪያ ይምረጡ፣ ወይም በመመልከቻው ላይ ያንሸራትቱ';
+
+  @override
+  String get videoRecorderNextFilterAction => 'ቀጣይ ማጣሪያ';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'ቀዳሚ ማጣሪያ';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'ማጣሪያ፦ $name';
+  }
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
 
   @override
@@ -14696,15 +14717,8 @@ class AppLocalizationsAm extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle => 'Think we got this wrong?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage => 'የቁጥጥር መልእክቱን ክፈት';
@@ -16848,10 +16862,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
-
-  @override
   String get accountStatusAgeClosureMistakeBody =>
       'Ask a parent or guardian to contact us. If you\'re 16 or older, you can contact us yourself.';
 
@@ -16891,11 +16901,11 @@ class AppLocalizationsAm extends AppLocalizations {
       'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.';
 
   @override
-  String get accountStatusAppealHeading => 'If you think this is wrong';
+  String get accountAppealHeading => 'Think we got this wrong?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';

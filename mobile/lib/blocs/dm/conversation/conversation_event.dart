@@ -14,6 +14,24 @@ class ConversationStarted extends ConversationEvent {
   const ConversationStarted();
 }
 
+/// The person typed in the composer: ask for a typing signal to the other
+/// participant of a 1:1 chat.
+///
+/// Carries [recipientPubkeys], the thread's other participants, like
+/// [ConversationMessageSent]; only a chat with exactly one of them signals.
+class ConversationComposerTyped extends ConversationEvent {
+  const ConversationComposerTyped({required this.recipientPubkeys});
+
+  final List<String> recipientPubkeys;
+
+  // The crash observer may render the last event even for an unrelated error.
+  @override
+  bool get stringify => false;
+
+  @override
+  List<Object?> get props => [recipientPubkeys];
+}
+
 /// Send a message to the conversation recipients.
 class ConversationMessageSent extends ConversationEvent {
   const ConversationMessageSent({

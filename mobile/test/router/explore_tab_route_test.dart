@@ -21,7 +21,6 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
-import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -326,7 +325,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.pathForTab('classics')),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
             funnelcakeAvailableProvider.overrideWith(
               () => _DelayedFunnelcakeAvailable(availabilityRecheck.future),
             ),
@@ -394,7 +392,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.pathForTab('popular')),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               classicVinesAvailableProvider.overrideWith((ref) async => false),
               forYouAvailableProvider.overrideWithValue(false),
               curatedListsStateProvider.overrideWith(
@@ -435,7 +432,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.pathForTab('new')),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
             classicVinesAvailableProvider.overrideWith((ref) async => false),
             forYouAvailableProvider.overrideWithValue(false),
             curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
@@ -473,7 +469,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.pathForTab('new')),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               buildConfigurationProvider.overrideWithValue(
                 const BuildConfiguration(newDivinersBackendVerified: true),
               ),

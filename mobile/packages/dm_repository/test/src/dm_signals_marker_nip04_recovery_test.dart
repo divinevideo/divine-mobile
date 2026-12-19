@@ -129,6 +129,7 @@ void main() {
           selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
           publishRefusal: any(named: 'publishRefusal'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer(
         (call) async => NIP17SendResult.success(

@@ -5719,6 +5719,12 @@
   "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "లుక్",
   "videoRecorderCameraSettingsSharpenHint": "వ్యూఫైండర్‌లో కాదు, ఎడిటర్‌లో కనిపిస్తుంది",
+  "videoRecorderFilterOriginal": "అసలు",
+  "videoRecorderCameraSettingsFiltersLabel": "ఫిల్టర్‌లను చూపించు",
+  "videoRecorderCameraSettingsFilterHint": "రికార్డ్ బటన్ పక్కన ఫిల్టర్‌ను ఎంచుకోండి, లేదా వ్యూఫైండర్‌పై స్వైప్ చేయండి",
+  "videoRecorderNextFilterAction": "తదుపరి ఫిల్టర్",
+  "videoRecorderPreviousFilterAction": "మునుపటి ఫిల్టర్",
+  "videoRecorderFilterChangedAnnouncement": "ఫిల్టర్: {name}",
   "videoRecorderCameraSettingsViewfinderSection": "వ్యూఫైండర్",
   "videoRecorderCameraSettingsLevelLabel": "లెవెల్",
   "videoRecorderCameraSettingsLevelHint": "కెమెరా నిటారుగా ఉన్నప్పుడు ఆకుపచ్చగా మారే గీతను చూపిస్తుంది",
@@ -7655,10 +7661,6 @@
   },
   "minorAccountReviewResponseClockExpiredTitle": "ప్రతిస్పందన గడువు ముగిసింది",
   "minorAccountReviewResponseClockUnavailableTitle": "గడువు అందుబాటులో లేదు",
-  "minorAccountReviewAppealTitle": "మేము దీన్ని తప్పుగా అర్థం చేసుకున్నామని అనుకుంటున్నారా?",
-  "@minorAccountReviewAppealTitle": {
-    "description": "Heading above the support action that introduces the restricted-minor reconsideration policy. Approved wording from #8239 — do not reword without a product decision."
-  },
   "minorAccountReviewOpenModerationMessage": "మోడరేషన్ సందేశాన్ని తెరవండి",
   "minorAccountReviewOpenReviewPage": "సమీక్ష పేజీని తెరవండి",
   "minorAccountReviewCheckAgain": "మళ్లీ తనిఖీ చేయండి",
@@ -9339,13 +9341,9 @@
   "@accountStatusKeysUnaffectedBody": {
     "description": "Explains that the restriction is limited to Divine-operated surfaces and the user's Nostr identity is untouched."
   },
-  "accountStatusAppealHeading": "ఇది తప్పు అని మీరు అనుకుంటే",
-  "@accountStatusAppealHeading": {
-    "description": "Heading for the appeal section."
-  },
-  "accountStatusAppealBody": "Divine నియంత్రణ నిర్ణయాన్ని పునఃపరిశీలించడానికి అభ్యర్థనలను సమీక్షించవచ్చు, కానీ బాధ్యత వహించదు. మీరు దీన్ని పెంచాలనుకుంటే, మద్దతును సంప్రదించండి మరియు ఏమి జరిగిందో మాకు చెప్పండి.",
-  "@accountStatusAppealBody": {
-    "description": "States the appeals policy plainly and points to support as the channel, without promising a formal appeals process."
+  "accountAppealHeading": "మేము దీన్ని తప్పుగా అర్థం చేసుకున్నామని అనుకుంటున్నారా?",
+  "@accountAppealHeading": {
+    "description": "Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision."
   },
   "accountStatusMoveAccount": "మీ ఖాతాను తరలించండి",
   "@accountStatusMoveAccount": {

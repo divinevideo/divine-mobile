@@ -540,6 +540,40 @@ void main() {
         );
       });
 
+      testWidgets('offers the filters in a mode that opens the editor', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
+        await scrollUntilTappable(tester, filters, 100);
+
+        expect(filters, findsOneWidget);
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFilterHint),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('leaves out the filters where no editor follows', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(recorderMode: VideoRecorderMode.classic),
+        );
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.videoRecorderCameraSettingsPictureFootnote),
+          100,
+        );
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsFiltersLabel),
+          findsNothing,
+        );
+      });
+
       testWidgets('shows the look on the Adjust scale, signed', (
         tester,
       ) async {
@@ -647,6 +681,22 @@ void main() {
         verify(
           () =>
               recorderBloc.add(const VideoRecorderLevelChanged(enabled: true)),
+        ).called(1);
+      });
+
+      testWidgets('the filters switch turns the filters on', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
+        await scrollUntilTappable(tester, filters, 100);
+
+        await tester.tap(filters);
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderShowFiltersChanged(enabled: true),
+          ),
         ).called(1);
       });
 
@@ -1035,16 +1085,15 @@ void main() {
         await tester.pumpAndSettle();
         final contrast = sliderWith(SemanticIds.cameraSettingsContrastSlider);
         await scrollUntilTappable(tester, contrast, 100);
-        final lock = find.text(
-          l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
-        );
+        // The row right above the Look, so it is still built.
+        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
 
         final gesture = await tester.startGesture(tester.getCenter(contrast));
         await gesture.moveBy(const Offset(80, 0));
         await tester.pumpAndSettle();
 
         expect(opacityOf(tester, contrast), 1);
-        expect(opacityOf(tester, lock), 0);
+        expect(opacityOf(tester, filters), 0);
         expect(
           appliedLooks().last.contrast,
           greaterThan(0),
@@ -1054,7 +1103,7 @@ void main() {
         await gesture.up();
         await tester.pumpAndSettle();
 
-        expect(opacityOf(tester, lock), 1);
+        expect(opacityOf(tester, filters), 1);
       });
 
       testWidgets('dragging sharpness keeps the page in place', (

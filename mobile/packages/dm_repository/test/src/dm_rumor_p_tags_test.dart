@@ -53,6 +53,7 @@ class _WireRecordingMessageService extends NIP17MessageService {
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
     NIP17SendResult? Function()? sessionRefusal,
     NIP17SendResult? Function()? grantRefusal,
+    void Function()? onRecipientAccepted,
     bool Function()? canNotify,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,

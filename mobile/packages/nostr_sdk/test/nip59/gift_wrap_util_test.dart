@@ -46,6 +46,41 @@ class _RefusesToSignSigner implements NostrSigner {
   void close() => _delegate.close();
 }
 
+/// A signer whose NIP-44 encrypt yields nothing, as a remote signer does when
+/// the user declines the request. Signing itself still works.
+class _CannotEncryptSigner implements NostrSigner {
+  _CannotEncryptSigner(this._delegate);
+
+  final LocalNostrSigner _delegate;
+
+  @override
+  Future<Event?> signEvent(Event event) => _delegate.signEvent(event);
+
+  @override
+  Future<String?> getPublicKey() => _delegate.getPublicKey();
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() => _delegate.getRelays();
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) =>
+      _delegate.encrypt(pubkey, plaintext);
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) =>
+      _delegate.decrypt(pubkey, ciphertext);
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) async => null;
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) =>
+      _delegate.nip44Decrypt(pubkey, ciphertext);
+
+  @override
+  void close() => _delegate.close();
+}
+
 class _ScriptedDecryptSigner implements NostrSigner {
   _ScriptedDecryptSigner(this._delegate, this._plaintexts);
 
@@ -76,6 +111,50 @@ class _ScriptedDecryptSigner implements NostrSigner {
   @override
   Future<String?> nip44Decrypt(String pubkey, String ciphertext) async =>
       _plaintexts.removeAt(0);
+
+  @override
+  void close() => _delegate.close();
+}
+
+class _CountingSigner implements NostrSigner {
+  _CountingSigner(this._delegate);
+
+  final LocalNostrSigner _delegate;
+  int nip44EncryptCalls = 0;
+  int nip44DecryptCalls = 0;
+  int signEventCalls = 0;
+
+  @override
+  Future<Event?> signEvent(Event event) {
+    signEventCalls++;
+    return _delegate.signEvent(event);
+  }
+
+  @override
+  Future<String?> getPublicKey() => _delegate.getPublicKey();
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() => _delegate.getRelays();
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) =>
+      _delegate.encrypt(pubkey, plaintext);
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) =>
+      _delegate.decrypt(pubkey, ciphertext);
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) {
+    nip44EncryptCalls++;
+    return _delegate.nip44Encrypt(pubkey, plaintext);
+  }
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) {
+    nip44DecryptCalls++;
+    return _delegate.nip44Decrypt(pubkey, ciphertext);
+  }
 
   @override
   void close() => _delegate.close();
@@ -813,6 +892,169 @@ void main() {
 
       expect(wrap, isNotNull);
       expect(verifyGiftWrapPart(wrap!), isTrue);
+    });
+  });
+
+  group('getEphemeralGiftWrapEvent', () {
+    const nowSeconds = 1800000000;
+    late String senderPrivateKey;
+    late String recipientPrivateKey;
+    late String recipientPubkey;
+    late Event rumor;
+
+    setUp(() {
+      senderPrivateKey = generatePrivateKey();
+      recipientPrivateKey = generatePrivateKey();
+      recipientPubkey = getPublicKey(recipientPrivateKey);
+      rumor = Event(getPublicKey(senderPrivateKey), 23311, <List<String>>[
+        ['p', recipientPubkey],
+      ], '');
+    });
+
+    Future<Nostr> senderNostr(NostrSigner signer) async {
+      final nostr = Nostr(signer, const [], dummyRelay);
+      await nostr.refreshPublicKey();
+      return nostr;
+    }
+
+    test(
+      'builds a kind-21059 wrap dated now around a backdated kind-13 seal',
+      () async {
+        final nostr = await senderNostr(LocalNostrSigner(senderPrivateKey));
+
+        final wrap = await GiftWrapUtil.getEphemeralGiftWrapEvent(
+          nostr,
+          rumor,
+          recipientPubkey,
+          nowSeconds: nowSeconds,
+        );
+
+        expect(wrap, isNotNull);
+        expect(wrap!.kind, equals(21059));
+        expect(wrap.kind, equals(EventKind.ephemeralGiftWrap));
+        expect(wrap.createdAt, equals(nowSeconds));
+        expect(
+          wrap.tags,
+          equals([
+            ['p', recipientPubkey],
+          ]),
+        );
+        expect(wrap.pubkey, isNot(equals(getPublicKey(senderPrivateKey))));
+        expect(verifyGiftWrapPart(wrap), isTrue);
+
+        final recipientNostr = Nostr(
+          LocalNostrSigner(recipientPrivateKey),
+          const [],
+          dummyRelay,
+        );
+        final opened = await GiftWrapUtil.openGiftWrap(recipientNostr, wrap);
+
+        expect(opened, isNotNull);
+        expect(opened!.seal.kind, equals(EventKind.sealEventKind));
+        expect(opened.seal.pubkey, equals(getPublicKey(senderPrivateKey)));
+        final wallClockNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        expect(opened.seal.createdAt, lessThanOrEqualTo(wallClockNow));
+        expect(
+          opened.seal.createdAt,
+          greaterThanOrEqualTo(wallClockNow - 172800 - 5),
+        );
+        expect(opened.rumorJson['kind'], equals(23311));
+        expect(opened.rumorJson['content'], equals(''));
+        expect(
+          opened.rumorJson['tags'],
+          equals([
+            ['p', recipientPubkey],
+          ]),
+        );
+      },
+    );
+
+    test('asks the signer once to encrypt and once to sign', () async {
+      final signer = _CountingSigner(LocalNostrSigner(senderPrivateKey));
+      final nostr = await senderNostr(signer);
+
+      final wrap = await GiftWrapUtil.getEphemeralGiftWrapEvent(
+        nostr,
+        rumor,
+        recipientPubkey,
+        nowSeconds: nowSeconds,
+      );
+
+      expect(wrap, isNotNull);
+      expect(signer.nip44EncryptCalls, equals(1));
+      expect(signer.signEventCalls, equals(1));
+      expect(signer.nip44DecryptCalls, equals(0));
+    });
+
+    test('returns null when the signer does not sign the seal', () async {
+      final nostr = await senderNostr(
+        _RefusesToSignSigner(LocalNostrSigner(senderPrivateKey)),
+      );
+
+      final wrap = await GiftWrapUtil.getEphemeralGiftWrapEvent(
+        nostr,
+        rumor,
+        recipientPubkey,
+        nowSeconds: nowSeconds,
+      );
+
+      expect(wrap, isNull);
+    });
+
+    test('returns null when canContinue turns false', () async {
+      final signer = _CountingSigner(LocalNostrSigner(senderPrivateKey));
+      final nostr = await senderNostr(signer);
+
+      final wrap = await GiftWrapUtil.getEphemeralGiftWrapEvent(
+        nostr,
+        rumor,
+        recipientPubkey,
+        nowSeconds: nowSeconds,
+        canContinue: () => signer.nip44EncryptCalls == 0,
+      );
+
+      expect(signer.nip44EncryptCalls, equals(1));
+      expect(signer.signEventCalls, equals(0));
+      expect(wrap, isNull);
+    });
+
+    test(
+      'returns null when canContinue turns false after the wrap is encrypted',
+      () async {
+        final signer = _CountingSigner(LocalNostrSigner(senderPrivateKey));
+        final nostr = await senderNostr(signer);
+        var checks = 0;
+
+        final wrap = await GiftWrapUtil.getEphemeralGiftWrapEvent(
+          nostr,
+          rumor,
+          recipientPubkey,
+          nowSeconds: nowSeconds,
+          // The seal step consults canContinue three times (before encrypting,
+          // after encrypting, after signing); the fourth check is the one made
+          // once the wrap itself has been encrypted.
+          canContinue: () => ++checks <= 3,
+        );
+
+        expect(signer.signEventCalls, equals(1));
+        expect(checks, equals(4));
+        expect(wrap, isNull);
+      },
+    );
+
+    test('returns null when the signer cannot encrypt', () async {
+      final nostr = await senderNostr(
+        _CannotEncryptSigner(LocalNostrSigner(senderPrivateKey)),
+      );
+
+      final wrap = await GiftWrapUtil.getEphemeralGiftWrapEvent(
+        nostr,
+        rumor,
+        recipientPubkey,
+        nowSeconds: nowSeconds,
+      );
+
+      expect(wrap, isNull);
     });
   });
 }

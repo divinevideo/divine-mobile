@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
@@ -43,8 +42,6 @@ void main() {
                 // 4. User taps Explore tab - should reset to grid!
               ]);
             }),
-            // Mock the exploreTabVideosProvider to return null (no videos stored)
-            exploreTabVideosProvider.overrideWith((ref) => null),
           ],
         );
 
@@ -106,7 +103,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.path),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
           ],
         );
         addTearDown(container.dispose);

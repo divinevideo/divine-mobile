@@ -105,6 +105,13 @@ Three more paths build a rumor and are not retries of a stored one:
 The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
 decided once when the rumor is built. A retry or replay keeps the stored
 rumor, with or without the marker, even if the preference changed since.
+Typing signals (#11819) are never retried or queued: one that does not go out
+within 30 seconds is dropped. A first send, a file send or a retry of a 1:1
+message stops a signal still in flight as its recipient publish starts; a slot
+already taken stays held until the recipient publish settles with an `OK true`.
+The publish may briefly wait for other relays after the first acceptance.
+The slot clears before the sender's own copy publishes (`sendRumor`'s
+`onRecipientAccepted`).
 
 One hop sits outside this repository. For a Keycast identity the rumor is
 wrapped by the `nip17_wrap_batch` RPC, which takes the client's whole rumor,

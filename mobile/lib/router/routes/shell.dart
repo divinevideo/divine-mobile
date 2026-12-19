@@ -291,18 +291,20 @@ class ExploreTabRouteData extends GoRouteData with $ExploreTabRouteData {
   );
 }
 
-/// The explore feed at a video index.
+/// The legacy explore feed-mode address (`/explore/:index`).
 ///
-/// The screen reads the index from its branch's route context ([branchPage]),
-/// not from [index].
+/// Explore tabs push `/pooled-video-feed` with per-tab `ViewSource`s instead
+/// of rendering an in-branch feed, so bookmarks and legacy links to
+/// `/explore/:index` land on the Explore grid.
 class ExploreFeedRouteData extends GoRouteData with $ExploreFeedRouteData {
   const ExploreFeedRouteData({required this.index});
 
   final String index;
 
+  /// Always redirects, so [buildPage] is never reached.
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      branchPage(state, const ExploreScreen());
+  String redirect(BuildContext context, GoRouterState state) =>
+      ExploreScreen.path;
 }
 
 /// Notifications, in the inbox tab. The page does not read [index].
@@ -443,11 +445,10 @@ Page<void> branchPage(GoRouterState state, Widget child) {
     // branch ever rendered: the shell's app bar follows the live route while
     // the branch body stays on the previous account.
     //
-    // Not the whole path, because two feeds rewrite their own URL on every
-    // swipe (`ExploreFeedContent` and `ProfileVideoFeedView` both call
-    // `context.go` from `onPageChanged`); a path key would dispose their
-    // players and scroll position mid-swipe. `subjectKey` excludes the video
-    // index for exactly that reason.
+    // Not the whole path, because `ProfileVideoFeedView` rewrites its own URL
+    // on every swipe (calling `context.go` from `onPageChanged`); a path key
+    // would dispose its players and scroll position mid-swipe. `subjectKey`
+    // excludes the video index for exactly that reason.
     //
     // Neither key weakens the freeze this scope exists for: an inactive
     // branch is not rebuilt at all, so its key cannot change and it goes on

@@ -18,13 +18,15 @@ abstract interface class PeopleListsRepository {
   /// Emits the current people lists owned by [ownerPubkey], then re-emits on
   /// every subsequent cache mutation for that owner.
   ///
-  /// Excludes reserved and application-managed machinery lists.
+  /// Excludes reserved and application-managed machinery lists, and lists
+  /// whose NIP-40 expiration has passed.
   Stream<List<UserList>> watchLists({required String ownerPubkey});
 
   /// Reads the current people lists owned by [ownerPubkey] from the cache.
   ///
-  /// Excludes reserved and application-managed machinery lists. Ordinary
-  /// mutations of those protected identifiers return a failed publish result.
+  /// Excludes reserved and application-managed machinery lists, and lists
+  /// whose NIP-40 expiration has passed. Ordinary mutations of any of them
+  /// return a failed publish result.
   Future<List<UserList>> readLists({required String ownerPubkey});
 
   /// Queries relays for kind `30000` events authored by [ownerPubkey] and
@@ -50,7 +52,9 @@ abstract interface class PeopleListsRepository {
   });
 
   /// Updates the public title and description, preserving membership and all
-  /// other source tags/content. An empty [description] removes that tag.
+  /// other source tags/content except a `client` tag, which the signing path
+  /// re-adds per the attribution setting. An empty [description] removes that
+  /// tag.
   Future<PeopleListPublishResult> updateList({
     required String ownerPubkey,
     required String listId,
@@ -59,7 +63,7 @@ abstract interface class PeopleListsRepository {
   });
 
   /// Updates the list's name and optional description while preserving all
-  /// other source tags, their positions, and opaque content.
+  /// other source tags except `client`, their positions, and opaque content.
   ///
   /// An absent or blank [description] removes that tag. Writes share the
   /// owner's acknowledged mutation queue with [updateList] and membership

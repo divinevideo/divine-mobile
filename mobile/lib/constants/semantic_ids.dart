@@ -103,6 +103,9 @@ abstract class SemanticIds {
   /// The manual tint slider on the camera settings page.
   static const String cameraSettingsTintSlider = 'camera_settings_tint_slider';
 
+  /// The strip of filters over the record button.
+  static const String cameraFilterStrip = 'camera_filter_strip';
+
   /// The contrast slider in the look section of the camera settings page.
   static const String cameraSettingsContrastSlider =
       'camera_settings_contrast_slider';

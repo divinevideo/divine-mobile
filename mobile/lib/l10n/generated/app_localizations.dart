@@ -11981,7 +11981,7 @@ abstract class AppLocalizations {
   /// **'Could not load messages'**
   String get dmConversationLoadError;
 
-  /// Shown above the message box in a one-to-one DM while the other person is typing, for up to 30 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form.
+  /// Shown above the message box in a one-to-one DM while the other person is typing, for up to 35 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form.
   ///
   /// In en, this message translates to:
   /// **'Typing…'**
@@ -17039,6 +17039,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shows in the editor, not in the viewfinder'**
   String get videoRecorderCameraSettingsSharpenHint;
+
+  /// Name of the picture without a filter in the camera's filter picker, under its tile, and shown over the viewfinder when the filter is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get videoRecorderFilterOriginal;
+
+  /// Switch on the camera settings page that shows a row of filters running through the record button and lets a swipe across the viewfinder switch the filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Show filters'**
+  String get videoRecorderCameraSettingsFiltersLabel;
+
+  /// Subtitle of the switch that shows the filters in the camera: scrolling or tapping the row of filters beside the record button, or a sideways swipe across the live camera picture, picks the filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a filter next to the record button, or swipe across the viewfinder'**
+  String get videoRecorderCameraSettingsFilterHint;
+
+  /// Screen reader action on the camera picture that switches to the next filter, as a swipe across it does.
+  ///
+  /// In en, this message translates to:
+  /// **'Next filter'**
+  String get videoRecorderNextFilterAction;
+
+  /// Screen reader action on the camera picture that switches to the previous filter, as a swipe across it does.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous filter'**
+  String get videoRecorderPreviousFilterAction;
+
+  /// Screen reader announcement after the filter in the camera changed, from the row of filters or a swipe across the camera picture. {name} is the filter's name, which stays in English, or the translated name of the picture without a filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter: {name}'**
+  String videoRecorderFilterChangedAnnouncement(String name);
 
   /// Section header on the camera settings page above the list of microphones the video can be recorded with.
   ///
@@ -25423,22 +25459,10 @@ abstract class AppLocalizations {
   /// **'We can\'t show your response deadline right now. Contact support if you need help.'**
   String get minorAccountReviewResponseClockUnavailableBody;
 
-  /// Heading above the support action that introduces the restricted-minor reconsideration policy. Approved wording from #8239 — do not reword without a product decision.
+  /// Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. Adapted from the approved #8239 wording, with the actor changed to the parent or guardian and the routing clause changed to email because this path opens the parent-support email screen (#9176). Its hedges match accountAppealBody (#8248); keep both hedges when translating.
   ///
   /// In en, this message translates to:
-  /// **'Think we got this wrong?'**
-  String get minorAccountReviewAppealTitle;
-
-  /// Tells a restricted 13-to-15-year-old how to ask support to reconsider the decision without promising a reversal. The approved #8239 wording with only the routing clause changed to name the Contact Support action (#9176); the promise language is unchanged.
-  ///
-  /// In en, this message translates to:
-  /// **'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.'**
-  String get minorAccountReviewAppealTeenBody;
-
-  /// Tells a restricted child under 13 that a parent or guardian may ask support to reconsider the decision without promising a reversal. The approved #8239 wording with the actor changed to the parent or guardian, and the routing clause changed to email because this path opens the parent-support email screen (#9176); the promise language is unchanged.
-  ///
-  /// In en, this message translates to:
-  /// **'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.'**
+  /// **'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.'**
   String get minorAccountReviewAppealUnder13Body;
 
   /// No description provided for @minorAccountReviewOpenModerationMessage.
@@ -28891,12 +28915,6 @@ abstract class AppLocalizations {
   /// **'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.'**
   String get accountStatusAgeClosureFamilyBody;
 
-  /// Heading above the support contact on an age-review closure.
-  ///
-  /// In en, this message translates to:
-  /// **'Think we got this wrong?'**
-  String get accountStatusAgeClosureMistakeHeading;
-
   /// Routes an age-review closure dispute to a parent, or to the account holder if they are 16 or older and were closed by mistake.
   ///
   /// In en, this message translates to:
@@ -28957,17 +28975,17 @@ abstract class AppLocalizations {
   /// **'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.'**
   String get accountStatusKeysUnaffectedBody;
 
-  /// Heading for the appeal section.
+  /// Heading above the Contact Support action wherever a restricted account can ask Divine to reconsider: the account status screen, including an age-review closure, and the restricted-minor review screen (#8248). The approved #8239 wording; do not reword without a product decision.
   ///
   /// In en, this message translates to:
-  /// **'If you think this is wrong'**
-  String get accountStatusAppealHeading;
+  /// **'Think we got this wrong?'**
+  String get accountAppealHeading;
 
-  /// States the appeals policy plainly and points to support as the channel, without promising a formal appeals process.
+  /// Tells the account holder how to ask support to reconsider a decision about their account, shown on the account status screen and the restricted-minor review screen (#8248). Says reconsideration is possible without committing to it or to a reversal, and implies no formal appeals process or independent reviewer. "May" is deliberate: this also shows for adult suspensions and bans, including ones that cannot be reversed, so it must not promise a second look. "Contact support" names the Contact Support action below it. Adapted from the approved #8239 wording; keep both hedges when translating.
   ///
   /// In en, this message translates to:
-  /// **'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.'**
-  String get accountStatusAppealBody;
+  /// **'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.'**
+  String get accountAppealBody;
 
   /// Button opening the account portability page.
   ///

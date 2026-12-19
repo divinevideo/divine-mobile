@@ -1206,6 +1206,7 @@ void main() {
           onSelfWrapDue: any(named: 'onSelfWrapDue'),
           recipientWrap: any(named: 'recipientWrap'),
           publishRefusal: any(named: 'publishRefusal'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((inv) async {
         final rumorEvent = inv.namedArguments[#rumorEvent] as Event;
@@ -1503,6 +1504,7 @@ void main() {
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
             recipientWrap: any(named: 'recipientWrap'),
             publishRefusal: any(named: 'publishRefusal'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
       });
@@ -1547,6 +1549,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -1589,6 +1592,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -1641,6 +1645,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -1692,6 +1697,7 @@ void main() {
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).captured.cast<Event>();
 
@@ -2268,6 +2274,7 @@ void main() {
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         );
       });
@@ -2347,6 +2354,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -16024,6 +16032,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -17620,6 +17629,7 @@ void main() {
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
             ),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -17705,6 +17715,7 @@ void main() {
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
             ),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
 
@@ -17776,6 +17787,7 @@ void main() {
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
             ),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => const NIP17SendResult.failure('Relay rejected'),
@@ -17859,6 +17871,7 @@ void main() {
               selfWrapOnSoftUnconfirmed: any(
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer((invocation) async {
             sends.add(invocation);
@@ -18006,6 +18019,7 @@ void main() {
               selfWrapOnSoftUnconfirmed: any(
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             );
 
         Future<NIP17SendResult> sendFile({
@@ -18069,6 +18083,7 @@ void main() {
                         selfWrapOnSoftUnconfirmed: any(
                           named: 'selfWrapOnSoftUnconfirmed',
                         ),
+                        onRecipientAccepted: any(named: 'onRecipientAccepted'),
                       ),
                     ).captured.single
                     as int;
@@ -18200,6 +18215,7 @@ void main() {
             publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -18287,6 +18303,7 @@ void main() {
                     selfWrapOnSoftUnconfirmed: any(
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as List<List<String>>;
@@ -18440,6 +18457,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -18683,6 +18701,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -20548,6 +20567,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -20624,6 +20644,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -20717,6 +20738,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -21198,6 +21220,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
           // The rumor names the deleted message and its kind, and no one
@@ -21376,6 +21399,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -21430,6 +21454,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
@@ -21973,6 +21998,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -21994,6 +22020,7 @@ void main() {
                     recipientPubkey: any(named: 'recipientPubkey'),
                     awaitRecipientOk: any(named: 'awaitRecipientOk'),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -22011,6 +22038,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) => publish.future);
 
@@ -22027,6 +22055,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
         publish.complete(
@@ -22080,6 +22109,7 @@ void main() {
               recipientPubkey: any(named: 'recipientPubkey'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer((_) => publish.future);
           final retry = repo.retryMessageDeletion(rumorId: _rumorEventId);
@@ -22129,6 +22159,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer(
           (_) async => NIP17SendResult.success(
@@ -22146,6 +22177,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: true,
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).called(1);
       });
@@ -22159,6 +22191,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) async => const NIP17SendResult.failure('no relay'));
 
@@ -22184,6 +22217,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) async => const NIP17SendResult.blocked('blocked'));
 
@@ -22259,6 +22293,7 @@ void main() {
               recipientPubkey: _validPubkeyB,
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer(
             (_) async => NIP17SendResult.success(
@@ -22273,6 +22308,7 @@ void main() {
               recipientPubkey: _validPubkeyC,
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer((_) async => const NIP17SendResult.blocked('blocked'));
           when(
@@ -22349,6 +22385,7 @@ void main() {
               recipientPubkey: any(named: 'recipientPubkey'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer(
             (_) async => NIP17SendResult.success(
@@ -22370,6 +22407,7 @@ void main() {
                       recipientPubkey: any(named: 'recipientPubkey'),
                       awaitRecipientOk: any(named: 'awaitRecipientOk'),
                       onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                      onRecipientAccepted: any(named: 'onRecipientAccepted'),
                     ),
                   ).captured.single
                   as Event;
@@ -22412,6 +22450,7 @@ void main() {
             recipientPubkey: any(named: 'recipientPubkey'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         );
       });
@@ -22466,6 +22505,7 @@ void main() {
               selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).thenAnswer(
             (invocation) async => NIP17SendResult.success(
@@ -22536,6 +22576,7 @@ void main() {
                 selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
                 awaitRecipientOk: any(named: 'awaitRecipientOk'),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).captured;
             expect(
@@ -27172,6 +27213,7 @@ void main() {
                       named: 'selfWrapOnSoftUnconfirmed',
                     ),
                     onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                    onRecipientAccepted: any(named: 'onRecipientAccepted'),
                   ),
                 ).captured.single
                 as Event;
@@ -27279,6 +27321,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(2);
 
@@ -27439,6 +27482,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).captured.cast<Event>();
           expect(sentRumors, hasLength(2));
@@ -27622,6 +27666,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).captured.cast<Event>();
           expect(sentRumors, hasLength(2));
@@ -27683,6 +27728,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).captured.cast<Event>();
           expect(sentRumors, hasLength(2));
@@ -28679,6 +28725,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -30130,6 +30177,7 @@ void main() {
                   named: 'selfWrapOnSoftUnconfirmed',
                 ),
                 onSelfWrapDue: any(named: 'onSelfWrapDue'),
+                onRecipientAccepted: any(named: 'onRecipientAccepted'),
               ),
             ).called(1);
           }
@@ -30154,6 +30202,7 @@ void main() {
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
             recipientWrap: any(named: 'recipientWrap'),
             publishRefusal: any(named: 'publishRefusal'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((inv) async {
           final recipient = inv.namedArguments[#recipientPubkey] as String;
@@ -30590,6 +30639,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
@@ -30702,6 +30752,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           expect(
@@ -32158,6 +32209,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
@@ -32167,6 +32219,7 @@ void main() {
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
               additionalTags: any(named: 'additionalTags'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
 
@@ -32953,6 +33006,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
 
@@ -32972,6 +33026,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -33757,6 +33812,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -33795,6 +33851,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           ).called(1);
         },
@@ -34074,6 +34131,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           verifyNever(
@@ -34083,6 +34141,7 @@ void main() {
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
               additionalTags: any(named: 'additionalTags'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
           // recoverSelfWrap landed: it deletes the row after a clean
@@ -34138,6 +34197,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },
@@ -34216,6 +34276,7 @@ void main() {
                 named: 'selfWrapOnSoftUnconfirmed',
               ),
               onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
             ),
           );
         },

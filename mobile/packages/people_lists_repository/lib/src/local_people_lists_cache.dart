@@ -5,9 +5,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:models/models.dart';
+import 'package:people_lists_repository/src/nip51_people_list_codec.dart';
 import 'package:people_lists_repository/src/people_list_revision.dart';
 import 'package:people_lists_repository/src/people_list_search_result.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -54,6 +56,14 @@ class CachedPeopleListRecord {
 
   /// Whether this record can safely drive a complete replacement publish.
   bool get hasPublishSource => sourceTags != null && sourceContent != null;
+
+  /// Whether the NIP-40 expiration of the event this record came from has
+  /// been reached at [now]. A row without a source cannot tell, so it never
+  /// has.
+  bool hasExpiredAt(DateTime now) {
+    final tags = sourceTags;
+    return tags != null && Nip51PeopleListCodec.hasExpired(tags, now: now);
+  }
 }
 
 /// Local cache for kind 30000 people lists, scoped by owner pubkey.
@@ -102,8 +112,9 @@ class LocalPeopleListsCache {
     });
   }
 
-  /// Returns all non-tombstoned lists owned by [ownerPubkey], sorted by
-  /// `updatedAt` descending.
+  /// Returns all non-tombstoned, unexpired lists owned by [ownerPubkey],
+  /// sorted by `updatedAt` descending. A list whose NIP-40 expiration has
+  /// passed is left out: relays no longer serve it.
   ///
   /// Throws any error raised by the injected box opener (for example if the
   /// Hive box cannot be opened). Malformed individual rows are logged via
@@ -439,6 +450,7 @@ class LocalPeopleListsCache {
   }
 
   List<UserList> _collectLists(Box<dynamic> box, String ownerPubkey) {
+    final now = clock.now();
     final tombstones = <String, int>{};
     final records = <UserList>[];
 
@@ -468,6 +480,7 @@ class LocalPeopleListsCache {
           tombstoneMillis >= list.updatedAt.millisecondsSinceEpoch) {
         continue;
       }
+      if (record.hasExpiredAt(now)) continue;
       records.add(list);
     }
 

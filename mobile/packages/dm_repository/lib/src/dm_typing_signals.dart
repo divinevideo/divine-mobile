@@ -1,12 +1,20 @@
-// ABOUTME: Pure typing-signal pieces for NIP-17 DMs (#11817): the constants,
-// ABOUTME: the injected share policy, the `["signals","typing"]` marker
-// ABOUTME: builder and the rumor-level validator for received typing signals.
+// ABOUTME: Pure typing-signal pieces for NIP-17 DMs (#11817, #11819): the
+// ABOUTME: constants, the injected share policy, the `["signals","typing"]`
+// ABOUTME: marker, the sender's timing and rumor, and the receiver's validator.
+
+import 'package:nostr_sdk/event.dart';
 
 /// Tag name of the signals marker inside a kind-14 or kind-15 rumor.
 const String dmSignalsTagName = 'signals';
 
 /// The only signal value this client writes.
 const String dmSignalsTypingValue = 'typing';
+
+/// The most values a `signals` tag may list for its marker to count.
+const int dmSignalsMaxValues = 8;
+
+/// The longest a single `signals` value may be for the marker to count.
+const int dmSignalsMaxValueLength = 32;
 
 /// Rumor kind of an ephemeral typing signal.
 const int dmTypingRumorKind = 23311;
@@ -18,8 +26,22 @@ const Duration dmTypingMaxAge = Duration(seconds: 60);
 /// How far in the future an accepted typing signal may be dated.
 const Duration dmTypingMaxFutureSkew = Duration(seconds: 60);
 
-/// How long the typing indicator shows after an accepted signal.
-const Duration dmTypingIndicatorDuration = Duration(seconds: 30);
+/// How long the typing indicator shows after an accepted signal: a little
+/// over [dmTypingSendInterval], so a steady typist's next signal lands before
+/// the indicator drops.
+const Duration dmTypingIndicatorDuration = Duration(seconds: 35);
+
+/// The least time between two typing signals to the same peer.
+const Duration dmTypingSendInterval = Duration(seconds: 30);
+
+/// How long a typing signal may take to be sealed and written to a relay,
+/// counted from when it is dated, once the person's inbox is known. Past
+/// that it is dropped, so a signal never goes out long after it was dated.
+const Duration dmTypingMaxPublishDelay = Duration(seconds: 30);
+
+/// How long the sender keeps the answer to a person's inbox lookup before it
+/// asks again, so typing does not read their kind-10050 on every signal.
+const Duration dmTypingInboxMemory = Duration(minutes: 10);
 
 /// How many typing wraps one open chat opens in a row before it waits for
 /// [dmTypingDecryptRefill].
@@ -87,6 +109,69 @@ List<List<String>> dmSignalsMarkerTags({
     [dmSignalsTagName, dmSignalsTypingValue],
   ];
 }
+
+/// Whether a stored message's decoded `tags_json` carries the typing marker.
+///
+/// True only for exactly one `signals` tag whose values are all strings, at
+/// most [dmSignalsMaxValues] of them, each at most [dmSignalsMaxValueLength]
+/// UTF-16 code units long (Dart `String.length`), and one of them is
+/// [dmSignalsTypingValue]. Anything else, including
+/// a value that is not a list of tags, is false. Never throws.
+bool dmSignalsListTyping(Object? tags) {
+  if (tags is! List) return false;
+  final signalsTags = tags.whereType<List<dynamic>>().where(
+    (tag) => tag.isNotEmpty && tag.first == dmSignalsTagName,
+  );
+  if (signalsTags.length != 1) return false;
+  final values = signalsTags.single.skip(1).toList();
+  return values.length <= dmSignalsMaxValues &&
+      values.every(
+        (value) => value is String && value.length <= dmSignalsMaxValueLength,
+      ) &&
+      values.contains(dmSignalsTypingValue);
+}
+
+/// The `created_at` for the next typing signal to a peer.
+///
+/// [nowSeconds] unless that is not after [lastSentAtSeconds] or
+/// [newestOwnMessageAtSeconds], in which case one second after the later of
+/// them: the receiver shows only a signal strictly newer than the previous
+/// one, and a signal dated at or before the owner's own message would be read
+/// as sent before it.
+int dmTypingSignalCreatedAt({
+  required int nowSeconds,
+  int? lastSentAtSeconds,
+  int? newestOwnMessageAtSeconds,
+}) {
+  var createdAt = nowSeconds;
+  if (lastSentAtSeconds != null && lastSentAtSeconds + 1 > createdAt) {
+    createdAt = lastSentAtSeconds + 1;
+  }
+  if (newestOwnMessageAtSeconds != null &&
+      newestOwnMessageAtSeconds + 1 > createdAt) {
+    createdAt = newestOwnMessageAtSeconds + 1;
+  }
+  return createdAt;
+}
+
+/// The unsigned typing rumor from [ownerPubkey] to [peerPubkey].
+///
+/// Empty content and exactly one `p` tag naming the lowercased [peerPubkey].
+///
+/// Throws an [ArgumentError] when [ownerPubkey] is not a valid public key.
+Event dmTypingRumor({
+  required String ownerPubkey,
+  required String peerPubkey,
+  required int createdAt,
+}) => Event(
+  ownerPubkey,
+  dmTypingRumorKind,
+  [
+    ['p', peerPubkey.toLowerCase()],
+  ],
+  '',
+  createdAt: createdAt,
+);
 
 /// Why a decrypted typing rumor was refused.
 enum TypingSignalRejection {

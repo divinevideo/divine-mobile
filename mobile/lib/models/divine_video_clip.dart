@@ -479,14 +479,15 @@ class DivineVideoClip {
   /// another clip and drops it.
   final SecondaryCameraTake? secondaryCamera;
 
-  /// The look set on the camera settings page when this clip was recorded,
-  /// or `null` when none was set or the mode offers none.
+  /// The look set on the camera when this clip was recorded, its filter and
+  /// its contrast, saturation and sharpness, or `null` when none was set or
+  /// the mode offers none.
   ///
   /// Never baked into [video]: each editor session, and a post made without
-  /// one, turns it into an Adjust set over this clip unless the history
-  /// records the clip's look as placed, so it stays editable and the set
-  /// follows the clip on the timeline. Like [secondaryCamera] it belongs to
-  /// this take: a split or duplicate is another clip and drops it. The set
+  /// one, turns it into a filter and an Adjust set over this clip unless the
+  /// history records the clip's look as placed, so it stays editable and
+  /// both follow the clip on the timeline. Like [secondaryCamera] it belongs
+  /// to this take: a split or duplicate is another clip and drops it. What is
   /// already placed keeps covering both halves of a split, and grows over a
   /// duplicate.
   final CaptureLook? captureLook;

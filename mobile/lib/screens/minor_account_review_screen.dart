@@ -349,10 +349,10 @@ class _LoadedView extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
         _InfoCard(
-          title: l10n.minorAccountReviewAppealTitle,
+          title: l10n.accountAppealHeading,
           body: isUnder13Path
               ? l10n.minorAccountReviewAppealUnder13Body
-              : l10n.minorAccountReviewAppealTeenBody,
+              : l10n.accountAppealBody,
         ),
         const SizedBox(height: 12),
         if (!appealDuplicatesPrimary) ...[

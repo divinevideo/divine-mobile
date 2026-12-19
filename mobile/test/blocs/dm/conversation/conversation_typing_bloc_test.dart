@@ -1,5 +1,5 @@
 // ABOUTME: Unit tests for ConversationTypingBloc: an accepted typing signal
-// ABOUTME: shows for 30 s, a newer one restarts it, a peer message clears it.
+// ABOUTME: shows for 35 s, a newer one restarts it, a peer message clears it.
 
 import 'dart:async';
 
@@ -125,11 +125,64 @@ void main() {
           async.flushMicrotasks();
 
           // Past the first signal's expiry: the second one holds it up.
-          async.elapse(const Duration(seconds: 20));
+          async.elapse(dmTypingIndicatorDuration - const Duration(seconds: 5));
           expect(states, equals([typing]));
 
-          async.elapse(const Duration(seconds: 10));
+          async.elapse(const Duration(seconds: 5));
           expect(states, equals([typing, notTyping]));
+
+          unawaited(subscription.cancel());
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('signals 30.4 s apart keep the indicator up', () {
+        fakeAsync((async) {
+          final bloc = buildBloc();
+          final states = <ConversationTypingState>[];
+          final subscription = bloc.stream.listen(states.add);
+          bloc.add(const ConversationTypingStarted());
+          messages.add(const []);
+          async.flushMicrotasks();
+
+          signals.add(1700000000);
+          async.flushMicrotasks();
+          async.elapse(const Duration(milliseconds: 30400));
+          signals.add(1700000031);
+          async.flushMicrotasks();
+
+          async.elapse(const Duration(seconds: 34));
+          expect(states, equals([typing]));
+
+          // Positive control: the indicator still ends after the second
+          // signal's duration.
+          async.elapse(const Duration(seconds: 1));
+          expect(states, equals([typing, notTyping]));
+
+          unawaited(subscription.cancel());
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('signals 36 s apart let it drop', () {
+        fakeAsync((async) {
+          final bloc = buildBloc();
+          final states = <ConversationTypingState>[];
+          final subscription = bloc.stream.listen(states.add);
+          bloc.add(const ConversationTypingStarted());
+          messages.add(const []);
+          async.flushMicrotasks();
+
+          signals.add(1700000000);
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 36));
+          expect(states, equals([typing, notTyping]));
+
+          signals.add(1700000036);
+          async.flushMicrotasks();
+          expect(states, equals([typing, notTyping, typing]));
 
           unawaited(subscription.cancel());
           unawaited(bloc.close());

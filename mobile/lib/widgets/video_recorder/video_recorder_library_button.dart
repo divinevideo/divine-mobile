@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -29,21 +31,21 @@ class VideoRecorderLibraryButton extends ConsumerStatefulWidget {
 
 class _VideoRecorderLibraryButtonState
     extends ConsumerState<VideoRecorderLibraryButton> {
-  /// Last non-null thumbnail path seen, used as fallback while a new clip's
+  /// Last non-null thumbnail seen, used as fallback while a new clip's
   /// thumbnail is still being generated (~1 s delay).
-  String? _lastKnownThumbnailPath;
+  _ClipThumbnail? _lastKnownThumbnail;
 
   /// Newest video-clip thumbnail in the persisted clip library whose file is
   /// on disk.
   ///
-  /// Kept separate from [_libraryStopMotionThumbnailPath] because each
-  /// recorder mode opens a type-filtered library — the button must preview
-  /// the current mode's type, not the whole library.
-  String? _libraryVideoThumbnailPath;
+  /// Kept separate from [_libraryStopMotionThumbnail] because each recorder
+  /// mode opens a type-filtered library — the button must preview the
+  /// current mode's type, not the whole library.
+  _ClipThumbnail? _libraryVideoThumbnail;
 
   /// Newest stop-motion-set thumbnail in the persisted clip library whose file
   /// is on disk.
-  String? _libraryStopMotionThumbnailPath;
+  _ClipThumbnail? _libraryStopMotionThumbnail;
 
   /// Whether the persisted clip library holds a video clip, whether or not
   /// any of them has a thumbnail on disk.
@@ -93,28 +95,40 @@ class _VideoRecorderLibraryButtonState
     if (!mounted) return;
     final videoClips = libraryClips.where((clip) => !clip.isStopMotion);
     final stopMotionClips = libraryClips.where((clip) => clip.isStopMotion);
-    final videoThumbnailPath = _firstExistingPath(
-      videoClips.map((clip) => clip.galleryThumbnailPath),
+    final videoThumbnail = _firstExisting(
+      videoClips.map(
+        (clip) => (path: clip.galleryThumbnailPath, look: clip.captureLook),
+      ),
     );
-    final stopMotionThumbnailPath = _firstExistingPath(
-      stopMotionClips.map((clip) => clip.thumbnailPath),
+    final stopMotionThumbnail = _firstExisting(
+      stopMotionClips.map(
+        (clip) => (path: clip.thumbnailPath, look: clip.captureLook),
+      ),
     );
     setState(() {
       _libraryHasVideoClips = videoClips.isNotEmpty;
       _libraryHasStopMotionClips = stopMotionClips.isNotEmpty;
-      _libraryVideoThumbnailPath = videoThumbnailPath;
-      _libraryStopMotionThumbnailPath = stopMotionThumbnailPath;
+      _libraryVideoThumbnail = videoThumbnail;
+      _libraryStopMotionThumbnail = stopMotionThumbnail;
     });
   }
 
-  /// The first of [paths], newest clip first, whose file is on disk.
+  /// The first of [thumbnails], newest clip first, whose file is on disk.
   ///
   /// The recorder saves a take to the library before its thumbnail exists and
   /// drops the thumbnail when the session ends first, so the newest clip can
   /// have none until the library screen recovers it. Previewing only the
   /// newest clip left the button blank, and disabled, over a full library.
-  static String? _firstExistingPath(Iterable<String?> paths) =>
-      paths.nonNulls.where((path) => File(path).existsSync()).firstOrNull;
+  static _ClipThumbnail? _firstExisting(
+    Iterable<({String? path, CaptureLook? look})> thumbnails,
+  ) {
+    for (final (:path, :look) in thumbnails) {
+      if (path != null && File(path).existsSync()) {
+        return (path: path, look: look);
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,10 +137,11 @@ class _VideoRecorderLibraryButtonState
     // Stop-motion captures accumulate frames in the recorder bloc (not the
     // clip manager) until assembled, so mirror the latest still and the
     // captured-frame count directly for a live preview during capture.
-    final (capturesStills, stopMotionFrames) = context.select(
+    final (capturesStills, stopMotionFrames, sessionLook) = context.select(
       (VideoRecorderBloc b) => (
         b.state.recorderMode.capturesStills,
         b.state.stopMotionFrames,
+        b.state.activeCaptureLook,
       ),
     );
 
@@ -141,25 +156,29 @@ class _VideoRecorderLibraryButtonState
       if (next < (previous ?? next + 1)) _loadLibraryThumbnailDetached();
     });
 
-    final currentPath = clips.lastOrNull?.galleryThumbnailPath;
+    final lastClip = clips.lastOrNull;
+    final currentPath = lastClip?.galleryThumbnailPath;
     if (currentPath != null) {
-      _lastKnownThumbnailPath = currentPath;
+      _lastKnownThumbnail = (path: currentPath, look: lastClip?.captureLook);
     } else if (clips.isEmpty) {
-      _lastKnownThumbnailPath = null;
+      _lastKnownThumbnail = null;
     }
 
-    final String? thumbnailPath;
+    final _ClipThumbnail? thumbnail;
     final int count;
     final bool hasClips;
     if (capturesStills) {
       // Newest still first, falling back to a prior library stop-motion set
       // so the button still opens the library before the first frame is shot.
-      thumbnailPath =
-          stopMotionFrames.lastOrNull ?? _libraryStopMotionThumbnailPath;
+      // The session's stills take the look the set will be assembled with.
+      thumbnail = switch (stopMotionFrames.lastOrNull) {
+        final path? => (path: path, look: sessionLook),
+        null => _libraryStopMotionThumbnail,
+      };
       count = stopMotionFrames.length;
       hasClips = stopMotionFrames.isNotEmpty || _libraryHasStopMotionClips;
     } else {
-      thumbnailPath = _lastKnownThumbnailPath ?? _libraryVideoThumbnailPath;
+      thumbnail = _lastKnownThumbnail ?? _libraryVideoThumbnail;
       count = clips.length;
       hasClips = clips.isNotEmpty || _libraryHasVideoClips;
     }
@@ -221,17 +240,24 @@ class _VideoRecorderLibraryButtonState
                         fit: .expand,
                         children: [...previousChildren, ?currentChild],
                       ),
-                      child: thumbnailPath != null
-                          ? ClipThumbnailImage(
-                              key: ValueKey(thumbnailPath),
-                              path: thumbnailPath,
-                              fit: BoxFit.cover,
-                              // Stop-motion stills are full-resolution photos;
-                              // bound the decode to the 40px button.
-                              cacheHeight:
-                                  (40 * MediaQuery.devicePixelRatioOf(context))
-                                      .round(),
-                              placeholder: const SizedBox.shrink(),
+                      child: thumbnail != null
+                          ? CaptureLookFiltered(
+                              key: ValueKey(thumbnail),
+                              look: thumbnail.look,
+                              child: ClipThumbnailImage(
+                                key: ValueKey(thumbnail.path),
+                                path: thumbnail.path,
+                                fit: BoxFit.cover,
+                                // Stop-motion stills are full-resolution
+                                // photos; bound the decode to the 40px button.
+                                cacheHeight:
+                                    (40 *
+                                            MediaQuery.devicePixelRatioOf(
+                                              context,
+                                            ))
+                                        .round(),
+                                placeholder: const SizedBox.shrink(),
+                              ),
                             )
                           // The library holds clips of this type, but none
                           // with a thumbnail on disk. Without the tile the
@@ -308,3 +334,7 @@ class _SelectionCountBadge extends StatelessWidget {
     );
   }
 }
+
+/// A take's thumbnail and the look it shows through, as the take carries the
+/// raw camera picture.
+typedef _ClipThumbnail = ({String path, CaptureLook? look});

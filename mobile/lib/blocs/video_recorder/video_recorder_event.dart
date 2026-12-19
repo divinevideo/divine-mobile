@@ -416,10 +416,11 @@ final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
   List<Object?> get props => [settings];
 }
 
-/// Sets the contrast, saturation and sharpness the takes recorded from now on
-/// carry into the editor; see [VideoRecorderBlocState.captureLook].
+/// Sets the filter, contrast, saturation and sharpness the takes recorded
+/// from now on carry into the editor; see [VideoRecorderBlocState.captureLook].
 ///
-/// Sent on every slider tick while dragging; the latest one wins.
+/// Sent on every slider tick while dragging and for each filter the strip
+/// picks; the latest one wins.
 final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
   const VideoRecorderCaptureLookChanged(this.look);
 
@@ -427,6 +428,22 @@ final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
 
   @override
   List<Object?> get props => [look];
+}
+
+/// Moves the look's filter [step] places along the filter strip's order, as a
+/// swipe across the viewfinder does: 1 to the next filter, -1 to the one
+/// before; see [CaptureLook.withFilterStep].
+///
+/// Ignored while the recorder offers no filters (see
+/// [VideoRecorderBlocState.offersFilters]), and while a take or a stop-motion
+/// interval runs.
+final class VideoRecorderCaptureFilterStepped extends VideoRecorderEvent {
+  const VideoRecorderCaptureFilterStepped(this.step);
+
+  final int step;
+
+  @override
+  List<Object?> get props => [step];
 }
 
 /// Shows or hides the focus highlight over the viewfinder while the manual
@@ -441,9 +458,9 @@ final class VideoRecorderFocusPeakingChanged extends VideoRecorderEvent {
 }
 
 /// Puts every value on the camera settings page back to its default: the
-/// picture settings to auto, the look to none where the page shows it, the
-/// level and the low-light boost off, and the microphone back to the
-/// camera's pick.
+/// picture settings to auto, the look to none and the filters off where the
+/// page shows them, the level and the low-light boost off, and the
+/// microphone back to the camera's pick.
 final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
   const VideoRecorderCameraSettingsReset();
 }
@@ -451,6 +468,17 @@ final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
 /// Turns the viewfinder level on or off, from the camera settings page.
 final class VideoRecorderLevelChanged extends VideoRecorderEvent {
   const VideoRecorderLevelChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Turns the filters on or off; see [VideoRecorderBlocState.showFilters].
+/// Turning them off takes the filter off the look too.
+final class VideoRecorderShowFiltersChanged extends VideoRecorderEvent {
+  const VideoRecorderShowFiltersChanged({required this.enabled});
 
   final bool enabled;
 
