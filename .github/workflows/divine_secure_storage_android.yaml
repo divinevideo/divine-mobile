@@ -36,16 +36,15 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.14.3"
           cache-provider: basic
       - name: Install dependencies
         run: flutter pub get
       - name: Run divine_secure_storage_android Android unit tests
         working-directory: mobile/android
-        run: gradle :divine_secure_storage_android:testDebugUnitTest
+        run: ./gradlew :divine_secure_storage_android:testDebugUnitTest

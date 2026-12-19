@@ -23,7 +23,7 @@ Desktop CI explicitly runs the native smoke entrypoint on Linux with libmpv2.
 Windows plays through Media Foundation instead, so the entrypoint does not
 apply there. It is outside normal unit-test discovery because those jobs do
 not install the native runtime. From the player package on Linux, with
-Flutter 3.47.9:
+Flutter 3.50.3:
 
 ```sh
 DIVINE_LINUX_NO_VIDEO_OUTPUT=1 flutter test --no-pub \

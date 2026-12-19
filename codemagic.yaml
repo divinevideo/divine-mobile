@@ -154,6 +154,9 @@ definitions:
     - &flutter_pub_get
       name: Get Flutter dependencies
       script: flutter pub get
+    - &patch_flutter_pub_get
+      name: Get Flutter dependencies
+      script: flutter pub get --enforce-lockfile
     - &pod_install
       name: Run pod install
       script: cd ios && pod install
@@ -207,8 +210,22 @@ definitions:
       script: |
         set -euo pipefail
         SHOREBIRD_BIN="$HOME/.shorebird/bin/shorebird"
-        EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.138"
-        EXPECTED_SHOREBIRD_REVISION="86b9685a87ba8945ddca2d1dfcd20b6828233f59"
+        # Patches select the recorded SDK and its pinned Shorebird CLI. Both platforms
+        # must match exact private release provenance before source checkout.
+        case "$FLUTTER_VERSION" in
+          3.50.3)
+            EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.159"
+            EXPECTED_SHOREBIRD_REVISION="4a9958649e6c997fdfe07ac296de44894446beb8"
+            ;;
+          3.47.9)
+            EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.138"
+            EXPECTED_SHOREBIRD_REVISION="86b9685a87ba8945ddca2d1dfcd20b6828233f59"
+            ;;
+          *)
+            echo "ERROR: unsupported Flutter version for Shorebird." >&2
+            exit 1
+            ;;
+        esac
         SHOREBIRD_VERSION_OUTPUT=""
         SHOREBIRD_REVISION=""
         if [ -x "$SHOREBIRD_BIN" ]; then
@@ -381,7 +398,16 @@ definitions:
           --release-version "${{ inputs.RELEASE_VERSION }}" \
           --record "$PROVENANCE_PATH")
         if [ "$CONCORD_INVITE_REQUIRED" = "true" ]; then
-          ruby scripts/write_concord_release_defines.rb \
+          # The trusted validator needs a Dart package map. The release SDK
+          # can rewrite main's lockfile, blocking the later patch checkout.
+          validator_dir=.
+          if [ ! -f .dart_tool/package_config.json ]; then
+            validator_dir=$(mktemp -d)
+            trap 'rm -rf "$validator_dir"' EXIT
+            git archive HEAD -- . | tar -x -C "$validator_dir"
+            (cd "$validator_dir" && flutter pub get)
+          fi
+          ruby "$validator_dir/scripts/write_concord_release_defines.rb" \
             --output build/shorebird/dart_defines.json --required
         elif [ "$CONCORD_INVITE_REQUIRED" != "false" ]; then
           echo "ERROR: could not establish the release's public community configuration shape."
@@ -431,6 +457,7 @@ definitions:
         fi
         . build/shorebird/patch_source.env
         cp scripts/shorebird_patch_source.rb build/shorebird/shorebird_patch_source.rb
+        cp scripts/shorebird_dart_only_patch.rb build/shorebird/shorebird_dart_only_patch.rb
         if [ -f scripts/setup_ios_app_store_signing.sh ]; then
           cp scripts/setup_ios_app_store_signing.sh build/shorebird/setup_ios_app_store_signing.sh
         fi
@@ -529,6 +556,10 @@ definitions:
       script: |
         # Runs first so a mis-clicked workflow fails in seconds rather than
         # after pod install / Gradle setup.
+        case "${FLUTTER_VERSION:-}" in
+          3.47.9|3.50.3) ;;
+          *) echo "Unsupported patch toolchain" >&2; exit 1 ;;
+        esac
         if [ "${{ inputs.CONFIRM_PATCH }}" != "YES" ]; then
           echo "Refusing to patch: CONFIRM_PATCH is '${{ inputs.CONFIRM_PATCH }}', expected YES."
           echo
@@ -552,9 +583,8 @@ definitions:
         # No --flutter-version: a patch is compiled against the Flutter version
         # its release was built with, which Shorebird resolves from the release.
         # The dart-defines must match the release's or the patch changes app
-        # behaviour beyond the code fix. Shorebird refuses to patch when it
-        # detects native or asset diffs; do NOT add --allow-native-diffs or
-        # --allow-asset-diffs to force past that — cut a new release instead.
+        # behaviour beyond the code fix. Keep Shorebird's artifact checks
+        # enabled. Use a store release for native or bundled asset changes.
         # Signing needs both halves. The private key signs the patch; the
         # public key goes into the build env as SHOREBIRD_PUBLIC_KEY, the
         # same way `shorebird release` passes it, and verifies the signature
@@ -562,7 +592,8 @@ definitions:
         # release's own key, so a rotated key builds green and the patch is
         # rejected at boot on device. Passing only one fails with "Both
         # public and private keys must be provided."
-        shorebird patch android --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
+        ruby build/shorebird/shorebird_dart_only_patch.rb \
+          shorebird patch android --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
           --dart-define-from-file=build/shorebird/dart_defines.json \
           --public-key-path=build/shorebird/patch_public_key.pem \
           --private-key-path=build/shorebird/patch_private_key.pem
@@ -780,7 +811,8 @@ definitions:
         # See the Android patch step for why there is no --flutter-version and
         # why the dart-defines must match the release's.
         # See the Android patch step for why both key halves are required.
-        shorebird patch ios --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
+        ruby build/shorebird/shorebird_dart_only_patch.rb \
+          shorebird patch ios --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
           --dart-define-from-file=build/shorebird/dart_defines.json \
           --public-key-path=build/shorebird/patch_public_key.pem \
           --private-key-path=build/shorebird/patch_private_key.pem \
@@ -1164,7 +1196,7 @@ workflows:
           - "NO"
           - "YES"
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       xcode: "27.2"
       cocoapods: default
       groups:
@@ -1178,7 +1210,7 @@ workflows:
         # Must match `flutter:` above. Shorebird ships its own Flutter, so the
         # release is only reproducible if we pin it to the same version
         # Codemagic provisioned.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: 3.50.3
         SHOREBIRD_PLATFORM: ios
         BUNDLE_ID: co.openvine.app
         IOS_EXTENSION_BUNDLE_IDS: >-
@@ -1267,7 +1299,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       xcode: "27.2"
       cocoapods: default
       groups:
@@ -1325,7 +1357,7 @@ workflows:
           - "NO"
           - "YES"
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       groups:
         - zendesk_credentials
@@ -1337,7 +1369,7 @@ workflows:
         - store_release_credentials
       vars:
         # Must match `flutter:` above — see the iOS workflow for why.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: 3.50.3
         SHOREBIRD_PLATFORM: android
       android_signing:
         - divine_keystore
@@ -1439,7 +1471,8 @@ workflows:
   ios-patch:
     name: iOS Patch (Shorebird)
     working_directory: mobile
-    max_build_duration: 60
+    # Flutter 3.50.3 releases build twice: the asset preview, then the patch.
+    max_build_duration: 120
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: API key for Codemagic # Setup in Codemagic UI
@@ -1464,6 +1497,13 @@ workflows:
         description: Xcode version from the original iOS release build log
         type: string
         default: "27.2"
+      PATCH_FLUTTER_VERSION: &patch_flutter_version
+        description: Flutter version recorded for the original release
+        type: choice
+        default: "3.50.3"
+        options:
+          - "3.50.3"
+          - "3.47.9"
       PATCH_BRANCH:
         description: >-
           Exact remote release-patch branch to build. It must be named
@@ -1487,7 +1527,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: ${{ inputs.PATCH_FLUTTER_VERSION }}
       xcode: ${{ inputs.XCODE_VERSION }}
       cocoapods: default
       groups:
@@ -1499,7 +1539,7 @@ workflows:
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: ${{ inputs.PATCH_FLUTTER_VERSION }}
         SHOREBIRD_PLATFORM: ios
         BUNDLE_ID: co.openvine.app
         IOS_EXTENSION_BUNDLE_IDS: >-
@@ -1521,10 +1561,9 @@ workflows:
       - *check_signing_endpoint
       - *check_supporters_config
       - *write_shorebird_dart_defines
-      # The paired invite validator needs the package map on a clean runner.
-      - *flutter_pub_get
       - *fetch_and_verify_shorebird_provenance
       - *prepare_patch_source
+      - *patch_flutter_pub_get
       - *check_ios_extension_signing_contract
       - *write_shorebird_public_key
       - *write_shorebird_private_key
@@ -1538,7 +1577,8 @@ workflows:
   android-patch:
     name: Android Patch (Shorebird)
     working_directory: mobile
-    max_build_duration: 60
+    # Flutter 3.50.3 releases build twice: the asset preview, then the patch.
+    max_build_duration: 120
     instance_type: mac_mini_m4
     inputs:
       CONFIRM_PATCH:
@@ -1557,6 +1597,7 @@ workflows:
           number (e.g. 1.0.9+247). Get it from `shorebird releases list` or the
           Shorebird console — a value with no matching release fails the build.
         type: string
+      PATCH_FLUTTER_VERSION: *patch_flutter_version
       PATCH_BRANCH:
         description: >-
           Exact remote release-patch branch to build. It must be named
@@ -1581,7 +1622,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: ${{ inputs.PATCH_FLUTTER_VERSION }}
       java: 17
       groups:
         - zendesk_credentials
@@ -1591,7 +1632,7 @@ workflows:
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
-        FLUTTER_VERSION: 3.47.9
+        FLUTTER_VERSION: ${{ inputs.PATCH_FLUTTER_VERSION }}
         SHOREBIRD_PLATFORM: android
       android_signing:
         - divine_keystore
@@ -1608,10 +1649,9 @@ workflows:
       - *check_signing_endpoint
       - *check_supporters_config
       - *write_shorebird_dart_defines
-      # The paired invite validator needs the package map on a clean runner.
-      - *flutter_pub_get
       - *fetch_and_verify_shorebird_provenance
       - *prepare_patch_source
+      - *patch_flutter_pub_get
       - *setup_local_properties
       - *configure_gradle_memory
       - *write_shorebird_public_key
@@ -1636,7 +1676,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       xcode: latest
       cocoapods: default
       groups:
@@ -1711,7 +1751,7 @@ workflows:
     max_build_duration: 25
     instance_type: mac_mini_m2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       # Pinned alongside MAESTRO_VERSION. The compatibility contract has two
       # sides: 2.1.0 cannot drive Xcode 26.x, and `latest` floating means a
       # Codemagic image bump can break the suite with no commit on our side —
@@ -1794,7 +1834,7 @@ workflows:
     max_build_duration: 20
     instance_type: linux_x2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       vars:
         # Debug builds render with Impeller, which kills x86_64 Linux emulators
@@ -1892,7 +1932,7 @@ workflows:
     max_build_duration: 20
     instance_type: linux_x2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       vars:
         # Debug builds render with Impeller, which kills x86_64 Linux emulators
@@ -1993,7 +2033,7 @@ workflows:
     max_build_duration: 60
     instance_type: linux_x2
     environment:
-      flutter: 3.47.9
+      flutter: 3.50.3
       java: 17
       groups:
         - zendesk_credentials

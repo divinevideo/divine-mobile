@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Where [list] opens: its author's list route, or the list feed for a list
@@ -31,9 +33,17 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// [list] as a tappable row: its cover, its name and who curates it.
 class CuratedListRow extends ConsumerWidget {
-  const CuratedListRow({required this.list, required this.onTap, super.key});
+  const CuratedListRow({
+    required this.list,
+    required this.onTap,
+    this.coverEpisode,
+    super.key,
+  });
 
   final CuratedList list;
+
+  /// The resolved video for a creator's chosen cover, if available.
+  final VideoEvent? coverEpisode;
 
   /// Opens the list; see [curatedListDestination].
   final VoidCallback onTap;
@@ -56,7 +66,7 @@ class CuratedListRow extends ConsumerWidget {
           child: Row(
             spacing: 12,
             children: [
-              _ListCover(list: list),
+              _ListCover(list: list, coverEpisode: coverEpisode),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,20 +105,22 @@ class CuratedListRow extends ConsumerWidget {
 }
 
 /// A list's cover: its own image, else its first video's thumbnail, else a
-/// list icon. The episode chosen to cover a series comes first among its
-/// thumbnails, where the viewer's content settings have had their say.
-class _ListCover extends StatelessWidget {
-  const _ListCover({required this.list});
+/// list icon. A chosen cover needs its own episode and warning checks.
+class _ListCover extends ConsumerWidget {
+  const _ListCover({required this.list, required this.coverEpisode});
 
   static const double _size = 56;
 
   final CuratedList list;
+  final VideoEvent? coverEpisode;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.vineColors;
-    final thumbnail = list.thumbnailUrls.firstOrNull;
-    final url = list.hasChosenCover ? thumbnail : list.imageUrl ?? thumbnail;
+    final episode = coverEpisode;
+    final url = list.hasChosenCover
+        ? episode?.effectiveThumbnailUrl
+        : list.imageUrl ?? list.thumbnailUrls.firstOrNull;
     final placeholder = ColoredBox(
       color: colors.surfaceContainer,
       child: Center(
@@ -118,18 +130,31 @@ class _ListCover extends StatelessWidget {
         ),
       ),
     );
+    Widget cover = placeholder;
+    if (url != null) {
+      final image = VineCachedImage(
+        imageUrl: url,
+        placeholder: (_, _) => placeholder,
+        errorWidget: (_, _, _) => placeholder,
+      );
+      if (!list.hasChosenCover) {
+        cover = image;
+      } else if (episode != null &&
+          episode.addressableId == list.coverEpisode &&
+          !ref.watch(curatedListThumbnailFilterProvider)(episode)) {
+        cover = CommunityWarningPreview(
+          video: episode,
+          placeholder: placeholder,
+          child: image,
+        );
+      }
+    }
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: SizedBox.square(
           dimension: _size,
-          child: url == null
-              ? placeholder
-              : VineCachedImage(
-                  imageUrl: url,
-                  placeholder: (_, _) => placeholder,
-                  errorWidget: (_, _, _) => placeholder,
-                ),
+          child: cover,
         ),
       ),
     );

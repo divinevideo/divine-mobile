@@ -126,6 +126,7 @@ extension PauseAwareModals on BuildContext {
     Widget? bottomInput,
     bool expanded = true,
     bool showHeaderDivider = true,
+    bool showBottomInputDivider = true,
     // Nullable so the handle keeps following VineBottomSheet.show's
     // enableDrag-derived default (#8462); a non-null default here would pin it
     // on for every caller.
@@ -199,6 +200,7 @@ extension PauseAwareModals on BuildContext {
       bottomInput: bottomInput,
       expanded: expanded,
       showHeaderDivider: showHeaderDivider,
+      showBottomInputDivider: showBottomInputDivider,
       showDragHandle: showDragHandle,
       isScrollControlled: isScrollControlled,
       initialChildSize: initialChildSize,

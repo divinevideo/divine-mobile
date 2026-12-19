@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -142,27 +143,33 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     final coverEpisode = this.coverEpisode;
     final plain = ColoredBox(color: context.vineColors.surfaceContainer);
-    final isWarned =
-        withholdCover || (coverEpisode?.warnLabels.isNotEmpty ?? false);
-    if (isWarned) return plain;
+    if (withholdCover) return plain;
     final placeholder = coverEpisode == null
         ? plain
         // Its thumbnail, or its blurhash while there is none.
         : VideoThumbnailWidget(video: coverEpisode);
     final imageUrl = this.imageUrl;
-    if (imageUrl == null || imageUrl.isEmpty) return placeholder;
-    return LayoutBuilder(
-      builder: (context, constraints) => VineCachedImage(
-        imageUrl: imageUrl,
-        // Decoded at its drawn size, not the uploaded image's: a creator's
-        // cover can be many times larger than the card.
-        memCacheWidth: constraints.hasBoundedWidth
-            ? (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
-                  .ceil()
-            : null,
-        placeholder: (_, _) => placeholder,
-        errorWidget: (_, _, _) => placeholder,
-      ),
+    final media = imageUrl == null || imageUrl.isEmpty
+        ? placeholder
+        : LayoutBuilder(
+            builder: (context, constraints) => VineCachedImage(
+              imageUrl: imageUrl,
+              // Decoded at its drawn size, not the uploaded image's: a creator's
+              // cover can be many times larger than the card.
+              memCacheWidth: constraints.hasBoundedWidth
+                  ? (constraints.maxWidth *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .ceil()
+                  : null,
+              placeholder: (_, _) => placeholder,
+              errorWidget: (_, _, _) => placeholder,
+            ),
+          );
+    if (coverEpisode == null) return media;
+    return CommunityWarningPreview(
+      video: coverEpisode,
+      placeholder: plain,
+      child: media,
     );
   }
 }

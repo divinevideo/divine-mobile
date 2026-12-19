@@ -90,6 +90,10 @@ class CommentInput extends StatelessWidget {
   /// Callback fired when the waiting sticker is taken out of the field.
   final VoidCallback? onRemoveSticker;
 
+  /// The gap above the suggestions: the bar's own top padding, which is the
+  /// gap below them.
+  static const double _suggestionsGap = 16;
+
   void _handleTextChanged(String text) {
     final cursorPos = controller.selection.baseOffset;
     if (cursorPos >= 0) {
@@ -135,13 +139,22 @@ class CommentInput extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (mentionSuggestions.isNotEmpty)
+          // The sheet leaves the composer's top edge to it: a divider under
+          // the comments, or the suggestions with the same gap above them as
+          // the bar keeps below.
+          if (mentionSuggestions.isEmpty)
+            Divider(height: 2, color: context.vineColors.surfaceContainer)
+          else ...[
+            const SizedBox(height: _suggestionsGap),
             Flexible(
               child: MentionOverlay(
                 suggestions: mentionSuggestions,
                 onSelect: _handleMentionSelected,
+                // The same fill as the field below it.
+                backgroundColor: context.vineColors.surfaceContainer,
               ),
             ),
+          ],
           MessageInputBar(
             controller: controller,
             focusNode: focusNode,
@@ -174,7 +187,10 @@ class CommentInput extends StatelessWidget {
                 : l10n.commentsInputSemanticHint,
             sendSemanticLabel: l10n.videoOverlayCommentBarSendLabel,
             sendSemanticIdentifier: 'send_comment_button',
-            attachments: sticker == null
+            // The waiting sticker steps aside while people are suggested, so
+            // the list gets its room; it is still sent, and shows again once
+            // the list closes.
+            attachments: sticker == null || mentionSuggestions.isNotEmpty
                 ? null
                 : _PendingSticker(sticker: sticker, onRemove: onRemoveSticker),
             footer: isEditing

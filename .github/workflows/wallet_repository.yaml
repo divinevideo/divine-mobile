@@ -26,4 +26,4 @@ jobs:
       min_coverage: 85
       run_bloc_lint: true
       working_directory: "mobile/packages/wallet_repository"
-      flutter_version: "3.47.9"
+      flutter_version: "3.50.3"

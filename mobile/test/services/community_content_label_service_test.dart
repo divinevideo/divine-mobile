@@ -169,6 +169,36 @@ void main() {
       expect(gatedService.remainingValidity(video), isNull);
     });
 
+    test(
+      'keeps a partial warning until a complete lookup replaces it',
+      () async {
+        when(() => repository.communityLabelsForVideo(video)).thenThrow(
+          const CommunityLabelUnavailableException('identity lookup failed', {
+            'gambling',
+          }),
+        );
+
+        await service.prefetch(video);
+        expect(service.warnLabelsFor(video), {'gambling'});
+        expect(service.hasCompleteResultFor(video), isFalse);
+        expect(service.remainingValidity(video), const Duration(minutes: 5));
+
+        when(
+          () => contentFilter.getPreference(ContentLabel.gambling),
+        ).thenReturn(ContentFilterPreference.show);
+        expect(service.warnLabelsFor(video), isEmpty);
+        expect(service.hasCompleteResultFor(video), isFalse);
+
+        when(
+          () => repository.communityLabelsForVideo(video),
+        ).thenAnswer((_) async => {'gambling'});
+        now = now.add(const Duration(minutes: 5));
+        await service.prefetch(video);
+        expect(service.hasCompleteResultFor(video), isTrue);
+        expect(service.warnLabelsFor(video), isEmpty);
+      },
+    );
+
     test('prefetch caches empty results until the TTL expires', () async {
       when(
         () => repository.communityLabelsForVideo(any()),

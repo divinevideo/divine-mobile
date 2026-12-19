@@ -58,22 +58,28 @@ class CuratedListThumbnailResolver {
   final FunnelcakeApiClient _funnelcakeApiClient;
   final bool Function(VideoEvent video) _hidesPreview;
 
-  /// Returns [lists] in order, each with up to [maxThumbnails] thumbnail URLs
-  /// from its [CuratedList.videoEventIds], in list order. The episode a
-  /// creator chose to cover their series comes first.
-  ///
-  /// The author and video policy is applied when the result is put together,
-  /// so a policy change during the reads still hides a video.
-  Future<List<CuratedList>> resolve(
+  /// URL-only galleries keep list order. Only rows that can check the
+  /// episode's community warnings at display time request chosen covers.
+  Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})> resolve(
     List<CuratedList> lists, {
     required int maxThumbnails,
+    bool includeChosenCovers = false,
   }) async {
+    final chosen = {
+      if (includeChosenCovers)
+        for (final list in lists)
+          if (list.hasChosenCover) ?list.coverEpisode,
+    };
     final windows = [
       for (final list in lists)
-        _previewOrder(list).take(maxThumbnails * 2).toList(),
+        if (includeChosenCovers && list.hasChosenCover)
+          const <String>[]
+        else
+          list.videoEventIds.take(maxThumbnails * 2).toList(),
     ];
     final outcomes = <String, _Outcome>{};
     await _lookUp({
+      ...chosen,
       for (final window in windows) ...window.take(maxThumbnails),
     }, outcomes);
     // Only lists left short by references that are gone or hidden read on.
@@ -83,18 +89,23 @@ class CuratedListThumbnailResolver {
           for (final ref in window)
             if (!outcomes.containsKey(ref)) ref,
     }, outcomes);
-    return [
-      for (var i = 0; i < lists.length; i++)
-        lists[i].copyWith(
-          thumbnailUrls: _preview(windows[i], outcomes, maxThumbnails).urls,
-        ),
-    ];
-  }
-
-  static Iterable<String> _previewOrder(CuratedList list) {
-    final cover = list.hasChosenCover ? list.coverEpisode : null;
-    if (cover == null) return list.videoEventIds;
-    return {cover, ...list.videoEventIds};
+    // Recheck policy after all reads. Keep chosen covers out of plain
+    // thumbnail URLs even when a different episode could fill the slot.
+    return (
+      lists: [
+        for (var i = 0; i < lists.length; i++)
+          lists[i].copyWith(
+            thumbnailUrls: _preview(windows[i], outcomes, maxThumbnails).urls,
+          ),
+      ],
+      covers: {
+        for (final address in chosen)
+          if (outcomes[address] case _Found(
+            :final video,
+          ) when !_hidesPreview(video))
+            address: video,
+      },
+    );
   }
 
   /// The thumbnails [window] shows with the [outcomes] known so far, and

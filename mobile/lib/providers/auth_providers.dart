@@ -536,16 +536,12 @@ Future<void> _setZendeskIdentity(
 ) async {
   try {
     final npub = NostrKeyUtils.encodePubKey(pubkeyHex);
-    final profile = await profileRepository?.getCachedProfile(
-      pubkey: pubkeyHex,
-    );
 
-    // 1. Store user info locally (for REST API fallback and lazy SDK init)
-    ZendeskSupportService.setUserIdentity(
-      displayName: profile?.bestDisplayName,
-      nip05: profile?.nip05,
-      npub: npub,
-    );
+    // 1. Store the account before anything is awaited, so a form the previous
+    // account is still sending sees the change. Its name follows below.
+    if (ZendeskSupportService.userNpub != npub) {
+      ZendeskSupportService.setUserIdentity(npub: npub);
+    }
 
     // 2. Store auth context so the first real support/reporting action lazily
     // initializes the native SDK and fetches a fresh pre-auth JWT (5-minute
@@ -567,6 +563,17 @@ Future<void> _setZendeskIdentity(
         category: LogCategory.system,
       );
     }
+
+    // 3. Add the cached name, unless the account changed during the read.
+    final profile = await profileRepository?.getCachedProfile(
+      pubkey: pubkeyHex,
+    );
+    if (ZendeskSupportService.userNpub != npub) return;
+    ZendeskSupportService.setUserIdentity(
+      displayName: profile?.bestDisplayName,
+      nip05: profile?.nip05,
+      npub: npub,
+    );
 
     Log.info(
       'Zendesk identity staged for authenticated user',

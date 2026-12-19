@@ -1288,6 +1288,21 @@ void main() {
       expect(signedFrom, clipSources);
     });
 
+    test('re-signs an export against the clips it shows', () async {
+      // c starts at 8 s, after the export stops at 6.3 s.
+      await VideoEditorRenderService.reproofRenderedClip(
+        clip: clip('export', const Duration(milliseconds: 6300)),
+        clips: [
+          clip('a', const Duration(seconds: 4)),
+          clip('b', const Duration(seconds: 4)),
+          clip('c', const Duration(seconds: 4)),
+        ],
+        editorStateHistory: const {},
+      );
+
+      expect(signedFrom, clipSources);
+    });
+
     test('names the sound tracks that went into the render', () async {
       await VideoEditorRenderService.proofRenderedVideo(
         output,

@@ -356,7 +356,7 @@ app goes to the background.
 
 ### Native desktop playback verification
 
-With Flutter 3.47.9 and the platform's native build dependencies installed,
+With Flutter 3.50.3 and the platform's native build dependencies installed,
 run on Linux:
 
 ```sh
