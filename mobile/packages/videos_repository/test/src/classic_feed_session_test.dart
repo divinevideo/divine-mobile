@@ -814,6 +814,83 @@ void main() {
       },
     );
 
+    test('batches swipes but keeps explicit feedback immediate', () async {
+      final requests = <ClassicRecommendationsRequest>[];
+      final session = ClassicFeedSession(
+        loadPage: (request) async {
+          requests.add(request);
+          return _page(List.generate(12, (i) => i + 1));
+        },
+      );
+      addTearDown(session.dispose);
+      await session.loadInitial();
+      for (var i = 1; i <= 5; i++) {
+        session.activate(i);
+        await session.settled;
+        session.recordInteraction(
+          ClassicFeedInteraction(
+            videoId: _id(i),
+            signal: i.isEven
+                ? ClassicFeedSignal.skip
+                : ClassicFeedSignal.completed,
+          ),
+        );
+        await session.settled;
+      }
+
+      expect(session.state.currentIndex, 5);
+      expect(requests.skip(1).map((r) => r.anchorVideoId), [_id(2), _id(5)]);
+      expect(requests.last.recentVideoIds, [1, 2, 3, 4, 5].map(_id));
+      session.recordInteraction(
+        ClassicFeedInteraction(videoId: _id(6), signal: ClassicFeedSignal.less),
+      );
+      await session.settled;
+      expect(
+        requests.last.recentInteractions.map((i) => i.videoId),
+        [1, 2, 3, 4, 5, 6].map(_id),
+      );
+      expect(
+        requests.last.recentInteractions.last.signal,
+        ClassicFeedSignal.less,
+      );
+    });
+
+    test('next page carries feedback queued behind an adaptive read', () async {
+      final pending = Completer<HomeFeedResult>();
+      final requests = <ClassicRecommendationsRequest>[];
+      final session = ClassicFeedSession(
+        loadPage: (request) async {
+          requests.add(request);
+          return switch (requests.length) {
+            1 => _page([1, 2, 3, 4], cursor: 'first'),
+            2 => pending.future,
+            _ => _page([7, 8], cursor: 'last'),
+          };
+        },
+      );
+      addTearDown(session.dispose);
+      await session.loadInitial();
+      session.activate(1);
+      final next = session.loadMore();
+      session.recordInteraction(
+        ClassicFeedInteraction(
+          videoId: _id(2),
+          signal: ClassicFeedSignal.positive,
+        ),
+      );
+      pending.complete(_page([5, 6], cursor: 'second'));
+      final result = await next;
+      await session.settled;
+
+      expect(requests.map((r) => r.cursor), [null, 'first', 'second']);
+      expect(requests.last.recentInteractions.single.videoId, _id(2));
+      expect(result.videos.map((v) => v.id), [7, 8].map(_id));
+      expect(
+        session.state.videos.map((v) => v.id),
+        [1, 2, 3, 5, 6, 7, 8].map(_id),
+      );
+    });
+
     group('loadMore', () {
       test('concurrent calls share one request for the next page', () async {
         final requests = <ClassicRecommendationsRequest>[];
