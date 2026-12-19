@@ -11,7 +11,9 @@ from pathlib import Path
 
 from publish_github_release import effective_version
 from release_train.android_distribution import retain_downloads
-from release_train.ledger import GhLedgerStore, LedgerError, record_android_rejection
+from release_train.ledger import (
+    ANDROID_IDENTITY_FIELDS, GhLedgerStore, LedgerError, record_android_rejection,
+)
 from release_train.providers import (
     DeferredReview, InvalidAndroidBundleError, Play, ProviderError, play_token,
     verify_flutter_libraries,
@@ -61,10 +63,9 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
 
     claim = f"artifacts/android-identities/{number}.json"
     receipt = f"uploads/android/{number}.json"
-    fields = ("number", "version", "sha", "digest", "build_id", "artifact_name")
-    binding = {key: record[key] for key in fields}
+    binding = {key: record[key] for key in ANDROID_IDENTITY_FIELDS}
 
-    def check_identity(prior, keys=fields):
+    def check_identity(prior, keys=ANDROID_IDENTITY_FIELDS):
         if any(prior.get(k) != binding[k] for k in keys):
             raise ProviderError("Artifact identity is already spent; do not rebuild it")
 

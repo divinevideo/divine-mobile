@@ -8,6 +8,7 @@ import subprocess
 import time
 from typing import Protocol
 
+ANDROID_IDENTITY_FIELDS = ("number", "version", "sha", "digest", "build_id", "artifact_name")
 BOOTSTRAP_PATH = "allocations/bootstrap.json"
 _MAX_CONFLICT_RETRIES = 5
 ALLOWED_MACOS_DEFAULT_ENVS = frozenset({"PRODUCTION", "STAGING", "POC"})

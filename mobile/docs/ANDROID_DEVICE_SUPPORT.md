@@ -56,6 +56,17 @@ one identity in `artifacts/android-identities/<number>.json`. Concurrent
 publishers must match the same source, version, build ID, filename and
 bundle digest. Existing artifacts, upload receipts and APK manifests must
 agree on their shared identity fields, even after a partial ledger restore.
+The train rechecks all six identity fields before a retry can download,
+reject or submit the bundle. A conflict stops the retry without marking the
+number invalid. Legacy builds without an identity record still use the
+retained artifact and retry evidence.
+
+An APK manifest alone cannot establish whether the original build skipped
+Play. Replaying with `SKIP_PLAY_UPLOAD=true` cannot grant retry eligibility.
+Restore the original evidence before replaying. For a build with an
+identity record, both the planner and a queued retry require its original
+skip decision before offering a skipped bundle to Play.
+
 If only a receipt survives, the publisher restores its original release notes
 and timestamp so the six-hour wait does not restart.
 

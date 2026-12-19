@@ -42,6 +42,7 @@ from release_train.coordinator import (
     version_ack_key,
 )
 from release_train.ledger import (
+    ANDROID_IDENTITY_FIELDS,
     GhLedgerStore,
     LedgerError,
     claim_path,
@@ -1573,7 +1574,7 @@ class Runtime:
                 identity = self.ledger.read_json(claim_path) if claim_path in paths else None
                 if identity is not None and any(
                     identity.get(field) != artifact.get(field)
-                    for field in ("number", "version", "sha", "digest", "build_id", "artifact_name")
+                    for field in ANDROID_IDENTITY_FIELDS
                 ):
                     raise ProviderError("Retained Android artifact conflicts with build-recorded identity")
                 if (checking_play and not data.get("unreadable_play")
@@ -1581,9 +1582,7 @@ class Runtime:
                         and (identity is None or identity.get("play_upload_skipped") is True)
                         and evidence["ci_verified"] and evidence["build_finished"]):
                     data.setdefault("play_upload_candidates", []).append({
-                        field: artifact[field] for field in (
-                            "number", "version", "sha", "digest", "build_id", "artifact_name"
-                        )
+                        field: artifact[field] for field in ANDROID_IDENTITY_FIELDS
                     })
                 checking_play = False  # APK receipts do not affect Play eligibility.
                 if number not in wanted:
@@ -1991,18 +1990,13 @@ class Runtime:
         try:
             record = self.ledger.read_json(f"artifacts/android/{number}.json")
             claim_path = f"artifacts/android-identities/{number}.json"
-            paths = self.ledger.paths(refresh=True) if hasattr(self.ledger, "paths") else ()
-            identity = (
-                self.ledger.read_json(claim_path)
-                if isinstance(paths, (set, frozenset, list, tuple)) and claim_path in paths
-                else None
-            )
+            paths = self.ledger.paths(refresh=True)
+            identity = self.ledger.read_json(claim_path) if claim_path in paths else None
         except LedgerError:
             raise BeforeStoreMutationError(
                 f"Cannot read retained Android artifact {number}. Google Play was not contacted"
             ) from None
-        fields = ("number", "version", "sha", "digest", "build_id", "artifact_name")
-        for field in fields:
+        for field in ANDROID_IDENTITY_FIELDS:
             if record.get(field) != action.get(field):
                 raise BeforeStoreMutationError(
                     "Deferred AAB identity conflicts with build-recorded signed artifact"
@@ -2010,8 +2004,10 @@ class Runtime:
         if identity is not None:
             if identity.get("play_bundle_error"):
                 raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
-            for field in fields:
-                if identity.get(field) != action.get(field):
+            if record.get("play_upload_skipped") is True and identity.get("play_upload_skipped") is not True:
+                raise BeforeStoreMutationError("Cannot verify original Play skip decision for retained AAB")
+            for field in ANDROID_IDENTITY_FIELDS:
+                if field not in identity or identity[field] != action.get(field):
                     raise BeforeStoreMutationError(
                         "Deferred AAB identity conflicts with build-recorded identity"
                     )

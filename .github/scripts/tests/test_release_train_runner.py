@@ -415,11 +415,17 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual([d["number"] for d in snapshot["distribution"]["downloads"]], [10])
         self.assertFalse(snapshot["distribution"].get("play_upload_candidates"))
 
+        # A retry queued before the restore must also recheck the skip decision.
+        action = identity | {"kind": "retry-android-upload", "platform": "android"}
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(action)
+
         # With explicit skip evidence on the identity, Play retry is eligible.
         runtime.ledger.files["artifacts/android-identities/10.json"] = identity | {"play_upload_skipped": True}
         snapshot2 = {"cm": [{"id": "cm-1", "platform": "android", "status": "finished"}]}
         runtime.collect_distribution(snapshot2, {})
         self.assertEqual([c["number"] for c in snapshot2["distribution"]["play_upload_candidates"]], [10])
+        self.assertEqual(runtime.retry_artifact_record(action), artifact)
 
     def bundle_retry(self, contents=None):
         import hashlib
@@ -1395,16 +1401,11 @@ class RetryIdentityTest(unittest.TestCase):
     def test_deferred_digest_is_checked_before_upload(self):
         from release_train.runner import Runtime
 
-        class Ledger:
-            def read_json(self, path):
-                return record
-
         class Play:
             def upload(self, *args):
                 raise AssertionError("mismatched bytes must not be uploaded")
 
         runtime = Runtime.__new__(Runtime)
-        runtime.ledger = Ledger()
         runtime.play = Play()
         record = {
             "number": 10,
@@ -1415,6 +1416,7 @@ class RetryIdentityTest(unittest.TestCase):
             "artifact_name": "app.aab",
             "release_notes": release_train_fakes.release_notes_bundle('android'),
         }
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
         runtime.cm = lambda *args: {
             "data": {
                 "commit": {"hash": "a" * 40},
@@ -1520,12 +1522,8 @@ class MissingRetainedArtifactTest(unittest.TestCase):
             "release_notes": release_train_fakes.release_notes_bundle('android'),
         }
 
-        class Ledger:
-            def read_json(self, path):
-                return record
-
         runtime = Runtime.__new__(Runtime)
-        runtime.ledger = Ledger()
+        runtime.ledger = release_train_fakes.MemoryLedgerStore({"artifacts/android/10.json": record})
         runtime.cm = lambda *args: {
             "data": {"commit": {"hash": "a" * 40}, "artifacts": []}
         }
@@ -1603,9 +1601,19 @@ class ReleaseNotesConsumerTest(unittest.TestCase):
             def upload(self, path, number, digest, *, notes):
                 uploaded.append((number, notes))
         runtime.play = Play()
-        with patch('release_train.release_notes.ensure_bundle', side_effect=AssertionError('Retained notes must not regenerate')):
-            runtime.execute(record | {'kind': 'retry-android-upload', 'platform': 'android'}, {}, {'android': {'production': [{'number': 11, 'sha': 'd' * 40}]}})
-        self.assertEqual(uploaded, [(10, bundle['google_play'])])
+        for bound in (False, True):
+            with self.subTest(bound=bound), patch(
+                'release_train.release_notes.ensure_bundle',
+                side_effect=AssertionError('Retained notes must not regenerate'),
+            ):
+                if bound:
+                    runtime.ledger.files["artifacts/android-identities/10.json"] = {
+                        key: record[key] for key in runner.ANDROID_IDENTITY_FIELDS
+                    }
+                uploaded.clear()
+                runtime.execute(record | {'kind': 'retry-android-upload', 'platform': 'android'}, {},
+                                {'android': {'production': [{'number': 11, 'sha': 'd' * 40}]}})
+                self.assertEqual(uploaded, [(10, bundle['google_play'])])
 
     def test_android_retry_rejects_notes_from_other_source_before_upload(self):
         import hashlib
@@ -1938,6 +1946,7 @@ class NotesPreparationJournalTest(unittest.TestCase):
                 runtime = runner.Runtime.__new__(runner.Runtime)
                 runtime.env = {"CODEMAGIC_API_TOKEN": "fixture"}
                 runtime.ledger = Mock()
+                runtime.ledger.paths.return_value = {"artifacts/android/10.json"}
                 reads = 1 if fault == "first read" else 2
                 if fault.endswith("read"):
                     runtime.ledger.read_json.side_effect = (
