@@ -177,49 +177,56 @@ void main() {
       );
     }
 
-    test('keeps a form when only the signer is replaced', () async {
-      final started = Completer<void>();
-      final initialize = Completer<bool>();
-      var tickets = 0;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-            if (call.method == 'initialize') {
-              started.complete();
-              return initialize.future;
-            }
-            if (call.method == 'createTicket') tickets++;
-            return true;
-          });
-      ZendeskSupportService.configure(
-        appId: 'test-app',
-        clientId: 'test-client',
-        zendeskUrl: 'https://example.test',
-      );
-      ZendeskSupportService.setTestHooks(
-        jwtIdentityRefresh: ({
-          required nip98Service,
-          required relayManagerUrl,
-        }) async => true,
-      );
-      ZendeskSupportService.setUserIdentity(
-        npub: Nip19.encodePubKey(syntheticTestPubkey),
-      );
+    test(
+      'keeps a form when the signer is replaced during SDK startup',
+      () async {
+        final started = Completer<void>();
+        final initialize = Completer<bool>();
+        var tickets = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'initialize') {
+                started.complete();
+                return initialize.future;
+              }
+              if (call.method == 'createTicket') tickets++;
+              return true;
+            });
+        ZendeskSupportService.configure(
+          appId: 'test-app',
+          clientId: 'test-client',
+          zendeskUrl: 'https://example.test',
+        );
+        ZendeskSupportService.setTestHooks(
+          jwtIdentityRefresh: ({
+            required nip98Service,
+            required relayManagerUrl,
+          }) async => true,
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey(syntheticTestPubkey),
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example.test',
+        );
 
-      final submitted = ZendeskSupportService.createFeatureRequest(
-        subject: 'Drag to reorder',
-        description: 'Let me change the order of these items.',
-        userPubkey: syntheticTestPubkey,
-      );
-      await started.future;
-      ZendeskSupportService.storeAuthContext(
-        nip98Service: _FakeNip98AuthService(),
-        relayManagerUrl: 'https://relay.example.test',
-      );
-      initialize.complete(true);
+        final submitted = ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+          userPubkey: syntheticTestPubkey,
+        );
+        await started.future;
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example.test',
+        );
+        initialize.complete(true);
 
-      expect(await submitted, isTrue);
-      expect(tickets, 1);
-    });
+        expect(await submitted, isTrue);
+        expect(tickets, 1);
+      },
+    );
 
     test('cancels a form when its account signs out', () async {
       final started = Completer<void>();
