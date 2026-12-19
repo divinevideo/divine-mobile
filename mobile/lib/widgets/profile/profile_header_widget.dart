@@ -456,7 +456,6 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                       about: about,
                       displayNameHint: displayNameHint,
                       isVanished: isVanished,
-                      accentColor: profileColor,
                       isOwnProfile: widget.isOwnProfile,
                       monetizationLinks: monetizationLinksForCurrentStorefront(
                         effectiveProfile?.enabledMonetizationLinks ?? const [],

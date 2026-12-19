@@ -14,9 +14,8 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:profile_repository/profile_repository.dart';
 
-/// Unique identifier display (confirmed Divine username, NIP-05, or full npub
-/// with ellipsis).
-/// Uses profile accent color when available, falls back to vineGreen.
+/// Unique identifier display (confirmed Divine username, NIP-05, or the npub
+/// shortened by [truncateNpubForDisplay]).
 /// Shows your own Divine username as its `username.divine.video` domain.
 /// Hides unverified NIP-05s for other profiles (potential impersonation).
 /// Tapping copies the subdomain URL only once ownership is confirmed, by the
@@ -27,7 +26,6 @@ class ProfileUniqueIdentifier extends ConsumerWidget {
     required this.userIdHex,
     required this.profile,
     required this.isOwnProfile,
-    this.accentColor,
     super.key,
   });
 
@@ -39,9 +37,6 @@ class ProfileUniqueIdentifier extends ConsumerWidget {
 
   /// Whether the signed-in viewer owns the profile.
   final bool isOwnProfile;
-
-  /// Optional accent color (from profile color) for the link text and icon.
-  final Color? accentColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

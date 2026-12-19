@@ -9,7 +9,6 @@ class _ProfileNameAndBio extends StatelessWidget {
     required this.monetizationLinks,
     this.displayNameHint,
     this.isVanished = false,
-    this.accentColor,
   });
 
   final UserProfile? profile;
@@ -27,9 +26,6 @@ class _ProfileNameAndBio extends StatelessWidget {
   /// Suppresses the generated-from-pubkey fallback name: for a deleted account
   /// that fallback reads as a real (if odd) handle rather than as an absence.
   final bool isVanished;
-
-  /// Optional accent color (from profile color) for links/buttons.
-  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +54,6 @@ class _ProfileNameAndBio extends StatelessWidget {
                   userIdHex: userIdHex,
                   profile: profile,
                   isOwnProfile: isOwnProfile,
-                  accentColor: accentColor,
                 ),
               ),
               _ProfileHeaderNameRow(
