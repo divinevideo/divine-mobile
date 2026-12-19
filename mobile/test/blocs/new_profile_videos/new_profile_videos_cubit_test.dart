@@ -256,6 +256,31 @@ void main() {
     );
 
     test(
+      'follows a full API page even if the parallel relay times out',
+      () async {
+        final page = List.generate(100, (i) => _video(102 - i));
+        rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
+        Stream<List<VideoEvent>> partial() async* {
+          yield page;
+          throw TimeoutException('relay timeout');
+        }
+
+        stub(partial());
+        when(
+          () => videos.watchVideosByAuthors(
+            publishedAfter: 1,
+            authorPubkeys: [_person],
+            limit: 100,
+            until: 3,
+          ),
+        ).thenAnswer((_) => Stream.value([page.last, first]));
+        final card = observe();
+        await pumpEventQueue();
+        expect(card.state.videos, [first]);
+      },
+    );
+
+    test(
       'an older API page cannot roll back a relay edit in overflow',
       () async {
         final page = List.generate(100, (i) => _video(102 - i));

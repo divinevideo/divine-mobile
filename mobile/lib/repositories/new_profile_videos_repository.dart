@@ -187,15 +187,22 @@ class NewProfileVideosRepository {
         found[key] = {};
       }
       int? until;
+      (Object, StackTrace)? incomplete;
       while (active.isNotEmpty) {
         var page = <VideoEvent>[];
-        await for (final videos in _videos().watchVideosByAuthors(
+        final snapshots = _videos().watchVideosByAuthors(
           authorPubkeys: active.keys.toList(),
           limit: _pageSize,
           publishedAfter:
               active.values.map((e) => e.since!).reduce(min) ~/ 1000,
           until: until,
-        )) {
+        );
+        // A healthy source can still supply a full page when its peer
+        // times out. Defer the error until its cursor stops advancing.
+        final pages = snapshots.handleError((Object error, StackTrace stack) {
+          incomplete ??= (error, stack);
+        });
+        await for (final videos in pages) {
           active.removeWhere(stale);
           if (active.isEmpty) break;
           page = videos;
@@ -236,6 +243,10 @@ class NewProfileVideosRepository {
         active.removeWhere(
           (key, e) => e.since! >= boundary || !batch.containsKey(key),
         );
+      }
+      final failure = incomplete;
+      if (failure != null) {
+        Error.throwWithStackTrace(failure.$1, failure.$2);
       }
       batch.removeWhere(stale);
       for (final item in batch.entries) {
