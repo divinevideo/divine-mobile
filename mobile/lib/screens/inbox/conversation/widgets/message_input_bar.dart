@@ -599,6 +599,8 @@ class _MessageInputBarState extends State<MessageInputBar>
                                     ? null
                                     : widget.attachments,
                                 style: fieldStyle,
+                                // Field honours font scaling (#4620): no
+                                // withNoTextScaling.
                                 fieldBuilder: (verticalPadding) =>
                                     _FieldSemantics(
                                       identifier:
@@ -609,8 +611,9 @@ class _MessageInputBarState extends State<MessageInputBar>
                                         controller: _controller,
                                         focusNode: _focusNode,
                                         enabled: widget.enabled,
-                                        // Read-only keeps the keyboard down while the emoji
-                                        // panel stands in for it; the cursor stays.
+                                        // Read-only keeps the keyboard down
+                                        // while the emoji panel stands in for
+                                        // it; the cursor stays.
                                         readOnly:
                                             _emojiOpen && _hasSoftKeyboard,
                                         showCursor: true,
@@ -624,16 +627,16 @@ class _MessageInputBarState extends State<MessageInputBar>
                                         keyboardType: TextInputType.multiline,
                                         textCapitalization:
                                             widget.textCapitalization,
-                                        // DMs: Return = newline; send via button only
-                                        // (#4620).
+                                        // DMs: Return = newline; send via
+                                        // button only (#4620).
                                         textInputAction: widget.sendsOnEnter
                                             ? TextInputAction.send
                                             : TextInputAction.newline,
                                         onSubmitted: widget.sendsOnEnter
                                             ? (_) => _handleSend()
                                             : null,
-                                        // A raw TextField leaves spell check off unless a
-                                        // config is passed.
+                                        // A raw TextField leaves spell check
+                                        // off unless a config is passed.
                                         spellCheckConfiguration:
                                             widget.checksSpelling
                                             ? DivineTextField
