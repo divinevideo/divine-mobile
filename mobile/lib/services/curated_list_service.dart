@@ -164,6 +164,7 @@ class CuratedListService extends ChangeNotifier {
       isPublicationAuthorized: (target) =>
           _defaultAuthority.canPublish(target) && _relayEvidence.allows(target),
       onPublicationAccepted: _defaultAuthority.accepted,
+      onRevisionReplaced: _relayEvidence.replaced,
       persistSignedDefault: defaultSignedIntentStore == null
           ? null
           : (event) => _sessions.runCurrent<bool>(

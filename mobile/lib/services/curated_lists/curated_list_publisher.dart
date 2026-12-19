@@ -33,6 +33,7 @@ class CuratedListPublisher {
     required bool Function() isCurrentSession,
     required CuratedListPublicationAuthorization isPublicationAuthorized,
     void Function(CuratedList target, Event event)? onPublicationAccepted,
+    void Function(String eventId)? onRevisionReplaced,
     Future<bool> Function(Event event)? persistSignedDefault,
   }) : _client = client,
        _gateway = gateway,
@@ -43,6 +44,7 @@ class CuratedListPublisher {
        _isCurrentSession = isCurrentSession,
        _isPublicationAuthorized = isPublicationAuthorized,
        _onPublicationAccepted = onPublicationAccepted,
+       _onRevisionReplaced = onRevisionReplaced,
        _persistSignedDefault = persistSignedDefault;
 
   final NostrClient _client;
@@ -55,6 +57,7 @@ class CuratedListPublisher {
   final bool Function() _isCurrentSession;
   final CuratedListPublicationAuthorization _isPublicationAuthorized;
   final void Function(CuratedList target, Event event)? _onPublicationAccepted;
+  final void Function(String eventId)? _onRevisionReplaced;
 
   final Future<bool> Function(Event event)? _persistSignedDefault;
 
@@ -313,6 +316,14 @@ class CuratedListPublisher {
       }
       // Failure of advisory redaction does not undo an accepted replacement.
       // Its IDs remain stored for a later sync, without claiming erasure.
+      // The sent revision is now the one held here, so a relay still serving
+      // the revisions it replaced is behind.
+      for (final id in {
+        current.nostrEventId,
+        current.localEditDraft?.baseline.nostrEventId,
+      }) {
+        if (id != null && id != event.id) _onRevisionReplaced?.call(id);
+      }
       if (relayAccepted) _onPublicationAccepted?.call(target, event);
       await retryPlaintextRedactions(target.authorScopedId);
       return true;
