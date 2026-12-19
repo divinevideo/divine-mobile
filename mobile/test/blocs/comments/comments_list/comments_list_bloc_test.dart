@@ -458,7 +458,7 @@ void main() {
             (state) => state.commentsById.length == 51,
           );
           b.add(const CommentsLoadRequested());
-          await merged;
+          await merged.timeout(const Duration(seconds: 10));
         },
         verify: (b) {
           expect(b.state.commentsById.length, 51);
