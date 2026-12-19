@@ -27032,6 +27032,57 @@ void main() {
         expect(page, hasLength(3));
       });
 
+      for (final cached in [false, true]) {
+        test('reports a people-list timeout after only hidden rows '
+            '(cached refill: $cached)', () async {
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer((call) async {
+            final filter =
+                (call.positionalArguments.single as List<Filter>).single;
+            final refill = filter.until != null;
+            return (
+              events: [if (!refill || cached) relayVideo(1)],
+              timedOut: refill,
+              noRelays: false,
+            );
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            blockFilter: (author) => author == memberKey(1),
+          );
+          await expectLater(
+            repo.watchVideosByAuthors(authorPubkeys: [memberKey(1)], limit: 1),
+            emitsError(isA<RelayReadUnavailableException>()),
+          );
+        });
+      }
+
+      test(
+        'an incomplete empty API page cannot mask a failed relay read',
+        () async {
+          final api = availableApi();
+          answerApi(api, (call) async {
+            if (call.namedArguments[#offset] != 0) throw Exception('offline');
+            return pageOf([statsFor(1)], hasMore: true);
+          });
+          final failure = Exception('relay down');
+          failRelays(failure);
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+            blockFilter: (author) => author == memberKey(1),
+          );
+          await expectLater(
+            repo.watchVideosByAuthors(authorPubkeys: [memberKey(1)], limit: 1),
+            emitsError(same(failure)),
+          );
+        },
+      );
+
       test('refills a relay page shortened by a hidden author', () async {
         when(
           () => mockNostrClient.queryEventsDetailed(

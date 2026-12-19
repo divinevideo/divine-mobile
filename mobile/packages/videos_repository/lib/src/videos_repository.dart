@@ -6302,16 +6302,16 @@ class VideosRepository {
     // Read alongside Funnelcake. Ignored so that a failure is not reported
     // as unhandled when the listener cancels before it is awaited; the await
     // below still receives it.
-    Exception? refillError;
-    void incomplete(Exception error) => refillError ??= error;
+    Exception? relayError;
     final relayRead = _videosByAuthorsFromRelays(
       authorPubkeys,
-      onIncomplete: incomplete,
+      onIncomplete: (error) => relayError ??= error,
       publishedAfter: publishedAfter,
       limit: limit,
       until: until,
     )..ignore();
 
+    Exception? apiError;
     List<VideoEvent>? fromApi;
     final api = _funnelcakeApiClient;
     if (api != null && api.isAvailable) {
@@ -6319,13 +6319,13 @@ class VideosRepository {
         fromApi = await _videosByAuthorsFromApi(
           api,
           authorPubkeys,
-          onIncomplete: incomplete,
+          onIncomplete: (error) => apiError ??= error,
           publishedAfter: publishedAfter,
           limit: limit,
           until: until,
         );
       } on Exception catch (error, stackTrace) {
-        incomplete(error);
+        apiError = error;
         Log.warning(
           'Members feed API read failed; reading relays alone',
           name: 'VideosRepository',
@@ -6335,6 +6335,9 @@ class VideosRepository {
         );
       }
     }
+    // Only a completed read can establish that a people list is empty.
+    // A partial page is still useful if any rows survived local filters.
+    if (apiError != null && fromApi != null && fromApi.isEmpty) fromApi = null;
     if (fromApi != null && fromApi.isNotEmpty) yield fromApi;
 
     final List<VideoEvent> relayVideos;
@@ -6364,11 +6367,13 @@ class VideosRepository {
     if (merged != null) {
       yield merged;
     } else if (fromApi == null || fromApi.isEmpty) {
+      if (fromApi == null && relayError != null) throw relayError!;
       yield const [];
     }
     // A profile may show the usable rows immediately, but must retry a
     // partial read instead of treating it as the end of the author's posts.
-    if (publishedAfter != null && refillError != null) throw refillError!;
+    final refillError = relayError ?? apiError;
+    if (publishedAfter != null && refillError != null) throw refillError;
   }
 
   /// [apiVideos] with the [relayVideos] they lack, newest first, at most
