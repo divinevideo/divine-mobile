@@ -314,6 +314,7 @@ class _PanelBodyState extends State<_PanelBody> {
       fit: StackFit.expand,
       children: [
         _PanelPage(
+          key: const ValueKey(DesktopStageTab.about),
           isShown: widget.tab == DesktopStageTab.about,
           child: VideoMetadataPanel(
             video: item.video,
@@ -323,6 +324,7 @@ class _PanelBodyState extends State<_PanelBody> {
         ),
         if (_commentsOpened)
           _PanelPage(
+            key: const ValueKey(DesktopStageTab.comments),
             isShown: showsComments,
             child: _PanelComments(
               item: item,
@@ -332,6 +334,7 @@ class _PanelBodyState extends State<_PanelBody> {
           ),
         if (_creatorOpened)
           _PanelPage(
+            key: const ValueKey(DesktopStageTab.creator),
             isShown: showsCreator,
             child: DesktopStageCreator(video: item.video),
           ),
@@ -343,7 +346,11 @@ class _PanelBodyState extends State<_PanelBody> {
 /// Keeps [child] alive but out of sight, reach and focus while its tab is
 /// not the one showing.
 class _PanelPage extends StatelessWidget {
-  const _PanelPage({required this.isShown, required this.child});
+  const _PanelPage({
+    required this.isShown,
+    required this.child,
+    required super.key,
+  });
 
   final bool isShown;
   final Widget child;

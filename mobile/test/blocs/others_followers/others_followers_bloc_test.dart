@@ -1,6 +1,8 @@
 // ABOUTME: Tests for OthersFollowersBloc - another user's followers list
 // ABOUTME: Tests loading from repository, error handling, and follow operations
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -736,6 +738,69 @@ void main() {
       const unfollow = OthersFollowersDecrementRequested(
         testCurrentUserPubkey,
       );
+
+      for (final wasFollowing in [false, true]) {
+        for (final viewerListed in wasFollowing ? [false, true] : [false]) {
+          for (final fails in [false, true]) {
+            test(
+              'late merge keeps ${wasFollowing ? 'unfollow' : 'follow'} '
+              'when viewer is ${viewerListed ? 'listed' : 'absent'} '
+              'and publish ${fails ? 'fails' : 'succeeds'}',
+              () async {
+                final target = validPubkey('target');
+                final results =
+                    StreamController<CacheResult<FollowersSnapshot>>();
+                var following = wasFollowing;
+                when(() => mockFollowRepository.isFollowing(target))
+                    .thenAnswer((_) => following);
+                when(
+                  () => mockFollowRepository.watchOthersFollowersCached(target),
+                ).thenAnswer((_) => results.stream);
+                final bloc = createBloc();
+                addTearDown(bloc.close);
+                addTearDown(results.close);
+                final early = [
+                  validPubkey('existing'),
+                  if (viewerListed) testCurrentUserPubkey,
+                ];
+                void snapshot(List<String> pubkeys) => results.add(
+                  CacheResult.live(
+                    FollowersSnapshot(pubkeys: pubkeys, count: 10),
+                  ),
+                );
+
+                bloc.add(OthersFollowersListLoadRequested(target));
+                snapshot(early);
+                await pumpEventQueue();
+                expect(bloc.state.followerCount, 10);
+                following = !wasFollowing;
+                bloc.add(following ? follow : unfollow);
+                await pumpEventQueue();
+                final edited = following ? 11 : 9;
+                expect(bloc.state.followerCount, edited);
+
+                final relay = validPubkey('relay');
+                snapshot([...early, relay]);
+                await pumpEventQueue();
+                expect(bloc.state.followersPubkeys, contains(relay));
+                expect(bloc.state.followerCount, edited);
+                expect(bloc.state.isFollowingTarget, following);
+                expect(
+                  bloc.state.followersPubkeys.contains(testCurrentUserPubkey),
+                  following,
+                );
+                if (fails) {
+                  following = wasFollowing;
+                  bloc.add(following ? follow : unfollow);
+                  await pumpEventQueue();
+                  expect(bloc.state.followerCount, 10);
+                  expect(bloc.state.isFollowingTarget, wasFollowing);
+                }
+              },
+            );
+          }
+        }
+      }
 
       blocTest<OthersFollowersBloc, OthersFollowersState>(
         'raises the count shown by one and lists the viewer',
