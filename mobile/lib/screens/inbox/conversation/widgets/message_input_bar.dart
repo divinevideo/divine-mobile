@@ -569,8 +569,9 @@ class _MessageInputBarState extends State<MessageInputBar>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // With less room than it wants, the bar gives up lines of text:
-              // the field scrolls, and the actions and send stay in view.
+              // With less room than it wants, the bar gives up lines of text
+              // first: the field scrolls, and a line of it and send stay in
+              // view.
               Flexible(
                 child: _ComposerWithSuggestions(
                   suggestions: widget.suggestions,
@@ -1258,8 +1259,11 @@ double _preferredLineHeight(BuildContext context, TextStyle style) {
   return height;
 }
 
-/// Keeps the field and actions reachable when the keyboard consumes most of
-/// the available space. Secondary controls move into the scrolling action row.
+/// Shares the bar's height between [suggestions], above the field, and what
+/// [builder] draws, so a line of text and send stay in view. As the height
+/// runs short it shrinks the padding, moves the attachment, the suggestions
+/// and the footer into the row of actions, and stops send growing with the
+/// text size.
 class _ComposerWithSuggestions extends StatelessWidget {
   const _ComposerWithSuggestions({
     required this.suggestions,
