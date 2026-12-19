@@ -45,6 +45,7 @@ void main() {
       EdgeInsets viewInsets = EdgeInsets.zero,
       VideoEditorProviderState? state,
       ClipManagerState? timeline,
+      VoidCallback? onPost,
     }) {
       return ProviderScope(
         overrides: [
@@ -61,6 +62,7 @@ void main() {
           videoEditorProvider.overrideWith(
             () => _MockVideoEditorNotifier(
               state ?? VideoEditorProviderState(),
+              onPost,
             ),
           ),
         ],
@@ -144,6 +146,63 @@ void main() {
       await tester.pumpWidget(buildWidget());
 
       expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
+    });
+
+    testWidgets('only retries membership when the final episode is up', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+      var posts = 0;
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: clip,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: clip.duration,
+            seriesEpisodeNotAdded: '34236:${'a' * 64}:second',
+          ),
+          timeline: ClipManagerState(
+            clips: [clip],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+          onPost: () => posts++,
+        ),
+      );
+      expect(find.byType(VideoMetadataFormFields), findsNothing);
+      expect(find.byType(VideoMetadataCaptureClipPreview), findsNothing);
+      expect(find.byType(DivineEpisodeThumb), findsNothing);
+      expect(find.text(l10n.publishErrorSeriesEpisodeNotAdded), findsOneWidget);
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+      expect(posts, 1);
+    });
+
+    testWidgets('keeps the next episode editable when a prior append failed', (
+      tester,
+    ) async {
+      final clip = testClip.copyWith(duration: const Duration(seconds: 12));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            seriesPublishedUntil: const Duration(seconds: 6),
+            seriesEpisodeNotAdded: '34236:${'a' * 64}:first',
+          ),
+          timeline: ClipManagerState(
+            clips: [clip],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<VideoMetadataFormFields>(
+              find.byType(VideoMetadataFormFields),
+            )
+            .seriesPartIndex,
+        1,
+      );
+      expect(find.byType(VideoMetadataCaptureClipPreview), findsOneWidget);
     });
 
     testWidgets('a cut in a posted part does not renumber the next form', (
@@ -269,7 +328,15 @@ class _MockClipManagerNotifier extends ClipManagerNotifier {
 }
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
-  _MockVideoEditorNotifier(this._state);
+  _MockVideoEditorNotifier(this._state, this.onPost);
+
+  final VoidCallback? onPost;
+
+  @override
+  Future<void> createRequestedSeries() async {}
+
+  @override
+  Future<void> postVideo(BuildContext context) async => onPost?.call();
 
   final VideoEditorProviderState _state;
 
