@@ -1800,7 +1800,8 @@ class BadgeRepository {
   ///
   /// The relays have the last word, since they hold the list its owner signed
   /// and who else was awarded each badge. A badge already shown keeps its
-  /// place, so none moves under a finger.
+  /// place, so none moves under a finger. The viewer's own profile skips the
+  /// index, which lags a change they just made, and takes the relays' order.
   ///
   /// A read started again while badges are on screen, as when the relays
   /// connect, passes them as [showing] and starts from them rather than from
@@ -1951,7 +1952,8 @@ class BadgeRepository {
     }
   }
 
-  /// The relays' badges for [pubkey], or null when they hold no list.
+  /// The relays' badges for [pubkey], or null when they hold no list, did not
+  /// answer, or the read failed.
   Future<List<ProfileBadgeViewData>?> _relayAcceptedBadges(
     String pubkey,
   ) async {
@@ -1969,8 +1971,8 @@ class BadgeRepository {
     }
   }
 
-  /// Loads the badges [pubkey] shows on their profile from the relays, in
-  /// their order.
+  /// Loads the badges [pubkey] shows on their profile from the relays and
+  /// this device's cache, in their order.
   Future<List<ProfileBadgeViewData>> loadAcceptedBadgesForProfile(
     String pubkey,
   ) async => await _acceptedBadges(pubkey, _queryRelays) ?? const [];
@@ -2003,9 +2005,10 @@ class BadgeRepository {
   /// The relays' answer supplemented by saved events.
   ///
   /// An unanswered profile list read stays empty so a cached list cannot
-  /// masquerade as a relay answer. Once a list is found, its definitions
-  /// and immutable award events can be read from either source, even if
-  /// the relay returned nothing for an individual detail query.
+  /// masquerade as a relay answer. When the relays do answer, a newer saved
+  /// list can still win. Once a list is found, its definitions and immutable
+  /// award events can be read from either source, even if the relay returned
+  /// nothing for an individual detail query.
   Future<List<Event>> _queryRelaysThenSaved(Filter filter) async {
     final fromRelays = await _nostrClient.queryEvents([
       filter,
@@ -2122,8 +2125,10 @@ class BadgeRepository {
     };
   }
 
-  // Keep a null value for a returned but malformed award. A missing key
-  // alone means we could not retrieve the event to validate the reference.
+  /// The award events with [eventIds], parsed, by id.
+  ///
+  /// A returned but malformed award maps to null. A missing key means the
+  /// event could not be read, so the reference could not be checked.
   Future<Map<String, Nip58BadgeAward?>> _awardsById(
     Set<String> eventIds,
     _BadgeEventReader read,
