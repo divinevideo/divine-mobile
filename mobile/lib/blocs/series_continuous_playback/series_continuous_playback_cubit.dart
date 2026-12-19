@@ -104,6 +104,9 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   }
 
   /// Plays while [exposed] and the viewer has not paused it.
+  ///
+  /// On an explicit-Play host, covering the player means it waits for a new
+  /// Play.
   void exposureChanged({required bool exposed}) {
     if (exposed == state.exposed) return;
     emitIfOpen(
@@ -120,7 +123,8 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   /// Pauses or resumes, as the viewer asked.
   ///
   /// The player decides which: one that is not running resumes, also when
-  /// something other than the viewer paused it.
+  /// something other than the viewer paused it. Ignored while the player is
+  /// off screen.
   void togglePlayback() {
     if (!state.isReady || !state.exposed) return;
     final running = player.state.isPlaying || player.state.isBuffering;

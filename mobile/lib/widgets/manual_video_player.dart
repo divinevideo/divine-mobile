@@ -10,7 +10,8 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Native surface with an initial Play affordance on Mac-hosted apps.
+/// Native surface with a Play control while a Mac-hosted player waits for
+/// the viewer: before it first plays, and whenever it is paused or done.
 class ManualVideoPlayer extends StatelessWidget {
   const ManualVideoPlayer({
     required this.controller,
@@ -20,9 +21,17 @@ class ManualVideoPlayer extends StatelessWidget {
     super.key,
   });
 
+  /// The player to show, or `null` while it loads.
   final DivineVideoPlayerController? controller;
+
+  /// Shown until the player renders its first frame.
   final Widget? placeholder;
+
+  /// Whether the placeholder fades into the first frame.
   final bool crossFadePlaceholder;
+
+  /// Called when the viewer taps Play, before the play is sent; a play the
+  /// app lost eligibility for in between is dropped after it.
   final VoidCallback? onPlayRequested;
 
   @override
@@ -51,8 +60,13 @@ class ManualPlaybackGate extends ConsumerWidget {
     super.key,
   });
 
+  /// The player the Play control starts.
   final DivineVideoPlayerController controller;
+
+  /// The surface the control sits over.
   final Widget child;
+
+  /// See [ManualVideoPlayer.onPlayRequested].
   final VoidCallback? onPlayRequested;
 
   @override

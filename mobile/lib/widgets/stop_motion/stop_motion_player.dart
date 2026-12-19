@@ -28,7 +28,8 @@ import 'package:unified_logger/unified_logger.dart';
 /// Two modes:
 ///
 /// * **Autonomous** ([position] is `null`): runs its own [Ticker] and loops
-///   continuously. Honors the platform reduce-motion setting — when animations
+///   continuously while playback is eligible; on a Mac host it first waits
+///   for Play. Honors the platform reduce-motion setting — when animations
 ///   are disabled it holds the first frame statically. Used by standalone
 ///   previews (metadata / clip preview) that have no external timeline.
 /// * **Controlled** ([position] is non-null): renders the frame at the supplied
@@ -52,7 +53,7 @@ class StopMotionPlayer extends ConsumerStatefulWidget {
 
   /// When non-null, the player is *controlled*: it renders the frame at this
   /// composition position and does not run its own ticker. When `null` the
-  /// player self-drives a continuous loop.
+  /// player drives its own loop.
   ///
   /// The end of the sequence holds the last still rather than wrapping — the
   /// editor's playhead clamps to the composition total inclusive, so the total

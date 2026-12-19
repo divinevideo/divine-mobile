@@ -15,7 +15,9 @@ bool playbackFollowsWindowFocus() =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
 /// Window focus affects playback on macOS without suspending feed readiness.
-/// Other platforms retain their existing foreground playback policy.
+/// Other platforms retain their existing foreground playback policy, except
+/// that an iOS build running on a Mac also receives the native focus and
+/// sleep signal through [DivineVideoPlayerController.hostForegroundChanges].
 final playbackWindowFocusedProvider =
     NotifierProvider<PlaybackWindowFocused, bool>(PlaybackWindowFocused.new);
 
@@ -60,15 +62,19 @@ final playbackEligibleProvider = Provider<bool>((ref) {
   return foreground && focused;
 });
 
-/// Native host policy also covers iOS installs running on Apple Silicon Macs.
+/// Whether this host makes viewers press Play: the macOS build, and an iOS
+/// build running on a Mac.
 final explicitPlaybackRequiredProvider = FutureProvider<bool>((ref) {
   return DivineVideoPlayerController.requiresExplicitPlaybackOnHost();
 });
 
-/// Invalidates a pending user Play request across background/refocus round trips.
+/// Moves on whenever playback stops being eligible, so a Play tap can tell
+/// that it went stale before it reached the player.
 final playbackRequestEpochProvider =
     NotifierProvider<PlaybackRequestEpoch, int>(PlaybackRequestEpoch.new);
 
+/// Counts the moments playback stopped being eligible: the app leaving the
+/// foreground, the window losing focus, and the Mac host sleeping.
 class PlaybackRequestEpoch extends Notifier<int> {
   @override
   int build() {
