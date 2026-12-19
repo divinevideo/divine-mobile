@@ -6206,6 +6206,46 @@ class AppLocalizationsRo extends AppLocalizations {
       'Încă n-ai liste. Fă una pentru buclele pe care vrei să le ții împreună.';
 
   @override
+  String get seriesCoverLabel => 'Copertă';
+
+  @override
+  String get seriesCoverPickerTitle => 'Alege o copertă';
+
+  @override
+  String get seriesEditInfoAction => 'Editează informațiile seriei';
+
+  @override
+  String get seriesNameLabel => 'Numele seriei';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Lasă-i pe alții să vadă această serie';
+
+  @override
+  String get seriesDeleteAction => 'Șterge seria';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Ștergi seria?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Asta elimină seria de pe relay-uri. Videoclipurile din serie nu vor fi șterse.';
+
+  @override
+  String get seriesDeleteFailed => 'Nu am putut șterge seria';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'La salvare, coperta aleasă va fi eliminată. Doar tu poți vedea lista de episoade. Numele, descrierea și etichetele rămân vizibile.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'La salvare, coperta aleasă va fi eliminată. Lista de episoade este criptată, așa că doar tu o poți vedea. Numele, descrierea și etichetele rămân vizibile, iar copiile deja distribuite pot rămâne.';
+
+  @override
+  String get seriesEditTitle => 'Editează seria';
+
+  @override
   String get listEditTitle => 'Editează lista';
 
   @override

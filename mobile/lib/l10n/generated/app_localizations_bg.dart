@@ -6099,6 +6099,46 @@ class AppLocalizationsBg extends AppLocalizations {
       'Още няма списъци. Направи един за луповете, които искаш да държиш заедно.';
 
   @override
+  String get seriesCoverLabel => 'Корица';
+
+  @override
+  String get seriesCoverPickerTitle => 'Избери корица';
+
+  @override
+  String get seriesEditInfoAction => 'Редактирай информацията за поредицата';
+
+  @override
+  String get seriesNameLabel => 'Име на поредицата';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Позволи на другите да виждат тази поредица';
+
+  @override
+  String get seriesDeleteAction => 'Изтрий поредицата';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Да изтрием поредицата?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Това премахва поредицата от релетата. Видеата в нея няма да бъдат изтрити.';
+
+  @override
+  String get seriesDeleteFailed => 'Поредицата не можа да бъде изтрита';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'При запазване избраната корица ще бъде премахната. Само ти виждаш списъка с епизоди. Името, описанието и таговете остават видими.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'При запазване избраната корица ще бъде премахната. Списъкът с епизоди се криптира, така че само ти да го виждаш. Името, описанието и таговете остават видими, а вече споделени копия може да останат.';
+
+  @override
+  String get seriesEditTitle => 'Редактирай поредицата';
+
+  @override
   String get listEditTitle => 'Редактирай списъка';
 
   @override

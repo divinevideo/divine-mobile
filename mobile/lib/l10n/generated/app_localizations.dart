@@ -10067,6 +10067,78 @@ abstract class AppLocalizations {
   /// **'No lists yet. Make one for the loops you want to keep together.'**
   String get profileListsEmpty;
 
+  /// Row in the sheet that edits a series: which episode's thumbnail stands for the series on the creator's profile. The value under it reads 'Episode 3'.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get seriesCoverLabel;
+
+  /// Title of the sheet where a creator taps the episode whose thumbnail will be their series' cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a cover'**
+  String get seriesCoverPickerTitle;
+
+  /// Owner menu action that opens the sheet editing a series' name, description, cover and visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series info'**
+  String get seriesEditInfoAction;
+
+  /// Label of the name field when editing a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Series Name'**
+  String get seriesNameLabel;
+
+  /// Subtitle of the Make public switch when editing a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Let others see this series'**
+  String get seriesMakePublicSubtitle;
+
+  /// Owner menu action that deletes a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete series'**
+  String get seriesDeleteAction;
+
+  /// Title of the dialog confirming a series deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete series?'**
+  String get seriesDeleteConfirmTitle;
+
+  /// Body of the dialog confirming a series deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the series from relays. Its videos will not be deleted.'**
+  String get seriesDeleteConfirmBody;
+
+  /// Announced when deleting a series fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete series'**
+  String get seriesDeleteFailed;
+
+  /// Subtitle of the Make public switch when a private save drops the episode the creator chose as the series cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving removes the cover you chose. Only you can see the episode list. The name, description, and tags stay visible.'**
+  String get seriesPrivateDropsCoverSubtitle;
+
+  /// Warning before making a series private when that drops the episode the creator chose as its cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving removes the cover you chose. The episode list is encrypted so only you can see it. The name, description, and tags stay visible, and copies shared before now may persist.'**
+  String get seriesMakePrivateDropsCoverWarning;
+
+  /// Title of the sheet that edits a series' name, description, cover and who can see it.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series'**
+  String get seriesEditTitle;
+
   /// No description provided for @listEditTitle.
   ///
   /// In en, this message translates to:

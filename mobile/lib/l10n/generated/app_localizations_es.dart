@@ -6107,6 +6107,46 @@ class AppLocalizationsEs extends AppLocalizations {
       'Todavía no tenés listas. Armá una con los loops que querés tener juntos.';
 
   @override
+  String get seriesCoverLabel => 'Portada';
+
+  @override
+  String get seriesCoverPickerTitle => 'Elegir una portada';
+
+  @override
+  String get seriesEditInfoAction => 'Editar info de la serie';
+
+  @override
+  String get seriesNameLabel => 'Nombre de la serie';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Dejá que otras personas vean esta serie';
+
+  @override
+  String get seriesDeleteAction => 'Eliminar serie';
+
+  @override
+  String get seriesDeleteConfirmTitle => '¿Eliminar la serie?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Esto quita la serie de los relays. Los videos de la serie no se van a eliminar.';
+
+  @override
+  String get seriesDeleteFailed => 'No se pudo eliminar la serie';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Al guardar, se elimina la portada que elegiste. Solo vos podés ver la lista de episodios. El nombre, la descripción y las etiquetas siguen visibles.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Al guardar, se elimina la portada que elegiste. La lista de episodios se cifra para que solo vos la veas. El nombre, la descripción y las etiquetas siguen visibles, y las copias ya compartidas pueden persistir.';
+
+  @override
+  String get seriesEditTitle => 'Editar serie';
+
+  @override
   String get listEditTitle => 'Editar lista';
 
   @override

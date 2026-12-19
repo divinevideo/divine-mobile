@@ -246,7 +246,8 @@ class CuratedList extends Equatable {
   /// Public keys allowed to collaborate on this list.
   final List<String> allowedCollaborators;
 
-  /// Featured video event ID used as thumbnail.
+  /// The video whose thumbnail stands for the list: its event ID, or the
+  /// address of one of a series' episodes (see [coverEpisode]).
   final String? thumbnailEventId;
 
   /// Resolved thumbnail URLs for the first videos in the list.
@@ -329,16 +330,46 @@ class CuratedList extends Equatable {
   /// Anything else on the list, such as another creator's video or a video
   /// referenced by event id, is not an episode. Empty for a list whose author
   /// is not known yet.
-  List<String> get seriesEpisodes {
+  List<String> get seriesEpisodes => videoEventIds.where(_isEpisode).toList();
+
+  bool _isEpisode(String reference) {
     final owner = pubkey;
-    if (owner == null || owner.isEmpty) return const [];
+    if (owner == null || owner.isEmpty) return false;
     final prefix =
         '${NIP71VideoKinds.addressableShortVideo}:${owner.toLowerCase()}:';
-    return [
-      for (final reference in videoEventIds)
-        if (reference.length > prefix.length && reference.startsWith(prefix))
-          reference,
-    ];
+    return reference.length > prefix.length && reference.startsWith(prefix);
+  }
+
+  /// Whether the creator of a series chose which episode covers it.
+  ///
+  /// [coverEpisode] then says what to show, so the cover follows the episode
+  /// and the viewer's content settings. The list publishes no image for it:
+  /// clients that read only an image would show it without those settings.
+  bool get hasChosenCover {
+    final chosen = thumbnailEventId;
+    return isSeries && chosen != null && _isEpisode(chosen);
+  }
+
+  /// The address of the episode that covers a series: the one its creator
+  /// chose while the series still holds it, else the first one. Null without
+  /// episodes.
+  String? get coverEpisode {
+    final episodes = seriesEpisodes;
+    return hasChosenCover && episodes.contains(thumbnailEventId)
+        ? thumbnailEventId
+        : episodes.firstOrNull;
+  }
+
+  /// This list without a chosen cover it can no longer carry, else itself.
+  ///
+  /// A private series does not say which episodes it holds, so it keeps no
+  /// cover, and an episode taken out of a series no longer covers it.
+  CuratedList withoutLapsedCover() {
+    if (!hasChosenCover ||
+        (isPublic && videoEventIds.contains(thumbnailEventId))) {
+      return this;
+    }
+    return copyWith(clearImageUrl: true, clearThumbnailEventId: true);
   }
 
   /// The place of the video at [address] among [seriesEpisodes], counting
@@ -359,6 +390,7 @@ class CuratedList extends Equatable {
     String? description,
     bool clearDescription = false,
     String? imageUrl,
+    bool clearImageUrl = false,
     List<String>? videoEventIds,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -376,6 +408,7 @@ class CuratedList extends Equatable {
     bool? isCollaborative,
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
+    bool clearThumbnailEventId = false,
     List<String>? thumbnailUrls,
     PlayOrder? playOrder,
     List<List<String>>? preservedTags,
@@ -385,7 +418,7 @@ class CuratedList extends Equatable {
     name: name ?? this.name,
     pubkey: pubkey ?? this.pubkey,
     description: clearDescription ? null : description ?? this.description,
-    imageUrl: imageUrl ?? this.imageUrl,
+    imageUrl: clearImageUrl ? null : imageUrl ?? this.imageUrl,
     videoEventIds: videoEventIds ?? this.videoEventIds,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -404,7 +437,9 @@ class CuratedList extends Equatable {
     tags: tags ?? this.tags,
     isCollaborative: isCollaborative ?? this.isCollaborative,
     allowedCollaborators: allowedCollaborators ?? this.allowedCollaborators,
-    thumbnailEventId: thumbnailEventId ?? this.thumbnailEventId,
+    thumbnailEventId: clearThumbnailEventId
+        ? null
+        : thumbnailEventId ?? this.thumbnailEventId,
     thumbnailUrls: thumbnailUrls ?? this.thumbnailUrls,
     playOrder: playOrder ?? this.playOrder,
     preservedTags: preservedTags ?? this.preservedTags,

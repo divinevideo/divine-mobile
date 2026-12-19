@@ -130,6 +130,12 @@ enum FeatureFlag {
         'series (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesCover(
+    'Series Cover',
+    'Choose which episode covers one of your series, in the sheet that edits '
+        'its name and description (#11408).',
+    audience: FeatureFlagAudience.internal,
+  ),
   seriesContinuousPlayback(
     'Series as One Video',
     'Let a creator set a series to play as one video, its episodes running '

@@ -27,6 +27,7 @@ class ListInfoSaveButton extends StatelessWidget {
         wasPublic: wasPublic,
         removesCollaborators:
             wasPublic && cubit.state.collaboratorPubkeys.isNotEmpty,
+        dropsChosenCover: cubit.state.savingDropsChosenCover,
       );
       if (!confirmed) return;
     }

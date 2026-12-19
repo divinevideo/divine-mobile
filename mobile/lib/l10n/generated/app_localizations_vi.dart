@@ -5994,6 +5994,45 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa có danh sách nào. Tạo một cái cho những loop bạn muốn để chung.';
 
   @override
+  String get seriesCoverLabel => 'Ảnh bìa';
+
+  @override
+  String get seriesCoverPickerTitle => 'Chọn ảnh bìa';
+
+  @override
+  String get seriesEditInfoAction => 'Sửa thông tin loạt video';
+
+  @override
+  String get seriesNameLabel => 'Tên loạt video';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Cho người khác xem loạt video này';
+
+  @override
+  String get seriesDeleteAction => 'Xóa loạt video';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Xóa loạt video?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Thao tác này xóa loạt video khỏi các relay. Video trong loạt sẽ không bị xóa.';
+
+  @override
+  String get seriesDeleteFailed => 'Không xóa được loạt video';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Khi bạn lưu, ảnh bìa bạn đã chọn sẽ bị gỡ. Chỉ bạn mới xem được danh sách tập. Tên, mô tả và thẻ vẫn hiển thị.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Khi bạn lưu, ảnh bìa bạn đã chọn sẽ bị gỡ. Danh sách tập sẽ được mã hóa để chỉ bạn mới xem được. Tên, mô tả và thẻ vẫn hiển thị, và những bản đã chia sẻ trước đó vẫn có thể còn.';
+
+  @override
+  String get seriesEditTitle => 'Sửa loạt video';
+
+  @override
   String get listEditTitle => 'Sửa danh sách';
 
   @override

@@ -98,18 +98,21 @@ class SeriesShelfCubit extends Cubit<SeriesShelfState>
     List<VideoEvent> episodes,
   ) {
     int? furthestWatched;
-    VideoEvent? firstEpisode;
+    final cover = list.coverEpisode;
+    VideoEvent? first;
+    VideoEvent? chosen;
     for (final (index, address) in list.seriesEpisodes.indexed) {
       final position = ListVideoOrder.indexOfReference(address, episodes);
       if (position < 0) continue;
       final video = episodes[position];
-      if (index == 0) firstEpisode = video;
+      if (index == 0) first = video;
+      if (address == cover) chosen = video;
       if (_lastSeenAt(video.id) != null) furthestWatched = index + 1;
     }
     return SeriesShelfSeries(
       list: list,
       furthestWatchedEpisode: furthestWatched,
-      firstEpisode: firstEpisode,
+      coverEpisode: chosen ?? first,
     );
   }
 }

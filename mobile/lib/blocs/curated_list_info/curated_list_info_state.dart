@@ -57,6 +57,10 @@ class CuratedListInfoState extends Equatable {
     this.collaboratorsEdited = false,
     this.collaboratorEditBaseline,
     this.lastAttemptWasSync = false,
+    this.episodes = const [],
+    this.savedCoverEpisode,
+    this.hasSavedChosenCover = false,
+    this.pickedCover,
     this.isSeries = false,
     this.playsContinuously = false,
     this.continuousPlaybackEdited = false,
@@ -108,6 +112,39 @@ class CuratedListInfoState extends Equatable {
 
   /// Whether delivery refresh may settle the most recent failed attempt.
   final bool lastAttemptWasSync;
+
+  /// The addresses of a series' episodes, in its order. Empty for any other
+  /// list, and for a list being created.
+  final List<String> episodes;
+
+  /// The address of the episode that covers the series as saved.
+  final String? savedCoverEpisode;
+
+  /// Whether the creator chose [savedCoverEpisode], rather than the series
+  /// falling back to its first episode.
+  final bool hasSavedChosenCover;
+
+  /// Whether saving drops the episode the creator chose as cover: a private
+  /// series carries no chosen cover, and making it public again does not
+  /// bring the choice back.
+  bool get savingDropsChosenCover => hasSavedChosenCover && !isPublic;
+
+  /// The address of the episode picked to cover the series, until it is
+  /// saved.
+  final String? pickedCover;
+
+  /// The picked cover a save would store: none while the list is private,
+  /// since a private series does not say which episodes it holds, and none
+  /// once the series has lost that episode.
+  String? get coverToSave {
+    final picked = pickedCover;
+    return isPublic && picked != null && episodes.contains(picked)
+        ? picked
+        : null;
+  }
+
+  /// The address of the episode a save would leave covering the series.
+  String? get coverEpisode => coverToSave ?? savedCoverEpisode;
 
   /// Whether the list is a series, which alone can play as one video.
   final bool isSeries;
@@ -176,6 +213,11 @@ class CuratedListInfoState extends Equatable {
     bool? collaboratorsEdited,
     List<String>? collaboratorEditBaseline,
     bool? lastAttemptWasSync,
+    List<String>? episodes,
+    String? savedCoverEpisode,
+    bool? hasSavedChosenCover,
+    String? pickedCover,
+    bool clearPickedCover = false,
     bool? isSeries,
     bool? playsContinuously,
     bool? continuousPlaybackEdited,
@@ -202,6 +244,10 @@ class CuratedListInfoState extends Equatable {
           ? null
           : collaboratorEditBaseline ?? this.collaboratorEditBaseline,
       lastAttemptWasSync: lastAttemptWasSync ?? this.lastAttemptWasSync,
+      episodes: episodes ?? this.episodes,
+      savedCoverEpisode: savedCoverEpisode ?? this.savedCoverEpisode,
+      hasSavedChosenCover: hasSavedChosenCover ?? this.hasSavedChosenCover,
+      pickedCover: clearPickedCover ? null : pickedCover ?? this.pickedCover,
       isSeries: isSeries ?? this.isSeries,
       playsContinuously: playsContinuously ?? this.playsContinuously,
       continuousPlaybackEdited:
@@ -228,6 +274,10 @@ class CuratedListInfoState extends Equatable {
     collaboratorsEdited,
     collaboratorEditBaseline,
     lastAttemptWasSync,
+    episodes,
+    savedCoverEpisode,
+    hasSavedChosenCover,
+    pickedCover,
     isSeries,
     playsContinuously,
     continuousPlaybackEdited,

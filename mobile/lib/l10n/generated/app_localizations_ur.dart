@@ -6049,6 +6049,45 @@ class AppLocalizationsUr extends AppLocalizations {
       'ابھی کوئی فہرست نہیں۔ جو لوپ ساتھ رکھنے ہیں، ان کے لیے ایک بنائیں۔';
 
   @override
+  String get seriesCoverLabel => 'کور';
+
+  @override
+  String get seriesCoverPickerTitle => 'کور منتخب کریں';
+
+  @override
+  String get seriesEditInfoAction => 'سیریز کی معلومات میں ترمیم کریں';
+
+  @override
+  String get seriesNameLabel => 'سیریز کا نام';
+
+  @override
+  String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
+
+  @override
+  String get seriesDeleteAction => 'سیریز حذف کریں';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'سیریز حذف کریں؟';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'اس سے سیریز ریلے سے ہٹ جائے گی۔ سیریز کی ویڈیوز حذف نہیں ہوں گی۔';
+
+  @override
+  String get seriesDeleteFailed => 'سیریز حذف نہیں ہو سکی';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'محفوظ کرنے پر آپ کا منتخب کردہ کور ہٹا دیا جائے گا۔ اقساط کی فہرست صرف آپ دیکھ سکتے ہیں۔ نام، تفصیل اور ٹیگز نظر آتے رہتے ہیں۔';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'محفوظ کرنے پر آپ کا منتخب کردہ کور ہٹا دیا جائے گا۔ اقساط کی فہرست کو خفیہ کر دیا جائے گا تاکہ اسے صرف آپ دیکھ سکیں۔ نام، تفصیل اور ٹیگز نظر آتے رہیں گے، اور پہلے شیئر کی گئی کاپیاں باقی رہ سکتی ہیں۔';
+
+  @override
+  String get seriesEditTitle => 'سیریز میں ترمیم کریں';
+
+  @override
   String get listEditTitle => 'فہرست میں ترمیم کریں';
 
   @override

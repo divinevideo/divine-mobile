@@ -1,5 +1,5 @@
-// ABOUTME: The body of the list info sheet: name and description inputs and
-// ABOUTME: the visibility switch.
+// ABOUTME: The body of the list info sheet: name and description inputs, a
+// ABOUTME: series' cover and the visibility switch.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,9 +12,11 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_cover_row.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_failure_message.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_recovery_pending_message.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_row_divider.dart';
 import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -26,7 +28,10 @@ import 'package:unified_logger/unified_logger.dart';
 /// and from the fields.
 class ListInfoForm extends StatefulWidget {
   /// Creates the form.
-  const ListInfoForm({super.key});
+  const ListInfoForm({super.key, this.isSeries = false});
+
+  /// Whether the list being edited is a series, which the copy names as such.
+  final bool isSeries;
 
   @override
   State<ListInfoForm> createState() => _ListInfoFormState();
@@ -93,16 +98,20 @@ class _ListInfoFormState extends State<ListInfoForm> {
                       child: Column(
                         spacing: 16,
                         children: [
-                          _NameField(controller: _nameController),
+                          _NameField(
+                            controller: _nameController,
+                            isSeries: widget.isSeries,
+                          ),
                           _DescriptionField(
                             controller: _descriptionController,
                           ),
                         ],
                       ),
                     ),
-                    const _RowDivider(),
-                    const _VisibilityTile(),
-                    const _RowDivider(),
+                    const ListInfoCoverRow(),
+                    const ListInfoRowDivider(),
+                    _VisibilityTile(isSeries: widget.isSeries),
+                    const ListInfoRowDivider(),
                     const _SeriesPlaybackRow(),
                   ],
                 ),
@@ -246,9 +255,10 @@ class _ConflictRecovery extends StatelessWidget {
 }
 
 class _NameField extends StatelessWidget {
-  const _NameField({required this.controller});
+  const _NameField({required this.controller, required this.isSeries});
 
   final TextEditingController controller;
+  final bool isSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +267,7 @@ class _NameField extends StatelessWidget {
     );
     return ListNameField(
       controller: controller,
+      labelText: isSeries ? context.l10n.seriesNameLabel : null,
       enabled: !isSaving,
       onChanged: context.read<CuratedListInfoCubit>().nameChanged,
     );
@@ -298,7 +309,7 @@ class _SeriesPlaybackRow extends ConsumerWidget {
     if (!isSeries || !offered) return const SizedBox.shrink();
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [_ContinuousPlaybackTile(), _RowDivider()],
+      children: [_ContinuousPlaybackTile(), ListInfoRowDivider()],
     );
   }
 }
@@ -326,7 +337,9 @@ class _ContinuousPlaybackTile extends StatelessWidget {
 }
 
 class _VisibilityTile extends StatelessWidget {
-  const _VisibilityTile();
+  const _VisibilityTile({required this.isSeries});
+
+  final bool isSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -337,6 +350,9 @@ class _VisibilityTile extends StatelessWidget {
     final isSaving = context.select(
       (CuratedListInfoCubit cubit) => !cubit.state.canEdit,
     );
+    final dropsChosenCover = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.savingDropsChosenCover,
+    );
     // The sheet paints its surface with a ColoredBox, which would hide the
     // tile's ink; its own Material puts the ink back on top.
     return Material(
@@ -346,7 +362,11 @@ class _VisibilityTile extends StatelessWidget {
         // A private list still shows its name, description, tags and cover,
         // which the owner has to be told before choosing it.
         subtitle: isPublic
-            ? l10n.listMakePublicSubtitle
+            ? (isSeries
+                  ? l10n.seriesMakePublicSubtitle
+                  : l10n.listMakePublicSubtitle)
+            : dropsChosenCover
+            ? l10n.seriesPrivateDropsCoverSubtitle
             : l10n.listPrivateListSubtitle,
         value: isPublic,
         onChanged: isSaving
@@ -355,19 +375,6 @@ class _VisibilityTile extends StatelessWidget {
                 isPublic: value,
               ),
       ),
-    );
-  }
-}
-
-class _RowDivider extends StatelessWidget {
-  const _RowDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 1,
-      color: context.vineColors.outlineDisabled,
     );
   }
 }

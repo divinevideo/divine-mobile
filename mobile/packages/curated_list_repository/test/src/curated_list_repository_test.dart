@@ -800,6 +800,56 @@ void main() {
         },
       );
 
+      for (final chosenHidden in [false, true]) {
+        test(
+          'previews the episode chosen to cover a series first, '
+          '${chosenHidden ? 'unless it is hidden' : 'then the rest'}',
+          () async {
+            repository = CuratedListRepository(
+              nostrClient: nostrClient,
+              funnelcakeApiClient: funnelcakeApiClient,
+              videoFilter: (video) =>
+                  chosenHidden && video.addressableDTag == 'three',
+            );
+            const names = ['one', 'two', 'three'];
+            answerThumbnailRead([
+              for (final dTag in names)
+                Event(
+                  _testPubkey,
+                  34236,
+                  [
+                    ['d', dTag],
+                    ['url', 'https://example.com/video.mp4'],
+                    ['thumb', 'https://example.com/$dTag.jpg'],
+                  ],
+                  '',
+                ),
+            ]);
+
+            final [result] = await repository.resolveListThumbnails([
+              createList(
+                id: 'series',
+                pubkey: _testPubkey,
+                videoEventIds: [
+                  for (final dTag in names) '34236:$_testPubkey:$dTag',
+                ],
+              ).copyWith(
+                thumbnailEventId: '34236:$_testPubkey:three',
+                preservedTags: const [
+                  ['series', 'true'],
+                ],
+              ),
+            ]);
+
+            expect(result.thumbnailUrls, [
+              if (!chosenHidden) 'https://example.com/three.jpg',
+              'https://example.com/one.jpg',
+              'https://example.com/two.jpg',
+            ]);
+          },
+        );
+      }
+
       for (final policy in [
         (decision: 'Hide', label: 'nudity'),
         (decision: 'Warn', label: 'flashing-lights'),

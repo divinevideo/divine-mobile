@@ -6079,6 +6079,46 @@ class AppLocalizationsFil extends AppLocalizations {
       'Wala pang list. Gumawa ng isa para sa mga loop na gusto mong pagsama-samahin.';
 
   @override
+  String get seriesCoverLabel => 'Cover';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pumili ng cover';
+
+  @override
+  String get seriesEditInfoAction => 'I-edit ang info ng series';
+
+  @override
+  String get seriesNameLabel => 'Pangalan ng Series';
+
+  @override
+  String get seriesMakePublicSubtitle =>
+      'Hayaang makita ng iba ang series na ito';
+
+  @override
+  String get seriesDeleteAction => 'Burahin ang series';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Burahin ang series?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Aalisin nito ang series sa mga relay. Hindi mabubura ang mga video sa series.';
+
+  @override
+  String get seriesDeleteFailed => 'Hindi nabura ang series';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Mawawala ang pinili mong cover kapag nag-save ka. Ikaw lang ang makakakita ng listahan ng mga episode. Nakikita pa rin ang pangalan, description, at tags.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Mawawala ang pinili mong cover kapag nag-save ka. Ie-encrypt ang listahan ng mga episode kaya ikaw lang ang makakakita nito. Nakikita pa rin ang pangalan, description, at tags, at puwedeng manatili ang mga kopyang naipamahagi na.';
+
+  @override
+  String get seriesEditTitle => 'I-edit ang series';
+
+  @override
   String get listEditTitle => 'I-edit ang list';
 
   @override

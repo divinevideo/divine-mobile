@@ -5982,6 +5982,45 @@ class AppLocalizationsTr extends AppLocalizations {
       'Henüz liste yok. Bir arada tutmak istediğin döngüler için bir tane oluştur.';
 
   @override
+  String get seriesCoverLabel => 'Kapak';
+
+  @override
+  String get seriesCoverPickerTitle => 'Kapak seç';
+
+  @override
+  String get seriesEditInfoAction => 'Seri bilgilerini düzenle';
+
+  @override
+  String get seriesNameLabel => 'Seri Adı';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
+
+  @override
+  String get seriesDeleteAction => 'Seriyi sil';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Seri silinsin mi?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Bu, seriyi rölelerden kaldırır. Serideki videolar silinmez.';
+
+  @override
+  String get seriesDeleteFailed => 'Seri silinemedi';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Kaydettiğinde seçtiğin kapak kaldırılır. Bölüm listesini yalnızca sen görebilirsin. Ad, açıklama ve etiketler görünür kalır.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Kaydettiğinde seçtiğin kapak kaldırılır. Bölüm listesi şifrelenir, böylece listeyi yalnızca sen görebilirsin. Ad, açıklama ve etiketler görünür kalır. Daha önce paylaşılan kopyalar kalabilir.';
+
+  @override
+  String get seriesEditTitle => 'Seriyi düzenle';
+
+  @override
   String get listEditTitle => 'Listeyi düzenle';
 
   @override

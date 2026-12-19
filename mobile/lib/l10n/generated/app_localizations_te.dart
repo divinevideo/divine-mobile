@@ -6226,6 +6226,45 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇంకా జాబితాలు లేవు. మీరు కలిసి ఉంచాలనుకుంటున్న లూప్‌ల కోసం ఒకదాన్ని తయారు చేయండి.';
 
   @override
+  String get seriesCoverLabel => 'కవర్';
+
+  @override
+  String get seriesCoverPickerTitle => 'కవర్‌ను ఎంచుకోండి';
+
+  @override
+  String get seriesEditInfoAction => 'సిరీస్ సమాచారాన్ని సవరించండి';
+
+  @override
+  String get seriesNameLabel => 'సిరీస్ పేరు';
+
+  @override
+  String get seriesMakePublicSubtitle => 'ఇతరులు ఈ సిరీస్‌ను చూడనివ్వండి';
+
+  @override
+  String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'సిరీస్‌ను తొలగించాలా?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'ఇది రిలేల నుండి సిరీస్‌ను తీసివేస్తుంది. సిరీస్‌లోని వీడియోలు తొలగించబడవు.';
+
+  @override
+  String get seriesDeleteFailed => 'సిరీస్‌ను తొలగించడం సాధ్యపడలేదు';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'సేవ్ చేస్తే మీరు ఎంచుకున్న కవర్ తీసివేయబడుతుంది. ఎపిసోడ్‌ల జాబితాను మీరు మాత్రమే చూడగలరు. పేరు, వివరణ మరియు ట్యాగ్‌లు కనిపించేలా ఉంటాయి.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'సేవ్ చేస్తే మీరు ఎంచుకున్న కవర్ తీసివేయబడుతుంది. మీరు మాత్రమే చూడగలిగేలా ఎపిసోడ్‌ల జాబితా గుప్తీకరించబడుతుంది. పేరు, వివరణ మరియు ట్యాగ్‌లు కనిపిస్తాయి మరియు ఇంతకు ముందు భాగస్వామ్యం చేసిన కాపీలు అలాగే ఉండవచ్చు.';
+
+  @override
+  String get seriesEditTitle => 'సిరీస్‌ను సవరించండి';
+
+  @override
   String get listEditTitle => 'జాబితాను సవరించండి';
 
   @override

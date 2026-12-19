@@ -15,6 +15,7 @@ Future<bool> confirmListVisibilityChange(
   BuildContext context, {
   required bool wasPublic,
   bool removesCollaborators = false,
+  bool dropsChosenCover = false,
 }) async {
   final confirmed = await context.showVideoPausingVineBottomSheet<bool>(
     scrollable: false,
@@ -22,6 +23,7 @@ Future<bool> confirmListVisibilityChange(
     body: _ListVisibilityChangePrompt(
       wasPublic: wasPublic,
       removesCollaborators: removesCollaborators,
+      dropsChosenCover: dropsChosenCover,
     ),
   );
   return confirmed ?? false;
@@ -31,10 +33,12 @@ class _ListVisibilityChangePrompt extends StatelessWidget {
   const _ListVisibilityChangePrompt({
     required this.wasPublic,
     required this.removesCollaborators,
+    required this.dropsChosenCover,
   });
 
   final bool wasPublic;
   final bool removesCollaborators;
+  final bool dropsChosenCover;
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +48,11 @@ class _ListVisibilityChangePrompt extends StatelessWidget {
           ? DivineStickerName.padlock
           : DivineStickerName.earthGlobe,
       title: wasPublic ? l10n.listMakePrivateTitle : l10n.listMakePublicTitle,
-      subtitle: wasPublic
-          ? l10n.listMakePrivateWarning
-          : l10n.listMakePublicWarning,
+      subtitle: !wasPublic
+          ? l10n.listMakePublicWarning
+          : dropsChosenCover
+          ? l10n.seriesMakePrivateDropsCoverWarning
+          : l10n.listMakePrivateWarning,
       additionalText: wasPublic && removesCollaborators
           ? l10n.listPrivateCollaboratorsWarning
           : null,

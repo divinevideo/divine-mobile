@@ -376,6 +376,116 @@ void main() {
       });
     });
 
+    group('chosen cover', () {
+      const coverImage = 'https://media.example/episode-2.jpg';
+
+      List<List<String>> coverTags(Event event) => [
+        for (final tag in event.tags)
+          if (tag.first == 'image' || tag.first == 'thumbnail') tag,
+      ];
+
+      /// A series holding both episodes, covered by the second one, with an
+      /// image saved for it as this app did before it stopped publishing one.
+      Future<CuratedList> coveredSeries(CuratedListService service) async {
+        final series = await createSeries(service);
+        await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        final result = await service.updateListWithResult(
+          listId: series.authorScopedId,
+          imageUrl: coverImage,
+          thumbnailEventId: _episode2,
+        );
+        expect(result.succeeded, isTrue);
+        // Clients that read only the image would show it without the
+        // episode's warnings.
+        expect(
+          coverTags(sent.last),
+          equals([
+            ['thumbnail', _episode2],
+          ]),
+        );
+        return series;
+      }
+
+      test('is dropped when its episode leaves the series, and only '
+          'then', () async {
+        final service = await buildService();
+        final series = await coveredSeries(service);
+
+        await service.removeEpisodeFromSeries(
+          series.authorScopedId,
+          _episode1,
+        );
+        expect(coverTags(sent.last), hasLength(1));
+
+        await service.removeEpisodeFromSeries(
+          series.authorScopedId,
+          _episode2,
+        );
+
+        expect(addressTags(sent.last), isEmpty);
+        expect(coverTags(sent.last), isEmpty);
+        final saved = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(saved.thumbnailEventId, isNull);
+        expect(saved.imageUrl, isNull);
+      });
+
+      test('drops an image saved before when an empty one is saved', () async {
+        final service = await buildService();
+        final series = await coveredSeries(service);
+
+        final result = await service.updateListWithResult(
+          listId: series.authorScopedId,
+          imageUrl: '',
+          thumbnailEventId: _episode1,
+        );
+
+        expect(result.succeeded, isTrue);
+        expect(
+          coverTags(sent.last),
+          equals([
+            ['thumbnail', _episode1],
+          ]),
+        );
+        final saved = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(saved.thumbnailEventId, equals(_episode1));
+        expect(saved.imageUrl, isNull);
+      });
+
+      test('is dropped, image included, when the series turns '
+          'private', () async {
+        final service = await buildService();
+        final series = await coveredSeries(service);
+
+        CuratedList? savedBeforeAcceptance;
+        final result = await service.updateListWithResult(
+          listId: series.authorScopedId,
+          isPublic: false,
+          onLocalSaved: () => savedBeforeAcceptance = service.getListById(
+            series.authorScopedId,
+          ),
+        );
+
+        expect(result.succeeded, isTrue);
+        // Dropped from the start, not only once a relay's copy is read back.
+        expect(savedBeforeAcceptance, isNotNull);
+        expect(savedBeforeAcceptance?.thumbnailEventId, isNull);
+        expect(savedBeforeAcceptance?.imageUrl, isNull);
+        expect(addressTags(sent.last), isEmpty);
+        expect(coverTags(sent.last), isEmpty);
+        final saved = (await savedLists()).singleWhere(
+          (list) => list.id == series.id,
+        );
+        expect(saved.isPublic, isFalse);
+        expect(saved.thumbnailEventId, isNull);
+        expect(saved.imageUrl, isNull);
+        expect(saved.seriesEpisodes, equals([_episode1, _episode2]));
+      });
+    });
+
     group('removeEpisodeFromSeries', () {
       test(
         'removes successive episodes while the relay serves the old revision',

@@ -743,7 +743,8 @@ class CuratedListService extends ChangeNotifier {
   /// A null field is left unchanged. Passing an empty [description] clears it
   /// back to unset, which is how the edit dialog expresses "I emptied this
   /// field": stored as `''` it would render an empty description block on the
-  /// list card and publish empty event content.
+  /// list card and publish empty event content. An empty [imageUrl] clears the
+  /// image the same way.
   Future<bool> updateList({
     required String listId,
     String? name,
@@ -774,6 +775,7 @@ class CuratedListService extends ChangeNotifier {
 
   /// Updates metadata while identifying an impossible new private target.
   /// Other updates preserve the existing local-save and relay-ACK milestones.
+  /// An empty [description] or [imageUrl] clears it; null keeps it.
   Future<CuratedListUpdateResult> updateListWithResult({
     required String listId,
     String? name,
@@ -898,22 +900,27 @@ class CuratedListService extends ChangeNotifier {
           ? collaborators.isNotEmpty
           : isCollaborative ?? list.isCollaborative;
 
-      final updatedList = list.copyWith(
-        pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
-        name: name ?? list.name,
-        description: description ?? list.description,
-        clearDescription: description != null && description.isEmpty,
-        imageUrl: imageUrl ?? list.imageUrl,
-        isPublic: isPublic ?? list.isPublic,
-        clearPendingVisibility: isPublic != null,
-        tags: tags ?? list.tags,
-        isCollaborative: collaborative,
-        allowedCollaborators: collaborators,
-        thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
-        playOrder: playOrder ?? list.playOrder,
-        preservedTags: list.tagsWithPlayback(continuous: continuousPlayback),
-        updatedAt: clock.now(),
-      );
+      final updatedList = list
+          .copyWith(
+            pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
+            name: name ?? list.name,
+            description: description ?? list.description,
+            clearDescription: description != null && description.isEmpty,
+            imageUrl: imageUrl ?? list.imageUrl,
+            clearImageUrl: imageUrl != null && imageUrl.isEmpty,
+            isPublic: isPublic ?? list.isPublic,
+            clearPendingVisibility: isPublic != null,
+            tags: tags ?? list.tags,
+            isCollaborative: collaborative,
+            allowedCollaborators: collaborators,
+            thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
+            playOrder: playOrder ?? list.playOrder,
+            preservedTags: list.tagsWithPlayback(
+              continuous: continuousPlayback,
+            ),
+            updatedAt: clock.now(),
+          )
+          .withoutLapsedCover();
       if (!hasValidCuratedListVisibility(
         updatedList.isPublic,
         updatedList.isCollaborative,

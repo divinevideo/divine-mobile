@@ -5961,6 +5961,45 @@ class AppLocalizationsId extends AppLocalizations {
       'Belum ada daftar. Bikin satu untuk loop yang mau kamu simpan bareng.';
 
   @override
+  String get seriesCoverLabel => 'Sampul';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pilih sampul';
+
+  @override
+  String get seriesEditInfoAction => 'Edit info seri';
+
+  @override
+  String get seriesNameLabel => 'Nama Seri';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Biar orang lain bisa lihat seri ini';
+
+  @override
+  String get seriesDeleteAction => 'Hapus seri';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Hapus seri?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ini menghapus seri dari relay. Video di dalam seri tidak akan dihapus.';
+
+  @override
+  String get seriesDeleteFailed => 'Tidak bisa menghapus seri';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Saat kamu menyimpan, sampul pilihanmu akan dihapus. Cuma kamu yang bisa lihat daftar episode. Nama, deskripsi, dan tag tetap terlihat.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Saat kamu menyimpan, sampul pilihanmu akan dihapus. Daftar episode dienkripsi jadi cuma kamu yang bisa melihatnya. Nama, deskripsi, dan tag tetap terlihat, dan salinan yang sudah dibagikan bisa tetap ada.';
+
+  @override
+  String get seriesEditTitle => 'Edit seri';
+
+  @override
   String get listEditTitle => 'Edit daftar';
 
   @override

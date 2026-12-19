@@ -5691,6 +5691,44 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileListsEmpty => 'まだリストがないよ。まとめておきたいループでひとつ作ってみて。';
 
   @override
+  String get seriesCoverLabel => 'カバー';
+
+  @override
+  String get seriesCoverPickerTitle => 'カバーを選択';
+
+  @override
+  String get seriesEditInfoAction => 'シリーズ情報を編集';
+
+  @override
+  String get seriesNameLabel => 'シリーズ名';
+
+  @override
+  String get seriesMakePublicSubtitle => '他の人もこのシリーズを見られます';
+
+  @override
+  String get seriesDeleteAction => 'シリーズを削除';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'シリーズを削除する?';
+
+  @override
+  String get seriesDeleteConfirmBody => 'シリーズをリレーから削除するよ。シリーズ内の動画は削除されないよ。';
+
+  @override
+  String get seriesDeleteFailed => 'シリーズを削除できなかったよ';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      '保存すると、選んだカバーが外れます。エピソード一覧は自分だけに表示されます。名前、説明、タグは表示されたままです。';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      '保存すると、選んだカバーが外れます。エピソード一覧は暗号化され、自分だけが見られるようになります。名前、説明、タグは表示されたままで、すでに共有したコピーは残ることがあります。';
+
+  @override
+  String get seriesEditTitle => 'シリーズを編集';
+
+  @override
   String get listEditTitle => 'リストを編集';
 
   @override

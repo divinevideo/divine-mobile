@@ -181,7 +181,9 @@ abstract final class CuratedListDraftReconciler {
       return null;
     }
     result.remove('localEditDraft');
-    final merged = CuratedList.fromJson(result);
+    // Another copy may have taken the chosen cover's episode out or made the
+    // series private while this draft waited, or the reverse.
+    final merged = CuratedList.fromJson(result).withoutLapsedCover();
     // A boolean edit cannot conflict: the remote holds either side of it.
     final reconciled = baseline.playsContinuously == desired.playsContinuously
         ? merged

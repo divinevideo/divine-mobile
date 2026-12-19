@@ -6120,6 +6120,45 @@ class AppLocalizationsDe extends AppLocalizations {
       'Noch keine Listen. Leg eine an für die Loops, die zusammengehören.';
 
   @override
+  String get seriesCoverLabel => 'Cover';
+
+  @override
+  String get seriesCoverPickerTitle => 'Cover auswählen';
+
+  @override
+  String get seriesEditInfoAction => 'Serieninfo bearbeiten';
+
+  @override
+  String get seriesNameLabel => 'Serienname';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Lass andere diese Serie sehen';
+
+  @override
+  String get seriesDeleteAction => 'Serie löschen';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Serie löschen?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Dadurch wird die Serie von den Relays entfernt. Videos in der Serie werden nicht gelöscht.';
+
+  @override
+  String get seriesDeleteFailed => 'Serie konnte nicht gelöscht werden';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Beim Speichern wird dein gewähltes Cover entfernt. Nur du kannst die Episodenliste sehen. Name, Beschreibung und Tags bleiben sichtbar.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Beim Speichern wird dein gewähltes Cover entfernt. Die Episodenliste wird verschlüsselt, sodass nur du sie sehen kannst. Name, Beschreibung und Tags bleiben sichtbar, und bereits geteilte Kopien können bestehen bleiben.';
+
+  @override
+  String get seriesEditTitle => 'Serie bearbeiten';
+
+  @override
   String get listEditTitle => 'Liste bearbeiten';
 
   @override

@@ -6038,6 +6038,45 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inga listor än. Skapa en för looparna du vill hålla ihop.';
 
   @override
+  String get seriesCoverLabel => 'Omslag';
+
+  @override
+  String get seriesCoverPickerTitle => 'Välj ett omslag';
+
+  @override
+  String get seriesEditInfoAction => 'Redigera serieinfo';
+
+  @override
+  String get seriesNameLabel => 'Serienamn';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Låt andra se den här serien';
+
+  @override
+  String get seriesDeleteAction => 'Ta bort serie';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Ta bort serien?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Detta tar bort serien från relerna. Videorna i serien tas inte bort.';
+
+  @override
+  String get seriesDeleteFailed => 'Kunde inte ta bort serien';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'När du sparar tas omslaget du valde bort. Bara du kan se avsnittslistan. Namn, beskrivning och taggar förblir synliga.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'När du sparar tas omslaget du valde bort. Avsnittslistan krypteras så att bara du kan se den. Namn, beskrivning och taggar förblir synliga, och redan delade kopior kan finnas kvar.';
+
+  @override
+  String get seriesEditTitle => 'Redigera serien';
+
+  @override
   String get listEditTitle => 'Redigera lista';
 
   @override

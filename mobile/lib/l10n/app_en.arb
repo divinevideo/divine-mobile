@@ -4635,6 +4635,54 @@
   "listVisibilityPublic": "Public",
   "listVisibilityPrivate": "Private",
   "profileListsEmpty": "No lists yet. Make one for the loops you want to keep together.",
+  "seriesCoverLabel": "Cover",
+  "@seriesCoverLabel": {
+    "description": "Row in the sheet that edits a series: which episode's thumbnail stands for the series on the creator's profile. The value under it reads 'Episode 3'."
+  },
+  "seriesCoverPickerTitle": "Choose a cover",
+  "@seriesCoverPickerTitle": {
+    "description": "Title of the sheet where a creator taps the episode whose thumbnail will be their series' cover."
+  },
+  "seriesEditInfoAction": "Edit series info",
+  "@seriesEditInfoAction": {
+    "description": "Owner menu action that opens the sheet editing a series' name, description, cover and visibility."
+  },
+  "seriesNameLabel": "Series Name",
+  "@seriesNameLabel": {
+    "description": "Label of the name field when editing a series."
+  },
+  "seriesMakePublicSubtitle": "Let others see this series",
+  "@seriesMakePublicSubtitle": {
+    "description": "Subtitle of the Make public switch when editing a series."
+  },
+  "seriesDeleteAction": "Delete series",
+  "@seriesDeleteAction": {
+    "description": "Owner menu action that deletes a series."
+  },
+  "seriesDeleteConfirmTitle": "Delete series?",
+  "@seriesDeleteConfirmTitle": {
+    "description": "Title of the dialog confirming a series deletion."
+  },
+  "seriesDeleteConfirmBody": "This removes the series from relays. Its videos will not be deleted.",
+  "@seriesDeleteConfirmBody": {
+    "description": "Body of the dialog confirming a series deletion."
+  },
+  "seriesDeleteFailed": "Couldn't delete series",
+  "@seriesDeleteFailed": {
+    "description": "Announced when deleting a series fails."
+  },
+  "seriesPrivateDropsCoverSubtitle": "Saving removes the cover you chose. Only you can see the episode list. The name, description, and tags stay visible.",
+  "@seriesPrivateDropsCoverSubtitle": {
+    "description": "Subtitle of the Make public switch when a private save drops the episode the creator chose as the series cover."
+  },
+  "seriesMakePrivateDropsCoverWarning": "Saving removes the cover you chose. The episode list is encrypted so only you can see it. The name, description, and tags stay visible, and copies shared before now may persist.",
+  "@seriesMakePrivateDropsCoverWarning": {
+    "description": "Warning before making a series private when that drops the episode the creator chose as its cover."
+  },
+  "seriesEditTitle": "Edit series",
+  "@seriesEditTitle": {
+    "description": "Title of the sheet that edits a series' name, description, cover and who can see it."
+  },
   "listEditTitle": "Edit list",
   "listEditInfoAction": "Edit list info",
   "listManageVideosAction": "Manage videos",

@@ -41,6 +41,20 @@ CuratedList _list({
   allowedCollaborators: collaborators,
 );
 
+String _episode(String dTag) => '34236:$_viewer:$dTag';
+
+CuratedList _series({
+  String? cover,
+  bool isPublic = true,
+  List<String> episodes = const ['one', 'two', 'three'],
+}) => _list(isPublic: isPublic).copyWith(
+  videoEventIds: [for (final dTag in episodes) _episode(dTag)],
+  thumbnailEventId: cover == null ? null : _episode(cover),
+  preservedTags: const [
+    ['series', 'true'],
+  ],
+);
+
 void main() {
   group(CuratedListInfoCubit, () {
     late _MockCuratedListService service;
@@ -1176,6 +1190,134 @@ void main() {
           await expectLater(save, completes);
         },
       );
+    });
+
+    group('coverPicked', () {
+      late List<Invocation> saves;
+
+      setUp(() {
+        saves = [];
+        when(
+          () => service.updateListWithResult(
+            listId: any(named: 'listId'),
+            name: any(named: 'name'),
+            description: any(named: 'description'),
+            imageUrl: any(named: 'imageUrl'),
+            thumbnailEventId: any(named: 'thumbnailEventId'),
+            isPublic: any(named: 'isPublic'),
+            isCollaborative: any(named: 'isCollaborative'),
+            allowedCollaborators: any(named: 'allowedCollaborators'),
+            previousAllowedCollaborators: any(
+              named: 'previousAllowedCollaborators',
+            ),
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).thenAnswer((invocation) async {
+          saves.add(invocation);
+          return const CuratedListUpdateResult.saved();
+        });
+      });
+
+      CuratedListInfoCubit editing(CuratedList series) {
+        when(() => service.getListById(any())).thenAnswer((_) => series);
+        final cubit = buildCubit(existingList: series);
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      (Object?, Object?) savedCover() => (
+        saves.single.namedArguments[#thumbnailEventId],
+        saves.single.namedArguments[#imageUrl],
+      );
+
+      test('saves the episode and clears the image', () async {
+        final cubit = editing(_series());
+        expect(cubit.state.coverEpisode, equals(_episode('one')));
+
+        cubit.coverPicked(episode: _episode('two'));
+        expect(cubit.state.coverEpisode, equals(_episode('two')));
+        await cubit.submitted();
+
+        // Clients reading only the image would show it without warnings.
+        expect(savedCover(), equals((_episode('two'), '')));
+      });
+
+      test('leaves the saved cover alone when none is picked', () async {
+        final cubit = editing(_series(cover: 'three'));
+        expect(cubit.state.coverEpisode, equals(_episode('three')));
+
+        cubit.nameChanged('Renamed');
+        await cubit.submitted();
+
+        expect(savedCover(), equals((null, null)));
+      });
+
+      test('ignores a video that is not an episode', () {
+        final cubit = editing(_series());
+
+        cubit.coverPicked(episode: _episode('other'));
+
+        expect(cubit.state.pickedCover, isNull);
+        expect(cubit.state.coverEpisode, equals(_episode('one')));
+      });
+
+      test('names no episode of a series made private', () async {
+        final cubit = editing(_series());
+
+        cubit
+          ..coverPicked(episode: _episode('two'))
+          ..visibilityChanged(isPublic: false);
+        await cubit.submitted();
+
+        expect(savedCover(), equals((null, null)));
+      });
+
+      test('is dropped when the episode leaves the series meanwhile', () async {
+        final cubit = editing(_series());
+        cubit.coverPicked(episode: _episode('two'));
+
+        when(
+          () => service.getListById(any()),
+        ).thenAnswer((_) => _series(episodes: ['one', 'three']));
+        cubit.refreshRecoveryReadOnly();
+
+        expect(cubit.state.coverEpisode, equals(_episode('one')));
+        await cubit.submitted();
+        expect(savedCover(), equals((null, null)));
+      });
+
+      test(
+        'is dropped when the version on the relays is taken instead',
+        () async {
+          final cubit = editing(_series());
+          cubit.coverPicked(episode: _episode('two'));
+          when(
+            () => service.getListById(any()),
+          ).thenAnswer((_) => _series().copyWith(hasRelayConflict: true));
+          cubit.requestDiscardDraft();
+          when(
+            () => service.discardLocalEditsAndAdoptRelay(any()),
+          ).thenAnswer((_) async => true);
+          when(
+            () => service.getListById(any()),
+          ).thenAnswer((_) => _series(cover: 'three'));
+
+          await cubit.discardDraftAndAdoptRelay();
+
+          expect(cubit.state.pickedCover, isNull);
+          expect(cubit.state.coverEpisode, equals(_episode('three')));
+        },
+      );
+
+      test('has no episodes to offer for an ordinary list', () {
+        final cubit = editing(
+          _series().copyWith(preservedTags: const []),
+        );
+
+        expect(cubit.state.episodes, isEmpty);
+        expect(cubit.state.coverEpisode, isNull);
+      });
     });
   });
 }

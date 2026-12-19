@@ -6070,6 +6070,45 @@ class AppLocalizationsNl extends AppLocalizations {
       'Nog geen lijsten. Maak er een voor de loops die je bij elkaar wilt houden.';
 
   @override
+  String get seriesCoverLabel => 'Cover';
+
+  @override
+  String get seriesCoverPickerTitle => 'Kies een cover';
+
+  @override
+  String get seriesEditInfoAction => 'Serie-info bewerken';
+
+  @override
+  String get seriesNameLabel => 'Serienaam';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Laat anderen deze serie zien';
+
+  @override
+  String get seriesDeleteAction => 'Serie verwijderen';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Serie verwijderen?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Hiermee wordt de serie van de relays verwijderd. Video\'s in de serie worden niet verwijderd.';
+
+  @override
+  String get seriesDeleteFailed => 'Serie verwijderen mislukt';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Als je opslaat, verdwijnt je gekozen cover. Alleen jij kunt de lijst met afleveringen zien. Naam, beschrijving en tags blijven zichtbaar.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Als je opslaat, verdwijnt je gekozen cover. De lijst met afleveringen wordt versleuteld zodat alleen jij die kunt zien. Naam, beschrijving en tags blijven zichtbaar, en al gedeelde kopieën kunnen blijven bestaan.';
+
+  @override
+  String get seriesEditTitle => 'Serie bewerken';
+
+  @override
   String get listEditTitle => 'Lijst bewerken';
 
   @override

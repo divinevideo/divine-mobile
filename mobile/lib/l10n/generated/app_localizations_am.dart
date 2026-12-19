@@ -5894,6 +5894,45 @@ class AppLocalizationsAm extends AppLocalizations {
       'እስካሁን ዝርዝር የለም። አብረው እንዲቆዩ የሚፈልጓቸውን ሉፖች የሚያሰባስብ ዝርዝር ይፍጠሩ።';
 
   @override
+  String get seriesCoverLabel => 'ሽፋን';
+
+  @override
+  String get seriesCoverPickerTitle => 'ሽፋን ይምረጡ';
+
+  @override
+  String get seriesEditInfoAction => 'የተከታታይ መረጃ አርትዕ';
+
+  @override
+  String get seriesNameLabel => 'የተከታታይ ስም';
+
+  @override
+  String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
+
+  @override
+  String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'ተከታታዩ ይሰረዝ?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'ይህ ተከታታዩን ከማስተላለፊያዎች ያስወግዳል። በውስጡ ያሉ ቪዲዮዎች አይሰረዙም።';
+
+  @override
+  String get seriesDeleteFailed => 'ተከታታዩን መሰረዝ አልተቻለም';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'ሲያስቀምጡ የመረጡት ሽፋን ይወገዳል። የክፍሎቹን ዝርዝር እርስዎ ብቻ ማየት ይችላሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ።';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'ሲያስቀምጡ የመረጡት ሽፋን ይወገዳል። የክፍሎቹ ዝርዝር እርስዎ ብቻ እንዲያዩት ይመሰጠራል። ስም፣ መግለጫ እና መለያዎች ይታያሉ፣ እስካሁን የተጋሩ ቅጂዎችም ሊቀሩ ይችላሉ።';
+
+  @override
+  String get seriesEditTitle => 'ተከታታይ አርትዕ';
+
+  @override
   String get listEditTitle => 'ዝርዝር አርትዕ';
 
   @override

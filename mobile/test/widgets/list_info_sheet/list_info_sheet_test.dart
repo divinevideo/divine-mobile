@@ -508,6 +508,24 @@ void main() {
         expect(saveButton(editing: false), findsOneWidget);
       });
 
+      testWidgets('the edit form of a series as a series', (tester) async {
+        await openSheet(
+          tester,
+          existingList: list().copyWith(
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        );
+
+        expect(find.text(l10n.seriesEditTitle), findsOneWidget);
+        expect(find.text(l10n.listEditTitle), findsNothing);
+        expect(find.text(l10n.seriesNameLabel), findsOneWidget);
+        expect(find.text(l10n.listNameLabel), findsNothing);
+        expect(find.text(l10n.seriesMakePublicSubtitle), findsOneWidget);
+        expect(find.text(l10n.listMakePublicSubtitle), findsNothing);
+      });
+
       testWidgets("the edit form on a private list's own values", (
         tester,
       ) async {
@@ -1326,6 +1344,94 @@ void main() {
         expect(find.text(l10n.listMakePrivateTitle), findsOneWidget);
         expect(find.text(l10n.listMakePrivateWarning), findsOneWidget);
         expect(stickerOf(tester), DivineStickerName.padlock);
+      });
+
+      group('a series with a chosen cover', () {
+        String episode(String dTag) => '34236:$_authorPubkey:$dTag';
+
+        CuratedList coveredSeries() => list().copyWith(
+          videoEventIds: [episode('one'), episode('two')],
+          thumbnailEventId: episode('two'),
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+
+        setUp(() {
+          when(() => service.getListById(any())).thenAnswer(
+            (_) => coveredSeries(),
+          );
+        });
+
+        testWidgets('says turning private drops the chosen cover', (
+          tester,
+        ) async {
+          await openSheet(tester, existingList: coveredSeries());
+
+          await tester.tap(find.byType(DivineSwitchTile));
+          await tester.pump();
+
+          expect(
+            find.text(l10n.seriesPrivateDropsCoverSubtitle),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.listPrivateListSubtitle), findsNothing);
+        });
+
+        testWidgets('warns before a private save drops the chosen cover', (
+          tester,
+        ) async {
+          stubUpdate(() async => true);
+          await openSheet(tester, existingList: coveredSeries());
+
+          await tester.tap(find.byType(DivineSwitchTile));
+          await tester.pump();
+          await tester.tap(saveButton(editing: true));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.seriesMakePrivateDropsCoverWarning),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.listMakePrivateWarning), findsNothing);
+        });
+
+        testWidgets('keeps the cover when that warning is cancelled', (
+          tester,
+        ) async {
+          stubUpdate(() async => true);
+          await openSheet(tester, existingList: coveredSeries());
+
+          await tester.tap(find.byType(DivineSwitchTile));
+          await tester.pump();
+          await tester.tap(saveButton(editing: true));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.commonCancel));
+          await tester.pumpAndSettle();
+
+          verifyZeroInteractions(service);
+          expect(find.text(l10n.seriesEditTitle), findsOneWidget);
+          expect(visibilityTile(tester).value, isFalse);
+        });
+
+        testWidgets('keeps the usual warning for a series with no chosen '
+            'cover', (tester) async {
+          final plain = coveredSeries().copyWith(thumbnailEventId: '');
+          when(() => service.getListById(any())).thenAnswer((_) => plain);
+          stubUpdate(() async => true);
+          await openSheet(tester, existingList: plain);
+
+          await tester.tap(find.byType(DivineSwitchTile));
+          await tester.pump();
+          await tester.tap(saveButton(editing: true));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.listMakePrivateWarning), findsOneWidget);
+          expect(
+            find.text(l10n.seriesMakePrivateDropsCoverWarning),
+            findsNothing,
+          );
+        });
       });
 
       testWidgets('saves nothing when the visibility change is cancelled', (

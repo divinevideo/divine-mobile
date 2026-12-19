@@ -452,7 +452,13 @@ abstract final class CuratedListConverter {
       tags.add(['description', list.description!]);
     }
 
-    if (list.imageUrl != null && list.imageUrl!.isNotEmpty) {
+    // A chosen cover publishes no image: it would be an episode's thumbnail,
+    // which clients reading only the image show without the episode's
+    // warnings, and which would reveal that episode beside a private
+    // series' encrypted items.
+    if (list.imageUrl != null &&
+        list.imageUrl!.isNotEmpty &&
+        !list.hasChosenCover) {
       tags.add(['image', list.imageUrl!]);
     }
 

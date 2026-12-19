@@ -100,6 +100,8 @@ class BuildConfiguration {
           'FF_SERIES_PLAYER',
           defaultValue: true,
         );
+      case FeatureFlag.seriesCover:
+        return const bool.fromEnvironment('FF_SERIES_COVER');
       case FeatureFlag.seriesContinuousPlayback:
         // Default OFF until a series playing as one video has been watched on
         // every platform (#8105).
@@ -193,6 +195,8 @@ class BuildConfiguration {
         return 'FF_CONFIRMATION_SIGN_IN';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
+      case FeatureFlag.seriesCover:
+        return 'FF_SERIES_COVER';
       case FeatureFlag.seriesContinuousPlayback:
         return 'FF_SERIES_CONTINUOUS_PLAYBACK';
       case FeatureFlag.dmPushNotify:

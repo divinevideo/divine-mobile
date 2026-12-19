@@ -6054,6 +6054,45 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا توجد قوائم بعد. أنشئ واحدة للمقاطع التي تريد جمعها معًا.';
 
   @override
+  String get seriesCoverLabel => 'الغلاف';
+
+  @override
+  String get seriesCoverPickerTitle => 'اختيار غلاف';
+
+  @override
+  String get seriesEditInfoAction => 'تعديل معلومات السلسلة';
+
+  @override
+  String get seriesNameLabel => 'اسم السلسلة';
+
+  @override
+  String get seriesMakePublicSubtitle => 'السماح للآخرين برؤية هذه السلسلة';
+
+  @override
+  String get seriesDeleteAction => 'حذف السلسلة';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'حذف السلسلة؟';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'هذا يزيل السلسلة من المحوّلات. لن تُحذف الفيديوهات الموجودة فيها.';
+
+  @override
+  String get seriesDeleteFailed => 'تعذّر حذف السلسلة';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'عند الحفظ، ستتم إزالة الغلاف الذي اخترته. لا يرى قائمة الحلقات سواك. يبقى الاسم والوصف والوسوم ظاهرة.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'عند الحفظ، ستتم إزالة الغلاف الذي اخترته. سيتم تشفير قائمة الحلقات بحيث لا يراها سواك. يبقى الاسم والوصف والوسوم ظاهرة، وقد تبقى النسخ التي شاركتها سابقًا.';
+
+  @override
+  String get seriesEditTitle => 'تعديل السلسلة';
+
+  @override
   String get listEditTitle => 'تعديل القائمة';
 
   @override

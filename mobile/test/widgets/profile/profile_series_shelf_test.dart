@@ -393,9 +393,38 @@ void main() {
         expect(find.byType(VideoThumbnailWidget), findsOneWidget);
       });
 
-      for (final firstEpisodeVisible in [false, true]) {
+      testWidgets('shows the chosen episode itself, not the image saved for '
+          'other apps', (tester) async {
+        debugImageCacheOverride = createMockMediaCacheManager();
+        addTearDown(() => debugImageCacheOverride = null);
+        const savedUrl = 'https://example.com/saved-cover.jpg';
+        answerSeries([
+          _series('story', 2).copyWith(
+            imageUrl: savedUrl,
+            thumbnailEventId: '34236:$_creator:story-2',
+          ),
+        ]);
+        answerEpisodes(const []);
+
+        await pumpShelf(tester);
+        await tester.pump();
+
+        final shown = tester.widget<VideoThumbnailWidget>(
+          find.byType(VideoThumbnailWidget),
+        );
+        expect(shown.video.id, equals('story-2-event'));
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is VineCachedImage && widget.imageUrl == savedUrl,
+          ),
+          findsNothing,
+        );
+      });
+
+      for (final coverEpisodeVisible in [false, true]) {
         testWidgets('shows series art only after resolving a visible first '
-            'episode ($firstEpisodeVisible)', (tester) async {
+            'episode ($coverEpisodeVisible)', (tester) async {
           debugImageCacheOverride = createMockMediaCacheManager();
           addTearDown(() => debugImageCacheOverride = null);
           const coverUrl = 'https://example.com/series-cover.jpg';
@@ -417,12 +446,12 @@ void main() {
           expect(cover, findsNothing);
 
           episodes.complete([
-            if (firstEpisodeVisible) _episode('story-1'),
+            if (coverEpisodeVisible) _episode('story-1'),
             _episode('story-2'),
           ]);
           await tester.pump();
           expect(find.byType(SeriesShelfCard), findsOneWidget);
-          expect(cover, firstEpisodeVisible ? findsOneWidget : findsNothing);
+          expect(cover, coverEpisodeVisible ? findsOneWidget : findsNothing);
         });
       }
 

@@ -13,7 +13,7 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
-final _firstEpisode = VideoEvent(
+final _coverEpisode = VideoEvent(
   id: 'episode-1-event',
   pubkey: testPubkeyFromSeed(1),
   createdAt: 1778000000,
@@ -29,7 +29,7 @@ void main() {
       double? progress,
       VoidCallback? onTap,
       String? imageUrl,
-      VideoEvent? firstEpisode,
+      VideoEvent? coverEpisode,
       bool withholdCover = false,
     }) => MaterialApp(
       theme: VineTheme.theme,
@@ -46,7 +46,7 @@ void main() {
               progress: progress,
               onTap: onTap,
               imageUrl: imageUrl,
-              firstEpisode: firstEpisode,
+              coverEpisode: coverEpisode,
               withholdCover: withholdCover,
             ),
           ),
@@ -92,7 +92,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             imageUrl: 'https://example.com/cover.jpg',
-            firstEpisode: _firstEpisode,
+            coverEpisode: _coverEpisode,
           ),
         );
 
@@ -120,23 +120,23 @@ void main() {
       testWidgets('its first episode as the cover of a series without one', (
         tester,
       ) async {
-        await tester.pumpWidget(buildSubject(firstEpisode: _firstEpisode));
+        await tester.pumpWidget(buildSubject(coverEpisode: _coverEpisode));
 
         expect(
           tester
               .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
               .video,
-          same(_firstEpisode),
+          same(_coverEpisode),
         );
       });
 
       testWidgets('withholds fallback art when the first episode is warned', (
         tester,
       ) async {
-        final warnedEpisode = _firstEpisode.copyWith(
+        final warnedEpisode = _coverEpisode.copyWith(
           warnLabels: const ['nudity'],
         );
-        await tester.pumpWidget(buildSubject(firstEpisode: warnedEpisode));
+        await tester.pumpWidget(buildSubject(coverEpisode: warnedEpisode));
 
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
@@ -145,7 +145,7 @@ void main() {
           'set', (tester) async {
         await tester.pumpWidget(
           buildSubject(
-            firstEpisode: _firstEpisode,
+            coverEpisode: _coverEpisode,
             withholdCover: true,
           ),
         );
@@ -158,7 +158,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             imageUrl: 'https://example.com/cover.jpg',
-            firstEpisode: _firstEpisode.copyWith(warnLabels: const ['nudity']),
+            coverEpisode: _coverEpisode.copyWith(warnLabels: const ['nudity']),
           ),
         );
 
@@ -171,7 +171,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             imageUrl: 'https://example.com/cover.jpg',
-            firstEpisode: _firstEpisode,
+            coverEpisode: _coverEpisode,
             withholdCover: true,
           ),
         );

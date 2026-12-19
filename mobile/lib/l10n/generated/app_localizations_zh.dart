@@ -5657,6 +5657,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileListsEmpty => '还没有列表。为想放在一起的循环建一个吧。';
 
   @override
+  String get seriesCoverLabel => '封面';
+
+  @override
+  String get seriesCoverPickerTitle => '选择封面';
+
+  @override
+  String get seriesEditInfoAction => '编辑系列信息';
+
+  @override
+  String get seriesNameLabel => '系列名称';
+
+  @override
+  String get seriesMakePublicSubtitle => '让其他人看到此系列';
+
+  @override
+  String get seriesDeleteAction => '删除系列';
+
+  @override
+  String get seriesDeleteConfirmTitle => '删除系列？';
+
+  @override
+  String get seriesDeleteConfirmBody => '这会从中继移除该系列。系列中的视频不会被删除。';
+
+  @override
+  String get seriesDeleteFailed => '删除系列失败';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      '保存后将移除你选择的封面。只有你能看到分集列表。名称、描述和标签仍会显示。';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      '保存后将移除你选择的封面。分集列表会被加密，只有你能看到。名称、描述和标签仍然可见，之前分享出去的副本可能仍会留存。';
+
+  @override
+  String get seriesEditTitle => '编辑系列';
+
+  @override
   String get listEditTitle => '编辑列表';
 
   @override

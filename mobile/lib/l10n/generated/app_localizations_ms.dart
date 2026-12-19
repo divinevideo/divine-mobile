@@ -6035,6 +6035,45 @@ class AppLocalizationsMs extends AppLocalizations {
       'Belum ada senarai. Buat satu untuk loop yang anda mahu simpan bersama.';
 
   @override
+  String get seriesCoverLabel => 'Kulit';
+
+  @override
+  String get seriesCoverPickerTitle => 'Pilih kulit';
+
+  @override
+  String get seriesEditInfoAction => 'Edit maklumat siri';
+
+  @override
+  String get seriesNameLabel => 'Nama Siri';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Benarkan orang lain melihat siri ini';
+
+  @override
+  String get seriesDeleteAction => 'Padam siri';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Padam siri?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ini mengalih keluar siri daripada relay. Video dalam siri tidak akan dipadam.';
+
+  @override
+  String get seriesDeleteFailed => 'Tidak dapat memadam siri';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Kulit yang anda pilih akan dialih keluar apabila anda menyimpan perubahan. Hanya anda boleh melihat senarai episod. Nama, keterangan dan tag kekal kelihatan.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Kulit yang anda pilih akan dialih keluar apabila anda menyimpan perubahan. Senarai episod akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan dan tag kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada.';
+
+  @override
+  String get seriesEditTitle => 'Edit siri';
+
+  @override
   String get listEditTitle => 'Edit senarai';
 
   @override

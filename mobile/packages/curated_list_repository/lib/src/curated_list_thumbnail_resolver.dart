@@ -59,7 +59,8 @@ class CuratedListThumbnailResolver {
   final bool Function(VideoEvent video) _hidesPreview;
 
   /// Returns [lists] in order, each with up to [maxThumbnails] thumbnail URLs
-  /// from its [CuratedList.videoEventIds], in list order.
+  /// from its [CuratedList.videoEventIds], in list order. The episode a
+  /// creator chose to cover their series comes first.
   ///
   /// The author and video policy is applied when the result is put together,
   /// so a policy change during the reads still hides a video.
@@ -69,7 +70,7 @@ class CuratedListThumbnailResolver {
   }) async {
     final windows = [
       for (final list in lists)
-        list.videoEventIds.take(maxThumbnails * 2).toList(),
+        _previewOrder(list).take(maxThumbnails * 2).toList(),
     ];
     final outcomes = <String, _Outcome>{};
     await _lookUp({
@@ -88,6 +89,12 @@ class CuratedListThumbnailResolver {
           thumbnailUrls: _preview(windows[i], outcomes, maxThumbnails).urls,
         ),
     ];
+  }
+
+  static Iterable<String> _previewOrder(CuratedList list) {
+    final cover = list.hasChosenCover ? list.coverEpisode : null;
+    if (cover == null) return list.videoEventIds;
+    return {cover, ...list.videoEventIds};
   }
 
   /// The thumbnails [window] shows with the [outcomes] known so far, and
