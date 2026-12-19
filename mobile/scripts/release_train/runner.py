@@ -1570,8 +1570,8 @@ class Runtime:
                 evidence, record, artifact = self.candidate_evidence(number, path, finished, paths)
                 # Descending order: an unreadable newer record must not
                 # silently authorize an older Play upload.
-                claim_path = f"artifacts/android-identities/{number}.json"
-                identity = self.ledger.read_json(claim_path) if claim_path in paths else None
+                identity_path = f"artifacts/android-identities/{number}.json"
+                identity = self.ledger.read_json(identity_path) if identity_path in paths else None
                 if identity is not None and any(
                     identity.get(field) != artifact.get(field)
                     for field in ANDROID_IDENTITY_FIELDS
@@ -1579,11 +1579,14 @@ class Runtime:
                     raise ProviderError("Retained Android artifact conflicts with build-recorded identity")
                 if (checking_play and not data.get("unreadable_play")
                         and artifact.get("play_upload_skipped") is True
+                        and f"uploads/android/{number}.json" not in paths
                         and (identity is None or identity.get("play_upload_skipped") is True)
                         and evidence["ci_verified"] and evidence["build_finished"]):
-                    data.setdefault("play_upload_candidates", []).append({
-                        field: artifact[field] for field in ANDROID_IDENTITY_FIELDS
-                    })
+                    candidate = {field: artifact[field] for field in ANDROID_IDENTITY_FIELDS}
+                    # Keep the reason for retrying even if records change after planning.
+                    candidate["play_upload_skipped"] = True
+                    candidate["skip_identity_required"] = identity is not None
+                    data.setdefault("play_upload_candidates", []).append(candidate)
                 checking_play = False  # APK receipts do not affect Play eligibility.
                 if number not in wanted:
                     continue
@@ -1989,9 +1992,9 @@ class Runtime:
         number = action["number"]
         try:
             record = self.ledger.read_json(f"artifacts/android/{number}.json")
-            claim_path = f"artifacts/android-identities/{number}.json"
+            identity_path = f"artifacts/android-identities/{number}.json"
             paths = self.ledger.paths(refresh=True)
-            identity = self.ledger.read_json(claim_path) if claim_path in paths else None
+            identity = self.ledger.read_json(identity_path) if identity_path in paths else None
         except LedgerError:
             raise BeforeStoreMutationError(
                 f"Cannot read retained Android artifact {number}. Google Play was not contacted"
@@ -2001,6 +2004,14 @@ class Runtime:
                 raise BeforeStoreMutationError(
                     "Deferred AAB identity conflicts with build-recorded signed artifact"
                 )
+        if f"uploads/android/{number}.invalid.json" in paths or record.get("play_bundle_error"):
+            raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
+        if action.get("play_upload_skipped") and (
+            record.get("play_upload_skipped") is not True
+            or (action.get("skip_identity_required") and identity is None)
+            or f"uploads/android/{number}.json" in paths
+        ):
+            raise BeforeStoreMutationError("Cannot verify original Play skip decision for retained AAB")
         if identity is not None:
             if identity.get("play_bundle_error"):
                 raise BeforeStoreMutationError(f"Cannot publish rejected Android build {number}")
@@ -2309,13 +2320,18 @@ class Runtime:
                         f"Cannot retrieve retained Android bundle ({type(error).__name__}). "
                         "Google Play was not contacted"
                     ) from None
-                # Older retained artifacts predate the publisher's Flutter check.
-                verify_flutter_libraries(payload)
+                # The ledger can change during the download. Check it again
+                # before either a permanent rejection or an upload intent.
+                try:
+                    verify_flutter_libraries(payload)
+                except InvalidAndroidBundleError:
+                    self.retry_artifact_record(action)
+                    raise
                 from release_train.release_notes import notes_for
 
                 notes = notes_for(bundle, "google_play")
                 self.refresh_store_authorization(platform)
-                self.check_play_rejection(record["number"])
+                self.retry_artifact_record(action)
                 if save_upload_intent is not None:
                     try:
                         save_upload_intent(state)

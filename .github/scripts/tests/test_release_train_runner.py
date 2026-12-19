@@ -427,7 +427,42 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual([c["number"] for c in snapshot2["distribution"]["play_upload_candidates"]], [10])
         self.assertEqual(runtime.retry_artifact_record(action), artifact)
 
-    def bundle_retry(self, contents=None):
+        # Once queued, loss of both flags cannot reclassify this as deferred.
+        from test_release_train_coordinator import snapshot as train_snapshot
+        snap = train_snapshot()
+        snap["changes"]["android"] = False
+        snap["android"].update(internal=[], releases=[], production=[], lifecycle_complete=True)
+        snap["distribution"] = snapshot2["distribution"]
+        plan = runner.plan_tick(snap, {}, {"android": "production"})
+        queued, = [a for a in plan["actions"] if a["kind"] == "retry-android-upload"]
+        del runtime.ledger.files["artifacts/android-identities/10.json"]
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(queued)
+        runtime.ledger.files["artifacts/android-identities/10.json"] = identity
+        runtime.ledger.files["artifacts/android/10.json"].pop("play_upload_skipped")
+        with self.assertRaisesRegex(runner.BeforeStoreMutationError, "skip decision"):
+            runtime.retry_artifact_record(queued)
+
+    def test_identity_restored_during_download_prevents_upload_and_rejection(self):
+        for data in (release_train_fakes.android_bundle_bytes(), b"broken"):
+            with self.subTest(malformed=data == b"broken"):
+                runtime, action = self.bundle_retry(data, retained=True)
+
+                def restore(record, path):
+                    path.write_bytes(data)
+                    runtime.ledger.files["artifacts/android-identities/10.json"] = record | {"digest": "b" * 64}
+
+                runtime.download_retry_bundle.side_effect = restore
+                state = {}
+                plan = {"actions": [action]}
+                execute_plan(plan, state, {}, Store(), runtime)
+                runtime.play.upload.assert_not_called()
+                self.assertFalse(runtime.ledger.creates)
+                self.assertFalse(state.get("invalid_android_uploads"))
+                self.assertFalse(state.get("resolved_android_uploads"))
+                self.assertIn("identity conflicts", " ".join(plan.get("errors", [])))
+
+    def bundle_retry(self, contents=None, *, retained=False):
         import hashlib
 
         runtime = runner.Runtime.__new__(runner.Runtime)
@@ -443,7 +478,11 @@ class RetryIdentityTest(unittest.TestCase):
         if contents is not None:
             action["digest"] = hashlib.sha256(contents).hexdigest()
             runtime.download_retry_bundle.side_effect = lambda record, path: path.write_bytes(contents)
-        runtime.retry_artifact_record = Mock(return_value=action)
+        if retained:
+            action.update(version="1.0.1", build_id="original", artifact_name="app.aab")
+            runtime.ledger.files["artifacts/android/10.json"] = action.copy()
+        else:
+            runtime.retry_artifact_record = Mock(return_value=action)
         return runtime, action
 
     def test_library_read_failure_retries_without_an_ambiguous_upload_hold(self):
@@ -545,7 +584,7 @@ class RetryIdentityTest(unittest.TestCase):
 
     def test_rejection_restored_during_download_prevents_retry_intent(self):
         data = release_train_fakes.android_bundle_bytes()
-        runtime, action = self.bundle_retry(data)
+        runtime, action = self.bundle_retry(data, retained=True)
 
         def download(record, path):
             path.write_bytes(data)

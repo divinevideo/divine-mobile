@@ -65,7 +65,9 @@ An APK manifest alone cannot establish whether the original build skipped
 Play. Replaying with `SKIP_PLAY_UPLOAD=true` cannot grant retry eligibility.
 Restore the original evidence before replaying. For a build with an
 identity record, both the planner and a queued retry require its original
-skip decision before offering a skipped bundle to Play.
+skip decision before offering a skipped bundle to Play. The queued action
+retains that requirement. After download, the train rereads the evidence
+before rejecting the build or recording an upload attempt.
 
 If only a receipt survives, the publisher restores its original release notes
 and timestamp so the six-hour wait does not restart.
@@ -75,8 +77,9 @@ A second invocation reuses the uploaded or deferred receipt. The release
 train reconciles deferred uploads against Play and owns their retries.
 If the artifact or APK manifest exists without a receipt, check the
 original job and Play tracks before attempting recovery. An upload may
-still be in flight. Authorization runs before either record is written,
-so a token failure leaves the original submission retryable.
+still be in flight. The publisher binds the identity before authorization
+and writes the manifest and artifact afterward. If authorization fails,
+only the original job with identical bytes can retry under that number.
 An initial Play-bound rejection saves the identity and failure record
 only, without the AAB or scheduled downloads.
 The publisher stores a library failure in the identity itself. Both planning
