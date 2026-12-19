@@ -2689,7 +2689,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 reasonForWaitingToPlay: player.reasonForWaitingToPlay
             ),
             pictureFrozen: pictureFrozen,
-            isPlaybackBufferEmpty: player.currentItem?.isPlaybackBufferEmpty == true
+            isPlaybackBufferEmpty: player.currentItem?.isPlaybackBufferEmpty == true,
+            requiresExplicitPlayback: playbackLifecycle.requiresExplicitPlayback
         )
 
         let playing = status == "playing"
