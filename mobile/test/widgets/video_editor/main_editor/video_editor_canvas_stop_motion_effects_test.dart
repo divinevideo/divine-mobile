@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +73,7 @@ void main() {
     late SharedPreferences prefs;
     late List<MethodCall> playerCalls;
     late int createdPlayers;
+    late bool iosOnMac;
     late int failingCreates;
     late int disposedPlayers;
     late List<List<StopMotionClipFrame>> assembled;
@@ -84,6 +86,7 @@ void main() {
       tempDir = Directory.systemTemp.createTempSync('canvas_stop_motion');
       playerCalls = [];
       createdPlayers = 0;
+      iosOnMac = false;
       failingCreates = 0;
       disposedPlayers = 0;
       assembled = [];
@@ -92,6 +95,7 @@ void main() {
           .setMockMethodCallHandler(
             const MethodChannel('divine_video_player'),
             (call) async {
+              if (call.method == 'requiresExplicitPlayback') return iosOnMac;
               if (call.method == 'dispose') disposedPlayers++;
               if (call.method != 'create') return null;
               if (failingCreates > 0) {
@@ -267,6 +271,60 @@ void main() {
         await tester.pump();
       }
     }
+
+    group('stop-motion interruptions', () {
+      for (final (playing, hosted) in const [
+        (false, false),
+        (true, false),
+        (true, true),
+      ]) {
+        testWidgets(
+          'resumes only a playing phone preview '
+          '(playing: $playing, iOS on Mac: $hosted)',
+          (tester) async {
+            iosOnMac = hosted;
+            addTearDown(
+              () => tester.binding.handleAppLifecycleStateChanged(
+                AppLifecycleState.resumed,
+              ),
+            );
+            await pumpCanvas(tester);
+            await settle(tester);
+            final bloc = tester
+                .element(find.byType(VideoEditorCanvas))
+                .read<VideoEditorMainBloc>();
+            if (playing) {
+              bloc.add(const VideoEditorPlaybackToggleRequested());
+              await tester.pump();
+            }
+            expect(bloc.state.isPlaying, playing);
+            tester.binding
+              ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+              ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+            await tester.pump();
+            expect(bloc.state.isPlaying, isFalse);
+            tester.binding
+              ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+              ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+            await tester.pump();
+            expect(
+              bloc.state.isPlaying,
+              playing &&
+                  !hosted &&
+                  defaultTargetPlatform != TargetPlatform.macOS,
+            );
+            await unmount(tester);
+          },
+          variant: hosted
+              ? const TargetPlatformVariant({TargetPlatform.iOS})
+              : const TargetPlatformVariant({
+                  TargetPlatform.iOS,
+                  TargetPlatform.android,
+                  TargetPlatform.macOS,
+                }),
+        );
+      }
+    });
 
     group('stop-motion effects', () {
       testWidgets('plays the stills on the stop-motion player without a '

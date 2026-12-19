@@ -281,6 +281,7 @@ class _SubtitleEditorStageState extends State<SubtitleEditorStage>
     }
 
     final controller = DivineVideoPlayerController(
+      allowAutomaticPlayback: true,
       useTexture: true,
       debugLabel: 'subtitle_editor',
     );

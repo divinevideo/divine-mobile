@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
@@ -153,7 +154,7 @@ class _VideoClipPreviewSheetState extends State<VideoClipPreview> {
         await controller.dispose();
         return;
       }
-      await controller.play();
+      await controller.playAutomatically();
       if (!mounted) {
         await controller.dispose();
         return;
@@ -255,7 +256,6 @@ class _VideoClipPreviewSheetState extends State<VideoClipPreview> {
                       child: Semantics(
                         container: true,
                         label: widget.clip.semanticLabel(context.l10n),
-                        excludeSemantics: true,
                         child: AspectRatio(
                           aspectRatio: widget.clip.targetAspectRatio.value,
                           child: ClipRRect(
@@ -404,22 +404,25 @@ class _ClipMedia extends StatelessWidget {
     final vw = controller?.state.videoWidth ?? 0;
     final vh = controller?.state.videoHeight ?? 0;
     // The look goes over the player once: its placeholder is inside it.
-    if (vw == 0 || vh == 0) {
-      return CaptureLookFiltered(look: clip.captureLook, child: player);
-    }
-
-    return CaptureLookFiltered(
-      look: clip.captureLook,
-      child: FittedBox(
-        fit: BoxFit.cover,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          width: vw.toDouble(),
-          height: vh.toDouble(),
-          child: player,
-        ),
+    final Widget surface = ExcludeSemantics(
+      child: CaptureLookFiltered(
+        look: clip.captureLook,
+        child: vw == 0 || vh == 0
+            ? player
+            : FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: vw.toDouble(),
+                  height: vh.toDouble(),
+                  child: player,
+                ),
+              ),
       ),
     );
+    final activeController = controller;
+    if (activeController == null) return surface;
+    return ManualPlaybackGate(controller: activeController, child: surface);
   }
 }
 

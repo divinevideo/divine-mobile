@@ -91,6 +91,7 @@ class _NativePlayerHarness {
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
   final surfaceActivity = <int, bool>{};
+  final Map<int, List<double>> volumesByPlayer = {};
   final Map<int, int> failSetClipsAfter = <int, int>{};
   final Map<int, List<Exception>> setClipsFailures = <int, List<Exception>>{};
   final Set<int> _installedPlayerIds = <int>{};
@@ -101,6 +102,7 @@ class _NativePlayerHarness {
     Iterable<int> playerIds = const <int>[0, 1, 2],
     bool firstFrameRenderedOnListen = true,
     bool playbackTelemetrySupported = true,
+    bool requiresExplicitPlayback = false,
   }) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _globalChannel,
@@ -110,6 +112,7 @@ class _NativePlayerHarness {
           return <Object?, Object?>{
             'playbackTelemetrySupported': playbackTelemetrySupported,
             'surfaceActivitySupported': true,
+            'requiresExplicitPlayback': requiresExplicitPlayback,
           };
         }
         return null;
@@ -134,7 +137,9 @@ class _NativePlayerHarness {
                 (call.arguments as Map)['active'] as bool;
           }
           if (call.method == 'setVolume') {
-            volumesSet.add((call.arguments as Map)['volume'] as double);
+            final volume = (call.arguments as Map)['volume'] as double;
+            volumesSet.add(volume);
+            (volumesByPlayer[playerId] ??= []).add(volume);
           }
           if (call.method == 'setClips') {
             setClipsArguments.add(
@@ -263,7 +268,7 @@ double _laidOutAspectRatio(WidgetTester tester) {
 }
 
 Widget _wrapFeed(
-  InfiniteVideoFeed feed, {
+  Widget feed, {
   TextDirection textDirection = TextDirection.ltr,
 }) => Directionality(
   textDirection: textDirection,
@@ -3335,6 +3340,403 @@ void main() {
             await tester.pump();
             await harness.dispose();
           }
+        });
+      });
+
+      testWidgets(
+        'Mac-hosted players wait for Play on launch, scroll, and refocus',
+        (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(requiresExplicitPlayback: true);
+          addTearDown(harness.dispose);
+          final active = ValueNotifier(true);
+          addTearDown(active.dispose);
+          final canAutoPlay = ValueNotifier(true);
+          addTearDown(canAutoPlay.dispose);
+          final rebuildTrigger = ValueNotifier(0);
+          addTearDown(rebuildTrigger.dispose);
+          DivineVideoPlayerController? current;
+          await tester.pumpWidget(
+            _wrapFeed(
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  active,
+                  canAutoPlay,
+                  rebuildTrigger,
+                ]),
+                builder: (_, _) => InfiniteVideoFeed(
+                  videos: [_makeVideo('mac_first'), _makeVideo('mac_second')],
+                  cache: cache,
+                  isActive: active.value,
+                  canAutoPlay: (_) => canAutoPlay.value,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  overlayBuilder: (_, _, controller, {required isActive}) {
+                    if (isActive) current = controller;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(current, isNotNull);
+          expect(harness.countCalls('setClips'), greaterThan(0));
+          expect(harness.countCalls('play'), 0);
+
+          expect(harness.volumesByPlayer[1]?.last, 1);
+          tester
+              .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+              .setVolume(0);
+          await tester.pump();
+          await current!.play();
+          expect(harness.countCalls('play'), 1);
+          active.value = false;
+          await tester.pump();
+          expect(harness.countCalls('pause'), greaterThan(0));
+          active.value = true;
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+
+          tester
+              .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+              .debugActivatePage(1);
+          await tester.pump();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          expect(harness.volumesByPlayer[1]?.last, 0);
+          await current!.play();
+          expect(harness.countCalls('play'), 2);
+          final feedState = tester.state<InfiniteVideoFeedState>(
+            find.byType(InfiniteVideoFeed),
+          )..pauseCurrentPlayback();
+          await tester.pump();
+          feedState.resumeCurrentPlayback();
+          await tester.pump();
+          expect(harness.countCalls('play'), 2);
+          feedState.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 3);
+          // Rebuilding in place must not pause an explicitly resumed player.
+          final pausesAfterExplicitPlay = harness.countCalls('pause');
+          rebuildTrigger.value++;
+          await tester.pump();
+          expect(harness.countCalls('pause'), pausesAfterExplicitPlay);
+          // Flipping canAutoPlay false -> pauses active playback on Mac;
+          // flipping back to true does not auto-play.
+          canAutoPlay.value = false;
+          await tester.pump();
+          expect(
+            harness.countCalls('pause'),
+            greaterThan(pausesAfterExplicitPlay),
+          );
+          canAutoPlay.value = true;
+          await tester.pump();
+          expect(harness.countCalls('play'), 3);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+
+      group('on an explicit-Play host', () {
+        const divineUrl =
+            'https://media.divine.video/'
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/'
+            '720p.mp4';
+
+        InfiniteVideoFeedState feedState(WidgetTester tester) =>
+            tester.state<InfiniteVideoFeedState>(
+              find.byType(InfiniteVideoFeed),
+            );
+
+        Future<void> pumpFeed(
+          WidgetTester tester, {
+          required VideoEvent video,
+          bool canAutoPlay = true,
+        }) async {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [video],
+                cache: cache,
+                prefetchCount: 0,
+                preloadGracePeriod: Duration.zero,
+                canAutoPlay: (_) => canAutoPlay,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+        }
+
+        Future<void> sleepAndWake() async {
+          const codec = StandardMethodCodec();
+          for (final foreground in [false, true]) {
+            await TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger
+                .handlePlatformMessage(
+                  'divine_video_player',
+                  codec.encodeMethodCall(
+                    MethodCall('onHostPlaybackForegroundChanged', foreground),
+                  ),
+                  (_) {},
+                );
+          }
+        }
+
+        testWidgets('sleep during volume setup cancels a pending Play', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+          await pumpFeed(tester, video: _makeVideo('pending_play'));
+          final state = feedState(tester);
+          final volumes = harness.countCalls('setVolume');
+          final volumeGate = Completer<void>();
+          harness.callDelays['player_0:setVolume'] = volumeGate;
+          state.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('setVolume'), volumes + 1);
+          expect(harness.countCalls('play'), 0);
+
+          await sleepAndWake();
+          volumeGate.complete();
+          await tester.pump();
+          expect(harness.countCalls('play'), 0);
+
+          state.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          await sleepAndWake();
+          state.resumeCurrentPlayback();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets('resumeCurrentPlayback plays only for the viewer', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+
+          await pumpFeed(tester, video: _makeVideo('viewer_resume'));
+          expect(harness.countCalls('setClips'), greaterThan(0));
+          expect(harness.countCalls('play'), 0);
+
+          feedState(tester).resumeCurrentPlayback();
+          await tester.pump();
+          expect(harness.countCalls('play'), 0);
+
+          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets(
+          'pauses a video the viewer started when the gate closes, and '
+          'waits for Play when it reopens',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(
+              playerIds: const <int>[0],
+              requiresExplicitPlayback: true,
+            );
+            addTearDown(harness.dispose);
+            final video = _makeVideo('late_warning');
+
+            await pumpFeed(tester, video: video);
+            feedState(tester).resumeCurrentPlayback(explicitPlay: true);
+            await tester.pump();
+            expect(harness.countCalls('play'), 1);
+            final pausesBeforeWarning = harness.countCalls('pause');
+
+            await pumpFeed(tester, video: video, canAutoPlay: false);
+            expect(harness.countCalls('pause'), pausesBeforeWarning + 1);
+
+            await pumpFeed(tester, video: video);
+            expect(harness.countCalls('play'), 1);
+
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+
+        testWidgets(
+          'pauses a video played on its controller when the gate closes',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(
+              playerIds: const <int>[0],
+              requiresExplicitPlayback: true,
+            );
+            addTearDown(harness.dispose);
+            final video = _makeVideo('direct_play_warning');
+            DivineVideoPlayerController? current;
+
+            Future<void> pump({required bool canAutoPlay}) async {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: [video],
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                    canAutoPlay: (_) => canAutoPlay,
+                    overlayBuilder: (_, _, controller, {required isActive}) {
+                      if (isActive) current = controller;
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+            }
+
+            await pump(canAutoPlay: true);
+            await current!.play();
+            expect(harness.countCalls('play'), 1);
+            final pausesBeforeWarning = harness.countCalls('pause');
+
+            await pump(canAutoPlay: false);
+            expect(harness.countCalls('pause'), pausesBeforeWarning + 1);
+
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+
+        testWidgets('a source failover leaves an unstarted video paused', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+
+          await pumpFeed(
+            tester,
+            video: _makeVideo('failover_unstarted', videoUrl: divineUrl),
+          );
+          final clipsBeforeFailover = harness.clipsHandedToPlayer.length;
+
+          await harness.sendEvent(0, const <Object?, Object?>{
+            'status': 'error',
+            'errorCode': 'parse_error',
+            'errorMessage': 'parse failed',
+          });
+          await tester.pump();
+          await tester.pump();
+
+          expect(
+            harness.clipsHandedToPlayer.length,
+            greaterThan(clipsBeforeFailover),
+            reason: 'The error must have opened a next source to assert on.',
+          );
+          expect(harness.countCalls('play'), 0);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets('sleep during failover volume setup cancels recovery', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+          await pumpFeed(
+            tester,
+            video: _makeVideo('failover_pending', videoUrl: divineUrl),
+          );
+          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          final volumes = harness.countCalls('setVolume');
+          final volumeGate = Completer<void>();
+          harness.callDelays['player_0:setVolume'] = volumeGate;
+          await harness.sendEvent(0, const <Object?, Object?>{
+            'status': 'error',
+            'errorCode': 'parse_error',
+            'errorMessage': 'parse failed',
+          });
+          await tester.pump();
+          await tester.pump();
+          expect(harness.countCalls('setVolume'), volumes + 1);
+          await sleepAndWake();
+          volumeGate.complete();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets('a source failover resumes a video the viewer started', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+
+          await pumpFeed(
+            tester,
+            video: _makeVideo('failover_started', videoUrl: divineUrl),
+          );
+          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          final clipsBeforeFailover = harness.clipsHandedToPlayer.length;
+
+          await harness.sendEvent(0, const <Object?, Object?>{
+            'status': 'error',
+            'errorCode': 'parse_error',
+            'errorMessage': 'parse failed',
+          });
+          await tester.pump();
+          await tester.pump();
+
+          expect(
+            harness.clipsHandedToPlayer.length,
+            greaterThan(clipsBeforeFailover),
+            reason: 'The error must have opened a next source to assert on.',
+          );
+          expect(harness.countCalls('play'), 2);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
         });
       });
 

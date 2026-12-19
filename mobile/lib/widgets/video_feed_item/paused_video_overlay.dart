@@ -217,6 +217,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
   Widget build(BuildContext context) {
     return StreamBuilder<
       ({
+        PlaybackStatus status,
         bool isBuffering,
         bool isFirstFrameRendered,
         bool isPaused,
@@ -226,6 +227,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
       stream: widget.controller.stateStream
           .map(
             (s) => (
+              status: s.status,
               isBuffering: s.isBuffering,
               isPaused: s.isPaused,
               isPlaying: s.isPlaying,
@@ -234,18 +236,28 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
           )
           .distinct(),
       builder: (context, snapshot) {
-        final isBuffering = snapshot.data?.isBuffering ?? false;
+        final status = snapshot.data?.status ?? widget.controller.state.status;
+        final isBuffering =
+            snapshot.data?.isBuffering ?? widget.controller.state.isBuffering;
         final isFirstFrameRendered =
-            snapshot.data?.isFirstFrameRendered ?? false;
-        final isPaused = snapshot.data?.isPaused ?? false;
-        final isPlaying = snapshot.data?.isPlaying ?? false;
+            snapshot.data?.isFirstFrameRendered ??
+            widget.controller.state.isFirstFrameRendered;
+        final isPaused =
+            snapshot.data?.isPaused ?? widget.controller.state.isPaused;
+        final isPlaying =
+            snapshot.data?.isPlaying ?? widget.controller.state.isPlaying;
 
+        final awaitsManualPlay =
+            widget.controller.requiresExplicitPlayback &&
+            widget.controller.isInitialized &&
+            (status == PlaybackStatus.ready ||
+                isPaused ||
+                status == PlaybackStatus.completed);
         final shouldShow =
             widget.isVisible &&
-            _hasStartedPlaying &&
-            isPaused &&
             !isBuffering &&
-            isFirstFrameRendered;
+            (awaitsManualPlay ||
+                (_hasStartedPlaying && isPaused && isFirstFrameRendered));
         final shouldShowUnpauseFeedback =
             widget.isVisible &&
             _showUnpauseFeedback &&
