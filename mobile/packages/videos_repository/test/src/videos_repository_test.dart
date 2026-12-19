@@ -28051,6 +28051,65 @@ void main() {
           },
         );
 
+        test('a relay-only address enriches the same API event', () async {
+          const expires = 4102444800;
+          final indexed = _createVideoStats(
+            id: videoIdFor(1),
+            pubkey: memberKey(1),
+            dTag: '',
+            videoUrl: 'https://example.com/1.mp4',
+            createdAt: 1704067201,
+            reactions: 6,
+          );
+          answerApi(api, (_) async => pageOf([indexed]));
+          answerRelays([
+            indexedRelayVideo(1)..tags.add(['expiration', '$expires']),
+          ]);
+          final snapshots = await repo
+              .watchVideosByAuthors(
+                authorPubkeys: [memberKey(1)],
+                publishedAfter: 0,
+              )
+              .toList();
+
+          expect(snapshots.first.single.addressableDTag, isNull);
+          final post = snapshots.last.single;
+          expect(post.feedDedupKey, '34236:${memberKey(1)}:d-1');
+          expect(post.expirationTimestamp, expires);
+          expect(post.nostrLikeCount, 6);
+          verifyNever(() => api.getBulkVideoStats(any()));
+        });
+
+        test(
+          'a learned address cannot replace a newer edit with the original',
+          () async {
+            final original = _createVideoStats(
+              id: videoIdFor(1),
+              pubkey: memberKey(1),
+              dTag: '',
+              videoUrl: 'https://example.com/1.mp4',
+              createdAt: 1704067201,
+            );
+            final edit = _createVideoStats(
+              id: videoIdFor(2),
+              pubkey: memberKey(1),
+              dTag: 'd-1',
+              videoUrl: 'https://example.com/2.mp4',
+              createdAt: 1704067202,
+            );
+            answerApi(api, (_) async => pageOf([original, edit]));
+            answerRelays([
+              indexedRelayVideo(1)..tags.add(['expiration', '4102444800']),
+            ]);
+
+            final posts = await repo.getVideosByAuthors(
+              authorPubkeys: [memberKey(1)],
+            );
+            expect(posts.single.id, videoIdFor(2));
+            expect(posts.single.expirationTimestamp, isNull);
+          },
+        );
+
         test('adds relay expiration to the same API revision', () async {
           const expires = 4102444800;
           answerApi(api, (_) async => pageOf([statsFor(1)]));

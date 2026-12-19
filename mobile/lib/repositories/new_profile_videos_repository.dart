@@ -130,13 +130,18 @@ class NewProfileVideosRepository {
   Future<void> recordPlayback(VideoEvent video) async {
     final author = video.pubkey;
     if (!accepts(author)) return;
-    final key = video.feedDedupKey;
     final entry = _entries[author];
+    final resolved = entry?.withKnownTags(video) ?? video;
+    // The player may hold the ID-only API copy, and another read may
+    // return only that copy even after the address was known.
+    final keys = {video.id.toLowerCase(), resolved.feedDedupKey};
     if (entry != null) {
-      entry.watched.add(key);
+      entry.watched.addAll(keys);
       entry.publish();
     }
-    final write = _history.recordPlayback(author, key);
+    final write = Future.wait([
+      for (final key in keys) _history.recordPlayback(author, key),
+    ]);
     _writes.add(write);
     try {
       await write;
@@ -146,7 +151,10 @@ class NewProfileVideosRepository {
     if (_disposed) return;
     final current = _entries[author];
     if (current != null) {
-      if (current.watched.add(key)) current.publish();
+      if (!current.watched.containsAll(keys)) {
+        current.watched.addAll(keys);
+        current.publish();
+      }
       if (current.since == null) {
         current.loaded = null;
         if (current.result.hasListener) refresh(author);
@@ -205,6 +213,15 @@ class NewProfileVideosRepository {
         await for (final videos in pages) {
           active.removeWhere(stale);
           if (active.isEmpty) break;
+          if (page.isNotEmpty) {
+            // Each snapshot replaces this page. The merge can discard an
+            // ID-only API row when its address reveals a newer edit.
+            final ids = {for (final video in videos) video.id.toLowerCase()};
+            for (final prior in page) {
+              final id = prior.id.toLowerCase();
+              if (!ids.contains(id)) found[prior.pubkey]?.remove(id);
+            }
+          }
           page = videos;
           for (final video in videos) {
             final entry = active[video.pubkey];
@@ -213,7 +230,7 @@ class NewProfileVideosRepository {
                 video.createdAt * 1000 <= entry.since!) {
               continue;
             }
-            _include(found[video.pubkey]!, entry.withKnownExpiration(video));
+            entry.include(found[video.pubkey]!, video);
           }
           // The API and relay snapshots can arrive separately.
           for (final author in active.keys) {
@@ -259,7 +276,7 @@ class NewProfileVideosRepository {
         // Replaying the data after the error also keeps new listeners in sync.
         final posts = found[item.key] ?? {};
         for (final video in entry.videos) {
-          _include(posts, video);
+          entry.include(posts, video);
         }
         entry.replace(posts.values);
       }
@@ -268,16 +285,6 @@ class NewProfileVideosRepository {
         if (generations[entry] == entry.generation) entry.loading = false;
       }
     }
-  }
-
-  // A later page can echo an older edit or supply a missing expiration
-  // for a post already returned by the API.
-  void _include(Map<String, VideoEvent> posts, VideoEvent video) {
-    final key = video.feedDedupKey;
-    final previous = posts[key];
-    posts[key] = previous == null || isNewerVideoRevision(video, previous)
-        ? video
-        : mergeVideoExpiration(previous, video);
   }
 
   Future<void> close() async {
@@ -303,30 +310,42 @@ class _Author {
   DateTime? loaded;
   Timer? _expiry;
 
-  // Expiration belongs to the signed event, not its address. Keep the
-  // deadline after publish removes the post: an API refresh may still be
-  // in flight and omit the tag, even when it completes successfully.
+  // Keep only immutable tags per event, including after expiration. A
+  // slower API refresh can omit both the deadline and the address.
   final _expirations = <String, int>{};
+  final _addresses = <String, String>{};
 
-  VideoEvent withKnownExpiration(VideoEvent video) {
+  VideoEvent withKnownTags(VideoEvent video) {
     final id = video.id.toLowerCase();
     final expires = video.expirationTimestamp;
-    if (expires != null) {
-      _expirations[id] = expires;
-      return video;
-    }
-    final known = _expirations[id];
-    if (known == null) return video;
-    return video.copyWith(
-      expirationTimestamp: known,
-      rawTags: {...video.rawTags, 'expiration': '$known'},
+    if (expires != null) _expirations[id] = expires;
+    if (video.hasAddressableDTag) _addresses[id] = video.addressableDTag!;
+    final resolved = withMissingVideoTags(
+      video,
+      dTag: _addresses[id],
+      expiration: _expirations[id],
     );
+    if (watched.contains(id)) watched.add(resolved.feedDedupKey);
+    return resolved;
+  }
+
+  void include(Map<String, VideoEvent> posts, VideoEvent video) {
+    final candidate = withKnownTags(video);
+    final id = video.id.toLowerCase();
+    final key = candidate.feedDedupKey;
+    // Move an earlier ID-only API copy to its learned address and keep its
+    // metadata. A later page may also echo an older edit at that address.
+    final indexed = key == id ? null : posts.remove(id);
+    final previous = posts[key];
+    if (previous == null || isNewerVideoRevision(candidate, previous)) {
+      posts[key] = indexed == null ? candidate : withKnownTags(indexed);
+    } else if (previous.id.toLowerCase() == id) {
+      posts[key] = withKnownTags(previous);
+    }
   }
 
   void replace(Iterable<VideoEvent> items) {
-    videos =
-        items.where((video) => !watched.contains(video.feedDedupKey)).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    videos = items.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     publish();
   }
 
@@ -336,7 +355,10 @@ class _Author {
     int? next;
     final pending = <VideoEvent>[];
     for (final video in videos) {
-      if (watched.contains(video.feedDedupKey)) continue;
+      if (watched.contains(video.feedDedupKey) ||
+          watched.contains(video.id.toLowerCase())) {
+        continue;
+      }
       final expires = video.expirationTimestamp;
       if (expires != null) {
         final remaining = expires * 1000 - now;

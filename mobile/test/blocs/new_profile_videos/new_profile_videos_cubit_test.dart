@@ -309,6 +309,92 @@ void main() {
       },
     );
 
+    test(
+      'learns a relay-only address without duplicating the API post',
+      () async {
+        const expires = 4102444800;
+        final api = first.copyWith(title: 'Indexed');
+        final addressed = first.copyWith(
+          addressableDTag: 'post',
+          expirationTimestamp: expires,
+        );
+        stub(
+          Stream.fromIterable([
+            [api],
+            [addressed],
+          ]),
+        );
+        final avatar = observe();
+        await pumpEventQueue();
+        final post = (await repository.watch(_person).first).single;
+        expect(post.title, 'Indexed');
+        expect(post.feedDedupKey, addressed.feedDedupKey);
+        expect(post.expirationTimestamp, expires);
+
+        stub(Stream.value([api]));
+        avatar.refresh();
+        await pumpEventQueue();
+        final refreshed = (await repository.watch(_person).first).single;
+        expect(refreshed.feedDedupKey, addressed.feedDedupKey);
+        await repository.recordPlayback(api);
+        await pumpEventQueue();
+        expect(avatar.state.videos, isEmpty);
+        expect(rows.map((r) => r.videoKey), contains(addressed.feedDedupKey));
+      },
+    );
+
+    test(
+      'a merged page retires an ID-only copy superseded by an edit',
+      () async {
+        final edit = second.copyWith(addressableDTag: 'post');
+        stub(
+          Stream.fromIterable([
+            [edit, first],
+            [edit],
+          ]),
+        );
+        final avatar = observe();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [edit]);
+      },
+    );
+
+    test('an event-ID watch hides the addressed copy and its edits', () async {
+      rows.add(watched(_person, first.id));
+      final addressed = first.copyWith(addressableDTag: 'post');
+      stub(Stream.value([addressed]));
+      final avatar = observe();
+      await pumpEventQueue();
+      expect(avatar.state.videos, isEmpty);
+      stub(Stream.value([second.copyWith(addressableDTag: 'post')]));
+      avatar.refresh();
+      await pumpEventQueue();
+      expect(avatar.state.videos, isEmpty);
+    });
+
+    test(
+      'addressed playback removes an ID-only copy even after reopening',
+      () async {
+        stub(Stream.value([first]));
+        final avatar = observe();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [first]);
+
+        await repository.recordPlayback(
+          first.copyWith(addressableDTag: 'post'),
+        );
+        await pumpEventQueue();
+        expect(avatar.state.videos, isEmpty);
+        final reopened = NewProfileVideosRepository(
+          history: history,
+          videos: () => videos,
+        );
+        addTearDown(reopened.close);
+        stub(Stream.value([first]));
+        expect(await reopened.watch(_person).first, isEmpty);
+      },
+    );
+
     test('an edit of a watched publication stays watched', () async {
       final original = _video(2, tag: 'original');
       rows.add(watched(_person, original.feedDedupKey));

@@ -3616,7 +3616,10 @@ class VideosRepository {
         // Exact same event ID (even if only one copy carried d_tag): keep the
         // earlier (API) copy to preserve server moderation metadata, while
         // carrying forward a known NIP-40 expiration omitted by the API row.
-        winnersByKey[existingKey!] = mergeVideoExpiration(existing, video);
+        winnersByKey[existingKey!] = withMissingVideoTags(
+          existing,
+          expiration: video.expirationTimestamp,
+        );
         continue;
       } else if (_isNewerVideoRevision(video, existing)) {
         winnersByKey.remove(existingKey);
@@ -6387,24 +6390,38 @@ class VideosRepository {
     List<VideoEvent> relayVideos, {
     required int? limit,
   }) async {
-    final merged = {for (final video in apiVideos) video.feedDedupKey: video};
-    final relayOnlyKeys = <String>{};
+    // Resolve identical events before comparing revisions. An API row
+    // without its d tag is keyed by ID until we learn the signed address.
+    final byId = {
+      for (final video in relayVideos) video.id.toLowerCase(): video,
+    };
+    final merged = <String, VideoEvent>{};
     var changed = false;
-    for (final video in relayVideos) {
+    for (final api in apiVideos) {
+      final relay = byId.remove(api.id.toLowerCase());
+      final video = withMissingVideoTags(
+        api,
+        dTag: relay?.addressableDTag,
+        expiration: relay?.expirationTimestamp,
+      );
+      if (!identical(video, api)) changed = true;
+      final key = video.feedDedupKey;
+      final existing = merged[key];
+      if (existing == null || isNewerVideoRevision(video, existing)) {
+        merged[key] = video;
+      }
+    }
+    final relayOnlyKeys = <String>{};
+    for (final video in byId.values) {
       final key = video.feedDedupKey;
       final existing = merged[key];
       if (existing == null) {
         merged[key] = video;
         relayOnlyKeys.add(key);
         changed = true;
-      } else {
-        final combined = isNewerVideoRevision(video, existing)
-            ? mergeRepublishedVideo(existing, video)
-            : mergeVideoExpiration(existing, video);
-        if (!identical(combined, existing)) {
-          merged[key] = combined;
-          changed = true;
-        }
+      } else if (isNewerVideoRevision(video, existing)) {
+        merged[key] = mergeRepublishedVideo(existing, video);
+        changed = true;
       }
     }
     if (!changed) return null;
