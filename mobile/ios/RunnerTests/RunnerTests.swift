@@ -1091,6 +1091,9 @@ private final class FakeBinaryMessenger: NSObject, FlutterBinaryMessenger {
 /// One fake engine: its own messenger, a record of what registration hooked,
 /// and a count of how often the plugin came back for the messenger.
 private final class FakePluginRegistrar: NSObject, FlutterPluginRegistrar {
+  // Each fake registrar represents one engine for the lifetime of the test.
+  var engineIdentifier: Int64 { Int64(Int(bitPattern: ObjectIdentifier(self))) }
+
   /// The one key this registrar publishes under, mirroring
   /// `-[FlutterEngine registrarForPlugin:]`.
   static let pluginKey = "BackgroundUploaderPlugin"

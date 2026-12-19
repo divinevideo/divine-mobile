@@ -815,7 +815,6 @@ class BlossomUploadService {
   }
 
   /// Enable or disable Blossom upload.
-  // ignore: avoid_positional_boolean_parameters
   Future<void> setBlossomEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_useBlossomKey, enabled);
