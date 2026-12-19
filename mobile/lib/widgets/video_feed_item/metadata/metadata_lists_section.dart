@@ -100,7 +100,7 @@ class MetadataListsSection extends StatelessWidget {
     Object? extra,
   }) {
     runDetached(
-      presentAfterSheetDismiss<void>(
+      presentFromSheetOrPage<void>(
         context,
         (hostContext) =>
             hostContext.pushWithVideoPause<void>(location, extra: extra),

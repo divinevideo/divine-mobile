@@ -19790,4 +19790,75 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'احذف وتنازل عن الأموال';
+
+  @override
+  String get desktopRailActivity => 'النشاط';
+
+  @override
+  String get desktopRailLibrary => 'المكتبة';
+
+  @override
+  String get desktopRailCreate => 'إنشاء';
+
+  @override
+  String get desktopToggleAutoAdvance => 'التشغيل التلقائي';
+
+  @override
+  String get desktopToggleReactions => 'التفاعلات';
+
+  @override
+  String get desktopAboutMadeWith => 'صُنع مع';
+
+  @override
+  String get desktopProvenanceVerified => 'تم التحقق';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'صُوّر بكاميرا Divine ووُقّع على الجهاز نفسه.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'كيف نتحقق';
+
+  @override
+  String get desktopMenuComment => 'تعليق';
+
+  @override
+  String get desktopCopyLink => 'نسخ الرابط';
+
+  @override
+  String get desktopShareTitle => 'مشاركة اللوب';
+
+  @override
+  String get desktopShareSendTo => 'الإرسال إلى';
+
+  @override
+  String get desktopShareSaveToLibrary => 'الحفظ في المكتبة';
+
+  @override
+  String get desktopShareEscToClose => 'Esc للإغلاق';
+
+  @override
+  String get desktopCreatorLatestLoops => 'أحدث اللوبات';
+
+  @override
+  String get desktopCreatorOpenProfile => 'فتح الملف الشخصي';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'يتابعه $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'يتابعه $first و$second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'يتابعه $first و$second و+$count';
+  }
 }

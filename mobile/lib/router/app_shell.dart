@@ -16,6 +16,7 @@ import 'package:openvine/router/navigation/tab_identity.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/shell/shell_chrome.dart';
 import 'package:openvine/router/shell/shell_title_resolver.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -223,6 +224,7 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
     _lastTabRouteContext = chrome.nextCache;
     final chromeCtx = chrome.context;
 
+    final isDesktopLayout = DesktopLayoutScope.isActiveOf(context);
     final profilePubkeyHex = shellTitleProfilePubkeyHex(chromeCtx);
     final title = resolveShellTitle(
       l10n: context.l10n,
@@ -237,6 +239,7 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
                 .watch(fetchUserProfileProvider(profilePubkeyHex))
                 .value
                 ?.displayName,
+      isDesktopLayout: isDesktopLayout,
     );
 
     final showBackButton = shellShowsBackButton(
@@ -252,6 +255,7 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
         context: chromeCtx,
         currentIndex: currentIndex,
         currentUserHex: ref.read(authServiceProvider).currentPublicKeyHex,
+        isDesktopLayout: isDesktopLayout,
       ),
       showBackButton: showBackButton,
       resizeToAvoidBottomInset: shellRoute?.isCurrent ?? true,

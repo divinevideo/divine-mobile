@@ -19,13 +19,18 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final otherUserNpub = NostrKeyUtils.encodePubKey(_otherUserHex);
 
-  String title(RouteContext? context, {String? tab, String? displayName}) =>
-      resolveShellTitle(
-        l10n: l10n,
-        context: context,
-        exploreTabName: tab,
-        profileDisplayName: displayName,
-      );
+  String title(
+    RouteContext? context, {
+    String? tab,
+    String? displayName,
+    bool isDesktopLayout = false,
+  }) => resolveShellTitle(
+    l10n: l10n,
+    context: context,
+    exploreTabName: tab,
+    profileDisplayName: displayName,
+    isDesktopLayout: isDesktopLayout,
+  );
 
   group('resolveShellTitle', () {
     test('titles the home tab', () {
@@ -39,6 +44,16 @@ void main() {
       expect(
         title(const RouteContext(type: RouteType.explore)),
         equals(l10n.navExplore),
+      );
+    });
+
+    test('titles the notifications after what opens them', () {
+      const context = RouteContext(type: RouteType.notifications);
+
+      expect(title(context), equals(l10n.navNotifications));
+      expect(
+        title(context, isDesktopLayout: true),
+        equals(l10n.desktopRailActivity),
       );
     });
 
@@ -227,12 +242,16 @@ void main() {
   });
 
   group('shellSuppressesAppBar', () {
-    bool suppressedFor(RouteContext? context, {int currentIndex = 2}) =>
-        shellSuppressesAppBar(
-          context: context,
-          currentIndex: currentIndex,
-          currentUserHex: _viewerHex,
-        );
+    bool suppressedFor(
+      RouteContext? context, {
+      int currentIndex = 2,
+      bool isDesktopLayout = false,
+    }) => shellSuppressesAppBar(
+      context: context,
+      currentIndex: currentIndex,
+      currentUserHex: _viewerHex,
+      isDesktopLayout: isDesktopLayout,
+    );
 
     test('suppresses on home, which uses the feed overlay instead', () {
       expect(
@@ -246,6 +265,16 @@ void main() {
 
     test('suppresses on the inbox, which owns its segmented header', () {
       expect(suppressedFor(const RouteContext(type: RouteType.inbox)), isTrue);
+    });
+
+    test('shows the app bar on the desktop inbox, which has no toggle', () {
+      expect(
+        suppressedFor(
+          const RouteContext(type: RouteType.inbox),
+          isDesktopLayout: true,
+        ),
+        isFalse,
+      );
     });
 
     test('suppresses on a conversation pushed from the inbox', () {

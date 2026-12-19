@@ -122,7 +122,7 @@ class _RemixRow extends ConsumerWidget {
 
   void _open(BuildContext context) {
     runDetached(
-      presentAfterSheetDismiss<void>(
+      presentFromSheetOrPage<void>(
         context,
         (hostContext) => hostContext.pushWithVideoPause<void>(
           VideoDetailRouteData(id: remix.id).location,

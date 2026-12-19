@@ -18786,4 +18786,75 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '자금 포기 후 삭제';
+
+  @override
+  String get desktopRailActivity => '활동';
+
+  @override
+  String get desktopRailLibrary => '라이브러리';
+
+  @override
+  String get desktopRailCreate => '만들기';
+
+  @override
+  String get desktopToggleAutoAdvance => '자동 넘기기';
+
+  @override
+  String get desktopToggleReactions => '반응';
+
+  @override
+  String get desktopAboutMadeWith => '함께 만든 사람';
+
+  @override
+  String get desktopProvenanceVerified => '확인됨';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine 카메라로 촬영하고 기기에서 서명했어요.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '확인 방법';
+
+  @override
+  String get desktopMenuComment => '댓글 달기';
+
+  @override
+  String get desktopCopyLink => '링크 복사';
+
+  @override
+  String get desktopShareTitle => '루프 공유';
+
+  @override
+  String get desktopShareSendTo => '보낼 사람';
+
+  @override
+  String get desktopShareSaveToLibrary => '라이브러리에 저장';
+
+  @override
+  String get desktopShareEscToClose => 'Esc로 닫기';
+
+  @override
+  String get desktopCreatorLatestLoops => '최신 루프';
+
+  @override
+  String get desktopCreatorOpenProfile => '프로필 열기';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name님이 팔로우해요';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first님과 $second님이 팔로우해요';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first님, $second님 외 $count명이 팔로우해요';
+  }
 }

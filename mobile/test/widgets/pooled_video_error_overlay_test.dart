@@ -17,6 +17,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/video_feed_item/pooled_video_error_overlay.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -71,9 +72,11 @@ void main() {
       bool isVerifying = false,
       bool isAuthRetryExhausted = false,
       bool isSquare = false,
+      FeedStageStyle? stageStyle,
+      Alignment? letterboxAlignment,
       VideoPlaybackStatusCubit? playbackStatusCubit,
     }) {
-      final overlay = PooledVideoErrorOverlay(
+      final errorOverlay = PooledVideoErrorOverlay(
         video: video ?? divineVideo,
         onRetry: () => retryPressed = true,
         onSkip: onSkip,
@@ -82,7 +85,14 @@ void main() {
         isVerifying: isVerifying,
         isAuthRetryExhausted: isAuthRetryExhausted,
         isSquare: isSquare,
+        stageStyle: stageStyle,
       );
+      final Widget overlay = letterboxAlignment == null
+          ? errorOverlay
+          : FeedLetterboxAlignment(
+              alignment: letterboxAlignment,
+              child: errorOverlay,
+            );
       return ProviderScope(
         overrides: [
           videoModerationStatusProvider.overrideWith(
@@ -175,6 +185,56 @@ void main() {
         ),
       );
     }
+
+    group('desktop error controls', () {
+      testWidgets('the message stays outside a portrait video clip', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(952, 500);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          buildWidget(
+            video: divineVideo.copyWith(dimensions: '1080x1920'),
+            errorType: VideoErrorType.forbidden,
+            stageStyle: const FeedStageStyle(),
+          ),
+        );
+
+        final message = find.text(l10n.videoErrorContentRestrictedBody);
+        expect(message, findsOneWidget);
+        expect(find.byType(FeedStageVideoFrame), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: message,
+            matching: find.byType(FeedStageVideoFrame),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('skip stays reachable in a short landscape window', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(952, 240);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          buildWidget(
+            video: divineVideo.copyWith(dimensions: '1920x1080'),
+            errorType: VideoErrorType.forbidden,
+            onSkip: () => skipPressed = true,
+            stageStyle: const FeedStageStyle(),
+          ),
+        );
+
+        final skip = find.text(l10n.videoErrorSkip);
+        await tester.ensureVisible(skip);
+        await tester.pump();
+        await tester.tap(skip);
+        expect(skipPressed, isTrue);
+      });
+    });
 
     group('forbidden', () {
       testWidgets('shows shield icon and "Content restricted"', (tester) async {
@@ -707,6 +767,25 @@ void main() {
         );
         expect(image.fit, equals(BoxFit.contain));
         expect(image.alignment, equals(feedLetterboxAlignment));
+      });
+
+      testWidgets('centers a square poster in a feed that centers its videos', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            errorType: VideoErrorType.notFound,
+            isSquare: true,
+            letterboxAlignment: Alignment.center,
+          ),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.contain));
+        expect(image.alignment, equals(Alignment.center));
       });
 
       testWidgets('keeps a covering poster centered', (tester) async {

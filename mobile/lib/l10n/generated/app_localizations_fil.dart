@@ -19831,4 +19831,75 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Burahin at mawala ang pondo';
+
+  @override
+  String get desktopRailActivity => 'Activity';
+
+  @override
+  String get desktopRailLibrary => 'Library';
+
+  @override
+  String get desktopRailCreate => 'Gumawa';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Auto advance';
+
+  @override
+  String get desktopToggleReactions => 'Reactions';
+
+  @override
+  String get desktopAboutMadeWith => 'Kasamang gumawa';
+
+  @override
+  String get desktopProvenanceVerified => 'Beripikado';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Kinunan sa Divine camera at nilagdaan sa device.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Paano kami nagbeberipika';
+
+  @override
+  String get desktopMenuComment => 'Magkomento';
+
+  @override
+  String get desktopCopyLink => 'Kopyahin ang link';
+
+  @override
+  String get desktopShareTitle => 'I-share ang loop';
+
+  @override
+  String get desktopShareSendTo => 'Ipadala kay';
+
+  @override
+  String get desktopShareSaveToLibrary => 'I-save sa Library';
+
+  @override
+  String get desktopShareEscToClose => 'Esc para isara';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Pinakabagong loops';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Buksan ang profile';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Sinusundan ni $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Sinusundan nina $first at $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Sinusundan nina $first, $second at $count pa';
+  }
 }

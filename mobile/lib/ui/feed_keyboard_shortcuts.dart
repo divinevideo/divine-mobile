@@ -53,6 +53,13 @@ abstract final class FeedShortcutKeys {
   );
 }
 
+/// Whether keyboard focus is in a text field: keys are then what the viewer
+/// writes, not commands.
+bool isTypingInTextField() =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>() !=
+    null;
+
 /// Gives a video feed its keyboard commands: the up and down arrows move to
 /// the previous and next video, Space plays or pauses, and M mutes.
 ///
@@ -135,16 +142,12 @@ class _FeedKeyboardShortcutsState extends State<FeedKeyboardShortcuts> {
 
   void _claimFocusAfterBuild() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.isActive || _isTyping()) return;
+      if (!mounted || !widget.isActive || isTypingInTextField()) {
+        return;
+      }
       _focusNode.requestFocus();
     });
   }
-
-  /// Whether keyboard focus is in a text field, which keeps it.
-  static bool _isTyping() =>
-      FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<EditableText>() !=
-      null;
 
   void _claimFocusOnClick(PointerDownEvent event) {
     if (event.kind == PointerDeviceKind.mouse ||

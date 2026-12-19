@@ -16,6 +16,8 @@ import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Error overlay for videos playing through the pooled video player.
@@ -36,6 +38,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
     required this.video,
     required this.onRetry,
     required this.errorType,
+    this.stageStyle,
     this.onSkip,
     this.onVerifyAge,
     this.isVerifying = false,
@@ -72,6 +75,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
   /// [BoxFit.contain] to avoid stretching it across the full feed
   /// viewport.
   final bool isSquare;
+  final FeedStageStyle? stageStyle;
 
   @override
   ConsumerState<PooledVideoErrorOverlay> createState() =>
@@ -224,95 +228,117 @@ class _PooledVideoErrorOverlayState
     // blurhash and thumbnail so no frame-derived preview leaks before the
     // moderation result lands. Plain notFound / generic failures keep the event
     // blurhash and thumbnail fallback. #6242
+    final stageStyle = widget.stageStyle;
     final suppressPreviewMedia =
         isModerationStatusLoading ||
         isModerationRestricted ||
         isAgeRestricted ||
-        isUnavailableAfterAuthRetry;
+        isUnavailableAfterAuthRetry ||
+        (stageStyle != null && shouldWithholdPoster(ref, widget.video));
     final posterFit = _resolveBoxFit();
 
+    final poster = ColoredBox(
+      color: context.vineColors.background,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Blurhash preview beneath the thumbnail so expired or missing
+          // media degrades to a soft placeholder instead of a bare color,
+          // matching the feed grid's fallback. #6242
+          BlurhashDisplay(
+            blurhash: suppressPreviewMedia ? null : widget.video.blurhash,
+            contentType: widget.video.blurhashContentType,
+          ),
+          if (!suppressPreviewMedia &&
+              widget.video.thumbnailUrl != null &&
+              widget.video.thumbnailUrl!.isNotEmpty)
+            VineCachedImage(
+              imageUrl: widget.video.thumbnailUrl!,
+              fit: posterFit,
+              alignment: posterFit == BoxFit.contain
+                  ? FeedLetterboxAlignment.of(context)
+                  : Alignment.center,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              // On a failed/expired thumbnail, reveal the blurhash beneath
+              // rather than collapsing to a bare color.
+              errorWidget: (_, _, _) => const SizedBox.shrink(),
+            ),
+        ],
+      ),
+    );
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        DivineIcon(icon: icon, color: VineTheme.whiteText, size: 48),
+        Text(
+          message,
+          style: VineTheme.bodyMediumFont(color: VineTheme.whiteText),
+          textAlign: TextAlign.center,
+        ),
+        if (body != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Text(
+              body,
+              style: VineTheme.bodySmallFont(
+                color: VineTheme.whiteText,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        if (showVerifyAge)
+          DivineButton(
+            label: context.l10n.videoErrorVerifyAgeButton,
+            type: DivineButtonType.tertiary,
+            size: DivineButtonSize.small,
+            // Disabled while a retry is in flight so a second tap
+            // can't kick off a duplicate verification.
+            onPressed: widget.isVerifying ? null : widget.onVerifyAge,
+            isLoading: widget.isVerifying,
+          ),
+        if (showRetry)
+          DivineButton(
+            label: context.l10n.videoErrorRetry,
+            type: DivineButtonType.tertiary,
+            size: DivineButtonSize.small,
+            onPressed: widget.onRetry,
+          ),
+        if (showSkip)
+          DivineButton(
+            label: context.l10n.videoErrorSkip,
+            type: DivineButtonType.tertiary,
+            size: DivineButtonSize.small,
+            onPressed: widget.onSkip,
+          ),
+      ],
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(
-          color: context.vineColors.background,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Blurhash preview beneath the thumbnail so expired or missing
-              // media degrades to a soft placeholder instead of a bare color,
-              // matching the feed grid's fallback. #6242
-              BlurhashDisplay(
-                blurhash: suppressPreviewMedia ? null : widget.video.blurhash,
-                contentType: widget.video.blurhashContentType,
-              ),
-              if (!suppressPreviewMedia &&
-                  widget.video.thumbnailUrl != null &&
-                  widget.video.thumbnailUrl!.isNotEmpty)
-                VineCachedImage(
-                  imageUrl: widget.video.thumbnailUrl!,
-                  fit: posterFit,
-                  alignment: posterFit == BoxFit.contain
-                      ? feedLetterboxAlignment
-                      : Alignment.center,
-                  fadeInDuration: Duration.zero,
-                  fadeOutDuration: Duration.zero,
-                  // On a failed/expired thumbnail, reveal the blurhash beneath
-                  // rather than collapsing to a bare color.
-                  errorWidget: (_, _, _) => const SizedBox.shrink(),
-                ),
-            ],
+        if (stageStyle == null)
+          poster
+        else
+          FeedStageOverlay(
+            style: stageStyle,
+            video: widget.video,
+            suppressPreviewMedia: suppressPreviewMedia,
+            child: poster,
           ),
-        ),
+        // Only the media takes the video's shape. The message and buttons
+        // need the stage's full content area, including in a short window.
         ColoredBox(
           color: VineTheme.scrim50,
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 16,
-              children: [
-                DivineIcon(icon: icon, color: VineTheme.whiteText, size: 48),
-                Text(
-                  message,
-                  style: VineTheme.bodyMediumFont(color: VineTheme.whiteText),
-                  textAlign: TextAlign.center,
-                ),
-                if (body != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      body,
-                      style: VineTheme.bodySmallFont(
-                        color: VineTheme.whiteText,
-                      ),
-                      textAlign: TextAlign.center,
+          child: Padding(
+            padding: stageStyle?.videoInsets ?? EdgeInsets.zero,
+            child: Center(
+              child: stageStyle == null
+                  ? controls
+                  : SingleChildScrollView(
+                      primary: false,
+                      child: controls,
                     ),
-                  ),
-                if (showVerifyAge)
-                  DivineButton(
-                    label: context.l10n.videoErrorVerifyAgeButton,
-                    type: DivineButtonType.tertiary,
-                    size: DivineButtonSize.small,
-                    // Disabled while a retry is in flight so a second tap
-                    // can't kick off a duplicate verification.
-                    onPressed: widget.isVerifying ? null : widget.onVerifyAge,
-                    isLoading: widget.isVerifying,
-                  ),
-                if (showRetry)
-                  DivineButton(
-                    label: context.l10n.videoErrorRetry,
-                    type: DivineButtonType.tertiary,
-                    size: DivineButtonSize.small,
-                    onPressed: widget.onRetry,
-                  ),
-                if (showSkip)
-                  DivineButton(
-                    label: context.l10n.videoErrorSkip,
-                    type: DivineButtonType.tertiary,
-                    size: DivineButtonSize.small,
-                    onPressed: widget.onSkip,
-                  ),
-              ],
             ),
           ),
         ),

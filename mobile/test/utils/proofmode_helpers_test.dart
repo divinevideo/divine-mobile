@@ -211,6 +211,63 @@ void main() {
     });
   });
 
+  group('proof the backend verified', () {
+    VideoEvent video({
+      Map<String, String> tags = const {},
+      ProofVerificationSummary? summary,
+    }) => VideoEvent(
+      id: 'verified1',
+      pubkey: 'pubkey1',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
+      rawTags: tags,
+      proofSummary: summary,
+    );
+
+    ProofVerificationSummary summary(String status, String level) =>
+        ProofVerificationSummary(status: status, level: level, version: 1);
+
+    test("does not take the video's own verification tag for it", () {
+      final tagged = video(tags: const {'verification': 'verified_mobile'});
+
+      // The tag alone still sets the level the publisher claims.
+      expect(tagged.isVerifiedMobile, isTrue);
+      expect(tagged.hasVerifiedProof, isFalse);
+      expect(tagged.hasVerifiedMobileProof, isFalse);
+    });
+
+    test('is the mobile level when the backend verified that', () {
+      final verified = video(summary: summary('verified', 'verified_mobile'));
+
+      expect(verified.hasVerifiedProof, isTrue);
+      expect(verified.hasVerifiedMobileProof, isTrue);
+    });
+
+    test('is verified, not mobile, at the web level', () {
+      final verified = video(summary: summary('verified', 'verified_web'));
+
+      expect(verified.hasVerifiedProof, isTrue);
+      expect(verified.hasVerifiedMobileProof, isFalse);
+    });
+
+    test('is not verified while the backend has only seen the proof', () {
+      final seen = video(
+        tags: const {'verification': 'verified_mobile'},
+        summary: summary('present', 'verified_mobile'),
+      );
+
+      expect(seen.hasVerifiedProof, isFalse);
+      expect(seen.hasVerifiedMobileProof, isFalse);
+    });
+
+    test('is not verified below the web level', () {
+      final basic = video(summary: summary('verified', 'basic_proof'));
+
+      expect(basic.hasVerifiedProof, isFalse);
+    });
+  });
+
   group('Original Vine Detection', () {
     test('detects original vine via platform field from Funnelcake', () {
       final video = VideoEvent(

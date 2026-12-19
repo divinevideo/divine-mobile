@@ -19979,4 +19979,75 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Supprimer et perdre les fonds';
+
+  @override
+  String get desktopRailActivity => 'Activité';
+
+  @override
+  String get desktopRailLibrary => 'Bibliothèque';
+
+  @override
+  String get desktopRailCreate => 'Créer';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Passage automatique';
+
+  @override
+  String get desktopToggleReactions => 'Réactions';
+
+  @override
+  String get desktopAboutMadeWith => 'Créé avec';
+
+  @override
+  String get desktopProvenanceVerified => 'Vérifié';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Filmé avec la caméra de Divine et signé sur l’appareil.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Comment on vérifie';
+
+  @override
+  String get desktopMenuComment => 'Commenter';
+
+  @override
+  String get desktopCopyLink => 'Copier le lien';
+
+  @override
+  String get desktopShareTitle => 'Partager le loop';
+
+  @override
+  String get desktopShareSendTo => 'Envoyer à';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Enregistrer dans la bibliothèque';
+
+  @override
+  String get desktopShareEscToClose => 'Échap pour fermer';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Derniers loops';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Ouvrir le profil';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Suivi par $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Suivi par $first et $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Suivi par $first, $second et $count de plus';
+  }
 }
