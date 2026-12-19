@@ -20,10 +20,14 @@ import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/profile_card_pages/profile_card_pages_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/profile_visits_repository_provider.dart';
@@ -1085,7 +1089,10 @@ class _NewVideos extends StatelessWidget {
 }
 
 /// The first few of the new videos, fanned out.
-class _NewVideoThumbnails extends StatelessWidget {
+///
+/// A thumbnail cannot carry the player's content warning, so a video the
+/// viewer would be warned about shows a plain tile instead of its picture.
+class _NewVideoThumbnails extends ConsumerWidget {
   const _NewVideoThumbnails({required this.videos});
 
   static const int _max = 3;
@@ -1098,9 +1105,22 @@ class _NewVideoThumbnails extends StatelessWidget {
   final List<VideoEvent> videos;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final shown = videos.take(_max).toList();
     final background = context.vineColors.surfaceContainer;
+    final communityLabels =
+        ref.watch(
+          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+        )
+        ? ref.watch(communityContentLabelServiceProvider)
+        : null;
+    ref.watch(contentFilterVersionProvider);
+    final contentFilter = ref.watch(contentFilterServiceProvider);
+    bool warned(VideoEvent video) =>
+        video.warnLabels.isNotEmpty ||
+        (communityLabels?.warnLabelsFor(video).isNotEmpty ?? false) ||
+        contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
+            ContentFilterPreference.show;
     return SizedBox(
       width: _width + _step * (shown.length - 1),
       height: _height,
@@ -1122,7 +1142,9 @@ class _NewVideoThumbnails extends StatelessWidget {
                   padding: const EdgeInsets.all(_ring),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(_radius),
-                    child: VideoThumbnailWidget(video: video),
+                    child: warned(video)
+                        ? ColoredBox(color: context.vineColors.containerLow)
+                        : VideoThumbnailWidget(video: video),
                   ),
                 ),
               ),

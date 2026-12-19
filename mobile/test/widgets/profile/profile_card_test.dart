@@ -8,6 +8,7 @@ import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,8 +16,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show EventKind;
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/profile_visits_repository_provider.dart';
@@ -26,6 +30,8 @@ import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
@@ -54,6 +60,21 @@ class _MockFeedRepository extends Mock implements FeedRepository {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _FakeCommunityContentLabelService extends CommunityContentLabelService {
+  _FakeCommunityContentLabelService(ContentFilterService contentFilterService)
+    : super(repository: null, contentFilterService: contentFilterService);
+
+  final Map<String, Set<String>> _warned = {};
+
+  void addWarning(String videoId, String label) {
+    _warned.putIfAbsent(videoId, () => <String>{}).add(label);
+    notifyListeners();
+  }
+
+  @override
+  Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
+}
 
 final String _viewer = testPubkeyFromSeed(1);
 final String _author = testPubkeyFromSeed(2);
@@ -149,7 +170,16 @@ void main() {
       ).thenAnswer((_) => const Stream.empty());
     }
 
-    void stubNewVideos({required DateTime lastVisit, required int count}) {
+    /// Stubs [count] videos posted since [lastVisit], newest first. The video
+    /// at an index in [warnLabels] or [contentWarningLabels] carries those
+    /// labels, and every video has a picture when [withThumbnails] is set.
+    void stubNewVideos({
+      required DateTime lastVisit,
+      required int count,
+      bool withThumbnails = false,
+      Map<int, List<String>> warnLabels = const {},
+      Map<int, List<String>> contentWarningLabels = const {},
+    }) {
       when(() => visits.lastVisit(_author)).thenAnswer((_) async => lastVisit);
       when(() => watchHistory.initialize()).thenAnswer((_) async {});
       when(() => watchHistory.lastSeenAt(any())).thenReturn(null);
@@ -171,6 +201,11 @@ void main() {
                   1000,
               content: '',
               timestamp: lastVisit,
+              thumbnailUrl: withThumbnails
+                  ? 'https://example.com/new-$i.jpg'
+                  : null,
+              warnLabels: warnLabels[i] ?? const [],
+              contentWarningLabels: contentWarningLabels[i] ?? const [],
             ),
         ]),
       );
@@ -181,6 +216,7 @@ void main() {
       bool isVanished = false,
       bool isConnecting = false,
       bool reducesMotion = false,
+      List<Override> overrides = const [],
     }) async {
       playerShown = ValueNotifier(true);
       addTearDown(playerShown.dispose);
@@ -275,6 +311,7 @@ void main() {
                 ),
               ),
             ),
+            ...overrides,
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -443,6 +480,93 @@ void main() {
         expect(find.text(_l10n.exploreNewVideosCount(3)), findsOneWidget);
         expect(find.text(_l10n.profileCardSinceLastVisit(9)), findsOneWidget);
       });
+
+      testWidgets('withholds the picture of a video with a content warning', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        stubNewVideos(
+          lastVisit: DateTime(2026, 12),
+          count: 2,
+          withThumbnails: true,
+          warnLabels: {
+            0: ['nudity'],
+          },
+        );
+
+        await openCard(tester);
+
+        expect(find.text(_l10n.exploreNewVideosCount(2)), findsOneWidget);
+        final thumbnails = tester.widgetList<VideoThumbnailWidget>(
+          find.byType(VideoThumbnailWidget),
+        );
+        expect(thumbnails.map((t) => t.video.id), [badgeTestEventId(501)]);
+      });
+
+      testWidgets(
+        'withholds the picture of a video whose creator warning has a reason '
+        'Divine has no label for',
+        (tester) async {
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist();
+          stubProfile();
+          stubNewVideos(
+            lastVisit: DateTime(2026, 12),
+            count: 2,
+            withThumbnails: true,
+            contentWarningLabels: {
+              1: ['flashing images'],
+            },
+          );
+
+          await openCard(tester);
+
+          final thumbnails = tester.widgetList<VideoThumbnailWidget>(
+            find.byType(VideoThumbnailWidget),
+          );
+          expect(thumbnails.map((t) => t.video.id), [badgeTestEventId(500)]);
+        },
+      );
+
+      testWidgets(
+        'withholds a picture once a community warning arrives while open',
+        (tester) async {
+          late _FakeCommunityContentLabelService communityLabels;
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist();
+          stubProfile();
+          stubNewVideos(
+            lastVisit: DateTime(2026, 12),
+            count: 2,
+            withThumbnails: true,
+          );
+
+          await openCard(
+            tester,
+            overrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.communityContentWarnings,
+              ).overrideWithValue(true),
+              communityContentLabelServiceProvider.overrideWith(
+                (ref) => communityLabels = _FakeCommunityContentLabelService(
+                  ref.read(contentFilterServiceProvider),
+                ),
+              ),
+            ],
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNWidgets(2));
+
+          communityLabels.addWarning(badgeTestEventId(500), 'nudity');
+          await tester.pump();
+
+          final thumbnails = tester.widgetList<VideoThumbnailWidget>(
+            find.byType(VideoThumbnailWidget),
+          );
+          expect(thumbnails.map((t) => t.video.id), [badgeTestEventId(501)]);
+        },
+      );
 
       testWidgets('shows no row when nothing is new', (tester) async {
         stubBadges(viewerHasBadges: false);
