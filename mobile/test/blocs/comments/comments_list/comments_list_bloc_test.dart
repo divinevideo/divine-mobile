@@ -405,7 +405,8 @@ void main() {
         'backfill comments',
         setUp: () {
           final liveController = StreamController<Comment>();
-          addTearDown(liveController.close);
+          // Not awaited: without a listener, close() never completes.
+          addTearDown(() => unawaited(liveController.close()));
           final loadCompleter = Completer<CommentThread>();
           final restComments = List.generate(
             50,
