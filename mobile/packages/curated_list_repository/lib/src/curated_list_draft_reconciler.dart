@@ -93,6 +93,17 @@ abstract final class CuratedListDraftReconciler {
       }
     }
     final before = baseline.toJson();
+    // Older drafts stored both signed tags and generated content as text.
+    // Only the identical signed revision can disambiguate that baseline
+    // without hiding an intervening remote clear.
+    if (baseline.isPublic &&
+        baseline.nostrEventId != null &&
+        baseline.nostrEventId == remote.nostrEventId &&
+        remote.description == null &&
+        baseline.description != desired.description &&
+        CuratedList.legacyPublicDescription(baseline.description) == null) {
+      before['description'] = null;
+    }
     final after = desired.toJson();
     final result = remote.toJson();
     final localPermissionsChanged =

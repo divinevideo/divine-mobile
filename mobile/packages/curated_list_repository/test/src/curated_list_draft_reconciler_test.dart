@@ -412,6 +412,35 @@ void main() {
         isNull,
       );
     });
+    for (final replacement in [null, 'New text']) {
+      for (final tagged in [true, false]) {
+        test('upgrades a legacy edit to $replacement (tagged: $tagged)', () {
+          final before = base.copyWith(
+            description: 'Curated video list: short films',
+            nostrEventId: 'a' * 64,
+          );
+          final draft = CuratedListEditDraft.fromJson({
+            'version': 1,
+            'baseline': before.toJson()..remove('explicitDescription'),
+            'desired': before.toJson()
+              ..remove('explicitDescription')
+              ..['description'] = replacement,
+          });
+          final remote = before.copyWith(clearDescription: !tagged);
+          final replayed = CuratedListDraftReconciler.reconcile(draft, remote);
+          expect(replayed, isNotNull);
+          expect(replayed!.description, replacement);
+          expect(
+            CuratedListDraftReconciler.reconcile(
+              draft,
+              remote.copyWith(description: 'Remote edit', nostrEventId: b),
+            ),
+            isNull,
+          );
+        });
+      }
+    }
+
     for (final wasPublic in [true, false]) {
       test('upgrades a queued description edit (public: $wasPublic)', () {
         const own = 'Curated video list: short films';

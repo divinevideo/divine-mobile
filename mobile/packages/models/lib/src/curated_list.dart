@@ -670,7 +670,12 @@ class CuratedListEditDraft extends Equatable {
         baseline['description'] != desired['description'] ||
         baseline['isPublic'] == false;
     return CuratedListEditDraft(
-      baseline: CuratedList.fromJson(baseline),
+      // Preserve the original value too. Otherwise clearing a signed tag
+      // that resembles the old content fallback becomes a no-op.
+      baseline: CuratedList.fromJson({
+        ...baseline,
+        if (explicit) 'explicitDescription': true,
+      }),
       desired: CuratedList.fromJson({
         ...desired,
         if (explicit) 'explicitDescription': true,
