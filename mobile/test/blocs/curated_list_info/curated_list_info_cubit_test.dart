@@ -56,13 +56,13 @@ CuratedList _series({
   ],
 );
 
-CuratedList _taggedSeries({List<String> tags = const ['cooking']}) => CuratedList(
+CuratedList _taggedSeries() => CuratedList(
   id: 'list-1',
   pubkey: _viewer,
   name: 'Kitchen diaries',
   description: 'One recipe a week',
   videoEventIds: const [],
-  tags: tags,
+  tags: const ['cooking'],
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
   playOrder: PlayOrder.manual,
@@ -1269,6 +1269,7 @@ void main() {
             description: any(named: 'description'),
             imageUrl: any(named: 'imageUrl'),
             thumbnailEventId: any(named: 'thumbnailEventId'),
+            tags: any(named: 'tags'),
             isPublic: any(named: 'isPublic'),
             isCollaborative: any(named: 'isCollaborative'),
             allowedCollaborators: any(named: 'allowedCollaborators'),
@@ -1306,6 +1307,17 @@ void main() {
 
         // Clients reading only the image would show it without warnings.
         expect(savedCover(), equals((_episode('two'), '')));
+      });
+
+      test('saves a cover and episode tags in the same edit', () async {
+        final cubit = editing(_series());
+        cubit
+          ..coverPicked(episode: _episode('two'))
+          ..episodeTagsChanged(const ['pasta']);
+        await cubit.submitted();
+
+        expect(savedCover(), equals((_episode('two'), '')));
+        expect(saves.single.namedArguments[#tags], ['pasta']);
       });
 
       test('leaves the saved cover alone when none is picked', () async {

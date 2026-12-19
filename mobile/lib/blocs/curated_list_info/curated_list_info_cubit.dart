@@ -582,7 +582,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         // empty one clears any image the series published before.
         imageUrl: cover == null ? null : '',
         thumbnailEventId: cover,
-
         tags:
             state.isSeries &&
                 !const ListEquality<String>().equals(
