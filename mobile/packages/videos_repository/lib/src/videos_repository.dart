@@ -6506,16 +6506,14 @@ class VideosRepository {
               last.publishedAt ?? last.createdAt.millisecondsSinceEpoch ~/ 1000;
           if (time <= publishedAfter) break;
         }
-        if (page.serverItemCount == 0 ||
-            !(page.hasMore ?? (page.serverItemCount == requested))) {
-          break;
-        }
+        if (!(page.hasMore ?? (page.serverItemCount == requested))) break;
         // A server ignoring offset must not trap a filtered read in a loop.
         final boundary = page.videos.lastOrNull?.id ?? page.nextCursor;
         // Malformed rows still consume offsets. With no ID or cursor we
         // cannot detect a looping server, so bound consecutive blind reads.
         unidentifiedPages = boundary == null ? unidentifiedPages + 1 : 0;
-        if ((boundary != null && boundary == lastBoundary) ||
+        if (page.serverItemCount == 0 ||
+            (boundary != null && boundary == lastBoundary) ||
             unidentifiedPages >= 10) {
           // The server still advertises more rows. Keep usable results
           // without treating this stop as the end of a profile.

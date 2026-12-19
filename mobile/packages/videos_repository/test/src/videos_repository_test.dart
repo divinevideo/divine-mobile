@@ -27591,6 +27591,27 @@ void main() {
           );
         }
 
+        test(
+          'an empty page with more rows cannot advance the offset',
+          () async {
+            final api = availableApi();
+            answerApi(api, (_) async => pageOf([], hasMore: true));
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: api,
+            );
+            await expectLater(
+              repo
+                  .watchVideosByAuthors(
+                    authorPubkeys: [memberKey(1)],
+                    publishedAfter: 0,
+                  )
+                  .last,
+              throwsA(isA<FunnelcakeException>()),
+            );
+          },
+        );
+
         test('advances past malformed rows without a cursor', () async {
           final api = availableApi();
           answerApi(api, (call) async {
