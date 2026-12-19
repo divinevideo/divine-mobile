@@ -98,17 +98,23 @@ extension _CuratedListSeriesAppend on CuratedListService {
     }
     final series = getListById(seriesId);
     if (series == null) {
-      return SeriesAppendSeriesUnavailable(
-        mayStillArrive: !_hasSyncedWithRelays,
-      );
-    }
-    if (!_isSeriesOwnedBy(owner, series)) {
+      if (!_hasSyncedWithRelays) {
+        return const SeriesAppendSeriesUnavailable(mayStillArrive: true);
+      }
+      if (!seriesId.startsWith('$owner:') || seriesId == '$owner:') {
+        return const SeriesAppendSeriesUnavailable();
+      }
+    } else if (!_isSeriesOwnedBy(owner, series)) {
       return const SeriesAppendSeriesUnavailable();
     }
 
+    // A relay can cap the account's lists and still send EOSE. Check the
+    // signed series coordinate before treating an uncached series as gone.
+    final authorScopedId = series?.authorScopedId ?? seriesId;
     final result = await _serializeListOperation<SeriesAppendResult>(
-      series.authorScopedId,
-      () => _appendEpisodes(series.authorScopedId, episodeCoordinates, owner),
+      authorScopedId,
+      () => _appendEpisodes(authorScopedId, episodeCoordinates, owner),
+      readUncachedOwnedList: true,
       // A relay that cannot be read keeps the episodes as a local draft,
       // which the next sync publishes.
       allowOfflineDraft: true,
@@ -116,9 +122,9 @@ extension _CuratedListSeriesAppend on CuratedListService {
     );
     switch (result) {
       case SeriesEpisodeAppendedLocally():
-        await _forgetSeriesLookup('30005:$owner:${series.id}');
+        await _forgetSeriesLookup('30005:$authorScopedId');
       case SeriesAppendFailed():
-        _logAppendFailed(series.authorScopedId, episodeCoordinates);
+        _logAppendFailed(authorScopedId, episodeCoordinates);
       case SeriesEpisodeAppended() ||
           SeriesEpisodeAlreadyInSeries() ||
           SeriesAppendSeriesUnavailable() ||

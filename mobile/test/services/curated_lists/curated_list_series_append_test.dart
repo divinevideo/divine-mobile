@@ -1639,6 +1639,78 @@ void main() {
           expect(service.getListById(series.authorScopedId), isNull);
         });
 
+        group('when a capped account snapshot omits the series', () {
+          setUp(() async {
+            final newer = await publishedElsewhere(
+              series.copyWith(id: 'newer-series'),
+              [],
+            );
+            answerListReads([
+              (i, _) => completedOwnedListSnapshot(i, [newer]),
+            ]);
+            await service.fetchUserListsFromRelays();
+            expect(service.getListById('newer-series'), isNotNull);
+            expect(service.getListById(series.authorScopedId), isNull);
+            sent.clear();
+            clearInteractions(client);
+          });
+
+          test('finds the original series by its coordinate', () async {
+            final result = await service.appendToSeries(
+              series.authorScopedId,
+              _episode1,
+            );
+
+            expect(result, isA<SeriesEpisodeAppended>());
+            expect(sent.single.dTagValue, series.id);
+            expect(addressTags(sent.single), [_episode1]);
+          });
+
+          test('retries a failed coordinate read on the next append', () async {
+            failCurrentVersionReads();
+
+            expect(
+              await service.appendToSeries(series.authorScopedId, _episode1),
+              isA<SeriesAppendFailed>(),
+            );
+            expect(sent, isEmpty);
+
+            stubAuthoritativeListRead(client, events: () => relayEvents);
+            expect(
+              await service.appendToSeries(series.authorScopedId, _episode1),
+              isA<SeriesEpisodeAppended>(),
+            );
+            expect(addressTags(sent.single), [_episode1]);
+          });
+
+          test('stops once the coordinate is confirmed absent', () async {
+            relayEvents.clear();
+
+            final result = await service.appendToSeries(
+              series.authorScopedId,
+              _episode1,
+            );
+
+            verify(
+              () => client.readCurrentVersion(
+                kind: 30005,
+                pubkey: _owner,
+                dTag: series.id,
+                timeout: any(named: 'timeout'),
+              ),
+            ).called(1);
+            expect(
+              result,
+              isA<SeriesAppendSeriesUnavailable>().having(
+                (unavailable) => unavailable.mayStillArrive,
+                'mayStillArrive',
+                isFalse,
+              ),
+            );
+            expect(sent, isEmpty);
+          });
+        });
+
         test('reads the lists again after a read that was cut short', () async {
           answerListReads([cutShort, cutShort, completedOwnedListSnapshot]);
           await service.initialize();
