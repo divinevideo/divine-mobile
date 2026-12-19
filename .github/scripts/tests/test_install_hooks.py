@@ -337,8 +337,9 @@ class InstallHooksTest(unittest.TestCase):
         self.install()
 
     def push_test_runs(self, failing_dir="", status=1):
-        # Stubs `flutter test` to report where it runs, and to exit with status
-        # when that is failing_dir.
+        # Replaces `mise`: every call passes except `flutter test`, which prints
+        # the directory it runs in and exits with status there when that is
+        # failing_dir.
         (self.bin / "mise").write_text(
             "#!/bin/sh\n"
             'case "$*" in *"flutter test"*) ;; *) exit 0 ;; esac\n'
