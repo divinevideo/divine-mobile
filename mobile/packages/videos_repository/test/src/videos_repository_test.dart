@@ -26841,6 +26841,68 @@ void main() {
         expect(result.map((v) => v.id), [videoIdFor(3), videoIdFor(1)]);
       });
 
+      test(
+        'a recent edit cannot hide a newer publication on the next relay page',
+        () async {
+          final edit = _createVideoEventWithDTag(
+            id: videoIdFor(1),
+            pubkey: memberKey(1),
+            dTag: 'original',
+            videoUrl: 'https://example.com/edit.mp4',
+            createdAt: 1704067500,
+            publishedAt: 1704067250,
+          );
+          final feed = [
+            edit,
+            for (var i = 299; i > 200; i--)
+              _createVideoEventWithDTag(
+                id: videoIdFor(i),
+                pubkey: memberKey(1),
+                dTag: 'd-$i',
+                videoUrl: 'https://example.com/$i.mp4',
+                createdAt: 1704067200 + i,
+              ),
+            _createVideoEventWithDTag(
+              id: videoIdFor(150),
+              pubkey: memberKey(1),
+              dTag: 'pending',
+              videoUrl: 'https://example.com/pending.mp4',
+              createdAt: 1704067350,
+            ),
+          ];
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer((call) async {
+            final filter =
+                (call.positionalArguments.single as List<Filter>).single;
+            return (
+              events: feed.where(filter.checkEvent).take(100).toList(),
+              timedOut: false,
+              noRelays: false,
+            );
+          });
+          final repo = VideosRepository(nostrClient: mockNostrClient);
+          final page = await repo.getVideosByAuthors(
+            authorPubkeys: [memberKey(1)],
+            limit: 100,
+          );
+          expect(page, hasLength(100));
+          expect(page.last.id, videoIdFor(150));
+          final all = await repo
+              .watchVideosByAuthors(
+                authorPubkeys: [memberKey(1)],
+                limit: 100,
+                includeOverflow: true,
+              )
+              .last;
+          expect(all, hasLength(101));
+          expect(all.last.id, edit.id);
+        },
+      );
+
       test('bounds the relay filter by until when paging', () async {
         when(
           () => mockNostrClient.queryEventsDetailed(

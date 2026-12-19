@@ -190,6 +190,7 @@ class NewProfileVideosRepository {
         await for (final videos in _videos().watchVideosByAuthors(
           authorPubkeys: active.keys.toList(),
           limit: _pageSize,
+          includeOverflow: true,
           until: until,
         )) {
           active.removeWhere(stale);
@@ -216,7 +217,7 @@ class NewProfileVideosRepository {
         if (page.length < _pageSize) break;
         // The repository's cursor is inclusive. Keep the boundary second
         // and deduplicate, stepping back when the whole page ties.
-        final oldest = page.last.createdAt;
+        final oldest = page[_pageSize - 1].createdAt;
         if (until != null && oldest > until) break;
         until = oldest == until ? oldest - 1 : oldest;
         final boundary = until * 1000;

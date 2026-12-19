@@ -6244,7 +6244,11 @@ class VideosRepository {
   ).last;
 
   /// The newest videos published by any of [authorPubkeys], newest first, at
-  /// most [limit], each time more of them arrive.
+  /// most [limit], each time more of them arrive. When [includeOverflow] is
+  /// true the final merge retains additional relay posts. A caller paging
+  /// through all publications keeps these too, since an edit's revision
+  /// time may put it outside the next query's upper bound. Advance from
+  /// the last publication within [limit], ignoring overflow for paging.
   ///
   /// This is the feed behind a people list. Funnelcake and the relays are
   /// read at the same time. Funnelcake's videos are emitted as soon as they
@@ -6293,6 +6297,7 @@ class VideosRepository {
   Stream<List<VideoEvent>> watchVideosByAuthors({
     required List<String> authorPubkeys,
     int limit = _defaultLimit,
+    bool includeOverflow = false,
     int? until,
   }) async* {
     if (authorPubkeys.isEmpty) {
@@ -6350,7 +6355,7 @@ class VideosRepository {
     final merged = await _withMembersFeedRelayVideos(
       fromApi ?? const [],
       relayVideos,
-      limit: limit,
+      limit: includeOverflow ? null : limit,
     );
     if (merged != null) {
       yield merged;
@@ -6360,7 +6365,7 @@ class VideosRepository {
   }
 
   /// [apiVideos] with the [relayVideos] they lack, newest first, at most
-  /// [limit], or `null` when the relays add or replace nothing.
+  /// [limit] when supplied, or `null` when the relays add or replace nothing.
   ///
   /// A relay video Funnelcake did not return is hydrated with Funnelcake
   /// counts. A newer revision of one it did return replaces it and keeps its
@@ -6368,7 +6373,7 @@ class VideosRepository {
   Future<List<VideoEvent>?> _withMembersFeedRelayVideos(
     List<VideoEvent> apiVideos,
     List<VideoEvent> relayVideos, {
-    required int limit,
+    required int? limit,
   }) async {
     final merged = {for (final video in apiVideos) video.feedDedupKey: video};
     final relayOnlyKeys = <String>{};
@@ -6393,10 +6398,9 @@ class VideosRepository {
     for (final video in hydrated) {
       merged[video.feedDedupKey] = video;
     }
-    return (merged.values.toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
-        .take(limit)
-        .toList();
+    final ordered = merged.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return limit == null ? ordered : ordered.take(limit).toList();
   }
 
   /// Every member's newest videos from Funnelcake: one by-authors read per
@@ -6517,10 +6521,10 @@ class VideosRepository {
     int? until,
   ) async {
     final videos = <VideoEvent>[];
-    final keys = <String>{};
+    final published = <String, int>{};
     final seen = <String>{};
     var cursor = until;
-    while (keys.length < limit) {
+    while (limit > 0) {
       final read = await _nostrClient.queryEventsDetailed([
         Filter(
           kinds: [_videoKind],
@@ -6537,10 +6541,19 @@ class VideosRepository {
       final fresh = read.events.where((event) => seen.add(event.id)).toList();
       final page = _transformAndFilter(fresh);
       videos.addAll(page);
-      keys.addAll(page.map((video) => video.feedDedupKey));
+      for (final video in page) {
+        published[video.feedDedupKey] = video.createdAt;
+      }
       if (read.events.length < limit) break;
       final oldest = read.events.map((event) => event.createdAt).reduce(min);
       if (cursor != null && oldest > cursor) break;
+      // Relays sort by revision time. A recent edit can push a newer
+      // publication out of a raw page. Stop only when unseen revisions
+      // can no longer precede the last publication we need.
+      if (published.length >= limit) {
+        final dates = published.values.toList()..sort((a, b) => b.compareTo(a));
+        if (dates[limit - 1] >= oldest) break;
+      }
       // Relay bounds are inclusive. Keep ties once, then step past them.
       cursor = cursor == oldest ? oldest - 1 : oldest;
     }

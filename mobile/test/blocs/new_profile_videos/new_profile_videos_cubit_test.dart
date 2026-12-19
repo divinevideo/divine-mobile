@@ -52,6 +52,7 @@ void main() {
   void stub(Stream<List<VideoEvent>> answers) {
     when(
       () => videos.watchVideosByAuthors(
+        includeOverflow: true,
         authorPubkeys: [_person],
         limit: any(named: 'limit'),
       ),
@@ -104,6 +105,7 @@ void main() {
       expect(card.state.videos, isEmpty);
       verify(
         () => videos.watchVideosByAuthors(
+          includeOverflow: true,
           authorPubkeys: [_person],
           limit: any(named: 'limit'),
         ),
@@ -141,6 +143,7 @@ void main() {
       final otherVideo = _video(4, author: _other);
       when(
         () => videos.watchVideosByAuthors(
+          includeOverflow: true,
           authorPubkeys: [_person, _other],
           limit: any(named: 'limit'),
         ),
@@ -165,6 +168,7 @@ void main() {
       stub(Stream.value(page));
       when(
         () => videos.watchVideosByAuthors(
+          includeOverflow: true,
           authorPubkeys: [_person],
           limit: 100,
           until: 3,

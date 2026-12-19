@@ -218,6 +218,7 @@ void main() {
       );
       when(
         () => videos.watchVideosByAuthors(
+          includeOverflow: true,
           authorPubkeys: [_author],
           limit: any(named: 'limit'),
         ),
@@ -564,6 +565,7 @@ void main() {
         expect(find.byType(ProfileCard), findsOneWidget);
         verifyNever(
           () => videos.watchVideosByAuthors(
+            includeOverflow: true,
             authorPubkeys: any(named: 'authorPubkeys'),
             limit: any(named: 'limit'),
           ),
@@ -643,6 +645,7 @@ void main() {
         );
         when(
           () => videos.watchVideosByAuthors(
+            includeOverflow: true,
             authorPubkeys: [_author],
             limit: any(named: 'limit'),
           ),
@@ -1001,6 +1004,7 @@ void main() {
         expect(find.byType(VideoThumbnailWidget), findsNothing);
         verifyNever(
           () => videos.watchVideosByAuthors(
+            includeOverflow: true,
             authorPubkeys: any(named: 'authorPubkeys'),
             limit: any(named: 'limit'),
           ),
