@@ -205,7 +205,8 @@ void main() {
           expect(cubit.state.description, expectedDescription);
           await cubit.submitted();
           expect(savedName, expectedName);
-          expect(savedDescription, expectedDescription);
+          // Keep the remote text visible without resubmitting it on a rename.
+          expect(savedDescription, nameEdited ? null : expectedDescription);
         },
       );
     }
@@ -435,7 +436,6 @@ void main() {
           () => service.updateListWithResult(
             listId: saved.authorScopedId,
             name: saved.name,
-            description: saved.description,
             isCollaborative: true,
             allowedCollaborators: [carol],
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
@@ -516,7 +516,6 @@ void main() {
           () => service.updateListWithResult(
             listId: saved.authorScopedId,
             name: 'Draft name',
-            description: saved.description,
             onLocalSaved: any(named: 'onLocalSaved'),
           ),
         ).called(1);
