@@ -90,6 +90,12 @@ class DivineVideoPlayerController {
   /// the chroma-key backdrop composited behind a keyed clip. See
   /// [_pauseOtherLiveControllers].
   ///
+  /// [allowAutomaticPlayback] exempts this player from the Mac host's
+  /// explicit-Play rule: [playAutomatically] plays, and the native player
+  /// resumes after the app regains focus or the Mac wakes. Pass `true` only
+  /// for an editor preview the user is working in, never for a video someone
+  /// watches. Defaults to `false`. See [requiresExplicitPlayback].
+  ///
   /// [debugLabel] names the surface that owns this player in diagnostic logs.
   /// Player IDs are wall-clock seeded and identical on both sides of the
   /// channel, so a `Player 665404` line in a bug report is only traceable
@@ -123,7 +129,11 @@ class DivineVideoPlayerController {
     sync: true,
   );
 
-  /// Native sleep/focus boundaries, including sleep without a Flutter transition.
+  /// Emits `false` when a Mac-hosted app loses focus or, in the macOS build,
+  /// the Mac sleeps, and `true` once it is active again.
+  ///
+  /// Only hosts that require an explicit Play emit: the macOS build and an
+  /// iOS build running on a Mac. Elsewhere the stream stays silent.
   static Stream<bool> get hostForegroundChanges {
     _ensureNativeLogHandler();
     return _hostForegroundChanges.stream;
@@ -187,8 +197,8 @@ class DivineVideoPlayerController {
   /// See the constructor docs and [_pauseOtherLiveControllers].
   final bool exclusivePlayback;
 
-  /// Allows editor/camera compositions to continue their foreground preview.
-  /// Watching surfaces keep the Mac host's explicit-Play policy.
+  /// Whether this player is exempt from the Mac host's explicit-Play rule.
+  /// See the constructor docs.
   final bool allowAutomaticPlayback;
 
   /// Names the surface that owns this player in diagnostic logs.
@@ -390,7 +400,10 @@ class DivineVideoPlayerController {
   var _isWebBackend = false;
   bool _requiresExplicitPlayback = false;
 
-  /// Mac-hosted players, including iOS apps on Mac, wait for user Play.
+  /// Whether this player starts only from the viewer's Play.
+  ///
+  /// True on macOS, and for an iOS build running on a Mac once [initialize]
+  /// has completed, unless [allowAutomaticPlayback] is set.
   bool get requiresExplicitPlayback =>
       !allowAutomaticPlayback &&
       (_requiresExplicitPlayback ||
@@ -503,9 +516,7 @@ class DivineVideoPlayerController {
       _supportsSurfaceActivity = result?['surfaceActivitySupported'] == true;
       _supportsPlaybackTelemetry =
           result?['playbackTelemetrySupported'] == true;
-      _requiresExplicitPlayback =
-          _requiresExplicitPlayback ||
-          result?['requiresExplicitPlayback'] == true;
+      _requiresExplicitPlayback = result?['requiresExplicitPlayback'] == true;
       if ((useTexture || _isWindows) && result != null) {
         _textureId = result['textureId'] as int?;
       }
@@ -600,17 +611,30 @@ class DivineVideoPlayerController {
     }
   }
 
-  /// Starts playback only on hosts that permit automatic playback.
+  /// Starts playback unless this player waits for the viewer's Play.
   ///
   /// Call [play] from an explicit user Play action. Loading a preview or
-  /// restoring a route does not authorize playback on a Mac-hosted app.
+  /// restoring a route does not authorize playback while
+  /// [requiresExplicitPlayback] is true.
+  ///
+  /// Throws a [StateError] if called before [initialize] completes.
   Future<void> playAutomatically() async {
     _ensureInitialized();
-    if (requiresExplicitPlayback) return;
+    if (requiresExplicitPlayback) {
+      Log.debug(
+        '$_logTarget: automatic play skipped, waiting for the viewer',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return;
+    }
     await play();
   }
 
-  /// Whether this host requires Play, even when Flutter reports iOS.
+  /// Whether this host makes viewers press Play: the macOS build, and an iOS
+  /// build running on a Mac, which Flutter reports as iOS.
+  ///
+  /// Answers `false` when the iOS plugin is missing or gives no answer.
   static Future<bool> requiresExplicitPlaybackOnHost() async {
     if (kIsWeb) return false;
     if (defaultTargetPlatform == TargetPlatform.macOS) return true;
@@ -628,7 +652,8 @@ class DivineVideoPlayerController {
   /// Starts or resumes playback.
   ///
   /// Does nothing if the controller is disposed while the other players are
-  /// being paused.
+  /// being paused. On iOS and macOS it also does nothing while the app is in
+  /// the background or inactive.
   Future<void> play() async {
     _ensureInitialized();
     Log.debug(

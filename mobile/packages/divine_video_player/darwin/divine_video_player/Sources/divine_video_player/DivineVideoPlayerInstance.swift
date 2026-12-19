@@ -456,7 +456,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             result(nil)
         case "play":
-            guard mayPlay else { result(nil); return }
+            guard mayPlay else {
+                DivineVideoPlayerLog.shared.info(
+                    "\(logTarget): play ignored while the app is inactive or in the background",
+                    name: "DivineVideoPlayer.Lifecycle"
+                )
+                result(nil)
+                return
+            }
             // A finished item stays finished, as on Android: it plays again
             // from wherever the next seek puts it.
             if currentStatus == "completed" {
@@ -2824,7 +2831,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     // MARK: - App Lifecycle
 
-    /// Apple Silicon can host either the native app or the iOS install.
+    /// Whether players here wait for an explicit Play: every macOS build, and
+    /// an iOS build running on a Mac.
     static var requiresExplicitPlayback: Bool {
         #if os(macOS)
         return true
@@ -2868,8 +2876,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         textureOutput?.suspendFrameDelivery()
         clipAudioSyncClock.stop()
         let wasPlaying = resumesAfterLoopingRebuild || ((player?.rate ?? 0) > 0)
-        // A looping rebuild still seeking hands its resume to the foreground,
-        // which [playbackLifecycle] already carries.
+        // A looping rebuild still seeking counts as playing: background()
+        // below records it, and explicit-Play hosts drop it on foreground.
         resumesAfterLoopingRebuild = false
         if wasPlaying {
             player?.pause()

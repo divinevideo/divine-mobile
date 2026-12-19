@@ -180,7 +180,8 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         )
         #endif
 
-        // Observe app lifecycle to pause/resume all players.
+        // Observe app lifecycle to pause all players, and resume them off
+        // explicit-Play hosts.
         #if os(iOS)
         let willBackgroundNotification = UIApplication.willResignActiveNotification
         let didForegroundNotification = UIApplication.didBecomeActiveNotification
