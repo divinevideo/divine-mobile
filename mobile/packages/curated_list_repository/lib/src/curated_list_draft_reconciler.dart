@@ -22,6 +22,15 @@ abstract final class CuratedListDraftReconciler {
     'playOrder',
   ];
 
+  // These fields came from decoded models. Only old cache rows need the
+  // legacy content heuristic, even if the edit changed visibility.
+  static CuratedList _fromFields(Map<String, dynamic> fields) =>
+      CuratedList.fromJson(
+        fields
+          ..remove('localEditDraft')
+          ..['explicitDescription'] = true,
+      );
+
   /// Extends existing intent with only changes made by the latest operation.
   static CuratedListEditDraft stage(CuratedList previous, CuratedList updated) {
     final draft = previous.localEditDraft;
@@ -34,7 +43,7 @@ abstract final class CuratedListDraftReconciler {
         value[field] = after[field];
       }
     }
-    final desired = CuratedList.fromJson(value..remove('localEditDraft'));
+    final desired = _fromFields(value);
     return CuratedListEditDraft(
       baseline: draft?.baseline ?? previous.copyWith(pubkey: updated.pubkey),
       // The playback tag is the one preserved tag the app edits.
@@ -166,10 +175,9 @@ abstract final class CuratedListDraftReconciler {
     if (result['isPublic'] == false && result['isCollaborative'] == true) {
       return null;
     }
-    result.remove('localEditDraft');
     // Another copy may have taken the chosen cover's episode out or made the
     // series private while this draft waited, or the reverse.
-    final merged = CuratedList.fromJson(result).withoutLapsedCover();
+    final merged = _fromFields(result).withoutLapsedCover();
     // A boolean edit cannot conflict: the remote holds either side of it.
     final reconciled = baseline.playsContinuously == desired.playsContinuously
         ? merged

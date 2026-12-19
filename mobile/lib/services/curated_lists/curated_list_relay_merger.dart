@@ -157,7 +157,19 @@ class CuratedListRelayMerger {
       if (existingList.nostrEventId == event.id) {
         // A row cached by an older app may lack the tags that this same
         // signed revision carries. Recover them without replacing local state.
+        // An unmarked cache can also mistake an explicit public description
+        // for old filler. The signed revision resolves that ambiguity, unless
+        // we have an unsent local edit (including an intentional clear).
+        final recoverDescription =
+            existingList.isPublic &&
+            curatedList.isPublic &&
+            !existingList.needsSync &&
+            existingList.pendingVisibility == null &&
+            existingList.description == null &&
+            CuratedList.legacyPublicDescription(curatedList.description) ==
+                null;
         lists[existingListIndex] = existingList.copyWith(
+          description: recoverDescription ? curatedList.description : null,
           preservedTags: curatedList.preservedTags,
           preservedPrivateTags: curatedList.preservedPrivateTags,
         );

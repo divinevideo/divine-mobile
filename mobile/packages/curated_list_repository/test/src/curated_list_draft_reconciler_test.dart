@@ -412,6 +412,34 @@ void main() {
         isNull,
       );
     });
+    test('an explicit public description survives offline replay', () {
+      const own = 'Curated video list: short films';
+      final draft = stage(base.copyWith(description: own));
+      expect(draft.desired.description, own);
+      final restored = CuratedListEditDraft.fromJson(
+        jsonDecode(jsonEncode(draft.toJson())) as Map<String, dynamic>,
+      );
+      final result = CuratedListDraftReconciler.reconcile(
+        restored,
+        base.copyWith(name: 'Renamed'),
+      );
+      expect(result?.description, own);
+      expect(result?.name, 'Renamed');
+    });
+
+    test('making a list public preserves its explicit description', () {
+      const own = 'Curated video list: my cut';
+      final private = base.copyWith(isPublic: false, description: own);
+      final draft = CuratedListDraftReconciler.stage(
+        private,
+        private.copyWith(isPublic: true),
+      );
+      expect(draft.desired.description, own);
+      final result = CuratedListDraftReconciler.reconcile(draft, private);
+      expect(result?.isPublic, isTrue);
+      expect(result?.description, own);
+    });
+
     test(
       'an offline description edit replays over a revision carrying the filler',
       () {
