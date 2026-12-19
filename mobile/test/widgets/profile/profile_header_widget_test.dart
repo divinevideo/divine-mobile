@@ -1710,6 +1710,8 @@ void main() {
     testWidgets('opens accepted NIP-58 badge details from profile header', (
       tester,
     ) async {
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetDevicePixelRatio);
       final testProfile = createTestProfile(displayName: 'Badged User');
       final mockGoRouter = MockGoRouter();
       when(() => mockGoRouter.push(any())).thenAnswer((_) async => null);
@@ -1760,11 +1762,8 @@ void main() {
         'https://example.com/daily-diviner-thumb.png',
       );
       // Decoded for its 20 pt circle, not at the size it was uploaded: twice
-      // as wide as shown, so a wide picture still fills the circle.
-      expect(
-        picture.memCacheWidth,
-        (picture.width! * 2 * tester.view.devicePixelRatio).ceil(),
-      );
+      // as wide as shown at 3x, so a wide picture still fills the circle.
+      expect(picture.memCacheWidth, 120);
 
       await tester.tap(find.text('Diviner of the Day'));
       await tester.pumpAndSettle();

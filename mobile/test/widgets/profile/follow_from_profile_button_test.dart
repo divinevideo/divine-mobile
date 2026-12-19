@@ -281,7 +281,12 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Following'), findsOneWidget);
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).profileFollowingLabel,
+          ),
+          findsOneWidget,
+        );
       });
 
       testWidgets('leaves the primary style to the action beside it', (
@@ -296,7 +301,12 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Follow'), findsOneWidget);
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).profileFollowLabel,
+          ),
+          findsOneWidget,
+        );
         expect(button(tester).type, DivineButtonType.secondary);
       });
     });
