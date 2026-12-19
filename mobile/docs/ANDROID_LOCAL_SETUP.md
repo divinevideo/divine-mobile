@@ -10,7 +10,7 @@ directly, or open `mobile/android` in Android Studio.
 | Thing | Provided by | Needs you |
 |---|---|---|
 | Gradle wrapper (`gradlew`, `gradle-wrapper.jar`) | **tracked in git** since #7201 | no |
-| Gradle 8.14 itself | the wrapper downloads it on first run | no |
+| Gradle 9.5.0 itself | the wrapper downloads it on first run | no |
 | `mobile/android/local.properties` | written by `flutter pub get` | no |
 | JDK 17 | `mise install` (pinned in `mobile/mise.toml`) | run `mise install` |
 | Android SDK + platform-tools | — | **yes** |
@@ -152,12 +152,19 @@ it. So before #7201 a fresh worktree had the wrapper's *version pin*
 task — failed until some Flutter build happened to inject it. All 21 worktrees
 checked at the time were in that state.
 
-The jar is pinned to Gradle's published 8.14 checksum and verified in CI by
-`mobile/scripts/check_gradle_wrapper_checksum.sh`. To upgrade Gradle,
-regenerate and update the expected values in that script's header:
+The wrapper JAR and complete ZIP use [Gradle's published checksums](https://gradle.org/release-checksums/).
+CI checks the JAR and distribution pin with `mobile/scripts/check_gradle_wrapper_checksum.sh`.
+The wrapper verifies the ZIP on download. To upgrade Gradle, set `version` to the
+desired release and `zip_sha256` to its published Complete ZIP checksum.
+Run the wrapper task twice to pick up the new launchers and JAR, then update
+both checksums and the version in the script.
 
 ```bash
-cd mobile/android && ./gradlew wrapper --gradle-version <v> --distribution-type all
+cd mobile/android
+for pass in 1 2; do
+  ./gradlew wrapper --gradle-version "$version" --distribution-type all \
+    --gradle-distribution-sha256-sum "$zip_sha256" || break
+done
 ```
 
 ## Local usernames

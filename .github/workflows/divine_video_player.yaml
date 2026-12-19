@@ -62,10 +62,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.14.3"
           cache-provider: basic
       - name: Install dependencies
         run: flutter pub get
       - name: Run divine_video_player Android unit tests
         working-directory: mobile/android
-        run: gradle :divine_video_player:testDebugUnitTest
+        run: ./gradlew :divine_video_player:testDebugUnitTest

@@ -21,11 +21,14 @@ with Swift Package Manager. Platform differences sit behind `#if os(iOS)` /
 stabilization, no flash, and keeps its camera's landscape orientation instead
 of rotating frames to portrait.
 
-Android native unit tests (run in CI, see `.github/workflows/divine_camera.yaml`):
+Run Android native unit tests with JDK 17, as in `.github/workflows/divine_camera.yaml`.
+The current Mockito dependency cannot create mocks on JDK 21. Follow the
+[Android setup](../../docs/ANDROID_LOCAL_SETUP.md#running-gradle-directly) to
+set `FLUTTER_ROOT` and prepare `local.properties` first.
 
 ```bash
 cd mobile/android
-gradle :divine_camera:testDebugUnitTest
+./gradlew :divine_camera:testDebugUnitTest
 ```
 
 ## Native diagnostics sink ownership

@@ -1,5 +1,5 @@
 # ABOUTME: CI workflow for the Wear OS remote shutter app.
-# ABOUTME: Runs its unit tests and lint, and builds it, only when the watch app changes.
+# ABOUTME: Tests, lints and builds the watch app when it or the shared wrapper changes.
 
 name: Wear OS Remote CI
 
@@ -8,11 +8,15 @@ on:
     branches: [main]
     paths:
       - "mobile/android/wear/**"
+      - "mobile/android/gradlew"
+      - "mobile/android/gradle/wrapper/**"
       - ".github/workflows/wear_remote.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/android/wear/**"
+      - "mobile/android/gradlew"
+      - "mobile/android/gradle/wrapper/**"
       - ".github/workflows/wear_remote.yaml"
 
 concurrency:
@@ -38,7 +42,6 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.14.3"
           cache-provider: basic
       - name: Unit tests, lint and debug build
-        run: gradle testDebugUnitTest lintDebug assembleDebug
+        run: ../gradlew testDebugUnitTest lintDebug assembleDebug
