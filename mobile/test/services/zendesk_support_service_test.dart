@@ -117,6 +117,65 @@ void main() {
     });
   });
 
+  group('structured support form identity', () {
+    for (final (name, submit) in <(String, Future<bool> Function())>[
+      (
+        'bug report',
+        () => ZendeskSupportService.createStructuredBugReport(
+          subject: 'Upload failed',
+          description: 'The progress bar stopped.',
+          reportId: 'test-report',
+          appVersion: '1.0.0',
+          deviceInfo: const {},
+        ),
+      ),
+      (
+        'feature request',
+        () => ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+        ),
+      ),
+    ]) {
+      test(
+        'cancels a $name when its account changes during SDK startup',
+        () async {
+          final started = Completer<void>();
+          final initialize = Completer<bool>();
+          var tickets = 0;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'initialize') {
+                  started.complete();
+                  return initialize.future;
+                }
+                if (call.method == 'setAnonymousIdentity') return true;
+                if (call.method == 'createTicket') {
+                  tickets++;
+                  return true;
+                }
+                return null;
+              });
+          ZendeskSupportService.configure(
+            appId: 'test-app',
+            clientId: 'test-client',
+            zendeskUrl: 'https://example.test',
+          );
+          ZendeskSupportService.setUserIdentity(npub: 'first-test-account');
+          final submitted = submit();
+          await started.future;
+          ZendeskSupportService.setUserIdentity(npub: 'second-test-account');
+          initialize.complete(true);
+
+          expect(await submitted, isFalse);
+          expect(tickets, 0);
+          expect(await submit(), isTrue);
+          expect(tickets, 1);
+        },
+      );
+    }
+  });
+
   group('ZendeskSupportService.configure (lazy init)', () {
     test(
       'does not invoke native initialize until a support action runs',

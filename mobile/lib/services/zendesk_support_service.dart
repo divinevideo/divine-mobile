@@ -1232,6 +1232,7 @@ class ZendeskSupportService {
       category: LogCategory.system,
     );
 
+    final generation = _identityGeneration;
     final payload = ZendeskRestTicketClient.buildBugReportPayload(
       subject: subject,
       description: description,
@@ -1250,6 +1251,8 @@ class ZendeskSupportService {
 
     // Try native SDK first (iOS/Android) - this links tickets to user identity.
     await _ensureInitialized();
+    // The payload names the account that wrote it; never file it as another.
+    if (generation != _identityGeneration) return false;
     if (_initialized) {
       Log.info(
         '🎫 Using native SDK for bug report (enables View Past Messages)',
@@ -1297,6 +1300,7 @@ class ZendeskSupportService {
       category: LogCategory.system,
     );
 
+    final generation = _identityGeneration;
     final payload = ZendeskRestTicketClient.buildFeatureRequestPayload(
       subject: subject,
       description: description,
@@ -1308,6 +1312,8 @@ class ZendeskSupportService {
 
     // Try native SDK first (iOS/Android) - this links tickets to user identity.
     await _ensureInitialized();
+    // The payload names the account that wrote it; never file it as another.
+    if (generation != _identityGeneration) return false;
     if (_initialized) {
       Log.info(
         '💡 Using native SDK for feature request (enables View Past Messages)',
