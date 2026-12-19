@@ -168,13 +168,12 @@ class _FilterRowState extends State<_FilterRow> {
     _movingTo = null;
   }
 
-  /// Brings the filter [name] to the middle, unless it is there already or
-  /// the user is scrolling the strip, which picks filters as it goes.
+  /// A viewfinder swipe can change the pick even during a drag. Ignore the
+  /// strip's own picks, but let a new pick reverse an unfinished animation.
   void _bringToMiddle(String? name) {
     final index = _filterNames.indexOf(name);
-    if (!_controller.hasClients || index < 0 || index == _middleIndex) return;
-    final position = _controller.position;
-    if (position.isScrollingNotifier.value && _movingTo == null) return;
+    if (!_controller.hasClients || index < 0) return;
+    if (index == (_movingTo ?? _middleIndex)) return;
     final offset = index * _slotWidth;
     // animateTo asserts on a zero duration.
     if (context.reduceMotion) {

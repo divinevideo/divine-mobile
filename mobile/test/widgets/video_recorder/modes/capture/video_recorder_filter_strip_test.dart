@@ -248,6 +248,75 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('centers a viewfinder pick made while holding a drag', (
+        tester,
+      ) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+        );
+        final finger = await tester.startGesture(
+          tester.getCenter(tile('Juno')),
+        );
+        await finger.moveBy(const Offset(-24, 0)); // Clear touch slop.
+        await finger.moveBy(const Offset(-68, 0)); // One slot.
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        await tester.pump();
+        expect(tester.getCenter(tile('Clarendon')).dx, middleOf(tester));
+        expect(
+          tester
+              .state<ScrollableState>(find.byType(Scrollable))
+              .position
+              .isScrollingNotifier
+              .value,
+          isTrue,
+        );
+        clearInteractions(recorderBloc);
+
+        // A second finger steps forward on the viewfinder.
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Juno'),
+          ),
+        );
+        await tester.pump();
+        await finger.up();
+        await tester.pumpAndSettle();
+
+        expect(tester.getCenter(tile('Juno')).dx, middleOf(tester));
+        verifyNever(() => recorderBloc.add(any()));
+      });
+
+      testWidgets('reverses a swipe before the next tile reaches the middle', (
+        tester,
+      ) async {
+        const original = VideoRecorderBlocState(showFilters: true);
+        await pumpStrip(tester, original);
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 30));
+        final picture = tile(l10n.videoRecorderFilterOriginal);
+        expect(tester.getCenter(picture).dx, lessThan(middleOf(tester)));
+
+        states.add(original);
+        await tester.pumpAndSettle();
+
+        expect(tester.getCenter(picture).dx, middleOf(tester));
+        verifyNever(() => recorderBloc.add(any()));
+      });
+
       testWidgets('scrolling picks the filter that comes to rest in the '
           'middle', (tester) async {
         await pumpStrip(
