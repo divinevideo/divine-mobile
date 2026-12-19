@@ -32,6 +32,7 @@ import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
@@ -58,6 +59,7 @@ import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:skeletonizer/skeletonizer.dart';
 
 part 'share_sheet_header.dart';
@@ -405,7 +407,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
       ):
         final files = thumbnailPath != null ? [XFile(thumbnailPath)] : null;
         _runShareDetached(
-          showShareSheet(
+          _shareOutside(
             context,
             ShareParams(
               text: shareUrl,
@@ -424,6 +426,16 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
             error: true,
           ),
         );
+    }
+  }
+
+  /// A share the platform confirms completes the 30 Days of Divine quest for
+  /// sharing a video outside the app.
+  Future<void> _shareOutside(BuildContext context, ShareParams params) async {
+    final creditQuest = ref.read(startQuestActionProvider)();
+    final result = await showShareSheet(context, params);
+    if (result.status == ShareResultStatus.success) {
+      creditQuest(QuestAppAction.videoSharedOutside);
     }
   }
 

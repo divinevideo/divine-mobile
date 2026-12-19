@@ -115,6 +115,22 @@ void main() {
       );
     });
 
+    test('thirtyDaysOfDivine is internal and off by default', () {
+      // The quest service is not deployed yet (#11627), so the quest reads
+      // and reports nothing until it is switched on.
+      expect(FeatureFlag.thirtyDaysOfDivine.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.thirtyDaysOfDivine),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.thirtyDaysOfDivine,
+        ),
+        'FF_THIRTY_DAYS_OF_DIVINE',
+      );
+    });
+
     test('dmPushNotify is internal and off by default', () {
       // The relay endpoint that sends the alert is not live yet, so asking
       // for one would only spend a request the relay cannot serve.

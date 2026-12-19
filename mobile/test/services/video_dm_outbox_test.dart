@@ -149,6 +149,7 @@ void main() {
     Future<void> Function(List<DivineVideoClip> clips)? signOwnRecordings,
     ArchivedVineCheck? isArchivedVine,
     bool Function()? isAccountCurrent,
+    void Function()? onGroupVideoSent,
     CrashReporter? reporter,
     Future<void> Function(DmVideoSendCancellation)? waitUntilReady,
     DateTime Function()? now,
@@ -164,6 +165,7 @@ void main() {
       signOwnRecordings: signOwnRecordings,
       isArchivedVine: isArchivedVine,
       isAccountCurrent: isAccountCurrent,
+      onGroupVideoSent: onGroupVideoSent,
       reporter: reporter,
       waitUntilReady: waitUntilReady,
       keepSentPreview: keepSentPreview,
@@ -2635,6 +2637,20 @@ void main() {
           const secondMember =
               '2222222222222222222222222222222222222222222222222222222222222222';
 
+          test(
+            'a successful direct video does not count as a group share',
+            () async {
+              stubSends([_success('rumor-direct')]);
+              var reports = 0;
+              outbox = createOutbox(onGroupVideoSent: () => reports++);
+              final events = recordConversation('c1');
+              sendVideo();
+              await pumpEventQueue();
+              expect(events.last.single.phase, OutgoingVideoDmPhase.sent);
+              expect(reports, isZero);
+            },
+          );
+
           test('a retry sends the same rumor only to the members still '
               'missing it', () async {
             stubSends(const []);
@@ -2683,7 +2699,8 @@ void main() {
               }
               return _success('rumor-group');
             });
-            outbox = createOutbox();
+            var reports = 0;
+            outbox = createOutbox(onGroupVideoSent: () => reports++);
             final events = recordConversation('c1');
             outbox.sendVideo(
               conversationId: 'c1',
@@ -2693,10 +2710,12 @@ void main() {
             await pumpEventQueue();
             expect(events.last.single.phase, OutgoingVideoDmPhase.failed);
 
+            expect(reports, isZero);
             outbox.retry(events.last.single.id);
             await pumpEventQueue();
 
             verifyNever(() => anyPublishVideoOn(service));
+            expect(reports, 1);
             expect(calls, hasLength(2));
             expect(calls.first.delivered, isEmpty);
             expect(calls.first.rumor, isNull);

@@ -191,6 +191,12 @@ enum FeatureFlag {
     "Put a New / Popular switch and a create button on top of Explore's "
         'Series tab, as on the Lists tab (#11402).',
     audience: FeatureFlagAudience.internal,
+  ),
+  thirtyDaysOfDivine(
+    '30 Days of Divine',
+    'Read 30 Days of Divine progress and report app-confirmed quests. Off '
+        'until the quest service is deployed (#11627).',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(

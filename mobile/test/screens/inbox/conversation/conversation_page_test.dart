@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,10 +15,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/minor_dm_approval.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
@@ -27,6 +30,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/dm_video_send_service.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 
 import '../../../helpers/test_provider_overrides.dart';
 
@@ -135,6 +139,114 @@ void main() {
           allParticipantsApprovedForMinor(const ['a', 'b'], (p) => p == 'a'),
           isFalse,
         );
+      });
+    });
+
+    group('30 Days of Divine reports', () {
+      const secondPeer =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      const queued = NIP17SendResult.failure(
+        'Awaiting relay confirmation',
+        retryablePending: true,
+      );
+      late List<QuestAppAction> reported;
+
+      setUp(stubSignInType);
+
+      setUp(() {
+        reported = [];
+        when(() => mockDmRepository.userPubkey).thenReturn(testPubkey);
+        when(
+          () => mockDmRepository.watchRefiledFrom(any()),
+        ).thenAnswer((_) => const Stream<Set<String>>.empty());
+      });
+
+      /// Sends the first message of a new group, leaves the page before the
+      /// message is queued, then lets the queue accept it.
+      Future<void> leaveDuringSend(
+        WidgetTester tester, {
+        required VoidCallback beforeAccepted,
+      }) async {
+        final accepted = Completer<List<NIP17SendResult>>();
+        when(
+          () => mockDmRepository.sendGroupMessage(
+            backgroundDelivery: true,
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            content: any(named: 'content'),
+          ),
+        ).thenAnswer((_) => accepted.future);
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: const _ConversationOpener(
+              page: ConversationPage(
+                conversationId: testConversationId,
+                participantPubkeys: [otherPubkey, secondPeer],
+              ),
+            ),
+            mockAuthService: mockAuthService,
+            additionalOverrides: [
+              isDmRestrictedProvider.overrideWithValue(false),
+              dmRepositoryProvider.overrideWithValue(mockDmRepository),
+              reportQuestActionProvider.overrideWithValue(reported.add),
+              for (final peer in [otherPubkey, secondPeer])
+                fetchUserProfileProvider(
+                  peer,
+                ).overrideWith((ref) async => null),
+            ],
+          ),
+        );
+        await tester.tap(find.byType(_ConversationOpener));
+        await tester.pumpAndSettle();
+        tester
+            .element(find.byType(ConversationView))
+            .read<ConversationBloc>()
+            .add(
+              const ConversationMessageSent(
+                recipientPubkeys: [otherPubkey, secondPeer],
+                content: 'Hello',
+              ),
+            );
+        await tester.pump();
+
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(ConversationView), findsNothing);
+        expect(reported, isEmpty);
+
+        beforeAccepted();
+        accepted.complete(const [queued, queued]);
+        await tester.pump();
+      }
+
+      testWidgets('credits a send that is queued after leaving the page', (
+        tester,
+      ) async {
+        await leaveDuringSend(tester, beforeAccepted: () {});
+
+        expect(
+          reported,
+          equals([QuestAppAction.messageSent, QuestAppAction.groupChatCreated]),
+        );
+      });
+
+      testWidgets('credits nothing once another account is active', (
+        tester,
+      ) async {
+        await leaveDuringSend(
+          tester,
+          beforeAccepted: () => when(
+            () => mockAuthService.currentPublicKeyHex,
+          ).thenReturn(otherPubkey),
+        );
+
+        verify(
+          () => mockDmRepository.sendGroupMessage(
+            backgroundDelivery: true,
+            recipientPubkeys: const [otherPubkey, secondPeer],
+            content: 'Hello',
+          ),
+        ).called(1);
+        expect(reported, isEmpty);
       });
     });
 

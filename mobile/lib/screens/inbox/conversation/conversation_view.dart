@@ -1290,6 +1290,9 @@ class _SendBar extends ConsumerWidget {
             if (content == null) return;
             conversation.add(
               ConversationMessageSent(
+                historyMayBeIncomplete:
+                    participantPubkeys.length > 1 &&
+                    context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
                 recipientPubkeys: participantPubkeys,
                 content: DmSticker.contentFor(content.name),
                 additionalTags: [
@@ -1471,6 +1474,9 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
     )?.launch(key: DmSendFlightKeys.message(text));
     context.read<ConversationBloc>().add(
       ConversationMessageSent(
+        historyMayBeIncomplete:
+            widget.participantPubkeys.length > 1 &&
+            context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
         recipientPubkeys: widget.participantPubkeys,
         content: text,
         createdAt: textCreatedAt,

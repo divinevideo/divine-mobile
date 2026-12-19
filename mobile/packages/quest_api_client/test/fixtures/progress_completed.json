@@ -181,7 +181,7 @@
     },
     {
       "day": 20,
-      "questId": "share_outside",
+      "questId": "share_external",
       "confirmation": "app",
       "state": "done",
       "onTime": true,

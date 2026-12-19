@@ -146,6 +146,7 @@ class VideoDmOutbox {
     Future<void> Function(List<DivineVideoClip> clips)? signOwnRecordings,
     ArchivedVineCheck? isArchivedVine,
     bool Function()? isAccountCurrent,
+    void Function()? onGroupVideoSent,
     Future<String?> Function(String messageId, Uint8List frame)?
     keepSentPreview,
     CrashReporter? reporter,
@@ -161,6 +162,7 @@ class VideoDmOutbox {
        _signOwnRecordings = signOwnRecordings,
        _isArchivedVine = isArchivedVine,
        _isAccountCurrent = isAccountCurrent,
+       _onGroupVideoSent = onGroupVideoSent,
        _keepSentPreview = keepSentPreview,
        _reporter = reporter,
        _waitUntilReady = waitUntilReady,
@@ -178,6 +180,7 @@ class VideoDmOutbox {
   final Future<void> Function(List<DivineVideoClip> clips)? _signOwnRecordings;
   final ArchivedVineCheck? _isArchivedVine;
   final bool Function()? _isAccountCurrent;
+  final void Function()? _onGroupVideoSent;
   final Future<String?> Function(String messageId, Uint8List frame)?
   _keepSentPreview;
   final CrashReporter? _reporter;
@@ -1020,6 +1023,22 @@ class VideoDmOutbox {
         );
         if (!_watchers.containsKey(entry.conversationId)) {
           _dropSent(entry.conversationId);
+        }
+        // A partial delivery may retry with the same rumor. Notify only
+        // after confirmed success, and never turn observer errors into retries.
+        final onGroupVideoSent = _onGroupVideoSent;
+        if (recipients.length > 1 &&
+            !entry.isDraft &&
+            onGroupVideoSent != null &&
+            !_disposed &&
+            !_accountChanged) {
+          runDetached(
+            Future<void>.sync(onGroupVideoSent),
+            'notify group video delivery',
+            logName: _logName,
+            category: LogCategory.video,
+            reporter: _reporter,
+          );
         }
         return null;
       }

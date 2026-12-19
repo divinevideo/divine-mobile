@@ -17,6 +17,14 @@ class DmRestoreStatusState extends Equatable {
     this.isComplete = true,
   });
 
+  /// The status [repository] reports right now.
+  DmRestoreStatusState.of(DmRepository repository)
+    : this(
+        isRestoring: repository.isRecoveringHistory,
+        hasAttempted: repository.hasAttemptedHistoryRecovery,
+        isComplete: repository.hasCompletedHistoryRecoveryBefore,
+      );
+
   /// A recovery pass (reinstall backfill or failed-decrypt replay) is running.
   final bool isRestoring;
 
@@ -50,13 +58,7 @@ class DmRestoreStatusCubit extends Cubit<DmRestoreStatusState>
     with CloseGuardedEmit<DmRestoreStatusState> {
   DmRestoreStatusCubit({required DmRepository dmRepository})
     : _dmRepository = dmRepository,
-      super(
-        DmRestoreStatusState(
-          isRestoring: dmRepository.isRecoveringHistory,
-          hasAttempted: dmRepository.hasAttemptedHistoryRecovery,
-          isComplete: dmRepository.hasCompletedHistoryRecoveryBefore,
-        ),
-      ) {
+      super(DmRestoreStatusState.of(dmRepository)) {
     // `historyRecoveryStream` does not replay, hence the constructor seed above.
     _subscription = _dmRepository.historyRecoveryStream.listen((isRestoring) {
       // Re-read the persisted completion record on every tick: it is what

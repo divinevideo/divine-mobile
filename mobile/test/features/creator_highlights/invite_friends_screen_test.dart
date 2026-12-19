@@ -3,13 +3,23 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/features/creator_highlights/invite_friends_screen.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
+
+import '../../helpers/test_pubkeys.dart';
+
+class _MockAuthService extends Mock implements AuthService {}
 
 const _shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
 
@@ -22,12 +32,21 @@ void main() {
     // Holds the sheet open until completed, like a person choosing an app.
     Completer<String>? openSheet;
     Object? shareError;
+    Exception? questError;
+    late List<QuestAppAction> questActions;
+    late _MockAuthService authService;
 
     setUp(() {
+      questActions = [];
+      authService = _MockAuthService();
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenReturn(testPubkeyFromSeed(1));
       shareCalls = [];
       shareResult = 'com.apple.UIKit.activity.Message';
       openSheet = null;
       shareError = null;
+      questError = null;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_shareChannel, (call) async {
             if (call.method != 'share') return null;
@@ -70,10 +89,19 @@ void main() {
       );
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        MaterialApp.router(
-          routerConfig: router,
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
+        ProviderScope(
+          overrides: [
+            authServiceProvider.overrideWithValue(authService),
+            reportQuestActionProvider.overrideWithValue((action) {
+              if (questError case final error?) throw error;
+              questActions.add(action);
+            }),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -150,6 +178,87 @@ void main() {
           'Join me!\n${AppConstants.downloadUrl}',
         );
       });
+
+      testWidgets('reports a confirmed share as an invite quest', (
+        tester,
+      ) async {
+        await pumpPushed(tester);
+        await share(tester);
+
+        expect(questActions, equals([QuestAppAction.inviteLinkShared]));
+      });
+
+      testWidgets('reports a share confirmed after the page closed', (
+        tester,
+      ) async {
+        openSheet = Completer();
+        await pumpPushed(tester);
+        await tester.tap(find.byType(DivineButton));
+        await tester.pump();
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(InviteFriendsScreen), findsNothing);
+        expect(questActions, isEmpty);
+
+        openSheet!.complete('com.apple.UIKit.activity.Message');
+        await tester.pumpAndSettle();
+
+        expect(questActions, equals([QuestAppAction.inviteLinkShared]));
+      });
+
+      testWidgets('reports nothing when the account changed during the share', (
+        tester,
+      ) async {
+        openSheet = Completer();
+        await pumpPushed(tester);
+        await tester.tap(find.byType(DivineButton));
+        await tester.pump();
+        when(
+          () => authService.currentPublicKeyHex,
+        ).thenReturn(testPubkeyFromSeed(2));
+
+        openSheet!.complete('com.apple.UIKit.activity.Message');
+        await tester.pumpAndSettle();
+
+        expect(shareCalls, hasLength(1));
+        expect(questActions, isEmpty);
+      });
+
+      testWidgets('a failed quest report does not make the share look failed', (
+        tester,
+      ) async {
+        questError = Exception('quests unavailable');
+        await pumpPushed(tester);
+        await share(tester);
+
+        expect(shareCalls, hasLength(1));
+        expect(find.text(l10n.inviteFriendsShareFailed), findsNothing);
+        expect(find.byType(InviteFriendsScreen), findsNothing);
+      });
+
+      testWidgets('reports nothing when the sheet is dismissed', (
+        tester,
+      ) async {
+        shareResult = '';
+        await pumpPushed(tester);
+        await share(tester);
+
+        expect(shareCalls, hasLength(1));
+        expect(questActions, isEmpty);
+      });
+
+      testWidgets(
+        'reports nothing when the platform cannot confirm the share outcome',
+        (tester) async {
+          shareResult = 'dev.fluttercommunity.plus/share/unavailable';
+          await pumpPushed(tester);
+          await share(tester);
+
+          expect(shareCalls, hasLength(1));
+          expect(find.byType(InviteFriendsScreen), findsNothing);
+          expect(questActions, isEmpty);
+        },
+      );
 
       testWidgets('a second tap while the sheet is open does not share again', (
         tester,
