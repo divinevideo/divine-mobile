@@ -746,6 +746,9 @@ class ScheduledPostCoordinator {
     return _whileHolding(eventId, (_) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.done;
+      if (post.status == ScheduledPostStatus.published) {
+        return ScheduledPostActionOutcome.alreadyPublished;
+      }
 
       switch (await _repository.cancelOnServer(
         eventId,
@@ -780,6 +783,9 @@ class ScheduledPostCoordinator {
     return _whileHolding(eventId, (_) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
+      if (post.status == ScheduledPostStatus.published) {
+        return ScheduledPostActionOutcome.alreadyPublished;
+      }
 
       final signed = await _resign(
         post,
@@ -788,6 +794,9 @@ class ScheduledPostCoordinator {
       if (_actionAbandoned || signed == null) {
         return ScheduledPostActionOutcome.failed;
       }
+      final stopped = await _checkAfterSigning(eventId);
+      if (stopped != null) return stopped;
+
       // The time it already has, over a body an earlier move restamped,
       // signs the held event again: replacing it would withdraw and delete
       // the only copy. A failed one goes back to the relay as it is.
@@ -834,6 +843,9 @@ class ScheduledPostCoordinator {
     return _whileHolding(eventId, (hold) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
+      if (post.status == ScheduledPostStatus.published) {
+        return ScheduledPostActionOutcome.alreadyPublished;
+      }
 
       final signed = await _resign(
         post,
@@ -842,6 +854,9 @@ class ScheduledPostCoordinator {
       if (_actionAbandoned || signed == null) {
         return ScheduledPostActionOutcome.failed;
       }
+      final stopped = await _checkAfterSigning(eventId);
+      if (stopped != null) return stopped;
+
       // Already dated now: broadcast the held event rather than replace it
       // with itself, which would delete the only copy before the broadcast.
       if (signed.id == post.eventId) {
@@ -916,6 +931,19 @@ class ScheduledPostCoordinator {
       return null;
     }
     return signed;
+  }
+
+  /// A menu can outlive its row, and even after an action starts a relay
+  /// sync can learn of publication while the signer is answering. Leave a
+  /// live row to the sweep that is adding it to its series.
+  Future<ScheduledPostActionOutcome?> _checkAfterSigning(String eventId) async {
+    final current = await _repository.getById(eventId);
+    if (_actionAbandoned || current == null) {
+      return ScheduledPostActionOutcome.failed;
+    }
+    return current.status == ScheduledPostStatus.published
+        ? ScheduledPostActionOutcome.alreadyPublished
+        : null;
   }
 
   /// Withdraws the held event so the relay never publishes both versions.

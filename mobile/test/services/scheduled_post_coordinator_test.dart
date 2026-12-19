@@ -81,6 +81,8 @@ void main() {
   late SeriesEpisodeOutcome seriesOutcome;
   late Set<String> retryingEpisodes;
   late Future<void> Function()? duringSeriesAppend;
+  late Future<void> Function()? duringSign;
+  late int signCalls;
   late bool signerFails;
   late String signingPubkey;
   late bool dropOwnershipDuringSign;
@@ -108,6 +110,8 @@ void main() {
     seriesOutcome = SeriesEpisodeOutcome.settled;
     retryingEpisodes = {};
     duringSeriesAppend = null;
+    duringSign = null;
+    signCalls = 0;
     signerFails = false;
     signingPubkey = owner;
     dropOwnershipDuringSign = false;
@@ -137,6 +141,8 @@ void main() {
             List<List<String>>? tags,
             int? createdAt,
           }) async {
+            signCalls++;
+            await duringSign?.call();
             if (signerFails) return null;
             if (dropOwnershipDuringSign) currentPubkey = collaborator;
             if (leaveForegroundDuringSign) {
@@ -650,7 +656,7 @@ void main() {
         late Event event;
 
         setUp(() async {
-          event = buildEvent(collab: true);
+          event = buildEvent(collab: true, series: 'plants');
           await enqueue(event, status: ScheduledPostStatus.scheduled);
           when(() => client.list()).thenAnswer(
             (_) async => ScheduleListLoaded([
@@ -670,6 +676,79 @@ void main() {
             relayHint: 'wss://relay.divine.video',
           ),
         ).called(1);
+
+        group('a Library menu opened before publication', () {
+          final actions = {
+            'cancel': () => coordinator.cancel(event.id),
+            'reschedule': () => coordinator.reschedule(
+              event.id,
+              publishAt.add(const Duration(hours: 1)),
+            ),
+            'publishNow': () => coordinator.publishNow(event.id),
+          };
+
+          Future<void> expectRetryPreserved({int expectedSignCalls = 0}) async {
+            final row = (await repository.list()).single;
+            expect(row.eventId, event.id);
+            expect(repository.isAwaitingSeries(row), isTrue);
+            expect(signCalls, expectedSignCalls);
+            expect(broadcasts, isEmpty);
+            verifyNever(() => client.cancel(any()));
+            verifyNever(() => client.schedule(any()));
+
+            seriesOutcome = SeriesEpisodeOutcome.settled;
+            await coordinator.sweep();
+
+            expect(seriesAppends.map((entry) => entry.$1.id), [
+              event.id,
+              event.id,
+            ]);
+            expect(await repository.list(), isEmpty);
+            expect(recorded, hasLength(1));
+            verifyInvitedOnce();
+          }
+
+          for (final MapEntry(key: name, value: act) in actions.entries) {
+            test('$name leaves an episode waiting for its series', () async {
+              stubAccepted();
+              await coordinator.sweep(force: true);
+
+              final outcome = await act();
+
+              expect(outcome, ScheduledPostActionOutcome.alreadyPublished);
+              await expectRetryPreserved();
+            });
+
+            if (name != 'cancel') {
+              test(
+                '$name stops if a sweep finds the post live during signing',
+                () async {
+                  stubAccepted();
+                  duringSign = () => coordinator.sweep(force: true);
+
+                  final outcome = await act();
+
+                  expect(outcome, ScheduledPostActionOutcome.alreadyPublished);
+                  await expectRetryPreserved(expectedSignCalls: 1);
+                },
+              );
+            }
+
+            test('$name leaves the first series append in flight', () async {
+              stubAccepted();
+              ScheduledPostActionOutcome? outcome;
+              duringSeriesAppend = () async {
+                duringSeriesAppend = null;
+                outcome = await act();
+              };
+
+              await coordinator.sweep(force: true);
+
+              expect(outcome, ScheduledPostActionOutcome.alreadyPublished);
+              await expectRetryPreserved();
+            });
+          }
+        });
 
         test('joins on a later sweep, which repeats nothing else', () async {
           await coordinator.sweep(force: true);
