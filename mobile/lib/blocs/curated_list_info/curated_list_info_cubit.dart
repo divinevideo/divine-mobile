@@ -39,6 +39,9 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
        _openingOwnerPubkey = currentOwnerPubkey(),
        _listOwnerPubkey = existingList?.pubkey,
        _listId = existingList?.authorScopedId,
+       _writesDescription =
+           existingList?.localEditDraft?.desired.description !=
+           existingList?.localEditDraft?.baseline.description,
        _video = videoEventId == null
            ? null
            : CuratedListVideo(eventId: videoEventId, address: videoAddress),
@@ -120,6 +123,10 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       _currentOwnerPubkey() == _openingOwnerPubkey;
 
   final CuratedListVideo? _video;
+
+  // The signed revision can arrive after this sheet opens. A blank field
+  // from an older cache must not clear a description the user never edited.
+  bool _writesDescription;
 
   /// Refreshes saved delivery and permissions without replacing unsaved edits.
   ///
@@ -219,6 +226,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
   void descriptionChanged(String description) {
     _refreshRecoveryHold();
     if (!state.canEdit) return;
+    _writesDescription = true;
     emitIfOpen(
       state.copyWith(
         description: description,
@@ -353,6 +361,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       emitIfOpen(state.copyWith(status: CuratedListInfoStatus.failure));
       return;
     }
+    _writesDescription = false;
     emitIfOpen(
       _withSavedState(
         list,
@@ -538,7 +547,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       final update = service.updateListWithResult(
         listId: listId,
         name: name,
-        description: description,
+        description: _writesDescription ? description : null,
         // A chosen cover publishes no image: clients that read only a list's
         // image would show the episode's thumbnail without its warnings. An
         // empty one clears any image the series published before.

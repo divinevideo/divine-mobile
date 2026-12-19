@@ -765,7 +765,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             continuousPlayback: true,
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
@@ -921,7 +920,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -943,7 +941,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -962,7 +959,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -989,7 +985,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -1011,7 +1006,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             isCollaborative: true,
             allowedCollaborators: any(
               named: 'allowedCollaborators',
@@ -1038,7 +1032,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             isCollaborative: false,
             allowedCollaborators: const [],
             onLocalSaved: any(named: 'onLocalSaved'),
@@ -1062,7 +1055,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             isPublic: false,
             isCollaborative: false,
             allowedCollaborators: const [],

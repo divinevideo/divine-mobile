@@ -63,6 +63,34 @@ void main() {
     }
 
     group('public collaboration privacy and serialized publication', () {
+      for (final clear in [false, true]) {
+        test(
+          'a stale rename respects the latest signed description (clear: $clear)',
+          () async {
+            const own = 'Curated video list: short films';
+            final list = (await service.createList(
+              name: 'Trip',
+              description: own,
+            ))!;
+            expect(list.description, own);
+            final cubit = CuratedListInfoCubit(
+              currentOwnerPubkey: () => auth.currentPublicKeyHex,
+              resolveService: () => service,
+              existingList: clear
+                  ? list
+                  : list.copyWith(clearDescription: true),
+            );
+            addTearDown(cubit.close);
+            cubit.nameChanged('Travel');
+            if (clear) cubit.descriptionChanged('');
+            await cubit.submitted();
+            final saved = service.getListById(list.authorScopedId)!;
+            expect(saved.name, 'Travel');
+            expect(saved.description, clear ? null : own);
+          },
+        );
+      }
+
       test('refused public to private keeps collaborators and does not break later rename', () async {
         final list = (await service.createList(
           name: 'Team',
