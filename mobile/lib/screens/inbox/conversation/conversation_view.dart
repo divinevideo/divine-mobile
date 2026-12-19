@@ -1255,6 +1255,7 @@ class _SendBar extends ConsumerWidget {
       nostrSessionProvider.select((session) => session.signedInPubkey),
     );
     final conversation = context.read<ConversationBloc>();
+    final restoreStatus = context.read<DmRestoreStatusCubit>();
     return BlocProvider<DmComposerCubit>(
       // A new account gets a new composer, so a draft picked under one
       // account is never sent from another. Keyed on the members' text, not
@@ -1318,6 +1319,7 @@ class _SendBar extends ConsumerWidget {
             if (content == null) return;
             conversation.add(
               ConversationMessageSent(
+                historyMayBeIncomplete: restoreStatus.state.mayBeIncomplete,
                 recipientPubkeys: participantPubkeys,
                 content: DmSticker.contentFor(content.name),
                 additionalTags: [
@@ -1471,6 +1473,10 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   /// The first clips or draft sent are held for a notice saying what the
   /// recipient can do with them, and stay in the field if it is dismissed.
   Future<void> _send(String text) async {
+    final historyMayBeIncomplete = context
+        .read<DmRestoreStatusCubit>()
+        .state
+        .mayBeIncomplete;
     final composer = widget.hasComposer
         ? context.read<DmComposerCubit>()
         : null;
@@ -1499,6 +1505,7 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
     )?.launch(key: DmSendFlightKeys.message(text));
     context.read<ConversationBloc>().add(
       ConversationMessageSent(
+        historyMayBeIncomplete: historyMayBeIncomplete,
         recipientPubkeys: widget.participantPubkeys,
         content: text,
         createdAt: textCreatedAt,

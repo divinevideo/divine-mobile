@@ -131,6 +131,22 @@ void main() {
         expect(emitted.map((p) => p.today), equals([3, 4]));
       });
 
+      test('a stale cache cannot replace known live progress', () async {
+        final repository = build();
+        stubFetch(progressDocument(today: 4));
+        await repository.refreshProgress();
+        expect(repository.currentProgress?.today, 4);
+        await cacheDao.write(
+          key: repository.progressCacheKey,
+          payload: progressDocument(today: 3).json,
+        );
+        stubFetch(progressDocument(today: 5));
+
+        final values = await repository.watchProgress().toList();
+        expect(values.map((progress) => progress.today), [5]);
+        expect(repository.currentProgress?.today, 5);
+      });
+
       test("never shows another account's cached progress", () async {
         stubFetch(progressDocument(today: 3));
         await build().watchProgress().drain<void>();

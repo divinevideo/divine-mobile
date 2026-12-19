@@ -53,7 +53,7 @@ class QuestRepository {
   /// Every progress this repository reads, caches or receives from a report.
   Stream<QuestProgress> get progressChanges => _changes.stream;
 
-  /// Emits the cached progress, if any, then the live progress.
+  /// Emits cached progress until a live snapshot is known, then live progress.
   ///
   /// A report or a featuring choice that lands after this call drops the
   /// cached value, and one that lands after the request was sent drops the
@@ -83,8 +83,11 @@ class QuestRepository {
               : document.json,
         )
         .where(
-          (result) =>
-              _writeEpoch == (result.isLive ? fetchEpoch : initialEpoch),
+          // A disk read can finish after a refresh. A cached value cannot
+          // inherit the freshness timestamp of a different, live snapshot.
+          (result) => result.isLive
+              ? _writeEpoch == fetchEpoch
+              : _liveAt == null && _writeEpoch == initialEpoch,
         )
         .map((result) {
           _publish(

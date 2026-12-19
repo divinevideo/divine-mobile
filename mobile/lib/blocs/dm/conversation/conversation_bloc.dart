@@ -574,7 +574,10 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
     // Only a loaded, empty thread is a new group: before history is read,
     // an existing group also looks empty.
+    // History can finish restoring while the send is being queued. A
+    // thread that looked empty at dispatch may have earlier messages.
     final isNewGroupChat =
+        !event.historyMayBeIncomplete &&
         event.recipientPubkeys.length > 1 &&
         state.status == ConversationStatus.loaded &&
         state.messages.isEmpty &&

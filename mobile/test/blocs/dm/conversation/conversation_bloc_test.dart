@@ -719,6 +719,63 @@ void main() {
           return bloc;
         }
 
+        test(
+          'a reply started during restore stays a reply after restore',
+          () async {
+            final sent = Completer<List<NIP17SendResult>>();
+            final entered = Completer<void>();
+            when(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: const [recipientPubkey, senderPubkey],
+                content: 'Reply',
+              ),
+            ).thenAnswer((_) {
+              entered.complete();
+              return sent.future;
+            });
+
+            final bloc = buildBloc()..add(const ConversationStarted());
+            addTearDown(bloc.close);
+            await untilCalled(
+              () => mockDmRepository.watchMessages(conversationId),
+            );
+            thread.add(const []);
+            queue.add(const []);
+            await _waitForConversationState(
+              bloc,
+              (state) => state.status == ConversationStatus.loaded,
+            );
+            expect(bloc.state.messages, isEmpty);
+            bloc.add(
+              const ConversationMessageSent(
+                recipientPubkeys: [recipientPubkey, senderPubkey],
+                content: 'Reply',
+                historyMayBeIncomplete: true,
+              ),
+            );
+            await entered.future;
+            thread.add(const [testMessage]);
+            await _waitForConversationState(
+              bloc,
+              (state) => state.messages.isNotEmpty,
+            );
+            sent.complete([
+              NIP17SendResult.success(
+                rumorEventId: sentEventId,
+                messageEventId: sentEventId,
+                recipientPubkey: recipientPubkey,
+              ),
+            ]);
+            await _waitForConversationState(
+              bloc,
+              (state) => state.sendStatus == SendStatus.sent,
+            );
+            expect(bloc.state.sentMessageCount, 1);
+            expect(bloc.state.createdGroupChatCount, 0);
+          },
+        );
+
         test('stays on screen until its stored copy is in', () async {
           final bloc = await startSending(_outgoingDm(id: messageId));
 
@@ -3726,6 +3783,7 @@ void main() {
             [recipientPubkey],
             'Hello',
             <List<String>>[],
+            false,
             null,
           ]),
         );
