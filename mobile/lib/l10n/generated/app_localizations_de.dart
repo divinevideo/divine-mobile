@@ -7656,7 +7656,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.';
+      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest.';
 
   @override
   String get librarySeriesManageHelp =>

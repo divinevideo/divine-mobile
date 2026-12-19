@@ -7631,7 +7631,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Escolha uma série em “Detalhes da postagem”. Um rascunho só vira episódio quando você publica o vídeo. Não dá para agendar a publicação de episódios.';
+      'Escolha uma série em “Detalhes da postagem”. Um rascunho só vira episódio quando você publica o vídeo.';
 
   @override
   String get librarySeriesManageHelp =>

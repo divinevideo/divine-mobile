@@ -7557,7 +7557,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det. Det går inte att schemalägga avsnitt.';
+      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det.';
 
   @override
   String get librarySeriesManageHelp =>

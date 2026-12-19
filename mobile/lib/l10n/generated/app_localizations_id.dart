@@ -7476,7 +7476,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Pilih seri di “Detail postingan”. Draf baru menjadi episode saat kamu mempostingnya. Kamu tidak bisa menjadwalkan penayangan episode.';
+      'Pilih seri di “Detail postingan”. Draf baru menjadi episode saat kamu mempostingnya.';
 
   @override
   String get librarySeriesManageHelp =>

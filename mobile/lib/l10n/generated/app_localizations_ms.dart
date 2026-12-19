@@ -7557,7 +7557,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya. Siaran episod tidak boleh dijadualkan.';
+      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya.';
 
   @override
   String get librarySeriesManageHelp =>

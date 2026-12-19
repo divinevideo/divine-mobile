@@ -7768,7 +7768,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '“పోస్ట్ వివరాలు”లో సిరీస్‌ను ఎంచుకోండి. చిత్తుప్రతిని పోస్ట్ చేసినప్పుడే అది ఎపిసోడ్ అవుతుంది. ఎపిసోడ్‌లను షెడ్యూల్ చేయడం కుదరదు.';
+      '“పోస్ట్ వివరాలు”లో సిరీస్‌ను ఎంచుకోండి. చిత్తుప్రతిని పోస్ట్ చేసినప్పుడే అది ఎపిసోడ్ అవుతుంది.';
 
   @override
   String get librarySeriesManageHelp =>

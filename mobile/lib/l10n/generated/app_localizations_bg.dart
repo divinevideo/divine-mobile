@@ -7623,7 +7623,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш. Не можеш да насрочиш публикуването на епизоди.';
+      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш.';
 
   @override
   String get librarySeriesManageHelp =>

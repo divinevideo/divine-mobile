@@ -7170,7 +7170,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '「投稿の詳細」でシリーズを選んでください。下書きは投稿したときに初めてエピソードになります。エピソードの予約投稿はできません。';
+      '「投稿の詳細」でシリーズを選んでください。下書きは投稿したときに初めてエピソードになります。';
 
   @override
   String get librarySeriesManageHelp =>

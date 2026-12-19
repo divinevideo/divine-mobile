@@ -7636,7 +7636,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Elegí una serie en «Detalles de la publicación». Un borrador se convierte en episodio recién cuando lo publicás. No se puede programar la publicación de episodios.';
+      'Elegí una serie en «Detalles de la publicación». Un borrador se convierte en episodio recién cuando lo publicás.';
 
   @override
   String get librarySeriesManageHelp =>

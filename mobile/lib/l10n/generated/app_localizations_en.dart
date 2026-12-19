@@ -7645,7 +7645,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.';
+      'Choose a series in Post details. A draft only becomes an episode when you post it.';
 
   @override
   String get librarySeriesManageHelp =>

@@ -7387,7 +7387,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው። የክፍሎችን መለጠፊያ ሰዓት አስቀድሞ መወሰን አይቻልም።';
+      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው።';
 
   @override
   String get librarySeriesManageHelp =>

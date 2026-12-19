@@ -7579,7 +7579,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها. لا يمكن جدولة نشر الحلقات.';
+      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها.';
 
   @override
   String get librarySeriesManageHelp =>

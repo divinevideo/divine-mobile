@@ -7605,7 +7605,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito. Hindi puwedeng mag-schedule ng mga episode.';
+      'Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito.';
 
   @override
   String get librarySeriesManageHelp =>

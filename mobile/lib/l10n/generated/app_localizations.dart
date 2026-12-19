@@ -12677,7 +12677,7 @@ abstract class AppLocalizations {
   /// Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”.
   ///
   /// In en, this message translates to:
-  /// **'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.'**
+  /// **'Choose a series in Post details. A draft only becomes an episode when you post it.'**
   String get librarySeriesPostHelp;
 
   /// Explains how to edit a series and what happens to a video when its episode is removed.

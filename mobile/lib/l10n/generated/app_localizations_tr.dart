@@ -7491,7 +7491,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur. Bölümler için paylaşım zamanı ayarlayamazsın.';
+      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur.';
 
   @override
   String get librarySeriesManageHelp =>

@@ -7652,7 +7652,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Scegli una serie in «Dettagli del post». Una bozza diventa un episodio solo quando la pubblichi. Non puoi programmare la pubblicazione degli episodi.';
+      'Scegli una serie in «Dettagli del post». Una bozza diventa un episodio solo quando la pubblichi.';
 
   @override
   String get librarySeriesManageHelp =>

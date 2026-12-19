@@ -7512,7 +7512,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng. Bạn không thể đặt giờ đăng các tập.';
+      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng.';
 
   @override
   String get librarySeriesManageHelp =>

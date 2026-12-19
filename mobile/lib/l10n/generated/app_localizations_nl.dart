@@ -7596,7 +7596,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst. Je kunt de publicatie van afleveringen niet inplannen.';
+      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst.';
 
   @override
   String get librarySeriesManageHelp =>

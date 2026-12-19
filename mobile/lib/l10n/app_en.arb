@@ -5906,7 +5906,7 @@
   "@librarySeriesAddHelp": {
     "description": "Explains how selection order sets playback order and how moving a video changes series membership."
   },
-  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.",
+  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it.",
   "@librarySeriesPostHelp": {
     "description": "Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”."
   },

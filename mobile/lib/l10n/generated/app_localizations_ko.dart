@@ -7193,7 +7193,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요. 에피소드는 예약 게시할 수 없어요.';
+      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요.';
 
   @override
   String get librarySeriesManageHelp =>

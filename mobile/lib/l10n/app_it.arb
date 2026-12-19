@@ -2486,7 +2486,7 @@
   "librarySeriesIntro": "Una serie raccoglie i tuoi video per permettere a chi li guarda di seguirli in ordine.",
   "librarySeriesVisibility": "Il nome e la descrizione della tua serie sono pubblici anche prima che tu aggiunga il primo episodio.",
   "librarySeriesAddHelp": "Scegli i video che hai già pubblicato nell’ordine in cui vuoi che vengano riprodotti. Se sposti un video in un’altra serie, viene rimosso dalla prima.",
-  "librarySeriesPostHelp": "Scegli una serie in «Dettagli del post». Una bozza diventa un episodio solo quando la pubblichi. Non puoi programmare la pubblicazione degli episodi.",
+  "librarySeriesPostHelp": "Scegli una serie in «Dettagli del post». Una bozza diventa un episodio solo quando la pubblichi.",
   "librarySeriesManageHelp": "Tocca una serie per modificarne i dettagli. Se rimuovi un episodio da una serie, il video resta sul tuo profilo.",
   "librarySeriesOrderHelp": "Trascina i sei puntini accanto a un episodio per spostarlo, poi tocca il segno di spunta per salvare le modifiche. Il primo video è l’episodio 1.",
   "librarySeriesSignIn": "Accedi per creare e gestire le serie.",

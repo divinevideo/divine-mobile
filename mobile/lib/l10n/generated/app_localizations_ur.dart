@@ -7565,7 +7565,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔ اقساط پوسٹ کرنے کا وقت پہلے سے طے نہیں کیا جا سکتا۔';
+      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔';
 
   @override
   String get librarySeriesManageHelp =>
