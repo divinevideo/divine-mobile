@@ -32,6 +32,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
     super.key,
     this.scrollController,
     this.soundCredit,
+    this.challenge,
     this.reply,
     this.hasInteractiveCard = false,
     this.canAskQuestion = true,
@@ -54,6 +55,10 @@ class VideoEditorStickerSheet extends StatelessWidget {
   /// The credit for the video's sound, offered as a social sticker; `null`
   /// when its sound has no title to credit.
   final SocialStickerData? soundCredit;
+
+  /// The sticker pointing to the challenge the video is recorded for,
+  /// offered as a social sticker; `null` when it is recorded for none.
+  final SocialStickerData? challenge;
 
   /// The sticker showing what the video replies to, offered as an
   /// interactive sticker; `null` when it replies to nothing.
@@ -136,6 +141,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
           SliverToBoxAdapter(
             child: SocialStickerKindRow(
               soundCredit: soundCredit,
+              challenge: challenge,
               onSelected: (kind) =>
                   _popWithSetUp(context, setUpSocialSticker(kind)),
             ),

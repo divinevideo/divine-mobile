@@ -2158,6 +2158,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Naklejka z wyzwaniem, otwiera $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Naklejka ze wzmianką, otwiera profil';
 
@@ -13790,6 +13795,13 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Widzowie nie widzą prywatnych list. Upublicznij jedną w swoim profilu, żeby wybrać ją tutaj.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Wyzwanie';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Widzowie stukają w nią, żeby otworzyć wyzwanie i dołączyć.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktywne';

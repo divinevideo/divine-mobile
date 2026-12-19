@@ -1503,6 +1503,15 @@
       }
     }
   },
+  "videoStickerChallengeSemanticLabel": "Challenge sticker, opens {title}",
+  "@videoStickerChallengeSemanticLabel": {
+    "description": "Screen reader label for the invisible button over a challenge sticker on a playing video; tapping it opens the challenge whose title it shows.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "videoStickerMentionSemanticLabel": "Mention sticker, opens the profile",
   "@videoStickerMentionSemanticLabel": {
     "description": "Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile."
@@ -11627,6 +11636,14 @@
   "videoEditorSocialStickerPlaylistPrivateNote": "Viewers can't see private lists. Make one public on your profile to pick it here.",
   "@videoEditorSocialStickerPlaylistPrivateNote": {
     "description": "Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos."
+  },
+  "videoEditorSocialStickerChallenge": "Challenge",
+  "@videoEditorSocialStickerChallenge": {
+    "description": "Name of the challenge sticker in the video editor's sticker sheet: a sticker that points to the Divine challenge the video is recorded for, which viewers open with a tap."
+  },
+  "videoEditorSocialStickerChallengeNote": "Viewers tap it to open the challenge and join in.",
+  "@videoEditorSocialStickerChallengeNote": {
+    "description": "Help line in the challenge sticker sheet: in the player, tapping the sticker opens the challenge the video is recorded for, where viewers can enter a video of their own."
   },
   "videoEditorInteractiveStickersTitle": "Interactive",
   "@videoEditorInteractiveStickersTitle": {

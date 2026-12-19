@@ -1,6 +1,7 @@
 // ABOUTME: Tests the social sticker model: its meta round trip, when it can be
 // ABOUTME: placed, and the hashtags and mentions the stickers add to a post.
 
+import 'package:challenge_protocol/challenge_protocol.dart' show NostrEvent;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart'
@@ -18,6 +19,7 @@ import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
 
+import '../../../packages/challenges_repository/test/synthetic.dart';
 import '../../helpers/test_pubkeys.dart';
 
 const _pubkey =
@@ -54,6 +56,12 @@ void main() {
             style: InfoStickerStyle.highlight,
             playlistAddress: '30005:$_pubkey:recipes',
             playlistTitle: 'All my recipes',
+          ),
+          const SocialStickerData(
+            kind: SocialStickerKind.challenge,
+            style: InfoStickerStyle.brand,
+            challengeAddress: '31923:$_pubkey:loop:2026',
+            challengeTitle: 'Loop challenge',
           ),
           const SocialStickerData(
             kind: SocialStickerKind.soundCredit,
@@ -1233,6 +1241,122 @@ void main() {
         );
         expect(SocialStickerData.canPointTo(newer), isTrue);
         expect(SocialStickerData.canPointTo(private), isFalse);
+      });
+    });
+
+    group('challenge', () {
+      late SyntheticSigner organizer;
+
+      setUp(() => organizer = SyntheticSigner());
+
+      NostrEvent definition({
+        String title = 'Loop challenge',
+        String identifier = 'loop:2026',
+      }) => NostrEvent.fromJson(
+        organizer.definition(title: title, identifier: identifier),
+      );
+
+      test('points to the challenge its signed definition defines', () {
+        final challenge = SocialStickerData.challengeOf(
+          definition(),
+          style: InfoStickerStyle.brand,
+        );
+
+        expect(challenge?.kind, equals(SocialStickerKind.challenge));
+        expect(
+          challenge?.challengeAddress,
+          equals('31923:${organizer.pubkey}:loop:2026'),
+        );
+        expect(challenge?.challengeTitle, equals('Loop challenge'));
+        expect(challenge?.style, equals(InfoStickerStyle.brand));
+        expect(challenge?.isComplete, isTrue);
+      });
+
+      test("shows the challenge's title on one line, cut to fit", () {
+        final challenge = SocialStickerData.challengeOf(
+          definition(title: '  The\nlongest ${'loop ' * 20}'),
+        );
+
+        expect(challenge?.challengeTitle, startsWith('The longest loop'));
+        expect(challenge?.challengeTitle, endsWith('…'));
+        expect(
+          challenge!.challengeTitle!.length,
+          equals(SocialStickerData.maxChallengeTitleLength),
+        );
+        expect(challenge.isComplete, isTrue);
+      });
+
+      test('is no sticker for a calendar event that defines no challenge', () {
+        // An RSVP's event has the same kind, but no challenge's rules.
+        final event = NostrEvent.fromJson(
+          organizer.sign(
+            tags: [
+              ['d', 'skate-1'],
+              ['title', 'Skate session'],
+              ['start', '1796479200'],
+            ],
+          ),
+        );
+
+        expect(SocialStickerData.challengeOf(event), isNull);
+      });
+
+      test(
+        'publishes its challenge as the target and its title as the label',
+        () {
+          final challenge = SocialStickerData.challengeOf(definition())!;
+
+          expect(challenge.tapKind, equals(VideoStickerKind.challenge));
+          expect(
+            challenge.tapTarget,
+            equals('31923:${organizer.pubkey}:loop:2026'),
+          );
+          expect(challenge.tapLabel, equals('Loop challenge'));
+          expect(
+            SocialStickerData.ofRegion(
+              VideoStickerRegion(
+                kind: challenge.tapKind,
+                target: challenge.tapTarget!,
+                centerX: 0.5,
+                centerY: 0.5,
+                width: 0.4,
+                height: 0.05,
+                style: challenge.style.name,
+                label: challenge.tapLabel,
+              ),
+            ),
+            equals(challenge),
+          );
+        },
+      );
+
+      test('is not placed without a challenge or its title on a line', () {
+        expect(
+          const SocialStickerData(kind: SocialStickerKind.challenge).isComplete,
+          isFalse,
+        );
+        for (final (address, title) in [
+          ('30005:$_pubkey:loop', 'Loop challenge'),
+          ('31923:$_pubkey:loop', ' '),
+          ('31923:$_pubkey:loop', 'Loop\nchallenge'),
+          ('31923:$_pubkey:loop', 'l' * 41),
+        ]) {
+          final sticker = SocialStickerData(
+            kind: SocialStickerKind.challenge,
+            challengeAddress: address,
+            challengeTitle: title,
+          );
+          expect(sticker.isComplete, isFalse, reason: '$address $title');
+          expect(sticker.tapTarget, isNull, reason: '$address $title');
+        }
+      });
+
+      test('adds nothing to the post', () {
+        final credits = SocialStickerCredits.of([
+          _layer(SocialStickerData.challengeOf(definition())!.toMeta()),
+        ]);
+
+        expect(credits, equals(const SocialStickerCredits()));
       });
     });
   });

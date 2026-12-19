@@ -2056,6 +2056,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'የቻሌንጅ ተለጣፊ፣ $title ይከፍታል';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'የመጥቀሻ ተለጣፊ፣ መገለጫውን ይከፍታል';
 
   @override
@@ -13238,6 +13243,13 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'ተመልካቾች የግል ዝርዝሮችን አያዩም። እዚህ ለመምረጥ በመገለጫዎ ላይ አንዱን ይፋዊ ያድርጉት።';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'ቻሌንጅ';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'ተመልካቾች ሲነኩት ቻሌንጁ ይከፈታል፣ መሳተፍም ይችላሉ።';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'መስተጋብራዊ';
