@@ -72,11 +72,14 @@ class ThirtyDaysQuestState extends Equatable {
 ///
 /// Built for one [QuestRepository], which belongs to one account; a new
 /// account gets a new repository and so a new cubit.
+///
+/// Starts from the progress the repository already has: [loadProgress] does
+/// not repeat it, so an offline read would otherwise leave nothing to show.
 class ThirtyDaysQuestCubit extends Cubit<ThirtyDaysQuestState>
     with CloseGuardedEmit<ThirtyDaysQuestState> {
   ThirtyDaysQuestCubit({required QuestRepository questRepository})
     : _repository = questRepository,
-      super(const ThirtyDaysQuestState()) {
+      super(ThirtyDaysQuestState(progress: questRepository.currentProgress)) {
     _changes = _repository.progressChanges.listen(_apply);
   }
 

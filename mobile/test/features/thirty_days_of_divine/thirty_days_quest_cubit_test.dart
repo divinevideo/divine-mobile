@@ -12,6 +12,8 @@ import 'package:quest_repository/quest_repository.dart';
 
 class _MockQuestRepository extends Mock implements QuestRepository {}
 
+class _MockQuestApiClient extends Mock implements QuestApiClient {}
+
 final String _issuer = 'c' * 64;
 
 String _awardJson(String kind, String eventId) => jsonEncode({
@@ -26,8 +28,20 @@ QuestProgress _progress({
   int today = 3,
   List<String> awards = const [],
   Map<int, String> questIds = const {},
-}) {
-  final json = {
+}) => _document(
+  status: status,
+  today: today,
+  awards: awards,
+  questIds: questIds,
+).progress;
+
+QuestProgressDocument _document({
+  String status = 'active',
+  int today = 3,
+  List<String> awards = const [],
+  Map<int, String> questIds = const {},
+}) => QuestProgressDocument.parse(
+  jsonEncode({
     'version': 1,
     'status': status,
     if (status == 'active') 'today': today,
@@ -41,9 +55,8 @@ QuestProgress _progress({
         },
     ],
     'awards': [for (final award in awards) jsonDecode(award)],
-  };
-  return QuestProgress.fromJson(json)!;
-}
+  }),
+);
 
 Stream<QuestProgress> _cachedThenOffline() async* {
   yield _progress();
@@ -76,6 +89,73 @@ void main() {
       expect(cubit.state.isVisible, isFalse);
       expect(cubit.state.todayQuest, isNull);
       addTearDown(cubit.close);
+    });
+
+    test('starts with progress the repository already has, without announcing '
+        'its awards', () async {
+      when(
+        () => repository.currentProgress,
+      ).thenReturn(_progress(awards: [_week1]));
+      final cubit = build();
+      addTearDown(cubit.close);
+
+      expect(cubit.state.progress, equals(_progress(awards: [_week1])));
+      expect(cubit.state.isVisible, isTrue);
+      expect(cubit.state.newAwards, isEmpty);
+
+      changes.add(_progress(today: 15, awards: [_week1, _week2]));
+      await pumpEventQueue();
+
+      expect(
+        cubit.state.newAwards.map((award) => award.kind),
+        equals([QuestAwardKind.week2]),
+      );
+    });
+
+    test('a later cubit still shows progress when a reused repository is '
+        'offline', () async {
+      final client = _MockQuestApiClient();
+      QuestProgressDocument? stored;
+      final reused = QuestRepository(
+        pubkey: 'a' * 64,
+        client: client,
+        cache: QuestProgressCache(
+          watch: (key, ttl, fetch, toJson) async* {
+            final cached = stored;
+            if (cached != null) yield (data: cached, isLive: false);
+            yield (data: await fetch(), isLive: true);
+          },
+          write: ({
+            required key,
+            required value,
+            required toJson,
+            required ttl,
+          }) async => stored = value,
+          invalidate: (_) async => stored = null,
+        ),
+        resolveTimeZone: () async => 'Europe/London',
+      );
+      addTearDown(reused.dispose);
+      var offline = false;
+      when(
+        () => client.fetchProgress(
+          pubkey: any(named: 'pubkey'),
+          timeZone: any(named: 'timeZone'),
+        ),
+      ).thenAnswer((_) async {
+        if (offline) throw const QuestNetworkException('offline');
+        return _document();
+      });
+      await reused.refreshProgress();
+      offline = true;
+
+      final cubit = ThirtyDaysQuestCubit(questRepository: reused);
+      addTearDown(cubit.close);
+      await cubit.loadProgress();
+
+      expect(cubit.state.status, equals(ThirtyDaysQuestStatus.failure));
+      expect(cubit.state.progress, equals(_progress()));
+      expect(cubit.state.isVisible, isTrue);
     });
 
     group('loadProgress', () {
