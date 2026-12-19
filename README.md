@@ -36,12 +36,14 @@ Generated code (Riverpod, JSON serialization, Drift, Hive, mocks) is produced by
 
 ## Getting started
 
-Requirements: Flutter `^3.47.0` and the Dart SDK `^3.13.0`. The pinned toolchain version is in `mobile/mise.toml` (Flutter 3.50.3). All Flutter commands run from `mobile/`.
+Use mise to install the app development toolchain pinned in [`mobile/mise.toml`](mobile/mise.toml), currently Flutter 3.50.3 with Dart 3.14.3. Run Flutter commands from `mobile/`.
 
 ```bash
 cd mobile
-flutter pub get
-flutter run -d <device>
+mise trust
+mise install
+mise exec -- flutter pub get
+mise exec -- flutter run -d <device>
 ```
 
 Common alternatives from `mobile/`:
@@ -64,15 +66,15 @@ For local cache resets from `mobile/`: `./clear_cache.sh` or `./clear_cache.sh -
 From `mobile/`:
 
 ```bash
-flutter pub get
-flutter analyze
-flutter test
+mise exec -- flutter pub get
+mise exec -- flutter analyze
+mise exec -- flutter test
 ```
 
 If you touch codegen-backed sources (Riverpod, JSON serialization, Drift, Hive, or mocks):
 
 ```bash
-dart run build_runner build --delete-conflicting-outputs
+mise exec -- dart run build_runner build --delete-conflicting-outputs
 ```
 
 ### Local stack
