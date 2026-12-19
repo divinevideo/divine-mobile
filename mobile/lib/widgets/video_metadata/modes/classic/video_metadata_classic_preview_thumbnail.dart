@@ -161,23 +161,32 @@ class _VideoMetadataClassicPreviewThumbnailState
   Future<void> _togglePlayPause() async {
     final controller = _controller;
     if (controller == null) return;
-    if (_isPlaying) {
+    final targetPlaying = !_isPlaying;
+    if (!targetPlaying) {
       await controller.pause();
     } else {
       if (!ref.read(playbackEligibleProvider)) return;
+      final epoch = ref.read(playbackRequestEpochProvider);
       if (controller.state.status.isCompleted) {
         await controller.seekTo(Duration.zero);
         if (!mounted ||
             !identical(controller, _controller) ||
-            !ref.read(playbackEligibleProvider)) {
+            !ref.read(playbackEligibleProvider) ||
+            ref.read(playbackRequestEpochProvider) != epoch) {
           return;
         }
       }
       await controller.play();
+      if (!mounted ||
+          !identical(controller, _controller) ||
+          !ref.read(playbackEligibleProvider) ||
+          ref.read(playbackRequestEpochProvider) != epoch) {
+        return;
+      }
     }
     // The video was discarded meanwhile and its player released.
     if (!mounted || !identical(controller, _controller)) return;
-    setState(() => _isPlaying = !_isPlaying);
+    setState(() => _isPlaying = targetPlaying);
 
     _hideTimer?.cancel();
     if (_isPlaying) {

@@ -1175,15 +1175,52 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// scroll settling, small enough to feel deliberate.
   static const double _pinchToggleDistance = 64;
 
+  StreamSubscription<bool>? _controllerReadySubscription;
+
+  static bool _isControllerInteractiveReady(
+    DivineVideoPlayerController? controller, [
+    DivineVideoPlayerState? state,
+  ]) {
+    if (controller == null) return false;
+    final current = state ?? controller.state;
+    if (current.hasError) return false;
+    if (current.isFirstFrameRendered) return true;
+    return controller.requiresExplicitPlayback &&
+        controller.isInitialized &&
+        (current.status.isReady ||
+            current.status.isPaused ||
+            current.status.isCompleted);
+  }
+
+  void _syncControllerReadySubscription() {
+    unawaited(_controllerReadySubscription?.cancel());
+    _controllerReadySubscription = null;
+    final controller = widget.controller;
+    if (controller == null || !controller.requiresExplicitPlayback) return;
+    var lastReady = _isControllerInteractiveReady(controller);
+    _controllerReadySubscription = controller.stateStream
+        .map((state) => _isControllerInteractiveReady(controller, state))
+        .distinct()
+        .listen((ready) {
+          if (!mounted || ready == lastReady) return;
+          lastReady = ready;
+          setState(() {});
+        });
+  }
+
   @override
   void initState() {
     super.initState();
     _prefetchCommunityLabels();
+    _syncControllerReadySubscription();
   }
 
   @override
   void didUpdateWidget(covariant _Overlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      _syncControllerReadySubscription();
+    }
     if (oldWidget.video.id != widget.video.id) {
       _prefetchCommunityLabels();
       // A hold's pause belongs to this video; the pin belongs to the feed.
@@ -1220,6 +1257,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
 
   @override
   void dispose() {
+    unawaited(_controllerReadySubscription?.cancel());
+    _controllerReadySubscription = null;
     // An item can be torn down mid-hold (feed rebuild, route replacement).
     // Release its hold while preserving the feed-owned pin.
     _pausedForHold.value = null;
@@ -1611,15 +1650,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
     final isVerifyingAge = context.select(
       (VideoPlaybackStatusCubit cubit) => cubit.state.isVerifying(video.id),
     );
-    final isReady =
-        widget.controller != null &&
-        (widget.controller?.state.isFirstFrameRendered == true ||
-            (widget.controller!.requiresExplicitPlayback &&
-                widget.controller!.isInitialized &&
-                (widget.controller!.state.status.isReady ||
-                    widget.controller!.state.status.isPaused ||
-                    widget.controller!.state.status.isCompleted))) &&
-        widget.controller?.state.hasError == false;
+    final isReady = _isControllerInteractiveReady(widget.controller);
     final mode = _resolveOverlayMode(
       playbackStatus: playbackStatus,
       overlayLabels: overlayLabels,

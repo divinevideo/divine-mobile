@@ -3354,15 +3354,24 @@ void main() {
           addTearDown(harness.dispose);
           final active = ValueNotifier(true);
           addTearDown(active.dispose);
+          final canAutoPlay = ValueNotifier(true);
+          addTearDown(canAutoPlay.dispose);
+          final rebuildTrigger = ValueNotifier(0);
+          addTearDown(rebuildTrigger.dispose);
           DivineVideoPlayerController? current;
           await tester.pumpWidget(
             _wrapFeed(
-              ValueListenableBuilder<bool>(
-                valueListenable: active,
-                builder: (_, isActive, _) => InfiniteVideoFeed(
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  active,
+                  canAutoPlay,
+                  rebuildTrigger,
+                ]),
+                builder: (_, _) => InfiniteVideoFeed(
                   videos: [_makeVideo('mac_first'), _makeVideo('mac_second')],
                   cache: cache,
-                  isActive: isActive,
+                  isActive: active.value,
+                  canAutoPlay: (_) => canAutoPlay.value,
                   prefetchCount: 0,
                   preloadGracePeriod: Duration.zero,
                   overlayBuilder: (_, _, controller, {required isActive}) {
@@ -3412,12 +3421,24 @@ void main() {
           feedState.resumeCurrentPlayback(explicitPlay: true);
           await tester.pump();
           expect(harness.countCalls('play'), 3);
-          // A subsequent rebuild must not treat the explicit resume as a
-          // flipped autoplay gate and pause the player.
+          // Rebuilding in place must not pause an explicitly resumed player.
           final pausesAfterExplicitPlay = harness.countCalls('pause');
-          await tester.pumpWidget(const SizedBox.shrink());
+          rebuildTrigger.value++;
           await tester.pump();
           expect(harness.countCalls('pause'), pausesAfterExplicitPlay);
+          // Flipping canAutoPlay false -> pauses active playback on Mac;
+          // flipping back to true does not auto-play.
+          canAutoPlay.value = false;
+          await tester.pump();
+          expect(
+            harness.countCalls('pause'),
+            greaterThan(pausesAfterExplicitPlay),
+          );
+          canAutoPlay.value = true;
+          await tester.pump();
+          expect(harness.countCalls('play'), 3);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
         },
       );
 

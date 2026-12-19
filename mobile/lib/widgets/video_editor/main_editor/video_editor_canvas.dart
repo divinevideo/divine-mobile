@@ -1815,7 +1815,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     _stopMotionClock.seek(position);
     await _syncStopMotionAudio();
     if (!mounted || _playsStopMotionNatively) return;
-    if (wasPlaying) _stopMotionClock.play(from: position);
+    if (wasPlaying && _mayStartPlayback) _stopMotionClock.play(from: position);
   }
 
   /// Follows a change to the stills of the stop-motion composition: the

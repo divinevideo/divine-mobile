@@ -1349,10 +1349,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _syncCurrentAutoPlayGate() {
     if (!_isActive) return;
     final wasAllowed = _lastAppliedGate;
-    final isAllowed = _canAutoPlayAt(_currentIndex);
+    final isAllowed = _canAutoPlayGateAllows(_currentIndex);
     _lastAppliedGate = isAllowed;
     if (wasAllowed == null || wasAllowed == isAllowed) return;
-    _firstFrameTimerFor(_currentIndex)?.markAutoPlay(allowed: isAllowed);
+    _firstFrameTimerFor(_currentIndex)?.markAutoPlay(
+      allowed: isAllowed && _canAutoPlayAt(_currentIndex),
+    );
     if (isAllowed) {
       _resumeCurrentPlaybackIfReady();
     } else {
@@ -1382,11 +1384,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         identical(_controllers[index], controller);
 
     if (!stillOwnsController() || !controller.isInitialized) return;
-    final autoPlayAllowed = _canAutoPlayAt(index);
-    if (index == _currentIndex) _lastAppliedGate = autoPlayAllowed;
-    final allowed = explicitPlay
-        ? _canAutoPlayGateAllows(index)
-        : autoPlayAllowed;
+    final gateAllowed = _canAutoPlayGateAllows(index);
+    if (index == _currentIndex) _lastAppliedGate = gateAllowed;
+    final allowed = explicitPlay ? gateAllowed : _canAutoPlayAt(index);
     _firstFrameTimerFor(index)?.markAutoPlay(allowed: allowed);
     if (applyVolume) {
       await controller.setVolume(_volume);

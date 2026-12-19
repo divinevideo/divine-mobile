@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:divine_video_player/divine_video_player.dart';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 
@@ -175,5 +176,42 @@ void main() {
       expect(find.text('Video surface'), findsOneWidget);
       expect(find.byType(CenterPlaybackControl), findsNothing);
     });
+  });
+
+  group('playbackEligibleForLifecycleState', () {
+    for (final platform in [
+      TargetPlatform.macOS,
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    ]) {
+      test('matches foreground and focus policy on $platform', () {
+        final previous = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+
+        expect(playbackEligibleForLifecycleState(null), isTrue);
+        expect(
+          playbackEligibleForLifecycleState(AppLifecycleState.resumed),
+          isTrue,
+        );
+        expect(
+          playbackEligibleForLifecycleState(AppLifecycleState.inactive),
+          platform == TargetPlatform.linux,
+        );
+        expect(
+          playbackEligibleForLifecycleState(AppLifecycleState.hidden),
+          isFalse,
+        );
+        expect(
+          playbackEligibleForLifecycleState(AppLifecycleState.paused),
+          isFalse,
+        );
+        expect(
+          playbackEligibleForLifecycleState(AppLifecycleState.detached),
+          isFalse,
+        );
+      });
+    }
   });
 }
