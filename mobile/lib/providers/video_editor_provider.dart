@@ -977,6 +977,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       seriesEpisodeNotAdded: _clipManager.postsAsSeries
           ? state.seriesEpisodeNotAdded
           : null,
+      seriesCheckpoint: state.seriesCheckpoint,
       seriesPublishedUntil: _clipManager.postsAsSeries
           ? state.seriesPublishedUntilFor(_clips)
           : null,
@@ -1645,6 +1646,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       seriesEpisodeNotAdded: draft.seriesEpisodeNotAdded,
       clearSeriesEpisodeNotAdded: draft.seriesEpisodeNotAdded == null,
       seriesOriginalClips: resumePosition == null ? const [] : draft.clips,
+      seriesCheckpoint: draft.seriesProgress,
       seriesPublishedUntil: resumePosition,
       clearSeriesPublishedUntil: resumePosition == null,
     );
@@ -1763,6 +1765,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // Keeping a session moves the same project out of the autosave slot.
       seriesSelection: autosave.seriesSelection,
       seriesPartsPublished: autosave.seriesPartsPublished,
+      seriesCheckpoint: autosave.seriesCheckpoint,
       seriesPublishedUntil: autosave.seriesPublishedUntil,
       seriesEpisodeNotAdded: autosave.seriesEpisodeNotAdded,
       challengeContext: autosave.challengeContext,

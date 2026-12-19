@@ -1,95 +1,163 @@
-// ABOUTME: Repositions the end of an already posted series prefix after
-// ABOUTME: timeline edits, using source frames instead of the old render clock.
+// ABOUTME: Tracks the source frames of posted series episodes across edits.
+// ABOUTME: A reorder can move already posted footage anywhere in a render.
 
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/models/video_series_part.dart';
 
-// A reverse or boomerang can overwrite a logical clip with different footage.
-(String, bool, bool) _source(DivineVideoClip clip) =>
+typedef _Source = (String, bool, bool);
+typedef _Span = ({Duration start, Duration end});
+
+// A split keeps the same occurrence. A second use of the file, a reverse
+// or a boomerang can introduce different footage.
+_Source _source(DivineVideoClip clip) =>
     (clip.splitSourceClipId ?? clip.id, clip.reversed, clip.boomerang != null);
 
-/// The length of the already posted footage still leading [edited].
-///
-/// A clip can straddle the checkpoint. Keep the source frame where posting
-/// stopped so a trim or speed change before it cannot eat unpublished frames.
-/// Removing all the posted clips leaves a real zero, distinct from a legacy
-/// draft with no recorded position.
-Duration? seriesCheckpointAfterEdit({
-  required Duration? until,
-  required List<DivineVideoClip> original,
-  required List<DivineVideoClip> edited,
-}) {
-  if (until == null || until == Duration.zero || original.isEmpty) return until;
-  if (original.length == edited.length &&
-      original.indexed.every((entry) {
-        final (i, before) = entry;
-        final after = edited[i];
-        return _source(before) == _source(after) &&
-            before.trimStart == after.trimStart &&
-            before.trimEnd == after.trimEnd &&
-            before.duration == after.duration &&
-            before.sourceStartOffset == after.sourceStartOffset &&
-            before.playbackSpeed == after.playbackSpeed &&
-            before.speedRamp == after.speedRamp &&
-            before.transition == after.transition;
-      })) {
-    return until;
-  }
+/// Source intervals posted before the current edit, including footage that
+/// an undo might restore. A single render position cannot represent these
+/// after an unpublished clip moves ahead of a published one.
+class SeriesCheckpoint {
+  const SeriesCheckpoint() : _posted = const {};
 
-  // A split preserves one timeline occurrence across multiple disjoint
-  // trim windows. Other occurrences of the same file have their own IDs.
-  final posted =
-      <(String, bool, bool), List<({Duration start, Duration end})>>{};
-  for (final (clip, start) in _clipStarts(original)) {
-    if (start >= until) break;
-    final played = until - start;
-    final source = clip.sourceStartOffset + clip.trimStart;
-    (posted[_source(clip)] ??= []).add((
-      start:
-          source +
-          (start.isNegative
-              ? clip.playbackOffsetToSourceOffset(-start)
-              : Duration.zero),
-      end:
-          source +
-          (played >= clip.playbackDuration
-              ? clip.trimmedDuration
-              : clip.playbackOffsetToSourceOffset(played)),
-    ));
-  }
-  for (final spans in posted.values) {
-    spans.sort((a, b) => a.start.compareTo(b.start));
-  }
+  const SeriesCheckpoint._(this._posted);
 
-  var end = Duration.zero;
-  for (final (clip, start) in _clipStarts(edited)) {
-    final spans = posted[_source(clip)];
-    final source = clip.sourceStartOffset + clip.trimStart;
-    final firstFrame =
-        source +
-        (start.isNegative
-            ? clip.playbackOffsetToSourceOffset(-start)
-            : Duration.zero);
-    // Undoing a split can join adjacent windows. Stop at the first gap.
-    var coveredUntil = firstFrame;
-    if (spans != null) {
-      for (final span in spans) {
-        if (span.start > coveredUntil) break;
-        if (span.end > coveredUntil) coveredUntil = span.end;
+  factory SeriesCheckpoint.fromJson(Object? json) {
+    final posted = <_Source, List<_Span>>{};
+    if (json is List) {
+      for (final entry in json) {
+        if (entry
+            case {
+              'id': final String id,
+              'reversed': final bool reversed,
+              'boomerang': final bool boomerang,
+              'startUs': final int start,
+              'endUs': final int end,
+            }
+            when start >= 0 && end > start) {
+          (posted[(id, reversed, boomerang)] ??= []).add((
+            start: Duration(microseconds: start),
+            end: Duration(microseconds: end),
+          ));
+        }
       }
     }
-    if (coveredUntil == firstFrame) {
-      end = start;
-      break;
-    }
-    final covered = coveredUntil - source;
-    if (covered < clip.trimmedDuration) {
-      end = start + clip.sourceOffsetToPlaybackOffset(covered);
-      break;
-    }
-    end = start + clip.playbackDuration;
+    return SeriesCheckpoint._(posted);
   }
-  return end.isNegative ? Duration.zero : end;
+
+  final Map<_Source, List<_Span>> _posted;
+
+  bool get isEmpty => _posted.isEmpty;
+
+  List<Map<String, Object>> toJson() => [
+    for (final MapEntry(key: (id, reversed, boomerang), value: spans)
+        in _posted.entries)
+      for (final span in spans)
+        {
+          'id': id,
+          'reversed': reversed,
+          'boomerang': boomerang,
+          'startUs': span.start.inMicroseconds,
+          'endUs': span.end.inMicroseconds,
+        },
+  ];
+
+  /// Episodes post in timeline order, so everything through the latest
+  /// successful cut is public, along with any earlier, moved footage.
+  SeriesCheckpoint withPrefix(List<DivineVideoClip> clips, Duration? until) {
+    if (until == null || until <= Duration.zero) return this;
+    final posted = {
+      for (final entry in _posted.entries) entry.key: [...entry.value],
+    };
+    for (final (clip, start) in _clipStarts(clips)) {
+      if (start >= until) break;
+      final played = until - start;
+      final source = clip.sourceStartOffset + clip.trimStart;
+      final spans = posted[_source(clip)] ??= [];
+      final span = (
+        start:
+            source +
+            (start.isNegative
+                ? clip.playbackOffsetToSourceOffset(-start)
+                : Duration.zero),
+        end:
+            source +
+            (played >= clip.playbackDuration
+                ? clip.trimmedDuration
+                : clip.playbackOffsetToSourceOffset(played)),
+      );
+      if (!spans.contains(span)) spans.add(span);
+    }
+    return SeriesCheckpoint._(posted);
+  }
+
+  /// Project the posted frames onto this edit. During a transition either
+  /// clip can contribute new footage, so exclude a stretch only when every
+  /// visible source there has already been posted.
+  List<VideoSeriesPartWindow> publishedWindows(List<DivineVideoClip> clips) {
+    if (isEmpty) return const [];
+    final unpublished = <_Span>[];
+    var end = Duration.zero;
+    for (final (clip, start) in _clipStarts(clips)) {
+      end = start + clip.playbackDuration;
+      final source = clip.sourceStartOffset + clip.trimStart;
+      for (final gap in _gaps(
+        source,
+        source + clip.trimmedDuration,
+        _posted[_source(clip)] ?? const [],
+      )) {
+        unpublished.add((
+          start: start + clip.sourceOffsetToPlaybackOffset(gap.start - source),
+          end: start + clip.sourceOffsetToPlaybackOffset(gap.end - source),
+        ));
+      }
+    }
+    return [
+      for (final gap in _gaps(Duration.zero, end, unpublished))
+        VideoSeriesPartWindow(start: gap.start, end: gap.end),
+    ];
+  }
+
+  /// Retain the exact cut on an unchanged render (speed conversions can
+  /// round). A real zero means the edit starts with unpublished frames.
+  Duration? prefixAfterEdit({
+    required Duration? until,
+    required List<DivineVideoClip> original,
+    required List<DivineVideoClip> edited,
+  }) {
+    if (until == null || original.isEmpty) return until;
+    if (original.length == edited.length &&
+        original.indexed.every((entry) {
+          final (i, before) = entry;
+          final after = edited[i];
+          return _source(before) == _source(after) &&
+              before.trimStart == after.trimStart &&
+              before.trimEnd == after.trimEnd &&
+              before.duration == after.duration &&
+              before.sourceStartOffset == after.sourceStartOffset &&
+              before.playbackSpeed == after.playbackSpeed &&
+              before.speedRamp == after.speedRamp &&
+              before.transition == after.transition;
+        })) {
+      return until;
+    }
+
+    final first = publishedWindows(edited).firstOrNull;
+    return first != null && first.start == Duration.zero
+        ? first.end
+        : Duration.zero;
+  }
+}
+
+/// Uncovered intervals from [start] up to (but excluding) [end].
+Iterable<_Span> _gaps(Duration start, Duration end, List<_Span> spans) sync* {
+  var cursor = start;
+  for (final span in [...spans]..sort((a, b) => a.start.compareTo(b.start))) {
+    if (span.start >= end) break;
+    if (span.end <= cursor) continue;
+    if (span.start > cursor) yield (start: cursor, end: span.start);
+    cursor = span.end;
+  }
+  if (cursor < end) yield (start: cursor, end: end);
 }
 
 /// Overlapping transitions introduce the incoming clip before its neighbour
