@@ -59,13 +59,14 @@ void main() {
         (_) async => ListsHoldingVideo(lists: [_list('a')], isComplete: true),
       );
       when(
-        () => repository.resolveListThumbnails(
+        () => repository.resolveListCovers(
           any(),
-          maxThumbnails: any(named: 'maxThumbnails'),
         ),
       ).thenAnswer(
-        (invocation) async =>
-            invocation.positionalArguments.single as List<CuratedList>,
+        (invocation) async => (
+          lists: invocation.positionalArguments.single as List<CuratedList>,
+          covers: const <String, VideoEvent>{},
+        ),
       );
     });
 

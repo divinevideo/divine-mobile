@@ -1373,6 +1373,17 @@ class CuratedListRepository {
     int maxThumbnails = 5,
   }) => _resolveAllThumbnails(lists, maxThumbnails: maxThumbnails);
 
+  /// Resolves one cover per row. Chosen episodes are keyed by address and
+  /// kept separate so the viewer's community warnings can guard their images.
+  Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})>
+  resolveListCovers(
+    List<CuratedList> lists,
+  ) => _thumbnailResolver.resolve(
+    lists,
+    maxThumbnails: 1,
+    includeChosenCovers: true,
+  );
+
   /// Resolves thumbnail URLs for a batch of [lists] together.
   ///
   /// Each list gets up to [maxThumbnails] thumbnail URLs from its
@@ -1382,7 +1393,10 @@ class CuratedListRepository {
   Future<List<CuratedList>> _resolveAllThumbnails(
     List<CuratedList> lists, {
     required int maxThumbnails,
-  }) => _thumbnailResolver.resolve(lists, maxThumbnails: maxThumbnails);
+  }) async => (await _thumbnailResolver.resolve(
+    lists,
+    maxThumbnails: maxThumbnails,
+  )).lists;
 
   bool _shouldHidePreview(VideoEvent video) =>
       _isBlocked(video.pubkey) || (_videoFilter?.call(video) ?? false);

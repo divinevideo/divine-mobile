@@ -11,6 +11,7 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 
 /// Mounts [child] only when [video] can be previewed without a warning.
@@ -47,29 +48,32 @@ class CommunityWarningPreview extends ConsumerWidget {
       // A changed video or account must start with its own lookup and timer.
       key: ValueKey((video.id, labels)),
       video: video,
+      labels: labels,
       placeholder: placeholder,
       child: child,
     );
   }
 }
 
-class _CheckedPreview extends ConsumerStatefulWidget {
+class _CheckedPreview extends StatefulWidget {
   const _CheckedPreview({
     required this.video,
+    required this.labels,
     required this.placeholder,
     required this.child,
     required super.key,
   });
 
   final VideoEvent video;
+  final CommunityContentLabelService labels;
   final Widget placeholder;
   final Widget child;
 
   @override
-  ConsumerState<_CheckedPreview> createState() => _CheckedPreviewState();
+  State<_CheckedPreview> createState() => _CheckedPreviewState();
 }
 
-class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
+class _CheckedPreviewState extends State<_CheckedPreview> {
   Timer? _expiration;
 
   @override
@@ -95,7 +99,7 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
   }
 
   Future<void> _refresh() async {
-    await ref.read(communityContentLabelServiceProvider).prefetch(widget.video);
+    await widget.labels.prefetch(widget.video);
     if (!mounted) return;
     // A successful empty result deliberately doesn't notify the entire feed.
     setState(_watchExpiration);
@@ -103,9 +107,7 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
 
   void _watchExpiration() {
     if (_expiration?.isActive ?? false) return;
-    final remaining = ref
-        .read(communityContentLabelServiceProvider)
-        .remainingValidity(widget.video);
+    final remaining = widget.labels.remainingValidity(widget.video);
     if (remaining == null) return;
     _expiration = Timer(remaining, () {
       setState(() {});
@@ -121,9 +123,8 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = ref.watch(communityContentLabelServiceProvider);
-    if (labels.warnLabelsFor(widget.video).isNotEmpty ||
-        labels.remainingValidity(widget.video) == null) {
+    if (widget.labels.warnLabelsFor(widget.video).isNotEmpty ||
+        widget.labels.remainingValidity(widget.video) == null) {
       return widget.placeholder;
     }
     return widget.child;

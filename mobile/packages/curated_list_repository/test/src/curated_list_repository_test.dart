@@ -802,8 +802,8 @@ void main() {
 
       for (final chosenHidden in [false, true]) {
         test(
-          'previews the episode chosen to cover a series first, '
-          '${chosenHidden ? 'unless it is hidden' : 'then the rest'}',
+          'keeps URL-only previews in list order and '
+          '${chosenHidden ? 'withholds' : 'resolves'} the chosen cover',
           () async {
             repository = CuratedListRepository(
               nostrClient: nostrClient,
@@ -826,26 +826,43 @@ void main() {
                 ),
             ]);
 
-            final [result] = await repository.resolveListThumbnails([
-              createList(
-                id: 'series',
-                pubkey: _testPubkey,
-                videoEventIds: [
-                  for (final dTag in names) '34236:$_testPubkey:$dTag',
-                ],
-              ).copyWith(
-                thumbnailEventId: '34236:$_testPubkey:three',
-                preservedTags: const [
-                  ['series', 'true'],
-                ],
-              ),
-            ]);
+            final series =
+                createList(
+                  id: 'series',
+                  pubkey: _testPubkey,
+                  videoEventIds: [
+                    for (final dTag in names) '34236:$_testPubkey:$dTag',
+                  ],
+                ).copyWith(
+                  thumbnailEventId: '34236:$_testPubkey:three',
+                  preservedTags: const [
+                    ['series', 'true'],
+                  ],
+                );
+            final [preview] = await repository.resolveListThumbnails(
+              [series],
+              maxThumbnails: 1,
+            );
+            expect(preview.thumbnailUrls, ['https://example.com/one.jpg']);
 
-            expect(result.thumbnailUrls, [
-              if (!chosenHidden) 'https://example.com/three.jpg',
-              'https://example.com/one.jpg',
-              'https://example.com/two.jpg',
+            final result = await repository.resolveListCovers([
+              series,
+              series.copyWith(id: 'ordinary', clearThumbnailEventId: true),
             ]);
+            expect(result.lists.first.thumbnailUrls, isEmpty);
+            expect(result.lists.last.thumbnailUrls, [
+              'https://example.com/one.jpg',
+            ]);
+            if (chosenHidden) {
+              expect(result.covers, isEmpty);
+            } else {
+              final episode = result.covers[series.coverEpisode]!;
+              expect(episode.addressableId, series.coverEpisode);
+              expect(
+                episode.effectiveThumbnailUrl,
+                'https://example.com/three.jpg',
+              );
+            }
           },
         );
       }

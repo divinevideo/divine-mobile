@@ -3401,11 +3401,12 @@ void main() {
           (_) async => ListsHoldingVideo(lists: [list], isComplete: true),
         );
         when(
-          () => curatedListRepository.resolveListThumbnails(
+          () => curatedListRepository.resolveListCovers(
             [list],
-            maxThumbnails: 1,
           ),
-        ).thenAnswer((_) async => [list]);
+        ).thenAnswer(
+          (_) async => (lists: [list], covers: const <String, VideoEvent>{}),
+        );
         when(
           () => repostsRepository.fetchEventReposters(
             eventId: any(named: 'eventId'),
