@@ -665,6 +665,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Nuovo tentativo';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Le modifiche al tuo profilo non sono state inviate';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Le abbiamo conservate. Riprova per inviarle ora.';
+
+  @override
+  String get profileSaveRetryAction => 'Riprova';
+
+  @override
+  String get profileSaveRetryingAction => 'Nuovo tentativo';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Il nuovo invio degli inviti a collaborare non è disponibile al momento.';
 

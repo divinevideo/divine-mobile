@@ -659,6 +659,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Retrying';
 
   @override
+  String get profileSaveFailedTitle => 'Your profile changes didn\'t go out';
+
+  @override
+  String get profileSaveFailedDetail => 'We kept them. Retry to send them now.';
+
+  @override
+  String get profileSaveRetryAction => 'Retry';
+
+  @override
+  String get profileSaveRetryingAction => 'Retrying';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Collaborator invite retry is unavailable right now.';
 

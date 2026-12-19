@@ -5466,6 +5466,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Опитай пак",
   "profileCollaboratorInviteRetryingAction": "Опитване",
+  "profileSaveFailedTitle": "Промените в профила ти не бяха изпратени",
+  "profileSaveFailedDetail": "Запазихме ги. Опитай пак, за да ги изпратиш сега.",
+  "profileSaveRetryAction": "Опитай пак",
+  "profileSaveRetryingAction": "Опитване",
   "profileCollaboratorInviteRetryUnavailable": "Повторното изпращане на покани за сътрудници не е налично в момента.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Поканите за сътрудници са изпратени.} =1{1 покана за сътрудник още чака да бъде изпратена.} other{{count} покани за сътрудници още чакат да бъдат изпратени.}}",
   "@profileCollaboratorInviteRetryResult": {

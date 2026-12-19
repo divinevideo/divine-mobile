@@ -1126,6 +1126,30 @@ abstract class AppLocalizations {
   /// **'Retrying'**
   String get profileCollaboratorInviteRetryingAction;
 
+  /// Own-profile banner headline when a saved profile edit could not be published after every automatic retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile changes didn\'t go out'**
+  String get profileSaveFailedTitle;
+
+  /// Own-profile banner detail under profileSaveFailedTitle: the edit is kept on the device and Retry sends it again.
+  ///
+  /// In en, this message translates to:
+  /// **'We kept them. Retry to send them now.'**
+  String get profileSaveFailedDetail;
+
+  /// Button on the failed profile-save banner that sends the kept edit again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get profileSaveRetryAction;
+
+  /// Label of the failed profile-save banner button while the retry is being queued.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get profileSaveRetryingAction;
+
   /// No description provided for @profileCollaboratorInviteRetryUnavailable.
   ///
   /// In en, this message translates to:

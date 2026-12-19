@@ -648,6 +648,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'جارٍ إعادة المحاولة';
 
   @override
+  String get profileSaveFailedTitle => 'لم تُرسَل تغييرات الملف الشخصي';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'احتفظنا بها. يمكن إعادة المحاولة لإرسالها الآن.';
+
+  @override
+  String get profileSaveRetryAction => 'إعادة المحاولة';
+
+  @override
+  String get profileSaveRetryingAction => 'جارٍ إعادة المحاولة';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'إعادة محاولة دعوة التعاون غير متاحة الآن.';
 

@@ -627,6 +627,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Đang thử lại';
 
   @override
+  String get profileSaveFailedTitle => 'Thay đổi hồ sơ của bạn chưa được gửi';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Bọn mình đã giữ lại. Thử lại để gửi ngay bây giờ.';
+
+  @override
+  String get profileSaveRetryAction => 'Thử lại';
+
+  @override
+  String get profileSaveRetryingAction => 'Đang thử lại';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Hiện chưa thể gửi lại lời mời cộng tác.';
 

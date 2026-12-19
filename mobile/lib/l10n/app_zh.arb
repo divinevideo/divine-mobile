@@ -418,6 +418,10 @@
   },
   "profileCollaboratorInviteRetryAction": "重试",
   "profileCollaboratorInviteRetryingAction": "重试中",
+  "profileSaveFailedTitle": "你的个人资料更改未发送",
+  "profileSaveFailedDetail": "我们保留了这些更改。点重试立即发送。",
+  "profileSaveRetryAction": "重试",
+  "profileSaveRetryingAction": "重试中",
   "profileCollaboratorInviteRetryUnavailable": "暂时无法重试合作邀请。",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{合作邀请已全部发送。} =1{还有 1 个合作邀请待发送。} other{还有 {count} 个合作邀请待发送。}}",
   "@profileCollaboratorInviteRetryResult": {

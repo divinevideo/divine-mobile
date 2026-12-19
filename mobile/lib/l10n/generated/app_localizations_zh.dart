@@ -596,6 +596,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '重试中';
 
   @override
+  String get profileSaveFailedTitle => '你的个人资料更改未发送';
+
+  @override
+  String get profileSaveFailedDetail => '我们保留了这些更改。点重试立即发送。';
+
+  @override
+  String get profileSaveRetryAction => '重试';
+
+  @override
+  String get profileSaveRetryingAction => '重试中';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '暂时无法重试合作邀请。';
 
   @override

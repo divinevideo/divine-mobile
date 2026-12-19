@@ -645,6 +645,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Försöker igen';
 
   @override
+  String get profileSaveFailedTitle => 'Dina profiländringar skickades inte';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Vi har sparat dem. Försök igen för att skicka dem nu.';
+
+  @override
+  String get profileSaveRetryAction => 'Försök igen';
+
+  @override
+  String get profileSaveRetryingAction => 'Försöker igen';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Det går inte att skicka samarbetsinbjudan igen just nu.';
 

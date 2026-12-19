@@ -665,6 +665,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Опитване';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Промените в профила ти не бяха изпратени';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Запазихме ги. Опитай пак, за да ги изпратиш сега.';
+
+  @override
+  String get profileSaveRetryAction => 'Опитай пак';
+
+  @override
+  String get profileSaveRetryingAction => 'Опитване';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Повторното изпращане на покани за сътрудници не е налично в момента.';
 

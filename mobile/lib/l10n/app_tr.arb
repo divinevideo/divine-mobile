@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Tekrar dene",
   "profileCollaboratorInviteRetryingAction": "Tekrar deneniyor",
+  "profileSaveFailedTitle": "Profil değişikliklerin gönderilmedi",
+  "profileSaveFailedDetail": "Onları sakladık. Şimdi göndermek için tekrar dene.",
+  "profileSaveRetryAction": "Tekrar dene",
+  "profileSaveRetryingAction": "Tekrar deneniyor",
   "profileCollaboratorInviteRetryUnavailable": "İş birlikçi davetini tekrar deneme şu anda kullanılamıyor.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{İş birlikçi davetleri gönderildi.} =1{1 iş birlikçi daveti hâlâ gönderilmeyi bekliyor.} other{{count} iş birlikçi daveti hâlâ gönderilmeyi bekliyor.}}",
   "@profileCollaboratorInviteRetryResult": {

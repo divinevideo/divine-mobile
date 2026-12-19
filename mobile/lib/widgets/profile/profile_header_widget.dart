@@ -51,6 +51,7 @@ import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/pending_profile_save_banner.dart';
 import 'package:openvine/widgets/profile/profile_about_text.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
@@ -495,6 +496,8 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
             onShareProfile: widget.onShareProfile,
             onBlockedTap: widget.onBlockedTap,
           ),
+          if (widget.isOwnProfile)
+            PendingProfileSaveBanner(pubkey: widget.userIdHex),
         ],
       ),
     );
