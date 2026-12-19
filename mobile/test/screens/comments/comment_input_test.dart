@@ -66,8 +66,10 @@ void main() {
     }) {
       final composer = Align(
         alignment: Alignment.bottomCenter,
-        child: SizedBox(
-          height: availableHeight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: availableHeight ?? double.infinity,
+          ),
           child: CommentInput(
             controller: controller,
             focusNode: focusNode,
@@ -180,57 +182,100 @@ void main() {
 
       // The room the comments sheet leaves its composer above the keyboard:
       // 93% of the screen, less the header and the keyboard with its gap.
-      for (final (name, room, sticker, suggestions) in [
-        ('375x667 with a sticker and six lines', 284.0, true, false),
-        ('320x568 with a sticker and six lines', 236.0, true, false),
-        ('320x568 with suggestions and six lines', 236.0, false, true),
-        (
-          '320x568 with a sticker, suggestions and six lines',
-          236.0,
-          true,
-          true,
-        ),
+      for (final (size, room, sticker, suggestions, reply) in [
+        (const Size(375, 667), 284.0, true, false, false),
+        (const Size(320, 568), 236.0, true, false, false),
+        (const Size(320, 568), 236.0, false, true, false),
+        (const Size(320, 568), 236.0, true, true, false),
+        (const Size(320, 568), 236.0, true, false, true),
+        (const Size(320, 568), 236.0, true, true, true),
       ]) {
-        testWidgets('keeps the whole composer in view on $name', (
-          tester,
-        ) async {
-          controller.text = sixLines;
-          await tester.pumpWidget(
-            input(
-              availableHeight: room,
-              onVideoReplyPressed: () {},
-              onStickerPressed: () {},
-              pendingSticker: sticker ? _balloonDog : null,
-              mentionSuggestions: suggestions ? people : const [],
-            ),
-          );
-          await focus(tester);
+        testWidgets(
+          'keeps composer usable at $size (sticker: $sticker, '
+          'suggestions: $suggestions, reply: $reply)',
+          (tester) async {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = size;
+            tester.view.viewInsets = FakeViewPadding(
+              bottom: size.height == 667 ? 270 : 216,
+            );
+            addTearDown(tester.view.resetDevicePixelRatio);
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetViewInsets);
 
-          expect(tester.takeException(), isNull);
-          final composer = tester.getRect(find.byType(CommentInput));
-          final field = tester.getRect(find.byType(TextField));
-          expect(
-            tester.getRect(_send()).bottom,
-            lessThanOrEqualTo(composer.bottom),
-          );
-          expect(_send().hitTestable(), findsOneWidget);
-          expect(_emoji().hitTestable(), findsOneWidget);
-          // At least one line of text stays readable.
-          expect(field.height, greaterThanOrEqualTo(40));
-          expect(field.top, greaterThanOrEqualTo(composer.top));
-          if (suggestions) {
-            expect(find.text('Person 0').hitTestable(), findsOneWidget);
-          }
-        });
+            var submitted = false;
+            var cancelledReply = false;
+            controller.text = sixLines;
+            await tester.pumpWidget(
+              input(
+                availableHeight: room,
+                onVideoReplyPressed: () {},
+                onStickerPressed: () {},
+                pendingSticker: sticker ? _balloonDog : null,
+                mentionSuggestions: suggestions ? people : const [],
+                replyToDisplayName: reply ? 'Alice' : null,
+                onCancelReply: () => cancelledReply = true,
+                onSubmit: () => submitted = true,
+              ),
+            );
+            await focus(tester);
+
+            expect(tester.takeException(), isNull);
+            final composer = tester.getRect(find.byType(CommentInput));
+            final field = tester.getRect(find.byType(TextField));
+            final editable = tester
+                .state<EditableTextState>(find.byType(EditableText))
+                .renderEditable;
+            expect(
+              tester.getRect(_send()).bottom,
+              lessThanOrEqualTo(composer.bottom),
+            );
+            expect(_send().hitTestable(), findsOneWidget);
+            expect(_emoji().hitTestable(), findsOneWidget);
+            // The editable viewport, excluding the decoration's padding,
+            // must have enough room to display at least one line.
+            expect(
+              editable.size.height,
+              greaterThanOrEqualTo(editable.preferredLineHeight),
+            );
+            expect(field.top, greaterThanOrEqualTo(composer.top));
+            if (suggestions) {
+              expect(find.text('Person 0').hitTestable(), findsOneWidget);
+            } else if (sticker) {
+              expect(
+                find.byType(ComposerRemoveButton).hitTestable(),
+                findsOneWidget,
+              );
+            }
+            if (reply) {
+              final replyIndicator = find
+                  .ancestor(
+                    of: find.text('${l10n.commentReplyToPrefix} Alice'),
+                    matching: find.byType(GestureDetector),
+                  )
+                  .first;
+              await tester.tap(replyIndicator);
+              expect(cancelledReply, isTrue);
+            }
+            await tester.tap(_send());
+            expect(submitted, isTrue);
+          },
+        );
       }
 
-      testWidgets('keeps all its lines when there is room for them', (
+      testWidgets('keeps five lines visible when there is room for them', (
         tester,
       ) async {
         controller.text = sixLines;
         await tester.pumpWidget(input(pendingSticker: _balloonDog));
         await focus(tester);
-        final roomy = tester.getRect(find.byType(TextField)).height;
+        final editable = tester
+            .state<EditableTextState>(find.byType(EditableText))
+            .renderEditable;
+        expect(
+          editable.size.height,
+          closeTo(5 * editable.preferredLineHeight, 1),
+        );
 
         await tester.pumpWidget(
           input(pendingSticker: _balloonDog, availableHeight: 284),
@@ -238,8 +283,8 @@ void main() {
         await tester.pump();
 
         expect(
-          tester.getRect(find.byType(TextField)).height,
-          lessThan(roomy),
+          editable.size.height,
+          lessThan(5 * editable.preferredLineHeight),
         );
       });
     });
