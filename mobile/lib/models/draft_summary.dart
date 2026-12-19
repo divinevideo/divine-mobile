@@ -4,6 +4,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 
 class DraftSummary extends Equatable {
@@ -21,6 +22,7 @@ class DraftSummary extends Equatable {
 
   factory DraftSummary.fromDraft(DivineVideoDraft draft) => DraftSummary(
     id: draft.id,
+    sourceDraftId: draft.sourceDraftId,
     title: draft.title,
     lastModified: draft.lastModified,
     publishStatus: draft.publishStatus,
@@ -41,6 +43,7 @@ class DraftSummary extends Equatable {
   );
 
   final String id;
+  final String? sourceDraftId;
   final String title;
   final DateTime lastModified;
   final PublishStatus publishStatus;
@@ -51,6 +54,9 @@ class DraftSummary extends Equatable {
   /// Whether the draft is to go out at a set time.
   final bool hasPostTime;
   final bool _canAddToSeries;
+
+  /// Internal upload rows are retained only for a retry of their parent.
+  bool get isSeriesPart => isSeriesPartDraftId(id, sourceDraftId);
 
   bool get canAddToSeries =>
       _canAddToSeries &&
@@ -64,6 +70,7 @@ class DraftSummary extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    sourceDraftId,
     title,
     lastModified,
     publishStatus,

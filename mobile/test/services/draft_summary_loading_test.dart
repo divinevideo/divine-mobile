@@ -105,6 +105,38 @@ void main() {
         selectedApproach: 'video',
       );
 
+      test('failed episode stays available only to its series retry', () async {
+        final parent = makeDraft('publish_1').copyWith(
+          publishStatus: PublishStatus.failed,
+          sourceDraftId: 'original',
+        );
+        final part = makeDraft('publish_1_part2').copyWith(
+          publishStatus: PublishStatus.failed,
+          sourceDraftId: parent.id,
+        );
+        await service.saveDraft(parent);
+        await service.saveDraft(part);
+        for (final share in [false, true]) {
+          final library = DraftsLibraryBloc(
+            draftStorageService: service,
+            onlyShareable: share,
+          );
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          final loaded = await library.stream.firstWhere(
+            (state) =>
+                state is DraftsLibraryLoaded || state is DraftsLibraryError,
+          );
+          expect((loaded as DraftsLibraryLoaded).drafts.map((d) => d.id), [
+            parent.id,
+          ]);
+          expect(await library.loadDraftForPost(part.id), isNull);
+          expect(await library.loadDraftForShare(part.id), isNull);
+          expect((await library.loadDraftForPost(parent.id))?.id, parent.id);
+        }
+        expect((await service.getDraftById(part.id))?.sourceDraftId, parent.id);
+      });
+
       test(
         'preserves clips and editor data while saving multiple local choices',
         () async {

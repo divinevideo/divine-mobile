@@ -54,6 +54,7 @@ class DraftSummaryRow {
     required this.canAddToSeries,
     required this.hasPostTime,
     required this.seriesName,
+    this.sourceDraftId,
   });
 
   final String id;
@@ -67,6 +68,7 @@ class DraftSummaryRow {
   final bool canAddToSeries;
   final bool hasPostTime;
   final String? seriesName;
+  final String? sourceDraftId;
 }
 
 @DriftAccessor(tables: [Drafts, Clips])
