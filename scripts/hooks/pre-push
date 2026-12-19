@@ -30,6 +30,17 @@ run_flutter_tests() {
     TMPDIR="$test_tmpdir" mise exec -- flutter test "$@"
 }
 
+# Integration-tagged tests include manual staging writes and need explicit runs.
+# Tagged files are dropped first: a run left with no tests exits 79, and so does
+# one whose test process crashed, so that code cannot be let through.
+run_changed_tests() {
+    local file files=""
+    for file in "$@"; do
+        grep -qE "^@Tags\\(.*'integration'" "$file" || files="$files $file"
+    done
+    [ -z "$files" ] || run_flutter_tests --exclude-tags integration $files 2>&1
+}
+
 list_codegen_inputs() {
     while IFS= read -r file; do
         [ -z "$file" ] && continue
@@ -407,14 +418,13 @@ APP_TEST_FILES=$(echo "$TEST_FILES" | grep -vE '^packages/[^/]+/test/' || true)
 PACKAGE_DIRS=$(echo "$TEST_FILES" | grep -E '^packages/[^/]+/test/' | cut -d/ -f1-2 | sort -u || true)
 
 TESTS_OK=1
-# Integration-tagged tests include manual staging writes and need explicit runs.
 if [ -n "$APP_TEST_FILES" ]; then
-    run_flutter_tests --exclude-tags integration $APP_TEST_FILES 2>&1 || TESTS_OK=0
+    run_changed_tests $APP_TEST_FILES || TESTS_OK=0
 fi
 for package_dir in $PACKAGE_DIRS; do
     package_tests=$(echo "$TEST_FILES" | grep -E "^$package_dir/test/" | sed "s|^$package_dir/||")
     echo "Running $package_dir tests from its own directory..."
-    (cd "$package_dir" && run_flutter_tests --exclude-tags integration $package_tests 2>&1) || TESTS_OK=0
+    (cd "$package_dir" && run_changed_tests $package_tests) || TESTS_OK=0
 done
 
 if [ "$TESTS_OK" = 1 ]; then
