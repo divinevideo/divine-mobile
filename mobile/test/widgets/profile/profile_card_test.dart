@@ -19,6 +19,8 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
@@ -31,8 +33,12 @@ import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
 import 'package:openvine/widgets/profile/profile_badge_chip.dart';
 import 'package:openvine/widgets/profile/profile_card.dart';
@@ -40,11 +46,24 @@ import 'package:openvine/widgets/profile/profile_card_expansion.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/badge_fixtures.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
+
+class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
+  final requested = <String>[];
+  var firstVideoLabels = Completer<Set<String>>();
+
+  @override
+  Future<Set<String>> communityLabelsForVideo(VideoEvent video) async {
+    requested.add(video.id);
+    if (video.id == badgeTestEventId(500)) return firstVideoLabels.future;
+    return const {};
+  }
+}
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
 
@@ -60,18 +79,29 @@ class _MockFeedRepository extends Mock implements FeedRepository {}
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
-class _MockCommunityContentLabelRepository extends Mock
-    implements CommunityContentLabelRepository {}
+class _FakeCommunityContentLabelService extends CommunityContentLabelService {
+  _FakeCommunityContentLabelService(ContentFilterService contentFilterService)
+    : super(repository: null, contentFilterService: contentFilterService);
 
-class _FakeVideoEvent extends Fake implements VideoEvent {}
+  final Map<String, Set<String>> _warned = {};
+
+  void addWarning(String videoId, String label) {
+    _warned.putIfAbsent(videoId, () => <String>{}).add(label);
+    notifyListeners();
+  }
+
+  @override
+  Duration? remainingValidity(VideoEvent video) => const Duration(minutes: 5);
+
+  @override
+  Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
+}
 
 final String _viewer = testPubkeyFromSeed(1);
 final String _author = testPubkeyFromSeed(2);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
 
 void main() {
-  setUpAll(() => registerFallbackValue(_FakeVideoEvent()));
-
   group('showProfileCard', () {
     late _MockBadgeRepository badges;
     late _MockContentBlocklistRepository blocklist;
@@ -163,11 +193,10 @@ void main() {
 
     /// Stubs [count] videos posted since [lastVisit], newest first. The video
     /// at an index in [warnLabels] or [contentWarningLabels] carries those
-    /// labels, and every video has a picture when [withThumbnails] is set.
+    /// labels. Every video has a picture.
     void stubNewVideos({
       required DateTime lastVisit,
       required int count,
-      bool withThumbnails = false,
       Map<int, List<String>> warnLabels = const {},
       Map<int, List<String>> contentWarningLabels = const {},
     }) {
@@ -192,9 +221,8 @@ void main() {
                   1000,
               content: '',
               timestamp: lastVisit,
-              thumbnailUrl: withThumbnails
-                  ? 'https://example.com/new-$i.jpg'
-                  : null,
+              thumbnailUrl: 'https://example.com/new-$i.jpg',
+              blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
               warnLabels: warnLabels[i] ?? const [],
               contentWarningLabels: contentWarningLabels[i] ?? const [],
             ),
@@ -208,6 +236,9 @@ void main() {
       bool isConnecting = false,
       bool reducesMotion = false,
       List<Override> overrides = const [],
+      CommunityContentLabelRepository? Function()? communityLabels,
+      bool communityWarningsEnabled = true,
+      SharedPreferences? preferences,
     }) async {
       playerShown = ValueNotifier(true);
       addTearDown(playerShown.dispose);
@@ -266,16 +297,31 @@ void main() {
       );
       addTearDown(router.dispose);
 
+      final auth = createMockAuthService(
+        authState: AuthState.authenticated,
+        currentPublicKeyHex: _viewer,
+      );
+      when(auth.activeAccountKeycastToken).thenAnswer((_) async => null);
       await tester.pumpWidget(
         testProviderScope(
-          mockAuthService: createMockAuthService(
-            authState: AuthState.authenticated,
-            currentPublicKeyHex: _viewer,
-          ),
+          mockSharedPreferences: preferences,
+          mockAuthService: auth,
           nostrSession: NostrSessionReadiness.identityKnown(pubkey: _viewer),
           mockProfileRepository: isConnecting ? null : profiles,
           mockFollowRepository: follows,
           additionalOverrides: [
+            if (communityLabels != null) ...[
+              isFeatureEnabledProvider(
+                FeatureFlag.communityContentWarnings,
+              ).overrideWithValue(communityWarningsEnabled),
+              communityContentLabelServiceProvider.overrideWith(
+                (ref) => CommunityContentLabelService(
+                  repository: communityLabels(),
+                  contentFilterService: ref.watch(contentFilterServiceProvider),
+                  now: tester.binding.clock.now,
+                ),
+              ),
+            ],
             // Until the relays connect only the read-only one exists.
             if (isConnecting) ...[
               profileRepositoryProvider.overrideWithValue(null),
@@ -552,7 +598,6 @@ void main() {
         stubNewVideos(
           lastVisit: DateTime(2026, 12),
           count: 2,
-          withThumbnails: true,
           warnLabels: {
             0: ['nudity'],
           },
@@ -577,7 +622,6 @@ void main() {
           stubNewVideos(
             lastVisit: DateTime(2026, 12),
             count: 2,
-            withThumbnails: true,
             contentWarningLabels: {
               1: ['flashing images'],
             },
@@ -593,26 +637,15 @@ void main() {
       );
 
       testWidgets(
-        'fetches the community warnings of the videos it shows and withholds '
-        'a warned picture once one arrives',
+        'withholds a picture once a community warning arrives while open',
         (tester) async {
-          final communityLabels = _MockCommunityContentLabelRepository();
-          final warned = Completer<Set<String>>();
-          when(() => communityLabels.communityLabelsForVideo(any())).thenAnswer(
-            (invocation) {
-              final video = invocation.positionalArguments.single as VideoEvent;
-              return video.id == badgeTestEventId(500)
-                  ? warned.future
-                  : Future.value(const <String>{});
-            },
-          );
+          late _FakeCommunityContentLabelService communityLabels;
           stubBadges(viewerHasBadges: false);
           stubBlocklist();
           stubProfile();
           stubNewVideos(
             lastVisit: DateTime(2026, 12),
             count: 2,
-            withThumbnails: true,
           );
 
           await openCard(
@@ -621,15 +654,17 @@ void main() {
               isFeatureEnabledProvider(
                 FeatureFlag.communityContentWarnings,
               ).overrideWithValue(true),
-              communityContentLabelRepositoryProvider.overrideWithValue(
-                communityLabels,
+              communityContentLabelServiceProvider.overrideWith(
+                (ref) => communityLabels = _FakeCommunityContentLabelService(
+                  ref.read(contentFilterServiceProvider),
+                ),
               ),
             ],
           );
           expect(find.byType(VideoThumbnailWidget), findsNWidgets(2));
 
-          warned.complete({'nudity'});
-          await tester.pumpAndSettle();
+          communityLabels.addWarning(badgeTestEventId(500), 'nudity');
+          await tester.pump();
 
           final thumbnails = tester.widgetList<VideoThumbnailWidget>(
             find.byType(VideoThumbnailWidget),
@@ -637,6 +672,219 @@ void main() {
           expect(thumbnails.map((t) => t.video.id), [badgeTestEventId(501)]);
         },
       );
+
+      testWidgets('updates a creator-labelled poster when preferences change', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        stubNewVideos(
+          lastVisit: DateTime(2026, 12),
+          count: 1,
+          contentWarningLabels: const {
+            0: ['flashing-lights'],
+          },
+        );
+
+        SharedPreferences.setMockInitialValues({});
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+        await openCard(
+          tester,
+          preferences: await SharedPreferences.getInstance(),
+        );
+        expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+        final filters = ProviderScope.containerOf(
+          tester.element(find.byType(ProfileCard)),
+          listen: false,
+        ).read(contentFilterServiceProvider);
+        await filters.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.show,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+
+        await filters.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.hide,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+      });
+
+      group('community warnings', () {
+        void expectPosters(WidgetTester tester, List<int> indices) {
+          expect(
+            tester
+                .widgetList<PassiveAuthThumbnailImage>(
+                  find.byType(PassiveAuthThumbnailImage),
+                )
+                .map((image) => image.url),
+            [for (final i in indices) 'https://example.com/new-$i.jpg'],
+          );
+          expect(find.byType(BlurhashDisplay), findsNWidgets(indices.length));
+        }
+
+        setUp(() {
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist();
+          stubProfile();
+        });
+
+        testWidgets('does not request labels while disabled', (tester) async {
+          stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+          final labels = _CommunityLabels();
+          await openCard(
+            tester,
+            communityLabels: () => labels,
+            communityWarningsEnabled: false,
+          );
+
+          expectPosters(tester, [0]);
+          expect(labels.requested, isEmpty);
+        });
+
+        testWidgets('skips a preview already covered by author labels', (
+          tester,
+        ) async {
+          stubNewVideos(
+            lastVisit: DateTime(2026, 12),
+            count: 2,
+            contentWarningLabels: const {
+              0: ['flashing-lights'],
+            },
+          );
+          final labels = _CommunityLabels();
+          await openCard(tester, communityLabels: () => labels);
+
+          expectPosters(tester, [1]);
+          expect(labels.requested, [badgeTestEventId(501)]);
+        });
+
+        testWidgets('checks only visible previews and keeps a pending then '
+            'warned video covered', (tester) async {
+          stubNewVideos(lastVisit: DateTime(2026, 12), count: 4);
+          final labels = _CommunityLabels();
+          await openCard(tester, communityLabels: () => labels);
+
+          expect(find.text(_l10n.exploreNewVideosCount(4)), findsOneWidget);
+          expectPosters(tester, [1, 2]);
+
+          labels.firstVideoLabels.complete({'nudity'});
+          await tester.pumpAndSettle();
+
+          expectPosters(tester, [1, 2]);
+          expect(
+            labels.requested,
+            unorderedEquals([
+              badgeTestEventId(500),
+              badgeTestEventId(501),
+              badgeTestEventId(502),
+            ]),
+          );
+        });
+
+        testWidgets('reveals a clear preview only while its result is fresh', (
+          tester,
+        ) async {
+          stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+          final labels = _CommunityLabels();
+          await openCard(tester, communityLabels: () => labels);
+          expectPosters(tester, []);
+
+          labels.firstVideoLabels.complete({});
+          await tester.pumpAndSettle();
+          expectPosters(tester, [0]);
+
+          labels.firstVideoLabels = Completer<Set<String>>();
+          await tester.pump(const Duration(minutes: 5));
+          expectPosters(tester, []);
+          expect(labels.requested, hasLength(2));
+
+          labels.firstVideoLabels.completeError(
+            const CommunityLabelUnavailableException('relay unavailable'),
+          );
+          await tester.pumpAndSettle();
+          expectPosters(tester, []);
+        });
+
+        testWidgets(
+          'expires a result another surface fetched after a failure',
+          (tester) async {
+            stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+            final labels = _CommunityLabels();
+            SharedPreferences.setMockInitialValues({});
+            addTearDown(() => SharedPreferences.setMockInitialValues({}));
+            await openCard(
+              tester,
+              communityLabels: () => labels,
+              preferences: await SharedPreferences.getInstance(),
+            );
+            labels.firstVideoLabels.completeError(
+              const CommunityLabelUnavailableException('relay unavailable'),
+            );
+            await tester.pumpAndSettle();
+            expectPosters(tester, []);
+
+            final preview = find.byType(CommunityWarningPreview);
+            final video = tester.widget<CommunityWarningPreview>(preview).video;
+            final container = ProviderScope.containerOf(
+              tester.element(preview),
+              listen: false,
+            );
+            labels.firstVideoLabels = Completer<Set<String>>()..complete({});
+            await container
+                .read(communityContentLabelServiceProvider)
+                .prefetch(video);
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(
+                  ContentLabel.flashingLights,
+                  ContentFilterPreference.show,
+                );
+            await tester.pumpAndSettle();
+            expectPosters(tester, [0]);
+
+            labels.firstVideoLabels = Completer<Set<String>>();
+            await tester.pump(const Duration(minutes: 5));
+            expectPosters(tester, []);
+            expect(labels.requested, hasLength(3));
+          },
+        );
+
+        testWidgets(
+          'waits for the current service even if an earlier read finishes',
+          (tester) async {
+            stubNewVideos(lastVisit: DateTime(2026, 12), count: 1);
+            _CommunityLabels? active;
+            await openCard(tester, communityLabels: () => active);
+            expectPosters(tester, []);
+
+            final container = ProviderScope.containerOf(
+              tester.element(find.byType(ProfileCard)),
+              listen: false,
+            );
+            final first = _CommunityLabels();
+            active = first;
+            container.invalidate(communityContentLabelServiceProvider);
+            await tester.pumpAndSettle();
+            expect(first.requested, hasLength(1));
+
+            final second = _CommunityLabels();
+            active = second;
+            container.invalidate(communityContentLabelServiceProvider);
+            await tester.pumpAndSettle();
+            first.firstVideoLabels.complete({});
+            await tester.pumpAndSettle();
+            expectPosters(tester, []);
+
+            second.firstVideoLabels.complete({});
+            await tester.pumpAndSettle();
+            expectPosters(tester, [0]);
+          },
+        );
+      });
 
       testWidgets('shows no row when nothing is new', (tester) async {
         stubBadges(viewerHasBadges: false);

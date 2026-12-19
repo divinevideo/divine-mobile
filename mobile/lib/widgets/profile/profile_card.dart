@@ -20,14 +20,10 @@ import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/profile_card_pages/profile_card_pages_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/profile_visits_repository_provider.dart';
@@ -40,6 +36,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
 import 'package:openvine/widgets/profile/other_profile_actions.dart';
 import 'package:openvine/widgets/profile/profile_about_text.dart';
@@ -1100,17 +1097,11 @@ class _NewVideos extends StatelessWidget {
 ///
 /// A thumbnail cannot carry the player's content warning, so a video the
 /// viewer would be warned about shows a plain tile instead of its picture.
-class _NewVideoThumbnails extends ConsumerStatefulWidget {
+class _NewVideoThumbnails extends StatelessWidget {
   const _NewVideoThumbnails({required this.videos});
 
   final List<VideoEvent> videos;
 
-  @override
-  ConsumerState<_NewVideoThumbnails> createState() =>
-      _NewVideoThumbnailsState();
-}
-
-class _NewVideoThumbnailsState extends ConsumerState<_NewVideoThumbnails> {
   static const int _max = 3;
   static const double _width = 36;
   static const double _height = 56;
@@ -1119,66 +1110,9 @@ class _NewVideoThumbnailsState extends ConsumerState<_NewVideoThumbnails> {
   static const double _radius = 10;
 
   @override
-  void initState() {
-    super.initState();
-    // Fires now and again whenever the service is rebuilt, which it is once
-    // its repository becomes ready; a prefetch before then is a no-op.
-    ref
-      ..listenManual(
-        communityContentLabelServiceProvider,
-        (_, _) => _prefetchCommunityLabels(),
-        fireImmediately: true,
-      )
-      ..listenManual(
-        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-        (previous, next) {
-          if (next && previous != true) _prefetchCommunityLabels();
-        },
-      );
-  }
-
-  @override
-  void didUpdateWidget(_NewVideoThumbnails oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // More videos can arrive once the relays answer.
-    _prefetchCommunityLabels();
-  }
-
-  /// Fetches the community warnings for the videos shown, which are known
-  /// only once fetched. Costs nothing while the service holds a fresh answer.
-  void _prefetchCommunityLabels() {
-    final enabled = ref.read(
-      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-    );
-    if (!enabled) return;
-    final communityLabels = ref.read(communityContentLabelServiceProvider);
-    for (final video in widget.videos.take(_max)) {
-      runDetached(
-        communityLabels.prefetch(video),
-        'prefetch community content warnings for a new video',
-        logName: 'ProfileCard',
-        category: LogCategory.ui,
-      );
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final shown = widget.videos.take(_max).toList();
+    final shown = videos.take(_max).toList();
     final background = context.vineColors.surfaceContainer;
-    final communityLabels =
-        ref.watch(
-          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-        )
-        ? ref.watch(communityContentLabelServiceProvider)
-        : null;
-    ref.watch(contentFilterVersionProvider);
-    final contentFilter = ref.watch(contentFilterServiceProvider);
-    bool warned(VideoEvent video) =>
-        video.warnLabels.isNotEmpty ||
-        (communityLabels?.warnLabelsFor(video).isNotEmpty ?? false) ||
-        contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
-            ContentFilterPreference.show;
     return SizedBox(
       width: _width + _step * (shown.length - 1),
       height: _height,
@@ -1200,9 +1134,13 @@ class _NewVideoThumbnailsState extends ConsumerState<_NewVideoThumbnails> {
                   padding: const EdgeInsets.all(_ring),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(_radius),
-                    child: warned(video)
-                        ? ColoredBox(color: context.vineColors.containerLow)
-                        : VideoThumbnailWidget(video: video),
+                    child: CommunityWarningPreview(
+                      video: video,
+                      placeholder: ColoredBox(
+                        color: context.vineColors.containerLow,
+                      ),
+                      child: VideoThumbnailWidget(video: video),
+                    ),
                   ),
                 ),
               ),
