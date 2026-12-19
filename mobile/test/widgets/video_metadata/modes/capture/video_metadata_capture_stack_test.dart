@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as models;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -43,6 +44,7 @@ void main() {
       TextScaler textScaler = TextScaler.noScaling,
       EdgeInsets viewInsets = EdgeInsets.zero,
       VideoEditorProviderState? state,
+      ClipManagerState? timeline,
     }) {
       return ProviderScope(
         overrides: [
@@ -52,7 +54,9 @@ void main() {
           isFeatureEnabledProvider(FeatureFlag.videoSeries)
               .overrideWithValue(false),
           clipManagerProvider.overrideWith(
-            () => _MockClipManagerNotifier([testClip]),
+            () => _MockClipManagerNotifier(
+              timeline ?? ClipManagerState(clips: [testClip]),
+            ),
           ),
           videoEditorProvider.overrideWith(
             () => _MockVideoEditorNotifier(
@@ -142,6 +146,40 @@ void main() {
       expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
     });
 
+    testWidgets('a cut in a posted part does not renumber the next form', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          ),
+          timeline: ClipManagerState(
+            clips: [testClip.copyWith(duration: const Duration(seconds: 12))],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesCuts: const [Duration(seconds: 3), Duration(seconds: 6)],
+          ),
+        ),
+      );
+      expect(
+        find.text(
+          '${l10n.videoMetadataSeriesEpisodeLabel('2', '2')} · 0:06–0:12',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<VideoMetadataFormFields>(
+              find.byType(VideoMetadataFormFields),
+            )
+            .seriesPartIndex,
+        1,
+      );
+    });
+
     testWidgets('uses correct background color', (tester) async {
       await tester.pumpWidget(buildWidget());
 
@@ -222,12 +260,12 @@ void main() {
 }
 
 class _MockClipManagerNotifier extends ClipManagerNotifier {
-  _MockClipManagerNotifier(this._clips);
+  _MockClipManagerNotifier(this._timeline);
 
-  final List<DivineVideoClip> _clips;
+  final ClipManagerState _timeline;
 
   @override
-  ClipManagerState build() => ClipManagerState(clips: _clips);
+  ClipManagerState build() => _timeline;
 }
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {

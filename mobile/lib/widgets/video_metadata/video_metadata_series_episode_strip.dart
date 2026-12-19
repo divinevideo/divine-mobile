@@ -20,11 +20,11 @@ import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 /// recording. Until the render's frames are read, a later episode shows a
 /// plain surface with its number.
 class VideoMetadataSeriesEpisodeStrip extends ConsumerWidget {
-  /// Creates the strip for [windows], the episodes the recording posts as.
-  const VideoMetadataSeriesEpisodeStrip({required this.windows, super.key});
+  /// Creates the strip for [plan], the episodes the recording posts as.
+  const VideoMetadataSeriesEpisodeStrip({required this.plan, super.key});
 
   /// Where each episode sits in the rendered video, in order.
-  final List<VideoSeriesPartWindow> windows;
+  final VideoSeriesPartPlan plan;
 
   /// Space before the first thumbnail's picture and the line under the
   /// strip, as in the series player's strip.
@@ -43,10 +43,10 @@ class VideoMetadataSeriesEpisodeStrip extends ConsumerWidget {
     final activeIndex = context.select(
       (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
     );
-    final openIndex = activeIndex < windows.length ? activeIndex : 0;
-    final open = windows[openIndex];
+    final openIndex = plan.openIndex(activeIndex);
+    final open = plan.windows[openIndex - plan.firstIndex];
     final numbers = NumberFormat.decimalPattern(l10n.localeName);
-    final count = numbers.format(windows.length);
+    final count = numbers.format(plan.count);
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,
@@ -65,20 +65,23 @@ class VideoMetadataSeriesEpisodeStrip extends ConsumerWidget {
                           DivineEpisodeThumb.thumbnailWidth) /
                       2,
             ),
-            itemCount: windows.length,
+            itemCount: plan.windows.length,
             separatorBuilder: (_, _) => const SizedBox(width: gap),
-            itemBuilder: (context, index) => index == 0
-                ? _FirstEpisodeThumb(
-                    episode: numbers.format(1),
-                    count: count,
-                    isOpen: openIndex == 0,
-                  )
-                : _LaterEpisodeThumb(
-                    index: index,
-                    episode: numbers.format(index + 1),
-                    count: count,
-                    isOpen: index == openIndex,
-                  ),
+            itemBuilder: (context, offset) {
+              final index = plan.firstIndex + offset;
+              return index == 0
+                  ? _FirstEpisodeThumb(
+                      episode: numbers.format(1),
+                      count: count,
+                      isOpen: openIndex == 0,
+                    )
+                  : _LaterEpisodeThumb(
+                      index: index,
+                      episode: numbers.format(index + 1),
+                      count: count,
+                      isOpen: index == openIndex,
+                    );
+            },
           ),
         ),
         Padding(
@@ -244,11 +247,11 @@ class _EpisodeThumb extends StatelessWidget {
 /// While the video renders, the parts come from the length the clips will
 /// render to, so the creator can already write every part's title and
 /// caption. Once it is rendered, they come from the render itself.
-List<VideoSeriesPartWindow> videoSeriesPartWindowsOf(WidgetRef ref) {
+VideoSeriesPartPlan videoSeriesPartPlanOf(WidgetRef ref) {
   final postsAsSeries = ref.watch(
     clipManagerProvider.select((state) => state.postsAsSeries),
   );
-  if (!postsAsSeries) return const [];
+  if (!postsAsSeries) return const VideoSeriesPartPlan(windows: []);
   final cuts = ref.watch(
     clipManagerProvider.select((state) => state.seriesCuts),
   );
@@ -265,5 +268,20 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsOf(WidgetRef ref) {
           ).loopPoint,
         ),
       );
-  return videoSeriesPartWindows(total, cuts: cuts);
+  final clips = ref.watch(clipManagerProvider.select((state) => state.clips));
+  final (published, until) = ref.watch(
+    videoEditorProvider.select(
+      (editor) => (
+        editor.seriesPartsPublished +
+            (editor.seriesEpisodeNotAdded == null ? 0 : 1),
+        editor.seriesPublishedUntilFor(clips),
+      ),
+    ),
+  );
+  return VideoSeriesPartPlan.remaining(
+    total: total,
+    cuts: cuts,
+    published: published,
+    publishedUntil: until,
+  );
 }

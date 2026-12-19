@@ -29,7 +29,7 @@ class _CaptureStackView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final windows = videoSeriesPartWindowsOf(ref);
+    final plan = videoSeriesPartPlanOf(ref);
     final activeIndex = context.select(
       (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
     );
@@ -46,12 +46,12 @@ class _CaptureStackView extends ConsumerWidget {
           // The episodes lead the screen: the cover and the form below are
           // the open one's. The strip stays in reach while the form scrolls
           // under it.
-          pinnedHeader: windows.length > 1
+          pinnedHeader: plan.count > 1 && plan.windows.isNotEmpty
               ? ColoredBox(
                   color: context.vineColors.surfaceContainerHigh,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: VideoMetadataSeriesEpisodeStrip(windows: windows),
+                    child: VideoMetadataSeriesEpisodeStrip(plan: plan),
                   ),
                 )
               : null,
@@ -72,7 +72,7 @@ class _CaptureStackView extends ConsumerWidget {
             ),
             VideoMetadataFormFields(
               enableIdeas: true,
-              seriesPartIndex: activeIndex < windows.length ? activeIndex : 0,
+              seriesPartIndex: plan.openIndex(activeIndex),
             ),
           ],
           bottomBar: const VideoMetadataCaptureBottomBar(),

@@ -81,7 +81,9 @@ void main() {
           home: Scaffold(
             body: BlocProvider.value(
               value: cubit,
-              child: VideoMetadataSeriesEpisodeStrip(windows: windows),
+              child: VideoMetadataSeriesEpisodeStrip(
+                plan: VideoSeriesPartPlan(windows: windows),
+              ),
             ),
           ),
         ),
@@ -229,7 +231,7 @@ void main() {
     });
   });
 
-  group('videoSeriesPartWindowsOf', () {
+  group('videoSeriesPartPlanOf', () {
     testWidgets('cuts the render where the user cut the series', (
       tester,
     ) async {
@@ -262,7 +264,7 @@ void main() {
           ],
           child: Consumer(
             builder: (context, ref, _) {
-              windows = videoSeriesPartWindowsOf(ref);
+              windows = videoSeriesPartPlanOf(ref).windows;
               return const SizedBox();
             },
           ),
@@ -309,7 +311,7 @@ void main() {
           ],
           child: Consumer(
             builder: (context, ref, _) {
-              windows = videoSeriesPartWindowsOf(ref);
+              windows = videoSeriesPartPlanOf(ref).windows;
               return const SizedBox();
             },
           ),

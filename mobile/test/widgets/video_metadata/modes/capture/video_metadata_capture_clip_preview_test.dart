@@ -261,6 +261,53 @@ void main() {
       },
     );
 
+    testWidgets('reads the next cover when episode one only needs membership', (
+      tester,
+    ) async {
+      final parts = VideoSeriesPartsCubit(readFrame: (_, _) async => null);
+      addTearDown(parts.close);
+      const cover = Duration(seconds: 8);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clipManagerProvider.overrideWith(
+              () => _MockClipManagerNotifier(
+                [testClip],
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              ),
+            ),
+            videoEditorProvider.overrideWith(
+              () => _MockVideoEditorNotifier(
+                VideoEditorProviderState(
+                  finalRenderedClip: testClip,
+                  seriesEpisodeNotAdded: 'episode',
+                  seriesPublishedUntil: const Duration(seconds: 6),
+                  seriesParts: const {
+                    1: VideoSeriesPartDetails(coverTimestamp: cover),
+                  },
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: BlocProvider.value(
+                value: parts,
+                child: const VideoMetadataCaptureClipPreview(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(parts.state.covers.keys, [1]);
+      expect(parts.state.covers[1]?.timestamp, cover);
+      expect(find.byType(VideoMetadataCapturePreviewThumbnail), findsNothing);
+    });
+
     testWidgets(
       'fades the next cover in over the open one, which stays opaque',
       (tester) async {
