@@ -507,6 +507,20 @@ void main() {
         expect(find.text(_l10n.profileCardSinceLastVisit(9)), findsOneWidget);
       });
 
+      testWidgets('opening the card is not a visit', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+
+        await openCard(tester);
+
+        expect(find.text(_l10n.exploreNewVideosCount(2)), findsOneWidget);
+        verifyNever(
+          () => visits.recordVisit(any(), at: any(named: 'at')),
+        );
+      });
+
       testWidgets('withholds the picture of a video with a content warning', (
         tester,
       ) async {
@@ -702,6 +716,57 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('full profile'), findsOneWidget);
+      });
+
+      testWidgets(
+        'opens the profile with reduced motion after the video under it is '
+        'gone',
+        (tester) async {
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist();
+          stubProfile();
+          await openCard(tester, reducesMotion: true);
+
+          playerShown.value = false;
+          await tester.pump();
+          await tester.tap(viewProfileButton);
+          await tester.pumpAndSettle();
+
+          expect(find.text('full profile'), findsOneWidget);
+        },
+      );
+
+      testWidgets('awards a badge after the video under it is gone', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: true);
+        stubBlocklist();
+        stubProfile();
+        await openCard(tester);
+
+        playerShown.value = false;
+        await tester.pump();
+        await tester.tap(find.text(_l10n.profileCardAwardBadge));
+        await tester.pumpAndSettle();
+
+        expect(find.text('award screen'), findsOneWidget);
+      });
+
+      testWidgets('plays the new videos after the video under it is gone', (
+        tester,
+      ) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        stubNewVideos(lastVisit: DateTime(2026, 12), count: 2);
+        await openCard(tester);
+
+        playerShown.value = false;
+        await tester.pump();
+        await tester.tap(find.text(_l10n.exploreNewVideosCount(2)));
+        await tester.pumpAndSettle();
+
+        expect(find.text('video player'), findsOneWidget);
       });
 
       testWidgets('the name takes taps beside it too', (tester) async {
