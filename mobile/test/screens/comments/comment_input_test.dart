@@ -289,7 +289,13 @@ void main() {
             );
 
             var submitted = false;
-            controller.text = sixLines;
+            var removed = false;
+            var cancelledReply = false;
+            final text = withSuggestions ? '$sixLines @Per' : sixLines;
+            controller.value = TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            );
             await tester.pumpWidget(
               ProviderScope(
                 child: MaterialApp(
@@ -315,9 +321,9 @@ void main() {
                               mentionSuggestions: withSuggestions
                                   ? people
                                   : const [],
-                              onRemoveSticker: () {},
+                              onRemoveSticker: () => removed = true,
                               replyToDisplayName: 'Alice',
-                              onCancelReply: () {},
+                              onCancelReply: () => cancelledReply = true,
                               onSubmit: () => submitted = true,
                             ),
                           );
@@ -392,6 +398,48 @@ void main() {
               );
             }
             await tester.pumpAndSettle();
+            for (final keyboard in [260.0, 280.0, 300.0, 320.0]) {
+              tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              expect(_send().hitTestable(), findsOneWidget);
+              expect(
+                editable.size.height,
+                greaterThanOrEqualTo(editable.preferredLineHeight),
+                reason: 'keyboard $keyboard',
+              );
+              if (withSuggestions) {
+                expect(
+                  find.text('Person 0').hitTestable(),
+                  findsOneWidget,
+                  reason: 'keyboard $keyboard',
+                );
+              } else {
+                removed = false;
+                final remove = find.byType(ComposerRemoveButton);
+                expect(
+                  remove.hitTestable(),
+                  findsOneWidget,
+                  reason: 'keyboard $keyboard',
+                );
+                await tester.tap(remove);
+                expect(removed, isTrue);
+              }
+            }
+            if (withSuggestions) {
+              await tester.tap(find.text('Person 0'));
+              expect(controller.text, endsWith('@Person 0 '));
+            }
+            final replyIndicator = find
+                .ancestor(
+                  of: find.text('${l10n.commentReplyToPrefix} Alice'),
+                  matching: find.byType(GestureDetector),
+                )
+                .first;
+            await tester.ensureVisible(replyIndicator);
+            await tester.pumpAndSettle();
+            await tester.tap(replyIndicator);
+            expect(cancelledReply, isTrue);
             await tester.tap(_send());
             expect(submitted, isTrue);
           },

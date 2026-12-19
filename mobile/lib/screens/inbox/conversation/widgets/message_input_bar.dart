@@ -560,8 +560,9 @@ class _MessageInputBarState extends State<MessageInputBar>
                   suggestions: widget.suggestions,
                   fieldStyle: fieldStyle,
                   footerMinimumHeight: widget.footerMinimumHeight,
-                  child: Padding(
-                    padding: _composerPadding,
+                  hasAttachments: widget.attachments != null,
+                  builder: (layout) => Padding(
+                    padding: layout.padding,
                     child: SafeArea(
                       top: false,
                       bottom: false,
@@ -577,7 +578,9 @@ class _MessageInputBarState extends State<MessageInputBar>
                           children: [
                             Flexible(
                               child: _ComposerTextRegion(
-                                attachments: widget.attachments,
+                                attachments: layout.inlineAttachment
+                                    ? null
+                                    : widget.attachments,
                                 style: fieldStyle,
                                 fieldBuilder: (verticalPadding) =>
                                     _FieldSemantics(
@@ -646,12 +649,22 @@ class _MessageInputBarState extends State<MessageInputBar>
                                     ),
                               ),
                             ),
-                            ?widget.footer,
+                            if (!layout.inlineFooter) ?widget.footer,
                             _ActionRowReveal(
                               expanded: expanded,
                               builder: (reveal) => _ActionRow(
                                 reveal: reveal,
                                 actions: widget.actions,
+                                suggestions: layout.inlineSuggestions
+                                    ? widget.suggestions
+                                    : null,
+                                attachment: layout.inlineAttachment
+                                    ? widget.attachments
+                                    : null,
+                                footer: layout.inlineFooter
+                                    ? widget.footer
+                                    : null,
+                                compactSend: layout.compactSend,
                                 enabled: widget.enabled && !widget.sending,
                                 emojiOpen: _emojiOpen,
                                 onToggleEmoji: _toggleEmojiPanel,
@@ -880,6 +893,10 @@ class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.reveal,
     required this.actions,
+    required this.suggestions,
+    required this.attachment,
+    required this.footer,
+    required this.compactSend,
     required this.enabled,
     required this.emojiOpen,
     required this.onToggleEmoji,
@@ -893,6 +910,10 @@ class _ActionRow extends StatelessWidget {
   final Animation<double> reveal;
 
   final List<MessageInputAction> actions;
+  final Widget? suggestions;
+  final Widget? attachment;
+  final Widget? footer;
+  final bool compactSend;
 
   /// Whether the actions can be used.
   final bool enabled;
@@ -911,6 +932,15 @@ class _ActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final count = actions.length + 1;
+    final height = compactSend
+        ? _InFieldButton.extent
+        : math.max(_InFieldButton.extent, DivineIcon.scaleSize(context, 48));
+    final send = _SendButton(
+      sending: sending,
+      onPressed: onSend,
+      semanticLabel: sendSemanticLabel,
+      semanticIdentifier: sendSemanticIdentifier,
+    );
     return Row(
       children: [
         Expanded(
@@ -918,6 +948,16 @@ class _ActionRow extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                if (suggestions != null)
+                  SizedBox(width: 180, height: height, child: suggestions),
+                if (attachment != null)
+                  SizedBox(width: 100, height: height, child: attachment),
+                if (footer != null)
+                  SizedBox(
+                    width: 112,
+                    height: height,
+                    child: Align(child: footer),
+                  ),
                 for (final (index, action) in actions.indexed)
                   _PopIn(
                     reveal: reveal,
@@ -950,12 +990,12 @@ class _ActionRow extends StatelessWidget {
           reveal: reveal,
           index: count - 1,
           count: count,
-          child: _SendButton(
-            sending: sending,
-            onPressed: onSend,
-            semanticLabel: sendSemanticLabel,
-            semanticIdentifier: sendSemanticIdentifier,
-          ),
+          child: compactSend
+              ? MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1,
+                  child: send,
+                )
+              : send,
         ),
       ],
     );
@@ -1202,50 +1242,94 @@ double _preferredLineHeight(BuildContext context, TextStyle style) {
   return height;
 }
 
-/// Keeps a suggestion row above the composer when possible, shrinking the
-/// gaps and suggestions before the editable viewport drops below one line.
+/// Keeps the field and actions reachable when the keyboard consumes most of
+/// the available space. Secondary controls move into the scrolling action row.
 class _ComposerWithSuggestions extends StatelessWidget {
   const _ComposerWithSuggestions({
     required this.suggestions,
     required this.fieldStyle,
     required this.footerMinimumHeight,
-    required this.child,
+    required this.hasAttachments,
+    required this.builder,
   });
 
   final Widget? suggestions;
   final TextStyle fieldStyle;
   final double footerMinimumHeight;
-  final Widget child;
+  final bool hasAttachments;
+  final Widget Function(_ComposerLayout layout) builder;
 
   static const double _suggestionRowHeight = 56;
+  static const double _minimumSuggestionHeight = 24;
+  static const double _minimumAttachmentHeight = 48;
 
   @override
   Widget build(BuildContext context) {
-    final minimumBarHeight =
-        _composerPadding.vertical +
-        math.max(
-          _InFieldButton.extent,
-          DivineIcon.scaleSize(context, 48),
-        ) +
-        _preferredLineHeight(context, fieldStyle) +
-        footerMinimumHeight;
+    final lineHeight = _preferredLineHeight(context, fieldStyle);
+    final scaledActionHeight = math.max(
+      _InFieldButton.extent,
+      DivineIcon.scaleSize(context, 48),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
+        final minimumSuggestions = suggestions == null
+            ? 0.0
+            : _minimumSuggestionHeight;
+        // The icon-only Send button keeps its standard 48 dp touch target
+        // when its scaled size would crowd out the text or suggestions.
+        final compactSend =
+            constraints.maxHeight <
+            scaledActionHeight + lineHeight + minimumSuggestions;
+        final actionHeight = compactSend
+            ? _InFieldButton.extent
+            : scaledActionHeight;
+        final inlineFooter =
+            footerMinimumHeight > 0 &&
+            constraints.maxHeight <
+                actionHeight +
+                    lineHeight +
+                    footerMinimumHeight +
+                    minimumSuggestions;
+        final minimumBarHeight =
+            actionHeight +
+            lineHeight +
+            (inlineFooter ? 0.0 : footerMinimumHeight);
         final available = math.max(
           0.0,
           constraints.maxHeight - minimumBarHeight,
         );
-        final row = suggestions == null
+        final inlineAttachment =
+            hasAttachments && available < _minimumAttachmentHeight;
+        final inlineSuggestions =
+            suggestions != null && available < _minimumSuggestionHeight;
+        final row = suggestions == null || inlineSuggestions
             ? 0.0
             : math.min(_suggestionRowHeight, available);
-        final gap = suggestions == null
+        final attachmentRoom = hasAttachments && !inlineAttachment
+            ? _minimumAttachmentHeight
+            : 0.0;
+        final verticalPadding = (available - row - attachmentRoom).clamp(
+          0.0,
+          _composerPadding.vertical,
+        );
+        final gap = suggestions == null || inlineSuggestions
             ? 0.0
-            : math.min(_composerPadding.top, available - row);
+            : math.min(_composerPadding.top, available - row - verticalPadding);
+        final padding = _composerPadding.copyWith(
+          top:
+              verticalPadding *
+              _composerPadding.top /
+              _composerPadding.vertical,
+          bottom:
+              verticalPadding *
+              _composerPadding.bottom /
+              _composerPadding.vertical,
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (suggestions != null) ...[
+            if (suggestions != null && !inlineSuggestions) ...[
               SizedBox(height: gap),
               Flexible(child: suggestions!),
             ],
@@ -1253,13 +1337,37 @@ class _ComposerWithSuggestions extends StatelessWidget {
               constraints: BoxConstraints(
                 maxHeight: math.max(0, constraints.maxHeight - row - gap),
               ),
-              child: child,
+              child: builder(
+                _ComposerLayout(
+                  padding: padding,
+                  inlineAttachment: inlineAttachment,
+                  inlineSuggestions: inlineSuggestions,
+                  inlineFooter: inlineFooter,
+                  compactSend: compactSend,
+                ),
+              ),
             ),
           ],
         );
       },
     );
   }
+}
+
+class _ComposerLayout {
+  const _ComposerLayout({
+    required this.padding,
+    required this.inlineAttachment,
+    required this.inlineSuggestions,
+    required this.inlineFooter,
+    required this.compactSend,
+  });
+
+  final EdgeInsets padding;
+  final bool inlineAttachment;
+  final bool inlineSuggestions;
+  final bool inlineFooter;
+  final bool compactSend;
 }
 
 /// Gives the attachment its natural height while leaving room for at least
