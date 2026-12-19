@@ -24,8 +24,13 @@ class ProfileCardPagesCubit extends Cubit<ProfileCardPagesState> {
   );
 
   /// Asks to confirm blocking the person, or unblocking them if blocked.
-  void confirmationOpened() =>
-      emit(state.copyWith(page: ProfileCardPage.confirmation));
+  ///
+  /// Only from the menu: what it asks depends on
+  /// [ProfileCardPagesState.isBlocked], which only the menu sets.
+  void confirmationOpened() {
+    if (state.page != ProfileCardPage.menu) return;
+    emit(state.copyWith(page: ProfileCardPage.confirmation));
+  }
 
   /// Goes back one page. On the card there is nowhere to go.
   void wentBack() => emit(
