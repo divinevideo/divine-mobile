@@ -569,7 +569,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Kitchen diaries',
-            description: 'One recipe a week',
             tags: const ['cooking', 'pasta'],
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
@@ -589,7 +588,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Kitchen diaries 2',
-            description: 'One recipe a week',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
