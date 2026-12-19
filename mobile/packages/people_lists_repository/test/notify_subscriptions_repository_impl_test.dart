@@ -1472,7 +1472,7 @@ void main() {
       test(
         'moves from an expired cached list to a newer one in one emission',
         () async {
-          final start = DateTime.utc(2027);
+          final start = DateTime.utc(2026);
           final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
           stubRead([
             notifySource([
@@ -1483,9 +1483,12 @@ void main() {
             return repository.refresh(ownerPubkey: ownerPubkey);
           });
           final emitted = <Set<String>>[];
-          final subscription = repository
-              .watchSubscriptions(ownerPubkey: ownerPubkey)
-              .listen(emitted.add);
+          final subscription = withClock(
+            Clock.fixed(start),
+            () => repository
+                .watchSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add),
+          );
           addTearDown(subscription.cancel);
           await pumpEventQueue();
           expect(
