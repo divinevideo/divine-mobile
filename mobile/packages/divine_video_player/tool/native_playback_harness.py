@@ -458,8 +458,8 @@ def flutter_command():
     else:
         command = [installed]
     version = json.loads(subprocess.check_output(command + ['--version', '--machine'], text=True))
-    if version['frameworkVersion'] != '3.47.9':
-        raise RuntimeError('Native playback validation requires Flutter 3.47.9.')
+    if version['frameworkVersion'] != '3.50.3':
+        raise RuntimeError('Native playback validation requires Flutter 3.50.3.')
     return command
 
 

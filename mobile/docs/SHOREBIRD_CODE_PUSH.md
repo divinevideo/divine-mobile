@@ -108,7 +108,7 @@ The bundled texts were copied from `shorebirdtech/updater` at commit
 to each local text asset (upstream license blob ids
 `6802bc4b80c0f8df1413d55b16267c0969e352c9` and
 `a7e77cb28d386ec6eddeaabf441f91473ddefa1e`). The store engine paired with the
-current Flutter 3.47.9 pin is `38855c84ca367c58165b8e3844dd7d6a99dec844`.
+current Flutter 3.50.3 pin is `26b7396d823ab8bd335f435ab4100534d11e6358`.
 
 When Flutter or Shorebird changes, re-check attribution without producing a
 store artifact:
@@ -134,8 +134,8 @@ first — Shorebird supports a subset.
 
 The Codemagic installer also pins the Shorebird CLI version and its full source
 revision. That CLI must be the release that introduced support for the selected
-Flutter version or newer. Flutter 3.47.9 is paired with Shorebird 1.6.138 at
-revision `86b9685a87ba8945ddca2d1dfcd20b6828233f59`; update the pin and its
+Flutter version or newer. Flutter 3.50.3 is paired with Shorebird 1.6.159 at
+revision `4a9958649e6c997fdfe07ac296de44894446beb8`; update the pin and its
 configuration test together when either side moves.
 
 The pin moves as one unit across the repo, every CI workflow, and every
@@ -661,7 +661,7 @@ Divine service identity is tracked in #7200.
 Installing the CLI:
 
 ```
-EXPECTED_SHOREBIRD_REVISION=45facdd4e4b3c39e0d260107977584f0b7c66bec
+EXPECTED_SHOREBIRD_REVISION=4a9958649e6c997fdfe07ac296de44894446beb8
 git init "$HOME/.shorebird"
 git -C "$HOME/.shorebird" remote add origin https://github.com/shorebirdtech/shorebird.git
 git -C "$HOME/.shorebird" fetch --depth 1 origin "$EXPECTED_SHOREBIRD_REVISION"

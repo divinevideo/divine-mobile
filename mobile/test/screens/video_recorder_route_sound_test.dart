@@ -74,7 +74,7 @@ void main() {
         ),
       );
 
-      gate.apply(selection);
+      await gate.apply(selection);
       final state = container.read(videoEditorProvider);
       expect(state.selectedSound, same(sound));
       expect(state.seedSelectedSoundAsAudioTrack, isTrue);

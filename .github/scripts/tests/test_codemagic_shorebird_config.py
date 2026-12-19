@@ -667,9 +667,9 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         )
 
     def test_shorebird_install_reuses_only_the_expected_cached_version(self) -> None:
-        self.assertIn('EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.138"', self.contents)
+        self.assertIn('EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.159"', self.contents)
         self.assertIn(
-            'EXPECTED_SHOREBIRD_REVISION="86b9685a87ba8945ddca2d1dfcd20b6828233f59"',
+            'EXPECTED_SHOREBIRD_REVISION="4a9958649e6c997fdfe07ac296de44894446beb8"',
             self.contents,
         )
         self.assertIn('if [ -x "$SHOREBIRD_BIN" ]; then', self.contents)
