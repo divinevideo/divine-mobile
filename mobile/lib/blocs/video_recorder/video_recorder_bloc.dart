@@ -3210,6 +3210,7 @@ class VideoRecorderBloc
       emit(state.copyWith(showLevel: false));
       await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);
     }
+    if (_isLookLocked) return;
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
     }
@@ -3224,10 +3225,12 @@ class VideoRecorderBloc
         await _readSharedPreferences().setBool(filtersEnabledPrefsKey, false);
       }
     }
+    if (_isLookLocked) return;
     if (state.chosenSlowMotionFrameRate != null) {
       emit(state.copyWith(clearChosenSlowMotionFrameRate: true));
       await _reconcileSlowMotion(emit);
     }
+    if (_isLookLocked) return;
     await _applyPictureSettings(emit, const CameraPictureSettings());
   }
 

@@ -397,6 +397,34 @@ void main() {
       }
 
       test(
+        'a take starting while reset saves filters keeps its picture settings',
+        () async {
+          final saved = Completer<bool>();
+          when(
+            () =>
+                prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, false),
+          ).thenAnswer((_) => saved.future);
+          when(() => camera.setPictureSettings(any()))
+              .thenAnswer((_) async => true);
+          when(() => camera.pictureSettings)
+              .thenReturn(const CameraPictureSettings());
+          final bloc = buildBloc(initial.copyWith(pictureSettings: _locked));
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderCameraSettingsReset());
+          await pumpEventQueue();
+          expect(bloc.state.showFilters, isFalse);
+          expect(bloc.state.pictureSettings, _locked);
+          bloc.emit(
+            bloc.state.copyWith(recordingState: VideoRecorderState.recording),
+          );
+          saved.complete(true);
+          await pumpEventQueue();
+          expect(bloc.state.pictureSettings, _locked);
+          verifyNever(() => camera.setPictureSettings(any()));
+        },
+      );
+
+      test(
         'a take starting while reset saves the level keeps its look',
         () async {
           final saved = Completer<bool>();

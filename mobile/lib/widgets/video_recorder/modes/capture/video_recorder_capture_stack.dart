@@ -250,14 +250,14 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
                     ),
                   ),
 
-                  // While the filters are on, the delete button sits above
-                  // their row, at its start.
+                  // The options rail is physically on the right in every
+                  // locale. Keep delete opposite it even in a short RTL view.
                   if (offersFilters)
                     Align(
-                      alignment: AlignmentDirectional.bottomStart,
+                      alignment: Alignment.bottomLeft,
                       child: Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: 20,
+                        padding: const EdgeInsets.only(
+                          left: 20,
                           bottom: _zoomIndicatorBottomInset,
                         ),
                         child: deleteButton,
