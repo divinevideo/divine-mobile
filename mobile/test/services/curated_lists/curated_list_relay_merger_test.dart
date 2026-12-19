@@ -80,6 +80,53 @@ void main() {
       expect(renamed.pendingPlaintextEventIds, [pending]);
     });
 
+    test('matching revision preserves a pending explicit edit or clear', () {
+      const oldText = 'Curated video list: Relay title';
+      const newText = 'Curated video list: Local title';
+      final event = relayEvent()..tags.add(['description', oldText]);
+      final pending = lists.single.copyWith(
+        nostrEventId: event.id,
+        pendingRepublish: true,
+      );
+      for (final row in [
+        pending.copyWith(description: newText),
+        pending.copyWith(description: oldText).copyWith(clearDescription: true),
+      ]) {
+        lists[0] = CuratedList.fromJson(row.toJson());
+        merger.merge(
+          event,
+          const UnsealedItemTags.notSealed(),
+          ownerPubkey: owner,
+        );
+        expect(lists.single.description, row.description);
+        expect(lists.single.unresolvedDescription, isNull);
+        expect(lists.single.pendingRepublish, isTrue);
+      }
+    });
+
+    test('matching revision identifies a pre-draft description edit', () {
+      const own = 'Curated video list: Local title';
+      final event = relayEvent()..tags.add(['description', 'Previous text']);
+      lists[0] = CuratedList.fromJson(
+        lists.single
+            .copyWith(
+              nostrEventId: event.id,
+              pendingRepublish: true,
+            )
+            .toJson()
+          ..['description'] = own,
+      );
+      expect(lists.single.unresolvedDescription, own);
+      merger.merge(
+        event,
+        const UnsealedItemTags.notSealed(),
+        ownerPubkey: owner,
+      );
+      expect(lists.single.description, own);
+      expect(lists.single.unresolvedDescription, isNull);
+      expect(lists.single.pendingRepublish, isTrue);
+    });
+
     test('failed unseal preserves cached private items', () {
       lists[0] = lists.single.copyWith(isPublic: false);
       final original = lists.single;

@@ -120,9 +120,10 @@ class CuratedList extends Equatable {
         json['nostrEventId'] != null &&
         description != null &&
         _isGeneratedDescription(description) &&
-        (draft == null
-            ? json['pendingRepublish'] != true
-            : CuratedListEditDraft._inheritsLegacyText(draft, description));
+        // Before edit drafts, even a rename queued the whole row for
+        // republishing. The retry flag alone says nothing about this field.
+        (draft == null ||
+            CuratedListEditDraft._inheritsLegacyText(draft, description));
     return CuratedList(
       id: json['id'] as String,
       name: json['name'] as String,

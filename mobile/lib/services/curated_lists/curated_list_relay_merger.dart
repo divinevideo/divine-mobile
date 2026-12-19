@@ -157,9 +157,9 @@ class CuratedListRelayMerger {
       if (existingList.nostrEventId == event.id) {
         // A row cached by an older app may lack the tags that this same
         // signed revision carries. Recover them without replacing local state.
-        // An unmarked cache can also mistake an explicit public description
-        // for old filler. The signed revision resolves that ambiguity, unless
-        // we have an unsent local edit (including an intentional clear).
+        // A pending row from before drafts only needs resolution if it
+        // still has ambiguous text. A pending clear must stay cleared.
+        final unresolved = existingList.unresolvedDescription;
         final recoverDescription =
             existingList.isPublic &&
             curatedList.isPublic &&
@@ -167,16 +167,26 @@ class CuratedListRelayMerger {
             // change the description on the current signed revision.
             !existingList.hasRelayConflict &&
             existingList.localEditDraft == null &&
-            !existingList.pendingRepublish &&
             !existingList.hasPendingPermissionRecovery &&
             existingList.pendingVisibility == null &&
             existingList.description == null &&
-            CuratedList.legacyPublicDescription(curatedList.description) ==
-                null;
+            (existingList.pendingRepublish
+                ? unresolved != null
+                : CuratedList.legacyPublicDescription(
+                        curatedList.description,
+                      ) ==
+                      null);
+        // Older builds cached the description tag or, without one, content.
+        // Text differing from that exact revision was edited locally.
+        final description =
+            existingList.pendingRepublish &&
+                unresolved != null &&
+                unresolved != (curatedList.description ?? event.content)
+            ? unresolved
+            : curatedList.description;
         lists[existingListIndex] = existingList.copyWith(
-          description: recoverDescription ? curatedList.description : null,
-          clearDescription:
-              recoverDescription && curatedList.description == null,
+          description: recoverDescription ? description : null,
+          clearDescription: recoverDescription && description == null,
           preservedTags: curatedList.preservedTags,
           preservedPrivateTags: curatedList.preservedPrivateTags,
         );

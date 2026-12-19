@@ -39,6 +39,8 @@ class _ControlledDecryptSigner extends LocalNostrSigner {
       : super.nip44Decrypt(pubkey, ciphertext);
 }
 
+enum _RenameOrigin { current, legacyDraft, preDraft }
+
 typedef _Read = ({List<Event> events, bool timedOut, bool noRelays});
 
 void main() {
@@ -682,12 +684,11 @@ void main() {
       },
     );
 
-    for (final queuedBeforeUpgrade in [false, true]) {
+    for (final origin in _RenameOrigin.values) {
       for (final tagged in [false, true]) {
         test(
           'empty read keeps a legacy rename pending until the signed '
-          'description is known (tagged: $tagged, queued before upgrade: '
-          '$queuedBeforeUpgrade)',
+          'description is known (tagged: $tagged, ${origin.name})',
           () async {
             const text = 'Curated video list: My videos';
             remote = await signedCuratedListFixture(
@@ -702,7 +703,7 @@ void main() {
             answer(
               () async => (events: <Event>[], timedOut: false, noRelays: false),
             );
-            if (queuedBeforeUpgrade) {
+            if (origin != _RenameOrigin.current) {
               final desired = {...oldRow, 'name': 'Renamed'};
               await prefs.setString(
                 CuratedListService.listsStorageKey,
@@ -710,11 +711,12 @@ void main() {
                   {
                     ...desired,
                     'pendingRepublish': true,
-                    'localEditDraft': {
-                      'version': 1,
-                      'baseline': oldRow,
-                      'desired': desired,
-                    },
+                    if (origin == _RenameOrigin.legacyDraft)
+                      'localEditDraft': {
+                        'version': 1,
+                        'baseline': oldRow,
+                        'desired': desired,
+                      },
                   },
                 ]),
               );
@@ -739,6 +741,10 @@ void main() {
               () async => (events: [remote], timedOut: false, noRelays: false),
             );
             expect(await service.retryListSync(cached.id), isTrue);
+            expect(
+              published.single.tags,
+              contains(equals(['title', 'Renamed'])),
+            );
             expect(published.single.content, tagged ? text : '');
             expect(
               published.single.tags.where((tag) => tag.first == 'description'),

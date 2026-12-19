@@ -797,6 +797,29 @@ void main() {
         expect(reloaded.localEditDraft!.desired.unresolvedDescription, text);
       });
 
+      test('a pending rename without draft snapshots cannot prove intent', () {
+        const text = 'Curated video list: Old name';
+        final row = createSubject(
+          pendingRepublish: true,
+          nostrEventId: 'a' * 64,
+        ).toJson()..['description'] = text;
+        final restored = CuratedList.fromJson(row);
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        expect(restored.toJson(), isNot(contains('explicitDescription')));
+        expect(CuratedList.fromJson(restored.toJson()), restored);
+
+        for (final known in [
+          {...row, 'explicitDescription': true},
+          {...row, 'isPublic': false},
+          {...row, 'nostrEventId': null},
+        ]) {
+          final list = CuratedList.fromJson(known);
+          expect(list.description, text);
+          expect(list.unresolvedDescription, isNull);
+        }
+      });
+
       test('preserves ambiguous text only until an explicit edit', () {
         const text = 'Curated video list: Old name';
         final oldRow = createSubject(nostrEventId: 'a' * 64).toJson()
