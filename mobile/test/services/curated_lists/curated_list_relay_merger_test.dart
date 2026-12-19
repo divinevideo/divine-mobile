@@ -104,6 +104,35 @@ void main() {
       }
     });
 
+    test('a pending placeholder cannot acknowledge a different revision', () {
+      final pending = CuratedList.fromJson(
+        lists.single
+            .copyWith(nostrEventId: 'a' * 64, pendingRepublish: true)
+            .toJson()
+          ..['description'] = 'Curated video list: Owner text',
+      );
+      final incoming = lists.single.copyWith(
+        nostrEventId: 'b' * 64,
+        updatedAt: pending.updatedAt.add(const Duration(minutes: 1)),
+      );
+      expect(
+        CuratedListRelayMerger.samePublicationValue(pending, incoming),
+        isFalse,
+      );
+      expect(
+        CuratedListRelayMerger.samePublicationValue(incoming, pending),
+        isFalse,
+      );
+      expect(
+        CuratedListRelayMerger.hasConflictingPendingRevision(
+          pending,
+          incoming,
+          publicationInFlight: true,
+        ),
+        isTrue,
+      );
+    });
+
     test('matching revision identifies a pre-draft description edit', () {
       const own = 'Curated video list: Local title';
       final event = relayEvent()..tags.add(['description', 'Previous text']);

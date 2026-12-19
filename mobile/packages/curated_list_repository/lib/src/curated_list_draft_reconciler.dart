@@ -62,11 +62,22 @@ abstract final class CuratedListDraftReconciler {
   static bool _isPublicSeries(CuratedList list) =>
       list.isSeries && list.isPublic;
 
+  /// Old rows copied the tag or, absent a tag, the signed content. A
+  /// different value on a pending row was entered locally.
+  static String? resolvePendingDescription(
+    String unresolved,
+    CuratedList remote,
+    String signedContent,
+  ) => unresolved == (remote.description ?? signedContent)
+      ? remote.description
+      : unresolved;
+
   /// Returns the fresh revision plus only proven local deltas.
   static CuratedList? reconcile(
     CuratedListEditDraft draft,
-    CuratedList remote,
-  ) {
+    CuratedList remote, {
+    String? signedContent,
+  }) {
     if (!draft.canReplay) return null;
     final baseline = draft.baseline;
     final desired = draft.desired;
@@ -95,10 +106,34 @@ abstract final class CuratedListDraftReconciler {
         return null;
       }
     }
-    final before = baseline.toJson();
+    // A draft staged on a pending pre-draft row already contains local
+    // edits on both sides. Only its exact signed revision can supply the
+    // original fields. Never infer a permission change from this snapshot.
+    final pendingBaseline =
+        baseline.pendingRepublish && baseline.nostrEventId != null;
+    final after = desired.toJson();
+    if (pendingBaseline) {
+      if (baseline.nostrEventId != remote.nostrEventId ||
+          CuratedListVisibility.fromList(baseline) !=
+              CuratedListVisibility.fromList(remote)) {
+        return null;
+      }
+      final unresolved = desired.unresolvedDescription;
+      if (unresolved != null) {
+        final content = remote.description ?? signedContent;
+        if (content == null) return null;
+        after['description'] = resolvePendingDescription(
+          unresolved,
+          remote,
+          content,
+        );
+      }
+    }
+    final before = (pendingBaseline ? remote : baseline).toJson();
     // An explicit clear of hidden cache text looks like null on both sides.
     // Compare against the original text so a later remote edit still conflicts.
-    if (baseline.unresolvedDescription != null &&
+    if (!pendingBaseline &&
+        baseline.unresolvedDescription != null &&
         desired.unresolvedDescription == null &&
         desired.description == null) {
       before['description'] = baseline.unresolvedDescription;
@@ -114,7 +149,6 @@ abstract final class CuratedListDraftReconciler {
         CuratedList.legacyPublicDescription(baseline.description) == null) {
       before['description'] = remote.description;
     }
-    final after = desired.toJson();
     final result = remote.toJson();
     final localPermissionsChanged =
         CuratedListVisibility.fromList(baseline) !=

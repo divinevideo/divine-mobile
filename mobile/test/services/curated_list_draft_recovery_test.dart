@@ -684,6 +684,110 @@ void main() {
       },
     );
 
+    group('pre-draft pending description', () {
+      const local = 'Curated video list: Local title';
+      const generated = 'Curated video list: My videos';
+
+      Future<void> restorePending(String? signed, String? queued) async {
+        remote = await signedCuratedListFixture(
+          cached.copyWith(description: signed),
+          LocalNostrSigner('1'.padLeft(64, '0')),
+          olderBuildContent: true,
+        );
+        await reopen(
+          CuratedList.fromJson(
+            cached
+                .copyWith(
+                  nostrEventId: remote.id,
+                  pendingRepublish: true,
+                )
+                .toJson()
+              ..['description'] = queued,
+          ),
+        );
+        answer(
+          () async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+      }
+
+      for (final renamed in [false, true]) {
+        test('background refresh keeps a newer empty revision in conflict '
+            '(renamed: $renamed)', () async {
+          await restorePending('Previous text', local);
+          if (renamed) {
+            await service.updateList(listId: cached.id, name: 'Renamed');
+            restart();
+          }
+          final pending = service.getListById(cached.id)!;
+          expect(pending.unresolvedDescription, local);
+          expect(pending.localEditDraft, renamed ? isNotNull : isNull);
+          expect(pending.name, renamed ? 'Renamed' : cached.name);
+          final newer = await signedCuratedListFixture(
+            cached.copyWith(
+              updatedAt: DateTime.now().add(const Duration(minutes: 1)),
+            ),
+            LocalNostrSigner('1'.padLeft(64, '0')),
+          );
+          when(
+            () => client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer((i) => completedOwnedListSnapshot(i, [newer]));
+          await service.fetchUserListsFromRelays(force: true);
+          restart();
+          final conflict = service.getListById(cached.id)!;
+          expect(conflict, pending.copyWith(hasRelayConflict: true));
+          expect(conflict.needsSync, isTrue);
+          expect(published, isEmpty);
+        });
+      }
+
+      for (final (signed, queued, expected) in <(String?, String?, String?)>[
+        ('Previous text', local, local),
+        ('Previous text', null, null),
+        ('Previous text', 'Plain edit', 'Plain edit'),
+        (null, local, local),
+        (null, generated, null),
+        (generated, generated, generated),
+      ]) {
+        test('matching revision after offline renames preserves '
+            '$queued over $signed', () async {
+          await restorePending(signed, queued);
+          for (final name in ['Renamed', 'Final name']) {
+            expect(
+              await service.updateList(listId: cached.id, name: name),
+              isFalse,
+            );
+            restart();
+            expect(service.getListById(cached.id)!.name, name);
+          }
+          expect(published, isEmpty);
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+          expect(await service.retryListSync(cached.id), isTrue);
+          expect(
+            published.single.tags,
+            contains(equals(['title', 'Final name'])),
+          );
+          expect(published.single.content, expected ?? '');
+          expect(
+            published.single.tags.where((tag) => tag.first == 'description'),
+            expected == null
+                ? isEmpty
+                : [
+                    ['description', expected],
+                  ],
+          );
+          final accepted = service.getListById(cached.id)!;
+          expect(accepted.unresolvedDescription, isNull);
+          expect(accepted.description, expected);
+        });
+      }
+    });
+
     for (final origin in _RenameOrigin.values) {
       for (final tagged in [false, true]) {
         test(
@@ -794,14 +898,22 @@ void main() {
       );
     }
 
-    for (final initiallyPublic in [true, false]) {
+    for (final (initiallyPublic, pending) in [
+      (true, false),
+      (false, false),
+      (true, true),
+    ]) {
       test(
-        'an outgoing permission echo before ACK stays recoverable (public=$initiallyPublic)',
+        'an outgoing permission echo before ACK stays recoverable '
+        '(public=$initiallyPublic, pending=$pending)',
         () async {
           final signer = LocalNostrSigner('1'.padLeft(64, '0'));
           cached = cached.copyWith(isPublic: initiallyPublic);
           remote = await signedCuratedListFixture(cached, signer);
-          cached = cached.copyWith(nostrEventId: remote.id);
+          cached = cached.copyWith(
+            nostrEventId: remote.id,
+            pendingRepublish: pending,
+          );
           await reopen(cached);
           when(
             () => auth.createAndSignEvent(

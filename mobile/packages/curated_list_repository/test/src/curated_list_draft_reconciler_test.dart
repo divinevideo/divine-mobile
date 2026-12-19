@@ -412,6 +412,105 @@ void main() {
         isNull,
       );
     });
+    group('pre-draft pending row', () {
+      const text = 'Curated video list: Owner text';
+      final original = base.copyWith(
+        nostrEventId: a,
+        description: 'Previous text',
+      );
+      final pending = CuratedList.fromJson(
+        original
+            .copyWith(
+              pendingRepublish: true,
+              name: 'Queued rename',
+              videoEventIds: [b, c],
+            )
+            .toJson()
+          ..['description'] = text,
+      );
+
+      CuratedListEditDraft restartWith(CuratedList desired) {
+        final queued = desired.copyWith(
+          localEditDraft: CuratedListDraftReconciler.stage(pending, desired),
+        );
+        return CuratedList.fromJson(
+          jsonDecode(jsonEncode(queued.toJson())) as Map<String, dynamic>,
+        ).localEditDraft!;
+      }
+
+      for (final replacement in [null, '', 'Newer text']) {
+        test('recovers earlier edits before applying $replacement', () {
+          final draft = restartWith(
+            pending.copyWith(
+              description: replacement,
+              clearDescription: replacement == '',
+              tags: const ['edited'],
+            ),
+          );
+          expect(draft.baseline.pendingRepublish, isTrue);
+          expect(draft.baseline.unresolvedDescription, text);
+          final replayed = CuratedListDraftReconciler.reconcile(
+            draft,
+            original,
+          );
+          expect(replayed, isNotNull);
+          expect(replayed!.name, 'Queued rename');
+          expect(
+            replayed.description,
+            replacement == '' ? null : replacement ?? text,
+          );
+          expect(replayed.videoEventIds, [b, c]);
+          expect(replayed.tags, ['edited']);
+          expect(replayed.unresolvedDescription, isNull);
+          expect(replayed.localEditDraft!.baseline, original);
+        });
+      }
+
+      for (final tagged in [true, false]) {
+        test(
+          'recovers inherited text only from the signed tag (tagged: $tagged)',
+          () {
+            final draft = restartWith(pending.copyWith(name: 'Another rename'));
+            final signed = original.copyWith(
+              description: text,
+              clearDescription: !tagged,
+            );
+            final replayed = CuratedListDraftReconciler.reconcile(
+              draft,
+              signed,
+              signedContent: text,
+            );
+            expect(replayed, isNotNull);
+            expect(replayed!.description, tagged ? text : null);
+            expect(replayed.unresolvedDescription, isNull);
+            // Once resolved against the original event, normal three-way
+            // replay can inherit a subsequent edit from another device.
+            final resolved = CuratedList.fromJson(replayed.toJson());
+            final next = CuratedListDraftReconciler.reconcile(
+              resolved.localEditDraft!,
+              signed.copyWith(nostrEventId: b, description: 'Other device'),
+            );
+            expect(next?.name, 'Another rename');
+            expect(next?.description, 'Other device');
+          },
+        );
+      }
+
+      test(
+        'requires a matching revision, permissions and description evidence',
+        () {
+          final draft = restartWith(pending.copyWith(name: 'Another rename'));
+          for (final remote in [
+            original.copyWith(nostrEventId: b),
+            original.copyWith(isPublic: false),
+            original.copyWith(clearDescription: true),
+          ]) {
+            expect(CuratedListDraftReconciler.reconcile(draft, remote), isNull);
+          }
+        },
+      );
+    });
+
     test(
       'offline edits from an old cache use the matching signed baseline',
       () {

@@ -41,7 +41,11 @@ class CuratedListRelayMerger {
     final localSecond = local.updatedAt.millisecondsSinceEpoch ~/ 1000;
     final incomingSecond = incoming.updatedAt.millisecondsSinceEpoch ~/ 1000;
     return local.nostrEventId != incoming.nostrEventId &&
-        ((local.pendingRepublish && !publicationInFlight) ||
+        // An unresolved description cannot have been sent, even while
+        // publication is in flight for this list.
+        ((local.pendingRepublish &&
+                (!publicationInFlight ||
+                    local.unresolvedDescription != null)) ||
             (local.nostrEventId != null &&
                 (localSecond > incomingSecond ||
                     (local.pendingRepublish &&
@@ -91,6 +95,13 @@ class CuratedListRelayMerger {
   /// Compare the intended payload, independently of local/retry timestamps.
   /// A relay echo can confirm an earlier send whose acknowledgement was lost.
   static bool samePublicationValue(CuratedList left, CuratedList right) {
+    // Hidden legacy text is absent from the outgoing tags. A different
+    // revision with no description cannot acknowledge that pending edit.
+    if (left.nostrEventId != right.nostrEventId &&
+        ((left.pendingRepublish && left.unresolvedDescription != null) ||
+            (right.pendingRepublish && right.unresolvedDescription != null))) {
+      return false;
+    }
     String value(CuratedList list) {
       final target = list.publicationTarget;
       return jsonEncode([
@@ -178,11 +189,12 @@ class CuratedListRelayMerger {
                       null);
         // Older builds cached the description tag or, without one, content.
         // Text differing from that exact revision was edited locally.
-        final description =
-            existingList.pendingRepublish &&
-                unresolved != null &&
-                unresolved != (curatedList.description ?? event.content)
-            ? unresolved
+        final description = existingList.pendingRepublish && unresolved != null
+            ? CuratedListDraftReconciler.resolvePendingDescription(
+                unresolved,
+                curatedList,
+                event.content,
+              )
             : curatedList.description;
         lists[existingListIndex] = existingList.copyWith(
           description: recoverDescription ? description : null,

@@ -1693,11 +1693,17 @@ class CuratedListService extends ChangeNotifier {
         }
         final draft = confirmsTarget
             ? CuratedListEditDraft(
-                baseline: existing.localEditDraft!.baseline,
+                // This signed echo confirms the exact in-flight payload,
+                // even if the previous row still had pending edits.
+                baseline: decoded,
                 desired: target,
               )
             : existing.localEditDraft!;
-        final merged = CuratedListDraftReconciler.reconcile(draft, decoded);
+        final merged = CuratedListDraftReconciler.reconcile(
+          draft,
+          decoded,
+          signedContent: event.content,
+        );
         if (merged == null) {
           final retained = target == null
               ? existing
