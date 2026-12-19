@@ -1165,6 +1165,30 @@ void main() {
         },
       );
 
+      test('remembers only the clips the capped render shows', () async {
+        const fourSeconds = Duration(seconds: 4);
+        final result =
+            await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+              // c starts at 8 s, after the render stops at 6.3 s.
+              draft: draft(
+                clips: [
+                  _createClip().copyWith(duration: fourSeconds),
+                  _createClip(id: 'b').copyWith(duration: fourSeconds),
+                  _createClip(id: 'c').copyWith(duration: fourSeconds),
+                ],
+              ),
+              renderParameters: DraftRenderParametersService(
+                rasterizer: rasterizer,
+              ),
+              renderId: 'convert-1',
+            );
+
+        expect(result.clip.derivedFrom, const [
+          C2paEditSource(path: '/path/a.mp4'),
+          C2paEditSource(path: '/path/b.mp4'),
+        ]);
+      });
+
       test("keeps the render's proof on the clip", () async {
         // Offline: proved but not signed. The proof's hash is what lets the
         // clip be signed later, as a flattened clip is.
