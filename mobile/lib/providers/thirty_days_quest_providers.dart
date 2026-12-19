@@ -119,3 +119,32 @@ final reportQuestActionProvider = Provider<ReportQuestAction>((ref) {
     );
   };
 });
+
+/// Starts an action that may finish later, such as a share sheet or a send.
+///
+/// Call it when the action starts, and call the returned function once the
+/// action is confirmed. That credits the quest only while the account that
+/// started the action is still active, with the repository that exists by
+/// then: a signer can become ready in between.
+///
+/// Watches nothing, so it lives as long as the app's root container. The
+/// returned function keeps working after the page that started the action and
+/// any nested scope around it are gone, and does nothing once an account
+/// switch has replaced that container.
+final startQuestActionProvider = Provider<ReportQuestAction Function()>(
+  (ref) => () {
+    final account = ref.read(authServiceProvider).currentPublicKeyHex;
+    return (action) => runDetached(
+      Future<void>.sync(() {
+        if (!ref.mounted) return;
+        if (ref.read(authServiceProvider).currentPublicKeyHex != account) {
+          return;
+        }
+        ref.read(reportQuestActionProvider)(action);
+      }),
+      'credit ${action.name} for 30 Days of Divine',
+      logName: 'ThirtyDaysQuest',
+      category: LogCategory.system,
+    );
+  },
+);

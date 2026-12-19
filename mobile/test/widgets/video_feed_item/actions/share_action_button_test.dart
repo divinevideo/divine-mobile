@@ -69,6 +69,7 @@ import 'package:user_ranking/user_ranking.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../helpers/go_router.dart';
+import '../../../helpers/late_signer_quests.dart';
 import '../../../helpers/recording_consumption_analytics.dart';
 import '../../../helpers/retired_key_custody.dart';
 import '../../../helpers/scroll.dart';
@@ -655,10 +656,13 @@ void main() {
         const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
         late String shareOutcome;
         late List<QuestAppAction> questActions;
+        // Holds the sheet open until completed, like a person choosing an app.
+        Completer<String>? openSheet;
 
         setUp(() {
           shareOutcome = 'com.apple.UIKit.activity.Message';
           questActions = [];
+          openSheet = null;
           when(() => mockVideoSharingService.generateShareData(any()))
               .thenReturn(
                 (
@@ -672,7 +676,8 @@ void main() {
           ).thenReturn(null);
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
               .setMockMethodCallHandler(shareChannel, (call) async {
-                return call.method == 'share' ? shareOutcome : null;
+                if (call.method != 'share') return null;
+                return openSheet?.future ?? shareOutcome;
               });
         });
 
@@ -681,7 +686,11 @@ void main() {
               .setMockMethodCallHandler(shareChannel, null);
         });
 
-        Future<void> shareVia(WidgetTester tester) async {
+        Future<void> shareVia(
+          WidgetTester tester, {
+          List<Override>? questOverrides,
+          MockAuthService? authService,
+        }) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
           await tester.pumpWidget(
             testMaterialApp(
@@ -693,9 +702,14 @@ void main() {
                 videoSharingServiceProvider.overrideWith(
                   (ref) => mockVideoSharingService,
                 ),
-                reportQuestActionProvider.overrideWithValue(questActions.add),
+                ...questOverrides ??
+                    [
+                      reportQuestActionProvider.overrideWithValue(
+                        questActions.add,
+                      ),
+                    ],
               ],
-              mockAuthService: createMockAuthService(),
+              mockAuthService: authService ?? createMockAuthService(),
               mockProfileRepository: mockProfileRepository,
             ),
           );
@@ -711,6 +725,39 @@ void main() {
           await shareVia(tester);
 
           expect(questActions, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('credits a signer that became ready while sharing', (
+          tester,
+        ) async {
+          openSheet = Completer();
+          final quests = LateSignerQuests();
+          await shareVia(tester, questOverrides: quests.overrides);
+
+          quests.signerReady(tester.element(find.byType(Scaffold).first));
+          openSheet!.complete('com.apple.UIKit.activity.Message');
+          await tester.pumpAndSettle();
+
+          expect(quests.reported, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('reports nothing when the account changed while sharing', (
+          tester,
+        ) async {
+          openSheet = Completer();
+          final auth = createMockAuthService();
+          when(
+            () => auth.currentPublicKeyHex,
+          ).thenReturn(testPubkeyFromSeed(1));
+          await shareVia(tester, authService: auth);
+
+          when(
+            () => auth.currentPublicKeyHex,
+          ).thenReturn(testPubkeyFromSeed(2));
+          openSheet!.complete('com.apple.UIKit.activity.Message');
+          await tester.pumpAndSettle();
+
+          expect(questActions, isEmpty);
         });
 
         testWidgets('reports nothing when the platform sheet is dismissed', (

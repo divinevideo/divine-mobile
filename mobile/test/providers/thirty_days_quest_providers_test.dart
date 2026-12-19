@@ -19,6 +19,7 @@ import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:quest_repository/quest_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/test_pubkeys.dart';
 
@@ -302,6 +303,101 @@ void main() {
       verify(
         () => repository.reportAppAction(QuestAppAction.listShared),
       ).called(1);
+    });
+  });
+
+  group('startQuestActionProvider', () {
+    late List<QuestAppAction> reported;
+    late String? activeAccount;
+
+    setUp(() {
+      reported = [];
+      activeAccount = alice;
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenAnswer((_) => activeAccount);
+    });
+
+    ProviderContainer recordingContainer() => containerFor(
+      pubkey: alice,
+      overrides: [reportQuestActionProvider.overrideWithValue(reported.add)],
+    );
+
+    test('credits an action that finishes on the same account', () {
+      final credit = recordingContainer().read(startQuestActionProvider)();
+      expect(reported, isEmpty);
+
+      credit(QuestAppAction.listShared);
+
+      expect(reported, equals([QuestAppAction.listShared]));
+    });
+
+    test('credits nothing once another account is active', () {
+      final credit = recordingContainer().read(startQuestActionProvider)();
+      activeAccount = bob;
+
+      credit(QuestAppAction.listShared);
+
+      expect(reported, isEmpty);
+    });
+
+    test('uses the repository that exists when the action finishes', () async {
+      final cacheDao = _MockCacheDao();
+      when(
+        () => cacheDao.write(
+          key: any(named: 'key'),
+          payload: any(named: 'payload'),
+          ttl: any(named: 'ttl'),
+        ),
+      ).thenAnswer((_) async {});
+      await CacheSync.init(dao: cacheDao);
+      stubSigner(alice);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(false);
+      final container = containerFor(pubkey: alice);
+      setCapability(container, AuthRpcCapability.unavailable);
+      final credit = container.read(startQuestActionProvider)();
+      expect(container.read(questRepositoryProvider), isNull);
+
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      setCapability(container, AuthRpcCapability.rpcReady);
+      credit(QuestAppAction.listShared);
+      await pumpEventQueue();
+
+      expect(requests, hasLength(1));
+    });
+
+    test('outlives the nested scope it was read from', () {
+      final scope = Provider<int>((ref) => 0);
+      final nested = ProviderContainer(
+        parent: recordingContainer(),
+        overrides: [scope.overrideWithValue(1)],
+      );
+      final credit = nested.read(startQuestActionProvider)();
+      nested.dispose();
+
+      credit(QuestAppAction.listShared);
+
+      expect(reported, equals([QuestAppAction.listShared]));
+    });
+
+    test('does nothing after its container is replaced', () async {
+      final logCapture = LogCaptureService();
+      await logCapture.clearAllLogs();
+      addTearDown(logCapture.clearAllLogs);
+      final container = recordingContainer();
+      final credit = container.read(startQuestActionProvider)();
+      container.dispose();
+
+      credit(QuestAppAction.listShared);
+      await pumpEventQueue();
+
+      expect(reported, isEmpty);
+      expect(
+        logCapture.getRecentLogs().where(
+          (entry) => entry.name == 'ThirtyDaysQuest',
+        ),
+        isEmpty,
+      );
     });
   });
 }

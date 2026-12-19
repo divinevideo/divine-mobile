@@ -74,7 +74,8 @@ class ReelDmReplyBarHost extends ConsumerWidget {
     final ownerPubkey =
         ref.watch(authServiceProvider).currentPublicKeyHex ?? '';
 
-    final providers = ProviderScope.containerOf(context, listen: false);
+    // A send can finish after the player closes, and still counts.
+    final creditQuest = ref.read(startQuestActionProvider)();
 
     return MultiBlocProvider(
       // Record key over the captured deps: a new signer / account flips
@@ -90,16 +91,7 @@ class ReelDmReplyBarHost extends ConsumerWidget {
           create: (_) => InlineReelReplyCubit(
             dmRepository: dmRepository,
             replyContext: dmReplyContext,
-            onMessageSent: () {
-              // The send can finish after the player closes. Credit it only
-              // if the account that started it is still the active account.
-              if (providers.read(authServiceProvider).currentPublicKeyHex ==
-                  ownerPubkey) {
-                providers.read(reportQuestActionProvider)(
-                  QuestAppAction.messageSent,
-                );
-              }
-            },
+            onMessageSent: () => creditQuest(QuestAppAction.messageSent),
           ),
         ),
         BlocProvider<ConversationReactionsCubit>(

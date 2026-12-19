@@ -432,10 +432,10 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
   /// A share the platform confirms completes the 30 Days of Divine quest for
   /// sharing a video outside the app.
   Future<void> _shareOutside(BuildContext context, ShareParams params) async {
-    final reportQuestAction = ref.read(reportQuestActionProvider);
+    final creditQuest = ref.read(startQuestActionProvider)();
     final result = await showShareSheet(context, params);
     if (result.status == ShareResultStatus.success) {
-      reportQuestAction(QuestAppAction.videoSharedOutside);
+      creditQuest(QuestAppAction.videoSharedOutside);
     }
   }
 

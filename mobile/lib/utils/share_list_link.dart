@@ -26,10 +26,10 @@ Future<void> shareListLink(
   final messenger = ScaffoldMessenger.of(context);
   final originRoute = ModalRoute.of(context);
   final url = '${AppConstants.webOrigin}$path';
-  final reportQuestAction = ProviderScope.containerOf(
+  final creditQuest = ProviderScope.containerOf(
     context,
     listen: false,
-  ).read(reportQuestActionProvider);
+  ).read(startQuestActionProvider)();
   try {
     final result = await showShareSheet(
       context,
@@ -39,7 +39,7 @@ Future<void> shareListLink(
       ),
     );
     if (result.status == ShareResultStatus.success) {
-      reportQuestAction(QuestAppAction.listShared);
+      creditQuest(QuestAppAction.listShared);
     }
   } on Exception catch (error, stackTrace) {
     Log.error(

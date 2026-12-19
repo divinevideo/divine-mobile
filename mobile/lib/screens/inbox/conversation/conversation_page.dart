@@ -214,16 +214,8 @@ class _ConversationBlocScope extends ConsumerWidget {
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final authService = ref.watch(authServiceProvider);
     final currentPubkey = authService.currentPublicKeyHex ?? '';
-    final providers = ProviderScope.containerOf(context, listen: false);
-
-    // A send can be queued after this route closes. Credit it only if the
-    // account that started it is still the active account.
-    void reportQuest(QuestAppAction action) {
-      if (providers.read(authServiceProvider).currentPublicKeyHex ==
-          currentPubkey) {
-        providers.read(reportQuestActionProvider)(action);
-      }
-    }
+    // A send can be queued after this route closes, and still counts.
+    final creditQuest = ref.read(startQuestActionProvider)();
 
     return MultiBlocProvider(
       providers: [
@@ -250,9 +242,9 @@ class _ConversationBlocScope extends ConsumerWidget {
             dmRepository: dmRepository,
             conversationId: conversationId,
             videoOutbox: videoOutbox,
-            onMessageSent: () => reportQuest(QuestAppAction.messageSent),
+            onMessageSent: () => creditQuest(QuestAppAction.messageSent),
             onGroupChatCreated: () =>
-                reportQuest(QuestAppAction.groupChatCreated),
+                creditQuest(QuestAppAction.groupChatCreated),
           )..add(const ConversationStarted()),
         ),
         // Qualifies the empty state: `watchMessages` is a local DB stream, so
