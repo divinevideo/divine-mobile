@@ -238,6 +238,9 @@ class NewProfileVideosRepository {
       batch.removeWhere(stale);
       for (final entry in batch.values) {
         entry.result.addError(error, stack);
+        // A BehaviorSubject replays its last event, including errors. Keep
+        // a newly opened card in sync with avatars that kept their data.
+        if (entry.result.hasValue) entry.publish();
       }
     } finally {
       for (final entry in generations.keys) {

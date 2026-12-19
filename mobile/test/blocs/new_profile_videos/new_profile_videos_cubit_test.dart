@@ -210,5 +210,8 @@ void main() {
     card.refresh();
     await pumpEventQueue();
     expect(card.state.videos, [first]);
+    final reopened = observe();
+    await pumpEventQueue();
+    expect(reopened.state.videos, card.state.videos);
   });
 }
