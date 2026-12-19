@@ -210,7 +210,7 @@ definitions:
       script: |
         set -euo pipefail
         SHOREBIRD_BIN="$HOME/.shorebird/bin/shorebird"
-        # Store builds and patch workflows pin their SDK separately. Patches
+        # Patches select the recorded SDK and its pinned Shorebird CLI. Both platforms
         # must match exact private release provenance before source checkout.
         case "$FLUTTER_VERSION" in
           3.50.3)
@@ -457,6 +457,7 @@ definitions:
         fi
         . build/shorebird/patch_source.env
         cp scripts/shorebird_patch_source.rb build/shorebird/shorebird_patch_source.rb
+        cp scripts/shorebird_dart_only_patch.rb build/shorebird/shorebird_dart_only_patch.rb
         if [ -f scripts/setup_ios_app_store_signing.sh ]; then
           cp scripts/setup_ios_app_store_signing.sh build/shorebird/setup_ios_app_store_signing.sh
         fi
@@ -555,10 +556,10 @@ definitions:
       script: |
         # Runs first so a mis-clicked workflow fails in seconds rather than
         # after pod install / Gradle setup.
-        if [ "${FLUTTER_VERSION:-}" != "3.47.9" ]; then
-          echo "Patch publishing requires Flutter 3.47.9. Ship a store release for newer builds." >&2
-          exit 1
-        fi
+        case "${FLUTTER_VERSION:-}" in
+          3.47.9|3.50.3) ;;
+          *) echo "Unsupported patch toolchain" >&2; exit 1 ;;
+        esac
         if [ "${{ inputs.CONFIRM_PATCH }}" != "YES" ]; then
           echo "Refusing to patch: CONFIRM_PATCH is '${{ inputs.CONFIRM_PATCH }}', expected YES."
           echo
@@ -591,7 +592,8 @@ definitions:
         # release's own key, so a rotated key builds green and the patch is
         # rejected at boot on device. Passing only one fails with "Both
         # public and private keys must be provided."
-        shorebird patch android --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
+        ruby build/shorebird/shorebird_dart_only_patch.rb \
+          shorebird patch android --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
           --dart-define-from-file=build/shorebird/dart_defines.json \
           --public-key-path=build/shorebird/patch_public_key.pem \
           --private-key-path=build/shorebird/patch_private_key.pem
@@ -809,7 +811,8 @@ definitions:
         # See the Android patch step for why there is no --flutter-version and
         # why the dart-defines must match the release's.
         # See the Android patch step for why both key halves are required.
-        shorebird patch ios --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
+        ruby build/shorebird/shorebird_dart_only_patch.rb \
+          shorebird patch ios --release-version=${{ inputs.RELEASE_VERSION }} --track=staging \
           --dart-define-from-file=build/shorebird/dart_defines.json \
           --public-key-path=build/shorebird/patch_public_key.pem \
           --private-key-path=build/shorebird/patch_private_key.pem \
@@ -1493,6 +1496,13 @@ workflows:
         description: Xcode version from the original iOS release build log
         type: string
         default: "27.2"
+      PATCH_FLUTTER_VERSION: &patch_flutter_version
+        description: Flutter version recorded for the original release
+        type: choice
+        default: "3.50.3"
+        options:
+          - "3.50.3"
+          - "3.47.9"
       PATCH_BRANCH:
         description: >-
           Exact remote release-patch branch to build. It must be named
@@ -1516,9 +1526,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      # Shorebird automatically includes changed Flutter assets on newer
-      # releases. Keep patch publishing on the legacy Dart-only toolchain.
-      flutter: &legacy_patch_flutter "3.47.9"
+      flutter: ${{ inputs.PATCH_FLUTTER_VERSION }}
       xcode: ${{ inputs.XCODE_VERSION }}
       cocoapods: default
       groups:
@@ -1530,7 +1538,7 @@ workflows:
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
-        FLUTTER_VERSION: *legacy_patch_flutter
+        FLUTTER_VERSION: ${{ inputs.PATCH_FLUTTER_VERSION }}
         SHOREBIRD_PLATFORM: ios
         BUNDLE_ID: co.openvine.app
         IOS_EXTENSION_BUNDLE_IDS: >-
@@ -1587,6 +1595,7 @@ workflows:
           number (e.g. 1.0.9+247). Get it from `shorebird releases list` or the
           Shorebird console — a value with no matching release fails the build.
         type: string
+      PATCH_FLUTTER_VERSION: *patch_flutter_version
       PATCH_BRANCH:
         description: >-
           Exact remote release-patch branch to build. It must be named
@@ -1611,7 +1620,7 @@ workflows:
           - STAGING
           - POC
     environment:
-      flutter: *legacy_patch_flutter
+      flutter: ${{ inputs.PATCH_FLUTTER_VERSION }}
       java: 17
       groups:
         - zendesk_credentials
@@ -1621,7 +1630,7 @@ workflows:
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
-        FLUTTER_VERSION: *legacy_patch_flutter
+        FLUTTER_VERSION: ${{ inputs.PATCH_FLUTTER_VERSION }}
         SHOREBIRD_PLATFORM: android
       android_signing:
         - divine_keystore

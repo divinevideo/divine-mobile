@@ -679,7 +679,7 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             r"(?s)&shorebird_install.*?script: \|\n\s+set -euo pipefail\n",
         )
 
-    def test_patch_workflows_use_only_the_legacy_toolchain(self) -> None:
+    def test_patch_toolchains_follow_the_selected_release(self) -> None:
         workflows = self._resolved_config()["workflows"]
         pins = {
             "3.50.3": ("Shorebird 1.6.159", "4a9958649e6c997fdfe07ac296de44894446beb8"),
@@ -690,10 +690,13 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             self.assertEqual("3.50.3", release["flutter"])
             self.assertEqual("3.50.3", release["vars"]["FLUTTER_VERSION"])
             patch = workflows[f"{platform}-patch"]
-            self.assertNotIn("PATCH_FLUTTER_VERSION", patch["inputs"])
+            choice = patch["inputs"]["PATCH_FLUTTER_VERSION"]
+            self.assertEqual("choice", choice["type"])
+            self.assertEqual(release["flutter"], choice["default"])
+            self.assertCountEqual(pins, choice["options"])
             for value in (patch["environment"]["flutter"],
                           patch["environment"]["vars"]["FLUTTER_VERSION"]):
-                self.assertEqual("3.47.9", value)
+                self.assertEqual("${{ inputs.PATCH_FLUTTER_VERSION }}", value)
 
             steps = {step["name"]: step["script"] for step in patch["scripts"]}
             verify = steps["Verify private Shorebird release provenance"]
@@ -718,7 +721,7 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                     else:
                         self.assertNotEqual(0, result.returncode)
 
-    def test_patch_confirmation_refuses_new_toolchains_before_install(self) -> None:
+    def test_patch_confirmation_refuses_unknown_toolchains_before_install(self) -> None:
         workflows = self._resolved_config()["workflows"]
         for platform in ("ios", "android"):
             first, installer, *_ = workflows[f"{platform}-patch"]["scripts"]
@@ -734,11 +737,11 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                         env={"PATH": os.environ["PATH"], "FLUTTER_VERSION": version},
                         text=True, capture_output=True,
                     )
-                    if version == "3.47.9":
+                    if version in ("3.47.9", "3.50.3"):
                         self.assertEqual(0, result.returncode, result.stderr)
                     else:
                         self.assertNotEqual(0, result.returncode)
-                        self.assertIn("Patch publishing requires Flutter 3.47.9", result.stderr)
+                        self.assertIn("Unsupported patch toolchain", result.stderr)
 
     def test_shorebird_cli_install_is_pinned_to_a_full_commit(self) -> None:
         self.assertRegex(
@@ -831,6 +834,71 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             if set(versions) != {expected}:
                 stale_workflows.append(workflow.name)
         self.assertEqual([], stale_workflows)
+
+    def test_signed_patch_requires_a_clean_asset_preview_on_current_sdk(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        helper = "shorebird_dart_only_patch.rb"
+        for platform in ("ios", "android"):
+            steps = {s["name"]: s["script"] for s in workflows[f"{platform}-patch"]["scripts"]}
+            checkout = steps["Verify patch source"]
+            self.assertLess(
+                checkout.index(f"cp scripts/{helper} build/shorebird/{helper}"),
+                checkout.index("git checkout --detach"),
+            )
+            step = next(s for s in steps.values() if f"shorebird patch {platform} " in s)
+            # Exercise the actual command with a recording CLI, never Shorebird.
+            command = step[step.index(f"ruby build/shorebird/{helper}"):]
+            command = command.replace("${{ inputs.RELEASE_VERSION }}", "1.2.3+456")
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                target = root / "build" / "shorebird" / helper
+                target.parent.mkdir(parents=True)
+                shutil.copy(SHOREBIRD_CONFIG_PATH.parent / "scripts" / helper, target)
+                config = re.sub(r"(?m)^app_id:.*$", "app_id: fixture", SHOREBIRD_CONFIG_PATH.read_text())
+                (root / "shorebird.yaml").write_text(config)
+                cli = root / "shorebird"
+                cli.write_text(
+                    '#!/bin/sh\necho "$*" >> calls\n'
+                    'case " $* " in *" --dry-run "*) echo "$PREVIEW";; esac\n'
+                )
+                cli.chmod(0o755)
+                clean = {"dry_run": True, "app_id": "fixture", "platform": platform,
+                         "release_version": "1.2.3+456", "release_id": 1}
+                calls = root / "calls"
+
+                def run(version, report):
+                    calls.write_text("")
+                    return subprocess.run(
+                        ["bash", "-c", command], cwd=root, text=True, capture_output=True,
+                        env={"PATH": f"{root}:{os.environ['PATH']}", "FLUTTER_VERSION": version,
+                             "SHOREBIRD_PLATFORM": platform, "PREVIEW": json.dumps(report)},
+                    )
+
+                for change in (
+                    {"ignored_assets": [{"key": "fonts/icons.ttf", "size": 1248}]},
+                    {"assets": [{"key": "empty", "size": 0}], "asset_count": 1},
+                    {"skipped_native_files": ["native"]}, {"release_version": "1.2.3+999"},
+                    {"app_id": "different"}, {"platform": "other"}, {"dry_run": False},
+                    {"unrecognized_preview_field": True},
+                ):
+                    with self.subTest(platform=platform, change=change):
+                        result = run("3.50.3", {"status": "success", "data": {**clean, **change}})
+                        self.assertNotEqual(0, result.returncode)
+                        self.assertEqual(1, len(calls.read_text().splitlines()))
+                        self.assertIn("--dry-run --json", calls.read_text())
+
+                result = run("3.50.3", {"status": "success", "data": clean})
+                self.assertEqual(0, result.returncode, result.stderr)
+                preview, publish = calls.read_text().splitlines()
+                self.assertEqual(publish + " --dry-run --json", preview)
+                self.assertIn("--track=staging", publish)
+                self.assertIn("--private-key-path=", publish)
+                (root / "shorebird.yaml").write_text("app_id: fixture\n")
+                self.assertNotEqual(0, run("3.50.3", {}).returncode)
+                self.assertEqual("", calls.read_text())
+                legacy = run("3.47.9", {})
+                self.assertEqual(0, legacy.returncode, legacy.stderr)
+                self.assertEqual([publish], calls.read_text().splitlines())
 
     def test_shorebird_patch_commands_publish_to_staging_and_are_signed(self) -> None:
         self.assertIn(

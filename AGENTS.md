@@ -366,10 +366,9 @@ These issues stay report-only regardless of assignee; see `<context-dir>/AGENT_T
   unpatchable**. Never swap those steps back in `codemagic.yaml`.
 - Never add `--allow-native-diffs` or `--allow-asset-diffs`. Fixes that need
   native or bundled asset changes require a store release.
-- Manual patch workflows accept only releases built with Flutter 3.47.9 and
-  Shorebird 1.6.138. Newer Shorebird toolchains can automatically ship changed
-  Flutter assets. Deliver fixes for releases built with those toolchains
-  through a store release while Divine requires Dart-only patches.
+- Select the patch toolchain recorded for the target release. Keep the
+  Dart-only asset check for newer Shorebird releases, which can otherwise
+  include changed Flutter assets automatically.
 - Patches are manual-only, gated behind `CONFIRM_PATCH`, and published to the
   Shorebird `staging` track first. Validate the staged patch, then promote it
   to `stable`. Rollback exists, but it is emergency recovery rather than a
