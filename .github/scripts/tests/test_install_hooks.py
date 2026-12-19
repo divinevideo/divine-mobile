@@ -415,6 +415,8 @@ class InstallHooksTest(unittest.TestCase):
                 "test/c_test.dart"
             ],
         )
+        for skipped in ("test/manual/a_test.dart", "test/b_test.dart"):
+            self.assertIn(f"Skipping integration-tagged {skipped}", result.stdout)
 
     def test_pre_push_recognizes_multiline_integration_annotations(self):
         path = "packages/alpha/test/a_test.dart"
