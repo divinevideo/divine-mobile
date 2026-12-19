@@ -280,13 +280,17 @@ bounded enum tokens. The tracker checks the app-level analytics preference befor
 | Event | Parameters | Boundary |
 | --- | --- | --- |
 | `auth_method_started` | `method`, `flow` | User initiates an auth attempt (after client-side form validation for email) |
-| `auth_method_completed` | `method`, `flow`, `outcome`, optional `newly_registered` (`1` or `0`), optional `failure_reason` | Attempt succeeds, pauses for verification (`verification_required`), is cancelled by the user, or fails |
+| `auth_method_completed` | `method`, `flow`, `outcome`, optional `newly_registered` (`1` or `0`), optional `failure_reason`, optional `failure_stage` | Attempt succeeds, pauses for verification, reports a rejected mailbox code, is cancelled, or fails |
 
 - `method`: `google`, `apple`, `email`, `anonymous`, `nostr_amber`, `nostr_nip07`, `nostr_bunker`, or `nostr_key`
 - `flow`: `sign_up`, `sign_in`, or `social` (Google/Apple sign-in creates or links accounts on the server)
-- `outcome`: `success`, `cancelled`, `failure`, or `verification_required`
+- `outcome`: `success`, `cancelled`, `failure`, `verification_required`, or `verification_rejected`
+- `failure_stage`: for social sign-in failures or rejected mailbox codes, one of `terms`, `provider`, `keycast`, `mailbox_code`, `token_exchange`, or `session_activation`.
 
-Email registration and social sign-in can report a verification pause followed by a session activation result. Email verification for an existing account is outside this funnel.
+Email registration and social sign-in can report a verification pause followed
+by a session activation result. A rejected social mailbox code leaves the same
+attempt open for a retry. Email verification for an existing account is outside
+this funnel.
 
 What the funnel does not show:
 

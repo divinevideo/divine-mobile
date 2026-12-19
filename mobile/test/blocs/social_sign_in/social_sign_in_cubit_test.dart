@@ -5,14 +5,19 @@ import 'dart:async';
 
 import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/observability/divine_bloc_observer.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/social_identity_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -20,6 +25,8 @@ import 'package:unified_logger/unified_logger.dart';
 class _MockRepository extends Mock implements SocialSignInRepository {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockCrashReporting extends Mock implements CrashReportingService {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
 
@@ -121,6 +128,51 @@ void main() {
           activeProvider: SocialProvider.apple,
           failureReason: reason,
         );
+
+    test(
+      'reports malformed token exchange without the error payload',
+      () async {
+        final crash = _MockCrashReporting();
+        registerFallbackValue(StackTrace.empty);
+        final reports = <Object>[];
+        when(
+          () => crash.recordErrorWithCustomKeys(
+            any(),
+            any(),
+            reason: any(named: 'reason'),
+            customKeys: any(named: 'customKeys'),
+          ),
+        ).thenAnswer((invocation) async {
+          reports.add(invocation.positionalArguments.first as Object);
+        });
+        final observer = Bloc.observer;
+        Bloc.observer = DivineBlocObserver(crashReporting: crash);
+        addTearDown(() => Bloc.observer = observer);
+        when(
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(
+          SocialSignInException.tokenExchange(
+            SocialLoginFailure.unknown,
+            StateError('private response text'),
+          ),
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await cubit.signIn(SocialProvider.apple);
+
+        expect(cubit.state.status, SocialSignInStatus.failed);
+        expect(reports, hasLength(1));
+        expect(reports.single.toString(), contains('StateError'));
+        expect(
+          reports.single.toString(),
+          isNot(contains('private response text')),
+        );
+      },
+    );
 
     group('initial state', () {
       test('offers the providers in the given order', () {
@@ -808,37 +860,49 @@ void main() {
           verify: (_) => verifyNever(activateAny),
         );
 
-        blocTest<SocialSignInCubit, SocialSignInState>(
-          'reports an unexpected error without failing a newer sign-in',
-          build: buildCubit,
-          seed: awaitingCode,
-          act: (cubit) async {
-            final answer = stubPendingAnswer();
-            final submitted = cubit.submitMailboxCode('482913');
-            cubit.cancelMailboxCode();
-            await cubit.signIn(SocialProvider.google);
-            answer.completeError(TypeError());
-            await submitted;
-          },
-          expect: () => [
-            confirmingCode(),
-            const SocialSignInState(
-              availableProviders: availableProviders,
-              activeProvider: SocialProvider.google,
+        for (final (label, error, reportedError) in [
+          ('an unexpected error', TypeError(), isA<TypeError>()),
+          (
+            'a malformed token exchange response',
+            SocialSignInException.tokenExchange(
+              SocialLoginFailure.unknown,
+              TypeError(),
             ),
-            const SocialSignInState(
-              availableProviders: availableProviders,
-              status: SocialSignInStatus.inProgress,
-              activeProvider: SocialProvider.google,
-            ),
-            const SocialSignInState(
-              availableProviders: availableProviders,
-              status: SocialSignInStatus.signedIn,
-              activeProvider: SocialProvider.google,
-            ),
-          ],
-          errors: () => [isA<TypeError>()],
-        );
+            isA<Reportable<UnexpectedSocialSignInFailure>>(),
+          ),
+        ]) {
+          blocTest<SocialSignInCubit, SocialSignInState>(
+            'reports $label without failing a newer sign-in',
+            build: buildCubit,
+            seed: awaitingCode,
+            act: (cubit) async {
+              final answer = stubPendingAnswer();
+              final submitted = cubit.submitMailboxCode('482913');
+              cubit.cancelMailboxCode();
+              await cubit.signIn(SocialProvider.google);
+              answer.completeError(error);
+              await submitted;
+            },
+            expect: () => [
+              confirmingCode(),
+              const SocialSignInState(
+                availableProviders: availableProviders,
+                activeProvider: SocialProvider.google,
+              ),
+              const SocialSignInState(
+                availableProviders: availableProviders,
+                status: SocialSignInStatus.inProgress,
+                activeProvider: SocialProvider.google,
+              ),
+              const SocialSignInState(
+                availableProviders: availableProviders,
+                status: SocialSignInStatus.signedIn,
+                activeProvider: SocialProvider.google,
+              ),
+            ],
+            errors: () => [reportedError],
+          );
+        }
       });
 
       for (final code in ['48291', '4829130', '48291a', 'eb4182aac6de0d35']) {
@@ -920,6 +984,125 @@ void main() {
     });
 
     group('auth analytics', () {
+      test(
+        'classifies a terms persistence failure before provider handoff',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(() => authService.acceptTerms()).thenThrow(
+            const AccountStorageException('Could not persist terms acceptance'),
+          );
+          final cubit = SocialSignInCubit(
+            repository: repository,
+            authService: authService,
+            displayOrder: const [SocialProvider.apple],
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.apple);
+          await pumpEventQueue();
+
+          verifyNever(
+            () => repository.signIn(
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          );
+          expect(sink.events, [
+            {
+              'name': AuthAnalyticsTracker.startedEvent,
+              'parameters': {'method': 'apple', 'flow': 'social'},
+            },
+            {
+              'name': AuthAnalyticsTracker.completedEvent,
+              'parameters': {
+                'method': 'apple',
+                'flow': 'social',
+                'outcome': 'failure',
+                'failure_reason': 'failed',
+                'failure_stage': 'terms',
+              },
+            },
+          ]);
+        },
+      );
+
+      for (final (error, stage) in [
+        (
+          const SocialIdentityException(
+            SocialProvider.apple,
+            SocialIdentityFailure.failed,
+          ),
+          'provider',
+        ),
+        (Exception('native provider error detail'), 'provider'),
+        (
+          const SocialSignInException(SocialLoginFailure.invalidToken),
+          'keycast',
+        ),
+        (
+          const SocialSignInException.tokenExchange(
+            SocialLoginFailure.unknown,
+            'response detail',
+          ),
+          'token_exchange',
+        ),
+      ]) {
+        test(
+          'classifies $stage failures without sending error details',
+          () async {
+            when(
+              () => repository.signIn(
+                SocialProvider.apple,
+                ensureCurrent: any(named: 'ensureCurrent'),
+              ),
+            ).thenAnswer((invocation) async {
+              if (error is SocialSignInException) {
+                final ensureCurrent =
+                    invocation.namedArguments[#ensureCurrent]
+                        as void Function();
+                ensureCurrent();
+              }
+              throw error;
+            });
+            final sink = _RecordingAnalyticsSink();
+            final cubit = SocialSignInCubit(
+              repository: repository,
+              authService: authService,
+              displayOrder: const [SocialProvider.apple],
+              analyticsTracker: AuthAnalyticsTracker(
+                analytics: sink,
+                collectionAllowed: () => true,
+              ),
+            );
+            addTearDown(cubit.close);
+
+            await cubit.signIn(SocialProvider.apple);
+            await pumpEventQueue();
+
+            expect(sink.events, [
+              {
+                'name': AuthAnalyticsTracker.startedEvent,
+                'parameters': {'method': 'apple', 'flow': 'social'},
+              },
+              {
+                'name': AuthAnalyticsTracker.completedEvent,
+                'parameters': {
+                  'method': 'apple',
+                  'flow': 'social',
+                  'outcome': 'failure',
+                  'failure_reason': 'failed',
+                  'failure_stage': stage,
+                },
+              },
+            ]);
+          },
+        );
+      }
+
       test('records started and success with newly_registered flag', () async {
         final sink = _RecordingAnalyticsSink();
         when(
@@ -1068,6 +1251,88 @@ void main() {
                 'flow': 'social',
                 'outcome': 'failure',
                 'failure_reason': 'failed',
+                'failure_stage': 'session_activation',
+              },
+            },
+          ]);
+        },
+      );
+
+      test(
+        'records a rejected mailbox code and a successful retry in one attempt',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          final challenge = _FakeMailboxChallenge();
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenThrow(SocialMailboxCodeRequired(challenge));
+          when(
+            () => repository.confirmMailboxCode(
+              challenge,
+              '123456',
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenThrow(
+            const SocialSignInException(SocialLoginFailure.invalidMailboxCode),
+          );
+          when(
+            () => repository.confirmMailboxCode(
+              challenge,
+              '482913',
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => result);
+          final cubit = SocialSignInCubit(
+            repository: repository,
+            authService: authService,
+            displayOrder: const [SocialProvider.google],
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+          await cubit.submitMailboxCode('123456');
+          expect(cubit.state.mailboxCodeRejected, isTrue);
+          await cubit.submitMailboxCode('482913');
+          await pumpEventQueue();
+
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+          expect(sink.events, [
+            {
+              'name': AuthAnalyticsTracker.startedEvent,
+              'parameters': {'method': 'google', 'flow': 'social'},
+            },
+            {
+              'name': AuthAnalyticsTracker.completedEvent,
+              'parameters': {
+                'method': 'google',
+                'flow': 'social',
+                'outcome': 'verification_required',
+              },
+            },
+            {
+              'name': AuthAnalyticsTracker.completedEvent,
+              'parameters': {
+                'method': 'google',
+                'flow': 'social',
+                'outcome': 'verification_rejected',
+                'failure_reason': 'invalidMailboxCode',
+                'failure_stage': 'mailbox_code',
+              },
+            },
+            {
+              'name': AuthAnalyticsTracker.completedEvent,
+              'parameters': {
+                'method': 'google',
+                'flow': 'social',
+                'outcome': 'success',
+                'newly_registered': 0,
               },
             },
           ]);
