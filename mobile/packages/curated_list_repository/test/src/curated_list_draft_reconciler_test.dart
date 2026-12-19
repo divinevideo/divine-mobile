@@ -419,8 +419,8 @@ void main() {
           base,
           base.copyWith(description: 'Owner description'),
         );
-        final remote = base.copyWith(
-          description: 'Curated video list: Original',
+        final remote = CuratedList.fromJson(
+          base.toJson()..['description'] = 'Curated video list: Original',
         );
         expect(
           CuratedListDraftReconciler.reconcile(draft, remote)!.description,

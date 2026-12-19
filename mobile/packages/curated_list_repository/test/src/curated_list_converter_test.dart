@@ -245,6 +245,35 @@ void main() {
         },
       );
 
+      for (final isPublic in [false, true]) {
+        test('keeps an explicit description through signing metadata and '
+            'reload (public: $isPublic)', () {
+          const text = 'Curated video list: short films from our trip';
+          final now = DateTime.utc(2026);
+          final list = CuratedList(
+            id: 'trip',
+            name: 'Trip',
+            isPublic: isPublic,
+            description: text,
+            videoEventIds: const [],
+            createdAt: now,
+            updatedAt: now,
+          );
+          final cached = CuratedList.fromJson(list.toJson());
+          final tags = isPublic
+              ? CuratedListConverter.toEventTags(cached)
+              : CuratedListConverter.toPrivateMetadataTags(cached);
+          expect(tags, contains(equals(['description', text])));
+          final event = _makeEvent(
+            tags: tags,
+            content: isPublic ? cached.description! : _sealedPayload,
+          );
+          final restored = CuratedListConverter.fromEvent(event)!;
+          expect(restored.isPublic, isPublic);
+          expect(restored.description, text);
+        });
+      }
+
       test('does not expose sealed content as name or description', () {
         final event = _makeEvent(
           tags: [

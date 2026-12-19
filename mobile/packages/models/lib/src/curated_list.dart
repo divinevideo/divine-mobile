@@ -78,9 +78,8 @@ class CuratedList extends Equatable {
   /// paragraph builder, so the constructor is the display boundary, matching
   /// `UserProfile` and `VideoEvent`.
   ///
-  /// An empty [description] is stored as none, and so is anything shaped like
-  /// the filler older app versions published for a list without one (see
-  /// [_isGeneratedDescription]), so it never shows as the owner's own text.
+  /// Only empty descriptions are absent. An owner may type text that looks
+  /// like a legacy public list placeholder.
   CuratedList({
     required this.id,
     required String name,
@@ -106,14 +105,19 @@ class CuratedList extends Equatable {
     this.preservedTags = const [],
     this.preservedPrivateTags = const [],
   }) : name = sanitizeUtf16(name),
-       description = _ownDescription(sanitizeUtf16OrNull(description));
+       description = description == null || description.isEmpty
+           ? null
+           : sanitizeUtf16OrNull(description);
 
   /// Creates a [CuratedList] from a JSON map.
   factory CuratedList.fromJson(Map<String, dynamic> json) => CuratedList(
     id: json['id'] as String,
     name: json['name'] as String,
     pubkey: json['pubkey'] as String?,
-    description: json['description'] as String?,
+    description:
+        json['isPublic'] == false || json['explicitDescription'] == true
+        ? json['description'] as String?
+        : legacyPublicDescription(json['description'] as String?),
     imageUrl: json['imageUrl'] as String?,
     videoEventIds: List<String>.from(json['videoEventIds'] as List? ?? []),
     createdAt: DateTime.parse(json['createdAt'] as String),
@@ -162,7 +166,9 @@ class CuratedList extends Equatable {
       !description.contains('\n') &&
       !description.contains('\r');
 
-  static String? _ownDescription(String? description) =>
+  /// Filters old public data with no reliable marker of author intent.
+  /// Never apply this to edits or private metadata.
+  static String? legacyPublicDescription(String? description) =>
       description == null ||
           description.isEmpty ||
           _isGeneratedDescription(description)
@@ -511,6 +517,11 @@ class CuratedList extends Equatable {
     'name': name,
     'pubkey': pubkey,
     'description': description,
+    // Distinguish a new explicit edit from a cached legacy placeholder.
+    if (isPublic &&
+        description != null &&
+        _isGeneratedDescription(description!))
+      'explicitDescription': true,
     'imageUrl': imageUrl,
     'videoEventIds': videoEventIds,
     'createdAt': createdAt.toIso8601String(),

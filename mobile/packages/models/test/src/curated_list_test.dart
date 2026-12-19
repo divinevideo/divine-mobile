@@ -731,30 +731,26 @@ void main() {
     });
 
     group('generated description', () {
-      test('drops the filler older versions published for the name', () {
+      test('keeps a private description in an older cache row', () {
+        const own = 'Curated video list: Road trip';
+        final json = createSubject(isPublic: false).toJson()
+          ..['description'] = own;
+        expect(CuratedList.fromJson(json).description, own);
+      });
+
+      test('drops public filler when it carries an older name', () {
+        final json = createSubject().toJson()
+          ..['description'] = 'Curated video list: Old name';
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('keeps an explicit edit matching the old placeholder', () {
+        const own = 'Curated video list: Test List';
         final list = createSubject(
-          name: 'Road trip',
-          description: 'Curated video list: Road trip',
-        );
-
-        expect(list.description, isNull);
-      });
-
-      test('drops the filler when it carries an older name', () {
-        expect(
-          createSubject(
-            description: 'Curated video list: Old name',
-          ).description,
-          isNull,
-        );
-      });
-
-      test('drops the filler when a copy sets it again', () {
-        final list = createSubject(description: null).copyWith(
-          description: 'Curated video list: Test List',
-        );
-
-        expect(list.description, isNull);
+          description: null,
+        ).copyWith(description: own);
+        expect(list.description, own);
+        expect(CuratedList.fromJson(list.toJson()).description, own);
       });
 
       test('drops the filler a cached list was saved with', () {
