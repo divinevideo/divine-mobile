@@ -221,32 +221,24 @@ class SeriesPartsPublish {
     final published = progressed.seriesPartsPublished;
     // The rest is cut after where the parts already out end, so cuts moved in
     // the editor since change no part that is out.
-    final windows = switch (progressed.seriesPublishedUntil) {
-      final until? when published > 0 => videoSeriesPartWindowsAfter(
-        rendered.duration,
-        publishedUntil: until,
-        cuts: series.seriesCuts,
-      ),
-      _ => videoSeriesPartWindows(
-        rendered.duration,
-        cuts: series.seriesCuts,
-      ).skip(published).toList(),
-    };
-    final count = published + windows.length;
+    final plan = VideoSeriesPartPlan.remaining(
+      total: rendered.duration,
+      cuts: series.seriesCuts,
+      published: published,
+      publishedUntil: progressed.seriesPublishedUntil,
+    );
     // Only a membership-only retry can succeed without posting a video.
     // Otherwise success would let draft cleanup erase an incomplete series.
-    if (windows.isEmpty && pending == null) {
+    if (plan.windows.isEmpty && pending == null) {
       return const PublishError(PublishErrorKind.generic);
     }
     PublishSuccess? first;
-    for (var offset = 0; offset < windows.length; offset++) {
-      final index = published + offset;
-      final window = windows[offset];
+    for (final (index, window) in plan.indexed) {
       final result = await _publishPart(
         progressed,
         index: index,
         window: window,
-        count: count,
+        count: plan.count,
         cut: cut,
         publishPart: publishPart,
       );
