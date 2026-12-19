@@ -448,6 +448,28 @@ class InstallHooksTest(unittest.TestCase):
             ],
         )
 
+    def test_pre_push_runs_files_whose_integration_tag_is_not_on_the_first_directive(self):
+        # package:test reads suite tags from the first directive only, so this
+        # file's tests run under --exclude-tags integration.
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "import 'package:test/test.dart';\n"
+            "@Tags(['integration'])\n"
+            "import 'dart:io';\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/example_test.dart"
+            ],
+        )
+
     def test_pre_push_runs_tests_containing_integration_tag_examples(self):
         path = "test/example_test.dart"
         self.commit_test_files(path)
