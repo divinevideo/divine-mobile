@@ -227,10 +227,24 @@ class SeriesPartsPublish {
       );
       await _drafts.saveDraft(progressed);
     }
-    // Only a membership-only retry can succeed without posting a video.
-    // Otherwise success would let draft cleanup erase an incomplete series.
+    // With nothing left to cut, a retry finishes a series whose timeline is
+    // all out, for example once the footage still to post was deleted. It
+    // fails when only the render ends early: finishing would let draft
+    // cleanup erase footage that was never posted.
     if (plan.windows.isEmpty && pending == null) {
-      return const PublishError(PublishErrorKind.generic);
+      final timelinePosted =
+          progressed.seriesPartsPublished > 0 &&
+          progressed
+              .copyWith(
+                clearFinalRenderedClip: true,
+                skipUpdateLastModified: true,
+              )
+              .remainingSeriesPlan
+              .windows
+              .isEmpty;
+      return timelinePosted
+          ? const PublishSuccess()
+          : const PublishError(PublishErrorKind.generic);
     }
     PublishSuccess? first;
     for (final (index, window) in plan.indexed) {
