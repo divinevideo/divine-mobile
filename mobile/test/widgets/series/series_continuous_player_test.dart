@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -156,6 +157,9 @@ List<Object?> _jumps(List<MethodCall> calls) => [
 
 void main() {
   group(SeriesContinuousPlayer, () {
+    // Other player suites share the registry in the optimized test isolate.
+    setUp(DivineVideoPlayerController.resetIdCounterForTesting);
+
     Widget buildSubject({
       required ValueChanged<int> onUnavailable,
       int startIndex = 0,
@@ -195,7 +199,11 @@ void main() {
 
     Future<void> unmount(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox.shrink());
+      // The cubit cancels its subscriptions before disposing the player.
+      // Cancellation crosses the real event loop, which pump alone misses.
+      await tester.runAsync(pumpEventQueue);
       await tester.pump();
+      expect(DivineVideoPlayerController.liveControllerCount, 0);
     }
 
     testWidgets('ignores a delayed tap across a host interruption', (
