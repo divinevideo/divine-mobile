@@ -27,12 +27,10 @@ This is why the Play AAB and App Store IPA steps in `codemagic.yaml` call
 | Adding or upgrading a dependency with native code | No |
 | Flutter or engine version | No |
 
-Shorebird detects native and asset diffs and **refuses** to build the patch.
-That refusal is a correctness guard: a patch that disagrees with the binary it
-lands on produces crashes that are extremely hard to diagnose in the field.
-
-`--allow-native-diffs` and `--allow-asset-diffs` override the guard. Do not add
-them. If a fix needs native changes, it needs a store release.
+Divine's patch workflow rejects changes to native and asset sources. Keep the
+CLI's artifact checks enabled by leaving `--allow-native-diffs` and
+`--allow-asset-diffs` unset. Fixes that need native or bundled asset changes
+require a store release.
 
 ## How Divine is set up
 
@@ -144,13 +142,18 @@ Move the app, CI, and store build pins together. During the Flutter 3.44
 release train, Shorebird's 3.44.0 engine crashed at launch in the Dart async
 FFI path used by `cupertino_http`. Recovery required moving every build pin
 to the refreshed 3.44.9 engine. Add new pairs to the installer and its
-configuration tests, and retain every pair still needed by a patchable release.
+configuration tests, and retain the legacy pair for patchable releases.
 
-For a patch, `PATCH_FLUTTER_VERSION` selects the SDK and its pinned CLI on the
-build machine. Both platforms check the Flutter version, CLI version, and full
-CLI revision against private release provenance before checking out the patch
-branch. Shorebird resolves the patch engine from the release itself, so the
-patch command takes no `--flutter-version`.
+Both patch workflows pin Flutter 3.47.9 and Shorebird 1.6.138. Shorebird
+1.6.159 automatically includes changed Flutter assets in patches for releases
+built with Flutter 3.50.2 or newer. Use a store release to deliver fixes for
+builds made with the new toolchain while Divine requires Dart-only patches.
+[Shorebird asset support](https://docs.shorebird.dev/code-push/assets/)
+
+Both platforms check the Flutter version, CLI version, and full CLI revision
+against private release provenance before checking out the patch branch.
+Shorebird resolves the patch engine from the release itself, so the patch
+command takes no `--flutter-version`.
 
 ## Public community Rooms configuration
 
@@ -474,10 +477,6 @@ test-backed.
    isolated app source. Use:
    - `CONFIRM_PATCH` = `YES` (defaults to `NO`; the build aborts otherwise)
    - `RELEASE_VERSION` = the exact release string, e.g. `1.0.9+247`
-   - `PATCH_FLUTTER_VERSION` = the Flutter version in the original release
-     build log. The default is `3.50.3`. Select `3.47.9` for releases made
-     with Shorebird 1.6.138. If verification rejects the pair, check the
-     release record before retrying.
    - iOS only: `XCODE_VERSION` = the Xcode version in the original release
      build log; it defaults to the version `ios-build` pins. Releases recorded
      with an Xcode build ID in provenance reject a patch built with any other.
@@ -690,14 +689,10 @@ To upgrade Shorebird, review a tagged CLI revision, update the 40-character CLI
 SHA and expected version together, then run the CI configuration tests. Never
 replace the revision pin with a branch or tag.
 
-**Upgrading strands every release recorded under the old pin.** Provenance
-records `shorebird_cli_version` and `shorebird_cli_revision`, and the patch
-workflow refuses to patch a release whose recorded CLI does not match the
-pinned one. Moving the pin therefore makes every existing release permanently
-unpatchable — the record is create-only and must not be rewritten to match.
-Sequence an upgrade as: merge the pin bump, cut a **new** store release under
-the new pin, and patch only releases recorded under it. Never upgrade while a
-shipped release is the only thing standing between production and a hot fix.
+**The patch pin determines which releases can receive patches.** Provenance
+records `shorebird_cli_version` and `shorebird_cli_revision`, and the workflow
+requires a match before source checkout. The store-build pin can advance while
+the patch workflow keeps the legacy pair. Keep provenance records create-only.
 
 **Retiring an Xcode image strands iOS releases recorded under it.** Provenance
 records the Xcode build ID an iOS release was archived with, and patch

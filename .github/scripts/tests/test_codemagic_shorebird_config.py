@@ -679,7 +679,7 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             r"(?s)&shorebird_install.*?script: \|\n\s+set -euo pipefail\n",
         )
 
-    def test_patch_toolchains_follow_the_selected_release(self) -> None:
+    def test_patch_workflows_use_only_the_legacy_toolchain(self) -> None:
         workflows = self._resolved_config()["workflows"]
         pins = {
             "3.50.3": ("Shorebird 1.6.159", "4a9958649e6c997fdfe07ac296de44894446beb8"),
@@ -690,13 +690,10 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             self.assertEqual("3.50.3", release["flutter"])
             self.assertEqual("3.50.3", release["vars"]["FLUTTER_VERSION"])
             patch = workflows[f"{platform}-patch"]
-            choice = patch["inputs"]["PATCH_FLUTTER_VERSION"]
-            self.assertEqual("choice", choice["type"])
-            self.assertEqual(release["flutter"], choice["default"])
-            self.assertCountEqual(pins, choice["options"])
+            self.assertNotIn("PATCH_FLUTTER_VERSION", patch["inputs"])
             for value in (patch["environment"]["flutter"],
                           patch["environment"]["vars"]["FLUTTER_VERSION"]):
-                self.assertEqual("${{ inputs.PATCH_FLUTTER_VERSION }}", value)
+                self.assertEqual("3.47.9", value)
 
             steps = {step["name"]: step["script"] for step in patch["scripts"]}
             verify = steps["Verify private Shorebird release provenance"]
@@ -720,6 +717,28 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                         self.assertEqual(" ".join(pins[version]), result.stdout.strip())
                     else:
                         self.assertNotEqual(0, result.returncode)
+
+    def test_patch_confirmation_refuses_new_toolchains_before_install(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        for platform in ("ios", "android"):
+            first, installer, *_ = workflows[f"{platform}-patch"]["scripts"]
+            self.assertEqual("Confirm patch to production", first["name"])
+            self.assertEqual("Install Shorebird", installer["name"])
+            script = first["script"].replace("${{ inputs.CONFIRM_PATCH }}", "YES")
+            script = script.replace("${{ inputs.RELEASE_VERSION }}", "1.2.3+456")
+            script = script.replace("${{ inputs.DEFAULT_ENV }}", "PRODUCTION")
+            for version in ("3.47.9", "3.50.3", ""):
+                with self.subTest(platform=platform, flutter=version):
+                    result = subprocess.run(
+                        ["bash", "-c", script],
+                        env={"PATH": os.environ["PATH"], "FLUTTER_VERSION": version},
+                        text=True, capture_output=True,
+                    )
+                    if version == "3.47.9":
+                        self.assertEqual(0, result.returncode, result.stderr)
+                    else:
+                        self.assertNotEqual(0, result.returncode)
+                        self.assertIn("Patch publishing requires Flutter 3.47.9", result.stderr)
 
     def test_shorebird_cli_install_is_pinned_to_a_full_commit(self) -> None:
         self.assertRegex(
@@ -777,12 +796,20 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         mobile_ci_versions = set(
             re.findall(r'flutter-version: "([^"]+)"', self.mobile_ci_contents)
         )
-        codemagic_flutter_versions = set(
-            re.findall(r"^\s+flutter: ([0-9]+\.[0-9]+\.[0-9]+)$", self.contents, re.MULTILINE)
-        )
-        shorebird_release_versions = set(
-            re.findall(r"^\s+FLUTTER_VERSION: ([0-9]+\.[0-9]+\.[0-9]+)$", self.contents, re.MULTILINE)
-        )
+        workflows = self._resolved_config()["workflows"]
+        build_environments = [
+            workflow.get("environment", {})
+            for name, workflow in workflows.items()
+            if name not in ("ios-patch", "android-patch")
+        ]
+        codemagic_flutter_versions = {
+            environment["flutter"] for environment in build_environments
+            if "flutter" in environment
+        }
+        shorebird_release_versions = {
+            workflows[f"{platform}-build"]["environment"]["vars"]["FLUTTER_VERSION"]
+            for platform in ("ios", "android")
+        }
 
         self.assertEqual({expected}, mobile_ci_versions)
         self.assertEqual({expected}, codemagic_flutter_versions)

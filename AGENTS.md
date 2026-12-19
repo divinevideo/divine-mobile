@@ -364,9 +364,12 @@ These issues stay report-only regardless of assignee; see `<context-dir>/AGENT_T
   `flutter build`. That command links the Shorebird updater into the engine —
   a store artifact built with plain `flutter build` is **permanently
   unpatchable**. Never swap those steps back in `codemagic.yaml`.
-- Never add `--allow-native-diffs` or `--allow-asset-diffs`. Shorebird's
-  refusal to patch across native or asset changes is a correctness guard; a fix
-  needing native changes needs a store release.
+- Never add `--allow-native-diffs` or `--allow-asset-diffs`. Fixes that need
+  native or bundled asset changes require a store release.
+- Manual patch workflows accept only releases built with Flutter 3.47.9 and
+  Shorebird 1.6.138. Newer Shorebird toolchains can automatically ship changed
+  Flutter assets. Deliver fixes for releases built with those toolchains
+  through a store release while Divine requires Dart-only patches.
 - Patches are manual-only, gated behind `CONFIRM_PATCH`, and published to the
   Shorebird `staging` track first. Validate the staged patch, then promote it
   to `stable`. Rollback exists, but it is emergency recovery rather than a
