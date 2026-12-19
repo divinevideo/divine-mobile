@@ -173,25 +173,25 @@ class ReportRetryService {
       // newly queued report behind it.
       final due = rows
           .where((row) => force || _delayFor(row) <= Duration.zero)
-          .take(_config.maxReportsPerSweep)
-          .toList();
-      if (due.isNotEmpty && await _isOfflineSafely()) {
-        // No destination is reachable, so nothing is attempted or charged and
-        // no timer is armed; the reconnect trigger drives the reports.
-        offline = true;
-        Log.debug(
-          'device offline; keeping ${due.length} due report(s) without '
-          'charging an attempt',
-          name: 'ReportRetryService',
-          category: LogCategory.system,
-        );
-        return;
-      }
+          .take(_config.maxReportsPerSweep);
       for (final candidate in due) {
         if (_disposed || !_foreground) break;
         // A late acknowledgement may retire a later row during this sweep.
         final row = await _dao.getById(candidate.reportId);
         if (row == null) continue;
+        // A sweep can spend time delivering earlier rows. Check again before
+        // each report so a mid-sweep disconnect leaves later rows uncharged.
+        offline = await _isOfflineSafely();
+        if (_disposed || !_foreground) break;
+        if (offline) {
+          Log.debug(
+            'device offline; keeping due reports without charging an attempt',
+            name: 'ReportRetryService',
+            category: LogCategory.system,
+          );
+          // Do not arm a timer; reconnect drives the remaining reports.
+          break;
+        }
         // A hung relay does not hold the support ticket or moderation DM.
         await Future.wait(
           ReportChannel.values

@@ -63,6 +63,7 @@ void main() {
     int relayAttempts = 0,
     int zendeskAttempts = 0,
     DateTime? lastAttemptAt,
+    DateTime? createdAt,
   }) => PendingReport(
     reportId: reportId,
     userPubkey: user,
@@ -73,7 +74,7 @@ void main() {
     relayAttempts: relayAttempts,
     zendeskAttempts: zendeskAttempts,
     lastAttemptAt: lastAttemptAt,
-    createdAt: DateTime.utc(2026, 5),
+    createdAt: createdAt ?? DateTime.utc(2026, 5),
   );
 
   ReportRetryService buildService({
@@ -458,6 +459,30 @@ void main() {
           expect(row!.attemptsOf(channel), 0, reason: channel.name);
         }
       });
+
+      test(
+        'stops before charging later reports when the network drops',
+        () async {
+          await dao.enqueue(makeReport(reportId: 'r1'));
+          await dao.enqueue(
+            makeReport(reportId: 'r2', createdAt: DateTime.utc(2026, 5, 2)),
+          );
+          var offline = false;
+          driver.onCall = (_) => offline = true;
+          final service = buildService(isOffline: () async => offline);
+          addTearDown(service.dispose);
+
+          await service.sweep();
+
+          expect(driver.calls, isNotEmpty);
+          expect(driver.calls, everyElement(startsWith('r1:')));
+          final kept = (await dao.getById('r2'))!;
+          expect(kept.lastAttemptAt, isNull);
+          for (final channel in ReportChannel.values) {
+            expect(kept.attemptsOf(channel), 0);
+          }
+        },
+      );
 
       test('an offline pass schedules no retry', () async {
         await dao.enqueue(makeReport(reportId: 'r1'));
