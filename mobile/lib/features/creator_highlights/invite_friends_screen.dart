@@ -9,6 +9,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/creator_highlights/invite_friends_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -60,6 +61,8 @@ class _InviteFriendsViewState extends State<_InviteFriendsView> {
   void _share(BuildContext buttonContext) {
     // Resolve the iPad anchor now, while the button is mounted.
     final origin = shareAnchorForContext(buttonContext);
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final sharer = providers.read(authServiceProvider).currentPublicKeyHex;
     runDetached(
       context.read<InviteFriendsCubit>().share(
         _message.text,
@@ -69,6 +72,15 @@ class _InviteFriendsViewState extends State<_InviteFriendsView> {
             ShareParams(text: text),
             sharePositionOrigin: origin,
           );
+          // The sheet can outlive this page. Credit the share anyway, but only
+          // while the account that started it is still active.
+          if (result.status == ShareResultStatus.success &&
+              providers.read(authServiceProvider).currentPublicKeyHex ==
+                  sharer) {
+            providers.read(reportQuestActionProvider)(
+              QuestAppAction.inviteLinkShared,
+            );
+          }
           return switch (result.status) {
             ShareResultStatus.success => InviteShareOutcome.shared,
             ShareResultStatus.dismissed => InviteShareOutcome.dismissed,
@@ -88,12 +100,6 @@ class _InviteFriendsViewState extends State<_InviteFriendsView> {
   void _onStatus(BuildContext context, InviteFriendsState state) {
     switch (state.status) {
       case InviteShareStatus.shared:
-        if (state.lastOutcome == InviteShareOutcome.shared) {
-          ProviderScope.containerOf(
-            context,
-            listen: false,
-          ).read(reportQuestActionProvider)(QuestAppAction.inviteLinkShared);
-        }
         // Never pop a route that arrived while the sheet was up.
         if (ModalRoute.of(context)?.isCurrent ?? false) _leave();
       case InviteShareStatus.failed:
