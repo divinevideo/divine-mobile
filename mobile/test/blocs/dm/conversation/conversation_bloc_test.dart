@@ -719,63 +719,6 @@ void main() {
           return bloc;
         }
 
-        test(
-          'a reply started during restore stays a reply after restore',
-          () async {
-            final sent = Completer<List<NIP17SendResult>>();
-            final entered = Completer<void>();
-            when(
-              () => mockDmRepository.sendGroupMessage(
-                backgroundDelivery: true,
-                recipientPubkeys: const [recipientPubkey, senderPubkey],
-                content: 'Reply',
-              ),
-            ).thenAnswer((_) {
-              entered.complete();
-              return sent.future;
-            });
-
-            final bloc = buildBloc()..add(const ConversationStarted());
-            addTearDown(bloc.close);
-            await untilCalled(
-              () => mockDmRepository.watchMessages(conversationId),
-            );
-            thread.add(const []);
-            queue.add(const []);
-            await _waitForConversationState(
-              bloc,
-              (state) => state.status == ConversationStatus.loaded,
-            );
-            expect(bloc.state.messages, isEmpty);
-            bloc.add(
-              const ConversationMessageSent(
-                recipientPubkeys: [recipientPubkey, senderPubkey],
-                content: 'Reply',
-                historyMayBeIncomplete: true,
-              ),
-            );
-            await entered.future;
-            thread.add(const [testMessage]);
-            await _waitForConversationState(
-              bloc,
-              (state) => state.messages.isNotEmpty,
-            );
-            sent.complete([
-              NIP17SendResult.success(
-                rumorEventId: sentEventId,
-                messageEventId: sentEventId,
-                recipientPubkey: recipientPubkey,
-              ),
-            ]);
-            await _waitForConversationState(
-              bloc,
-              (state) => state.sendStatus == SendStatus.sent,
-            );
-            expect(bloc.state.sentMessageCount, 1);
-            expect(bloc.state.createdGroupChatCount, 0);
-          },
-        );
-
         test('stays on screen until its stored copy is in', () async {
           final bloc = await startSending(_outgoingDm(id: messageId));
 
@@ -1098,11 +1041,12 @@ void main() {
             ),
             // Soft-unconfirmed: the durable queue keeps the pending bubble and
             // the retry sweep re-drives it, so surface no failure — treated as
-            // optimistically sent with no retry payload. This is the result
-            // every production send gets, so it must count the message.
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1),
+            // optimistically sent with no retry payload.
+            isA<ConversationState>().having(
+              (s) => s.sendStatus,
+              'sendStatus',
+              SendStatus.sent,
+            ),
           ],
         );
 
@@ -1341,175 +1285,11 @@ void main() {
               'sendStatus',
               SendStatus.sending,
             ),
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
-                .having(
-                  (s) => s.createdGroupChatCount,
-                  'createdGroupChatCount',
-                  0,
-                ),
-          ],
-        );
-
-        blocTest<ConversationBloc, ConversationState>(
-          'increments createdGroupChatCount only for the first message in an '
-          'empty group conversation',
-          setUp: () {
-            when(
-              () => mockDmRepository.sendGroupMessage(
-                backgroundDelivery: true,
-                recipientPubkeys: const [recipientPubkey, senderPubkey],
-                content: 'Hello group',
-              ),
-            ).thenAnswer(
-              (_) async => [
-                NIP17SendResult.success(
-                  rumorEventId: sentEventId,
-                  messageEventId: sentEventId,
-                  recipientPubkey: recipientPubkey,
-                ),
-                NIP17SendResult.success(
-                  rumorEventId: sentEventId,
-                  messageEventId: sentEventId,
-                  recipientPubkey: senderPubkey,
-                ),
-              ],
-            );
-          },
-          seed: () =>
-              const ConversationState(status: ConversationStatus.loaded),
-          build: buildBloc,
-          act: (bloc) => bloc.add(
-            const ConversationMessageSent(
-              recipientPubkeys: [recipientPubkey, senderPubkey],
-              content: 'Hello group',
-            ),
-          ),
-          expect: () => [
             isA<ConversationState>().having(
               (s) => s.sendStatus,
               'sendStatus',
-              SendStatus.sending,
+              SendStatus.sent,
             ),
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
-                .having(
-                  (s) => s.createdGroupChatCount,
-                  'createdGroupChatCount',
-                  1,
-                ),
-          ],
-        );
-
-        for (final status in [
-          ConversationStatus.initial,
-          ConversationStatus.loading,
-          ConversationStatus.error,
-        ]) {
-          blocTest<ConversationBloc, ConversationState>(
-            'does not increment createdGroupChatCount for a group send while '
-            'history is ${status.name}',
-            setUp: () {
-              when(
-                () => mockDmRepository.sendGroupMessage(
-                  backgroundDelivery: true,
-                  recipientPubkeys: const [recipientPubkey, senderPubkey],
-                  content: 'Reply',
-                ),
-              ).thenAnswer(
-                (_) async => [
-                  NIP17SendResult.success(
-                    rumorEventId: sentEventId,
-                    messageEventId: sentEventId,
-                    recipientPubkey: recipientPubkey,
-                  ),
-                ],
-              );
-            },
-            // An existing group whose history has not been read yet looks
-            // empty; a reply sent then must not count as starting the group.
-            seed: () => ConversationState(status: status),
-            build: buildBloc,
-            act: (bloc) => bloc.add(
-              const ConversationMessageSent(
-                recipientPubkeys: [recipientPubkey, senderPubkey],
-                content: 'Reply',
-              ),
-            ),
-            expect: () => [
-              isA<ConversationState>().having(
-                (s) => s.sendStatus,
-                'sendStatus',
-                SendStatus.sending,
-              ),
-              isA<ConversationState>()
-                  .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                  .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
-                  .having(
-                    (s) => s.createdGroupChatCount,
-                    'createdGroupChatCount',
-                    0,
-                  ),
-            ],
-          );
-        }
-
-        blocTest<ConversationBloc, ConversationState>(
-          'does not increment createdGroupChatCount when replying in a group '
-          'with existing messages',
-          setUp: () {
-            when(
-              () => mockDmRepository.sendGroupMessage(
-                backgroundDelivery: true,
-                recipientPubkeys: const [recipientPubkey, senderPubkey],
-                content: 'Reply',
-              ),
-            ).thenAnswer(
-              (_) async => [
-                NIP17SendResult.success(
-                  rumorEventId: sentEventId,
-                  messageEventId: sentEventId,
-                  recipientPubkey: recipientPubkey,
-                ),
-              ],
-            );
-          },
-          seed: () => const ConversationState(
-            status: ConversationStatus.loaded,
-            messages: [
-              DmMessage(
-                id: 'existing-1',
-                conversationId: conversationId,
-                senderPubkey: recipientPubkey,
-                content: 'Prior message',
-                createdAt: 1700000000,
-                giftWrapId: 'wrap-1',
-              ),
-            ],
-          ),
-          build: buildBloc,
-          act: (bloc) => bloc.add(
-            const ConversationMessageSent(
-              recipientPubkeys: [recipientPubkey, senderPubkey],
-              content: 'Reply',
-            ),
-          ),
-          expect: () => [
-            isA<ConversationState>().having(
-              (s) => s.sendStatus,
-              'sendStatus',
-              SendStatus.sending,
-            ),
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
-                .having(
-                  (s) => s.createdGroupChatCount,
-                  'createdGroupChatCount',
-                  0,
-                ),
           ],
         );
 
@@ -1779,9 +1559,6 @@ void main() {
               ],
             );
           },
-          // A loaded, empty group: this queued first message starts it.
-          seed: () =>
-              const ConversationState(status: ConversationStatus.loaded),
           build: buildBloc,
           act: (bloc) => bloc.add(
             const ConversationMessageSent(
@@ -1795,16 +1572,11 @@ void main() {
               'sendStatus',
               SendStatus.sending,
             ),
-            // Every production group send ends here, so it must count the
-            // message and the new group.
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
-                .having(
-                  (s) => s.createdGroupChatCount,
-                  'createdGroupChatCount',
-                  1,
-                ),
+            isA<ConversationState>().having(
+              (s) => s.sendStatus,
+              'sendStatus',
+              SendStatus.sent,
+            ),
           ],
         );
       });
@@ -2015,6 +1787,304 @@ void main() {
       });
     });
 
+    group('new message reports', () {
+      const groupRecipients = [recipientPubkey, recipientPubkey2];
+      const queued = NIP17SendResult.failure(
+        'Awaiting relay confirmation',
+        retryablePending: true,
+      );
+
+      late List<String> reports;
+
+      ConversationBloc buildReportingBloc() => ConversationBloc(
+        dmRepository: mockDmRepository,
+        conversationId: conversationId,
+        videoOutbox: mockVideoOutbox,
+        onMessageSent: () => reports.add('message'),
+        onGroupChatCreated: () => reports.add('group'),
+      );
+
+      /// Stubs both send paths with [answer], which runs once the repository
+      /// has been asked to send.
+      void stubSend(Future<NIP17SendResult> Function() answer) {
+        when(
+          () => mockDmRepository.sendMessage(
+            backgroundDelivery: true,
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+          ),
+        ).thenAnswer((_) => answer());
+        when(
+          () => mockDmRepository.sendGroupMessage(
+            backgroundDelivery: true,
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            content: any(named: 'content'),
+          ),
+        ).thenAnswer((_) async {
+          final result = await answer();
+          return [result, result];
+        });
+      }
+
+      void stubHistory({bool isRestoring = false}) {
+        when(
+          () => mockDmRepository.isRecoveringHistory,
+        ).thenReturn(isRestoring);
+        when(
+          () => mockDmRepository.hasAttemptedHistoryRecovery,
+        ).thenReturn(true);
+        when(
+          () => mockDmRepository.hasCompletedHistoryRecoveryBefore,
+        ).thenReturn(!isRestoring);
+      }
+
+      setUp(() {
+        reports = [];
+        stubHistory();
+      });
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports an accepted 1:1 message once',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports a message whose self copy is still pending',
+        setUp: () => stubSend(
+          () async => NIP17SendResult.success(
+            rumorEventId: sentEventId,
+            messageEventId: sentEventId,
+            recipientPubkey: recipientPubkey,
+            selfWrapPublished: false,
+          ),
+        ),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports the group chat too for the first message in an empty group',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Hello',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message', 'group'])),
+      );
+
+      for (final recipients in [
+        const [recipientPubkey],
+        groupRecipients,
+      ]) {
+        test('still reports a send to ${recipients.length} accepted after the '
+            'bloc closed', () async {
+          final accepted = Completer<NIP17SendResult>();
+          final entered = Completer<void>();
+          stubSend(() {
+            entered.complete();
+            return accepted.future;
+          });
+          final bloc = buildReportingBloc()
+            ..emit(
+              const ConversationState(status: ConversationStatus.loaded),
+            )
+            ..add(
+              ConversationMessageSent(
+                recipientPubkeys: recipients,
+                content: 'Hello',
+              ),
+            );
+          await entered.future;
+
+          await bloc.close();
+          expect(reports, isEmpty);
+          accepted.complete(queued);
+          await pumpEventQueue();
+
+          expect(
+            reports,
+            equals(['message', if (recipients.length > 1) 'group']),
+          );
+        });
+      }
+
+      for (final status in [
+        ConversationStatus.initial,
+        ConversationStatus.loading,
+        ConversationStatus.error,
+      ]) {
+        blocTest<ConversationBloc, ConversationState>(
+          'does not report a group chat while history is ${status.name}',
+          setUp: () => stubSend(() async => queued),
+          // An existing group whose history has not been read yet looks
+          // empty; a reply sent then must not count as starting the group.
+          seed: () => ConversationState(status: status),
+          build: buildReportingBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: groupRecipients,
+              content: 'Reply',
+            ),
+          ),
+          verify: (_) => expect(reports, equals(['message'])),
+        );
+      }
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does not report a group chat for a reply in a group with messages',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(
+          status: ConversationStatus.loaded,
+          messages: [testMessage],
+        ),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Reply',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does not report a group chat when the send began during a restore '
+        'that has finished since',
+        setUp: () => stubSend(() async => queued),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Reply',
+            historyMayBeIncomplete: true,
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does not report a group chat when a restore began during the send',
+        setUp: () => stubSend(() async {
+          stubHistory(isRestoring: true);
+          return queued;
+        }),
+        seed: () => const ConversationState(status: ConversationStatus.loaded),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: groupRecipients,
+            content: 'Reply',
+          ),
+        ),
+        verify: (_) => expect(reports, equals(['message'])),
+      );
+
+      for (final (name, result) in const [
+        ('blocked', NIP17SendResult.blocked('Refused')),
+        ('oversized', NIP17SendResult.tooLong('Too long')),
+        ('failed', NIP17SendResult.failure('Storage failed')),
+      ]) {
+        for (final recipients in [
+          const [recipientPubkey],
+          groupRecipients,
+        ]) {
+          blocTest<ConversationBloc, ConversationState>(
+            'reports nothing for a $name send to ${recipients.length}',
+            setUp: () => stubSend(() async => result),
+            seed: () =>
+                const ConversationState(status: ConversationStatus.loaded),
+            build: buildReportingBloc,
+            act: (bloc) => bloc.add(
+              ConversationMessageSent(
+                recipientPubkeys: recipients,
+                content: 'Hello',
+              ),
+            ),
+            verify: (bloc) {
+              verify(
+                () => recipients.length == 1
+                    ? mockDmRepository.sendMessage(
+                        backgroundDelivery: true,
+                        recipientPubkey: recipientPubkey,
+                        content: 'Hello',
+                      )
+                    : mockDmRepository.sendGroupMessage(
+                        backgroundDelivery: true,
+                        recipientPubkeys: groupRecipients,
+                        content: 'Hello',
+                      ),
+              ).called(1);
+              expect(reports, isEmpty);
+            },
+          );
+        }
+      }
+
+      blocTest<ConversationBloc, ConversationState>(
+        'reports nothing when a self-copy retry reaches a relay',
+        setUp: () =>
+            when(
+              () => mockDmRepository.recoverSelfWrap(
+                rumorId: messageId,
+                resetRetryBudget: true,
+              ),
+            ).thenAnswer(
+              (_) async => NIP17SendResult.success(
+                rumorEventId: messageId,
+                messageEventId: sentEventId,
+                recipientPubkey: senderPubkey,
+              ),
+            ),
+        build: buildReportingBloc,
+        act: (bloc) => bloc.add(
+          const ConversationSelfWrapRecoveryRequested(rumorIds: [messageId]),
+        ),
+        verify: (bloc) {
+          expect(bloc.state.sendStatus, equals(SendStatus.sent));
+          expect(reports, isEmpty);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'keeps the send accepted when a report throws',
+        setUp: () => stubSend(() async => queued),
+        build: () => ConversationBloc(
+          dmRepository: mockDmRepository,
+          conversationId: conversationId,
+          videoOutbox: mockVideoOutbox,
+          onMessageSent: () => throw Exception('report failed'),
+        ),
+        act: (bloc) => bloc.add(
+          const ConversationMessageSent(
+            recipientPubkeys: [recipientPubkey],
+            content: 'Hello',
+          ),
+        ),
+        verify: (bloc) =>
+            expect(bloc.state.sendStatus, equals(SendStatus.sent)),
+      );
+    });
+
     group('event transformers', () {
       group('concurrent() on $ConversationMessageSent', () {
         late Completer<NIP17SendResult> slowFirstSend;
@@ -2100,13 +2170,11 @@ void main() {
             ),
             // The SECOND send completes while the first is still parked —
             // this emission proves the second never waited.
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1),
-            // Then the first send completes and increments sentMessageCount.
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 2),
+            isA<ConversationState>().having(
+              (s) => s.sendStatus,
+              'sendStatus',
+              SendStatus.sent,
+            ),
           ],
         );
 
@@ -2164,19 +2232,19 @@ void main() {
           },
           expect: () => [
             // Both handlers start together; the second's identical `sending`
-            // emit is suppressed by state equality. Each completion increments
-            // `sentMessageCount` so both sends are observable.
+            // emit is suppressed by state equality, as is the second `sent`.
+            // The two repository calls verified below prove the second event
+            // was processed, not dropped.
             isA<ConversationState>().having(
               (s) => s.sendStatus,
               'sendStatus',
               SendStatus.sending,
             ),
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 1),
-            isA<ConversationState>()
-                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-                .having((s) => s.sentMessageCount, 'sentMessageCount', 2),
+            isA<ConversationState>().having(
+              (s) => s.sendStatus,
+              'sendStatus',
+              SendStatus.sent,
+            ),
           ],
           verify: (_) {
             verify(
@@ -2359,12 +2427,6 @@ void main() {
           ),
           isA<ConversationState>()
               .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
-              .having((s) => s.sentMessageCount, 'sentMessageCount', 0)
-              .having(
-                (s) => s.createdGroupChatCount,
-                'createdGroupChatCount',
-                0,
-              )
               .having(
                 (s) => s.lastPartialSend,
                 'lastPartialSend cleared on full recovery',
@@ -3359,8 +3421,6 @@ void main() {
           ConversationStatus.initial,
           <DmMessage>[],
           SendStatus.idle,
-          0,
-          0,
           <String>{},
           null,
           <OutgoingDm>[],

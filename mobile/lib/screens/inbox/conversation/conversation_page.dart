@@ -18,12 +18,14 @@ import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_gate.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Conversation detail page (single DM thread).
@@ -212,6 +214,16 @@ class _ConversationBlocScope extends ConsumerWidget {
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final authService = ref.watch(authServiceProvider);
     final currentPubkey = authService.currentPublicKeyHex ?? '';
+    final providers = ProviderScope.containerOf(context, listen: false);
+
+    // A send can be queued after this route closes. Credit it only if the
+    // account that started it is still the active account.
+    void reportQuest(QuestAppAction action) {
+      if (providers.read(authServiceProvider).currentPublicKeyHex ==
+          currentPubkey) {
+        providers.read(reportQuestActionProvider)(action);
+      }
+    }
 
     return MultiBlocProvider(
       providers: [
@@ -238,6 +250,9 @@ class _ConversationBlocScope extends ConsumerWidget {
             dmRepository: dmRepository,
             conversationId: conversationId,
             videoOutbox: videoOutbox,
+            onMessageSent: () => reportQuest(QuestAppAction.messageSent),
+            onGroupChatCreated: () =>
+                reportQuest(QuestAppAction.groupChatCreated),
           )..add(const ConversationStarted()),
         ),
         // Qualifies the empty state: `watchMessages` is a local DB stream, so

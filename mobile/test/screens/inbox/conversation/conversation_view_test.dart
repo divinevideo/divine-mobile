@@ -49,7 +49,6 @@ import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/short_link_provider.dart';
-import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/watermark_download_provider.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -82,7 +81,6 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:profile_repository/profile_repository.dart';
-import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -449,127 +447,6 @@ void main() {
           ? app
           : MockGoRouterProvider(goRouter: goRouter, child: app);
     }
-
-    group('30 Days of Divine quest reports', () {
-      const secondPeer =
-          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
-      late List<QuestAppAction> reported;
-
-      setUp(() {
-        reported = [];
-        stubNobodyHiddenFromDms();
-      });
-
-      Future<void> pumpSend(
-        WidgetTester tester, {
-        required SendStatus outcome,
-        List<String>? counterparties,
-        int sentMessageCount = 1,
-        int createdGroupChatCount = 0,
-        DmRestoreStatusState? restoreStatus,
-      }) async {
-        await tester.pumpWidget(
-          buildSubject(
-            counterparties: counterparties,
-            restoreStatus: restoreStatus,
-            previousState: const ConversationState(
-              status: ConversationStatus.loaded,
-              sendStatus: SendStatus.sending,
-            ),
-            state: ConversationState(
-              status: ConversationStatus.loaded,
-              sendStatus: outcome,
-              sentMessageCount: sentMessageCount,
-              createdGroupChatCount: createdGroupChatCount,
-            ),
-            extraOverrides: [
-              reportQuestActionProvider.overrideWithValue(reported.add),
-            ],
-          ),
-        );
-        await tester.pump();
-      }
-
-      testWidgets('reports a sent message', (tester) async {
-        await pumpSend(tester, outcome: SendStatus.sent);
-
-        expect(reported, equals([QuestAppAction.messageSent]));
-      });
-
-      testWidgets('reports a message and a group chat when creating a group', (
-        tester,
-      ) async {
-        await pumpSend(
-          tester,
-          outcome: SendStatus.sent,
-          counterparties: const [otherPubkey, secondPeer],
-          createdGroupChatCount: 1,
-        );
-
-        expect(
-          reported,
-          equals([QuestAppAction.messageSent, QuestAppAction.groupChatCreated]),
-        );
-      });
-
-      testWidgets(
-        'reports only a message when a group is sent to while DM history is '
-        'still being restored',
-        (tester) async {
-          // An existing group whose history has not been restored yet loads
-          // empty, so its reply looks like the start of a new group.
-          await pumpSend(
-            tester,
-            outcome: SendStatus.sent,
-            counterparties: const [otherPubkey, secondPeer],
-            createdGroupChatCount: 1,
-            restoreStatus: const DmRestoreStatusState(isRestoring: true),
-          );
-
-          expect(reported, equals([QuestAppAction.messageSent]));
-        },
-      );
-
-      testWidgets('reports only a message when replying in an existing group', (
-        tester,
-      ) async {
-        await pumpSend(
-          tester,
-          outcome: SendStatus.sent,
-          counterparties: const [otherPubkey, secondPeer],
-        );
-
-        expect(reported, equals([QuestAppAction.messageSent]));
-      });
-
-      testWidgets('reports a message whose self copy is still pending', (
-        tester,
-      ) async {
-        await pumpSend(tester, outcome: SendStatus.sentPartial);
-
-        expect(reported, equals([QuestAppAction.messageSent]));
-      });
-
-      testWidgets(
-        'reports nothing when self-copy recovery transitions to sent',
-        (tester) async {
-          await pumpSend(
-            tester,
-            outcome: SendStatus.sent,
-            counterparties: const [otherPubkey, secondPeer],
-            sentMessageCount: 0,
-          );
-
-          expect(reported, isEmpty);
-        },
-      );
-
-      testWidgets('reports nothing for a failed send', (tester) async {
-        await pumpSend(tester, outcome: SendStatus.failed, sentMessageCount: 0);
-
-        expect(reported, isEmpty);
-      });
-    });
 
     // A group has no single account for the one-to-one sheet to act on, so
     // it gets its own: its members and Leave (#11938).

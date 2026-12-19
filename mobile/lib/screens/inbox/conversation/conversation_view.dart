@@ -55,7 +55,6 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
-import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -97,7 +96,6 @@ import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -761,24 +759,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                     current.stoppedDeliverySince(previous),
                 listener: _onDeliveryStopped,
               ),
-              BlocListener<ConversationBloc, ConversationState>(
-                // A new message accepted into the outgoing queue completes the
-                // 30 Days of Divine message quest; recovery retries do not.
-                listenWhen: (previous, current) =>
-                    current.sentMessageCount > previous.sentMessageCount,
-                listener: _onMessageSent,
-              ),
-              BlocListener<ConversationBloc, ConversationState>(
-                // Sending the first message in an empty group conversation
-                // completes the group chat creation quest; replies do not.
-                // While DM history is still being restored, an existing group
-                // can load empty too, so nothing counts as a new group then.
-                listenWhen: (previous, current) =>
-                    current.createdGroupChatCount >
-                        previous.createdGroupChatCount &&
-                    !context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
-                listener: _onGroupChatCreated,
-              ),
               BlocListener<
                 ConversationReactionsCubit,
                 ConversationReactionsState
@@ -1086,14 +1066,6 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       logName: 'ConversationView',
       category: LogCategory.ui,
     );
-  }
-
-  void _onMessageSent(BuildContext context, ConversationState state) {
-    ref.read(reportQuestActionProvider)(QuestAppAction.messageSent);
-  }
-
-  void _onGroupChatCreated(BuildContext context, ConversationState state) {
-    ref.read(reportQuestActionProvider)(QuestAppAction.groupChatCreated);
   }
 
   void _onSendOutcome(BuildContext context, ConversationState state) {
