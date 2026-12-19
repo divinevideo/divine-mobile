@@ -904,8 +904,10 @@ class _ActionRowRevealState extends State<_ActionRowReveal>
   }
 }
 
-/// The actions under the text, and send at the end of the row. On a narrow
-/// phone the actions scroll sideways while send stays in place.
+/// The actions under the text, and send at the end of the row. A bar too
+/// short for its suggestions, attachment or footer puts them at the start of
+/// the row. On a narrow phone the row scrolls sideways while send stays in
+/// place.
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.reveal,
@@ -927,9 +929,18 @@ class _ActionRow extends StatelessWidget {
   final Animation<double> reveal;
 
   final List<MessageInputAction> actions;
+
+  /// The bar's suggestions, when it is too short to show them above the field.
   final Widget? suggestions;
+
+  /// The bar's attachment, when it is too short to show it above the field.
   final Widget? attachment;
+
+  /// The bar's footer, when it is too short to show it under the text.
   final Widget? footer;
+
+  /// Whether send stops growing with the text size, keeping the row 48 dp
+  /// tall.
   final bool compactSend;
 
   /// Whether the actions can be used.
