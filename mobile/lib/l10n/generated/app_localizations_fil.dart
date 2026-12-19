@@ -9687,9 +9687,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'Itago ang keyboard';
-
-  @override
   String get commentsErrorLoadFailed => 'Hindi na-load ang mga komento';
 
   @override

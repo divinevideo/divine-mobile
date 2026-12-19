@@ -9716,9 +9716,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'Ocultar teclado';
-
-  @override
   String get commentsErrorLoadFailed =>
       'Não foi possível carregar os comentários';
 

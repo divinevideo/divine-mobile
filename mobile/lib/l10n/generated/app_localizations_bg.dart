@@ -9707,9 +9707,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commentReplyToPrefix => 'Отг.:';
 
   @override
-  String get commentHideKeyboard => 'Скрий клавиатурата';
-
-  @override
   String get commentsErrorLoadFailed => 'Коментарите не се заредиха';
 
   @override

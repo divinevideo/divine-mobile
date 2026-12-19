@@ -9539,9 +9539,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get commentReplyToPrefix => 'Yan:';
 
   @override
-  String get commentHideKeyboard => 'Klavyeyi gizle';
-
-  @override
   String get commentsErrorLoadFailed => 'Yorumlar yüklenemedi';
 
   @override

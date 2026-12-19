@@ -9667,9 +9667,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'Toetsenbord verbergen';
-
-  @override
   String get commentsErrorLoadFailed => 'Reacties konden niet worden geladen';
 
   @override

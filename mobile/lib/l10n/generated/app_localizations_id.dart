@@ -9523,9 +9523,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get commentReplyToPrefix => 'Bls:';
 
   @override
-  String get commentHideKeyboard => 'Sembunyikan papan ketik';
-
-  @override
   String get commentsErrorLoadFailed => 'Komentar gagal dimuat';
 
   @override

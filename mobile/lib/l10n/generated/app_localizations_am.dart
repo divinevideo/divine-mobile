@@ -9401,9 +9401,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get commentReplyToPrefix => 'ድጋሚ፡';
 
   @override
-  String get commentHideKeyboard => 'የቁልፍ ሰሌዳውን ደብቅ';
-
-  @override
   String get commentsErrorLoadFailed => 'አስተያየቶችን መጫን አልተሳካም';
 
   @override

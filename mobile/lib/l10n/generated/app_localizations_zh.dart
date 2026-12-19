@@ -9057,9 +9057,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commentReplyToPrefix => '回复:';
 
   @override
-  String get commentHideKeyboard => '收起键盘';
-
-  @override
   String get commentsErrorLoadFailed => '评论加载失败';
 
   @override

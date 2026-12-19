@@ -14,7 +14,6 @@ lib/app_update/view/update_dialog.dart	2
 lib/notifications/view/notifications_view.dart	2
 lib/screens/auth/create_account_screen.dart	2
 lib/screens/auth/nostr_connect_screen.dart	1
-lib/screens/comments/widgets/comment_input.dart	3
 lib/screens/curated_list_feed_screen.dart	2
 lib/screens/feed/video_feed_page/feed_empty_widget.dart	1
 lib/screens/followers/my_followers_screen.dart	1

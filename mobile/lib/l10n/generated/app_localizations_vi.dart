@@ -9570,9 +9570,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get commentReplyToPrefix => 'Trả lời:';
 
   @override
-  String get commentHideKeyboard => 'Ẩn bàn phím';
-
-  @override
   String get commentsErrorLoadFailed => 'Không tải được bình luận';
 
   @override

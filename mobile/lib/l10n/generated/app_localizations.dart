@@ -16017,12 +16017,6 @@ abstract class AppLocalizations {
   /// **'Re:'**
   String get commentReplyToPrefix;
 
-  /// Accessibility label for the comment input control that dismisses the keyboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide keyboard'**
-  String get commentHideKeyboard;
-
   /// Snackbar shown when the comments bottom sheet cannot fetch its list of comments from relays.
   ///
   /// In en, this message translates to:

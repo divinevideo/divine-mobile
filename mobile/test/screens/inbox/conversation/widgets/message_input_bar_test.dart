@@ -432,6 +432,7 @@ void main() {
       Future<TextEditingController> pumpEmojiBar(
         WidgetTester tester, {
         bool showEmojiPicker = true,
+        ValueChanged<String>? onChanged,
       }) async {
         final controller = TextEditingController();
         addTearDown(controller.dispose);
@@ -441,6 +442,7 @@ void main() {
             controller: controller,
             actions: [if (showEmojiPicker) const MessageInputEmojiAction()],
             onSend: (_) {},
+            onChanged: onChanged,
           ),
         );
         await tester.showKeyboard(find.byType(TextField));
@@ -610,6 +612,108 @@ void main() {
 
         expect(find.text('🏁'), findsOneWidget);
         expect(find.text('😀'), findsNothing);
+      });
+
+      group('reports its edits like typing', () {
+        testWidgets('a picked emoji', (tester) async {
+          final changes = <String>[];
+          final controller = await pumpEmojiBar(
+            tester,
+            onChanged: changes.add,
+          );
+          controller.value = const TextEditingValue(
+            text: 'Hi',
+            selection: TextSelection.collapsed(offset: 2),
+          );
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(changes, ['Hi😀']);
+        });
+
+        testWidgets('the delete key', (tester) async {
+          final changes = <String>[];
+          final controller = await pumpEmojiBar(
+            tester,
+            onChanged: changes.add,
+          );
+          controller.value = const TextEditingValue(
+            text: 'Hey!',
+            selection: TextSelection.collapsed(offset: 4),
+          );
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+
+          expect(changes, ['Hey']);
+        });
+
+        testWidgets('holding the delete key', (tester) async {
+          final changes = <String>[];
+          final controller = await pumpEmojiBar(
+            tester,
+            onChanged: changes.add,
+          );
+          controller.value = const TextEditingValue(
+            text: 'see you soon',
+            selection: TextSelection.collapsed(offset: 12),
+          );
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.longPress(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+
+          expect(changes, ['see you']);
+        });
+
+        testWidgets('nothing when the delete key finds nothing to delete', (
+          tester,
+        ) async {
+          final changes = <String>[];
+          await pumpEmojiBar(tester, onChanged: changes.add);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+
+          expect(changes, isEmpty);
+        });
+      });
+
+      testWidgets('closes when a new focus node takes over without focus', (
+        tester,
+      ) async {
+        final first = FocusNode();
+        final second = FocusNode();
+        addTearDown(first.dispose);
+        addTearDown(second.dispose);
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        MessageInputBar bar(FocusNode node) => MessageInputBar(
+          controller: controller,
+          focusNode: node,
+          actions: const [MessageInputEmojiAction()],
+          onSend: (_) {},
+        );
+        await pumpBar(tester, bar(first));
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        expect(find.byType(ComposerEmojiPanel), findsOneWidget);
+
+        await pumpBar(tester, bar(second));
+        await tester.pumpAndSettle();
+
+        expect(second.hasFocus, isFalse);
+        expect(find.byType(ComposerEmojiPanel), findsNothing);
       });
 
       testWidgets('the delete key removes the character before the cursor', (
@@ -1279,6 +1383,172 @@ void main() {
         await tester.pump();
 
         expect(sentText!.length, equals(dmComposerMaxCharacters));
+      });
+    });
+
+    group('options for other composers', () {
+      testWidgets('leaves an external focus node undisposed', (tester) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, focusNode: focusNode),
+        );
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        expect(focusNode.hasFocus, isTrue);
+
+        await tester.pumpWidget(const SizedBox());
+        // A disposed node asserts when a listener is added.
+        expect(() => focusNode.addListener(() {}), returnsNormally);
+      });
+
+      testWidgets('reports each change to the text', (tester) async {
+        final changes = <String>[];
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, onChanged: changes.add),
+        );
+
+        await tester.enterText(find.byType(TextField), 'hi');
+
+        expect(changes, ['hi']);
+      });
+
+      testWidgets('offers send for text already in the controller', (
+        tester,
+      ) async {
+        final controller = TextEditingController(text: 'A draft');
+        addTearDown(controller.dispose);
+        String? sent;
+        await pumpBar(
+          tester,
+          MessageInputBar(controller: controller, onSend: (t) => sent = t),
+        );
+
+        expect(sendEnabled(tester), isTrue);
+        await tester.tap(sendButton());
+        await tester.pump();
+
+        expect(sent, 'A draft');
+      });
+
+      testWidgets('starts fresh when it goes back to its own controller', (
+        tester,
+      ) async {
+        final external = TextEditingController();
+        addTearDown(external.dispose);
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
+        await tester.enterText(find.byType(TextField), 'Typed before');
+
+        await pumpBar(
+          tester,
+          MessageInputBar(controller: external, onSend: (_) {}),
+        );
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
+
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty,
+        );
+      });
+
+      testWidgets('sends from the keyboard action when asked to', (
+        tester,
+      ) async {
+        String? sent;
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (text) => sent = text, sendsOnEnter: true),
+        );
+
+        await tester.enterText(find.byType(TextField), 'hello');
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await tester.pump();
+
+        expect(sent, 'hello');
+      });
+
+      testWidgets('shows a footer under the text', (tester) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, footer: const Text('Re: alice')),
+        );
+
+        final footer = tester.getRect(find.text('Re: alice'));
+        final field = tester.getRect(find.byType(TextField));
+        expect(footer.top, greaterThanOrEqualTo(field.bottom));
+      });
+
+      testWidgets('names the field and send for screen readers', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            fieldSemanticIdentifier: 'comment_field',
+            fieldSemanticLabel: 'Comment',
+            sendSemanticLabel: 'Post',
+            sendSemanticIdentifier: 'post_button',
+          ),
+        );
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsIdentifier('comment_field'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('post_button'), findsOneWidget);
+        expect(sendButton(), findsNothing);
+      });
+
+      testWidgets('drops the length limit and markdown when asked to', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            maxLength: null,
+            offersFormatting: false,
+            checksSpelling: true,
+          ),
+        );
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.maxLength, isNull);
+        expect(
+          field.spellCheckConfiguration,
+          DivineTextField.defaultSpellCheckConfiguration,
+        );
+
+        await tester.enterText(find.byType(TextField), 'hello world');
+        final state = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        state.userUpdateTextEditingValue(
+          const TextEditingValue(
+            text: 'hello world',
+            selection: TextSelection(baseOffset: 0, extentOffset: 5),
+          ),
+          SelectionChangedCause.longPress,
+        );
+        await tester.pump();
+        state.showToolbar();
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmFormatBold), findsNothing);
+      });
+
+      testWidgets('keeps DM spell checking and markdown by default', (
+        tester,
+      ) async {
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
+
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.spellCheckConfiguration, isNull);
+        expect(field.maxLength, dmComposerMaxCharacters);
+        expect(field.textInputAction, TextInputAction.newline);
       });
     });
   });

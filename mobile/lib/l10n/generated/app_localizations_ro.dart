@@ -9834,9 +9834,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'Ascunde tastatura';
-
-  @override
   String get commentsErrorLoadFailed => 'Nu am putut încărca comentariile';
 
   @override

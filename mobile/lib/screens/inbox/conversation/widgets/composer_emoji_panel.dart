@@ -135,6 +135,7 @@ class ComposerEmojiPanel extends StatelessWidget {
     required this.maxLength,
     required this.recentEmoji,
     this.bottomPadding = 0,
+    this.onChanged,
     super.key,
   });
 
@@ -144,8 +145,9 @@ class ComposerEmojiPanel extends StatelessWidget {
   /// The recent emoji shown first, which change only once a message is sent.
   final ComposerRecentEmoji recentEmoji;
 
-  /// The field's own limit, in characters, which a pick must not exceed.
-  final int maxLength;
+  /// The field's own limit, in characters, which a pick must not exceed, or
+  /// null when the field has none.
+  final int? maxLength;
 
   /// Room left free at the bottom, such as for the home indicator.
   ///
@@ -155,9 +157,20 @@ class ComposerEmojiPanel extends StatelessWidget {
   /// emoji would shift as the keyboard slid away.
   final double bottomPadding;
 
+  /// Called with the new text after a pick or a delete changes it, as a
+  /// [TextField]'s `onChanged` is for typing: writing to [controller] does
+  /// not call that one.
+  final ValueChanged<String>? onChanged;
+
   /// Emoji the editor fits across 400 logical pixels, plus one; the panel
   /// sizes its grid the same way.
   static const double _columnsPer400 = 10;
+
+  void _edit(TextEditingValue value) {
+    final textChanged = value.text != controller.text;
+    controller.value = value;
+    if (textChanged) onChanged?.call(value.text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,9 +184,7 @@ class ComposerEmojiPanel extends StatelessWidget {
     final style = EmojiEditorStyle(
       backgroundColor: colors.surface,
       categoryTitlePadding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      categoryTitleStyle: VineTheme.labelLargeFont(
-        color: colors.secondaryText,
-      ),
+      categoryTitleStyle: VineTheme.labelLargeFont(color: colors.secondaryText),
     );
     return ColoredBox(
       color: colors.surface,
@@ -188,15 +199,17 @@ class ComposerEmojiPanel extends StatelessWidget {
                   builder: (context, constraints) => EmojiPicker(
                     key: recentEmoji.pickerKey,
                     onEmojiSelected: (_, emoji) {
-                      controller.value = _typeAtSelection(
-                        controller.value,
-                        emoji.emoji,
-                        maxLength: maxLength,
+                      _edit(
+                        _typeAtSelection(
+                          controller.value,
+                          emoji.emoji,
+                          maxLength: maxLength,
+                        ),
                       );
                       recentEmoji.picked(emoji);
                     },
                     onBackspacePressed: () =>
-                        controller.value = _deleteBackward(controller.value),
+                        _edit(_deleteBackward(controller.value)),
                     config: Config(
                       height: constraints.maxHeight,
                       locale: Localizations.localeOf(context),
@@ -229,8 +242,9 @@ class ComposerEmojiPanel extends StatelessWidget {
                                   config: config,
                                   state: state,
                                   tabController: tabController,
-                                  onDeleteWord: () => controller.value =
-                                      _deleteWordBackward(controller.value),
+                                  onDeleteWord: () => _edit(
+                                    _deleteWordBackward(controller.value),
+                                  ),
                                 ),
                       ),
                       // The delete key sits in the category bar, and searching would
@@ -297,9 +311,9 @@ class _CategoryBar extends StatelessWidget {
                 labelPadding: EdgeInsets.zero,
                 // The list's own scroll moves the selected tab; a tap only
                 // asks the list to scroll to the category.
-                onTap: (index) => EmojiStateManager.of(
-                  context,
-                )?.setActiveCategory(categories[index].category),
+                onTap: (index) =>
+                    EmojiStateManager.of(context)
+                        ?.setActiveCategory(categories[index].category),
                 tabs: [
                   for (final category in categories)
                     Tab(
@@ -338,7 +352,7 @@ class _CategoryBar extends StatelessWidget {
 TextEditingValue _typeAtSelection(
   TextEditingValue value,
   String text, {
-  required int maxLength,
+  required int? maxLength,
 }) {
   final selection = _validSelection(value);
   final typed = value.text.replaceRange(selection.start, selection.end, text);

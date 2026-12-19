@@ -9619,9 +9619,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get commentReplyToPrefix => 'Sv:';
 
   @override
-  String get commentHideKeyboard => 'Dölj tangentbordet';
-
-  @override
   String get commentsErrorLoadFailed => 'Kunde inte läsa in kommentarer';
 
   @override
