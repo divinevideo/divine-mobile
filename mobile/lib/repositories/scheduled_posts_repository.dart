@@ -93,6 +93,8 @@ class ScheduledPostSyncResult {
 
   /// Whether the relay answered at all.
   final bool succeeded;
+
+  /// Ordered by publish time.
   final List<ScheduledPost> published;
   final List<ScheduledPost> cancelled;
   final List<ScheduledPost> failed;
@@ -449,6 +451,9 @@ class ScheduledPostsRepository {
     }
 
     if (changed) _notify();
+    // In publish order, as the local rows are: episodes of one series that
+    // went live while the app was closed join it in the order they went out.
+    published.sort((a, b) => a.publishAt.compareTo(b.publishAt));
     return ScheduledPostSyncResult(
       succeeded: true,
       published: published,

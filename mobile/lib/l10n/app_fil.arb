@@ -88,7 +88,6 @@
   "seriesDiscoveryEpisodeUpNext": "Episode {episode}, susunod",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.",
-  "videoSeriesScheduled": "Agad na lumalabas ang mga episode, kaya hindi puwedeng may oras ng post ito. I-post na ngayon o alisin sa series.",
   "videoMetadataSeriesLabel": "Series",
   "videoMetadataSelectSeriesSemanticLabel": "Pumili ng series",
   "videoMetadataSeriesNone": "Wala",

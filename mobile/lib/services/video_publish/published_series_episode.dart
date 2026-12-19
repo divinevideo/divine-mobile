@@ -1,6 +1,8 @@
 // ABOUTME: Names the series a video goes out in and, once the video is
-// ABOUTME: published, adds it to the end of that series (#8105).
+// ABOUTME: published, adds it to the end of that series (#8105). A scheduled
+// ABOUTME: episode joins the series it was signed with once it goes live.
 
+import 'package:models/models.dart' show videoSeriesTagMarker;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -88,11 +90,46 @@ class PublishedSeriesEpisode {
     }
     final kind = event?.kind ?? NIP71VideoKinds.getPreferredAddressableKind();
     final episode = '$kind:${event?.pubkey ?? pubkey}:$dTag';
+    await _appendSafely(append, series, episode);
+  }
+
+  /// Appends the scheduled [event], which just went live, to the end of the
+  /// series it was signed into: the `a` tag marked [videoSeriesTagMarker].
+  ///
+  /// A scheduled post is signed long before it goes out, so it joins its
+  /// series only now; the event is all that is left of its draft by then.
+  /// Appending an episode the series already holds changes nothing, so a
+  /// second call for the same event is harmless.
+  ///
+  /// Never throws: the video is out either way.
+  Future<void> appendScheduled(Event event) async {
+    final append = _append;
+    if (append == null) return;
+    final dTag = event.dTagValue;
+    if (dTag.isEmpty) return;
+    for (final tag in event.tags) {
+      if (tag.length < 4 || tag[0] != 'a' || tag[3] != videoSeriesTagMarker) {
+        continue;
+      }
+      final series = _seriesAddress.firstMatch(tag[1]);
+      // Only a series by the video's own creator can hold it.
+      if (series == null || series[1] != event.pubkey) continue;
+      final episode = '${event.kind}:${event.pubkey}:$dTag';
+      await _appendSafely(append, series, episode);
+      return;
+    }
+  }
+
+  static Future<void> _appendSafely(
+    AppendSeriesEpisode append,
+    RegExpMatch series,
+    String episode,
+  ) async {
     try {
       await append('${series[1]}:${series[2]}', episode);
     } on Object catch (error, stackTrace) {
       Log.error(
-        'Adding $episode to series ${selection.coordinate} failed',
+        'Adding $episode to series ${series[0]} failed',
         category: .video,
         error: error,
         stackTrace: stackTrace,

@@ -2422,10 +2422,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t create your series. Check your connection and try again.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Episodes go out right away, so this one can\'t have a post time. Post it now or take it out of the series.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Series';
 
   @override

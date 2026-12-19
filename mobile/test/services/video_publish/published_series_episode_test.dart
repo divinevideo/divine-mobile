@@ -136,6 +136,74 @@ void main() {
       });
     });
 
+    group('appendScheduled', () {
+      late List<(String, String)> appended;
+      late PublishedSeriesEpisode episode;
+
+      Event scheduledEvent(List<List<String>> extraTags) =>
+          Event(creator, 34236, [
+            ['d', 'episode-d-tag'],
+            ...extraTags,
+          ], 'Episode');
+
+      setUp(() {
+        appended = [];
+        episode = PublishedSeriesEpisode(
+          append: (seriesId, coordinate) async {
+            appended.add((seriesId, coordinate));
+          },
+        );
+      });
+
+      test('appends the event to the series it was signed into', () async {
+        await episode.appendScheduled(
+          scheduledEvent([
+            ['a', '34236:$creator:inspiring-video'],
+            ['a', series, '', 'series'],
+          ]),
+        );
+
+        expect(appended, [
+          ('$creator:9c1d4e2a-series', '34236:$creator:episode-d-tag'),
+        ]);
+      });
+
+      test('appends nothing for an event outside any series', () async {
+        await episode.appendScheduled(
+          scheduledEvent([
+            ['a', '34236:$creator:inspiring-video'],
+          ]),
+        );
+
+        expect(appended, isEmpty);
+      });
+
+      test('appends nothing to a series another account owns', () async {
+        await episode.appendScheduled(
+          scheduledEvent([
+            ['a', '30005:${testPubkeyFromSeed(2)}:theirs', '', 'series'],
+          ]),
+        );
+
+        expect(appended, isEmpty);
+      });
+
+      test('swallows a failed append, since the video is out', () async {
+        final failing = PublishedSeriesEpisode(
+          append: (seriesId, coordinate) async => throw StateError('offline'),
+        );
+
+        await expectLater(
+          failing.appendScheduled(
+            scheduledEvent([
+              ['a', series, '', 'series'],
+            ]),
+          ),
+          completes,
+        );
+      });
+    });
+
     group('while series are off', () {
       const off = PublishedSeriesEpisode();
 

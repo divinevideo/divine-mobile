@@ -76,6 +76,7 @@ void main() {
   late EventPublishOutcome broadcastOutcome;
   late Object? broadcastError;
   late List<(Event, String?)> recorded;
+  late List<(Event, ScheduledPost?)> seriesAppends;
   late bool signerFails;
   late String signingPubkey;
   late bool dropOwnershipDuringSign;
@@ -99,6 +100,7 @@ void main() {
     broadcastOutcome = EventPublishOutcome.published;
     broadcastError = null;
     recorded = [];
+    seriesAppends = [];
     signerFails = false;
     signingPubkey = owner;
     dropOwnershipDuringSign = false;
@@ -144,6 +146,9 @@ void main() {
           },
       draftService: draftService,
       collaboratorInviteService: inviteService,
+      // Records the outbox row as it stands when the episode is added.
+      appendToSeries: (event) async =>
+          seriesAppends.add((event, await repository.getById(event.id))),
       appForegroundStream: foreground.stream,
       retryTriggerStream: reconnect.stream,
       outboxChangedStream: repository.changes,
@@ -487,6 +492,52 @@ void main() {
         // A null row proves the order only if the invite actually ran.
         expect(inviteAttempted, isTrue);
         expect(rowAtInviteTime, isNull);
+      });
+
+      test('adds a live post to its series before claiming the row', () async {
+        final event = buildEvent();
+        await enqueue(event, status: ScheduledPostStatus.scheduled);
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            serverEntry(event, ScheduledPostServerState.published),
+          ]),
+        );
+
+        await coordinator.sweep(force: true);
+
+        // Adding an episode twice changes nothing, but losing it to a crash
+        // after the claim would leave it out of its series for good.
+        final (appended, rowAtAppend) = seriesAppends.single;
+        expect(appended.id, event.id);
+        expect(rowAtAppend, isNotNull);
+        expect(await repository.getById(event.id), isNull);
+      });
+
+      test('adds posts that went live together in publish order', () async {
+        final first = buildEvent();
+        final second = buildEvent(
+          d: 'video-2',
+          at: publishAt.add(const Duration(hours: 1)),
+        );
+        await enqueue(first, status: ScheduledPostStatus.scheduled);
+        await enqueue(
+          second,
+          status: ScheduledPostStatus.scheduled,
+          draftId: 'draft-2',
+        );
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            serverEntry(second, ScheduledPostServerState.published),
+            serverEntry(first, ScheduledPostServerState.published),
+          ]),
+        );
+
+        await coordinator.sweep(force: true);
+
+        expect(
+          [for (final (event, _) in seriesAppends) event.id],
+          [first.id, second.id],
+        );
       });
 
       test('logs a collaborator invite that did not go out', () async {

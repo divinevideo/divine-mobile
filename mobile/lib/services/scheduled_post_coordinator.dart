@@ -43,6 +43,13 @@ typedef ScheduledPublishRecorder = Future<void> Function(
   String? uploadId,
 });
 
+/// Adds a scheduled [event] that just went live to the series it was signed
+/// into, if any. Bound to `PublishedSeriesEpisode.appendScheduled`.
+///
+/// Must be safe to repeat for the same event: it runs before the outbox row
+/// is claimed, so a crash in between runs it again on the next sweep.
+typedef ScheduledSeriesEpisodeAppender = Future<void> Function(Event event);
+
 /// Outcome of a user action on a scheduled post.
 enum ScheduledPostActionOutcome {
   /// The action took effect.
@@ -83,6 +90,7 @@ class ScheduledPostCoordinator {
     required Stream<bool> appForegroundStream,
     required String Function() currentPubkey,
     CollaboratorInviteService? collaboratorInviteService,
+    ScheduledSeriesEpisodeAppender? appendToSeries,
     Stream<void>? retryTriggerStream,
     Stream<void>? outboxChangedStream,
     Duration syncInterval = const Duration(minutes: 5),
@@ -97,6 +105,7 @@ class ScheduledPostCoordinator {
        _appForegroundStream = appForegroundStream,
        _currentPubkey = currentPubkey,
        _inviteService = collaboratorInviteService,
+       _appendToSeries = appendToSeries,
        _retryTriggerStream = retryTriggerStream,
        _outboxChangedStream = outboxChangedStream,
        _syncInterval = syncInterval,
@@ -112,6 +121,7 @@ class ScheduledPostCoordinator {
   final Stream<bool> _appForegroundStream;
   final String Function() _currentPubkey;
   final CollaboratorInviteService? _inviteService;
+  final ScheduledSeriesEpisodeAppender? _appendToSeries;
   final Stream<void>? _retryTriggerStream;
   final Stream<void>? _outboxChangedStream;
   final Duration _syncInterval;
@@ -485,8 +495,9 @@ class ScheduledPostCoordinator {
     return replacement;
   }
 
-  /// The post is live: echo it locally, send the collaborator invites that
-  /// waited for it, and retire the draft copy and the outbox row.
+  /// The post is live: echo it locally, add it to its series and send the
+  /// collaborator invites that waited for it, and retire the draft copy and
+  /// the outbox row.
   Future<void> _finalizePublished(ScheduledPost post) async {
     _withdrawing.remove(post.eventId);
     final event = ScheduledPostsRepository.decodeEvent(post);
@@ -502,6 +513,9 @@ class ScheduledPostCoordinator {
       );
     }
     await _deleteDraft(post.draftId);
+    // Before the claim: adding an episode its series already holds changes
+    // nothing, and a crash after the claim would lose it for good.
+    await _appendToSeries?.call(event);
     // Claim the row before the one follow-up that is not safe to repeat.
     // _finalizeSettled re-runs every published row each sweep, so an invite
     // sent before the delete goes out again whenever the app dies in
