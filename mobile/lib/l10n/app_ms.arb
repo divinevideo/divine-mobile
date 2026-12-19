@@ -2718,6 +2718,8 @@
   "seriesDeleteConfirmTitle": "Padam siri?",
   "seriesDeleteConfirmBody": "Ini mengalih keluar siri daripada relay. Video dalam siri tidak akan dipadam.",
   "seriesDeleteFailed": "Tidak dapat memadam siri",
+  "seriesPrivateDropsCoverSubtitle": "Video kekal peribadi. Nama, keterangan dan tag kekal kelihatan. Episod yang anda pilih sebagai kulit tidak lagi menjadi kulit.",
+  "seriesMakePrivateDropsCoverWarning": "Video akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan dan tag kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada. Episod yang anda pilih sebagai kulit tidak lagi menjadi kulit, walaupun siri dijadikan awam semula.",
   "seriesEditTitle": "Edit siri",
   "listEditTitle": "Edit senarai",
   "listShareButton": "Kongsi",

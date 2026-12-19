@@ -1950,6 +1950,8 @@
   "seriesDeleteConfirmTitle": "Serie löschen?",
   "seriesDeleteConfirmBody": "Dadurch wird die Serie von den Relays entfernt. Videos in der Serie werden nicht gelöscht.",
   "seriesDeleteFailed": "Serie konnte nicht gelöscht werden",
+  "seriesPrivateDropsCoverSubtitle": "Videos bleiben privat. Name, Beschreibung und Tags bleiben sichtbar. Die Folge, die du als Cover gewählt hast, ist nicht mehr das Cover.",
+  "seriesMakePrivateDropsCoverWarning": "Die Videos werden verschlüsselt, sodass nur du sie sehen kannst. Name, Beschreibung und Tags bleiben sichtbar, und bereits geteilte Kopien können bestehen bleiben. Die Folge, die du als Cover gewählt hast, ist nicht mehr das Cover, auch wenn du die Serie wieder öffentlich machst.",
   "seriesEditTitle": "Serie bearbeiten",
   "listEditTitle": "Liste bearbeiten",
   "listShareButton": "Teilen",

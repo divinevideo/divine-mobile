@@ -4671,6 +4671,14 @@
   "@seriesDeleteFailed": {
     "description": "Announced when deleting a series fails."
   },
+  "seriesPrivateDropsCoverSubtitle": "Videos stay private. Name, description, and tags stay visible. The episode you chose as cover stops being the cover.",
+  "@seriesPrivateDropsCoverSubtitle": {
+    "description": "Subtitle of the Make public switch when a private save drops the episode the creator chose as the series cover."
+  },
+  "seriesMakePrivateDropsCoverWarning": "Its videos get encrypted so only you can see them. The name, description, and tags stay visible, and copies shared before now may persist. The episode you chose as cover stops being the cover, even if you make the series public again.",
+  "@seriesMakePrivateDropsCoverWarning": {
+    "description": "Warning before making a series private when that drops the episode the creator chose as its cover."
+  },
   "seriesEditTitle": "Edit series",
   "@seriesEditTitle": {
     "description": "Title of the sheet that edits a series' name, description, cover and who can see it."

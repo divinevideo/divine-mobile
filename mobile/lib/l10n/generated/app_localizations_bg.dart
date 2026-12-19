@@ -6128,6 +6128,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesDeleteFailed => 'Поредицата не можа да бъде изтрита';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Видеата остават частни. Името, описанието и таговете остават видими. Епизодът, който избра за корица, вече няма да е корица.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Видеата се криптират, така че само ти да ги виждаш. Името, описанието и таговете остават видими, а вече споделени копия може да останат. Епизодът, който избра за корица, вече няма да е корица, дори ако отново направиш поредицата публична.';
+
+  @override
   String get seriesEditTitle => 'Редактирай поредицата';
 
   @override

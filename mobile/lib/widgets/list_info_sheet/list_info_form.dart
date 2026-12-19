@@ -350,6 +350,9 @@ class _VisibilityTile extends StatelessWidget {
     final isSaving = context.select(
       (CuratedListInfoCubit cubit) => !cubit.state.canEdit,
     );
+    final dropsChosenCover = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.savingDropsChosenCover,
+    );
     // The sheet paints its surface with a ColoredBox, which would hide the
     // tile's ink; its own Material puts the ink back on top.
     return Material(
@@ -362,6 +365,8 @@ class _VisibilityTile extends StatelessWidget {
             ? (isSeries
                   ? l10n.seriesMakePublicSubtitle
                   : l10n.listMakePublicSubtitle)
+            : dropsChosenCover
+            ? l10n.seriesPrivateDropsCoverSubtitle
             : l10n.listPrivateListSubtitle,
         value: isPublic,
         onChanged: isSaving

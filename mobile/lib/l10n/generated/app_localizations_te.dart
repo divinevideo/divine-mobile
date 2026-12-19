@@ -6254,6 +6254,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesDeleteFailed => 'సిరీస్‌ను తొలగించడం సాధ్యపడలేదు';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'వీడియోలు ప్రైవేట్‌గా ఉంటాయి. పేరు, వివరణ మరియు ట్యాగ్‌లు కనిపించేలా ఉంటాయి. మీరు కవర్‌గా ఎంచుకున్న ఎపిసోడ్ ఇక కవర్ కాదు.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'దీని వీడియోలు గుప్తీకరించబడతాయి కాబట్టి మీరు మాత్రమే వాటిని చూడగలరు. పేరు, వివరణ మరియు ట్యాగ్‌లు కనిపిస్తాయి మరియు ఇంతకు ముందు భాగస్వామ్యం చేసిన కాపీలు అలాగే ఉండవచ్చు. మీరు కవర్‌గా ఎంచుకున్న ఎపిసోడ్ ఇక కవర్ కాదు, సిరీస్‌ను మళ్లీ పబ్లిక్ చేసినా కూడా.';
+
+  @override
   String get seriesEditTitle => 'సిరీస్‌ను సవరించండి';
 
   @override

@@ -1954,6 +1954,8 @@
   "seriesDeleteConfirmTitle": "¿Eliminar la serie?",
   "seriesDeleteConfirmBody": "Esto quita la serie de los relays. Los videos de la serie no se van a eliminar.",
   "seriesDeleteFailed": "No se pudo eliminar la serie",
+  "seriesPrivateDropsCoverSubtitle": "Los videos quedan privados. El nombre, la descripción y las etiquetas siguen visibles. El episodio que elegiste de portada deja de serlo.",
+  "seriesMakePrivateDropsCoverWarning": "Los videos se cifran para que solo vos los veas. El nombre, la descripción y las etiquetas siguen visibles, y las copias ya compartidas pueden persistir. El episodio que elegiste de portada deja de serlo, aunque vuelvas a hacer pública la serie.",
   "seriesEditTitle": "Editar serie",
   "listEditTitle": "Editar lista",
   "listShareButton": "Compartir",

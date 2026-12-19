@@ -5989,6 +5989,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesDeleteFailed => 'Tidak bisa menghapus seri';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Videonya tetap privat. Nama, deskripsi, dan tag tetap terlihat. Episode yang kamu pilih sebagai sampul tidak lagi jadi sampul.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Videonya dienkripsi jadi cuma kamu yang bisa lihat. Nama, deskripsi, dan tag tetap terlihat, dan salinan yang sudah dibagikan bisa tetap ada. Episode yang kamu pilih sebagai sampul tidak lagi jadi sampul, meskipun seri dibuat publik lagi.';
+
+  @override
   String get seriesEditTitle => 'Edit seri';
 
   @override

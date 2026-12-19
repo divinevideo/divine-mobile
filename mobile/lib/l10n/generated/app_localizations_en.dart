@@ -6146,6 +6146,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seriesDeleteFailed => 'Couldn\'t delete series';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Videos stay private. Name, description, and tags stay visible. The episode you chose as cover stops being the cover.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Its videos get encrypted so only you can see them. The name, description, and tags stay visible, and copies shared before now may persist. The episode you chose as cover stops being the cover, even if you make the series public again.';
+
+  @override
   String get seriesEditTitle => 'Edit series';
 
   @override

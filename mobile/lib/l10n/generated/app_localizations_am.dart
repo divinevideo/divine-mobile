@@ -5922,6 +5922,14 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesDeleteFailed => 'ተከታታዩን መሰረዝ አልተቻለም';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'ቪዲዮዎቹ የግል ሆነው ይቆያሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ። እንደ ሽፋን የመረጡት ክፍል ሽፋን መሆኑን ያቆማል።';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'ቪዲዮዎቹ ይመሰጠራሉ፤ ስለዚህ እርስዎ ብቻ ማየት ይችላሉ። ስም፣ መግለጫ እና መለያዎች ይታያሉ፣ እስካሁን የተጋሩ ቅጂዎችም ሊቀሩ ይችላሉ። እንደ ሽፋን የመረጡት ክፍል ሽፋን መሆኑን ያቆማል፣ ተከታታዩን እንደገና ይፋዊ ቢያደርጉትም እንኳ።';
+
+  @override
   String get seriesEditTitle => 'ተከታታይ አርትዕ';
 
   @override

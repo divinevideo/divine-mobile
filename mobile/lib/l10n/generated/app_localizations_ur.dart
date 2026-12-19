@@ -6077,6 +6077,14 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesDeleteFailed => 'سیریز حذف نہیں ہو سکی';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'ویڈیوز نجی رہتی ہیں۔ نام، تفصیل اور ٹیگز نظر آتے رہتے ہیں۔ جو ایپی سوڈ آپ نے کور کے طور پر چنا وہ کور نہیں رہے گا۔';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'ویڈیوز خفیہ کر دی جائیں گی تاکہ انہیں صرف آپ دیکھ سکیں۔ نام، تفصیل اور ٹیگز نظر آتے رہیں گے، اور پہلے شیئر کی گئی کاپیاں باقی رہ سکتی ہیں۔ جو ایپی سوڈ آپ نے کور کے طور پر چنا وہ کور نہیں رہے گا، چاہے آپ سیریز کو دوبارہ عوامی کر دیں۔';
+
+  @override
   String get seriesEditTitle => 'سیریز میں ترمیم کریں';
 
   @override

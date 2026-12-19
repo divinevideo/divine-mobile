@@ -5684,6 +5684,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesDeleteFailed => '删除系列失败';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      '视频保持私密。名称、描述和标签仍会显示。你选作封面的剧集将不再是封面。';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      '视频会被加密，只有你能看到。名称、描述和标签仍然可见，之前分享出去的副本可能仍会留存。你选作封面的剧集将不再是封面，即使再次公开系列也不会恢复。';
+
+  @override
   String get seriesEditTitle => '编辑系列';
 
   @override

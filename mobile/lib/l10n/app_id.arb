@@ -1947,6 +1947,8 @@
   "seriesDeleteConfirmTitle": "Hapus seri?",
   "seriesDeleteConfirmBody": "Ini menghapus seri dari relay. Video di dalam seri tidak akan dihapus.",
   "seriesDeleteFailed": "Tidak bisa menghapus seri",
+  "seriesPrivateDropsCoverSubtitle": "Videonya tetap privat. Nama, deskripsi, dan tag tetap terlihat. Episode yang kamu pilih sebagai sampul tidak lagi jadi sampul.",
+  "seriesMakePrivateDropsCoverWarning": "Videonya dienkripsi jadi cuma kamu yang bisa lihat. Nama, deskripsi, dan tag tetap terlihat, dan salinan yang sudah dibagikan bisa tetap ada. Episode yang kamu pilih sebagai sampul tidak lagi jadi sampul, meskipun seri dibuat publik lagi.",
   "seriesEditTitle": "Edit seri",
   "listEditTitle": "Edit daftar",
   "listShareButton": "Bagikan",

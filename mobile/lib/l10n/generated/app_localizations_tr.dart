@@ -6010,6 +6010,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesDeleteFailed => 'Seri silinemedi';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Videolar gizli kalır. Ad, açıklama ve etiketler görünür kalır. Kapak olarak seçtiğin bölüm artık kapak olmaz.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Videolar şifrelenir, böylece onları yalnızca sen görürsün. Ad, açıklama ve etiketler görünür kalır; daha önce paylaşılan kopyalar kalabilir. Kapak olarak seçtiğin bölüm, seriyi yeniden herkese açık yapsan bile artık kapak olmaz.';
+
+  @override
   String get seriesEditTitle => 'Seriyi düzenle';
 
   @override

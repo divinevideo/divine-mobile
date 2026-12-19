@@ -2718,6 +2718,8 @@
   "seriesDeleteConfirmTitle": "Xóa loạt video?",
   "seriesDeleteConfirmBody": "Thao tác này xóa loạt video khỏi các relay. Video trong loạt sẽ không bị xóa.",
   "seriesDeleteFailed": "Không xóa được loạt video",
+  "seriesPrivateDropsCoverSubtitle": "Video vẫn riêng tư. Tên, mô tả và thẻ vẫn hiển thị. Tập bạn chọn làm ảnh bìa sẽ không còn là ảnh bìa.",
+  "seriesMakePrivateDropsCoverWarning": "Video sẽ được mã hóa nên chỉ mình bạn xem được. Tên, mô tả và thẻ vẫn hiển thị, và những bản đã chia sẻ trước đó vẫn có thể còn. Tập bạn chọn làm ảnh bìa sẽ không còn là ảnh bìa, kể cả khi bạn công khai lại loạt video.",
   "seriesEditTitle": "Sửa loạt video",
   "listEditTitle": "Sửa danh sách",
   "listShareButton": "Chia sẻ",

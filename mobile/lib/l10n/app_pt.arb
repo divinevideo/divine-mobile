@@ -1950,6 +1950,8 @@
   "seriesDeleteConfirmTitle": "Excluir série?",
   "seriesDeleteConfirmBody": "Isso remove a série dos relays. Os vídeos da série não serão excluídos.",
   "seriesDeleteFailed": "Não foi possível excluir a série",
+  "seriesPrivateDropsCoverSubtitle": "Os vídeos ficam privados. Nome, descrição e tags continuam visíveis. O episódio que você escolheu como capa deixa de ser a capa.",
+  "seriesMakePrivateDropsCoverWarning": "Os vídeos são criptografados, então só você vai ver. Nome, descrição e tags continuam visíveis, e cópias já compartilhadas podem persistir. O episódio que você escolheu como capa deixa de ser a capa, mesmo se a série voltar a ser pública.",
   "seriesEditTitle": "Editar série",
   "listEditTitle": "Editar lista",
   "listShareButton": "Compartilhar",

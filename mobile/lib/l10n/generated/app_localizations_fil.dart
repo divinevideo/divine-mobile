@@ -6108,6 +6108,14 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesDeleteFailed => 'Hindi nabura ang series';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Mananatiling pribado ang mga video. Nakikita pa rin ang pangalan, description, at tags. Hindi na magiging cover ang episode na pinili mo bilang cover.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Ie-encrypt ang mga video kaya ikaw lang ang makakakita. Nakikita pa rin ang pangalan, description, at tags, at puwedeng manatili ang mga kopyang naipamahagi na. Hindi na magiging cover ang episode na pinili mo bilang cover, kahit gawin mo ulit na public ang series.';
+
+  @override
   String get seriesEditTitle => 'I-edit ang series';
 
   @override

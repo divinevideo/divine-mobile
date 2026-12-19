@@ -6022,6 +6022,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesDeleteFailed => 'Không xóa được loạt video';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Video vẫn riêng tư. Tên, mô tả và thẻ vẫn hiển thị. Tập bạn chọn làm ảnh bìa sẽ không còn là ảnh bìa.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Video sẽ được mã hóa nên chỉ mình bạn xem được. Tên, mô tả và thẻ vẫn hiển thị, và những bản đã chia sẻ trước đó vẫn có thể còn. Tập bạn chọn làm ảnh bìa sẽ không còn là ảnh bìa, kể cả khi bạn công khai lại loạt video.';
+
+  @override
   String get seriesEditTitle => 'Sửa loạt video';
 
   @override

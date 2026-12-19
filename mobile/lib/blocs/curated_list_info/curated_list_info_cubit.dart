@@ -67,6 +67,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            recoveryReadOnly: resolveService()?.recoveryNeedsRepair ?? false,
            episodes: _episodesOf(existingList),
            savedCoverEpisode: _coverOf(existingList),
+           hasSavedChosenCover: _hasChosenCover(existingList),
            isSeries: existingList?.isSeries ?? false,
            playsContinuously:
                (existingList?.localEditDraft?.desired ?? existingList)
@@ -82,6 +83,11 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
   static String? _coverOf(CuratedList? list) =>
       list == null || !list.isSeries ? null : list.coverEpisode;
+
+  static bool _hasChosenCover(CuratedList? list) =>
+      list != null &&
+      list.hasChosenCover &&
+      list.coverEpisode == list.thumbnailEventId;
 
   static String _initialName(CuratedList? list) {
     final draft = list?.localEditDraft;
@@ -172,6 +178,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
           ? null
           : episodes,
       savedCoverEpisode: _coverOf(list),
+      hasSavedChosenCover: _hasChosenCover(list),
       // Later background delivery settles a failed retry, but cannot settle an
       // unrelated failed Save or claim that its unsaved values were stored.
       status:

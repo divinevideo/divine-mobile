@@ -1940,6 +1940,8 @@
   "seriesDeleteConfirmTitle": "シリーズを削除する?",
   "seriesDeleteConfirmBody": "シリーズをリレーから削除するよ。シリーズ内の動画は削除されないよ。",
   "seriesDeleteFailed": "シリーズを削除できなかったよ",
+  "seriesPrivateDropsCoverSubtitle": "動画は非公開のまま。名前、説明、タグは表示されたままです。カバーに選んだエピソードはカバーではなくなります。",
+  "seriesMakePrivateDropsCoverWarning": "動画は暗号化されて、見られるのはあなただけになるよ。名前、説明、タグは見えたままで、すでに共有したコピーは残ることがあるよ。カバーに選んだエピソードはカバーではなくなるよ。シリーズをまた公開しても戻らないよ。",
   "seriesEditTitle": "シリーズを編集",
   "listEditTitle": "リストを編集",
   "listShareButton": "シェア",

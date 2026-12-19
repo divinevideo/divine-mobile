@@ -1950,6 +1950,8 @@
   "seriesDeleteConfirmTitle": "Serie verwijderen?",
   "seriesDeleteConfirmBody": "Hiermee wordt de serie van de relays verwijderd. Video's in de serie worden niet verwijderd.",
   "seriesDeleteFailed": "Serie verwijderen mislukt",
+  "seriesPrivateDropsCoverSubtitle": "Video's blijven privé. Naam, beschrijving en tags blijven zichtbaar. De aflevering die je als omslag koos, is niet langer de omslag.",
+  "seriesMakePrivateDropsCoverWarning": "De video's worden versleuteld, zodat alleen jij ze kunt zien. Naam, beschrijving en tags blijven zichtbaar, en al gedeelde kopieën kunnen blijven bestaan. De aflevering die je als omslag koos, is niet langer de omslag, ook niet als je de serie weer openbaar maakt.",
   "seriesEditTitle": "Serie bewerken",
   "listEditTitle": "Lijst bewerken",
   "listShareButton": "Delen",

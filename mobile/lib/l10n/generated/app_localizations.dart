@@ -10121,6 +10121,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t delete series'**
   String get seriesDeleteFailed;
 
+  /// Subtitle of the Make public switch when a private save drops the episode the creator chose as the series cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos stay private. Name, description, and tags stay visible. The episode you chose as cover stops being the cover.'**
+  String get seriesPrivateDropsCoverSubtitle;
+
+  /// Warning before making a series private when that drops the episode the creator chose as its cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Its videos get encrypted so only you can see them. The name, description, and tags stay visible, and copies shared before now may persist. The episode you chose as cover stops being the cover, even if you make the series public again.'**
+  String get seriesMakePrivateDropsCoverWarning;
+
   /// Title of the sheet that edits a series' name, description, cover and who can see it.
   ///
   /// In en, this message translates to:

@@ -6235,6 +6235,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesDeleteFailed => 'Nu am putut șterge seria';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Videoclipurile rămân private. Numele, descrierea și etichetele rămân vizibile. Episodul ales drept copertă nu mai este coperta.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Videoclipurile sunt criptate, așa că doar tu le poți vedea. Numele, descrierea și etichetele rămân vizibile, iar copiile deja distribuite pot rămâne. Episodul ales drept copertă nu mai este coperta, chiar dacă faci seria din nou publică.';
+
+  @override
   String get seriesEditTitle => 'Editează seria';
 
   @override

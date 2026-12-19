@@ -6164,6 +6164,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesDeleteFailed => 'Impossible de supprimer la série';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Les vidéos restent privées. Le nom, la description et les tags restent visibles. L\'épisode choisi comme couverture ne l\'est plus.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Les vidéos sont chiffrées, donc vous seul pouvez les voir. Le nom, la description et les tags restent visibles, et les copies déjà partagées peuvent subsister. L\'épisode choisi comme couverture ne l\'est plus, même si vous rendez la série publique à nouveau.';
+
+  @override
   String get seriesEditTitle => 'Modifier la série';
 
   @override

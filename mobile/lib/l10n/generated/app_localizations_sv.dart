@@ -6066,6 +6066,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesDeleteFailed => 'Kunde inte ta bort serien';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Videorna förblir privata. Namn, beskrivning och taggar förblir synliga. Avsnittet du valde som omslag slutar vara omslaget.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Videorna krypteras så att bara du kan se dem. Namn, beskrivning och taggar förblir synliga, och redan delade kopior kan finnas kvar. Avsnittet du valde som omslag slutar vara omslaget, även om du gör serien offentlig igen.';
+
+  @override
   String get seriesEditTitle => 'Redigera serien';
 
   @override

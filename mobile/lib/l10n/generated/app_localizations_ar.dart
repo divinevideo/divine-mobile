@@ -6082,6 +6082,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesDeleteFailed => 'تعذّر حذف السلسلة';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'تبقى مقاطع الفيديو خاصة. يبقى الاسم والوصف والوسوم ظاهرين. الحلقة التي اخترتها غلافًا لن تبقى الغلاف.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'سيتم تشفير مقاطع الفيديو بحيث لا يراها سواك. يبقى الاسم والوصف والوسوم ظاهرين، وقد تبقى النسخ التي شاركتها سابقًا. الحلقة التي اخترتها غلافًا لن تبقى الغلاف، حتى لو جعلت السلسلة عامة مرة أخرى.';
+
+  @override
   String get seriesEditTitle => 'تعديل السلسلة';
 
   @override

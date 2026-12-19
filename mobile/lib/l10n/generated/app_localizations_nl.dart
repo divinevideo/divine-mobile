@@ -6098,6 +6098,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesDeleteFailed => 'Serie verwijderen mislukt';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Video\'s blijven privé. Naam, beschrijving en tags blijven zichtbaar. De aflevering die je als omslag koos, is niet langer de omslag.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'De video\'s worden versleuteld, zodat alleen jij ze kunt zien. Naam, beschrijving en tags blijven zichtbaar, en al gedeelde kopieën kunnen blijven bestaan. De aflevering die je als omslag koos, is niet langer de omslag, ook niet als je de serie weer openbaar maakt.';
+
+  @override
   String get seriesEditTitle => 'Serie bewerken';
 
   @override

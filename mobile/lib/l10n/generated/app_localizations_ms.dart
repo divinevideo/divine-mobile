@@ -6063,6 +6063,14 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesDeleteFailed => 'Tidak dapat memadam siri';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Video kekal peribadi. Nama, keterangan dan tag kekal kelihatan. Episod yang anda pilih sebagai kulit tidak lagi menjadi kulit.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Video akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan dan tag kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada. Episod yang anda pilih sebagai kulit tidak lagi menjadi kulit, walaupun siri dijadikan awam semula.';
+
+  @override
   String get seriesEditTitle => 'Edit siri';
 
   @override

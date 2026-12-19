@@ -1528,6 +1528,8 @@
   "seriesDeleteConfirmTitle": "Burahin ang series?",
   "seriesDeleteConfirmBody": "Aalisin nito ang series sa mga relay. Hindi mabubura ang mga video sa series.",
   "seriesDeleteFailed": "Hindi nabura ang series",
+  "seriesPrivateDropsCoverSubtitle": "Mananatiling pribado ang mga video. Nakikita pa rin ang pangalan, description, at tags. Hindi na magiging cover ang episode na pinili mo bilang cover.",
+  "seriesMakePrivateDropsCoverWarning": "Ie-encrypt ang mga video kaya ikaw lang ang makakakita. Nakikita pa rin ang pangalan, description, at tags, at puwedeng manatili ang mga kopyang naipamahagi na. Hindi na magiging cover ang episode na pinili mo bilang cover, kahit gawin mo ulit na public ang series.",
   "seriesEditTitle": "I-edit ang series",
   "listEditTitle": "I-edit ang list",
   "listShareButton": "I-share",

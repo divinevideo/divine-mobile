@@ -1947,6 +1947,8 @@
   "seriesDeleteConfirmTitle": "Seri silinsin mi?",
   "seriesDeleteConfirmBody": "Bu, seriyi rölelerden kaldırır. Serideki videolar silinmez.",
   "seriesDeleteFailed": "Seri silinemedi",
+  "seriesPrivateDropsCoverSubtitle": "Videolar gizli kalır. Ad, açıklama ve etiketler görünür kalır. Kapak olarak seçtiğin bölüm artık kapak olmaz.",
+  "seriesMakePrivateDropsCoverWarning": "Videolar şifrelenir, böylece onları yalnızca sen görürsün. Ad, açıklama ve etiketler görünür kalır; daha önce paylaşılan kopyalar kalabilir. Kapak olarak seçtiğin bölüm, seriyi yeniden herkese açık yapsan bile artık kapak olmaz.",
   "seriesEditTitle": "Seriyi düzenle",
   "listEditTitle": "Listeyi düzenle",
   "listShareButton": "Paylaş",

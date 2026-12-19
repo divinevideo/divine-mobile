@@ -59,6 +59,7 @@ class CuratedListInfoState extends Equatable {
     this.lastAttemptWasSync = false,
     this.episodes = const [],
     this.savedCoverEpisode,
+    this.hasSavedChosenCover = false,
     this.pickedCover,
     this.isSeries = false,
     this.playsContinuously = false,
@@ -118,6 +119,15 @@ class CuratedListInfoState extends Equatable {
 
   /// The address of the episode that covers the series as saved.
   final String? savedCoverEpisode;
+
+  /// Whether the creator chose [savedCoverEpisode], rather than the series
+  /// falling back to its first episode.
+  final bool hasSavedChosenCover;
+
+  /// Whether saving drops the episode the creator chose as cover: a private
+  /// series carries no chosen cover, and making it public again does not
+  /// bring the choice back.
+  bool get savingDropsChosenCover => hasSavedChosenCover && !isPublic;
 
   /// The address of the episode picked to cover the series, until it is
   /// saved.
@@ -205,6 +215,7 @@ class CuratedListInfoState extends Equatable {
     bool? lastAttemptWasSync,
     List<String>? episodes,
     String? savedCoverEpisode,
+    bool? hasSavedChosenCover,
     String? pickedCover,
     bool clearPickedCover = false,
     bool? isSeries,
@@ -235,6 +246,7 @@ class CuratedListInfoState extends Equatable {
       lastAttemptWasSync: lastAttemptWasSync ?? this.lastAttemptWasSync,
       episodes: episodes ?? this.episodes,
       savedCoverEpisode: savedCoverEpisode ?? this.savedCoverEpisode,
+      hasSavedChosenCover: hasSavedChosenCover ?? this.hasSavedChosenCover,
       pickedCover: clearPickedCover ? null : pickedCover ?? this.pickedCover,
       isSeries: isSeries ?? this.isSeries,
       playsContinuously: playsContinuously ?? this.playsContinuously,
@@ -264,6 +276,7 @@ class CuratedListInfoState extends Equatable {
     lastAttemptWasSync,
     episodes,
     savedCoverEpisode,
+    hasSavedChosenCover,
     pickedCover,
     isSeries,
     playsContinuously,

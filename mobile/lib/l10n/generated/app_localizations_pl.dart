@@ -6237,6 +6237,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesDeleteFailed => 'Nie udało się usunąć serii';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'Filmy zostają prywatne. Nazwa, opis i tagi pozostają widoczne. Odcinek wybrany jako okładka przestaje nią być.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'Filmy zostaną zaszyfrowane, więc zobaczysz je tylko ty. Nazwa, opis i tagi pozostają widoczne, a już udostępnione kopie mogą się zachować. Odcinek wybrany jako okładka przestaje nią być, nawet jeśli znów upublicznisz serię.';
+
+  @override
   String get seriesEditTitle => 'Edytuj serię';
 
   @override

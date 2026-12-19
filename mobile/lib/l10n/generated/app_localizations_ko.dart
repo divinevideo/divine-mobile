@@ -5741,6 +5741,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesDeleteFailed => '시리즈를 삭제하지 못했어요';
 
   @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      '동영상은 비공개로 유지돼요. 이름, 설명, 태그는 계속 보여요. 커버로 고른 에피소드는 더 이상 커버가 아니에요.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      '동영상이 암호화돼서 나만 볼 수 있어요. 이름, 설명, 태그는 계속 보이고, 이미 공유한 사본은 남아 있을 수 있어요. 커버로 고른 에피소드는 더 이상 커버가 아니게 되고, 시리즈를 다시 공개해도 돌아오지 않아요.';
+
+  @override
   String get seriesEditTitle => '시리즈 편집';
 
   @override
