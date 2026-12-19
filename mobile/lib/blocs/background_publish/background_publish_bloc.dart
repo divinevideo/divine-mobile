@@ -463,6 +463,7 @@ class BackgroundPublishBloc
     if (source == null) return false;
     await _draftStorageService.saveDraft(
       source.copyWith(
+        seriesSelection: copy.seriesSelection,
         seriesPartsPublished: copy.seriesPartsPublished,
         seriesEpisodeNotAdded: copy.seriesEpisodeNotAdded,
         clearSeriesEpisodeNotAdded: copy.seriesEpisodeNotAdded == null,

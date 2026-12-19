@@ -743,7 +743,18 @@ void main() {
       registerFallbackValue(BackgroundPublishVanished(draftId: 'fallback'));
     });
 
-    testWidgets('hands the publish the series append', (tester) async {
+    testWidgets('posts a parked series using the parked row as source', (
+      tester,
+    ) async {
+      final draft = _renderedDraft().copyWith(
+        id: 'publish_1',
+        sourceDraftId: VideoEditorConstants.autoSaveId,
+        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        seriesSelection: ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:travel',
+        ),
+        seriesPartsPublished: 1,
+      );
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
@@ -786,6 +797,7 @@ void main() {
             _MockLanguagePreferenceService(),
           ),
           scheduledPostsRepositoryProvider.overrideWithValue(null),
+          createSeriesForPublishProvider.overrideWithValue((_) async => null),
           appendSeriesEpisodeProvider.overrideWith((ref) {
             appendReads++;
             return (seriesId, episodeCoordinate) async =>
@@ -812,10 +824,15 @@ void main() {
       unawaited(
         container
             .read(videoPublishProvider.notifier)
-            .publishVideo(context, _renderedDraft()),
+            .publishVideo(context, draft),
       );
       await tester.pump();
 
+      final copy = verify(() => draftStorage.saveDraft(captureAny())).captured
+          .cast<DivineVideoDraft>()
+          .single;
+      expect(copy.sourceDraftId, draft.id);
+      expect(copy.seriesPartsPublished, 1);
       verify(
         () => backgroundPublishBloc.add(
           any(that: isA<BackgroundPublishRequested>()),

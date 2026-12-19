@@ -818,7 +818,11 @@ class DivineVideoDraft {
       shareReplyToFeed: shareReplyToFeed,
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
-      seriesSelection: seriesSelection,
+      // A new minute starts at episode one. Reusing its source list would
+      // append already published footage to that same list.
+      seriesSelection: postsAsSeries && seriesSelection is ExistingVideoSeries
+          ? null
+          : seriesSelection,
       maxOutputDuration: maxOutputDuration,
       seriesParts: seriesParts,
       seriesCuts: seriesCuts,

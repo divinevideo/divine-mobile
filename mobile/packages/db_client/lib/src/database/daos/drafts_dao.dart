@@ -54,6 +54,7 @@ class DraftSummaryRow {
     required this.canAddToSeries,
     required this.hasPostTime,
     required this.seriesName,
+    this.maxOutputDurationMs,
     this.sourceDraftId,
   });
 
@@ -68,6 +69,7 @@ class DraftSummaryRow {
   final bool canAddToSeries;
   final bool hasPostTime;
   final String? seriesName;
+  final int? maxOutputDurationMs;
   final String? sourceDraftId;
 }
 

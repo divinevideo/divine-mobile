@@ -11,6 +11,7 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
@@ -75,7 +76,7 @@ class _VideoRecorderBottomBarState
     // A 60s recording begun before 60s series were turned off keeps its
     // mode until it is posted or discarded, so it can still be finished.
     final sixtySecondsOn =
-        (ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
+        (ref.watch(canPostIntoSeriesProvider) &&
             ref.watch(
               isFeatureEnabledProvider(FeatureFlag.sixtySecondSeries),
             )) ||

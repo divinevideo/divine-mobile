@@ -3,6 +3,8 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/video_editor/video_editor_split_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 DivineVideoDraft _draft({
@@ -98,6 +100,31 @@ void main() {
         expect(json, isNot(contains('seriesParts')));
       });
 
+      test('a duplicate starts outside the partially published series', () {
+        final existing = ExistingVideoSeries('30005:${'a' * 64}:travel');
+        final original =
+            _draft(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ).copyWith(
+              seriesSelection: existing,
+              seriesPartsPublished: 1,
+              seriesPublishedUntil: const Duration(seconds: 6),
+            );
+        final duplicate = original.duplicate();
+        expect(duplicate.seriesSelection, isNull);
+        expect(duplicate.seriesPartsPublished, 0);
+        expect(duplicate.seriesPublishedUntil, isNull);
+        expect(duplicate.postsAsSeries, isTrue);
+        expect(original.seriesSelection, existing);
+        expect(
+          _draft()
+              .copyWith(seriesSelection: existing)
+              .duplicate()
+              .seriesSelection,
+          existing,
+        );
+      });
+
       test('keeps the series when the draft is copied or duplicated', () {
         const parts = {1: VideoSeriesPartDetails(title: 'The climb')};
         final draft = _draft(
@@ -174,6 +201,65 @@ void main() {
           expect(edited.seriesPublishedUntil, const Duration(seconds: 2));
         },
       );
+
+      for (final splitAt in [3, 9]) {
+        test('splitting at ${splitAt}s keeps the published six seconds', () {
+          const total = Duration(seconds: 12);
+          const posted = Duration(seconds: 6);
+          final draft = _draft(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          );
+          final source = draft.clips.single.copyWith(duration: total);
+          final parked = draft.copyWith(
+            clips: [source],
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: posted,
+          );
+          final (head, tail) = VideoEditorSplitService.trimSplit(
+            sourceClip: source,
+            splitPosition: Duration(seconds: splitAt),
+          );
+          final split = parked.copyWith(clips: [head, tail]);
+          final remaining = VideoSeriesPartPlan.remaining(
+            total: total,
+            cuts: split.seriesCuts,
+            published: split.seriesPartsPublished,
+            publishedUntil: split.seriesPublishedUntil,
+          );
+          expect(remaining.indexed, [
+            (
+              1,
+              const VideoSeriesPartWindow(start: posted, end: total),
+            ),
+          ]);
+
+          // An edit after reopening must find both spans of the same take.
+          final reopened = DivineVideoDraft.fromJson(split.toJson(), '/tmp');
+          expect(parked.seriesPublishedUntilFor(reopened.clips), posted);
+          expect(reopened.seriesPublishedUntilFor([source]), posted);
+          expect(
+            reopened.seriesPublishedUntilFor([
+              reopened.clips.first.copyWith(
+                trimStart: const Duration(seconds: 1),
+              ),
+              reopened.clips.last,
+            ]),
+            const Duration(seconds: 5),
+          );
+          final (first, second) = VideoEditorSplitService.trimSplit(
+            sourceClip: head,
+            splitPosition: const Duration(seconds: 2),
+          );
+          expect(parked.seriesPublishedUntilFor([first, second, tail]), posted);
+          // A separate use of the very same file is new footage.
+          expect(
+            parked.seriesPublishedUntilFor([
+              head.copyWith(id: 'repeat'),
+            ]),
+            Duration.zero,
+          );
+        });
+      }
 
       test('pins a count-only checkpoint before the original cuts change', () {
         final draft =

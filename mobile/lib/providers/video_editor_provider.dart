@@ -1850,6 +1850,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       return null;
     }
     final kept = autosave.duplicate().copyWith(
+      // Keeping a session moves the same project out of the autosave slot.
+      seriesSelection: autosave.seriesSelection,
+      seriesPartsPublished: autosave.seriesPartsPublished,
+      seriesPublishedUntil: autosave.seriesPublishedUntil,
+      seriesEpisodeNotAdded: autosave.seriesEpisodeNotAdded,
       challengeContext: autosave.challengeContext,
       scheduledAt: autosave.scheduledAt,
       skipUpdateLastModified: true,

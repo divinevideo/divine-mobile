@@ -105,6 +105,57 @@ void main() {
         selectedApproach: 'video',
       );
 
+      test('a minute without a list cannot join an unrelated series', () async {
+        final minute = makeDraft('minute').copyWith(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        await service.saveDraft(minute);
+        expect(
+          (await service.getDraftSummaries()).single.canAddToSeries,
+          isFalse,
+        );
+        expect(DraftSummary.fromDraft(minute).canAddToSeries, isFalse);
+        expect(await service.addToSeries({minute.id}, selection), isFalse);
+        expect(
+          (await service.getDraftById(minute.id))!.seriesSelection,
+          isNull,
+        );
+      });
+
+      test(
+        'only background retry owns a failed minute until it is parked',
+        () async {
+          final minute = makeDraft('minute').copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+          );
+          final upload = minute.copyWith(
+            id: 'publish_1',
+            sourceDraftId: minute.id,
+            publishStatus: PublishStatus.failed,
+            seriesPartsPublished: 1,
+          );
+          await service.saveDraft(minute);
+          await service.saveDraft(upload);
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          final result = await library.stream.firstWhere(
+            (state) =>
+                state is DraftsLibraryLoaded || state is DraftsLibraryError,
+          );
+          expect((result as DraftsLibraryLoaded).drafts, isEmpty);
+          expect(await library.loadDraftForPost(minute.id), isNull);
+          expect(await library.loadDraftForPost(upload.id), isNull);
+          expect(
+            (await service.getDraftById(upload.id))!.seriesPartsPublished,
+            1,
+          );
+          await service.deleteDraft(upload.id);
+          expect((await library.loadDraftForPost(minute.id))?.id, minute.id);
+        },
+      );
+
       test('failed episode stays available only to its series retry', () async {
         final parent = makeDraft('publish_1').copyWith(
           publishStatus: PublishStatus.failed,

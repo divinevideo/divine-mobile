@@ -10,7 +10,7 @@ Future<DivineVideoDraft?> recoverLegacyDraftRender(
   required String? Function() currentPubkey,
   required Future<DivineVideoDraft> Function(DivineVideoDraft)? render,
 }) async {
-  if (draft.finalRenderVersion == DivineVideoDraft.currentFinalRenderVersion) {
+  if (draft.finalRenderedClip != null && !draft.hasStaleFinalRender) {
     return draft;
   }
   if (render == null) {

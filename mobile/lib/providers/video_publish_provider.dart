@@ -513,7 +513,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     DivineVideoDraft requestedDraft,
   ) async {
     var draft = requestedDraft;
-    final sourceDraftId = draft.sourceDraftId ?? draft.id;
+    // A parked series is itself the source now, even when its original
+    // session used the reusable autosave slot.
+    final sourceDraftId = draft.postsAsSeries && draft.publishStatus == .draft
+        ? draft.id
+        : draft.sourceDraftId ?? draft.id;
     if (state.publishState == .preparing ||
         _inFlightSourceDraftIds.contains(sourceDraftId)) {
       Log.warning(
@@ -781,7 +785,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         proofManifestJson: proofManifestJson,
         publishStatus: PublishStatus.publishing,
         clearPublishError: true,
-        sourceDraftId: draft.sourceDraftId ?? draft.id,
+        sourceDraftId: sourceDraftId,
         publishAttempts: draft.publishAttempts + 1,
       );
 

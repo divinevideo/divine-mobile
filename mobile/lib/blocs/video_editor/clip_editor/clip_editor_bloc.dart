@@ -510,6 +510,21 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
 
   // === CLIP DATA ===
 
+  /// Changes to the cut positions to sync back to the recording session.
+  ///
+  /// A duration change can emit the initial empty cuts before restored cuts
+  /// arrive. Treat that initial value as already seen or it overwrites the
+  /// session, which echoes it back as a new change. A later undo to empty
+  /// still needs to reach the session.
+  Stream<List<Duration>> get seriesCutsChanges {
+    final initial = state.seriesCuts;
+    const equality = ListEquality<Duration>();
+    return stream
+        .map((state) => state.seriesCuts)
+        .distinct(equality.equals)
+        .skipWhile((cuts) => equality.equals(cuts, initial));
+  }
+
   void _onInitialized(
     ClipEditorInitialized event,
     Emitter<ClipEditorState> emit,

@@ -41,6 +41,7 @@ class VideoEditorSplitService {
     required Duration splitPosition,
   }) {
     final absoluteSplitPos = sourceClip.trimStart + splitPosition;
+    final splitSourceClipId = sourceClip.splitSourceClipId ?? sourceClip.id;
     final timestampMs = clock.now().microsecondsSinceEpoch;
     // A mask's keyframes are timed on the clip's playback, so each half keeps
     // the ones that change it there, measured from its own start.
@@ -55,6 +56,7 @@ class VideoEditorSplitService {
     // frames had.
     final startClip = sourceClip.copyWith(
       id: '${timestampMs}_start',
+      splitSourceClipId: splitSourceClipId,
       duration: absoluteSplitPos,
       trimEnd: Duration.zero,
       clearTransition: true,
@@ -66,6 +68,7 @@ class VideoEditorSplitService {
     // frames (both halves share the same source file).
     final endClip = sourceClip.copyWith(
       id: '${timestampMs}_end',
+      splitSourceClipId: splitSourceClipId,
       trimStart: absoluteSplitPos,
       minTrimStart: absoluteSplitPos,
       speedRamp: sourceClip.speedRampBetween(

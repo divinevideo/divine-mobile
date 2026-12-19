@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -418,10 +417,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       (_, cuts) => _clipEditorBloc.add(ClipEditorSeriesCutsChanged(cuts)),
       fireImmediately: true,
     );
-    _seriesCutsSubscription = _clipEditorBloc.stream
-        .map((state) => state.seriesCuts)
-        .distinct(listEquals)
-        .listen(clipManager.setSeriesCuts);
+    _seriesCutsSubscription = _clipEditorBloc.seriesCutsChanges.listen(
+      clipManager.setSeriesCuts,
+    );
 
     // For non-draft flows clips are already available.
     final initialClips = ref.read(clipManagerProvider).clips;

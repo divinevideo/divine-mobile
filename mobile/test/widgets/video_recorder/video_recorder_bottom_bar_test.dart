@@ -62,6 +62,7 @@ void main() {
     Widget buildTestWidget({
       bool dmRestricted = false,
       bool seriesOn = true,
+      bool seriesPlayerOn = true,
       bool sixtySecondSeriesOn = true,
       ClipManagerState? clipManagerState,
     }) {
@@ -76,6 +77,9 @@ void main() {
           isFeatureEnabledProvider(
             FeatureFlag.videoSeries,
           ).overrideWithValue(seriesOn),
+          isFeatureEnabledProvider(
+            FeatureFlag.seriesPlayer,
+          ).overrideWithValue(seriesPlayerOn),
           isFeatureEnabledProvider(
             FeatureFlag.sixtySecondSeries,
           ).overrideWithValue(sixtySecondSeriesOn),
@@ -179,6 +183,15 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
 
         expect(offeredModes(tester), contains(VideoRecorderMode.sixtySeconds));
+      });
+
+      testWidgets('is left out while the series player is off', (tester) async {
+        await tester.pumpWidget(buildTestWidget(seriesPlayerOn: false));
+
+        expect(
+          offeredModes(tester),
+          isNot(contains(VideoRecorderMode.sixtySeconds)),
+        );
       });
 
       testWidgets('is left out while series are off', (tester) async {

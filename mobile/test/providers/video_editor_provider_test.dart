@@ -6208,6 +6208,31 @@ void main() {
       },
     );
 
+    test(
+      'keeping an autosave preserves its series and retry checkpoint',
+      () async {
+        final existing = ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:travel',
+        );
+        stubAutosaveRow(
+          autosave().copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: existing,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          ),
+        );
+        stubSaveDraft();
+        await container
+            .read(videoEditorProvider.notifier)
+            .keepAutosaveAsDraft();
+        final kept = keptDrafts().single;
+        expect(kept.seriesSelection, existing);
+        expect(kept.seriesPartsPublished, 1);
+        expect(kept.seriesPublishedUntil, const Duration(seconds: 6));
+      },
+    );
+
     test('saves an autosave holding clips as a new draft', () async {
       stubAutosaveRow(autosave());
       stubSaveDraft();
