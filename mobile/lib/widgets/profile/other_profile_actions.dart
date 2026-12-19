@@ -47,7 +47,6 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
     final isBlocked = otherProfileBloc.isBlocked;
     final isFollowing = otherProfileBloc.isFollowing;
 
-    // Get display name for actions (match pattern from build())
     final profile = ref.read(userProfileReactiveProvider(actionsPubkey)).value;
     final displayName =
         profile?.bestDisplayName ?? actionsDisplayNameHint ?? fallbackName;
@@ -72,7 +71,6 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
           );
         },
       ),
-      children: const [], // Required but unused when body is provided
     );
 
     if (!mounted || result == null) return;

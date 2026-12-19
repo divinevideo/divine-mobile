@@ -439,8 +439,9 @@ class ProfileCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The read-only one: the card signs nothing, and waiting for the relays
-    // would leave it empty for seconds after a cold start.
+    // The read-only one: profile reads sign nothing, and waiting for the
+    // relays would leave the card empty for seconds after a cold start.
+    // Follow and block publish through their own repositories.
     final profileRepository = ref.watch(profileReadRepositoryProvider);
     if (profileRepository == null) {
       return const SizedBox(

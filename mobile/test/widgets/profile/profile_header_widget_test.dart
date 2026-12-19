@@ -5128,7 +5128,7 @@ void main() {
       //
       // The header subtree always contains 2 Skeletonizers at runtime: the
       // identity one (over avatar + name/bio) and the stats one (inside
-      // _ProfileStatsRow, gated on profileStats == null). The identity
+      // ProfileHeaderStatsRow, gated on profileStats == null). The identity
       // Skeletonizer is the first one encountered in widget order.
 
       Skeletonizer findIdentitySkeletonizer(WidgetTester tester) {
@@ -5288,7 +5288,7 @@ void main() {
           expect(findIdentitySkeletonizer(tester).enabled, isTrue);
 
           // Advance past the 7-second skeleton timeout (mirrors the
-          // pattern used by _ProfileStatsRow's existing test).
+          // pattern used by ProfileHeaderStatsRow's existing test).
           await tester.pump(const Duration(seconds: 8));
           await tester.pumpAndSettle();
 
@@ -5335,9 +5335,8 @@ void main() {
               'during the loading window (#4183 review).',
         );
 
-        // _ProfileStatsRow is private; the stat columns it renders are
-        // the proxy. Their location relative to the identity skeleton
-        // is what matters.
+        // The stat columns ProfileHeaderStatsRow renders stand in for it:
+        // their location relative to the identity skeleton is what matters.
         expect(
           find.descendant(
             of: identitySkeletonizer,
