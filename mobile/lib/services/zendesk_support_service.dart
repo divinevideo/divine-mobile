@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:openvine/config/bug_report_config.dart';
 import 'package:openvine/config/zendesk_config.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -1207,6 +1208,19 @@ class ZendeskSupportService {
     externalId: externalId,
   );
 
+  /// Whether the account that wrote a support form is no longer the active one.
+  ///
+  /// The form names its account in [userPubkey], read when it was opened, so a
+  /// change before this service was called counts too. An account whose support
+  /// identity was never stored may still send.
+  static bool _formAccountChanged(String? userPubkey, String? npubAtStart) {
+    final owner = userPubkey == null
+        ? npubAtStart
+        : Nip19.encodePubKey(userPubkey);
+    if (_userNpub == owner) return false;
+    return _userNpub != null || npubAtStart != null;
+  }
+
   /// Create a structured bug report with user-provided fields
   ///
   /// This method submits bug reports via native SDK (iOS/Android) or REST API
@@ -1232,7 +1246,7 @@ class ZendeskSupportService {
       category: LogCategory.system,
     );
 
-    final generation = _identityGeneration;
+    final npubAtStart = _userNpub;
     final payload = ZendeskRestTicketClient.buildBugReportPayload(
       subject: subject,
       description: description,
@@ -1251,8 +1265,7 @@ class ZendeskSupportService {
 
     // Try native SDK first (iOS/Android) - this links tickets to user identity.
     await _ensureInitialized();
-    // The payload names the account that wrote it; never file it as another.
-    if (generation != _identityGeneration) return false;
+    if (_formAccountChanged(userPubkey, npubAtStart)) return false;
     if (_initialized) {
       Log.info(
         '🎫 Using native SDK for bug report (enables View Past Messages)',
@@ -1300,7 +1313,7 @@ class ZendeskSupportService {
       category: LogCategory.system,
     );
 
-    final generation = _identityGeneration;
+    final npubAtStart = _userNpub;
     final payload = ZendeskRestTicketClient.buildFeatureRequestPayload(
       subject: subject,
       description: description,
@@ -1312,8 +1325,7 @@ class ZendeskSupportService {
 
     // Try native SDK first (iOS/Android) - this links tickets to user identity.
     await _ensureInitialized();
-    // The payload names the account that wrote it; never file it as another.
-    if (generation != _identityGeneration) return false;
+    if (_formAccountChanged(userPubkey, npubAtStart)) return false;
     if (_initialized) {
       Log.info(
         '💡 Using native SDK for feature request (enables View Past Messages)',

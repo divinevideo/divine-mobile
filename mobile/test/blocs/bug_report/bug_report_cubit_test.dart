@@ -5,15 +5,19 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging_types/logging_types.dart' show LogEntry, LogLevel;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show BugReportData;
+import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:openvine/blocs/bug_report/bug_report_cubit.dart';
 import 'package:openvine/blocs/bug_report/bug_report_state.dart';
 import 'package:openvine/services/bug_report_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _MockBugReportService extends Mock implements BugReportService {}
 
@@ -300,5 +304,81 @@ void main() {
         const BugReportState(status: BugReportStatus.success),
       ],
     );
+
+    group('when the account changes before the report is sent', () {
+      const channel = MethodChannel('com.openvine/zendesk_support');
+      var tickets = 0;
+
+      setUp(() {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        ZendeskSupportService.resetForTesting();
+        tickets = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'createTicket') tickets++;
+              return true;
+            });
+        ZendeskSupportService.configure(
+          appId: 'test-app',
+          clientId: 'test-client',
+          zendeskUrl: 'https://example.test',
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey(syntheticTestPubkey),
+        );
+      });
+
+      tearDown(() {
+        ZendeskSupportService.resetForTesting();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      Future<BugReportCubit> submitWhile(void Function() duringLogs) async {
+        final summary = Completer<String?>();
+        final cubit = buildCubit(
+          buildLogsSummary: (_) {
+            duringLogs();
+            return summary.future;
+          },
+          submitBugReport: ZendeskSupportService.createStructuredBugReport,
+        );
+        addTearDown(cubit.close);
+        final submitted = cubit.submit(
+          subject: 'Crash',
+          description: 'It crashed',
+          stepsToReproduce: '',
+          expectedBehavior: '',
+          attachments: const [],
+          userPubkey: syntheticTestPubkey,
+        );
+        summary.complete('logs');
+        await submitted;
+        return cubit;
+      }
+
+      test('sends nothing and reports a failure', () async {
+        final cubit = await submitWhile(
+          () => ZendeskSupportService.setUserIdentity(
+            npub: Nip19.encodePubKey(syntheticOtherTestPubkey),
+          ),
+        );
+
+        expect(tickets, 0);
+        expect(cubit.state.status, BugReportStatus.failure);
+      });
+
+      test('still sends when the same account is set again', () async {
+        final cubit = await submitWhile(
+          () => ZendeskSupportService.setUserIdentity(
+            npub: Nip19.encodePubKey(syntheticTestPubkey),
+            displayName: 'New name',
+          ),
+        );
+
+        expect(tickets, 1);
+        expect(cubit.state.status, BugReportStatus.success);
+      });
+    });
   });
 }

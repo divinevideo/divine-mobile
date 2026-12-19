@@ -12,6 +12,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 const _rawNsec =
     'nsec1qqqsyrhq4p4d8hf40q7tlujzw87hqhz9axhfnm35s2a3u3rrnwsq9sp5p6';
 const _rawNcryptsec = 'ncryptsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
@@ -174,6 +176,86 @@ void main() {
         },
       );
     }
+
+    test('keeps a form when only the signer is replaced', () async {
+      final started = Completer<void>();
+      final initialize = Completer<bool>();
+      var tickets = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'initialize') {
+              started.complete();
+              return initialize.future;
+            }
+            if (call.method == 'createTicket') tickets++;
+            return true;
+          });
+      ZendeskSupportService.configure(
+        appId: 'test-app',
+        clientId: 'test-client',
+        zendeskUrl: 'https://example.test',
+      );
+      ZendeskSupportService.setTestHooks(
+        jwtIdentityRefresh: ({
+          required nip98Service,
+          required relayManagerUrl,
+        }) async => true,
+      );
+      ZendeskSupportService.setUserIdentity(
+        npub: Nip19.encodePubKey(syntheticTestPubkey),
+      );
+
+      final submitted = ZendeskSupportService.createFeatureRequest(
+        subject: 'Drag to reorder',
+        description: 'Let me change the order of these items.',
+        userPubkey: syntheticTestPubkey,
+      );
+      await started.future;
+      ZendeskSupportService.storeAuthContext(
+        nip98Service: _FakeNip98AuthService(),
+        relayManagerUrl: 'https://relay.example.test',
+      );
+      initialize.complete(true);
+
+      expect(await submitted, isTrue);
+      expect(tickets, 1);
+    });
+
+    test('cancels a form when its account signs out', () async {
+      final started = Completer<void>();
+      final initialize = Completer<bool>();
+      var tickets = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'initialize') {
+              started.complete();
+              return initialize.future;
+            }
+            if (call.method == 'createTicket') tickets++;
+            return true;
+          });
+      ZendeskSupportService.configure(
+        appId: 'test-app',
+        clientId: 'test-client',
+        zendeskUrl: 'https://example.test',
+      );
+      ZendeskSupportService.setUserIdentity(
+        npub: Nip19.encodePubKey(syntheticTestPubkey),
+      );
+
+      final submitted = ZendeskSupportService.createFeatureRequest(
+        subject: 'Drag to reorder',
+        description: 'Let me change the order of these items.',
+        userPubkey: syntheticTestPubkey,
+      );
+      await started.future;
+      final cleared = ZendeskSupportService.clearUserIdentity();
+      initialize.complete(true);
+
+      expect(await submitted, isFalse);
+      await cleared;
+      expect(tickets, 0);
+    });
   });
 
   group('ZendeskSupportService.configure (lazy init)', () {
