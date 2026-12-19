@@ -1,7 +1,8 @@
 // ABOUTME: Tests the social sticker model: its meta round trip, when it can be
 // ABOUTME: placed, and the hashtags and mentions the stickers add to a post.
 
-import 'package:challenge_protocol/challenge_protocol.dart' show NostrEvent;
+import 'package:challenge_protocol/challenge_protocol.dart'
+    show ChallengeDefinition, NostrEvent, parseChallengeEvent;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart'
@@ -1297,6 +1298,35 @@ void main() {
         expect(challenge?.challengeTitle, endsWith('$family…'));
         expect(challenge?.isComplete, isTrue);
         expect(challenge?.tapTarget, isNotNull);
+      });
+
+      for (final (reason, identifier) in [
+        ('too long for a sticker tag', 'l' * 240),
+        ('too long for an naddr', 'é' * 128),
+        ('on two lines', 'loop\n2026'),
+        ('a reader would trim', 'loop '),
+        ('of only a space', ' '),
+      ]) {
+        test('is no sticker for a challenge whose d-tag is $reason', () {
+          final event = definition(identifier: identifier);
+          expect(
+            parseChallengeEvent(event).value,
+            isA<ChallengeDefinition>(),
+            reason: 'only the sticker cannot name this challenge',
+          );
+
+          expect(SocialStickerData.challengeOf(event), isNull);
+        });
+      }
+
+      test('keeps its challenge when its look changes', () {
+        final challenge = SocialStickerData.challengeOf(definition())!;
+
+        final restyled = challenge.copyWith(style: InfoStickerStyle.brand);
+
+        expect(restyled.style, equals(InfoStickerStyle.brand));
+        expect(restyled.tapTarget, equals(challenge.tapTarget));
+        expect(restyled.tapLabel, equals(challenge.tapLabel));
       });
 
       test('is no sticker for a calendar event that defines no challenge', () {

@@ -1076,6 +1076,32 @@ void main() {
         expect(opened, isEmpty);
       });
 
+      testWidgets('no button for a challenge no link can name', (
+        tester,
+      ) async {
+        // 128 characters, but 256 bytes: one more than an naddr field holds.
+        final unlinkable = VideoStickerRegion(
+          kind: VideoStickerKind.challenge,
+          target: '31923:$_otherListAuthor:${'é' * 128}',
+          centerX: 0.5,
+          centerY: 0.7,
+          width: 0.4,
+          height: 0.05,
+          style: 'light',
+          label: 'Loop challenge',
+        );
+        expect(
+          VideoStickerRegion.fromTag(unlinkable.toTag()),
+          equals(unlinkable),
+        );
+
+        await pump(tester, [unlinkable]);
+
+        expect(find.byType(SocialStickerView), findsNothing);
+        await tapAt(tester, const Offset(180, 448));
+        expect(opened, isEmpty);
+      });
+
       testWidgets('names the list a playlist button opens', (tester) async {
         await pump(tester, [_playlist]);
 

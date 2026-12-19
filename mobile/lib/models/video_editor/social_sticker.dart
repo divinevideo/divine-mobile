@@ -1,6 +1,8 @@
 // ABOUTME: A social or interactive sticker (a mention, crew, playlist, poll,
 // ABOUTME: RSVP and more), kept in its layer's meta, and what it adds to the post.
 
+import 'dart:convert';
+
 import 'package:challenge_protocol/challenge_protocol.dart'
     show ChallengeDefinition, NostrEvent, parseChallengeEvent;
 import 'package:characters/characters.dart';
@@ -385,7 +387,8 @@ class SocialStickerData extends Equatable {
 
   /// A challenge in [style] pointing to the challenge [definition], its
   /// signed definition, defines and showing its title on one line, cut to
-  /// fit; `null` when [definition] is no valid definition of a challenge.
+  /// fit; `null` when [definition] is no valid definition of a challenge, or
+  /// of one a published sticker could not open.
   static SocialStickerData? challengeOf(
     NostrEvent definition, {
     InfoStickerStyle style = InfoStickerStyle.light,
@@ -393,12 +396,37 @@ class SocialStickerData extends Equatable {
     final parsed = parseChallengeEvent(definition).value;
     if (parsed is! ChallengeDefinition) return null;
     final title = parsed.title.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return SocialStickerData(
+    final sticker = SocialStickerData(
       kind: SocialStickerKind.challenge,
       style: style,
       challengeAddress: parsed.coordinate,
       challengeTitle: _fitChallengeTitle(title),
     );
+    return _opensItsChallenge(sticker) ? sticker : null;
+  }
+
+  /// Whether a viewer's app can read [challenge] back from its tag and link
+  /// to it. A definition's d-tag can be anything; a tag's and an naddr's
+  /// cannot.
+  static bool _opensItsChallenge(SocialStickerData challenge) {
+    final target = challenge.tapTarget;
+    if (target == null) return false;
+    final region = VideoStickerRegion.fromTag(
+      VideoStickerRegion(
+        kind: challenge.tapKind,
+        target: target,
+        centerX: 0.5,
+        centerY: 0.5,
+        width: 0.5,
+        height: 0.5,
+        label: challenge.tapLabel,
+      ).toTag(),
+    );
+    final identifier = region?.challengeCoordinate?.identifier;
+    return identifier != null &&
+        region?.target == target &&
+        // An naddr gives each field a single byte for its length.
+        utf8.encode(identifier).length <= 255;
   }
 
   /// [title], cut to end in an ellipsis when it has more characters than a

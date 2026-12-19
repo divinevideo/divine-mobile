@@ -323,13 +323,16 @@ The newer kinds:
 - `challenge` shows the title of the Divine challenge the video is recorded
   for, beside a trophy mark, as a pill like a link's. The editor offers it
   only on a video recorded for a challenge, from the challenge's page, and
-  only in a build that offers challenges; the title is the challenge's, on
-  one line and cut to 40 characters, as its signed definition had it when the
-  video was recorded. A tap opens the challenge by its organizer and d-tag,
+  only in a build that offers challenges and for a challenge whose d-tag
+  survives this tag and fits an `naddr`, 255 bytes; the title is the
+  challenge's, on one line and cut to 40 characters, or fewer when they would
+  not fit the label, as its signed definition had it when the video was
+  recorded. A tap opens the challenge by its organizer and d-tag,
   as an `naddr` without relay hints, where its current definition is read and
   checked before anything shows; the pill's title is not trusted. Divine's
-  player gives it a button only in a build that offers challenges; elsewhere,
-  and in older versions, it shows only as it is in the frames. It adds no
+  player gives it a button only in a build that offers challenges and when an
+  `naddr` can hold its d-tag; elsewhere, and in older versions, it shows only
+  as it is in the frames. It adds no
   other tag to the post: the video joins the challenge through its entry.
 - `countdown` shows its title over the date and time it ends, which stay
   true in every client. Divine's player draws it again with the time left in
