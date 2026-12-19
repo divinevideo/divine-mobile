@@ -99,10 +99,10 @@ abstract final class CuratedListDraftReconciler {
     if (baseline.isPublic &&
         baseline.nostrEventId != null &&
         baseline.nostrEventId == remote.nostrEventId &&
-        remote.description == null &&
         baseline.description != desired.description &&
+        CuratedList.legacyPublicDescription(remote.description) == null &&
         CuratedList.legacyPublicDescription(baseline.description) == null) {
-      before['description'] = null;
+      before['description'] = remote.description;
     }
     final after = desired.toJson();
     final result = remote.toJson();

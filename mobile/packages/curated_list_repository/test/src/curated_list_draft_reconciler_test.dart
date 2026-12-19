@@ -412,6 +412,35 @@ void main() {
         isNull,
       );
     });
+    test(
+      'offline edits from an old cache use the matching signed baseline',
+      () {
+        final signed = base.copyWith(
+          nostrEventId: a,
+          description: 'Curated video list: short films',
+        );
+        final cached = CuratedList.fromJson(
+          signed.toJson()..remove('explicitDescription'),
+        );
+        expect(cached.description, isNull);
+        final draft = CuratedListDraftReconciler.stage(
+          cached,
+          cached.copyWith(description: 'Updated'),
+        );
+        expect(
+          CuratedListDraftReconciler.reconcile(draft, signed)?.description,
+          'Updated',
+        );
+        expect(
+          CuratedListDraftReconciler.reconcile(
+            draft,
+            signed.copyWith(nostrEventId: b),
+          ),
+          isNull,
+        );
+      },
+    );
+
     for (final makePrivate in [true, false]) {
       test(
         'legacy unchanged descriptions inherit remote text (private: $makePrivate)',
