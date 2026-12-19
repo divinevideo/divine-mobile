@@ -130,7 +130,7 @@ jobs:
             libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev \
             libwebkit2gtk-4.1-dev libmpv-dev mpv \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libsqlite3-dev xvfb
+            libsqlite3-dev xvfb dbus-daemon gdb
           flutter config --enable-linux-desktop
       - name: 📦 Install dependencies
         run: flutter pub get
@@ -199,7 +199,9 @@ jobs:
           # Keep the original test status even if the log filter succeeds.
           set -o pipefail
           run_linux_suite() {
-            xvfb-run -a flutter test --no-pub "$1" --tags service -d linux 2>&1 |
+            # Match the native launch tests. Xvfb supplies only a display,
+            # while GTK accessibility and GApplication need a session bus.
+            xvfb-run -a dbus-run-session -- flutter test --no-pub "$1" --tags service -d linux 2>&1 |
               awk '{ print; fflush() } /VmServiceDisappearedException/ { print "lost_vm=true" >> ENVIRON["GITHUB_OUTPUT"] }'
           }
           # Dependencies were resolved once above; every invocation reuses them.
@@ -223,9 +225,17 @@ jobs:
           [[ -x "$app" ]] || exit 0
           ulimit -c 0
           set +e
-          timeout -k 5s 20s xvfb-run -a "$app" 2>&1 |
-            grep -Eo '([[:alnum:]_.-]+\.(cc|cpp|c|h|dart):[0-9]+(:[0-9]+)?|[[:alnum:]_.-]+\.so(\.[0-9]+)*|[[:alnum:]_]+(Exception|Error)\b|SIG(ABRT|ILL|BUS|SEGV)|Segmentation fault|Aborted|[[:alnum:]_]+: assertion)' |
-            cut -c1-120 | sed -n '1,60p'
+          # Never print application output, arguments, locals or memory.
+          # Only the failing signal, native symbols and library locations
+          # are useful when the engine aborts before discovery.
+          timeout -k 5s 45s xvfb-run -a dbus-run-session -- \
+            gdb -nx -batch -iex 'set auto-load off' -ex 'set print frame-arguments none' \
+            -ex 'set debuginfod enabled off' -ex 'set print thread-events off' \
+            -ex run -ex 'bt 32' --args "$app" 2>&1 |
+            sed -nE 's/^.*received signal (SIG[A-Z]+).*/signal \1/p;
+              h; s/^#([0-9]+) +((0x[0-9a-f]+ in )?)([[:alnum:]_:?.~<>-]+) .*/frame \1 \4/p;
+              g; s/^#([0-9]+) .* from .*\/([[:alnum:]_.-]+\.so[.0-9]*).*/library \1 \2/p;
+              s/^.*(FATAL|ERROR):[^ ]*\/([[:alnum:]_.-]+\.(cc|cpp|c|h)\([0-9]+\)).*/\1 \2/p'
           echo "Linux diagnostic launch exit code ${PIPESTATUS[0]} (124 means still running at timeout)"
   daily-signal:
     name: Publish daily service-test result
