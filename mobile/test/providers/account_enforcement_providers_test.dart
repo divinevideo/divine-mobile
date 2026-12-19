@@ -14,6 +14,7 @@ import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -602,6 +603,88 @@ void main() {
         isNull,
       );
     });
+
+    test(
+      'backgrounding before the first rebuild clears queued interactive '
+      'permission until another user retry',
+      () async {
+        final authService = _MockAuthService();
+        when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+        final nip98 = _MockNip98AuthService();
+        final approvals = <bool>[];
+        when(
+          () => nip98.createAuthToken(
+            url: any(named: 'url'),
+            method: HttpMethod.get,
+            allowUserInteraction: any(named: 'allowUserInteraction'),
+          ),
+        ).thenAnswer((call) async {
+          final interactive =
+              call.namedArguments[#allowUserInteraction] as bool;
+          approvals.add(interactive);
+          if (!interactive) return null;
+          final now = DateTime.utc(2026);
+          return Nip98Token(
+            token: 'approved-a',
+            signedEvent: Event(_pubkeyA, 27235, const [], ''),
+            createdAt: now,
+            expiresAt: now.add(const Duration(minutes: 1)),
+          );
+        });
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            authServiceProvider.overrideWithValue(authService),
+            activeEnforcementPubkeyProvider.overrideWithValue(_pubkeyA),
+            nip98AuthServiceProvider.overrideWithValue(nip98),
+            currentEnvironmentProvider.overrideWithBuild(
+              (_, _) => EnvironmentConfig.production,
+            ),
+            instrumentedHttpClientFactoryProvider.overrideWithValue(
+              () => MockClient(
+                (_) async => http.Response(
+                  jsonEncode({'pubkey': _pubkeyA, 'status': 'active'}),
+                  200,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.listen(accountEnforcementStatusProvider, (_, _) {});
+
+        // Initial passive read fails when the signer requires interaction.
+        await expectLater(
+          container.read(accountEnforcementStatusProvider.future),
+          throwsA(_failedRead),
+        );
+        expect(approvals, [false]);
+
+        // Queue an interactive retry, then background and resume before
+        // Riverpod flushes the deferred rebuild.
+        retryAccountEnforcementStatus(container);
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        container.read(appForegroundProvider.notifier).setForeground(true);
+
+        // Passive resume must not open an interactive signer prompt.
+        await expectLater(
+          container.read(accountEnforcementStatusProvider.future),
+          throwsA(_failedRead),
+        );
+        expect(approvals, [false, false]);
+
+        // A fresh explicit user retry succeeds with interactive auth.
+        retryAccountEnforcementStatus(container);
+        final resolved = await container.read(
+          accountEnforcementStatusProvider.future,
+        );
+        expect(resolved.kind, AccountEnforcementKind.noRestrictionReported);
+        expect(approvals, [false, false, true]);
+      },
+    );
 
     test('a developer override answers without a request', () async {
       final authService = _MockAuthService();

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -114,6 +115,19 @@ final _interactiveStatusRetryProvider = Provider<_InteractiveStatusRetry>((
   ref,
 ) {
   final retry = _InteractiveStatusRetry();
+  // A background/resume pair can arrive before Riverpod's deferred rebuild
+  // consumes a queued retry. Clear unconsumed interactive permission on
+  // background so passive resume never opens a signer prompt, while preserving
+  // inFlightFetch and settledStatus for already-started interactive requests.
+  final subscription = ref.container.listen<bool>(appForegroundProvider, (
+    _,
+    isInForeground,
+  ) {
+    if (!isInForeground) {
+      retry.owner = null;
+    }
+  });
+  ref.onDispose(subscription.close);
   ref.onDispose(retry.clear);
   return retry;
 });
