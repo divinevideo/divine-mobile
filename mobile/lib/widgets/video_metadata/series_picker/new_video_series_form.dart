@@ -69,7 +69,6 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
           controller: _description,
           onChanged: form.descriptionChanged,
         ),
-        const SizedBox(height: 16),
         const _EpisodeTagsField(),
         const _ContinuousPlaybackTile(),
         if (widget.footer case final footer?) ...[
@@ -81,17 +80,23 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
   }
 }
 
-class _EpisodeTagsField extends StatelessWidget {
+class _EpisodeTagsField extends ConsumerWidget {
   const _EpisodeTagsField();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+      return const SizedBox.shrink();
+    }
     final tags = context.select(
       (NewVideoSeriesFormCubit form) => form.state.tags,
     );
-    return ListEpisodeTagsField(
-      tags: tags,
-      onChanged: context.read<NewVideoSeriesFormCubit>().tagsChanged,
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: ListEpisodeTagsField(
+        tags: tags,
+        onChanged: context.read<NewVideoSeriesFormCubit>().tagsChanged,
+      ),
     );
   }
 }

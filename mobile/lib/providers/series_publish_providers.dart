@@ -64,7 +64,12 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
               request.name,
               description: request.description,
               continuous: request.continuous,
-              tags: request.tags,
+              tags:
+                  ref.read(
+                    isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags),
+                  )
+                  ? request.tags
+                  : const [],
             ) ??
             const SeriesCreationFailed(),
       );
@@ -141,10 +146,11 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
 /// Reads the tags a series' new episodes start with, which its creator set
 /// on the series.
 ///
-/// Null while [canPostIntoSeriesProvider] is false. Never throws: a series
+/// Null while series posting or episode tags are off. Never throws: a series
 /// whose lists cannot be read fills in nothing.
 final seriesTagsForPostProvider = Provider<SeriesTagsForPost?>((ref) {
-  if (!ref.watch(canPostIntoSeriesProvider)) {
+  if (!ref.watch(canPostIntoSeriesProvider) ||
+      !ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
     return null;
   }
   return (series) async {

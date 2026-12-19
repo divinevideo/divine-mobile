@@ -296,11 +296,14 @@ class _DescriptionField extends StatelessWidget {
   }
 }
 
-class _EpisodeTagsField extends StatelessWidget {
+class _EpisodeTagsField extends ConsumerWidget {
   const _EpisodeTagsField();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+      return const SizedBox.shrink();
+    }
     final tags = context.select(
       (CuratedListInfoCubit cubit) => cubit.state.episodeTags,
     );

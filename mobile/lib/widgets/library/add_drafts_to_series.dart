@@ -10,6 +10,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -122,7 +124,10 @@ Future<void> _pickAndSave(
           owner: owner,
           ids: ids,
           series: selection,
-          episodeTags: episodeTags,
+          episodeTags:
+              ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))
+              ? episodeTags
+              : const [],
         );
     report(
       saved

@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
@@ -98,6 +100,7 @@ void main() {
       WidgetTester tester, {
       bool seriesTab = false,
       bool enabled = true,
+      bool episodeTagsEnabled = false,
       VideoPublishState publishState = .idle,
     }) async {
       final auth = createMockAuthService();
@@ -113,6 +116,8 @@ void main() {
               (_) async => const <CuratedList>[],
             ),
             canPostIntoSeriesProvider.overrideWithValue(enabled),
+            isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+                .overrideWithValue(episodeTagsEnabled),
             draftStorageServiceProvider.overrideWithValue(storage),
             scheduledPostsRepositoryProvider.overrideWithValue(null),
             videoPublishProvider.overrideWith(() => _Publisher(publishState)),
@@ -233,7 +238,7 @@ void main() {
       });
 
       testWidgets('go to a draft that picks the series', (tester) async {
-        await pumpLibrary(tester);
+        await pumpLibrary(tester, episodeTagsEnabled: true);
         await tester.tap(
           find.bySemanticsLabel(l10n.videoActionMoreOptions).first,
         );
@@ -255,7 +260,7 @@ void main() {
       });
 
       testWidgets('go to every draft added from the series', (tester) async {
-        await pumpLibrary(tester, seriesTab: true);
+        await pumpLibrary(tester, seriesTab: true, episodeTagsEnabled: true);
         await tester.tap(find.text(l10n.librarySeriesAddDrafts));
         await tester.pumpAndSettle();
         await tester.tap(find.text('First'));

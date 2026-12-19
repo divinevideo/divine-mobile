@@ -113,12 +113,15 @@ void main() {
     Map<String, List<String>> seriesTags = const {},
     Set<String> postTags = const {},
     bool continuousOffered = false,
+    bool episodeTagsEnabled = false,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       testMaterialApp(
         additionalOverrides: [
+          isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+              .overrideWithValue(episodeTagsEnabled),
           authServiceProvider.overrideWithValue(
             createMockAuthService(currentPublicKeyHex: owner),
           ),
@@ -283,6 +286,7 @@ void main() {
       ) async {
         final container = await pumpField(
           tester,
+          episodeTagsEnabled: true,
           seriesTags: {
             '30005:$owner:thoughts': ['showerthoughts', 'comedy'],
           },
@@ -574,6 +578,7 @@ void main() {
       ) async {
         final container = await pumpField(
           tester,
+          episodeTagsEnabled: true,
           seriesTags: {
             '30005:$owner:thoughts': ['travel', 'comedy'],
           },
@@ -592,10 +597,28 @@ void main() {
         expect(find.text('comedy'), findsNothing);
       });
 
+      testWidgets('does not prefill episode tags by default', (tester) async {
+        final container = await pumpField(tester, postTags: {'travel'});
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(field(l10n.videoSeriesEpisodeTagsLabel), findsNothing);
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(seriesOf(container), const NewVideoSeries(name: 'Road trip'));
+      });
+
       testWidgets("starts a new series' episode tags with the post's own", (
         tester,
       ) async {
-        final container = await pumpField(tester, postTags: {'travel'});
+        final container = await pumpField(
+          tester,
+          postTags: {'travel'},
+          episodeTagsEnabled: true,
+        );
         await openSheet(tester);
         await openForm(tester);
 

@@ -55,10 +55,13 @@ void main() {
     _ListsState lists, {
     bool seriesEnabled = true,
     bool seriesPlayerEnabled = true,
+    bool episodeTagsEnabled = true,
   }) {
     final container = ProviderContainer(
       overrides: [
         curatedListsStateProvider.overrideWith(() => lists),
+        isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+            .overrideWithValue(episodeTagsEnabled),
         isFeatureEnabledProvider(
           FeatureFlag.videoSeries,
         ).overrideWithValue(seriesEnabled),
@@ -70,6 +73,18 @@ void main() {
     addTearDown(container.dispose);
     return container;
   }
+
+  group('while episode tags are off', () {
+    test('series posting stays available', () {
+      final container = containerWith(
+        _ListsState(service),
+        episodeTagsEnabled: false,
+      );
+
+      expect(container.read(seriesTagsForPostProvider), isNull);
+      expect(container.read(createSeriesForPublishProvider), isNotNull);
+    });
+  });
 
   group('while series are off', () {
     test('reads no tags for a new episode', () {

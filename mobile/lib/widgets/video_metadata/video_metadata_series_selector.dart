@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/curated_list_editor_session_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
@@ -58,7 +60,10 @@ class _SeriesTile extends ConsumerWidget {
       cubit: context.read<VideoSeriesPickerCubit>(),
       current: editor.seriesSelection,
       // A series tag also in the caption is now the creator's own.
-      postTags: [...editor.tags.difference(editor.inheritedOnlyTags)],
+      postTags:
+          ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))
+          ? [...editor.tags.difference(editor.inheritedOnlyTags)]
+          : const [],
     );
     if (picked == null || !context.mounted) return;
     await notifier.pickSeries(picked.selection);

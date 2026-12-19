@@ -544,6 +544,10 @@ void main() {
       ) async {
         await openSheet(
           tester,
+          overrides: [
+            isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+                .overrideWithValue(true),
+          ],
           existingList: list().copyWith(
             tags: const ['cooking', 'recipes'],
             preservedTags: const [
