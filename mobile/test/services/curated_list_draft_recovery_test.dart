@@ -688,9 +688,13 @@ void main() {
       const local = 'Curated video list: Local title';
       const generated = 'Curated video list: My videos';
 
-      Future<void> restorePending(String? signed, String? queued) async {
+      Future<void> restorePending(
+        String? signed,
+        String? queued, {
+        List<List<String>> extraTags = const [],
+      }) async {
         remote = await signedCuratedListFixture(
-          cached.copyWith(description: signed),
+          cached.copyWith(description: signed, preservedTags: extraTags),
           LocalNostrSigner('1'.padLeft(64, '0')),
           olderBuildContent: true,
         );
@@ -711,6 +715,40 @@ void main() {
       }
 
       for (final renamed in [false, true]) {
+        test('empty signed tag proves the matching body is a local edit '
+            '(renamed: $renamed)', () async {
+          await restorePending(
+            null,
+            generated,
+            extraTags: const [
+              ['description', ''],
+            ],
+          );
+          expect(remote.content, generated);
+          expect(remote.tags, contains(equals(['description', ''])));
+          if (renamed) {
+            await service.updateList(listId: cached.id, name: 'Renamed');
+            restart();
+          }
+          final pending = service.getListById(cached.id)!;
+          expect(pending.localEditDraft, renamed ? isNotNull : isNull);
+          expect(pending.unresolvedDescription, generated);
+          answer(
+            () async => (events: [remote], timedOut: false, noRelays: false),
+          );
+          expect(await service.retryListSync(cached.id), isTrue);
+          expect(published.single.content, generated);
+          expect(
+            published.single.tags,
+            contains(equals(['description', generated])),
+          );
+          restart();
+          final accepted = service.getListById(cached.id)!;
+          expect(accepted.name, renamed ? 'Renamed' : cached.name);
+          expect(accepted.description, generated);
+          expect(accepted.unresolvedDescription, isNull);
+        });
+
         test('background refresh keeps a newer empty revision in conflict '
             '(renamed: $renamed)', () async {
           await restorePending('Previous text', local);

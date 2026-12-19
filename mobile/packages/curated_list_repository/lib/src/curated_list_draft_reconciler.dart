@@ -67,16 +67,14 @@ abstract final class CuratedListDraftReconciler {
   static String? resolvePendingDescription(
     String unresolved,
     CuratedList remote,
-    String signedContent,
-  ) => unresolved == (remote.description ?? signedContent)
-      ? remote.description
-      : unresolved;
+    String legacyDescription,
+  ) => unresolved == legacyDescription ? remote.description : unresolved;
 
   /// Returns the fresh revision plus only proven local deltas.
   static CuratedList? reconcile(
     CuratedListEditDraft draft,
     CuratedList remote, {
-    String? signedContent,
+    String? legacyDescription,
   }) {
     if (!draft.canReplay) return null;
     final baseline = draft.baseline;
@@ -120,12 +118,12 @@ abstract final class CuratedListDraftReconciler {
       }
       final unresolved = desired.unresolvedDescription;
       if (unresolved != null) {
-        final content = remote.description ?? signedContent;
-        if (content == null) return null;
+        final source = legacyDescription ?? remote.description;
+        if (source == null) return null;
         after['description'] = resolvePendingDescription(
           unresolved,
           remote,
-          content,
+          source,
         );
       }
     }

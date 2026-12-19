@@ -85,6 +85,36 @@ void main() {
       });
     });
 
+    group('legacyPublicDescriptionSource', () {
+      const body = 'Curated video list: My videos';
+      const empty = ['description', ''];
+      const missingValue = ['description'];
+      const tagged = ['description', 'Owner text', 'extra'];
+      for (final (tags, source, description) in [
+        ([missingValue], body, null),
+        ([tagged, empty, missingValue], '', null),
+        ([empty, tagged, missingValue], 'Owner text', 'Owner text'),
+      ]) {
+        test('uses the last description value in $tags', () {
+          final event = _makeEvent(
+            tags: [
+              ['d', 'my-list'],
+              ...tags,
+            ],
+            content: body,
+          );
+          expect(
+            CuratedListConverter.legacyPublicDescriptionSource(event),
+            source,
+          );
+          expect(
+            CuratedListConverter.fromEvent(event)!.description,
+            description,
+          );
+        });
+      }
+    });
+
     group('fromEvent', () {
       test('returns null when d-tag is missing', () {
         final event = _makeEvent(

@@ -1702,7 +1702,10 @@ class CuratedListService extends ChangeNotifier {
         final merged = CuratedListDraftReconciler.reconcile(
           draft,
           decoded,
-          signedContent: event.content,
+          legacyDescription:
+              decoded.isPublic && draft.desired.unresolvedDescription != null
+              ? CuratedListConverter.legacyPublicDescriptionSource(event)
+              : null,
         );
         if (merged == null) {
           final retained = target == null

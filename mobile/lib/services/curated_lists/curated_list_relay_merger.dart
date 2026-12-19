@@ -189,11 +189,14 @@ class CuratedListRelayMerger {
                       null);
         // Older builds cached the description tag or, without one, content.
         // Text differing from that exact revision was edited locally.
-        final description = existingList.pendingRepublish && unresolved != null
+        final description =
+            recoverDescription &&
+                existingList.pendingRepublish &&
+                unresolved != null
             ? CuratedListDraftReconciler.resolvePendingDescription(
                 unresolved,
                 curatedList,
-                event.content,
+                CuratedListConverter.legacyPublicDescriptionSource(event),
               )
             : curatedList.description;
         lists[existingListIndex] = existingList.copyWith(

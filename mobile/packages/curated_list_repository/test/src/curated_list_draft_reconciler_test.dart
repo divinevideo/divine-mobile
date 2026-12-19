@@ -478,7 +478,7 @@ void main() {
             final replayed = CuratedListDraftReconciler.reconcile(
               draft,
               signed,
-              signedContent: text,
+              legacyDescription: text,
             );
             expect(replayed, isNotNull);
             expect(replayed!.description, tagged ? text : null);
