@@ -152,15 +152,28 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// Adds a series to the current payloads, without rewriting clips or
   /// restoring stale editor data. A stale pick cancels the entire batch.
   ///
-  /// A draft with an entry in [hashtags] gets those as its hashtags in the
-  /// same update; the others keep theirs.
+  /// Each tag calculation in [edits] is valid only for its source payload.
+  /// A null tag list keeps the current tags.
   Future<bool> addToSeries({
     required Set<String> ids,
     required String ownerPubkey,
     required Map<String, dynamic> series,
-    Map<String, List<String>> hashtags = const {},
-  }) async {
+    Map<String, ({String source, List<String>? tags})> edits = const {},
+  }) => transaction(() async {
     if (ids.isEmpty) return false;
+    final hashtags = <String, List<String>>{};
+    for (final entry in edits.entries) {
+      // Compare inside the write transaction. Two saves can share a
+      // timestamp. Bind each payload separately to avoid encoding the
+      // entire batch of editor histories into a single JSON parameter.
+      final draft = selectOnly(drafts)
+        ..addColumns([drafts.id])
+        ..where(
+          drafts.id.equals(entry.key) & drafts.data.equals(entry.value.source),
+        );
+      if (await draft.getSingleOrNull() == null) return false;
+      if (entry.value.tags case final tags?) hashtags[entry.key] = tags;
+    }
     final now = DateTime.now();
     final changed = await customUpdate(
       '''
@@ -198,7 +211,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
       updateKind: UpdateKind.update,
     );
     return changed == ids.length;
-  }
+  });
 
   /// Library projection: transfer scalar metadata, never the draft payload.
   /// The render version predates a dedicated column; extract only that scalar

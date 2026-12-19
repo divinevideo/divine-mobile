@@ -609,8 +609,11 @@ void main() {
               ids: {'tagged', 'kept'},
               ownerPubkey: owner,
               series: {'newName': 'Kitchen'},
-              hashtags: {
-                'tagged': ['dinner', 'cooking'],
+              edits: {
+                'tagged': (
+                  source: (await dao.getDraftById('tagged'))!.data,
+                  tags: ['dinner', 'cooking'],
+                ),
               },
             ),
             isTrue,
@@ -624,6 +627,35 @@ void main() {
             (await dao.getDraftSummaries()).map((row) => row.seriesName),
             everyElement('Kitchen'),
           );
+        },
+      );
+
+      test(
+        'addToSeries refuses both drafts after an intervening edit',
+        () async {
+          const original = '{"hashtags":["travel"]}';
+          const edit = '{"hashtags":["revised"]}';
+          await saveDraftWithOneClip('first', data: original);
+          await saveDraftWithOneClip('second', data: original);
+          final before = (await dao.getDraftById('first'))!;
+          expect(before.data, original);
+          // Same timestamp and eligibility, different payload.
+          await saveDraftWithOneClip('first', data: edit);
+
+          expect(
+            await dao.addToSeries(
+              ids: {'first', 'second'},
+              ownerPubkey: owner,
+              series: {'coordinate': '30005:$owner:trip'},
+              edits: {
+                'first': (source: before.data, tags: ['travel', 'vanlife']),
+                'second': (source: original, tags: ['travel', 'vanlife']),
+              },
+            ),
+            isFalse,
+          );
+          expect((await dao.getDraftById('first'))!.data, edit);
+          expect((await dao.getDraftById('second'))!.data, original);
         },
       );
 

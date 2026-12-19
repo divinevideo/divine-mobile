@@ -506,21 +506,30 @@ class DraftStorageService {
             !series.coordinate.startsWith('30005:$owner:'))) {
       return false;
     }
-    final hashtags = <String, List<String>>{};
+    final edits = <String, ({String source, List<String>? tags})>{};
     if (episodeTags.isNotEmpty) {
+      final documentsPath = await getDocumentsPath();
       for (final id in ids) {
-        final draft = await getDraftById(id);
-        // The update below refuses the whole batch for a missing draft.
+        final row = await _draftsDao.getDraftById(id, ownerPubkey: owner);
+        if (row == null) return false;
+        final draft = _tryParseDraftRow(
+          row: row,
+          clipRows: await _clipsDao.getClipsByDraftId(id),
+          documentsPath: documentsPath,
+        );
         if (draft == null) return false;
         final tags = draftHashtagsWithSeriesTags(draft, episodeTags);
-        if (tags.length != draft.hashtags.length) hashtags[id] = [...tags];
+        edits[id] = (
+          source: row.data,
+          tags: tags.length == draft.hashtags.length ? null : [...tags],
+        );
       }
     }
     return _draftsDao.addToSeries(
       ids: ids,
       ownerPubkey: owner,
       series: series.toJson(),
-      hashtags: hashtags,
+      edits: edits,
     );
   }
 
