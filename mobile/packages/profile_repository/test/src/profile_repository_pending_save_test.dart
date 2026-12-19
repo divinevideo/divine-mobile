@@ -579,6 +579,29 @@ void main() {
         expect(entry.retryCount, 2);
       });
 
+      test('does not overwrite a concurrent newer save', () async {
+        await slotDao.upsert(
+          PendingProfileSaveEntry(
+            userPubkey: pubkey,
+            payloadJson: payload(username: 'old').encode(),
+            status: PendingProfileSaveStatus.failed,
+            queuedAt: DateTime.utc(2026, 7, 13),
+          ),
+        );
+
+        final retry = repository.retryFailedPendingSave(pubkey);
+        final generation = await repository.enqueuePendingSave(
+          payload(username: 'new'),
+          claimConfirmed: true,
+        );
+        await retry;
+
+        final entry = (await slotDao.get(pubkey))!;
+        expect(entry.generation, generation);
+        expect(PendingProfileSave.decode(entry.payloadJson).username, 'new');
+        expect(entry.claimConfirmed, isTrue);
+      });
+
       test('returns false when nothing is queued', () async {
         expect(await repository.retryFailedPendingSave(pubkey), isFalse);
         expect(await slotDao.get(pubkey), isNull);

@@ -1820,21 +1820,7 @@ class ProfileRepository implements ProfileReader {
   /// queued, when the queued save has not failed, or when no
   /// [PendingProfileSavesDao] was injected.
   Future<bool> retryFailedPendingSave(String pubkey) async {
-    final dao = _pendingProfileSavesDao;
-    if (dao == null) return false;
-    final entry = await dao.get(pubkey);
-    if (entry == null || entry.status != PendingProfileSaveStatus.failed) {
-      return false;
-    }
-    await dao.upsert(
-      PendingProfileSaveEntry(
-        userPubkey: entry.userPubkey,
-        payloadJson: entry.payloadJson,
-        claimConfirmed: entry.claimConfirmed,
-        queuedAt: DateTime.now(),
-      ),
-    );
-    return true;
+    return await _pendingProfileSavesDao?.retryFailed(pubkey) ?? false;
   }
 
   /// Attempt to publish the queued save for [pubkey] once.
