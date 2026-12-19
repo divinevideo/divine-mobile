@@ -43,13 +43,8 @@ String seriesPartDraftId(String seriesId, int index) =>
 
 /// Whether [draft] publishes one part of a series rather than a post of its
 /// own. Such a draft lives only while its part publishes.
-bool isSeriesPartDraft(DivineVideoDraft draft) {
-  final seriesId = draft.sourceDraftId;
-  if (seriesId == null) return false;
-  final prefix = '${seriesId}_part';
-  return draft.id.startsWith(prefix) &&
-      int.tryParse(draft.id.substring(prefix.length)) != null;
-}
+bool isSeriesPartDraft(DivineVideoDraft draft) =>
+    isSeriesPartDraftId(draft.id, draft.sourceDraftId);
 
 /// The draft that publishes part [index] of [series]: its [video], cut out
 /// at [window], with that part's title, caption and cover.

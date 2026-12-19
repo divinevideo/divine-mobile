@@ -75,6 +75,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   /// [includeAutosaveDraft] is off, and drafts that cannot be sent when
   /// [onlyShareable] is on.
   bool _isListable(DraftSummary draft) {
+    if (draft.isSeriesPart) return false;
     if (draft.id == VideoEditorConstants.autoSaveId &&
         (!includeAutosaveDraft || draft.clipCount == 0)) {
       return false;
