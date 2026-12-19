@@ -42,6 +42,7 @@ import 'package:openvine/screens/feed/feed_tuning_snackbar.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_error_widget.dart';
+import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/video_nostr_enrichment.dart';
@@ -267,11 +268,15 @@ class _EndSwipeWait {
     required this.anchorKey,
     required this.feedSessionRevision,
     required this.paginationInFlight,
-  }) : paginationStarted = paginationInFlight;
+    required this.analytics,
+  }) : privacyGeneration = analytics.privacyGeneration,
+       paginationStarted = paginationInFlight;
 
   final String anchorKey;
   final int feedSessionRevision;
   final bool paginationInFlight;
+  final AnalyticsService analytics;
+  final int privacyGeneration;
   final Stopwatch timer = clock.stopwatch()..start();
   bool paginationStarted;
 }
@@ -400,6 +405,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
       anchorKey: anchor.feedDedupKey,
       feedSessionRevision: state.feedSessionRevision,
       paginationInFlight: state.isLoadingMore,
+      analytics: ref.read(analyticsServiceProvider),
     );
   }
 
@@ -431,6 +437,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     if (wait == null) return;
     _endSwipeWait = null;
     wait.timer.stop();
+    if (wait.privacyGeneration != wait.analytics.privacyGeneration) return;
     runDetached(
       _feedPerformanceTracker.trackEndSwipeWait(
         FeedMode.forYou.name,
@@ -841,6 +848,11 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                                 interstitialIndex: peopleSlot.index,
                                 interstitialBuilder: peopleSlot.builder,
                                 onInterstitialChanged: (visible) {
+                                  if (visible) {
+                                    _finishEndSwipeWait(
+                                      FeedEndSwipeWaitOutcome.interrupted,
+                                    );
+                                  }
                                   peopleSlot.onVisibilityChanged?.call(visible);
                                   if (mounted &&
                                       _isPeopleCardVisible != visible) {

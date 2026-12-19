@@ -633,16 +633,20 @@ void main() {
     );
 
     group('For You end-swipe wait', () {
-      for (final outcome in [
-        'next_clip_available',
-        'no_next_clip',
-        'interrupted',
+      for (final (outcome, privacyChanged) in [
+        ('next_clip_available', false),
+        ('no_next_clip', false),
+        ('interrupted', false),
+        ('next_clip_available', true),
       ]) {
-        testWidgets('records $outcome only after a viewer reaches the end', (
-          tester,
-        ) async {
+        final description = privacyChanged
+            ? 'discards a pending wait across account changes'
+            : 'records $outcome only after a viewer reaches the end';
+        testWidgets(description, (tester) async {
           const eventName = 'feed_end_swipe_wait';
           final sink = RecordingAnalyticsEventSink();
+          final analytics = TestAnalyticsService();
+          addTearDown(analytics.dispose);
           final anchor = createTestVideoEvent();
           final state = VideoFeedBlocState(
             status: VideoFeedStatus.success,
@@ -657,6 +661,7 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
+              analyticsService: analytics,
               additionalOverrides: [
                 feedPerformanceTrackerProvider.overrideWithValue(
                   FeedPerformanceTracker(sink: sink),
@@ -700,6 +705,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 1300));
           expect(sink.parametersOf(eventName), isEmpty);
 
+          if (privacyChanged) await analytics.handleIdentityChange();
           if (outcome == 'interrupted') {
             tester.binding.handleAppLifecycleStateChanged(
               AppLifecycleState.hidden,
@@ -724,18 +730,22 @@ void main() {
           await tester.pump();
 
           expect(sink.parametersOf(eventName), [
-            {
-              'feed_type': 'forYou',
-              'wait_time_ms': 2300,
-              'pagination_in_flight': paginationInFlight ? 1 : 0,
-              'outcome': outcome,
-            },
+            if (!privacyChanged)
+              {
+                'feed_type': 'forYou',
+                'wait_time_ms': 2300,
+                'pagination_in_flight': paginationInFlight ? 1 : 0,
+                'outcome': outcome,
+              },
           ]);
 
           await tester.pump(const Duration(seconds: 3));
           await tester.pumpWidget(const SizedBox());
           await tester.pump();
-          expect(sink.parametersOf(eventName), hasLength(1));
+          expect(
+            sink.parametersOf(eventName),
+            hasLength(privacyChanged ? 0 : 1),
+          );
         });
       }
     });
@@ -2070,6 +2080,9 @@ void main() {
         required StateProvider<FindPeopleRepository> repoProvider,
         required RecordingConsumptionAnalytics analytics,
         int initialIndex = 9,
+        VideoFeedBlocState? initialState,
+        Stream<VideoFeedBlocState> feedStates = const Stream.empty(),
+        FeedPerformanceTracker? feedTracker,
       }) async {
         VisibilityDetectorController.instance.updateInterval = Duration.zero;
         addTearDown(() {
@@ -2077,20 +2090,16 @@ void main() {
             milliseconds: 500,
           );
         });
-        final videos = List.generate(
-          12,
-          (i) => createTestVideoEvent(id: 'home-video-$i'),
-        );
-        final state = VideoFeedBlocState(
-          status: VideoFeedStatus.success,
-          videos: videos,
-        );
-        when(() => videoFeedBloc.state).thenReturn(state);
-        whenListen(
-          videoFeedBloc,
-          const Stream<VideoFeedBlocState>.empty(),
-          initialState: state,
-        );
+        final state =
+            initialState ??
+            VideoFeedBlocState(
+              status: VideoFeedStatus.success,
+              videos: List.generate(
+                12,
+                (i) => createTestVideoEvent(id: 'home-video-$i'),
+              ),
+            );
+        whenListen(videoFeedBloc, feedStates, initialState: state);
         final cache = createMockMediaCacheManager();
         when(
           () => cache.cacheFileCancellable(
@@ -2108,6 +2117,8 @@ void main() {
               consumptionAnalyticsTrackerProvider.overrideWithValue(
                 ConsumptionAnalyticsTracker(analytics: () => analytics),
               ),
+              if (feedTracker != null)
+                feedPerformanceTrackerProvider.overrideWithValue(feedTracker),
               isFeatureEnabledProvider(FeatureFlag.findPeople)
                   .overrideWithValue(true),
               isFeatureEnabledProvider(FeatureFlag.feedPeopleSuggestions)
@@ -2227,6 +2238,85 @@ void main() {
               () => videoFeedBloc.add(const VideoFeedActiveIndexChanged(9)),
             );
             expect(analytics.events, isEmpty);
+          } finally {
+            await disposeFeed(tester);
+            await repo.dispose();
+            analytics.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'returning to the people card interrupts the end-swipe wait',
+        (tester) async {
+          const eventName = 'feed_end_swipe_wait';
+          final sink = RecordingAnalyticsEventSink();
+          final analytics = RecordingConsumptionAnalytics();
+          final repo = makePeopleRepo(owner: _testPeopleOwnerA);
+          final repoProvider = StateProvider<FindPeopleRepository>((_) => repo);
+          final feedStates = StreamController<VideoFeedBlocState>();
+          final state = VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: const VideoFeedSource.forYou(),
+            videos: List.generate(
+              11,
+              (i) => createTestVideoEvent(id: 'home-video-$i'),
+            ),
+            paginationCursor: 'continuation',
+            isLoadingMore: true,
+          );
+          addTearDown(feedStates.close);
+
+          try {
+            await pumpHomeWithPeopleCard(
+              tester,
+              repoProvider: repoProvider,
+              analytics: analytics,
+              initialState: state,
+              feedStates: feedStates.stream,
+              feedTracker: FeedPerformanceTracker(sink: sink),
+            );
+            await settleFrames(tester);
+
+            final pageView = find.byType(PageView);
+            final feedState = tester.state<InfiniteVideoFeedState>(
+              find.byType(InfiniteVideoFeed),
+            );
+            await tester.drag(pageView, const Offset(0, -600));
+            await settleFrames(tester);
+            expect(feedState.isShowingInterstitial, isTrue);
+
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            await tester.tap(find.text(l10n.findPeopleContinueWatching));
+            await settleFrames(tester);
+            expect(feedState.isShowingInterstitial, isFalse);
+            expect(feedState.currentIndex, 10);
+
+            await tester.drag(pageView, const Offset(0, -160));
+            await settleFrames(tester);
+            expect(sink.parametersOf(eventName), isEmpty);
+
+            await tester.drag(pageView, const Offset(0, 600));
+            await settleFrames(tester);
+            expect(feedState.isShowingInterstitial, isTrue);
+            expect(feedState.currentIndex, 10);
+            final eventsWhileOnCard = sink.parametersOf(eventName);
+
+            feedStates.add(
+              state.copyWith(
+                videos: [
+                  ...state.videos,
+                  createTestVideoEvent(id: 'home-video-11'),
+                ],
+                currentIndex: 10,
+                isLoadingMore: false,
+              ),
+            );
+            await settleFrames(tester);
+            expect(sink.parametersOf(eventName), [
+              containsPair('outcome', 'interrupted'),
+            ]);
+            expect(eventsWhileOnCard, sink.parametersOf(eventName));
           } finally {
             await disposeFeed(tester);
             await repo.dispose();
