@@ -97,7 +97,11 @@ void main() {
         );
         addTearDown(form.close);
 
-        expect(form.state, (name: 'Road trip', description: 'Day one'));
+        expect(form.state, (
+          name: 'Road trip',
+          description: 'Day one',
+          continuous: false,
+        ));
         expect(
           form.series,
           const NewVideoSeries(name: 'Road trip', description: 'Day one'),

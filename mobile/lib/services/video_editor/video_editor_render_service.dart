@@ -212,6 +212,7 @@ class VideoEditorRenderService {
     Duration maxOutputDuration = VideoEditorConstants.maxDuration,
     double? maxLoudness = VideoEditorConstants.maxExportLoudness,
     Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+    double? maxLoudness = VideoEditorConstants.maxExportLoudness,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -223,6 +224,7 @@ class VideoEditorRenderService {
       maxOutputDuration: maxOutputDuration,
       maxLoudness: maxLoudness,
       maxOutputDuration: maxOutputDuration,
+      maxLoudness: maxLoudness,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 
