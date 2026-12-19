@@ -22,7 +22,8 @@ const _indicatorBottomPadding = 8.0;
 /// It is the same bar as the DM composer: the text, and, while the field is
 /// in use, a row of actions under it with send at its end. A reply or an
 /// edit says so under the text, with an X that cancels it, and mention
-/// suggestions show above the bar.
+/// suggestions show above the field. When the sheet leaves the bar too little
+/// room, these move into the row of actions.
 class CommentInput extends StatelessWidget {
   const CommentInput({
     required this.controller,
