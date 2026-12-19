@@ -430,6 +430,24 @@ class InstallHooksTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(runs, [])
 
+    def test_pre_push_runs_files_tagged_without_integration(self):
+        path = "test/schema_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "@Tags(['skip_very_good_optimization'])\nlibrary;\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/schema_test.dart"
+            ],
+        )
+
     def test_pre_push_runs_tests_containing_integration_tag_examples(self):
         path = "test/example_test.dart"
         self.commit_test_files(path)
