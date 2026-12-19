@@ -782,11 +782,19 @@ void main() {
         expect(find.byType(CommentInput), findsOneWidget);
       });
 
-      testWidgets('renders Divider between header and list', (tester) async {
+      testWidgets('renders a Divider under the header and one above the '
+          'composer', (tester) async {
         await tester.pumpWidget(buildTestWidget());
         await tester.pump();
 
-        expect(find.byType(Divider), findsOneWidget);
+        expect(find.byType(Divider), findsNWidgets(2));
+        expect(
+          find.descendant(
+            of: find.byType(CommentInput),
+            matching: find.byType(Divider),
+          ),
+          findsOneWidget,
+        );
       });
     });
 

@@ -466,6 +466,35 @@ void main() {
     });
 
     group('waiting sticker', () {
+      testWidgets('steps aside for mention suggestions and is still sent', (
+        tester,
+      ) async {
+        var sent = false;
+        Widget withSuggestions(List<MentionSuggestion> suggestions) => input(
+          pendingSticker: _balloonDog,
+          mentionSuggestions: suggestions,
+          onSubmit: () => sent = true,
+        );
+        await tester.pumpWidget(
+          withSuggestions([
+            MentionSuggestion(
+              pubkey: testPubkeyFromSeed(1),
+              displayName: 'Alice',
+            ),
+          ]),
+        );
+
+        expect(find.text('Alice'), findsOneWidget);
+        expect(find.byType(DmStickerImage), findsNothing);
+
+        await tester.tap(_send());
+        await tester.pump();
+        expect(sent, isTrue);
+
+        await tester.pumpWidget(withSuggestions(const []));
+        expect(find.byType(DmStickerImage), findsOneWidget);
+      });
+
       testWidgets('shows in the field and leaves with its X', (tester) async {
         var removed = false;
         await tester.pumpWidget(
@@ -542,6 +571,91 @@ void main() {
     });
 
     group('mentions', () {
+      testWidgets('draws its top divider only while no one is suggested', (
+        tester,
+      ) async {
+        await tester.pumpWidget(input());
+        expect(
+          find.descendant(
+            of: find.byType(CommentInput),
+            matching: find.byType(Divider),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(CommentInput),
+            matching: find.byType(Divider),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('fills the suggestions with the color of the field', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+
+        final colors = tester.element(find.byType(CommentInput)).vineColors;
+        expect(
+          tester
+              .widget<MentionOverlay>(find.byType(MentionOverlay))
+              .backgroundColor,
+          equals(colors.surfaceContainer),
+        );
+      });
+
+      testWidgets('keeps the same gap above the suggestions as below them', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+
+        final composer = tester.getRect(find.byType(CommentInput));
+        final panel = tester.getRect(find.byType(MentionOverlay));
+        // The bubble the field sits in, below the bar's own top padding.
+        final bubble = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(TextField),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final above = panel.top - composer.top;
+
+        expect(above, greaterThan(0));
+        expect(bubble.top - panel.bottom, equals(above));
+      });
+
       testWidgets('reports the query typed after @', (tester) async {
         final queries = <String>[];
         await tester.pumpWidget(input(onMentionQuery: queries.add));
