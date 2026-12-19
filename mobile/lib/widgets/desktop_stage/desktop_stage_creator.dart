@@ -31,8 +31,9 @@ import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/utils/user_identifier_line_resolver.dart';
 import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text.dart';
+import 'package:openvine/widgets/profile/other_profile_actions.dart';
 import 'package:openvine/widgets/profile/own_follow_count_listener.dart';
-import 'package:openvine/widgets/profile/profile_more_actions.dart';
+import 'package:openvine/widgets/profile/profile_conversation.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -309,7 +310,7 @@ class _CreatorStat extends StatelessWidget {
 /// one made on the video beside the tab, by the badge on the creator's avatar:
 /// the badge has a list of its own, so the row remembers which accounts the
 /// viewer edited while it was open.
-class _CreatorActions extends ConsumerWidget {
+class _CreatorActions extends ConsumerStatefulWidget {
   const _CreatorActions({
     required this.pubkey,
     required this.videoId,
@@ -321,8 +322,32 @@ class _CreatorActions extends ConsumerWidget {
   final bool canOpenMore;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CreatorActions> createState() => _CreatorActionsState();
+}
+
+class _CreatorActionsState extends ConsumerState<_CreatorActions>
+    with OtherProfileActions<_CreatorActions> {
+  @override
+  String get actionsPubkey => widget.pubkey;
+
+  @override
+  String? get actionsDisplayNameHint => null;
+
+  // The tab stays open: the video beside it decides when to leave.
+  @override
+  void showBlockedReceipt(SnackBar receipt) =>
+      ScaffoldMessenger.of(context).showSnackBar(receipt);
+
+  // What the Following button asks once the viewer confirms.
+  @override
+  Future<void> unfollowFromMenu() async => context.read<MyFollowingBloc>().add(
+    MyFollowingUnfollowRequested(widget.pubkey),
+  );
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final pubkey = widget.pubkey;
     final canTarget = ref.watch(canTargetUserProvider(pubkey));
     final canMessage =
         canTarget &&
@@ -355,7 +380,7 @@ class _CreatorActions extends ConsumerWidget {
         children: [
           if (canTarget)
             Expanded(
-              child: _FollowButton(pubkey: pubkey, videoId: videoId),
+              child: _FollowButton(pubkey: pubkey, videoId: widget.videoId),
             ),
           if (canMessage)
             DivineButton(
@@ -366,24 +391,14 @@ class _CreatorActions extends ConsumerWidget {
               onPressed: () =>
                   openProfileConversation(context, ref, pubkey: pubkey),
             ),
-          if (canOpenMore)
+          if (widget.canOpenMore)
             DivineIconButton(
               icon: DivineIconName.dotsThree,
               type: DivineIconButtonType.secondary,
               size: DivineIconButtonSize.compact,
               semanticLabel: l10n.profileMoreSemanticLabel,
-              onPressed: () => _runDetached(
-                showProfileMoreActions(
-                  context,
-                  ref,
-                  pubkey: pubkey,
-                  // What the Following button asks once the viewer confirms.
-                  onUnfollow: () => context.read<MyFollowingBloc>().add(
-                    MyFollowingUnfollowRequested(pubkey),
-                  ),
-                ),
-                'open creator actions',
-              ),
+              onPressed: () =>
+                  _runDetached(showMoreActions(), 'open creator actions'),
             ),
         ],
       ),

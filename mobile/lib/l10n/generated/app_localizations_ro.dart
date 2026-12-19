@@ -20039,4 +20039,75 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Șterge și pierde fondurile';
+
+  @override
+  String get desktopRailActivity => 'Activitate';
+
+  @override
+  String get desktopRailLibrary => 'Bibliotecă';
+
+  @override
+  String get desktopRailCreate => 'Creează';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Avansare automată';
+
+  @override
+  String get desktopToggleReactions => 'Reacții';
+
+  @override
+  String get desktopAboutMadeWith => 'Creat împreună cu';
+
+  @override
+  String get desktopProvenanceVerified => 'Verificat';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Filmat cu camera Divine și semnat pe dispozitiv.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Cum verificăm';
+
+  @override
+  String get desktopMenuComment => 'Comentează';
+
+  @override
+  String get desktopCopyLink => 'Copiază linkul';
+
+  @override
+  String get desktopShareTitle => 'Distribuie bucla';
+
+  @override
+  String get desktopShareSendTo => 'Trimite către';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Salvează în bibliotecă';
+
+  @override
+  String get desktopShareEscToClose => 'Esc pentru a închide';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Cele mai noi bucle';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Deschide profilul';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Urmărit de $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Urmărit de $first și $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Urmărit de $first, $second și încă $count';
+  }
 }

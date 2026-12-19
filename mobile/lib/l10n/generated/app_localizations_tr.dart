@@ -19570,4 +19570,75 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'Sil ve fonları kaybet';
+
+  @override
+  String get desktopRailActivity => 'Hareketler';
+
+  @override
+  String get desktopRailLibrary => 'Kütüphane';
+
+  @override
+  String get desktopRailCreate => 'Oluştur';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Otomatik ilerleme';
+
+  @override
+  String get desktopToggleReactions => 'Tepkiler';
+
+  @override
+  String get desktopAboutMadeWith => 'Birlikte yapanlar';
+
+  @override
+  String get desktopProvenanceVerified => 'Doğrulandı';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine kamerasıyla çekildi ve cihazda imzalandı.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Nasıl doğruluyoruz';
+
+  @override
+  String get desktopMenuComment => 'Yorum yap';
+
+  @override
+  String get desktopCopyLink => 'Bağlantıyı kopyala';
+
+  @override
+  String get desktopShareTitle => 'Loop\'u paylaş';
+
+  @override
+  String get desktopShareSendTo => 'Şuna gönder';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Kitaplığa kaydet';
+
+  @override
+  String get desktopShareEscToClose => 'Kapatmak için Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'En yeni loop\'lar';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Profili aç';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name takip ediyor';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first ve $second takip ediyor';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first, $second ve $count kişi daha takip ediyor';
+  }
 }

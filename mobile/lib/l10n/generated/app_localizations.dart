@@ -32833,6 +32833,130 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete and lose funds'**
   String get walletDeleteAccountConfirmForfeitAction;
+
+  /// Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get desktopRailActivity;
+
+  /// Short label under the clapperboard icon in the desktop side rail. Opens your library of recorded clips and drafts. One word where the language allows; it sits under a 24px icon in a 72px-wide slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get desktopRailLibrary;
+
+  /// Short label under the camera button in the desktop side rail. The button opens the camera to record a new video. A verb; one word where the language allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get desktopRailCreate;
+
+  /// Short label under the auto-advance toggle in the bar over the video on desktop. When on, the feed moves to the next video by itself after the current one loops. Keep it as short as the language allows; it sits under a 24px icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto advance'**
+  String get desktopToggleAutoAdvance;
+
+  /// Short label under the reactions toggle in the bar over the video on desktop. When on, each video shows its top comment over the video after its first loop. Use the same word as the 'Reactions on' / 'Reactions off' confirmations. One word where the language allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Reactions'**
+  String get desktopToggleReactions;
+
+  /// Heading over the people who made a video together, in the panel beside the video on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with'**
+  String get desktopAboutMadeWith;
+
+  /// Pill beside "Human-Made" on the desktop provenance card: the video's proof was verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get desktopProvenanceVerified;
+
+  /// Explains the proof of a video recorded on a phone with Divine's own camera, on the desktop provenance card.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded in the Divine camera and signed on the device.'**
+  String get desktopProvenanceRecordedInDivine;
+
+  /// Link on the desktop provenance card that opens an explanation of the checks listed above it.
+  ///
+  /// In en, this message translates to:
+  /// **'How we verify'**
+  String get desktopProvenanceHowWeVerify;
+
+  /// Item of the video's right-click menu and tooltip on desktop: opens the comments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get desktopMenuComment;
+
+  /// Copies the link to a video. In the video's right-click menu and the share dialog on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get desktopCopyLink;
+
+  /// Title of the desktop dialog that shares a video. Divine calls a six-second video a loop.
+  ///
+  /// In en, this message translates to:
+  /// **'Share loop'**
+  String get desktopShareTitle;
+
+  /// Heading over the people a video can be sent to, in the desktop share dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to'**
+  String get desktopShareSendTo;
+
+  /// Tile of the desktop share dialog that saves the video as a clip in the viewer's library.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Library'**
+  String get desktopShareSaveToLibrary;
+
+  /// Hint at the foot of the desktop share dialog, before a drawing of the Esc key. "Esc" is the key's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc to close'**
+  String get desktopShareEscToClose;
+
+  /// Heading over the creator's latest videos, in the Creator tab beside the video on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest loops'**
+  String get desktopCreatorLatestLoops;
+
+  /// Link in the Creator tab beside the video on desktop: opens the creator's full profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open profile'**
+  String get desktopCreatorOpenProfile;
+
+  /// Names the one person the viewer follows who follows this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed by {name}'**
+  String desktopCreatorFollowedByOne(String name);
+
+  /// Names the two people the viewer follows who follow this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed by {first} and {second}'**
+  String desktopCreatorFollowedByTwo(String first, String second);
+
+  /// Names two of the people the viewer follows who follow this creator, and how many others do.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed by {first}, {second} and {count} more'**
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  );
 }
 
 class _AppLocalizationsDelegate

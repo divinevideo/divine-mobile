@@ -19825,4 +19825,75 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Изтрий и загуби средствата';
+
+  @override
+  String get desktopRailActivity => 'Активност';
+
+  @override
+  String get desktopRailLibrary => 'Библиотека';
+
+  @override
+  String get desktopRailCreate => 'Създай';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Автоматично продължаване';
+
+  @override
+  String get desktopToggleReactions => 'Реакции';
+
+  @override
+  String get desktopAboutMadeWith => 'Направено с';
+
+  @override
+  String get desktopProvenanceVerified => 'Потвърдено';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Заснето с камерата на Divine и подписано на устройството.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Как проверяваме';
+
+  @override
+  String get desktopMenuComment => 'Коментирай';
+
+  @override
+  String get desktopCopyLink => 'Копирай връзката';
+
+  @override
+  String get desktopShareTitle => 'Сподели лупа';
+
+  @override
+  String get desktopShareSendTo => 'Изпрати до';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Запази в библиотеката';
+
+  @override
+  String get desktopShareEscToClose => 'Esc за затваряне';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Последни лупове';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Отвори профила';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Следван от $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Следван от $first и $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Следван от $first, $second и още $count';
+  }
 }
