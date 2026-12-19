@@ -654,6 +654,111 @@ void main() {
       },
     );
 
+    group('desktop stage preview', () {
+      const blurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
+      final sha256 = 'a' * 64;
+      final video = _makeVideo(
+        videoUrl: 'https://media.divine.video/$sha256',
+        sha256: sha256,
+        blurhash: blurhash,
+      );
+
+      testWidgets('withdraws the backdrop when loading finds a restriction', (
+        tester,
+      ) async {
+        final service = _MockVideoModerationStatusService();
+        when(() => service.fetchStatus(sha256)).thenAnswer(
+          (_) async => const VideoModerationStatus(
+            moderated: true,
+            blocked: true,
+            quarantined: false,
+            ageRestricted: false,
+            needsReview: false,
+            aiGenerated: false,
+          ),
+        );
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          stageStyle: const FeedStageStyle(),
+          moderationService: service,
+        );
+        expect(find.byType(FeedStageBackdrop), findsOneWidget);
+        tester
+            .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
+            .debugMarkLoadingSourceFailed(0);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(PooledVideoErrorOverlay), findsOneWidget);
+        expect(find.byType(BlurredVideoBackdrop), findsNothing);
+      });
+
+      testWidgets('withholds warned posters while loading', (tester) async {
+        await _pumpFeedVideos(
+          tester,
+          videos: [
+            _makeVideo(blurhash: blurhash, warnLabels: ['nsfw']),
+          ],
+          stageStyle: const FeedStageStyle(),
+        );
+        expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
+        expect(find.byType(BlurredVideoBackdrop), findsNothing);
+      });
+
+      for (final type in [
+        VideoErrorType.forbidden,
+        VideoErrorType.ageRestricted,
+        VideoErrorType.notFound,
+        VideoErrorType.generic,
+      ]) {
+        testWidgets('follows the preview policy for $type', (tester) async {
+          final pending = Completer<VideoModerationStatus?>();
+          final container = await _pumpFeedVideos(
+            tester,
+            videos: [video],
+            stageStyle: const FeedStageStyle(),
+            additionalOverrides: [
+              videoModerationStatusProvider.overrideWith(
+                (_, _) => pending.future,
+              ),
+            ],
+          );
+          final feed = find.byType(InfiniteVideoFeed);
+          final context = tester.element(feed);
+          final error = tester.widget<InfiniteVideoFeed>(feed).errorBuilder!(
+            context,
+            0,
+            () {},
+            type,
+          );
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: BlocProvider<VideoPlaybackStatusCubit>.value(
+                  value: context.read<VideoPlaybackStatusCubit>(),
+                  child: Scaffold(body: error),
+                ),
+              ),
+            ),
+          );
+          expect(find.byType(PooledVideoErrorOverlay), findsOneWidget);
+          expect(
+            find.byType(BlurredVideoBackdrop),
+            type == VideoErrorType.generic ? findsOneWidget : findsNothing,
+          );
+          pending.complete(null);
+          await tester.pump();
+          await tester.pump();
+          if (type == VideoErrorType.notFound) {
+            expect(find.byType(BlurredVideoBackdrop), findsOneWidget);
+          }
+        });
+      }
+    });
+
     testWidgets(
       'centers the player and the poster on the desktop stage',
       (tester) async {

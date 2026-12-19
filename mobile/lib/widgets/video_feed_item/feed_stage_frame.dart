@@ -184,6 +184,36 @@ class FeedStageActions extends StatelessWidget {
   }
 }
 
+/// Fits a loading or error overlay to the same frame as the video.
+/// The overlay owns the decision to show any preview, including the backdrop.
+class FeedStageOverlay extends StatelessWidget {
+  const FeedStageOverlay({
+    required this.style,
+    required this.video,
+    required this.suppressPreviewMedia,
+    required this.child,
+    super.key,
+  });
+
+  final FeedStageStyle style;
+  final VideoEvent video;
+  final bool suppressPreviewMedia;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      if (!suppressPreviewMedia) FeedStageBackdrop(video: video),
+      FeedStageVideoFrame(
+        style: style,
+        aspectRatio: backdropAspectRatio(video.width, video.height),
+        child: child,
+      ),
+    ],
+  );
+}
+
 /// The stage behind a video: its poster, blurred, over the whole page.
 ///
 /// The feed's own backdrop fills only the bars beside a video that reaches

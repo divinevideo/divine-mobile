@@ -516,29 +516,6 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// Shows the video after the current one, as the Down arrow key does.
   void showNextVideo() => _showNextVideo();
 
-  /// On the desktop stage, lays [child], a layer over the video such as its
-  /// poster or its error, out over the video's frame on a backdrop of its
-  /// own; elsewhere [child] fills the page as it always did.
-  Widget _onStage({
-    required VideoEvent video,
-    required double? aspectRatio,
-    required Widget child,
-  }) {
-    final stageStyle = widget.stageStyle;
-    if (stageStyle == null) return child;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FeedStageBackdrop(video: video),
-        FeedStageVideoFrame(
-          style: stageStyle,
-          aspectRatio: aspectRatio,
-          child: child,
-        ),
-      ],
-    );
-  }
-
   void _showPreviousVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
@@ -887,9 +864,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (stageStyle != null)
-                    FeedStageBackdrop(video: video)
-                  else
+                  // The loading layer owns the backdrop until the first
+                  // frame, including when a source failure gates its poster.
+                  if (stageStyle != null) ...[
+                    if (controller?.state.isFirstFrameRendered ?? false)
+                      FeedStageBackdrop(video: video),
+                  ] else
                     _LetterboxBackdrop(
                       video: video,
                       shouldPortraitExpand: fillsViewport,
@@ -933,23 +913,20 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                     aspectRatio: aspectRatio,
                     shouldPortraitExpand: fillsViewport,
                   ),
-                  child: _onStage(
+                  child: _FeedLoadingOrRestrictedOverlay(
+                    stageStyle: stageStyle,
                     video: video,
-                    aspectRatio: aspectRatio,
-                    child: _FeedLoadingOrRestrictedOverlay(
-                      video: video,
-                      index: index,
-                      feedMode: widget.contextTitle,
-                      // The feed only knows a video is square once its player
-                      // has read the stream. Until then the dimension tags
-                      // already say so, and the poster must sit where the
-                      // video will, rather than fill the screen and jump into
-                      // its band on first frame.
-                      isSquare: isSquare || aspectRatio == 1,
-                      shouldPortraitExpand: fillsViewport,
-                      hasSourceFailure: hasSourceFailure,
-                      onSkip: () => _skipPooledVideoAt(index),
-                    ),
+                    index: index,
+                    feedMode: widget.contextTitle,
+                    // The feed only knows a video is square once its player
+                    // has read the stream. Until then the dimension tags
+                    // already say so, and the poster must sit where the
+                    // video will, rather than fill the screen and jump into
+                    // its band on first frame.
+                    isSquare: isSquare || aspectRatio == 1,
+                    shouldPortraitExpand: fillsViewport,
+                    hasSourceFailure: hasSourceFailure,
+                    onSkip: () => _skipPooledVideoAt(index),
                   ),
                 );
               },
@@ -985,25 +962,22 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
             final width = video.width;
             final height = video.height;
             final isSquare = width != null && height != null && width == height;
-            return _onStage(
+            return VerifyingAwareVideoErrorOverlay(
+              stageStyle: stageStyle,
               video: video,
-              aspectRatio: backdropAspectRatio(width, height),
-              child: VerifyingAwareVideoErrorOverlay(
-                video: video,
-                index: index,
-                resolveSha256: VideoModerationStatusService.resolveSha256,
-                onRetry: () {
-                  _lastReportedError.remove(video.id);
-                  cubit.report(video.id, PlaybackStatus.ready);
-                  onRetry();
-                },
-                onSkip: () => _skipPooledVideoAt(index),
-                retryPlayback: (httpHeaders) =>
-                    _retryPooledVideoAt(index, httpHeaders),
-                errorType: errorType,
-                shouldPortraitExpand: fillsViewport,
-                isSquare: isSquare,
-              ),
+              index: index,
+              resolveSha256: VideoModerationStatusService.resolveSha256,
+              onRetry: () {
+                _lastReportedError.remove(video.id);
+                cubit.report(video.id, PlaybackStatus.ready);
+                onRetry();
+              },
+              onSkip: () => _skipPooledVideoAt(index),
+              retryPlayback: (httpHeaders) =>
+                  _retryPooledVideoAt(index, httpHeaders),
+              errorType: errorType,
+              shouldPortraitExpand: fillsViewport,
+              isSquare: isSquare,
             );
           },
           overlayBuilder:
@@ -2496,6 +2470,7 @@ class _FeedLoadingOrRestrictedOverlay extends ConsumerWidget {
   const _FeedLoadingOrRestrictedOverlay({
     required this.video,
     required this.index,
+    required this.stageStyle,
     required this.feedMode,
     required this.isSquare,
     required this.shouldPortraitExpand,
@@ -2505,6 +2480,7 @@ class _FeedLoadingOrRestrictedOverlay extends ConsumerWidget {
 
   final VideoEvent video;
   final int index;
+  final FeedStageStyle? stageStyle;
   final String? feedMode;
   final bool isSquare;
   final bool shouldPortraitExpand;
@@ -2534,6 +2510,7 @@ class _FeedLoadingOrRestrictedOverlay extends ConsumerWidget {
       child: _FeedLoadingOrRestrictedOverlayView(
         video: video,
         index: index,
+        stageStyle: stageStyle,
         feedMode: feedMode,
         isSquare: isSquare,
         shouldPortraitExpand: shouldPortraitExpand,
@@ -2548,6 +2525,7 @@ class _FeedLoadingOrRestrictedOverlayView extends ConsumerStatefulWidget {
   const _FeedLoadingOrRestrictedOverlayView({
     required this.video,
     required this.index,
+    required this.stageStyle,
     required this.feedMode,
     required this.isSquare,
     required this.shouldPortraitExpand,
@@ -2557,6 +2535,7 @@ class _FeedLoadingOrRestrictedOverlayView extends ConsumerStatefulWidget {
 
   final VideoEvent video;
   final int index;
+  final FeedStageStyle? stageStyle;
   final String? feedMode;
   final bool isSquare;
   final bool shouldPortraitExpand;
@@ -2583,6 +2562,10 @@ class _FeedLoadingOrRestrictedOverlayViewState
   @override
   Widget build(BuildContext context) {
     final video = widget.video;
+    final stageStyle = widget.stageStyle;
+    final suppressPreviewMedia =
+        stageStyle != null &&
+        (widget.hasSourceFailure || shouldWithholdPoster(ref, video));
     final index = widget.index;
     final feedMode = widget.feedMode;
     final isSquare = widget.isSquare;
@@ -2612,6 +2595,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
             builder: (context, state) {
               if (state.isRestricted) {
                 return VerifyingAwareVideoErrorOverlay(
+                  stageStyle: stageStyle,
                   video: video,
                   index: index,
                   resolveSha256: VideoModerationStatusService.resolveSha256,
@@ -2631,6 +2615,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
 
               if (state.isAgeRestricted) {
                 return VerifyingAwareVideoErrorOverlay(
+                  stageStyle: stageStyle,
                   video: video,
                   index: index,
                   resolveSha256: VideoModerationStatusService.resolveSha256,
@@ -2648,17 +2633,26 @@ class _FeedLoadingOrRestrictedOverlayViewState
                 );
               }
 
+              final placeholder = VideoLoadingPlaceholder(
+                videoId: video.id,
+                index: index,
+                feedMode: feedMode,
+                thumbnailUrl: suppressPreviewMedia ? null : video.thumbnailUrl,
+                isSquare: isSquare,
+                shouldPortraitExpand: shouldPortraitExpand,
+              );
+              if (stageStyle != null) {
+                return FeedStageOverlay(
+                  style: stageStyle,
+                  video: video,
+                  suppressPreviewMedia: suppressPreviewMedia,
+                  child: placeholder,
+                );
+              }
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  VideoLoadingPlaceholder(
-                    videoId: video.id,
-                    index: index,
-                    feedMode: feedMode,
-                    thumbnailUrl: video.thumbnailUrl,
-                    isSquare: isSquare,
-                    shouldPortraitExpand: shouldPortraitExpand,
-                  ),
+                  placeholder,
                   // The placeholder paints the page background, so the bars
                   // go over it; they never reach the poster between them.
                   _LetterboxBackdrop(
