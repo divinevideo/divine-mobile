@@ -213,7 +213,7 @@ class NewProfileVideosRepository {
                 video.createdAt * 1000 <= entry.since!) {
               continue;
             }
-            _include(found[video.pubkey]!, video);
+            _include(found[video.pubkey]!, entry.withKnownExpiration(video));
           }
           // The API and relay snapshots can arrive separately.
           for (final author in active.keys) {
@@ -302,6 +302,26 @@ class _Author {
   bool loading = false;
   DateTime? loaded;
   Timer? _expiry;
+
+  // Expiration belongs to the signed event, not its address. Keep the
+  // deadline after publish removes the post: an API refresh may still be
+  // in flight and omit the tag, even when it completes successfully.
+  final _expirations = <String, int>{};
+
+  VideoEvent withKnownExpiration(VideoEvent video) {
+    final id = video.id.toLowerCase();
+    final expires = video.expirationTimestamp;
+    if (expires != null) {
+      _expirations[id] = expires;
+      return video;
+    }
+    final known = _expirations[id];
+    if (known == null) return video;
+    return video.copyWith(
+      expirationTimestamp: known,
+      rawTags: {...video.rawTags, 'expiration': '$known'},
+    );
+  }
 
   void replace(Iterable<VideoEvent> items) {
     videos =

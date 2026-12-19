@@ -370,6 +370,44 @@ void main() {
       });
     });
 
+    for (final lateAnswer in [false, true]) {
+      test('an API-only refresh cannot revive a post '
+          '(answer after expiration: $lateAnswer)', () {
+        fakeAsync((time) {
+          final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;
+          final expiring = first.copyWith(expirationTimestamp: expires);
+          stub(
+            Stream.fromIterable([
+              [first],
+              [expiring],
+            ]),
+          );
+          final avatar = NewProfileVideosCubit(
+            repository: repository,
+            profilePubkey: _person,
+          );
+          time.flushMicrotasks();
+          expect(avatar.state.videos, [first]);
+
+          final refresh = StreamController<List<VideoEvent>>();
+          stub(refresh.stream);
+          avatar.refresh();
+          time.flushMicrotasks();
+          if (lateAnswer) {
+            time.elapse(const Duration(seconds: 3));
+            expect(avatar.state.videos, isEmpty);
+          }
+          refresh.add([first]);
+          unawaited(refresh.close());
+          time.flushMicrotasks();
+          if (!lateAnswer) time.elapse(const Duration(seconds: 3));
+          expect(avatar.state.videos, isEmpty);
+          unawaited(avatar.close());
+          time.flushMicrotasks();
+        });
+      });
+    }
+
     test('a partial refresh keeps both pages and retries on reopen', () async {
       stub(Stream.value([first]));
       final avatar = observe();
