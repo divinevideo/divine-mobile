@@ -18,6 +18,7 @@ import pro_video_editor
 /// with the time since the effect started, so it is zoomed as far in the
 /// preview as in the export at the same moment. `fadeInUs` and `fadeOutUs`
 /// fade it in and out, zoom and all; see ``EffectFade``.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class SlowZoomVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.slowZoom"
@@ -25,15 +26,17 @@ final class SlowZoomVideoEffect: ShaderVideoEffect {
   private let intensity: Double
   private let fade: EffectFade
   private let windowUs: Int64
+  private let center: EffectCenter
   private let zoom: SlowZoom
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
     windowUs = (params[EffectFade.durationParam] as? NSNumber)?.int64Value ?? 0
-    let center = Self.readCenter(params)
+    center = EffectCenter.read(params)
+    let start = center.at(0)
     zoom = SlowZoom(
-      zoomIn: Self.readDirection(params) > 0, centerX: center[0], centerY: center[1])
+      zoomIn: Self.readDirection(params) > 0, centerX: start[0], centerY: start[1])
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -50,7 +53,7 @@ final class SlowZoomVideoEffect: ShaderVideoEffect {
     guard strength > 0 else { return nil }
     return zoom.at(
       progress: SlowZoom.progress(effectTimeUs: effectTimeUs, windowUs: windowUs),
-      strength: strength)
+      strength: strength, towards: center.at(effectTimeUs))
   }
 
   static let function = "divineSlowZoom"
@@ -114,8 +117,9 @@ struct SlowZoom {
   /// shows, as shares of the frame's width from its left edge and of its
   /// height from its top edge, `progress` of the way through the move at
   /// `strength`, from 0 to 1: how far it zooms grows with it, up to
-  /// ``reach``.
-  func at(progress: Double, strength: Double) -> [Double] {
+  /// ``reach``. It zooms towards `point`, its own centre unless a followed
+  /// object has moved it.
+  func at(progress: Double, strength: Double, towards point: [Double]? = nil) -> [Double] {
     let p = min(1, max(0, progress))
     let eased = p * p * (3 - 2 * p)
     let share = zoomIn ? eased : 1 - eased
@@ -124,6 +128,6 @@ struct SlowZoom {
     func toward(_ point: Double) -> Double {
       0.5 + share * (min(1 - half, max(half, point)) - 0.5)
     }
-    return [pow(furthest, share), toward(centerX), toward(centerY)]
+    return [pow(furthest, share), toward(point?[0] ?? centerX), toward(point?[1] ?? centerY)]
   }
 }

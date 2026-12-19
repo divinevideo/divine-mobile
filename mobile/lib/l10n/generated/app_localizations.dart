@@ -4109,6 +4109,30 @@ abstract class AppLocalizations {
   /// **'No other videos to add'**
   String get seriesAddEpisodesEmpty;
 
+  /// Header button of the New series sheet opened from Explore's Series tab. Creates the series and moves on to picking its episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get seriesCreateNext;
+
+  /// Header button of the New series sheet while the creator picks episodes for the series they just created, and the confirm button of the prompt it opens. Finishes adding episodes for now.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get seriesCreateSkip;
+
+  /// Title of the prompt shown when the creator skips adding episodes to the series they just created.
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes later?'**
+  String get seriesCreateEmptyTitle;
+
+  /// Body of the prompt shown when the creator skips adding episodes to the series they just created. Empty series are unlisted in Explore and public profiles, but accessible by direct link.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty series stay off Explore and your public profile. Anyone with the link can open them.'**
+  String get seriesCreateEmptyBody;
+
   /// Title of the list where a creator drags the episodes of their series into order, takes some out and adds others.
   ///
   /// In en, this message translates to:
@@ -4192,6 +4216,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Series name'**
   String get videoSeriesNameLabel;
+
+  /// Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Play as one video'**
+  String get videoSeriesContinuousLabel;
+
+  /// Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes run into each other with no gap'**
+  String get videoSeriesContinuousOnSubtitle;
+
+  /// Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next.
+  ///
+  /// In en, this message translates to:
+  /// **'One episode at a time, swipe for the next'**
+  String get videoSeriesContinuousOffSubtitle;
 
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
@@ -7463,13 +7505,13 @@ abstract class AppLocalizations {
   /// **'Draft'**
   String get dmComposerAttachmentDraft;
 
-  /// Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own.
+  /// Label of the DM composer button that opens the sheet of Divine stickers, of the same button in the comment field, and that sheet's title. A picked sticker waits in the message or comment field and is sent as a message or comment of its own.
   ///
   /// In en, this message translates to:
   /// **'Add a sticker'**
   String get dmAttachSticker;
 
-  /// Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
   ///
   /// In en, this message translates to:
   /// **'Sticker'**
@@ -7565,7 +7607,7 @@ abstract class AppLocalizations {
   /// **'Sending…'**
   String get dmPendingVideoSending;
 
-  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it.
+  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it, and of the X on a sticker waiting in the comment field.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
@@ -12520,6 +12562,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drafts and clips are saved on your device, so open Divine on your phone to manage them.'**
   String get libraryWebUnavailableDescription;
+
+  /// Heading for the guide to creating and managing a video series in the Library.
+  ///
+  /// In en, this message translates to:
+  /// **'How series work'**
+  String get librarySeriesGuideTitle;
+
+  /// Explains what viewers can do with a series of the creator’s videos.
+  ///
+  /// In en, this message translates to:
+  /// **'A series is a collection of your videos that people can watch in order.'**
+  String get librarySeriesIntro;
+
+  /// Explains which series details are public even when the series is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your series name and description are public, even before you add an episode.'**
+  String get librarySeriesVisibility;
+
+  /// Explains how selection order sets playback order and how moving a video changes series membership.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.'**
+  String get librarySeriesAddHelp;
+
+  /// Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.'**
+  String get librarySeriesPostHelp;
+
+  /// Explains how to edit a series and what happens to a video when its episode is removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.'**
+  String get librarySeriesManageHelp;
+
+  /// Explains how to reorder episodes using the six-dot drag handle and save with the checkmark button labeled “Save changes”. Episode numbers start at 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.'**
+  String get librarySeriesOrderHelp;
+
+  /// Message in the Library for signed-out visitors who want to create or manage a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to create and manage series.'**
+  String get librarySeriesSignIn;
+
+  /// Action to edit the name and description of an existing series.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit series'**
+  String get librarySeriesEdit;
+
+  /// Empty state when the creator has no drafts available to add to this series.
+  ///
+  /// In en, this message translates to:
+  /// **'No drafts available to add'**
+  String get libraryNoDraftsForSeries;
+
+  /// Action to select drafts to add to a series when they are posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Add drafts'**
+  String get librarySeriesAddDrafts;
 
   /// No description provided for @libraryTabDrafts.
   ///
@@ -22218,6 +22326,30 @@ abstract class AppLocalizations {
   /// **'Lost sight of it partway. The layer holds still from there.'**
   String get videoEditorTrackLostPartway;
 
+  /// Accessibility label for the Track button in the bar of a selected video effect in the video editor timeline: pins the effect's centre (a fisheye, a swirl, a shockwave) to a moving object.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the effect follow something that moves'**
+  String get videoEditorTrackEffectButtonSemanticLabel;
+
+  /// Snackbar when tracking lost the object before the end, for example because it left the frame. The effect's centre follows it up to there and then stays still.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost sight of it partway. The effect holds still from there.'**
+  String get videoEditorTrackEffectLostPartway;
+
+  /// Shown in a video effect's settings in place of its position sliders while its centre follows an object the user framed and tracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows what you framed'**
+  String get videoEditorEffectFollowsFramed;
+
+  /// Button in a video effect's settings that stops its centre following the tracked object; it then stays where the object was when it was marked.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop following'**
+  String get videoEditorEffectStopFollowing;
+
   /// Optional editing-tools drawer action that aligns the loop join for the whole edit.
   ///
   /// In en, this message translates to:
@@ -29424,6 +29556,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **' ∙ '**
   String get listStatsSeparator;
+
+  /// Says what a people list does, in the sheet that adds someone to your lists and above the form for a new one. 'Newest' and 'anyone can watch' are facts to keep: the list's feed shows the members' most recent videos, and every people list is public.
+  ///
+  /// In en, this message translates to:
+  /// **'Put people on a list and their newest videos land in one feed anyone can watch.'**
+  String get peopleListsExplainer;
 
   /// No description provided for @peopleListsPublicNotice.
   ///

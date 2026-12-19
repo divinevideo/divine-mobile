@@ -21,6 +21,7 @@ class SeriesEpisodePickerState extends Equatable {
     this.status = SeriesEpisodePickerStatus.selecting,
     this.selected = const [],
     this.addedCount = 0,
+    this.seriesHoldsEpisodes = false,
   });
 
   final SeriesEpisodePickerStatus status;
@@ -32,6 +33,12 @@ class SeriesEpisodePickerState extends Equatable {
   /// Videos added since the screen opened, over every attempt.
   final int addedCount;
 
+  /// Whether the series now holds at least one of the videos added since the
+  /// screen opened. A move whose old series could not be cleaned up stays
+  /// picked for retry and is not counted in [addedCount], yet is in this
+  /// series already.
+  final bool seriesHoldsEpisodes;
+
   /// Addresses keep selection stable when a video receives a new event id.
   Set<String> get selectedCoordinates => {
     for (final video in selected) ?video.addressableId,
@@ -41,12 +48,19 @@ class SeriesEpisodePickerState extends Equatable {
     SeriesEpisodePickerStatus? status,
     List<VideoEvent>? selected,
     int? addedCount,
+    bool? seriesHoldsEpisodes,
   }) => SeriesEpisodePickerState(
     status: status ?? this.status,
     selected: selected ?? this.selected,
     addedCount: addedCount ?? this.addedCount,
+    seriesHoldsEpisodes: seriesHoldsEpisodes ?? this.seriesHoldsEpisodes,
   );
 
   @override
-  List<Object?> get props => [status, selected, addedCount];
+  List<Object?> get props => [
+    status,
+    selected,
+    addedCount,
+    seriesHoldsEpisodes,
+  ];
 }

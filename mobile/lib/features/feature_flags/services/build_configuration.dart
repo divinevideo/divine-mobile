@@ -106,6 +106,10 @@ class BuildConfiguration {
           'FF_SERIES_PLAYER',
           defaultValue: true,
         );
+      case FeatureFlag.seriesContinuousPlayback:
+        // Default OFF until a series playing as one video has been watched on
+        // every platform (#8105).
+        return const bool.fromEnvironment('FF_SERIES_CONTINUOUS_PLAYBACK');
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -123,7 +127,15 @@ class BuildConfiguration {
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.manageSeriesEpisodes:
-        return const bool.fromEnvironment('FF_MANAGE_SERIES_EPISODES');
+        // Both Library and the creator's series page open the same editor.
+        return const bool.fromEnvironment(
+          'FF_MANAGE_SERIES_EPISODES',
+          defaultValue: true,
+        );
+      case FeatureFlag.seriesTabSelector:
+        // Default OFF until the Popular order and the create button are
+        // settled (#11402).
+        return const bool.fromEnvironment('FF_SERIES_TAB_SELECTOR');
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).
@@ -187,6 +199,8 @@ class BuildConfiguration {
         return 'FF_CONFIRMATION_SIGN_IN';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
+      case FeatureFlag.seriesContinuousPlayback:
+        return 'FF_SERIES_CONTINUOUS_PLAYBACK';
       case FeatureFlag.dmPushNotify:
         return 'FF_DM_PUSH_NOTIFY';
       case FeatureFlag.dmPushTicketIssuance:
@@ -199,6 +213,8 @@ class BuildConfiguration {
         return 'FF_VIDEO_SERIES';
       case FeatureFlag.manageSeriesEpisodes:
         return 'FF_MANAGE_SERIES_EPISODES';
+      case FeatureFlag.seriesTabSelector:
+        return 'FF_SERIES_TAB_SELECTOR';
     }
   }
 }

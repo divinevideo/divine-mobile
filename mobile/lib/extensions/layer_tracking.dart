@@ -1,10 +1,12 @@
-// ABOUTME: Turns the path of a tracked object into a layer's keyframes, so the
-// ABOUTME: layer follows the object it was pinned to (#9848).
+// ABOUTME: Turns the path of a tracked object into a layer's keyframes, or the
+// ABOUTME: path an effect's centre follows, so either follows the object it
+// ABOUTME: was pinned to (#9848, #11691).
 
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/layer_track_target.dart';
 import 'package:openvine/models/video_editor/track_frame_mapping.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
@@ -95,6 +97,77 @@ List<LayerKeyframe>? trackedLayerKeyframes({
         opacity: pose.opacity,
       ),
   ]..sort((a, b) => a.time.compareTo(b.time));
+}
+
+/// The path that pins the centre of an effect starting at [effectStart] on
+/// the editor timeline to the object [track] followed through [target], and
+/// where the object was on the frame it was marked on; `null` when the track
+/// covers less than two frames of the stretch the effect follows it for.
+///
+/// The centre goes onto the middle of the object, where a fisheye or a swirl
+/// is wanted, in shares of the clip's upright frame: the frame the preview
+/// and the export draw the effect on, which its `centerX` and `centerY`
+/// settings are measured in as well. The path is cut down as a layer's is
+/// (see [trackedLayerKeyframes]), to as few places as keep the centre within
+/// [tolerance] canvas pixels of it, measured on the canvas [mapping] lays the
+/// frame out on. Its times count from [effectStart]. As for a layer's
+/// keyframes, places of the [earlier] path inside the tracked stretch give
+/// way to the track's, and those outside it stay, so tracking the object
+/// again in another clip or after it was lost adds to the path. Before and
+/// after its places the centre holds the first and last one.
+({EffectCenterPath path, Offset marked})? trackedEffectCenterPath({
+  required VideoObjectTrack track,
+  required LayerTrackTarget target,
+  required TrackFrameMapping mapping,
+  required Duration effectStart,
+  EffectCenterPath? earlier,
+  double tolerance = VideoEditorConstants.trackingKeyframeTolerance,
+}) {
+  final marked = track.anchor ?? _closestTo(track.samples, track.anchorTime);
+  if (marked == null) return null;
+
+  final poses = <TrackedPose>[];
+  final centers = <Duration, Offset>{};
+  for (final sample in track.samples) {
+    final time = target.editorTimeAt(sample.time);
+    if (time < target.start || time > target.end) continue;
+    if (poses.isNotEmpty && time <= poses.last.time) continue;
+    final center = Offset(
+      sample.center.dx.clamp(0.0, 1.0),
+      sample.center.dy.clamp(0.0, 1.0),
+    );
+    centers[time] = center;
+    poses.add((
+      time: time,
+      offset: mapping.layerOffsetOf(center),
+      scale: 1,
+      rotation: 0,
+      opacity: 1,
+    ));
+  }
+  if (poses.length < 2) return null;
+
+  final kept = simplifyTrackedPoses(
+    poses,
+    tolerance: tolerance,
+    referenceSize: VideoEditorConstants.trackingKeyframeReferenceSize,
+  );
+  final from =
+      poses.first.time - effectStart - VideoEditorConstants.keyframeTolerance;
+  final to =
+      poses.last.time - effectStart + VideoEditorConstants.keyframeTolerance;
+  return (
+    path: EffectCenterPath([
+      for (final point in earlier?.points ?? const <EffectCenterPoint>[])
+        if (point.time < from || point.time > to) point,
+      for (final pose in kept)
+        (time: pose.time - effectStart, center: centers[pose.time]!),
+    ]),
+    marked: Offset(
+      marked.center.dx.clamp(0.0, 1.0),
+      marked.center.dy.clamp(0.0, 1.0),
+    ),
+  );
 }
 
 /// The fewest of [poses] that a layer moving in straight lines between them

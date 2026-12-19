@@ -721,10 +721,27 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   }
 
   @override
-  Future<List<PeopleListSearchResult>> discoverPublicLists({
+  Future<PeopleListDiscoveryPage> discoverPublicLists({
     int limit = 50,
+    int? relayLimit,
+    String? cursor,
     String? excludeAuthor,
   }) async {
+    if (cursor != null && cursor.isNotEmpty) {
+      final api = _funnelcakeApiClient;
+      if (api == null || !api.isAvailable) {
+        throw const PublicPeopleListReadUnavailableException();
+      }
+      return _pageFrom(
+        await api.discoverLists(
+          kind: PublicListKind.people,
+          limit: _indexPageLimit(limit),
+          cursor: cursor,
+        ),
+        excludeAuthor: excludeAuthor,
+      );
+    }
+
     final indexed = await _discoverListIndex(
       limit: limit,
       excludeAuthor: excludeAuthor,
@@ -732,22 +749,23 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     if (indexed != null) return indexed;
 
     final results = await _queryPublicLists(
-      limit: limit,
+      limit: relayLimit ?? limit,
       logContext: 'for discovery',
       discovery: true,
       excludeAuthor: excludeAuthor,
     );
     results.sort((a, b) => b.list.updatedAt.compareTo(a.list.updatedAt));
-    return List.unmodifiable(results);
+    return PeopleListDiscoveryPage(lists: List.unmodifiable(results));
   }
 
-  /// FunnelCake's newest people lists without [excludeAuthor]'s, filtered as
-  /// [_resultsFromCards] filters them, or `null` when the index is
-  /// unconfigured, fails or takes longer than [kPeopleListSearchIndexTimeout].
+  /// FunnelCake's first page of people lists without [excludeAuthor]'s,
+  /// filtered as [_resultsFromCards] filters them, or `null` when the index
+  /// is unconfigured, fails or takes longer than
+  /// [kPeopleListSearchIndexTimeout].
   ///
   /// The index keeps only lists whose owner has posted a video, so the
   /// [_keepDivineAuthors] round trip is not repeated.
-  Future<List<PeopleListSearchResult>?> _discoverListIndex({
+  Future<PeopleListDiscoveryPage?> _discoverListIndex({
     required int limit,
     required String? excludeAuthor,
   }) async {
@@ -758,9 +776,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       page = await api
           .discoverLists(
             kind: PublicListKind.people,
-            limit: limit < FunnelcakeApiClient.maxListSearchLimit
-                ? limit
-                : FunnelcakeApiClient.maxListSearchLimit,
+            limit: _indexPageLimit(limit),
           )
           .timeout(kPeopleListSearchIndexTimeout);
     } on Exception catch (error, stackTrace) {
@@ -773,12 +789,27 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       );
       return null;
     }
-    return List.unmodifiable(
+    return _pageFrom(page, excludeAuthor: excludeAuthor);
+  }
+
+  /// [limit], capped at what one index page may hold.
+  static int _indexPageLimit(int limit) =>
+      limit < FunnelcakeApiClient.maxListSearchLimit
+      ? limit
+      : FunnelcakeApiClient.maxListSearchLimit;
+
+  /// The lists of an index [page] without [excludeAuthor]'s, with its cursor.
+  PeopleListDiscoveryPage _pageFrom(
+    ListSearchResponse page, {
+    required String? excludeAuthor,
+  }) => PeopleListDiscoveryPage(
+    lists: List.unmodifiable(
       _resultsFromCards(
         page.cards.where((card) => card.pubkey != excludeAuthor),
       ),
-    );
-  }
+    ),
+    nextCursor: page.nextCursor,
+  );
 
   static int _newestFirst(PeopleListSearchResult a, PeopleListSearchResult b) {
     final byRevision = b.list.updatedAt.compareTo(a.list.updatedAt);

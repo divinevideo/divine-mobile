@@ -32,6 +32,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * again, and this draws them as they come. `fadeInUs`, `fadeOutUs` and
  * `durationUs` soften the blasts towards the ends of the effect's window, at
  * each moment by as far as it has faded; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class BlastVideoEffect(private val style: Style, params: Map<String, Any?>) :
     ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -59,7 +60,7 @@ class BlastVideoEffect(private val style: Style, params: Map<String, Any?>) :
         shader.setFloat("uAge", age ?: 0f)
         shader.setFloat("uStyle", style.shaderValue)
         shader.setFloat("uReach", look.reach)
-        shader.setFloats("uCenter", look.center)
+        shader.setFloats("uCenter", look.center.at(effectTimeUs))
         shader.setFloat("uShake", look.shake)
         shader.setFloat("uPunch", look.punch)
         shader.setFloats("uColor", look.color)

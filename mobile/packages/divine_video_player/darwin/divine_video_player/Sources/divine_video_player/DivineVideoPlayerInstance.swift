@@ -176,8 +176,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// What the loaded item's audio mix is rebuilt from when
     /// `setClipVolumes` changes its clips' volumes without reloading it.
     private enum ClipVolumeMixSource {
-        /// A composition: one audio track, each clip a stretch of it.
-        case composition(track: AVAssetTrack, scaledDurations: [CMTime])
+        /// A composition: each clip a stretch of the timeline, its audio on
+        /// the one of [tracks] that holds its format.
+        case composition(tracks: [AVAssetTrack], scaledDurations: [CMTime])
     }
 
     /// A streamed clip's download, and the stretch of the file one lap plays
@@ -1025,10 +1026,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         else {
             throw CompositionError.cannotCreateTrack
         }
-        let audioTrack = composition.addMutableTrack(
-            withMediaType: .audio,
-            preferredTrackID: kCMPersistentTrackID_Invalid
-        )
+        let audioTracks = CompositionAudioTracks(composition: composition)
 
         var insertTime = CMTime.zero
         var offsets: [Double] = []
@@ -1219,7 +1217,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             try videoTrack.insertTimeRange(timeRange, of: sourceVideoTrack, at: insertTime)
 
             if let sourceAudioTrack = assetAudioTracks.first {
-                try audioTrack?.insertTimeRange(timeRange, of: sourceAudioTrack, at: insertTime)
+                let format = await AudioFormat.of(sourceAudioTrack)
+                try audioTracks.track(for: format)?.insertTimeRange(
+                    timeRange,
+                    of: sourceAudioTrack,
+                    at: insertTime
+                )
             }
 
             // Scale the just-inserted segment to achieve per-clip playback speed.
@@ -1264,7 +1267,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
 
         // Build an AVAudioMix that applies per-clip volume using time ranges on
-        // the single composition audio track. AVQueuePlayer.volume multiplies on
+        // the composition's audio tracks. AVQueuePlayer.volume multiplies on
         // top automatically, so 0.0 here = muted for that clip regardless of the
         // global volume.
         //
@@ -1278,9 +1281,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // NSInvalidArgumentException, which is not a Swift Error and would
         // abort the process. Folding also keeps a muted video silent.
         var audioMix: AVMutableAudioMix?
-        if let audioTrack {
+        if !audioTracks.tracks.isEmpty {
             audioMix = Self.clipVolumeMix(
-                track: audioTrack,
+                tracks: audioTracks.tracks,
                 scaledDurations: scaledDurations,
                 clipVolumes: clipVolumes
             )
@@ -1293,9 +1296,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             offsets: offsets,
             durations: durations,
             audioMix: audioMix,
-            volumeMixSource: audioTrack.map {
-                .composition(track: $0, scaledDurations: scaledDurations)
-            },
+            volumeMixSource: audioTracks.tracks.isEmpty
+                ? nil
+                : .composition(tracks: audioTracks.tracks, scaledDurations: scaledDurations),
             clipVolumes: clipVolumes,
             clipEqualizers: clipEqualizers,
             firstClipFileStart: firstClipFileStart,
@@ -1304,13 +1307,33 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         )
     }
 
-    /// The mix that plays each clip of a composition at its volume, over the
-    /// stretch of [track] it occupies, with the edge fades of a loop join.
+    /// The mix that plays each clip of a composition at its volume, with the
+    /// edge fades of a loop join, on each of [tracks]. Every track gets the
+    /// whole timeline's ramps: a ramp over a stretch a track has no audio in
+    /// changes nothing.
     private static func clipVolumeMix(
-        track: AVAssetTrack,
+        tracks: [AVAssetTrack],
         scaledDurations: [CMTime],
         clipVolumes: [Float]
     ) -> AVMutableAudioMix {
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = tracks.map {
+            clipVolumeParameters(
+                track: $0,
+                scaledDurations: scaledDurations,
+                clipVolumes: clipVolumes
+            )
+        }
+        return mix
+    }
+
+    /// Each clip's volume, over the stretch of [track] it occupies, with the
+    /// edge fades of a loop join.
+    private static func clipVolumeParameters(
+        track: AVAssetTrack,
+        scaledDurations: [CMTime],
+        clipVolumes: [Float]
+    ) -> AVMutableAudioMixInputParameters {
         let params = AVMutableAudioMixInputParameters(track: track)
         // Each edge is capped by the clip it sits in, and only by that
         // clip. Capping both by a single minimum would let one short clip
@@ -1369,9 +1392,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             t = clipEnd
         }
-        let mix = AVMutableAudioMix()
-        mix.inputParameters = [params]
-        return mix
+        return params
     }
 
     /// The mix for [source] with its clips at [volumes]; see
@@ -1381,9 +1402,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         volumes: [Float]
     ) -> AVAudioMix {
         switch source {
-        case let .composition(track, scaledDurations):
+        case let .composition(tracks, scaledDurations):
             return clipVolumeMix(
-                track: track,
+                tracks: tracks,
                 scaledDurations: scaledDurations,
                 clipVolumes: volumes
             )
@@ -2646,6 +2667,11 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             "videoWidth": videoWidth,
             "videoHeight": videoHeight,
         ]
+        if clipIndex < clipOffsets.count, clipIndex < clipDurations.count {
+            map["clipPositionMs"] = max(reportedTime - clipOffsets[clipIndex], 0)
+                .millisecondsClamped
+            map["clipDurationMs"] = clipDurations[clipIndex].millisecondsClamped
+        }
         if textureOutput != nil {
             map["isPictureAdvancing"] = playing && pictureAdvancing
         }

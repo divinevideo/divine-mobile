@@ -2486,6 +2486,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Inga andra videor att lägga till';
 
   @override
+  String get seriesCreateNext => 'Nästa';
+
+  @override
+  String get seriesCreateSkip => 'Hoppa över';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Lägga till avsnitt senare?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Tomma serier visas inte under Upptäck eller på din offentliga profil. Alla som har länken kan öppna dem.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Hantera avsnitt';
 
   @override
@@ -2543,6 +2556,17 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Seriens namn';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Spela som en video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Avsnitten går rakt in i varandra utan glapp';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Ett avsnitt i taget, svep för nästa';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7457,6 +7481,46 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Utkast och klipp sparas på enheten — öppna Divine i mobilen för att hantera dem.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Så fungerar serier';
+
+  @override
+  String get librarySeriesIntro =>
+      'En serie är en samling av dina videor som andra kan titta på i tur och ordning.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Seriens namn och beskrivning är offentliga redan innan du lägger till det första avsnittet.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Välj dina publicerade videor i den ordning du vill att de ska spelas upp. Om du flyttar en video till en annan serie tas den bort från den första.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det. Det går inte att schemalägga avsnitt.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tryck på en serie för att redigera uppgifterna om den. Om du tar bort ett avsnitt från en serie finns videon kvar på din profil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Dra i de sex prickarna bredvid ett avsnitt för att flytta det. Tryck sedan på bocken för att spara ändringarna. Den första videon är avsnitt 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Logga in för att skapa och hantera serier.';
+
+  @override
+  String get librarySeriesEdit => 'Redigera serie';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Inga utkast att lägga till';
+
+  @override
+  String get librarySeriesAddDrafts => 'Lägg till utkast';
 
   @override
   String get libraryTabDrafts => 'Utkast';
@@ -13061,6 +13125,20 @@ class AppLocalizationsSv extends AppLocalizations {
       'Tappade bort det på vägen. Lagret står still därifrån.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Låt effekten följa något som rör sig';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Tappade bort det på vägen. Effekten står still därifrån.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Följer det du ramade in';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Sluta följa';
+
+  @override
   String get videoEditorLoopLabel => 'Justera loop';
 
   @override
@@ -17605,6 +17683,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Lägg till personer i en lista så hamnar deras senaste videor i ett flöde som alla kan titta på.';
 
   @override
   String get peopleListsPublicNotice =>

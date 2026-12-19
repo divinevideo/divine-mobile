@@ -51,7 +51,17 @@ void main() {
         final restored = VideoSeriesSelection.fromJson(json);
 
         expect(json, isNot(contains('newDescription')));
+        expect(json, isNot(contains('newContinuous')));
         expect(restored, equals(selection));
+      });
+
+      test('reads back a $NewVideoSeries that plays as one video', () {
+        const selection = NewVideoSeries(name: 'Song', continuous: true);
+
+        final restored = VideoSeriesSelection.fromJson(selection.toJson());
+
+        expect(restored, equals(selection));
+        expect((restored! as NewVideoSeries).continuous, isTrue);
       });
 
       test('drops a blank description', () {
@@ -105,6 +115,22 @@ void main() {
       });
     });
 
+    group('ExistingVideoSeries address parts', () {
+      test('reads the owner and the d tag from the address', () {
+        final series = ExistingVideoSeries(coordinate);
+
+        expect(series.pubkey, creator);
+        expect(series.listId, '9c1d4e2a-series');
+      });
+
+      test('keeps the colons a d tag holds', () {
+        final series = ExistingVideoSeries('$coordinate:part:two');
+
+        expect(series.pubkey, creator);
+        expect(series.listId, '9c1d4e2a-series:part:two');
+      });
+    });
+
     group('equality', () {
       test('tells an existing series from a new one', () {
         expect(
@@ -144,6 +170,18 @@ void main() {
           a,
           isNot(
             equals(const NewVideoSeries(name: 'Other', description: 'About')),
+          ),
+        );
+        expect(
+          a,
+          isNot(
+            equals(
+              const NewVideoSeries(
+                name: 'Series',
+                description: 'About',
+                continuous: true,
+              ),
+            ),
           ),
         );
       });

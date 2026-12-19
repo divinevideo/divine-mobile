@@ -2493,6 +2493,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'No other videos to add';
 
   @override
+  String get seriesCreateNext => 'Next';
+
+  @override
+  String get seriesCreateSkip => 'Skip';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Add episodes later?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Empty series stay off Explore and your public profile. Anyone with the link can open them.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Manage episodes';
 
   @override
@@ -2549,6 +2562,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Series name';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Play as one video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Episodes run into each other with no gap';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'One episode at a time, swipe for the next';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7545,6 +7569,45 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Drafts and clips are saved on your device, so open Divine on your phone to manage them.';
+
+  @override
+  String get librarySeriesGuideTitle => 'How series work';
+
+  @override
+  String get librarySeriesIntro =>
+      'A series is a collection of your videos that people can watch in order.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Your series name and description are public, even before you add an episode.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Sign in to create and manage series.';
+
+  @override
+  String get librarySeriesEdit => 'Edit series';
+
+  @override
+  String get libraryNoDraftsForSeries => 'No drafts available to add';
+
+  @override
+  String get librarySeriesAddDrafts => 'Add drafts';
 
   @override
   String get libraryTabDrafts => 'Drafts';
@@ -13141,6 +13204,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lost sight of it partway. The layer holds still from there.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Make the effect follow something that moves';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Lost sight of it partway. The effect holds still from there.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Follows what you framed';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Stop following';
+
+  @override
   String get videoEditorLoopLabel => 'Align loop';
 
   @override
@@ -17667,6 +17744,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Put people on a list and their newest videos land in one feed anyone can watch.';
 
   @override
   String get peopleListsPublicNotice =>

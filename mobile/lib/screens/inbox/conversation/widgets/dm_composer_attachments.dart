@@ -12,6 +12,7 @@ import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 
 /// The attachments from the [DmComposerCubit] above, or nothing when none
 /// wait.
@@ -342,7 +343,7 @@ class _AttachmentTile extends StatelessWidget {
           PositionedDirectional(
             end: 0,
             top: 0,
-            child: _RemoveButton(onPressed: onRemove),
+            child: ComposerRemoveButton(onPressed: onRemove),
           ),
         ],
       ),
@@ -360,6 +361,9 @@ class _AttachmentPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (attachment) {
+      DmComposerSticker(:final sticker) when sticker.animation != null =>
+        // The tile names the attachment already.
+        ExcludeSemantics(child: VideoEditorSticker(sticker: sticker)),
       DmComposerSticker(:final sticker) => Image.asset(
         sticker.assetPath!,
         fit: BoxFit.contain,
@@ -417,9 +421,10 @@ class _Thumbnail extends StatelessWidget {
   }
 }
 
-/// The small white X on a thumbnail's corner, with a 48 px tap area.
-class _RemoveButton extends StatelessWidget {
-  const _RemoveButton({required this.onPressed});
+/// The small white X on a thumbnail's corner, with a 48 px tap area: takes
+/// what waits in a composer's field out without sending it.
+class ComposerRemoveButton extends StatelessWidget {
+  const ComposerRemoveButton({required this.onPressed, super.key});
 
   final VoidCallback? onPressed;
 

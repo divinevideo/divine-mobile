@@ -2538,6 +2538,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Aucune autre vidéo à ajouter';
 
   @override
+  String get seriesCreateNext => 'Suivant';
+
+  @override
+  String get seriesCreateSkip => 'Passer';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Ajouter des épisodes plus tard ?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Les séries vides n’apparaissent ni dans Explorer ni sur ton profil public. Toute personne qui a le lien peut les ouvrir.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Gérer les épisodes';
 
   @override
@@ -2598,6 +2611,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nom de la série';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Lire comme une seule vidéo';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Les épisodes s’enchaînent sans coupure';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Un épisode à la fois, glisse pour le suivant';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7566,6 +7590,46 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Les brouillons et clips sont enregistrés sur ton appareil : ouvre Divine sur ton téléphone pour les gérer.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Comment fonctionnent les séries';
+
+  @override
+  String get librarySeriesIntro =>
+      'Une série regroupe tes vidéos pour qu’on puisse les regarder dans l’ordre.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Le nom et la description de ta série sont publics, même avant que tu ajoutes le premier épisode.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Choisis les vidéos que tu as déjà publiées dans l’ordre où tu veux qu’elles soient lues. Si tu déplaces une vidéo vers une autre série, elle quitte la première.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Choisis une série dans « Détails de la publication ». Un brouillon ne devient un épisode que lorsque tu le publies. Tu ne peux pas programmer la publication des épisodes.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Touche une série pour modifier ses détails. Si tu retires un épisode d’une série, la vidéo reste sur ton profil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Fais glisser les six points à côté d’un épisode pour le déplacer, puis touche la coche pour enregistrer les modifications. La première vidéo est l’épisode 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Connecte-toi pour créer et gérer des séries.';
+
+  @override
+  String get librarySeriesEdit => 'Modifier la série';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Aucun brouillon à ajouter';
+
+  @override
+  String get librarySeriesAddDrafts => 'Ajouter des brouillons';
 
   @override
   String get libraryTabDrafts => 'Brouillons';
@@ -13243,6 +13307,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Perdu de vue en cours de route. Le calque reste immobile à partir de là.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Faire suivre à l\'effet un élément en mouvement';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Perdu de vue en cours de route. L\'effet reste immobile à partir de là.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Suit ce que tu as cadré';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Arrêter le suivi';
+
+  @override
   String get videoEditorLoopLabel => 'Aligner la boucle';
 
   @override
@@ -17854,6 +17932,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Ajoute des personnes à une liste et leurs dernières vidéos arrivent dans un seul fil que tout le monde peut regarder.';
 
   @override
   String get peopleListsPublicNotice =>

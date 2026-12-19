@@ -2512,6 +2512,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'لا توجد مقاطع فيديو أخرى لإضافتها';
 
   @override
+  String get seriesCreateNext => 'التالي';
+
+  @override
+  String get seriesCreateSkip => 'تخطّي';
+
+  @override
+  String get seriesCreateEmptyTitle => 'إضافة الحلقات لاحقًا؟';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'لا تظهر السلاسل الفارغة في «استكشاف» أو في الملف الشخصي العام. ويمكن لأي شخص لديه الرابط فتحها.';
+
+  @override
   String get seriesManageEpisodesTitle => 'إدارة الحلقات';
 
   @override
@@ -2572,6 +2585,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'اسم السلسلة';
+
+  @override
+  String get videoSeriesContinuousLabel => 'التشغيل كفيديو واحد';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'تتصل الحلقات ببعضها دون أي فاصل';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'حلقة واحدة في كل مرة، والانتقال إلى التالية بالسحب';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7476,6 +7500,46 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'تُحفظ المسودات والمقاطع على جهازك. افتح Divine على هاتفك لإدارتها.';
+
+  @override
+  String get librarySeriesGuideTitle => 'كيف تعمل السلاسل؟';
+
+  @override
+  String get librarySeriesIntro =>
+      'السلسلة مجموعة من مقاطع الفيديو الخاصة بك يمكن للناس مشاهدتها بالترتيب.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'اسم السلسلة ووصفها متاحان للجميع حتى قبل إضافة أول حلقة.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'يمكنك اختيار مقاطع الفيديو التي نشرتها بترتيب تشغيلها المطلوب. نقل مقطع إلى سلسلة أخرى يزيله من السلسلة الأولى.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها. لا يمكن جدولة نشر الحلقات.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'يمكنك تعديل تفاصيل السلسلة بالضغط عليها. عند إزالة حلقة من السلسلة، يبقى الفيديو على ملفك الشخصي.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'يمكنك نقل الحلقة بسحب النقاط الست بجانبها، ثم الضغط على علامة الصح لحفظ التغييرات. الفيديو الأول هو الحلقة ١.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'يلزم تسجيل الدخول لإنشاء السلاسل وإدارتها.';
+
+  @override
+  String get librarySeriesEdit => 'تعديل السلسلة';
+
+  @override
+  String get libraryNoDraftsForSeries => 'لا توجد مسودات متاحة لإضافتها';
+
+  @override
+  String get librarySeriesAddDrafts => 'إضافة مسودات';
 
   @override
   String get libraryTabDrafts => 'مسودات';
@@ -13071,6 +13135,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'فُقد الأثر في منتصف الطريق، وتبقى الطبقة ثابتة من هناك.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'جعل التأثير يتبع شيئًا متحركًا';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'فُقد الأثر في منتصف الطريق، ويبقى التأثير ثابتًا من هناك.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'يتبع ما حدّدته بالإطار';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'إيقاف التتبّع';
+
+  @override
   String get videoEditorLoopLabel => 'محاذاة الحلقة';
 
   @override
@@ -17642,6 +17720,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'عند إضافة أشخاص إلى قائمة، تجتمع أحدث مقاطع الفيديو الخاصة بهم في خلاصة واحدة يمكن لأي شخص مشاهدتها.';
 
   @override
   String get peopleListsPublicNotice =>

@@ -2310,6 +2310,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '追加できる動画はほかにありません';
 
   @override
+  String get seriesCreateNext => '次へ';
+
+  @override
+  String get seriesCreateSkip => 'スキップ';
+
+  @override
+  String get seriesCreateEmptyTitle => 'エピソードは後で追加しますか？';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      '空のシリーズは「探索」や公開プロフィールには表示されません。リンクを知っている人は誰でも開けます。';
+
+  @override
   String get seriesManageEpisodesTitle => 'エピソードを管理';
 
   @override
@@ -2363,6 +2376,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'シリーズ名';
+
+  @override
+  String get videoSeriesContinuousLabel => '1本の動画として再生';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => '各話が途切れずにつながって再生されます';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => '1話ずつ再生します。スワイプで次の話へ';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7074,6 +7096,44 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       '下書きとクリップは端末に保存されます。管理するにはスマートフォンでDivineを開いてください。';
+
+  @override
+  String get librarySeriesGuideTitle => 'シリーズの仕組み';
+
+  @override
+  String get librarySeriesIntro => 'シリーズは、みんなが順番に見られるように、あなたの動画をまとめたものです。';
+
+  @override
+  String get librarySeriesVisibility =>
+      'シリーズの名前と説明は、最初のエピソードを追加する前から誰でも見ることができます。';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '投稿済みの動画を再生したい順に選んでください。動画を別のシリーズに移すと、元のシリーズから外れます。';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '「投稿の詳細」でシリーズを選んでください。下書きは投稿したときに初めてエピソードになります。エピソードの予約投稿はできません。';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'シリーズをタップすると詳細を編集できます。シリーズからエピソードを外しても、動画はプロフィールに残ります。';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'エピソードの横にある6つの点をドラッグして移動し、チェックマークをタップして変更を保存してください。最初の動画が第1話になります。';
+
+  @override
+  String get librarySeriesSignIn => 'シリーズを作成・管理するにはサインインしてください。';
+
+  @override
+  String get librarySeriesEdit => 'シリーズを編集';
+
+  @override
+  String get libraryNoDraftsForSeries => '追加できる下書きはありません';
+
+  @override
+  String get librarySeriesAddDrafts => '下書きを追加';
 
   @override
   String get libraryTabDrafts => '下書き';
@@ -12457,6 +12517,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTrackLostPartway => '途中で見失いました。そこから先はレイヤーが静止します。';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel => '動くものにエフェクトを追従させる';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      '途中で見失いました。そこから先はエフェクトが静止します。';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '枠で囲んだ対象に追従しています';
+
+  @override
+  String get videoEditorEffectStopFollowing => '追従をやめる';
+
+  @override
   String get videoEditorLoopLabel => 'ループを揃える';
 
   @override
@@ -16772,6 +16845,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'リストに人を追加すると、その人たちの新着動画が、誰でも見られるひとつのフィードにまとまります。';
 
   @override
   String get peopleListsPublicNotice =>

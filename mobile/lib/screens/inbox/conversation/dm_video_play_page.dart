@@ -112,22 +112,38 @@ class DmVideoPlayView extends StatelessWidget {
       listener: _onSaveStatus,
       child: Scaffold(
         backgroundColor: VineTheme.backgroundColor,
-        appBar: AppBar(
-          backgroundColor: VineTheme.transparent,
-          foregroundColor: VineTheme.whiteText,
-          actions: [
+        // The video runs up under the bar, whose buttons float over it as in
+        // the fullscreen feed.
+        extendBodyBehindAppBar: true,
+        appBar: DiVineAppBar(
+          title: '',
+          showBackButton: true,
+          backgroundMode: DiVineAppBarBackgroundMode.transparent,
+          forceMaterialTransparency: true,
+          systemOverlayStyle: VineTheme.statusBarStyle,
+          expandLeadingHitArea: true,
+          style: DiVineAppBarStyle.overMediaStyle.copyWith(
+            horizontalPadding: 12,
+            leadingWidth: 72,
+          ),
+          customActions: [
             if (status == DmVideoPlaybackStatus.ready && canShareRecap)
               const _ShareRecapButton(),
             if (status == DmVideoPlaybackStatus.ready)
               _SaveButton(canAddToClips: canAddToClips),
           ],
         ),
-        body: Center(
-          child: switch (status) {
-            DmVideoPlaybackStatus.loading => const _Loading(),
-            DmVideoPlaybackStatus.failed => const _Unavailable(),
-            DmVideoPlaybackStatus.ready => const _Player(),
-          },
+        // Ends above the system navigation bar, which would otherwise cover
+        // the bottom of the clip.
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: switch (status) {
+              DmVideoPlaybackStatus.loading => const _Loading(),
+              DmVideoPlaybackStatus.failed => const _Unavailable(),
+              DmVideoPlaybackStatus.ready => const _Player(),
+            },
+          ),
         ),
       ),
     );
@@ -233,15 +249,12 @@ class _SaveButton extends StatelessWidget {
       (DmVideoPlaybackCubit cubit) =>
           cubit.state.saveStatus == DmVideoSaveStatus.saving,
     );
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: DivineIconButton(
-        icon: DivineIconName.downloadSimple,
-        type: DivineIconButtonType.ghostOverMedia,
-        size: DivineIconButtonSize.small,
-        onPressed: saving ? null : () => unawaited(_onPressed(context)),
-        semanticLabel: context.l10n.shareSheetSaveVideo,
-      ),
+    return DivineIconButton(
+      icon: DivineIconName.downloadSimple,
+      type: DivineIconButtonType.ghostOverMedia,
+      size: DivineIconButtonSize.small,
+      onPressed: saving ? null : () => unawaited(_onPressed(context)),
+      semanticLabel: context.l10n.shareSheetSaveVideo,
     );
   }
 

@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -100,6 +102,7 @@ void main() {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
+    bool continuousOffered = false,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -116,6 +119,9 @@ void main() {
             (ref) async => const <CuratedList>[],
           ),
           videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+          isFeatureEnabledProvider(
+            FeatureFlag.seriesContinuousPlayback,
+          ).overrideWithValue(continuousOffered),
         ],
         home: const Scaffold(body: VideoMetadataSeriesSelector()),
       ),
@@ -372,6 +378,54 @@ void main() {
         expect(find.bySemanticsLabel(l10n.commonClose), findsNothing);
       });
 
+      /// Raises a keyboard over the lower half of [screen], the surface
+      /// pumpField laid the app out on, and returns where its top edge sits.
+      /// The surface is not tester.view's size, so the keyboard is measured
+      /// on the surface rather than on the view.
+      Future<double> raiseKeyboard(WidgetTester tester, Size screen) async {
+        final keyboard = screen.height / 2;
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboard * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        return screen.height - keyboard;
+      }
+
+      testWidgets('keeps the name field above the keyboard', (tester) async {
+        const screen = Size(400, 870);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        await openForm(tester);
+
+        final keyboardTop = await raiseKeyboard(tester, screen);
+
+        expect(
+          tester.getBottomLeft(field(l10n.videoSeriesNameLabel)).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
+      testWidgets('scrolls the field being typed in above the keyboard', (
+        tester,
+      ) async {
+        // On a small phone the description field sits partly under the
+        // keyboard even with the sheet at its largest size.
+        const screen = Size(360, 640);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        await openForm(tester);
+        final keyboardTop = await raiseKeyboard(tester, screen);
+
+        await tester.tap(field(l10n.listDescriptionLabel));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getBottomLeft(field(l10n.listDescriptionLabel)).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
       testWidgets('goes back to the series with the pick unchanged', (
         tester,
       ) async {
@@ -476,6 +530,40 @@ void main() {
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
         );
+      });
+
+      testWidgets('posts into a new series set to play as one video', (
+        tester,
+      ) async {
+        final container = await pumpField(tester, continuousOffered: true);
+        await openSheet(tester);
+        await openForm(tester);
+        expect(
+          find.text(l10n.videoSeriesContinuousOffSubtitle),
+          findsOneWidget,
+        );
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Song');
+        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
+        await tester.pump();
+        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Song', continuous: true),
+        );
+      });
+
+      testWidgets('offers no one-video playback while it is off', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
       });
 
       testWidgets('creates nothing until the post goes out', (tester) async {

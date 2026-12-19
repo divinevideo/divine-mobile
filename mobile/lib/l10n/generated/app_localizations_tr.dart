@@ -2425,6 +2425,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Eklenecek başka video yok';
 
   @override
+  String get seriesCreateNext => 'İleri';
+
+  @override
+  String get seriesCreateSkip => 'Atla';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Bölümleri daha sonra mı ekleyeceksin?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Boş seriler Keşfet’te veya herkese açık profilinde görünmez. Bağlantıya sahip herkes onları açabilir.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Bölümleri yönet';
 
   @override
@@ -2481,6 +2494,17 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Seri adı';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Tek video olarak oynat';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Bölümler arada boşluk olmadan birbirine bağlanır';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Her seferinde bir bölüm, sonraki için kaydır';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7391,6 +7415,46 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Taslaklar ve klipler cihazında saklanır; yönetmek için Divine’ı telefonda aç.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Seriler nasıl çalışır?';
+
+  @override
+  String get librarySeriesIntro =>
+      'Bir seri, başkalarının sırayla izleyebileceği videolarını bir araya getirir.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'İlk bölümü eklemeden önce bile serinin adı ve açıklaması herkese açıktır.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Paylaştığın videoları oynatılmasını istediğin sırayla seç. Bir videoyu başka bir seriye taşıdığında video ilk seriden çıkar.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur. Bölümler için paylaşım zamanı ayarlayamazsın.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ayrıntılarını düzenlemek için seriye dokun. Bir bölümü seriden çıkardığında video profilinde kalır.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Bir bölümü taşımak için yanındaki altı noktayı sürükle, ardından değişiklikleri kaydetmek için onay işaretine dokun. İlk video 1. bölüm olur.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Seri oluşturmak ve serilerini yönetmek için giriş yap.';
+
+  @override
+  String get librarySeriesEdit => 'Seriyi düzenle';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Ekleyebileceğin taslak yok';
+
+  @override
+  String get librarySeriesAddDrafts => 'Taslak ekle';
 
   @override
   String get libraryTabDrafts => 'Taslaklar';
@@ -12962,6 +13026,21 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yarı yolda gözden kayboldu. Katman oradan itibaren sabit kalır.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Efektin hareket eden bir şeyi takip etmesini sağla';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Yarı yolda gözden kayboldu. Efekt oradan itibaren sabit kalır.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Çerçevelediğin şeyi takip ediyor';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Takibi durdur';
+
+  @override
   String get videoEditorLoopLabel => 'Döngüyü hizala';
 
   @override
@@ -17486,6 +17565,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Kişileri bir listeye ekle, en yeni videoları herkesin izleyebileceği tek bir akışta toplansın.';
 
   @override
   String get peopleListsPublicNotice =>

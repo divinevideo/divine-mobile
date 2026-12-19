@@ -6,13 +6,17 @@ import 'package:test/test.dart';
 
 class _MockAppVersionClient extends Mock implements AppVersionClient {}
 
+class _MockInAppUpdater extends Mock implements InAppUpdater {}
+
 void main() {
   group(AppUpdateRepository, () {
     late _MockAppVersionClient client;
     late SharedPreferences prefs;
+    late List<Uri> openedLinks;
 
     setUp(() async {
       client = _MockAppVersionClient();
+      openedLinks = [];
       SharedPreferences.setMockInitialValues({
         UpdatePrefsKeys.lastChecked: DateTime.now()
             .subtract(const Duration(hours: 25))
@@ -24,12 +28,18 @@ void main() {
     AppUpdateRepository buildRepo({
       String currentVersion = '1.0.4',
       InstallSource installSource = InstallSource.sideload,
+      InAppUpdater? inAppUpdater,
     }) {
       return AppUpdateRepository(
         appVersionClient: client,
         sharedPreferences: prefs,
         currentVersion: currentVersion,
         installSource: installSource,
+        inAppUpdater: inAppUpdater,
+        openStoreLink: (uri) async {
+          openedLinks.add(uri);
+          return true;
+        },
       );
     }
 
@@ -374,6 +384,174 @@ void main() {
         final result = await repo.checkForUpdate();
 
         expect(result!.urgency, equals(UpdateUrgency.gentle));
+      });
+    });
+
+    group('checkForUpdate on a Google Play install', () {
+      late _MockInAppUpdater updater;
+
+      setUp(() {
+        updater = _MockInAppUpdater();
+        when(
+          () => client.fetchLatestRelease(),
+        ).thenAnswer((_) async => buildInfo());
+      });
+
+      test('hides a release Google Play does not offer yet', () async {
+        when(() => updater.isUpdateAvailable()).thenAnswer((_) async => false);
+
+        final repo = buildRepo(
+          installSource: InstallSource.playStore,
+          inAppUpdater: updater,
+        );
+        final result = await repo.checkForUpdate();
+
+        expect(result, equals(const UpdateCheckResult.none()));
+        expect(prefs.getString(UpdatePrefsKeys.latestVersion), isNull);
+      });
+
+      test('announces a release Google Play offers', () async {
+        when(() => updater.isUpdateAvailable()).thenAnswer((_) async => true);
+
+        final repo = buildRepo(
+          installSource: InstallSource.playStore,
+          inAppUpdater: updater,
+        );
+        final result = await repo.checkForUpdate();
+
+        expect(result!.urgency, equals(UpdateUrgency.gentle));
+        expect(result.latestVersion, equals('1.0.8'));
+      });
+
+      test('announces the release when Google Play cannot be asked', () async {
+        when(
+          () => updater.isUpdateAvailable(),
+        ).thenThrow(const InAppUpdaterException('no Play Store'));
+
+        final repo = buildRepo(
+          installSource: InstallSource.playStore,
+          inAppUpdater: updater,
+        );
+        final result = await repo.checkForUpdate();
+
+        expect(result!.urgency, equals(UpdateUrgency.gentle));
+      });
+
+      group('with a cached release', () {
+        setUp(() async {
+          SharedPreferences.setMockInitialValues({
+            UpdatePrefsKeys.lastChecked: DateTime.now()
+                .subtract(const Duration(hours: 1))
+                .toIso8601String(),
+            UpdatePrefsKeys.latestVersion: '1.0.8',
+            UpdatePrefsKeys.downloadUrl: DownloadUrls.playStore,
+          });
+          prefs = await SharedPreferences.getInstance();
+        });
+
+        test(
+          'drops it once Google Play has nothing newer to install',
+          () async {
+            // Play rolled out 1.0.7 and just installed it; GitHub has 1.0.8.
+            when(
+              () => updater.isUpdateAvailable(),
+            ).thenAnswer((_) async => false);
+
+            final repo = buildRepo(
+              currentVersion: '1.0.7',
+              installSource: InstallSource.playStore,
+              inAppUpdater: updater,
+            );
+            final result = await repo.checkForUpdate();
+
+            expect(result, isNull);
+            expect(prefs.getString(UpdatePrefsKeys.latestVersion), isNull);
+            expect(prefs.getString(UpdatePrefsKeys.downloadUrl), isNull);
+          },
+        );
+
+        test('keeps it while Google Play still has an update', () async {
+          when(
+            () => updater.isUpdateAvailable(),
+          ).thenAnswer((_) async => true);
+
+          final repo = buildRepo(
+            currentVersion: '1.0.7',
+            installSource: InstallSource.playStore,
+            inAppUpdater: updater,
+          );
+          final result = await repo.checkForUpdate();
+
+          expect(result!.urgency, equals(UpdateUrgency.none));
+          expect(result.latestVersion, equals('1.0.8'));
+        });
+      });
+
+      test('does not ask Google Play about other installs', () async {
+        final repo = buildRepo(
+          installSource: InstallSource.zapstore,
+          inAppUpdater: updater,
+        );
+        final result = await repo.checkForUpdate();
+
+        expect(result!.urgency, equals(UpdateUrgency.gentle));
+        verifyNever(() => updater.isUpdateAvailable());
+      });
+    });
+
+    group('startUpdate', () {
+      late _MockInAppUpdater updater;
+
+      setUp(() => updater = _MockInAppUpdater());
+
+      for (final outcome in [
+        InAppUpdateOutcome.accepted,
+        InAppUpdateOutcome.canceled,
+      ]) {
+        test('stays in the app when Play reports ${outcome.name}', () async {
+          when(
+            () => updater.startImmediateUpdate(),
+          ).thenAnswer((_) async => outcome);
+
+          await buildRepo(
+            installSource: InstallSource.playStore,
+            inAppUpdater: updater,
+          ).startUpdate();
+
+          verify(() => updater.startImmediateUpdate()).called(1);
+          expect(openedLinks, isEmpty);
+        });
+      }
+
+      for (final outcome in [
+        InAppUpdateOutcome.unavailable,
+        InAppUpdateOutcome.failed,
+      ]) {
+        test(
+          'opens the Play listing when Play reports ${outcome.name}',
+          () async {
+            when(
+              () => updater.startImmediateUpdate(),
+            ).thenAnswer((_) async => outcome);
+
+            await buildRepo(
+              installSource: InstallSource.playStore,
+              inAppUpdater: updater,
+            ).startUpdate();
+
+            expect(openedLinks, equals([Uri.parse(DownloadUrls.playStore)]));
+          },
+        );
+      }
+
+      test('opens the store listing of every other install', () async {
+        await buildRepo(
+          installSource: InstallSource.appStore,
+          inAppUpdater: updater,
+        ).startUpdate();
+
+        expect(openedLinks, equals([Uri.parse(DownloadUrls.appStore)]));
+        verifyNever(() => updater.startImmediateUpdate());
       });
     });
 

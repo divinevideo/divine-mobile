@@ -8,7 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mentions/mention_suggestion.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/screens/comments/comments.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 
 Finder _divineIcon(DivineIconName name) =>
     find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
@@ -137,6 +140,96 @@ void main() {
       await tester.pump();
 
       expect(tapped, isTrue);
+    });
+
+    group('sticker button', () {
+      Widget input({
+        bool isEditing = false,
+        VoidCallback? onStickerPressed,
+        DmStickerContent? pendingSticker,
+        VoidCallback? onRemoveSticker,
+        VoidCallback? onSubmit,
+      }) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: CommentInput(
+            controller: controller,
+            onSubmit: onSubmit ?? () {},
+            isEditing: isEditing,
+            onCancelEdit: () {},
+            onStickerPressed: onStickerPressed,
+            onVideoReplyPressed: () {},
+            pendingSticker: pendingSticker,
+            onRemoveSticker: onRemoveSticker,
+          ),
+        ),
+      );
+
+      Finder stickerButton() =>
+          find.bySemanticsIdentifier('comment_sticker_button');
+
+      testWidgets('opens the sticker sheet when tapped', (tester) async {
+        var tapped = false;
+        await tester.pumpWidget(input(onStickerPressed: () => tapped = true));
+
+        expect(stickerButton(), findsOneWidget);
+        await tester.tap(stickerButton());
+        await tester.pump();
+
+        expect(tapped, isTrue);
+      });
+
+      testWidgets('hides while text is typed', (tester) async {
+        await tester.pumpWidget(input(onStickerPressed: () {}));
+        expect(stickerButton(), findsOneWidget);
+
+        controller.text = 'hello';
+        await tester.pump();
+
+        expect(stickerButton(), findsNothing);
+      });
+
+      testWidgets('a picked sticker waits in the field to be sent', (
+        tester,
+      ) async {
+        var sent = false;
+        var removed = false;
+        await tester.pumpWidget(
+          input(
+            onStickerPressed: () {},
+            pendingSticker: (
+              name: DivineStickerName.balloonDog,
+              animated: false,
+            ),
+            onRemoveSticker: () => removed = true,
+            onSubmit: () => sent = true,
+          ),
+        );
+
+        expect(find.byType(DmStickerImage), findsOneWidget);
+        expect(stickerButton(), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('record_video_comment_button'),
+          findsNothing,
+        );
+
+        await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
+        await tester.pump();
+        expect(sent, isTrue);
+
+        await tester.tap(find.byType(ComposerRemoveButton));
+        await tester.pump();
+        expect(removed, isTrue);
+      });
+
+      testWidgets('hides while a comment is edited', (tester) async {
+        await tester.pumpWidget(
+          input(isEditing: true, onStickerPressed: () {}),
+        );
+
+        expect(stickerButton(), findsNothing);
+      });
     });
 
     testWidgets('video reply glyph stays inset from its circle', (

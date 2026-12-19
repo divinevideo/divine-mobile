@@ -1,5 +1,6 @@
 // ABOUTME: Vertical slider widget for video editor controls.
-// ABOUTME: Used for adjusting filter opacity with a custom vertical design.
+// ABOUTME: Sets a strength over the preview: filters, effects, drawing and
+// ABOUTME: text effects.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,6 +86,7 @@ class _VideoEditorVerticalSliderState extends State<VideoEditorVerticalSlider> {
               : widget.height;
 
           return Semantics(
+            excludeSemantics: true,
             slider: true,
             label:
                 widget.semanticLabel ??

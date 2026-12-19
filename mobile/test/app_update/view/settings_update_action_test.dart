@@ -18,17 +18,13 @@ void main() {
 
     setUp(() => bloc = _MockAppUpdateBloc());
 
-    Widget buildSubject({UpdateUrlLauncher? launchUpdate}) {
+    Widget buildSubject() {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: BlocProvider<AppUpdateBloc>.value(
           value: bloc,
-          child: Scaffold(
-            body: SettingsUpdateAction(
-              launchUpdate: launchUpdate ?? (_) async {},
-            ),
-          ),
+          child: const Scaffold(body: SettingsUpdateAction()),
         ),
       );
     }
@@ -87,8 +83,7 @@ void main() {
       expect(find.text(l10n.settingsUpdateAvailable), findsOneWidget);
     });
 
-    testWidgets('opens the resolved store URL', (tester) async {
-      Uri? launchedUri;
+    testWidgets('starts the update when tapped', (tester) async {
       when(() => bloc.state).thenReturn(
         const AppUpdateState(
           status: AppUpdateStatus.resolved,
@@ -98,13 +93,10 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(
-        buildSubject(launchUpdate: (uri) async => launchedUri = uri),
-      );
+      await tester.pumpWidget(buildSubject());
       await tester.tap(find.text(l10n.settingsUpdateAvailable));
-      await tester.pump();
 
-      expect(launchedUri, Uri.parse(DownloadUrls.appStore));
+      verify(() => bloc.add(const AppUpdateStartRequested())).called(1);
     });
   });
 }

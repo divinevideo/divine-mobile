@@ -2452,6 +2452,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Không còn video nào khác để thêm';
 
   @override
+  String get seriesCreateNext => 'Tiếp theo';
+
+  @override
+  String get seriesCreateSkip => 'Bỏ qua';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Thêm tập sau?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Loạt video trống không xuất hiện trong Khám phá hoặc trên hồ sơ công khai của bạn. Bất kỳ ai có đường liên kết đều có thể mở chúng.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Quản lý các tập';
 
   @override
@@ -2508,6 +2521,17 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Tên loạt video';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Phát như một video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Các tập nối liền nhau, không ngắt quãng';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Từng tập một, vuốt để xem tập tiếp theo';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7412,6 +7436,46 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Bản nháp và clip được lưu trên thiết bị của bạn, nên hãy mở Divine trên điện thoại để quản lý chúng.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Cách hoạt động của loạt video';
+
+  @override
+  String get librarySeriesIntro =>
+      'Loạt video là tập hợp các video của bạn mà mọi người có thể xem theo thứ tự.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Tên và mô tả loạt video của bạn được công khai ngay cả trước khi bạn thêm tập đầu tiên.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Chọn các video bạn đã đăng theo thứ tự bạn muốn phát. Khi bạn chuyển một video sang loạt video khác, video đó sẽ được gỡ khỏi loạt ban đầu.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng. Bạn không thể đặt giờ đăng các tập.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Chạm vào một loạt video để chỉnh sửa thông tin. Khi bạn gỡ một tập khỏi loạt video, video đó vẫn còn trên trang cá nhân của bạn.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Kéo sáu chấm bên cạnh một tập để di chuyển tập đó, rồi chạm vào dấu tích để lưu thay đổi. Video đầu tiên là tập 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Đăng nhập để tạo và quản lý các loạt video.';
+
+  @override
+  String get librarySeriesEdit => 'Chỉnh sửa loạt video';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Không có bản nháp nào để thêm';
+
+  @override
+  String get librarySeriesAddDrafts => 'Thêm bản nháp';
 
   @override
   String get libraryTabDrafts => 'Bản nháp';
@@ -12998,6 +13062,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mất dấu giữa chừng. Từ đó lớp sẽ đứng yên.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Cho hiệu ứng đi theo thứ đang chuyển động';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Mất dấu giữa chừng. Từ đó hiệu ứng sẽ đứng yên.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Đang đi theo thứ bạn đã khoanh';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Ngừng đi theo';
+
+  @override
   String get videoEditorLoopLabel => 'Căn chỉnh vòng lặp';
 
   @override
@@ -17500,6 +17578,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Thêm mọi người vào danh sách, video mới nhất của họ sẽ gom vào một bảng tin mà ai cũng xem được.';
 
   @override
   String get peopleListsPublicNotice =>

@@ -30,6 +30,7 @@ class VideoEditorTextState extends Equatable {
     this.formatting = TextFormatting.none,
     this.showEffectsPanel = false,
     this.styleTab = VideoEditorTextStyleTab.format,
+    this.isLookSettingsOpen = false,
     this.gradient,
     this.lastGradient,
   });
@@ -77,6 +78,13 @@ class VideoEditorTextState extends Equatable {
   /// closed, so reopening the panel comes back to it.
   final VideoEditorTextStyleTab styleTab;
 
+  /// Whether the selected effect's color settings replace the effect grid.
+  final bool isLookSettingsOpen;
+
+  /// Whether the effect tab is visible with a recognized effect selected.
+  bool get showsLookControls =>
+      showEffectsPanel && styleTab == .look && effects.lookType != null;
+
   /// The color gradient that fills the letters in place of [color], or
   /// `null` when they are filled with a single color.
   final TextGradient? gradient;
@@ -117,6 +125,7 @@ class VideoEditorTextState extends Equatable {
     TextFormatting? formatting,
     bool? showEffectsPanel,
     VideoEditorTextStyleTab? styleTab,
+    bool? isLookSettingsOpen,
     TextGradient? gradient,
     bool clearGradient = false,
     TextGradient? lastGradient,
@@ -133,6 +142,7 @@ class VideoEditorTextState extends Equatable {
       formatting: formatting ?? this.formatting,
       showEffectsPanel: showEffectsPanel ?? this.showEffectsPanel,
       styleTab: styleTab ?? this.styleTab,
+      isLookSettingsOpen: isLookSettingsOpen ?? this.isLookSettingsOpen,
       gradient: clearGradient ? null : gradient ?? this.gradient,
       lastGradient: lastGradient ?? this.lastGradient,
     );
@@ -151,6 +161,7 @@ class VideoEditorTextState extends Equatable {
     formatting,
     showEffectsPanel,
     styleTab,
+    isLookSettingsOpen,
     gradient,
     lastGradient,
   ];

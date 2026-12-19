@@ -15,7 +15,8 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_player.da
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 
 /// The preview surface for the current clip: a [DivineVideoPlayer] for a normal
-/// clip, or a controlled `StopMotionPlayer` for a frames-only stop-motion clip.
+/// clip, or a controlled `StopMotionPlayer` for a frames-only stop-motion clip
+/// unless [playsStopMotionAsVideo].
 ///
 /// The stop-motion branch subscribes to the editor's `currentPosition` so the
 /// shown frame follows play/pause and timeline scrubbing. The video branch lays
@@ -33,6 +34,7 @@ class VideoEditorClipPreview extends StatelessWidget {
     required this.playTime,
     this.frameBuilder,
     this.isSeamAt,
+    this.playsStopMotionAsVideo = false,
     super.key,
   });
 
@@ -58,12 +60,28 @@ class VideoEditorClipPreview extends StatelessWidget {
   /// True for a rendered seam, which already contains each clip's motion.
   final bool Function(Duration)? isSeamAt;
 
+  /// Whether a frames-only stop-motion clip shows [controller]'s picture: the
+  /// editor plays it there, from videos of its stills, while an effect only
+  /// that player draws is on.
+  final bool playsStopMotionAsVideo;
+
   @override
   Widget build(BuildContext context) {
     final isEditingMotion = context.select(
       (VideoEditorMainBloc bloc) => bloc.state.isEditingClipMotion,
     );
     final clipManagerFrames = clip.stopMotionFrames;
+    if (clipManagerFrames != null && playsStopMotionAsVideo) {
+      // The videos are cropped to the target shape and carry no motion.
+      return VideoEditorPlayer(
+        controller: controller,
+        targetAspectRatio: clip.targetAspectRatio,
+        videoAspectRatio: clip.targetAspectRatio.value,
+        bodySize: bodySize,
+        renderSize: renderSize,
+        frameBuilder: frameBuilder,
+      );
+    }
     if (clipManagerFrames == null) {
       // The live clip list, for the same reason as the frames below: a
       // transform lands in ClipEditorBloc first, and the clip manager only

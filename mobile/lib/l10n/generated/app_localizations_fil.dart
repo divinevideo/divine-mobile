@@ -2490,6 +2490,19 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Wala nang ibang video na maidadagdag';
 
   @override
+  String get seriesCreateNext => 'Susunod';
+
+  @override
+  String get seriesCreateSkip => 'Laktawan';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Magdagdag ng mga episode mamaya?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Hindi lalabas ang mga walang lamang series sa Tuklasin o sa pampublikong profile mo. Mabubuksan ang mga ito ng sinumang may link.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Pamahalaan ang mga episode';
 
   @override
@@ -2547,6 +2560,17 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Pangalan ng series';
+
+  @override
+  String get videoSeriesContinuousLabel => 'I-play bilang isang video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Tuloy-tuloy ang mga episode, walang puwang';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Isang episode kada play, mag-swipe para sa susunod';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7504,6 +7528,46 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Naka-save sa device mo ang mga draft at clip, kaya buksan ang Divine sa phone mo para i-manage ang mga ito.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Paano gumagana ang mga series';
+
+  @override
+  String get librarySeriesIntro =>
+      'Ang series ay koleksyon ng mga video mo na puwedeng panoorin ng iba nang sunod-sunod.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Makikita ng lahat ang pangalan at description ng series mo kahit wala ka pang idinadagdag na episode.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Piliin ang mga video na na-post mo na ayon sa pagkakasunod na gusto mong i-play. Kapag inilipat mo ang video sa ibang series, mawawala ito sa una.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito. Hindi puwedeng mag-schedule ng mga episode.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'I-tap ang series para i-edit ang mga detalye nito. Kahit alisin mo ang episode sa series, mananatili ang video sa profile mo.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'I-drag ang anim na tuldok sa tabi ng episode para ilipat ito. Pagkatapos, i-tap ang checkmark para i-save ang mga pagbabago. Ang unang video ang episode 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Mag-sign in para gumawa at mamahala ng mga series.';
+
+  @override
+  String get librarySeriesEdit => 'I-edit ang series';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Walang draft na maidaragdag';
+
+  @override
+  String get librarySeriesAddDrafts => 'Magdagdag ng mga draft';
 
   @override
   String get libraryTabDrafts => 'Mga Draft';
@@ -13148,6 +13212,20 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nawala ito sa kalagitnaan. Hindi na gagalaw ang layer mula roon.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Pasundan sa effect ang isang bagay na gumagalaw';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Nawala ito sa kalagitnaan. Hindi na gagalaw ang effect mula roon.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Sinusundan ang ni-frame mo';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Ihinto ang pagsunod';
+
+  @override
   String get videoEditorLoopLabel => 'Ihanay ang loop';
 
   @override
@@ -17730,6 +17808,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Maglagay ng mga tao sa listahan at mapupunta ang mga pinakabago nilang video sa iisang feed na mapapanood ng kahit sino.';
 
   @override
   String get peopleListsPublicNotice =>

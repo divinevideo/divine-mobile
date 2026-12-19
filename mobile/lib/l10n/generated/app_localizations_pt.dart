@@ -2519,6 +2519,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Não há outros vídeos para adicionar';
 
   @override
+  String get seriesCreateNext => 'Avançar';
+
+  @override
+  String get seriesCreateSkip => 'Pular';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Adicionar episódios depois?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Séries vazias não aparecem em Explorar nem no seu perfil público. Qualquer pessoa com o link pode abri-las.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Gerenciar episódios';
 
   @override
@@ -2577,6 +2590,17 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nome da série';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Reproduzir como um só vídeo';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Os episódios emendam um no outro, sem pausa';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Um episódio por vez, deslize para o próximo';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7529,6 +7553,45 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Rascunhos e clipes ficam no seu dispositivo — abra o Divine no celular para gerenciá-los.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Como funcionam as séries';
+
+  @override
+  String get librarySeriesIntro =>
+      'Uma série reúne seus vídeos para que as pessoas possam assistir a eles em ordem.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'O nome e a descrição da sua série são públicos mesmo antes de você adicionar o primeiro episódio.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Escolha os vídeos que você já publicou na ordem em que quer que eles sejam reproduzidos. Se você mover um vídeo para outra série, ele sai da primeira.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Escolha uma série em “Detalhes da postagem”. Um rascunho só vira episódio quando você publica o vídeo. Não dá para agendar a publicação de episódios.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Toque em uma série para editar os detalhes. Se você remover um episódio da série, o vídeo continua no seu perfil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Arraste os seis pontinhos ao lado de um episódio para movê-lo. Depois, toque na marca de seleção para salvar as alterações. O primeiro vídeo é o episódio 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Entre para criar e gerenciar séries.';
+
+  @override
+  String get librarySeriesEdit => 'Editar série';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Não há rascunhos para adicionar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Adicionar rascunhos';
 
   @override
   String get libraryTabDrafts => 'Rascunhos';
@@ -13170,6 +13233,20 @@ class AppLocalizationsPt extends AppLocalizations {
       'Perdeu de vista no meio do caminho. A camada fica parada a partir daí.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Fazer o efeito seguir algo em movimento';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Perdeu de vista no meio do caminho. O efeito fica parado a partir daí.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Segue o que você enquadrou';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Parar de seguir';
+
+  @override
   String get videoEditorLoopLabel => 'Alinhar loop';
 
   @override
@@ -17763,6 +17840,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Adicione pessoas a uma lista e os vídeos mais novos delas vão para um só feed que qualquer pessoa pode ver.';
 
   @override
   String get peopleListsPublicNotice =>

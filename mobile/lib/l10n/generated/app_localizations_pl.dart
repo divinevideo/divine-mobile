@@ -2562,6 +2562,19 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Nie ma innych filmów do dodania';
 
   @override
+  String get seriesCreateNext => 'Dalej';
+
+  @override
+  String get seriesCreateSkip => 'Pomiń';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Dodać odcinki później?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Puste serie nie pojawiają się w sekcji Odkrywaj ani na Twoim publicznym profilu. Każdy, kto ma link, może je otworzyć.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Zarządzaj odcinkami';
 
   @override
@@ -2620,6 +2633,17 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nazwa serii';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Odtwarzaj jako jeden film';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Odcinki płynnie przechodzą jeden w drugi';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Jeden odcinek naraz, przesuń, by obejrzeć następny';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7649,6 +7673,46 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Wersje robocze i klipy są na urządzeniu — otwórz Divine w telefonie, żeby nimi zarządzać.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Jak działają serie';
+
+  @override
+  String get librarySeriesIntro =>
+      'Seria to zbiór twoich filmów, które inni mogą oglądać po kolei.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nazwa i opis twojej serii są publiczne, zanim jeszcze dodasz pierwszy odcinek.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Wybierz swoje opublikowane filmy w kolejności, w jakiej mają być odtwarzane. Gdy przeniesiesz film do innej serii, zniknie z poprzedniej.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu. Nie można zaplanować publikacji odcinków.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Dotknij serii, aby edytować jej szczegóły. Jeśli usuniesz odcinek z serii, film pozostanie na twoim profilu.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Przeciągnij sześć kropek obok odcinka, aby go przenieść, a następnie dotknij znacznika wyboru, aby zapisać zmiany. Pierwszy film to odcinek 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Zaloguj się, żeby tworzyć serie i nimi zarządzać.';
+
+  @override
+  String get librarySeriesEdit => 'Edytuj serię';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Brak wersji roboczych do dodania';
+
+  @override
+  String get librarySeriesAddDrafts => 'Dodaj wersje robocze';
 
   @override
   String get libraryTabDrafts => 'Wersje robocze';
@@ -13295,6 +13359,20 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zgubione po drodze. Od tego miejsca warstwa stoi w miejscu.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Niech efekt podąża za czymś, co się porusza';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Zgubione po drodze. Od tego miejsca efekt stoi w miejscu.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Podąża za tym, co obramowano';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Przestań podążać';
+
+  @override
   String get videoEditorLoopLabel => 'Wyrównaj pętlę';
 
   @override
@@ -17931,6 +18009,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Dodaj osoby do listy, a ich najnowsze filmy trafią do jednego kanału, który każdy może oglądać.';
 
   @override
   String get peopleListsPublicNotice =>

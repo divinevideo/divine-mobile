@@ -2526,6 +2526,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Keine weiteren Videos zum Hinzufügen';
 
   @override
+  String get seriesCreateNext => 'Weiter';
+
+  @override
+  String get seriesCreateSkip => 'Überspringen';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Folgen später hinzufügen?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Leere Serien erscheinen weder unter „Entdecken“ noch auf deinem öffentlichen Profil. Alle mit dem Link können sie öffnen.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Folgen verwalten';
 
   @override
@@ -2584,6 +2597,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Name der Serie';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Als ein Video abspielen';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Die Folgen gehen ohne Lücke ineinander über';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Eine Folge nach der anderen, wischen für die nächste';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7556,6 +7580,47 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Entwürfe und Clips werden auf deinem Gerät gespeichert. Öffne Divine auf dem Smartphone, um sie zu verwalten.';
+
+  @override
+  String get librarySeriesGuideTitle => 'So funktionieren Serien';
+
+  @override
+  String get librarySeriesIntro =>
+      'In einer Serie fasst du deine Videos zusammen, damit andere sie der Reihe nach ansehen können.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Name und Beschreibung deiner Serie sind schon öffentlich, bevor du die erste Folge hinzufügst.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Wähle deine veröffentlichten Videos in der Reihenfolge aus, in der sie laufen sollen. Wenn du ein Video in eine andere Serie verschiebst, fällt es aus der ersten heraus.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Tippe auf eine Serie, um ihre Details zu bearbeiten. Wenn du eine Folge aus einer Serie entfernst, bleibt das Video auf deinem Profil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Zieh an den sechs Punkten neben einer Folge, um sie zu verschieben. Tippe dann auf das Häkchen, um die Änderungen zu speichern. Das erste Video ist Folge 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Melde dich an, um Serien zu erstellen und zu verwalten.';
+
+  @override
+  String get librarySeriesEdit => 'Serie bearbeiten';
+
+  @override
+  String get libraryNoDraftsForSeries =>
+      'Keine Entwürfe zum Hinzufügen verfügbar';
+
+  @override
+  String get librarySeriesAddDrafts => 'Entwürfe hinzufügen';
 
   @override
   String get libraryTabDrafts => 'Entwürfe';
@@ -13203,6 +13268,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Unterwegs aus den Augen verloren. Ab da bleibt die Ebene stehen.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Effekt etwas Bewegtem folgen lassen';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Unterwegs aus den Augen verloren. Ab da bleibt der Effekt stehen.';
+
+  @override
+  String get videoEditorEffectFollowsFramed =>
+      'Folgt dem, was du eingerahmt hast';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Nicht mehr folgen';
+
+  @override
   String get videoEditorLoopLabel => 'Loop ausrichten';
 
   @override
@@ -17780,6 +17860,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Setz Leute auf eine Liste und ihre neuesten Videos landen in einem Feed, den alle anschauen können.';
 
   @override
   String get peopleListsPublicNotice =>

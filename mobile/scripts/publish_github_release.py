@@ -9,6 +9,11 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+
+
+class ReleaseValidationError(ValueError):
+    """Publication failure with a fixed diagnostic safe for distribution logs."""
 
 
 def run(*args):
@@ -46,7 +51,7 @@ class GitHub:
         while obj['type'] == 'tag':
             obj = self.api(f"git/tags/{obj['sha']}")['object']
         if obj['type'] != 'commit':
-            raise ValueError('Release tag does not point to a commit')
+            raise ReleaseValidationError('Release tag does not point to a commit')
         return obj['sha']
 
     def get_release(self, tag):
@@ -117,14 +122,28 @@ def version_number(tag):
 def check_newer_release(gh, version):
     latest = version_number(gh.latest_tag())
     if latest and latest > version_number(version):
-        raise ValueError('Cannot replace a newer Latest release with an older version')
+        raise ReleaseValidationError('Cannot replace a newer Latest release with an older version')
 
 
 def unfinished_notes(body):
     return '<!-- DRAFT -->' in body or '# Release notes working draft' in body
 
 
-def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_existing=False):
+def _wait_for_release(gh, tag, *, sleep=time.sleep):
+    """Retry draft readback briefly to survive GitHub eventual consistency after create."""
+    attempts = 5
+    delay = 1.0
+    for attempt in range(attempts):
+        record = gh.get_release(tag)
+        if record is not None:
+            return record
+        if attempt + 1 < attempts:
+            sleep(delay)
+            delay *= 2
+    raise ReleaseValidationError(f'New GitHub draft not visible after {attempts} reads; refusing upload')
+
+
+def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_existing=False, sleep=time.sleep):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError('Expected a three-part marketing version')
     if not re.fullmatch(r'[0-9a-f]{40}', sha):
@@ -162,23 +181,23 @@ def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_ex
                 and record.get('target_commitish') == sha))
                 or record.get('prerelease') != beta
                 or record.get('body', '').replace('\r\n', '\n').strip() != body.strip()):
-            raise ValueError('Existing release identity or notes differ; refusing modification')
+            raise ReleaseValidationError('Existing release identity or notes differ; refusing modification')
         assets = {a['name']: a.get('digest') for a in record['assets']}
         if (any(name.lower().endswith('.apk') and name not in expected for name in assets)
                 or any(assets[name] != value for name, value in expected.items() if name in assets)
                 or ((complete or not record.get('draft'))
                     and any(assets.get(name) != value for name, value in expected.items()))):
-            raise ValueError('Existing release artifacts differ; refusing modification')
+            raise ReleaseValidationError('Existing release artifacts differ; refusing modification')
         return bool(record.get('draft'))
 
     commit = gh.tag_commit(tag)
     if commit is not None and commit != sha:
-        raise ValueError(f'Tag {tag} points to a different commit; do not move a published tag')
+        raise ReleaseValidationError('Tag points to a different commit; do not move a published tag')
     current = gh.get_release(tag)
     if preserve_existing and current:
         validate_existing(current)
     if current and commit is None and current.get('target_commitish') != sha:
-        raise ValueError('Existing draft targets a different commit; refusing publication')
+        raise ReleaseValidationError('Existing draft targets a different commit; refusing publication')
     if current and beta and not current['prerelease']:
         raise ValueError('Cannot turn an existing stable release into a beta')
     if not beta:
@@ -193,7 +212,7 @@ def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_ex
     if current is None:
         gh.create(tag, sha, body, beta)
     if preserve_existing:
-        fresh = gh.get_release(tag)
+        fresh = _wait_for_release(gh, tag, sleep=sleep) if current is None else gh.get_release(tag)
         if validate_existing(fresh):
             existing = {a['name'] for a in fresh['assets']}
             missing = [p for p in artifacts if p.name not in existing]

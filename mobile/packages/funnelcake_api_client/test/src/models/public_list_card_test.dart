@@ -21,6 +21,13 @@ void main() {
     });
   });
 
+  group(PublicListSort, () {
+    test('carries the query value of each order', () {
+      expect(PublicListSort.recent.value, 'recent');
+      expect(PublicListSort.popular.value, 'popular');
+    });
+  });
+
   group(PublicListPreview, () {
     group('tryParse', () {
       test('reads a series episode with its title', () {

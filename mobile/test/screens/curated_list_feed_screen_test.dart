@@ -1214,6 +1214,7 @@ void main() {
           WidgetTester tester, {
           List<VideoEvent> videoEvents = const [],
           bool canPost = true,
+          bool episodeEditor = false,
           MockGoRouter? goRouter,
           List<Override> extraOverrides = const [],
           bool overrideVideoEvents = true,
@@ -1228,6 +1229,9 @@ void main() {
               overrideVideoEvents: overrideVideoEvents,
               extraOverrides: [
                 canPostIntoSeriesProvider.overrideWithValue(canPost),
+                isFeatureEnabledProvider(
+                  FeatureFlag.manageSeriesEpisodes,
+                ).overrideWithValue(episodeEditor),
                 ...extraOverrides,
               ],
             ),
@@ -1258,11 +1262,7 @@ void main() {
               tester,
               videoEvents: [_videoEvent()],
               goRouter: goRouter,
-              extraOverrides: [
-                isFeatureEnabledProvider(
-                  FeatureFlag.manageSeriesEpisodes,
-                ).overrideWithValue(true),
-              ],
+              episodeEditor: true,
             );
             return goRouter;
           }
@@ -1309,10 +1309,8 @@ void main() {
                 canPost: false,
                 goRouter: goRouter,
                 overrideVideoEvents: false,
+                episodeEditor: true,
                 extraOverrides: [
-                  isFeatureEnabledProvider(
-                    FeatureFlag.manageSeriesEpisodes,
-                  ).overrideWithValue(true),
                   curatedListVideoEventsProvider('owned-list').overrideWith(
                     (ref) => fails
                         ? Stream<List<VideoEvent>>.error(
@@ -2697,7 +2695,7 @@ void main() {
         expect(find.text(l10n.videoSeriesEpisodeBadge('1')), findsOneWidget);
       });
 
-      testWidgets('keeps episode numbers while managing posts', (
+      testWidgets('keeps episode numbers in the legacy management grid', (
         tester,
       ) async {
         final series = roadTrip(isSeries: true).copyWith(id: 'owned-list');
@@ -2707,6 +2705,11 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             listId: series.id,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.manageSeriesEpisodes,
+              ).overrideWithValue(false),
+            ],
             videoEvents: [part(1), part(3)],
           ),
         );

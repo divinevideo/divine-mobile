@@ -2039,6 +2039,22 @@
   "@seriesAddEpisodesEmpty": {
     "description": "Shown on the Add episodes screen when every video of the creator is already in the series, or there is none."
   },
+  "seriesCreateNext": "Next",
+  "@seriesCreateNext": {
+    "description": "Header button of the New series sheet opened from Explore's Series tab. Creates the series and moves on to picking its episodes."
+  },
+  "seriesCreateSkip": "Skip",
+  "@seriesCreateSkip": {
+    "description": "Header button of the New series sheet while the creator picks episodes for the series they just created, and the confirm button of the prompt it opens. Finishes adding episodes for now."
+  },
+  "seriesCreateEmptyTitle": "Add episodes later?",
+  "@seriesCreateEmptyTitle": {
+    "description": "Title of the prompt shown when the creator skips adding episodes to the series they just created."
+  },
+  "seriesCreateEmptyBody": "Empty series stay off Explore and your public profile. Anyone with the link can open them.",
+  "@seriesCreateEmptyBody": {
+    "description": "Body of the prompt shown when the creator skips adding episodes to the series they just created. Empty series are unlisted in Explore and public profiles, but accessible by direct link."
+  },
   "seriesManageEpisodesTitle": "Manage episodes",
   "@seriesManageEpisodesTitle": {
     "description": "Title of the list where a creator drags the episodes of their series into order, takes some out and adds others."
@@ -2114,6 +2130,18 @@
   "videoSeriesNameLabel": "Series name",
   "@videoSeriesNameLabel": {
     "description": "Label of the name field in the New series form."
+  },
+  "videoSeriesContinuousLabel": "Play as one video",
+  "@videoSeriesContinuousLabel": {
+    "description": "Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts."
+  },
+  "videoSeriesContinuousOnSubtitle": "Episodes run into each other with no gap",
+  "@videoSeriesContinuousOnSubtitle": {
+    "description": "Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them."
+  },
+  "videoSeriesContinuousOffSubtitle": "One episode at a time, swipe for the next",
+  "@videoSeriesContinuousOffSubtitle": {
+    "description": "Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next."
   },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
@@ -3474,11 +3502,11 @@
   },
   "dmAttachSticker": "Add a sticker",
   "@dmAttachSticker": {
-    "description": "Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own."
+    "description": "Label of the DM composer button that opens the sheet of Divine stickers, of the same button in the comment field, and that sheet's title. A picked sticker waits in the message or comment field and is sent as a message or comment of its own."
   },
   "dmSticker": "Sticker",
   "@dmSticker": {
-    "description": "Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
+    "description": "Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
   },
   "dmStickerLabel": "Sticker: {name}",
   "@dmStickerLabel": {
@@ -3555,7 +3583,7 @@
   },
   "dmPendingVideoRemove": "Remove",
   "@dmPendingVideoRemove": {
-    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it."
+    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it, and of the X on a sticker waiting in the comment field."
   },
   "dmPendingVideoSemantics": "Sending video, {percent}",
   "@dmPendingVideoSemantics": {
@@ -5792,6 +5820,50 @@
   "libraryDeleteConfirm": "Delete",
   "libraryWebUnavailableHeadline": "Library is available in the mobile app",
   "libraryWebUnavailableDescription": "Drafts and clips are saved on your device, so open Divine on your phone to manage them.",
+  "librarySeriesGuideTitle": "How series work",
+  "@librarySeriesGuideTitle": {
+    "description": "Heading for the guide to creating and managing a video series in the Library."
+  },
+  "librarySeriesIntro": "A series is a collection of your videos that people can watch in order.",
+  "@librarySeriesIntro": {
+    "description": "Explains what viewers can do with a series of the creator’s videos."
+  },
+  "librarySeriesVisibility": "Your series name and description are public, even before you add an episode.",
+  "@librarySeriesVisibility": {
+    "description": "Explains which series details are public even when the series is empty."
+  },
+  "librarySeriesAddHelp": "Pick your published videos in the order you want them to play. Moving a video to another series takes it out of the first one.",
+  "@librarySeriesAddHelp": {
+    "description": "Explains how selection order sets playback order and how moving a video changes series membership."
+  },
+  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.",
+  "@librarySeriesPostHelp": {
+    "description": "Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”."
+  },
+  "librarySeriesManageHelp": "Tap a series to edit its details. Removing an episode from a series keeps the video on your profile.",
+  "@librarySeriesManageHelp": {
+    "description": "Explains how to edit a series and what happens to a video when its episode is removed."
+  },
+  "librarySeriesOrderHelp": "Drag the six dots beside an episode to move it, then tap the checkmark to save changes. The first video is episode 1.",
+  "@librarySeriesOrderHelp": {
+    "description": "Explains how to reorder episodes using the six-dot drag handle and save with the checkmark button labeled “Save changes”. Episode numbers start at 1."
+  },
+  "librarySeriesSignIn": "Sign in to create and manage series.",
+  "@librarySeriesSignIn": {
+    "description": "Message in the Library for signed-out visitors who want to create or manage a series."
+  },
+  "librarySeriesEdit": "Edit series",
+  "@librarySeriesEdit": {
+    "description": "Action to edit the name and description of an existing series."
+  },
+  "libraryNoDraftsForSeries": "No drafts available to add",
+  "@libraryNoDraftsForSeries": {
+    "description": "Empty state when the creator has no drafts available to add to this series."
+  },
+  "librarySeriesAddDrafts": "Add drafts",
+  "@librarySeriesAddDrafts": {
+    "description": "Action to select drafts to add to a series when they are posted."
+  },
   "libraryTabDrafts": "Drafts",
   "libraryTabClips": "Clips",
   "libraryRecordReaction": "Record reaction",
@@ -11087,6 +11159,22 @@
   "@videoEditorTrackLostPartway": {
     "description": "Snackbar when tracking lost the object before the end, for example because it left the frame. The layer follows it up to there and then stays still."
   },
+  "videoEditorTrackEffectButtonSemanticLabel": "Make the effect follow something that moves",
+  "@videoEditorTrackEffectButtonSemanticLabel": {
+    "description": "Accessibility label for the Track button in the bar of a selected video effect in the video editor timeline: pins the effect's centre (a fisheye, a swirl, a shockwave) to a moving object."
+  },
+  "videoEditorTrackEffectLostPartway": "Lost sight of it partway. The effect holds still from there.",
+  "@videoEditorTrackEffectLostPartway": {
+    "description": "Snackbar when tracking lost the object before the end, for example because it left the frame. The effect's centre follows it up to there and then stays still."
+  },
+  "videoEditorEffectFollowsFramed": "Follows what you framed",
+  "@videoEditorEffectFollowsFramed": {
+    "description": "Shown in a video effect's settings in place of its position sliders while its centre follows an object the user framed and tracked."
+  },
+  "videoEditorEffectStopFollowing": "Stop following",
+  "@videoEditorEffectStopFollowing": {
+    "description": "Button in a video effect's settings that stops its centre following the tracked object; it then stays where the object was when it was marked."
+  },
   "videoEditorLoopLabel": "Align loop",
   "@videoEditorLoopLabel": {
     "description": "Optional editing-tools drawer action that aligns the loop join for the whole edit."
@@ -15334,6 +15422,10 @@
     }
   },
   "listStatsSeparator": " ∙ ",
+  "peopleListsExplainer": "Put people on a list and their newest videos land in one feed anyone can watch.",
+  "@peopleListsExplainer": {
+    "description": "Says what a people list does, in the sheet that adds someone to your lists and above the form for a new one. 'Newest' and 'anyone can watch' are facts to keep: the list's feed shows the members' most recent videos, and every people list is public."
+  },
   "peopleListsPublicNotice": "This list is public. Anyone can see its name, description, and people.",
   "peopleListsPeopleLabel": "People",
   "peopleListsPeopleNone": "No people added",

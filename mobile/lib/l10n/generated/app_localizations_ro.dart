@@ -2552,6 +2552,19 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu mai sunt alte videoclipuri de adăugat';
 
   @override
+  String get seriesCreateNext => 'Înainte';
+
+  @override
+  String get seriesCreateSkip => 'Sari peste';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Adaugi episoade mai târziu?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Seriile goale nu apar în Explorează sau pe profilul tău public. Oricine are linkul le poate deschide.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Gestionează episoadele';
 
   @override
@@ -2611,6 +2624,17 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Numele seriei';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Redă ca un singur videoclip';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Episoadele curg unul în altul, fără pauză';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Câte un episod, glisează pentru următorul';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7643,6 +7667,46 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Ciornele și clipurile sunt pe dispozitivul tău — deschide Divine pe telefon ca să le gestionezi.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Cum funcționează seriile';
+
+  @override
+  String get librarySeriesIntro =>
+      'O serie reunește videoclipuri de-ale tale pe care lumea le poate urmări în ordine.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Numele și descrierea seriei tale sunt publice chiar înainte să adaugi primul episod.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Alege videoclipurile pe care le-ai publicat deja în ordinea în care vrei să fie redate. Dacă muți un videoclip în altă serie, acesta dispare din prima.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Alege o serie în „Detalii postare”. O ciornă devine episod doar când o publici. Nu poți programa publicarea episoadelor.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Atinge o serie ca să-i editezi detaliile. Dacă scoți un episod dintr-o serie, videoclipul rămâne pe profilul tău.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Trage de cele șase puncte de lângă un episod ca să-l muți, apoi atinge bifa ca să salvezi modificările. Primul videoclip este episodul 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Autentifică-te ca să creezi și să gestionezi serii.';
+
+  @override
+  String get librarySeriesEdit => 'Editează seria';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Nu ai ciorne pe care să le adaugi';
+
+  @override
+  String get librarySeriesAddDrafts => 'Adaugă ciorne';
 
   @override
   String get libraryTabDrafts => 'Ciorne';
@@ -13303,6 +13367,20 @@ class AppLocalizationsRo extends AppLocalizations {
       'Pierdut din vedere pe parcurs. De acolo, stratul rămâne pe loc.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Fă efectul să urmărească ceva ce se mișcă';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Pierdut din vedere pe parcurs. De acolo, efectul rămâne pe loc.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Urmărește ce ai încadrat';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Oprește urmărirea';
+
+  @override
   String get videoEditorLoopLabel => 'Aliniază bucla';
 
   @override
@@ -17918,6 +17996,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Adaugă persoane într-o listă și cele mai noi videoclipuri ale lor ajung într-un singur feed pe care îl poate vedea oricine.';
 
   @override
   String get peopleListsPublicNotice =>

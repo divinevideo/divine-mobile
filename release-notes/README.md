@@ -125,8 +125,8 @@ pending: that retry goes first, and the three-attempt cap bounds how long the
 newer build waits. The `zapstore-publish` workflow then publishes those original APKs as a
 stable GitHub release before signing that exact release for Zapstore. It
 reuses the retained English Android notes and identifies their original store
-baseline. Because GitHub Latest drives the in-app update prompt for every
-install source, store users can see a prompt before their store has the
+baseline. Because GitHub Latest drives the in-app update prompt for most
+install sources, store users can see a prompt before their store has the
 version; see the limitation below.
 
 Each tick also reads Divine's releases from the Zapstore relay. Only events
@@ -238,7 +238,7 @@ macOS artifact. Add later platform artifacts only from the same candidate,
 using the publisher's digest checks.
 
 **Current update-prompt limitation:** stable GitHub publication updates Latest.
-App Store and TestFlight installs use the U.S. App Store listing. Availability can vary by storefront. Every other install source, including Google Play, gets the GitHub version and then its own download URL, without a check that the store has it. Google Play users, and iOS users on a build older than this check, may therefore see a prompt before their store has the update. Record that limitation when channels differ. Direct downloads can still go ahead. Update availability should ultimately be checked per installation channel.
+App Store and TestFlight installs use the U.S. App Store listing. Availability can vary by storefront. Google Play installs get the prompt only once Play reports an update for them, and Update installs it through Play; Play does not say which version, so the prompt still names the GitHub version, and when Play cannot be asked the GitHub version decides alone. Every other install source gets the GitHub version and then its own download URL, without a check that the store has it. Zapstore and sideloaded users, and iOS and Google Play users on a build older than their store's check, may therefore see a prompt before their store has the update. Record that limitation when channels differ. Direct downloads can still go ahead. Update availability should ultimately be checked per installation channel.
 
 Do not start another iOS or Android build merely to promote a tested beta:
 iOS preflight rejects a version already live in the store, and Android would

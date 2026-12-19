@@ -21,6 +21,8 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  * The processors have to be injected at construction because
  * `DefaultAudioSink`'s processor chain is fixed once the sink is built, and
  * the sink is wrapped so the declick processor is told where a loop restarts.
+ * It is also wrapped in a [RepeatedConfigurationAudioSink], so a decoder that
+ * reports its output format twice cannot cut the start of a clip.
  */
 @UnstableApi
 internal class LoopDeclickRenderersFactory(
@@ -58,7 +60,7 @@ internal class LoopDeclickRenderersFactory(
             // [EarlyStartAudioOutputProvider].
             .setAudioOutputProvider(EarlyStartAudioOutputProvider(context))
             .build()
-        return LoopDeclickAudioSink(sink, declickProcessor)
+        return LoopDeclickAudioSink(RepeatedConfigurationAudioSink(sink), declickProcessor)
     }
 
     override fun buildAudioRenderers(

@@ -2321,6 +2321,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
 
   @override
+  String get seriesCreateNext => '다음';
+
+  @override
+  String get seriesCreateSkip => '건너뛰기';
+
+  @override
+  String get seriesCreateEmptyTitle => '에피소드를 나중에 추가할까요?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      '빈 시리즈는 둘러보기나 공개 프로필에 표시되지 않아요. 링크가 있는 사람은 누구나 열 수 있어요.';
+
+  @override
   String get seriesManageEpisodesTitle => '에피소드 관리';
 
   @override
@@ -2374,6 +2387,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => '시리즈 이름';
+
+  @override
+  String get videoSeriesContinuousLabel => '하나의 영상으로 재생';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => '에피소드가 끊김 없이 이어져요';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => '한 화씩 재생돼요. 스와이프하면 다음 화로 넘어가요';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7097,6 +7119,44 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       '임시 저장과 클립은 기기에 저장됩니다. 관리하려면 휴대폰에서 Divine을 열어 주세요.';
+
+  @override
+  String get librarySeriesGuideTitle => '시리즈 이용 방법';
+
+  @override
+  String get librarySeriesIntro => '시리즈는 다른 사람들이 순서대로 볼 수 있도록 내 영상을 모아 놓은 거예요.';
+
+  @override
+  String get librarySeriesVisibility =>
+      '첫 에피소드를 추가하기 전에도 누구나 시리즈 이름과 설명을 볼 수 있어요.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '이미 올린 영상을 재생할 순서대로 선택하세요. 영상을 다른 시리즈로 옮기면 원래 시리즈에서 빠져요.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요. 에피소드는 예약 게시할 수 없어요.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      '시리즈를 탭하면 세부 정보를 수정할 수 있어요. 시리즈에서 에피소드를 빼도 영상은 프로필에 남아 있어요.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      '에피소드 옆의 점 여섯 개를 드래그해 순서를 바꾼 다음 체크 표시를 탭해 변경사항을 저장하세요. 첫 번째 영상이 1화가 돼요.';
+
+  @override
+  String get librarySeriesSignIn => '시리즈를 만들고 관리하려면 로그인하세요.';
+
+  @override
+  String get librarySeriesEdit => '시리즈 수정';
+
+  @override
+  String get libraryNoDraftsForSeries => '추가할 수 있는 임시 저장 영상이 없어요';
+
+  @override
+  String get librarySeriesAddDrafts => '임시 저장 영상 추가';
 
   @override
   String get libraryTabDrafts => '임시 저장';
@@ -12477,6 +12537,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTrackLostPartway => '중간에 놓쳤어요. 그 이후로는 레이어가 멈춰 있어요.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      '움직이는 대상을 효과가 따라가게 하기';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      '중간에 놓쳤어요. 그 이후로는 효과가 멈춰 있어요.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '프레임으로 지정한 대상을 따라가요';
+
+  @override
+  String get videoEditorEffectStopFollowing => '따라가기 중지';
+
+  @override
   String get videoEditorLoopLabel => '루프 정렬';
 
   @override
@@ -16788,6 +16862,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      '목록에 사람을 추가하면 최신 동영상이 누구나 볼 수 있는 피드 하나에 모여요.';
 
   @override
   String get peopleListsPublicNotice =>

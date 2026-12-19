@@ -18,6 +18,7 @@ class FlashDetectionResult {
     required this.frameCount,
     this.kind,
     this.flaggedAt,
+    this.dismissedCount = 0,
   });
 
   /// The threshold the video exceeds first, or null when it stays within
@@ -33,6 +34,10 @@ class FlashDetectionResult {
   /// exceeded, which are not analysed.
   final int frameCount;
 
+  /// How often the flashing crossed a threshold where the
+  /// [FlashDetector.classifier] judged it a changing picture instead.
+  final int dismissedCount;
+
   /// Whether the flashing exceeds a WCAG 2.3.1 threshold, so the video needs
   /// a flashing lights warning.
   bool get exceedsThreshold => kind != null;
@@ -40,5 +45,5 @@ class FlashDetectionResult {
   @override
   String toString() =>
       'FlashDetectionResult(kind: ${kind?.name}, flaggedAt: $flaggedAt, '
-      'frameCount: $frameCount)';
+      'frameCount: $frameCount, dismissedCount: $dismissedCount)';
 }

@@ -166,6 +166,13 @@ Tracking, per layer that keyframes can move (text, sticker, drawing, audio visua
 - The path becomes the layer's keyframes in that stretch, as one undo step: the layer keeps where it sat against the object, so a label above someone's head stays above it, and it grows and shrinks with the object. Its turn and opacity stay as its keyframes had them. The path is cut down to as few linear keyframes as keep the layer within a pixel of it; keyframes outside the stretch stay, and the layer holds still before and after it.
 - When the object leaves the frame or gets covered, the layer follows it as far as it was seen and a message says so. A box with too little detail, a freeze frame, a stop-motion clip, the still in a detached clip's slot and a clip still rendering cannot be tracked, which a message says too.
 
+An effect with a centre that can be moved both ways (fisheye, pinch, swirl, ripple, zoom blur, spin blur, shattered glass, speed lines, shockwave, subwoofer, plasma, energy wave, smoke burst and slow zoom) can follow a moving object the same way (#11691):
+
+- The Track button in a selected effect's bar frames the object as for a layer, the box starting on the effect's centre at the playhead, and the same tracker follows it through the clip under the playhead.
+- The centre then sits on the object rather than keeping its distance from it, as a layer does: a fisheye bulges the face it was put on, a swirl turns around the dancer. The path is cut down to as few places as keep the centre within a pixel of it and is stored with the effect, timed from its start, as one undo step; its horizontal and vertical settings move to where the object was on the marked frame. The Track button shows as set while the effect follows something.
+- The renderers read the centre's place every 1/60 s of their own timeline and move it in straight lines between them, in the preview and the export alike, through clip transitions and speed changes too. Before and after the tracked stretch the centre holds the first and last place, so when the object got lost on the way the effect holds still from there, which a message says.
+- Moving the effect takes the path along; trimming its start or splitting it keeps the path on the frames it was tracked on. Picking another effect with a centre in the effects editor keeps following the object; one without a centre drops it. While the effect follows something its settings say so in place of the horizontal and vertical sliders, and Stop following leaves the centre where the object was marked. A saved effect style leaves the path out, as it leaves out a shape mask.
+
 ## Info, social and interactive stickers
 
 The sticker sheet ([`video_editor_sticker_sheet.dart`](../lib/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart)) lists three rows of cards above the Divine Originals: Info, Social and Interactive. Each card opens a sheet of its own to fill in and style before it is placed, and Edit on its timeline bar reopens that sheet later, keeping where it sits and how large it is.
@@ -234,6 +241,7 @@ In the feed the player draws social and interactive stickers again over the vide
 ## Export
 
 - 1080p at 8 Mbps. If the encoder fails, the render tries 1080p once more after a 0.8 s pause, then 720p at 4 Mbps.
+- A mix louder than −14 LUFS (integrated, ITU-R BS.1770) is turned down to it, so a boosted song does not play far louder than the videos around it; a quieter mix keeps its level ([#10252](https://github.com/divinevideo/divine-mobile/issues/10252)).
 - ProofMode signing, which can be retried if it fails.
 - One progress indicator for render, stop-motion assembly and signing, with a retry if it fails. A watchdog stops a render after 5 minutes.
 - Cover image picked from a frame of the video.
@@ -244,7 +252,7 @@ In the feed the player draws social and interactive stickers again over the vide
 
 Open feature requests for things the editor does not do yet:
 
-- Audio: evening out loudness between videos ([#3789](https://github.com/divinevideo/divine-mobile/issues/3789)) and within the exported video ([#10252](https://github.com/divinevideo/divine-mobile/issues/10252)), a larger sound library and sound suggestions per video ([#8338](https://github.com/divinevideo/divine-mobile/issues/8338)).
+- Audio: evening out loudness between videos ([#3789](https://github.com/divinevideo/divine-mobile/issues/3789)), a larger sound library and sound suggestions per video ([#8338](https://github.com/divinevideo/divine-mobile/issues/8338)).
 - Clips: ghost mode for smoother transitions and loops ([#9573](https://github.com/divinevideo/divine-mobile/issues/9573)), a smoother jump when the video loops back to its start ([#9587](https://github.com/divinevideo/divine-mobile/issues/9587); Align loop covers part of it).
 - Stickers: NIP-30 stickers ([#2265](https://github.com/divinevideo/divine-mobile/issues/2265)).
 - Frames around the video ([#7099](https://github.com/divinevideo/divine-mobile/issues/7099)).

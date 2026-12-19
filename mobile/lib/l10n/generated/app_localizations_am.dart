@@ -2435,6 +2435,19 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'የሚታከል ሌላ ቪዲዮ የለም';
 
   @override
+  String get seriesCreateNext => 'ቀጣይ';
+
+  @override
+  String get seriesCreateSkip => 'ዝለል';
+
+  @override
+  String get seriesCreateEmptyTitle => 'ክፍሎችን በኋላ ያክላሉ?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'ባዶ ተከታታዮች በ«ያስሱ» ገጽ እና በሕዝባዊ መገለጫዎ ላይ አይታዩም። አገናኙ ያለው ማንኛውም ሰው ሊከፍታቸው ይችላል።';
+
+  @override
   String get seriesManageEpisodesTitle => 'ክፍሎችን ያስተዳድሩ';
 
   @override
@@ -2490,6 +2503,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'የተከታታዩ ስም';
+
+  @override
+  String get videoSeriesContinuousLabel => 'እንደ አንድ ቪዲዮ ማጫወት';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => 'ክፍሎቹ ያለ ክፍተት ተያይዘው ይጫወታሉ';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => 'አንድ ክፍል በአንድ ጊዜ፣ ለቀጣዩ ያንሸራትቱ';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7289,6 +7311,45 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'ረቂቆች እና ክሊፖች በመሳሪያዎ ላይ ተቀምጠዋል፣ስለዚህ እነሱን ለማስተዳደር በስልክዎ ላይ Divineን ይክፈቱ።';
+
+  @override
+  String get librarySeriesGuideTitle => 'ተከታታይ እንዴት እንደሚሠራ';
+
+  @override
+  String get librarySeriesIntro =>
+      'ተከታታይ ሰዎች በቅደም ተከተል ሊመለከቷቸው የሚችሉ የቪዲዮዎችዎ ስብስብ ነው።';
+
+  @override
+  String get librarySeriesVisibility =>
+      'አንድም ክፍል ከማከልዎ በፊትም እንኳ የተከታታይዎን ስምና መግለጫ ማንኛውም ሰው ማየት ይችላል።';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'የለጠፏቸውን ቪዲዮዎች እንዲጫወቱ በሚፈልጉት ቅደም ተከተል ይምረጡ። አንድን ቪዲዮ ወደ ሌላ ተከታታይ ሲያዛውሩ ከመጀመሪያው ተከታታይ ይወጣል።';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው። የክፍሎችን መለጠፊያ ሰዓት አስቀድሞ መወሰን አይቻልም።';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'የተከታታዩን ዝርዝሮች ለማርትዕ ተከታታዩን ይንኩ። አንድን ክፍል ከተከታታዩ ቢያስወግዱም ቪዲዮው በመገለጫዎ ላይ ይቆያል።';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'አንድን ክፍል ለማንቀሳቀስ ከጎኑ ያሉትን ስድስት ነጥቦች ይጎትቱ። ከዚያ ለውጦቹን ለማስቀመጥ የማረጋገጫ ምልክቱን ይንኩ። የመጀመሪያው ቪዲዮ ክፍል 1 ነው።';
+
+  @override
+  String get librarySeriesSignIn => 'ተከታታዮችን ለመፍጠርና ለማስተዳደር ይግቡ።';
+
+  @override
+  String get librarySeriesEdit => 'ተከታታይ ያርትዑ';
+
+  @override
+  String get libraryNoDraftsForSeries => 'የሚታከል ረቂቅ የለም';
+
+  @override
+  String get librarySeriesAddDrafts => 'ረቂቆችን ያክሉ';
 
   @override
   String get libraryTabDrafts => 'ረቂቆች';
@@ -12764,6 +12825,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'በመሃል ጠፋ። ከዚያ በኋላ ንብርብሩ እንደቆመ ይቆያል።';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'ኢፌክቱ የሚንቀሳቀስን ነገር እንዲከተል ማድረግ';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'በመሃል ጠፋ። ከዚያ በኋላ ኢፌክቱ እንደቆመ ይቆያል።';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'በፍሬም ያስገቡትን ይከተላል';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'መከተል አቁም';
+
+  @override
   String get videoEditorLoopLabel => 'ዙሩን አስተካክል';
 
   @override
@@ -17178,6 +17253,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'ሰዎችን ወደ ዝርዝር ሲያክሉ አዳዲስ ቪዲዮዎቻቸው ማንም ሰው ሊያየው በሚችል አንድ ቦታ ይሰባሰባሉ።';
 
   @override
   String get peopleListsPublicNotice =>

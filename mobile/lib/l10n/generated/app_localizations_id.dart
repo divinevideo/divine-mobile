@@ -2419,6 +2419,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesAddEpisodesEmpty => 'Tidak ada video lain untuk ditambahkan';
 
   @override
+  String get seriesCreateNext => 'Berikutnya';
+
+  @override
+  String get seriesCreateSkip => 'Lewati';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Tambah episode nanti?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Seri kosong tidak muncul di Jelajahi atau profil publikmu. Siapa pun yang memiliki tautannya bisa membukanya.';
+
+  @override
   String get seriesManageEpisodesTitle => 'Kelola episode';
 
   @override
@@ -2475,6 +2488,16 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nama seri';
+
+  @override
+  String get videoSeriesContinuousLabel => 'Putar sebagai satu video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => 'Episode menyambung tanpa jeda';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Satu episode tiap kali, geser untuk lanjut';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -7377,6 +7400,45 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Draf dan klip disimpan di perangkatmu — buka Divine di ponsel untuk mengelolanya.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Cara kerja seri';
+
+  @override
+  String get librarySeriesIntro =>
+      'Seri adalah kumpulan videomu yang bisa ditonton orang lain secara berurutan.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Nama dan deskripsi serimu bisa dilihat siapa saja, bahkan sebelum kamu menambahkan episode pertama.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Pilih video yang sudah kamu posting sesuai urutan putar yang kamu mau. Kalau kamu memindahkan video ke seri lain, video itu akan keluar dari seri pertama.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Pilih seri di “Detail postingan”. Draf baru menjadi episode saat kamu mempostingnya. Kamu tidak bisa menjadwalkan penayangan episode.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Ketuk seri untuk mengedit detailnya. Kalau kamu mengeluarkan episode dari seri, videonya tetap ada di profilmu.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Seret enam titik di samping episode untuk memindahkannya, lalu ketuk tanda centang untuk menyimpan perubahan. Video pertama adalah episode 1.';
+
+  @override
+  String get librarySeriesSignIn => 'Masuk untuk membuat dan mengelola seri.';
+
+  @override
+  String get librarySeriesEdit => 'Edit seri';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Tidak ada draf yang bisa ditambahkan';
+
+  @override
+  String get librarySeriesAddDrafts => 'Tambah draf';
 
   @override
   String get libraryTabDrafts => 'Draf';
@@ -12952,6 +13014,20 @@ class AppLocalizationsId extends AppLocalizations {
       'Kehilangan jejak di tengah jalan. Lapisan diam dari situ.';
 
   @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Buat efek mengikuti sesuatu yang bergerak';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Kehilangan jejak di tengah jalan. Efek diam dari situ.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Mengikuti yang kamu bingkai';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Berhenti mengikuti';
+
+  @override
   String get videoEditorLoopLabel => 'Selaraskan loop';
 
   @override
@@ -17452,6 +17528,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get listStatsSeparator => ' ∙ ';
+
+  @override
+  String get peopleListsExplainer =>
+      'Masukkan orang ke daftar, dan video terbaru mereka terkumpul di satu feed yang bisa ditonton siapa saja.';
 
   @override
   String get peopleListsPublicNotice =>
