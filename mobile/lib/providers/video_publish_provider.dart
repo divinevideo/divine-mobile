@@ -2,7 +2,6 @@
 // ABOUTME: Controls playback, mute state, and position tracking
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dm_repository/dm_repository.dart'
@@ -13,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
@@ -56,13 +54,12 @@ import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
-import 'package:openvine/services/native_proofmode_service.dart';
-import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
@@ -110,8 +107,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
   DraftStorageService get _draftService =>
       ref.read(draftStorageServiceProvider);
-  CawgVerifierClient get _cawgVerifierClient =>
-      ref.read(cawgVerifierClientProvider);
 
   @override
   VideoPublishProviderState build() {
@@ -237,7 +232,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? ref.read(collabRoomServiceProvider).markPosted
           : null,
       appendToSeries: ref.read(appendSeriesEpisodeProvider),
-      cutSeriesPart: const SeriesPartCutter().cut,
+      cutSeriesPart: SeriesPartCutter(
+        attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
+      ).cut,
       performanceMonitor: ref.read(performanceMonitoringServiceProvider),
       isDmRestricted: () => ref.read(isDmRestrictedProvider),
       onProgressChanged: ({required String draftId, required double progress}) {
@@ -766,11 +763,13 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
       }
 
-      if (shouldAttachCreatorIdentityProof(proofManifestJson)) {
-        proofManifestJson = await _refreshProofWithCreatorIdentity(
-          clip: finalRenderedClip,
-          existingProofManifestJson: proofManifestJson,
-        );
+      if (CreatorIdentityProof.isMissingFrom(proofManifestJson)) {
+        proofManifestJson = await ref
+            .read(creatorIdentityProofProvider)
+            .attach(
+              filePath: await finalRenderedClip.requireVideo.safeFilePath(),
+              proofManifestJson: proofManifestJson,
+            );
       }
 
       final publishDraft = draft.copyWith(

@@ -291,7 +291,9 @@ VideoPublishService createBackgroundPublishService(
     onCollabVideoPublished: (roomId, address) =>
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
     appendToSeries: ref.read(appendSeriesEpisodeProvider),
-    cutSeriesPart: const SeriesPartCutter().cut,
+    cutSeriesPart: SeriesPartCutter(
+      attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
+    ).cut,
     performanceMonitor: ref.read(performanceMonitoringServiceProvider),
     isDmRestricted: () => ref.read(isDmRestrictedProvider),
     onProgressChanged: ({required String draftId, required double progress}) {

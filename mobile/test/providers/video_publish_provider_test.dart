@@ -428,32 +428,6 @@ void main() {
       },
     );
 
-    test(
-      'shouldAttachCreatorIdentityProof returns true when proof is missing',
-      () {
-        expect(notifier.shouldAttachCreatorIdentityProof(null), isTrue);
-        expect(notifier.shouldAttachCreatorIdentityProof(''), isTrue);
-      },
-    );
-
-    test(
-      'shouldAttachCreatorIdentityProof returns false when proof already has creator identity metadata',
-      () {
-        final proofManifestJson = jsonEncode(
-          const NativeProofData(
-            videoHash: 'abc123',
-            creatorBindingAssertionLabel: 'video.divine.nostr.creator_binding',
-            creatorBindingPayloadJson: '{"version":1}',
-          ).toJson(),
-        );
-
-        expect(
-          notifier.shouldAttachCreatorIdentityProof(proofManifestJson),
-          isFalse,
-        );
-      },
-    );
-
     test('video reply publish destination opens parent video comments', () {
       const rootEventId =
           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
