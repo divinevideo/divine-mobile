@@ -113,14 +113,16 @@ class CuratedList extends Equatable {
   /// Creates a [CuratedList] from a JSON map.
   factory CuratedList.fromJson(Map<String, dynamic> json) {
     final description = json['description'] as String?;
+    final draft = json['localEditDraft'] as Map<String, dynamic>?;
     final ambiguous =
         json['isPublic'] != false &&
         json['explicitDescription'] != true &&
         json['nostrEventId'] != null &&
-        json['pendingRepublish'] != true &&
-        json['localEditDraft'] == null &&
         description != null &&
-        _isGeneratedDescription(description);
+        _isGeneratedDescription(description) &&
+        (draft == null
+            ? json['pendingRepublish'] != true
+            : CuratedListEditDraft._inheritsLegacyText(draft, description));
     return CuratedList(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -137,10 +139,11 @@ class CuratedList extends Equatable {
       nostrEventId: json['nostrEventId'] as String?,
       pendingRepublish: json['pendingRepublish'] as bool? ?? false,
       hasRelayConflict: json['hasRelayConflict'] as bool? ?? false,
-      localEditDraft: json['localEditDraft'] == null
+      localEditDraft: draft == null
           ? null
-          : CuratedListEditDraft.fromJson(
-              json['localEditDraft'] as Map<String, dynamic>,
+          : CuratedListEditDraft._restore(
+              draft,
+              unresolvedDescription: ambiguous ? description : null,
             ),
       pendingVisibility: json['pendingVisibility'] == null
           ? null
@@ -676,7 +679,13 @@ class CuratedListEditDraft extends Equatable {
   }
 
   /// Restores intent without treating missing or nested data as an empty list.
-  factory CuratedListEditDraft.fromJson(Map<String, dynamic> json) {
+  factory CuratedListEditDraft.fromJson(Map<String, dynamic> json) =>
+      CuratedListEditDraft._restore(json);
+
+  factory CuratedListEditDraft._restore(
+    Map<String, dynamic> json, {
+    String? unresolvedDescription,
+  }) {
     final baseline = json['baseline'] as Map<String, dynamic>;
     final desired = json['desired'] as Map<String, dynamic>;
     if (json['version'] != 1 ||
@@ -684,18 +693,34 @@ class CuratedListEditDraft extends Equatable {
         desired['localEditDraft'] != null) {
       throw const FormatException('Invalid list edit draft');
     }
-    // Compare the original snapshots verbatim. Applying legacy content
-    // filtering to either side can invent an edit on a visibility change
-    // or turn an explicit clear into a no-op. The reconciler inherits
-    // unchanged descriptions from the signed revision.
+    // Keep both snapshots aligned with the visible row. Filtering just one
+    // side can invent an edit on a visibility change or lose a later clear.
+    CuratedList restore(Map<String, dynamic> snapshot) => CuratedList.fromJson({
+      ...snapshot,
+      'explicitDescription': true,
+      if (unresolvedDescription != null) ...{
+        'description': null,
+        'unresolvedDescription': unresolvedDescription,
+      },
+    });
+
     return CuratedListEditDraft(
-      baseline: CuratedList.fromJson({
-        ...baseline,
-        'explicitDescription': true,
-      }),
-      desired: CuratedList.fromJson({...desired, 'explicitDescription': true}),
+      baseline: restore(baseline),
+      desired: restore(desired),
       canReplay: json['canReplay'] as bool? ?? true,
     );
+  }
+
+  // A rename queued by an older build copied the same text into both
+  // snapshots. A changed description or a private baseline is owner text.
+  static bool _inheritsLegacyText(Map<String, dynamic> json, String text) {
+    final baseline = json['baseline'] as Map<String, dynamic>;
+    final desired = json['desired'] as Map<String, dynamic>;
+    return baseline['isPublic'] != false &&
+        baseline['explicitDescription'] != true &&
+        desired['explicitDescription'] != true &&
+        baseline['description'] == text &&
+        desired['description'] == text;
   }
 
   static CuratedList _snapshot(CuratedList list) => list.copyWith(

@@ -750,6 +750,53 @@ void main() {
         expect(CuratedList.fromJson(json).description, isNull);
       });
 
+      test('keeps private and explicitly edited legacy draft text', () {
+        const text = 'Curated video list: Old name';
+        final row = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        for (final baseline in [
+          {...row, 'isPublic': false},
+          {...row, 'description': 'Original'},
+          {...row, 'explicitDescription': true},
+        ]) {
+          final restored = CuratedList.fromJson({
+            ...row,
+            'pendingRepublish': true,
+            'localEditDraft': {
+              'version': 1,
+              'baseline': baseline,
+              'desired': row,
+            },
+          });
+          expect(restored.description, text);
+          expect(restored.unresolvedDescription, isNull);
+          expect(restored.localEditDraft!.desired.description, text);
+        }
+      });
+
+      test('keeps unchanged legacy draft text unresolved across restarts', () {
+        const text = 'Curated video list: Old name';
+        final baseline = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        final desired = {...baseline, 'name': 'New name'};
+        final restored = CuratedList.fromJson({
+          ...desired,
+          'pendingRepublish': true,
+          'localEditDraft': {
+            'version': 1,
+            'baseline': baseline,
+            'desired': desired,
+          },
+        });
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        expect(restored.toJson(), isNot(contains('explicitDescription')));
+        final reloaded = CuratedList.fromJson(restored.toJson());
+        expect(reloaded, restored);
+        expect(reloaded.localEditDraft!.baseline.unresolvedDescription, text);
+        expect(reloaded.localEditDraft!.desired.unresolvedDescription, text);
+      });
+
       test('preserves ambiguous text only until an explicit edit', () {
         const text = 'Curated video list: Old name';
         final oldRow = createSubject(nostrEventId: 'a' * 64).toJson()

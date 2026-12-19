@@ -682,53 +682,76 @@ void main() {
       },
     );
 
-    for (final tagged in [false, true]) {
-      test(
-        'empty read keeps a legacy rename pending until the signed '
-        'description is known (tagged: $tagged)',
-        () async {
-          const text = 'Curated video list: My videos';
-          remote = await signedCuratedListFixture(
-            cached.copyWith(description: tagged ? text : null),
-            LocalNostrSigner('1'.padLeft(64, '0')),
-            olderBuildContent: true,
-          );
-          expect(remote.content, text);
-          // Both versions used to produce the same cached description.
-          final oldRow = cached.copyWith(nostrEventId: remote.id).toJson()
-            ..['description'] = text;
-          await reopen(CuratedList.fromJson(oldRow));
-          expect(service.getListById(cached.id)!.description, isNull);
-          answer(
-            () async => (events: <Event>[], timedOut: false, noRelays: false),
-          );
-          final saved = await service.updateList(
-            listId: cached.id,
-            name: 'Renamed',
-          );
-          expect(published, isEmpty);
-          expect(saved, isFalse);
-          restart();
-          expect(service.getListById(cached.id)!.name, 'Renamed');
-          expect(await service.retryListSync(cached.id), isFalse);
-          expect(published, isEmpty);
+    for (final queuedBeforeUpgrade in [false, true]) {
+      for (final tagged in [false, true]) {
+        test(
+          'empty read keeps a legacy rename pending until the signed '
+          'description is known (tagged: $tagged, queued before upgrade: '
+          '$queuedBeforeUpgrade)',
+          () async {
+            const text = 'Curated video list: My videos';
+            remote = await signedCuratedListFixture(
+              cached.copyWith(description: tagged ? text : null),
+              LocalNostrSigner('1'.padLeft(64, '0')),
+              olderBuildContent: true,
+            );
+            expect(remote.content, text);
+            // Both versions used to produce the same cached description.
+            final oldRow = cached.copyWith(nostrEventId: remote.id).toJson()
+              ..['description'] = text;
+            answer(
+              () async => (events: <Event>[], timedOut: false, noRelays: false),
+            );
+            if (queuedBeforeUpgrade) {
+              final desired = {...oldRow, 'name': 'Renamed'};
+              await prefs.setString(
+                CuratedListService.listsStorageKey,
+                jsonEncode([
+                  {
+                    ...desired,
+                    'pendingRepublish': true,
+                    'localEditDraft': {
+                      'version': 1,
+                      'baseline': oldRow,
+                      'desired': desired,
+                    },
+                  },
+                ]),
+              );
+              restart();
+              expect(await service.retryListSync(cached.id), isFalse);
+            } else {
+              await reopen(CuratedList.fromJson(oldRow));
+              expect(service.getListById(cached.id)!.description, isNull);
+              final saved = await service.updateList(
+                listId: cached.id,
+                name: 'Renamed',
+              );
+              expect(saved, isFalse);
+            }
+            expect(published, isEmpty);
+            restart();
+            expect(service.getListById(cached.id)!.name, 'Renamed');
+            expect(await service.retryListSync(cached.id), isFalse);
+            expect(published, isEmpty);
 
-          answer(
-            () async => (events: [remote], timedOut: false, noRelays: false),
-          );
-          expect(await service.retryListSync(cached.id), isTrue);
-          expect(published.single.content, tagged ? text : '');
-          expect(
-            published.single.tags.where((tag) => tag.first == 'description'),
-            tagged
-                ? [
-                    ['description', text],
-                  ]
-                : isEmpty,
-          );
-          expect(service.getListById(cached.id)!.name, 'Renamed');
-        },
-      );
+            answer(
+              () async => (events: [remote], timedOut: false, noRelays: false),
+            );
+            expect(await service.retryListSync(cached.id), isTrue);
+            expect(published.single.content, tagged ? text : '');
+            expect(
+              published.single.tags.where((tag) => tag.first == 'description'),
+              tagged
+                  ? [
+                      ['description', text],
+                    ]
+                  : isEmpty,
+            );
+            expect(service.getListById(cached.id)!.name, 'Renamed');
+          },
+        );
+      }
     }
 
     for (final olderBuildContent in [false, true]) {
