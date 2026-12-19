@@ -208,8 +208,8 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
-    double? maxLoudness = VideoEditorConstants.maxExportLoudness,
     Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+    double? maxLoudness = VideoEditorConstants.maxExportLoudness,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -218,8 +218,8 @@ class VideoEditorRenderService {
       taskId: taskId,
       coverTimestamp: coverTimestamp,
       recorder: recorder,
-      maxLoudness: maxLoudness,
       maxOutputDuration: maxOutputDuration,
+      maxLoudness: maxLoudness,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 

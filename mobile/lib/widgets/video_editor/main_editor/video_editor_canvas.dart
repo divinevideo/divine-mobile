@@ -2520,8 +2520,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     _syncStopMotionPlayback(hasFrameEffects: effects.isNotEmpty);
     final player = _videoPlayer;
     if (player == null) return;
-    final clips = context.read<ClipEditorBloc>().state.clips;
-    final timelineMap = TransitionTimelineMap.fromClips(clips).throughAllClips;
+    final clipState = context.read<ClipEditorBloc>().state;
+    final clips = clipState.clips;
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: clipState.maxOutputDuration,
+    ).throughAllClips;
     final soundLevels = context
         .read<VideoEditorAudioVisualizerCubit>()
         .state
