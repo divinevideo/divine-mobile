@@ -335,7 +335,14 @@ void main() {
       fakeAsync((time) {
         final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;
         final post = first.copyWith(expirationTimestamp: expires);
-        stub(Stream.value([post]));
+        // The API answers first, then the relay supplies NIP-40 for the
+        // same revision. The cache must learn its deadline from that update.
+        stub(
+          Stream.fromIterable([
+            [first],
+            [post],
+          ]),
+        );
         NewProfileVideosCubit open() => NewProfileVideosCubit(
           repository: repository,
           profilePubkey: _person,

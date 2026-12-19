@@ -3616,16 +3616,7 @@ class VideosRepository {
         // Exact same event ID (even if only one copy carried d_tag): keep the
         // earlier (API) copy to preserve server moderation metadata, while
         // carrying forward a known NIP-40 expiration omitted by the API row.
-        if (existing.expirationTimestamp == null &&
-            video.expirationTimestamp != null) {
-          winnersByKey[existingKey!] = existing.copyWith(
-            expirationTimestamp: video.expirationTimestamp,
-            rawTags: {
-              ...existing.rawTags,
-              'expiration': '${video.expirationTimestamp}',
-            },
-          );
-        }
+        winnersByKey[existingKey!] = mergeVideoExpiration(existing, video);
         continue;
       } else if (_isNewerVideoRevision(video, existing)) {
         winnersByKey.remove(existingKey);
@@ -6401,9 +6392,14 @@ class VideosRepository {
         merged[key] = video;
         relayOnlyKeys.add(key);
         changed = true;
-      } else if (isNewerVideoRevision(video, existing)) {
-        merged[key] = mergeRepublishedVideo(existing, video);
-        changed = true;
+      } else {
+        final combined = isNewerVideoRevision(video, existing)
+            ? mergeRepublishedVideo(existing, video)
+            : mergeVideoExpiration(existing, video);
+        if (!identical(combined, existing)) {
+          merged[key] = combined;
+          changed = true;
+        }
       }
     }
     if (!changed) return null;

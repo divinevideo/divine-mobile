@@ -27943,6 +27943,27 @@ void main() {
           },
         );
 
+        test('adds relay expiration to the same API revision', () async {
+          const expires = 4102444800;
+          answerApi(api, (_) async => pageOf([statsFor(1)]));
+          answerRelays([
+            indexedRelayVideo(1)..tags.add(['expiration', '$expires']),
+          ]);
+
+          final snapshots = await repo
+              .watchVideosByAuthors(
+                authorPubkeys: [memberKey(1)],
+                publishedAfter: 0,
+              )
+              .toList();
+
+          expect(snapshots.first.single.expirationTimestamp, isNull);
+          final merged = snapshots.last.single;
+          expect(merged.expirationTimestamp, expires);
+          expect(merged.rawTags['expiration'], '$expires');
+          expect(merged.title, 'Test Video');
+        });
+
         test(
           "emits once when the relays add nothing to Funnelcake's answer",
           () async {

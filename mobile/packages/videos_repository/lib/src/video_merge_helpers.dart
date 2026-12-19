@@ -79,6 +79,21 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     (candidate.nostrCreatedAt == previous.nostrCreatedAt &&
         candidate.id.compareTo(previous.id) < 0);
 
+/// Retains [primary]'s metadata and adds a missing NIP-40 deadline from
+/// another copy of that exact event. A later edit can change the deadline.
+VideoEvent mergeVideoExpiration(VideoEvent primary, VideoEvent other) {
+  final expires = other.expirationTimestamp;
+  if (primary.expirationTimestamp != null ||
+      expires == null ||
+      primary.id.toLowerCase() != other.id.toLowerCase()) {
+    return primary;
+  }
+  return primary.copyWith(
+    expirationTimestamp: expires,
+    rawTags: {...primary.rawTags, 'expiration': '$expires'},
+  );
+}
+
 /// [republished] as it should replace [existing] in a feed or cache after
 /// its owner republished the video (an edit, new subtitles, a sound).
 ///

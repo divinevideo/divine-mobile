@@ -213,12 +213,7 @@ class NewProfileVideosRepository {
                 video.createdAt * 1000 <= entry.since!) {
               continue;
             }
-            final posts = found[video.pubkey]!;
-            final previous = posts[video.feedDedupKey];
-            // A later API page can echo the original of a relay edit.
-            if (previous == null || isNewerVideoRevision(video, previous)) {
-              posts[video.feedDedupKey] = video;
-            }
+            _include(found[video.pubkey]!, video);
           }
           // The API and relay snapshots can arrive separately.
           for (final author in active.keys) {
@@ -264,10 +259,7 @@ class NewProfileVideosRepository {
         // Replaying the data after the error also keeps new listeners in sync.
         final posts = found[item.key] ?? {};
         for (final video in entry.videos) {
-          final current = posts[video.feedDedupKey];
-          if (current == null || isNewerVideoRevision(video, current)) {
-            posts[video.feedDedupKey] = video;
-          }
+          _include(posts, video);
         }
         entry.replace(posts.values);
       }
@@ -276,6 +268,16 @@ class NewProfileVideosRepository {
         if (generations[entry] == entry.generation) entry.loading = false;
       }
     }
+  }
+
+  // A later page can echo an older edit or supply a missing expiration
+  // for a post already returned by the API.
+  void _include(Map<String, VideoEvent> posts, VideoEvent video) {
+    final key = video.feedDedupKey;
+    final previous = posts[key];
+    posts[key] = previous == null || isNewerVideoRevision(video, previous)
+        ? video
+        : mergeVideoExpiration(previous, video);
   }
 
   Future<void> close() async {
