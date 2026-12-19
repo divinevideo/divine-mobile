@@ -385,8 +385,7 @@ class SocialStickerData extends Equatable {
 
   /// A challenge in [style] pointing to the challenge [definition], its
   /// signed definition, defines and showing its title on one line, cut to
-  /// [maxChallengeTitleLength]; `null` when [definition] is no valid
-  /// definition of a challenge.
+  /// fit; `null` when [definition] is no valid definition of a challenge.
   static SocialStickerData? challengeOf(
     NostrEvent definition, {
     InfoStickerStyle style = InfoStickerStyle.light,
@@ -394,15 +393,28 @@ class SocialStickerData extends Equatable {
     final parsed = parseChallengeEvent(definition).value;
     if (parsed is! ChallengeDefinition) return null;
     final title = parsed.title.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final chars = title.characters;
     return SocialStickerData(
       kind: SocialStickerKind.challenge,
       style: style,
       challengeAddress: parsed.coordinate,
-      challengeTitle: chars.length <= maxChallengeTitleLength
-          ? title
-          : '${chars.take(maxChallengeTitleLength - 1).toString().trimRight()}…',
+      challengeTitle: _fitChallengeTitle(title),
     );
+  }
+
+  /// [title], cut to end in an ellipsis when it has more characters than a
+  /// challenge shows, or more code units than a sticker tag's label holds: a
+  /// single emoji can take more than ten.
+  static String _fitChallengeTitle(String title) {
+    bool fits(String text) =>
+        text.characters.length <= maxChallengeTitleLength &&
+        text.length <= VideoStickerRegion.maxLabelLength;
+    if (fits(title)) return title;
+    var kept = title.characters.take(maxChallengeTitleLength - 1);
+    String cut() => '${kept.toString().trimRight()}…';
+    while (kept.isNotEmpty && !fits(cut())) {
+      kept = kept.skipLast(1);
+    }
+    return cut();
   }
 
   /// The most characters a countdown's title can have.

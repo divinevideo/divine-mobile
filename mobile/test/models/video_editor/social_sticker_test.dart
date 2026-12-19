@@ -1286,6 +1286,19 @@ void main() {
         expect(challenge.isComplete, isTrue);
       });
 
+      test('cuts a title of long emoji to what a sticker tag holds', () {
+        // One character to a reader, eleven code units in the tag.
+        const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+        final challenge = SocialStickerData.challengeOf(
+          definition(title: family * 40),
+        );
+
+        expect(challenge?.challengeTitle, startsWith(family));
+        expect(challenge?.challengeTitle, endsWith('$family…'));
+        expect(challenge?.isComplete, isTrue);
+        expect(challenge?.tapTarget, isNotNull);
+      });
+
       test('is no sticker for a calendar event that defines no challenge', () {
         // An RSVP's event has the same kind, but no challenge's rules.
         final event = NostrEvent.fromJson(

@@ -1069,10 +1069,6 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   bool get _hasInteractiveCard =>
       (_editor?.activeLayers ?? const <Layer>[]).any(isInteractiveCardLayer);
 
-  /// The sticker showing what the video replies to, from the snapshot taken
-  /// when the reply camera was opened, or `null` when it replies to nothing,
-  /// has no snapshot, or replies to someone the creator cannot mention: whom
-  /// they blocked, or who blocked or muted them.
   /// The sticker pointing to the challenge the video is recorded for, or
   /// `null` when it is recorded for none or this build offers no challenges.
   SocialStickerData? get _challengeSticker {
@@ -1086,6 +1082,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         : SocialStickerData.challengeOf(definition);
   }
 
+  /// The sticker showing what the video replies to, from the snapshot taken
+  /// when the reply camera was opened, or `null` when it replies to nothing,
+  /// has no snapshot, or replies to someone the creator cannot mention: whom
+  /// they blocked, or who blocked or muted them.
   SocialStickerData? get _replySticker {
     final replyContext = ref.read(videoReplyContextProvider);
     final sticker = replyContext == null
