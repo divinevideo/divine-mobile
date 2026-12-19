@@ -405,6 +405,18 @@ def reconcile_android_uploads(state, snapshot, ledger):
             validate_android_rejection(record, number)
             reject_android_upload(state, number)
             finish_android_rejection(state, number)
+        elif (record.get("status") == "deferred"
+              and number not in state.get("invalid_android_uploads", [])):
+            # An interrupted rejection may exist only on the identity. Retire
+            # it before Play observations or another deferral can mask it.
+            identity_path = f"artifacts/android-identities/{number}.json"
+            if identity_path in ledger_paths:
+                identity = ledger.read_json(identity_path)
+                if any(field not in identity or identity[field] != record.get(field)
+                       for field in ANDROID_IDENTITY_FIELDS):
+                    raise LedgerError("Deferred Android receipt conflicts with retained identity")
+                if identity.get("play_bundle_error"):
+                    reject_android_upload(state, number)
         # Observing an upload proves delivery, not that the bundle is safe.
         # A newer production build retires the hold, never the exclusion.
         if number in state.get("invalid_android_uploads", []):
@@ -438,20 +450,6 @@ def reconcile_android_uploads(state, snapshot, ledger):
         ):
             continue
         if record.get("status") == "deferred":
-            # The identity can survive an interrupted rejection write. Restore
-            # its hold before a stale deferral can monopolize the queue.
-            number = record["number"]
-            identity_path = f"artifacts/android-identities/{number}.json"
-            if identity_path in ledger_paths:
-                identity = ledger.read_json(identity_path)
-                if any(field not in identity or identity[field] != record.get(field)
-                       for field in ANDROID_IDENTITY_FIELDS):
-                    raise LedgerError("Deferred Android receipt conflicts with retained identity")
-                if identity.get("play_bundle_error"):
-                    reject_android_upload(state, number)
-                    if deferred and deferred["number"] == number:
-                        deferred = None
-                    continue
             if deferred and deferred["number"] != record["number"]:
                 raise ProviderError(
                     "Multiple deferred Android artifacts require operator reconciliation"
@@ -1600,6 +1598,7 @@ class Runtime:
                     # Keep the reason for retrying even if records change after planning.
                     candidate["play_upload_skipped"] = True
                     candidate["skip_identity_required"] = identity is not None
+                    candidate["manifest_sha256"] = evidence["manifest_sha256"]
                     data.setdefault("play_upload_candidates", []).append(candidate)
                 checking_play = False  # APK receipts do not affect Play eligibility.
                 if number not in wanted:
@@ -2003,6 +2002,8 @@ class Runtime:
             ) from None
 
     def retry_artifact_record(self, action):
+        from release_train.android_distribution import manifest_digest
+
         number = action["number"]
         try:
             record = self.ledger.read_json(f"artifacts/android/{number}.json")
@@ -2030,6 +2031,8 @@ class Runtime:
             or receipt is not None
         ):
             raise BeforeStoreMutationError("Cannot verify original Play skip decision for retained AAB")
+        if action.get("play_upload_skipped") and manifest_digest(manifest) != action.get("manifest_sha256"):
+            raise BeforeStoreMutationError("Scheduled APK manifest changed after Play retry selection")
         if action.get("status") == "deferred" or receipt is not None:
             if (receipt is None or receipt.get("status") != "deferred"
                     or any(receipt.get(k) != action.get(k) for k in ANDROID_IDENTITY_FIELDS)):
