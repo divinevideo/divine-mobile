@@ -1281,5 +1281,133 @@ void main() {
         expect(sentText!.length, equals(dmComposerMaxCharacters));
       });
     });
+
+    group('options for other composers', () {
+      testWidgets('leaves an external focus node undisposed', (tester) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, focusNode: focusNode),
+        );
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        expect(focusNode.hasFocus, isTrue);
+
+        await tester.pumpWidget(const SizedBox());
+        // A disposed node asserts when a listener is added.
+        expect(() => focusNode.addListener(() {}), returnsNormally);
+      });
+
+      testWidgets('reports each change to the text', (tester) async {
+        final changes = <String>[];
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, onChanged: changes.add),
+        );
+
+        await tester.enterText(find.byType(TextField), 'hi');
+
+        expect(changes, ['hi']);
+      });
+
+      testWidgets('sends from the keyboard action when asked to', (
+        tester,
+      ) async {
+        String? sent;
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (text) => sent = text, sendsOnEnter: true),
+        );
+
+        await tester.enterText(find.byType(TextField), 'hello');
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await tester.pump();
+
+        expect(sent, 'hello');
+      });
+
+      testWidgets('shows a footer under the text', (tester) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, footer: const Text('Re: alice')),
+        );
+
+        final footer = tester.getRect(find.text('Re: alice'));
+        final field = tester.getRect(find.byType(TextField));
+        expect(footer.top, greaterThanOrEqualTo(field.bottom));
+      });
+
+      testWidgets('names the field and send for screen readers', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            fieldSemanticIdentifier: 'comment_field',
+            fieldSemanticLabel: 'Comment',
+            sendSemanticLabel: 'Post',
+            sendSemanticIdentifier: 'post_button',
+          ),
+        );
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsIdentifier('comment_field'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('post_button'), findsOneWidget);
+        expect(sendButton(), findsNothing);
+      });
+
+      testWidgets('drops the length limit and markdown when asked to', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            maxLength: null,
+            offersFormatting: false,
+            checksSpelling: true,
+          ),
+        );
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.maxLength, isNull);
+        expect(
+          field.spellCheckConfiguration,
+          DivineTextField.defaultSpellCheckConfiguration,
+        );
+
+        await tester.enterText(find.byType(TextField), 'hello world');
+        final state = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        state.userUpdateTextEditingValue(
+          const TextEditingValue(
+            text: 'hello world',
+            selection: TextSelection(baseOffset: 0, extentOffset: 5),
+          ),
+          SelectionChangedCause.longPress,
+        );
+        await tester.pump();
+        state.showToolbar();
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmFormatBold), findsNothing);
+      });
+
+      testWidgets('keeps DM spell checking and markdown by default', (
+        tester,
+      ) async {
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
+
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.spellCheckConfiguration, isNull);
+        expect(field.maxLength, dmComposerMaxCharacters);
+        expect(field.textInputAction, TextInputAction.newline);
+      });
+    });
   });
 }

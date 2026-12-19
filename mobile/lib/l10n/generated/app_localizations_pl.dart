@@ -9806,9 +9806,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get commentReplyToPrefix => 'Odp.:';
 
   @override
-  String get commentHideKeyboard => 'Ukryj klawiaturę';
-
-  @override
   String get commentsErrorLoadFailed => 'Nie udało się wczytać komentarzy';
 
   @override

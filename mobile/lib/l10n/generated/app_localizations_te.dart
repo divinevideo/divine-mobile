@@ -9838,9 +9838,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'కీబోర్డ్‌ను దాచండి';
-
-  @override
   String get commentsErrorLoadFailed => 'వ్యాఖ్యలను లోడ్ చేయడంలో విఫలమైంది';
 
   @override

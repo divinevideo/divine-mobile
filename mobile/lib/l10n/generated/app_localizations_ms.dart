@@ -9577,9 +9577,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get commentReplyToPrefix => 'Balas:';
 
   @override
-  String get commentHideKeyboard => 'Sembunyikan papan kekunci';
-
-  @override
   String get commentsErrorLoadFailed => 'Gagal memuatkan komen';
 
   @override

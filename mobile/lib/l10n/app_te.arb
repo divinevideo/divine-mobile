@@ -5384,10 +5384,6 @@
   "@commentReplyToPrefix": {
     "description": "Short prefix shown before a replied-to username (e.g. 'Re: alice'). Used in the orphaned-reply chip on a comment item and above the comment input when actively replying."
   },
-  "commentHideKeyboard": "కీబోర్డ్‌ను దాచండి",
-  "@commentHideKeyboard": {
-    "description": "Accessibility label for the comment input control that dismisses the keyboard."
-  },
   "commentsErrorLoadFailed": "వ్యాఖ్యలను లోడ్ చేయడంలో విఫలమైంది",
   "@commentsErrorLoadFailed": {
     "description": "Snackbar shown when the comments bottom sheet cannot fetch its list of comments from relays."

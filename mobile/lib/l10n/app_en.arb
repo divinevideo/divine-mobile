@@ -7398,10 +7398,6 @@
   "@commentReplyToPrefix": {
     "description": "Short prefix shown before a replied-to username (e.g. 'Re: alice'). Used in the orphaned-reply chip on a comment item and above the comment input when actively replying."
   },
-  "commentHideKeyboard": "Hide keyboard",
-  "@commentHideKeyboard": {
-    "description": "Accessibility label for the comment input control that dismisses the keyboard."
-  },
   "commentsErrorLoadFailed": "Failed to load comments",
   "@commentsErrorLoadFailed": {
     "description": "Snackbar shown when the comments bottom sheet cannot fetch its list of comments from relays."

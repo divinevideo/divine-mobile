@@ -9723,9 +9723,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get commentReplyToPrefix => 'Re :';
 
   @override
-  String get commentHideKeyboard => 'Masquer le clavier';
-
-  @override
   String get commentsErrorLoadFailed =>
       'Impossible de charger les commentaires';
 

@@ -144,8 +144,9 @@ class ComposerEmojiPanel extends StatelessWidget {
   /// The recent emoji shown first, which change only once a message is sent.
   final ComposerRecentEmoji recentEmoji;
 
-  /// The field's own limit, in characters, which a pick must not exceed.
-  final int maxLength;
+  /// The field's own limit, in characters, which a pick must not exceed, or
+  /// null when the field has none.
+  final int? maxLength;
 
   /// Room left free at the bottom, such as for the home indicator.
   ///
@@ -171,9 +172,7 @@ class ComposerEmojiPanel extends StatelessWidget {
     final style = EmojiEditorStyle(
       backgroundColor: colors.surface,
       categoryTitlePadding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      categoryTitleStyle: VineTheme.labelLargeFont(
-        color: colors.secondaryText,
-      ),
+      categoryTitleStyle: VineTheme.labelLargeFont(color: colors.secondaryText),
     );
     return ColoredBox(
       color: colors.surface,
@@ -297,9 +296,9 @@ class _CategoryBar extends StatelessWidget {
                 labelPadding: EdgeInsets.zero,
                 // The list's own scroll moves the selected tab; a tap only
                 // asks the list to scroll to the category.
-                onTap: (index) => EmojiStateManager.of(
-                  context,
-                )?.setActiveCategory(categories[index].category),
+                onTap: (index) =>
+                    EmojiStateManager.of(context)
+                        ?.setActiveCategory(categories[index].category),
                 tabs: [
                   for (final category in categories)
                     Tab(
@@ -338,7 +337,7 @@ class _CategoryBar extends StatelessWidget {
 TextEditingValue _typeAtSelection(
   TextEditingValue value,
   String text, {
-  required int maxLength,
+  required int? maxLength,
 }) {
   final selection = _validSelection(value);
   final typed = value.text.replaceRange(selection.start, selection.end, text);

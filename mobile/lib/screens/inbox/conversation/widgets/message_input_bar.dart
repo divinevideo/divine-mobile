@@ -111,6 +111,19 @@ class MessageInputBar extends StatefulWidget {
     this.attachments,
     this.canSendWithoutText = false,
     this.sending = false,
+    this.focusNode,
+    this.onChanged,
+    this.hintText,
+    this.footer,
+    this.sendsOnEnter = false,
+    this.offersFormatting = true,
+    this.checksSpelling = false,
+    this.maxLength = dmComposerMaxCharacters,
+    this.fieldSemanticIdentifier,
+    this.fieldSemanticLabel,
+    this.fieldSemanticHint,
+    this.sendSemanticLabel,
+    this.sendSemanticIdentifier = 'dm_message_send_button',
     super.key,
   });
 
@@ -152,6 +165,49 @@ class MessageInputBar extends StatefulWidget {
   /// [clearOnSend] to false and clears after acceptance.
   final TextEditingController? controller;
 
+  /// Optional externally-owned focus node, for an owner that puts the cursor
+  /// in the field itself. The bar disposes only the one it creates.
+  final FocusNode? focusNode;
+
+  /// Called with the text whenever the person changes it.
+  final ValueChanged<String>? onChanged;
+
+  /// The hint shown while the field is empty. Defaults to the DM hint.
+  final String? hintText;
+
+  /// Shown under the text, above the row of actions, such as a note saying
+  /// what the text replies to.
+  final Widget? footer;
+
+  /// Whether the keyboard's action key sends rather than starting a new
+  /// line.
+  final bool sendsOnEnter;
+
+  /// Whether the selection menu offers markdown formatting.
+  final bool offersFormatting;
+
+  /// Whether the field underlines misspelled words.
+  final bool checksSpelling;
+
+  /// Longest text the field accepts, in characters, or null for no limit.
+  final int? maxLength;
+
+  /// Stable identifier of the text field, for integration tests.
+  final String? fieldSemanticIdentifier;
+
+  /// What the text field is, for screen readers.
+  final String? fieldSemanticLabel;
+
+  /// What typing in the text field does, for screen readers.
+  final String? fieldSemanticHint;
+
+  /// What the send button does, for screen readers. Defaults to sending a
+  /// message.
+  final String? sendSemanticLabel;
+
+  /// Stable identifier of the send button, for integration tests.
+  final String sendSemanticIdentifier;
+
   @override
   State<MessageInputBar> createState() => _MessageInputBarState();
 }
@@ -179,7 +235,7 @@ class _MessageInputBarState extends State<MessageInputBar>
   static const Duration _keyboardArrivalTimeout = Duration(milliseconds: 400);
 
   TextEditingController? _internalController;
-  final _focusNode = FocusNode(debugLabel: 'MessageInputBar');
+  FocusNode? _internalFocusNode;
   bool _hasText = false;
 
   /// Whether the emoji panel stands in for the keyboard.
@@ -223,6 +279,10 @@ class _MessageInputBarState extends State<MessageInputBar>
   TextEditingController get _controller =>
       widget.controller ?? (_internalController ??= TextEditingController());
 
+  FocusNode get _focusNode =>
+      widget.focusNode ??
+      (_internalFocusNode ??= FocusNode(debugLabel: 'MessageInputBar'));
+
   /// Whether the bar offers the emoji panel.
   bool get _offersEmoji =>
       widget.actions.any((action) => action is MessageInputEmojiAction);
@@ -259,6 +319,23 @@ class _MessageInputBarState extends State<MessageInputBar>
   @override
   void didUpdateWidget(MessageInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _internalFocusNode)?.removeListener(
+        _onFocusChanged,
+      );
+      if (widget.focusNode != null) {
+        _internalFocusNode?.dispose();
+        _internalFocusNode = null;
+      }
+      _focusNode.addListener(_onFocusChanged);
+    }
+    if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _internalController)?.removeListener(
+        _onTextChanged,
+      );
+      _controller.addListener(_onTextChanged);
+      _onTextChanged();
+    }
     if (!_offersEmoji && (_emojiOpen || _awaitingKeyboard)) {
       _closeEmojiPanel();
     }
@@ -269,9 +346,9 @@ class _MessageInputBarState extends State<MessageInputBar>
     WidgetsBinding.instance.removeObserver(this);
     _keyboardSettle?.cancel();
     _panelController.dispose();
-    _focusNode
-      ..removeListener(_onFocusChanged)
-      ..dispose();
+    // Only the internally-created focus node is ours to dispose.
+    _focusNode.removeListener(_onFocusChanged);
+    _internalFocusNode?.dispose();
     // Only the internally-created controller is ours to dispose; an external
     // one outlives this widget.
     _controller.removeListener(_onTextChanged);
@@ -462,40 +539,62 @@ class _MessageInputBarState extends State<MessageInputBar>
                         ?widget.attachments,
                         // Field honours font scaling (#4620): no
                         // withNoTextScaling.
-                        TextField(
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          enabled: widget.enabled,
-                          // Read-only keeps the keyboard down while the emoji
-                          // panel stands in for it; the cursor stays.
-                          readOnly: _emojiOpen && _hasSoftKeyboard,
-                          showCursor: true,
-                          onTap: _emojiOpen ? _showKeyboard : null,
-                          style: VineTheme.bodyLargeFont(
-                            color: context.vineColors.primaryText,
-                          ),
-                          cursorColor: context.vineColors.accentPositive,
-                          keyboardType: TextInputType.multiline,
-                          textCapitalization: widget.textCapitalization,
-                          // Return = newline; send via button only (#4620).
-                          textInputAction: TextInputAction.newline,
-                          minLines: 1,
-                          maxLines: 5,
-                          maxLength: dmComposerMaxCharacters,
-                          buildCounter: _buildCounter,
-                          contextMenuBuilder: _buildContextMenu,
-                          decoration: InputDecoration(
-                            hintText: context.l10n.dmMessageInputHint,
-                            hintStyle: VineTheme.bodyLargeFont(
-                              color: context.vineColors.onSurfaceMuted,
+                        _FieldSemantics(
+                          identifier: widget.fieldSemanticIdentifier,
+                          label: widget.fieldSemanticLabel,
+                          hint: widget.fieldSemanticHint,
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _focusNode,
+                            enabled: widget.enabled,
+                            // Read-only keeps the keyboard down while the emoji
+                            // panel stands in for it; the cursor stays.
+                            readOnly: _emojiOpen && _hasSoftKeyboard,
+                            showCursor: true,
+                            onTap: _emojiOpen ? _showKeyboard : null,
+                            onChanged: widget.onChanged,
+                            style: VineTheme.bodyLargeFont(
+                              color: context.vineColors.primaryText,
                             ),
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                            cursorColor: context.vineColors.accentPositive,
+                            keyboardType: TextInputType.multiline,
+                            textCapitalization: widget.textCapitalization,
+                            // DMs: Return = newline; send via button only
+                            // (#4620).
+                            textInputAction: widget.sendsOnEnter
+                                ? TextInputAction.send
+                                : TextInputAction.newline,
+                            onSubmitted: widget.sendsOnEnter
+                                ? (_) => _handleSend()
+                                : null,
+                            // A raw TextField leaves spell check off unless a
+                            // config is passed.
+                            spellCheckConfiguration: widget.checksSpelling
+                                ? DivineTextField.defaultSpellCheckConfiguration
+                                : null,
+                            minLines: 1,
+                            maxLines: 5,
+                            maxLength: widget.maxLength,
+                            buildCounter: _buildCounter,
+                            contextMenuBuilder: widget.offersFormatting
+                                ? _buildContextMenu
+                                : _buildPlainContextMenu,
+                            decoration: InputDecoration(
+                              hintText:
+                                  widget.hintText ??
+                                  context.l10n.dmMessageInputHint,
+                              hintStyle: VineTheme.bodyLargeFont(
+                                color: context.vineColors.onSurfaceMuted,
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                         ),
+                        ?widget.footer,
                         _ActionRowReveal(
                           expanded: expanded,
                           builder: (reveal) => _ActionRow(
@@ -506,6 +605,11 @@ class _MessageInputBarState extends State<MessageInputBar>
                             onToggleEmoji: _toggleEmojiPanel,
                             sending: widget.sending,
                             onSend: _canSend ? _handleSend : null,
+                            sendSemanticLabel:
+                                widget.sendSemanticLabel ??
+                                context.l10n.dmMessageSendLabel,
+                            sendSemanticIdentifier:
+                                widget.sendSemanticIdentifier,
                           ),
                         ),
                       ],
@@ -520,9 +624,14 @@ class _MessageInputBarState extends State<MessageInputBar>
                 child: panelActive
                     ? ComposerEmojiPanel(
                         controller: _controller,
-                        maxLength: dmComposerMaxCharacters,
+                        maxLength: widget.maxLength,
                         recentEmoji: _recentEmoji,
-                        bottomPadding: _systemBottomInset,
+                        // Under a SafeArea, such as a sheet's footer, the
+                        // inset is already kept clear below the bar.
+                        bottomPadding: math.min(
+                          _systemBottomInset,
+                          MediaQuery.viewPaddingOf(context).bottom,
+                        ),
                       )
                     : null,
               ),
@@ -532,6 +641,15 @@ class _MessageInputBarState extends State<MessageInputBar>
       ),
     );
   }
+
+  /// Selection toolbar with only the platform's default items, for a field
+  /// whose text is not read as markdown.
+  Widget _buildPlainContextMenu(
+    BuildContext context,
+    EditableTextState editableTextState,
+  ) => AdaptiveTextSelectionToolbar.editableText(
+    editableTextState: editableTextState,
+  );
 
   /// Selection toolbar with the platform's default items (cut / copy /
   /// paste / select all) plus four markdown formatting actions when
@@ -709,6 +827,8 @@ class _ActionRow extends StatelessWidget {
     required this.onToggleEmoji,
     required this.sending,
     required this.onSend,
+    required this.sendSemanticLabel,
+    required this.sendSemanticIdentifier,
   });
 
   /// How far the row is in; each button pops in on its own part of it.
@@ -725,6 +845,9 @@ class _ActionRow extends StatelessWidget {
 
   /// Null while there is nothing to send.
   final VoidCallback? onSend;
+
+  final String sendSemanticLabel;
+  final String sendSemanticIdentifier;
 
   @override
   Widget build(BuildContext context) {
@@ -769,7 +892,12 @@ class _ActionRow extends StatelessWidget {
           reveal: reveal,
           index: count - 1,
           count: count,
-          child: _SendButton(sending: sending, onPressed: onSend),
+          child: _SendButton(
+            sending: sending,
+            onPressed: onSend,
+            semanticLabel: sendSemanticLabel,
+            semanticIdentifier: sendSemanticIdentifier,
+          ),
         ),
       ],
     );
@@ -879,10 +1007,17 @@ class _InFieldButton extends StatelessWidget {
 /// The green arrow that sends the message, held by a spinner while a send is
 /// still going out.
 class _SendButton extends StatelessWidget {
-  const _SendButton({required this.sending, required this.onPressed});
+  const _SendButton({
+    required this.sending,
+    required this.onPressed,
+    required this.semanticLabel,
+    required this.semanticIdentifier,
+  });
 
   final bool sending;
   final VoidCallback? onPressed;
+  final String semanticLabel;
+  final String semanticIdentifier;
 
   @override
   Widget build(BuildContext context) {
@@ -905,8 +1040,36 @@ class _SendButton extends StatelessWidget {
       icon: DivineIconName.arrowUp,
       size: DivineIconButtonSize.small,
       onPressed: onPressed,
-      semanticLabel: context.l10n.dmMessageSendLabel,
-      semanticIdentifier: 'dm_message_send_button',
+      semanticLabel: semanticLabel,
+      semanticIdentifier: semanticIdentifier,
+    );
+  }
+}
+
+/// Names the text field for screen readers and tests, when its owner gives
+/// it a name; otherwise the field speaks for itself.
+class _FieldSemantics extends StatelessWidget {
+  const _FieldSemantics({
+    required this.identifier,
+    required this.label,
+    required this.hint,
+    required this.child,
+  });
+
+  final String? identifier;
+  final String? label;
+  final String? hint;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (identifier == null && label == null && hint == null) return child;
+    return Semantics(
+      identifier: identifier,
+      textField: true,
+      label: label,
+      hint: hint,
+      child: child,
     );
   }
 }

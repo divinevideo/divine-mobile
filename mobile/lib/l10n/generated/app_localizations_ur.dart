@@ -9586,9 +9586,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get commentReplyToPrefix => 'جواب:';
 
   @override
-  String get commentHideKeyboard => 'کی بورڈ چھپائیں';
-
-  @override
   String get commentsErrorLoadFailed => 'تبصرے لوڈ نہیں ہو سکے';
 
   @override

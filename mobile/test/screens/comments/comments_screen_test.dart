@@ -803,6 +803,7 @@ void main() {
       ) async {
         await tester.pumpWidget(buildTestWidget());
         await tester.pump();
+        await _openComposerActions(tester);
 
         expect(
           find.bySemanticsIdentifier('record_video_comment_button'),
@@ -830,6 +831,7 @@ void main() {
           await tester.pumpWidget(buildTestWidget(pickedSticker: balloonDog));
           await tester.pump();
 
+          await _openComposerActions(tester);
           await tester.tap(
             find.bySemanticsIdentifier('comment_sticker_button'),
           );
@@ -850,6 +852,7 @@ void main() {
           await tester.pumpWidget(buildTestWidget());
           await tester.pump();
 
+          await _openComposerActions(tester);
           await tester.tap(
             find.bySemanticsIdentifier('comment_sticker_button'),
           );
@@ -1085,15 +1088,46 @@ void main() {
         // chrome + composer + keyboard padding inside the visible region;
         // button presence alone wouldn't prove that.
         expect(draggableController.size, closeTo(0.93, 0.001));
-        // The keyboard-dismiss affordance is focus-gated, so its presence
-        // confirms focus actually took effect (not just that a node exists).
-        expect(
-          find.bySemanticsIdentifier('hide_comment_keyboard_button'),
-          findsOneWidget,
-        );
+        // The keyboard is up, so focus actually took effect (not just that
+        // a node exists).
+        expect(tester.testTextInput.isVisible, isTrue);
         // Draft text survives the focus-driven expand.
         expect(find.text('ready to send'), findsOneWidget);
       });
+
+      // An empty or still-loading list has no comment rows, and the sheet
+      // only grows while a scroll view holds its controller.
+      for (final (name, status) in [
+        ('has no comments', CommentsStatus.success),
+        ('is still loading', CommentsStatus.loading),
+        ('failed to load', CommentsStatus.failure),
+      ]) {
+        testWidgets('expands sheet to max on focus when the list $name', (
+          tester,
+        ) async {
+          final draggableController = DraggableScrollableController();
+          addTearDown(draggableController.dispose);
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              draggableController: draggableController,
+              listState: CommentsListState(
+                rootEventId: testVideoEventId,
+                rootAuthorPubkey: testVideoAuthorPubkey,
+                status: status,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(draggableController.size, 0.7);
+
+          await tester.tap(find.byType(TextField).first);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(draggableController.size, closeTo(0.93, 0.001));
+        });
+      }
 
       testWidgets('keeps focused composer from settling below safe snap size', (
         tester,
@@ -1176,30 +1210,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
         expect(draggableController.size, closeTo(0.93, 0.001));
-      });
-
-      testWidgets('hide keyboard keeps draft text available', (tester) async {
-        final draggableController = DraggableScrollableController();
-        addTearDown(draggableController.dispose);
-
-        await tester.pumpWidget(
-          buildTestWidget(draggableController: draggableController),
-        );
-        await tester.pump();
-
-        await tester.enterText(find.byType(TextField).first, 'draft reply');
-        await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.bySemanticsIdentifier('hide_comment_keyboard_button'),
-        );
-        await tester.pump();
-
-        expect(find.text('draft reply'), findsOneWidget);
-        expect(
-          find.bySemanticsIdentifier('hide_comment_keyboard_button'),
-          findsNothing,
-        );
       });
     });
 
@@ -1346,7 +1356,7 @@ void main() {
         );
         await tester.pump();
         await tester.enterText(find.byType(TextField), 'hi');
-        await tester.pump();
+        await _openComposerActions(tester);
 
         await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
         await tester.pump();
@@ -1402,7 +1412,7 @@ void main() {
         await tester.pump();
         await tester.enterText(find.byType(TextField), 'hi');
         composerStates.add(replying.copyWith(replyInputText: 'hi'));
-        await tester.pump();
+        await _openComposerActions(tester);
 
         await tester.tap(find.bySemanticsIdentifier('send_comment_button'));
         await tester.pump();
@@ -1843,4 +1853,12 @@ class _TestCommentsTitle extends StatelessWidget {
       },
     );
   }
+}
+
+/// Puts the cursor in the comment field and lets the row of actions under it
+/// finish sliding in.
+Future<void> _openComposerActions(WidgetTester tester) async {
+  await tester.tap(find.byType(TextField));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }

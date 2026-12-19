@@ -9111,9 +9111,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'キーボードを隠す';
-
-  @override
   String get commentsErrorLoadFailed => 'コメントを読み込めませんでした';
 
   @override

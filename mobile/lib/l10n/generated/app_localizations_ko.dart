@@ -9131,9 +9131,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => '키보드 숨기기';
-
-  @override
   String get commentsErrorLoadFailed => '댓글을 불러오지 못했어요';
 
   @override

@@ -9674,9 +9674,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'Hide keyboard';
-
-  @override
   String get commentsErrorLoadFailed => 'Failed to load comments';
 
   @override

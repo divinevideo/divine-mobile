@@ -9609,9 +9609,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get commentReplyToPrefix => 'رد:';
 
   @override
-  String get commentHideKeyboard => 'إخفاء لوحة المفاتيح';
-
-  @override
   String get commentsErrorLoadFailed => 'تعذّر تحميل التعليقات';
 
   @override

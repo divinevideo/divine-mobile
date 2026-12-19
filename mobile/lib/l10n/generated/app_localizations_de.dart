@@ -9704,9 +9704,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => 'Tastatur ausblenden';
-
-  @override
   String get commentsErrorLoadFailed =>
       'Kommentare konnten nicht geladen werden';
 
