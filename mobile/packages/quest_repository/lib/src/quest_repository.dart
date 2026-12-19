@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:cache_sync/cache_sync.dart';
 import 'package:quest_api_client/quest_api_client.dart';
 import 'package:quest_repository/src/quest_app_action.dart';
+import 'package:quest_repository/src/quest_progress_cache.dart';
 
 /// Resolves the device's IANA time zone, such as `Europe/London`.
 typedef QuestTimeZoneResolver = Future<String> Function();
@@ -17,10 +17,12 @@ class QuestRepository {
   QuestRepository({
     required this.pubkey,
     required QuestApiClient client,
+    required QuestProgressCache cache,
     required QuestTimeZoneResolver resolveTimeZone,
     Duration progressTtl = defaultProgressTtl,
     DateTime Function()? now,
   }) : _client = client,
+       _cache = cache,
        _resolveTimeZone = resolveTimeZone,
        _progressTtl = progressTtl,
        _now = now ?? DateTime.now;
@@ -32,6 +34,7 @@ class QuestRepository {
   final String pubkey;
 
   final QuestApiClient _client;
+  final QuestProgressCache _cache;
   final QuestTimeZoneResolver _resolveTimeZone;
   final Duration _progressTtl;
   final DateTime Function() _now;
@@ -68,17 +71,17 @@ class QuestRepository {
     final initialEpoch = _writeEpoch;
     var fetchEpoch = initialEpoch;
     DateTime? fetchStartedAt;
-    return CacheSync.watchOne<QuestProgressDocument>(
-          key: progressCacheKey,
-          ttl: _progressTtl,
-          fetch: () {
+    return _cache
+        .watch(
+          progressCacheKey,
+          _progressTtl,
+          () {
             fetchEpoch = _writeEpoch;
             fetchStartedAt = _now();
             return _fetch();
           },
-          fromJson: QuestProgressDocument.parse,
-          // An empty payload tells CacheSync not to cache. See [_store].
-          toJson: (document) => _changes.isClosed || _writeEpoch != fetchEpoch
+          // Do not cache a stale or signed-out response. See [_store].
+          (document) => _changes.isClosed || _writeEpoch != fetchEpoch
               ? ''
               : document.json,
         )
@@ -164,7 +167,7 @@ class QuestRepository {
     _writeEpoch++;
     _liveAt = null;
     try {
-      await CacheSync.invalidate(progressCacheKey);
+      await _cache.invalidate(progressCacheKey);
     } on Object {
       // The choice is saved. A cached progress that outlives a failed delete
       // is shown until the next live read replaces it, which is acceptable.
@@ -217,14 +220,14 @@ class QuestRepository {
     if (_changes.isClosed) return;
     _publish(document.progress, requestedAt: requestedAt);
     try {
-      await CacheSync.write<QuestProgressDocument>(
+      await _cache.write(
         key: progressCacheKey,
         value: document,
         toJson: (document) => document.json,
         ttl: _progressTtl,
       );
     } on Object {
-      // The cache only speeds up the next read, as in CacheSync.watchOne. A
+      // The cache only speeds up the next read, as in watchProgress. A
       // failed write must not fail a read or a report that already succeeded.
     }
   }

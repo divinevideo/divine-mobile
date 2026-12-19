@@ -1,6 +1,7 @@
 // ABOUTME: Riverpod wiring for 30 Days of Divine: the NIP-98 quest client,
 // ABOUTME: the account-scoped repository and the app-confirmed quest reporter.
 
+import 'package:cache_sync/cache_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -63,6 +64,18 @@ final questApiClientProvider = Provider<QuestApiClient?>((ref) {
   return client;
 });
 
+final _progressCache = QuestProgressCache(
+  watch: (key, ttl, fetch, toJson) => CacheSync.watchOne<QuestProgressDocument>(
+    key: key,
+    ttl: ttl,
+    fetch: fetch,
+    fromJson: QuestProgressDocument.parse,
+    toJson: toJson,
+  ).map((result) => (data: result.data, isLive: result.isLive)),
+  write: CacheSync.write<QuestProgressDocument>,
+  invalidate: CacheSync.invalidate,
+);
+
 /// The signed-in account's quest repository, or null when there is none to
 /// ask for.
 ///
@@ -82,6 +95,7 @@ final questRepositoryProvider = Provider<QuestRepository?>((ref) {
   final repository = QuestRepository(
     pubkey: pubkey,
     client: client,
+    cache: _progressCache,
     resolveTimeZone: ref.watch(questTimeZoneResolverProvider),
   );
   ref.onDispose(repository.dispose);

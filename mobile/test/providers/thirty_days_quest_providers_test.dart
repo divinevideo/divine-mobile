@@ -212,6 +212,45 @@ void main() {
       expect(second?.progressCacheKey, isNot(first?.progressCacheKey));
     });
 
+    test('shows account-cached progress before refreshing it', () async {
+      final cacheDao = _MockCacheDao();
+      final key = '$alice:thirty_days_quest_progress';
+      when(() => cacheDao.readEntry(key)).thenAnswer(
+        (_) async => const CacheEntry(
+          payload: '{"version":1,"status":"not_eligible"}',
+          isStale: true,
+        ),
+      );
+      when(
+        () => cacheDao.write(
+          key: key,
+          payload: _holdoutBody,
+          ttl: QuestRepository.defaultProgressTtl,
+        ),
+      ).thenAnswer((_) async {});
+      await CacheSync.init(dao: cacheDao);
+      stubSigner(alice);
+      final container = containerFor(pubkey: alice);
+
+      final progress = await container
+          .read(questRepositoryProvider)!
+          .watchProgress()
+          .toList();
+
+      expect(progress.map((value) => value.status), [
+        QuestStatus.notEligible,
+        QuestStatus.holdout,
+      ]);
+      expect(requests, hasLength(1));
+      verify(
+        () => cacheDao.write(
+          key: key,
+          payload: _holdoutBody,
+          ttl: QuestRepository.defaultProgressTtl,
+        ),
+      ).called(1);
+    });
+
     test('reads progress in the device time zone', () async {
       final cacheDao = _MockCacheDao();
       when(

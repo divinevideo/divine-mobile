@@ -34,6 +34,18 @@ const _alice =
     'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
 const _bob = 'f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f';
 
+final _progressCache = QuestProgressCache(
+  watch: (key, ttl, fetch, toJson) => CacheSync.watchOne<QuestProgressDocument>(
+    key: key,
+    ttl: ttl,
+    fetch: fetch,
+    fromJson: QuestProgressDocument.parse,
+    toJson: toJson,
+  ).map((result) => (data: result.data, isLive: result.isLive)),
+  write: CacheSync.write<QuestProgressDocument>,
+  invalidate: CacheSync.invalidate,
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_FakeQuestReport());
@@ -51,6 +63,7 @@ void main() {
       final repository = QuestRepository(
         pubkey: pubkey,
         client: client,
+        cache: _progressCache,
         resolveTimeZone: () async => 'Europe/London',
         now: () => now,
       );
@@ -1028,6 +1041,7 @@ void main() {
         final repository = QuestRepository(
           pubkey: _alice,
           client: client,
+          cache: _progressCache,
           resolveTimeZone: () async => 'UTC',
         );
         final done = repository.progressChanges.toList();
