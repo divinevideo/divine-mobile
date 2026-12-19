@@ -186,9 +186,8 @@ void main() {
       TargetPlatform.linux,
     ]) {
       test('matches foreground and focus policy on $platform', () {
-        final previous = debugDefaultTargetPlatformOverride;
         debugDefaultTargetPlatformOverride = platform;
-        addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
         expect(playbackEligibleForLifecycleState(null), isTrue);
         expect(
