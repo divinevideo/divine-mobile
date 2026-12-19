@@ -632,7 +632,8 @@ void main() {
           h.close();
           SharedPreferences.setMockInitialValues({
             CuratedListService.listsStorageKey: jsonEncode([
-              row.copyWith(nostrEventId: revision.id).toJson(),
+              row.copyWith(nostrEventId: revision.id).toJson()
+                ..['description'] = olderBuildContent ? revision.content : null,
             ]),
           });
           h = await _makeHarness(

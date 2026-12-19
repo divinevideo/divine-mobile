@@ -175,6 +175,8 @@ class CuratedListRelayMerger {
                 null;
         lists[existingListIndex] = existingList.copyWith(
           description: recoverDescription ? curatedList.description : null,
+          clearDescription:
+              recoverDescription && curatedList.description == null,
           preservedTags: curatedList.preservedTags,
           preservedPrivateTags: curatedList.preservedPrivateTags,
         );

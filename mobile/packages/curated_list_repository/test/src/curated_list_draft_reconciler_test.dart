@@ -441,6 +441,32 @@ void main() {
       },
     );
 
+    test('an explicit clear survives an ambiguous cache and restart', () {
+      final signed = base.copyWith(
+        nostrEventId: a,
+        description: 'Curated video list: short films',
+      );
+      final cached = CuratedList.fromJson(
+        signed.toJson()..remove('explicitDescription'),
+      );
+      expect(cached.description, isNull);
+      final clear = CuratedListDraftReconciler.stage(
+        cached,
+        cached.copyWith(clearDescription: true),
+      );
+      final restarted = CuratedListEditDraft.fromJson(clear.toJson());
+      final merged = CuratedListDraftReconciler.reconcile(restarted, signed);
+      expect(merged, isNotNull);
+      expect(merged!.description, isNull);
+      expect(
+        CuratedListDraftReconciler.reconcile(
+          restarted,
+          signed.copyWith(nostrEventId: b, description: 'New remote text'),
+        ),
+        isNull,
+      );
+    });
+
     for (final makePrivate in [true, false]) {
       test(
         'unchanged drafts inherit remote text (private: $makePrivate)',

@@ -43,6 +43,9 @@ abstract final class CuratedListDraftReconciler {
         value[field] = after[field];
       }
     }
+    if (previous.unresolvedDescription != updated.unresolvedDescription) {
+      value.remove('unresolvedDescription');
+    }
     final desired = _fromFields(value);
     return CuratedListEditDraft(
       baseline: draft?.baseline ?? previous.copyWith(pubkey: updated.pubkey),
@@ -93,6 +96,13 @@ abstract final class CuratedListDraftReconciler {
       }
     }
     final before = baseline.toJson();
+    // An explicit clear of hidden cache text looks like null on both sides.
+    // Compare against the original text so a later remote edit still conflicts.
+    if (baseline.unresolvedDescription != null &&
+        desired.unresolvedDescription == null &&
+        desired.description == null) {
+      before['description'] = baseline.unresolvedDescription;
+    }
     // Older drafts stored both signed tags and generated content as text.
     // Only the identical signed revision can disambiguate that baseline
     // without hiding an intervening remote clear.

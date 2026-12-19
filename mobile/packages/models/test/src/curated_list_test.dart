@@ -750,6 +750,28 @@ void main() {
         expect(CuratedList.fromJson(json).description, isNull);
       });
 
+      test('preserves ambiguous text only until an explicit edit', () {
+        const text = 'Curated video list: Old name';
+        final oldRow = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        final cached = CuratedList.fromJson(oldRow);
+        final renamed = cached.copyWith(name: 'New name');
+        final restored = CuratedList.fromJson(renamed.toJson());
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        for (final edit in [
+          restored.copyWith(clearDescription: true),
+          restored.copyWith(description: text),
+        ]) {
+          final reloaded = CuratedList.fromJson({
+            ...renamed.toJson(),
+            ...edit.toJson(),
+          });
+          expect(reloaded.unresolvedDescription, isNull);
+          expect(reloaded.description, edit.description);
+        }
+      });
+
       test('keeps an explicit edit matching the old placeholder', () {
         const own = 'Curated video list: Test List';
         final list = createSubject(
