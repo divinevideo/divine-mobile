@@ -13,6 +13,7 @@ import 'package:openvine/screens/comments/comments.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_input_bar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
@@ -58,34 +59,52 @@ void main() {
       List<MentionSuggestion> mentionSuggestions = const [],
       ValueChanged<String>? onMentionQuery,
       void Function(String, String, int, int)? onMentionSelected,
-    }) => ProviderScope(
-      child: MaterialApp(
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: CommentInput(
-              controller: controller,
-              focusNode: focusNode,
-              onSubmit: onSubmit ?? () {},
-              onChanged: onChanged,
-              replyToDisplayName: replyToDisplayName,
-              onCancelReply: onCancelReply ?? () {},
-              isEditing: isEditing,
-              onCancelEdit: onCancelEdit ?? () {},
-              onVideoReplyPressed: onVideoReplyPressed,
-              onStickerPressed: onStickerPressed,
-              pendingSticker: pendingSticker,
-              onRemoveSticker: onRemoveSticker,
-              mentionSuggestions: mentionSuggestions,
-              onMentionQuery: onMentionQuery,
-              onMentionSelected: onMentionSelected,
-            ),
+      bool sheetBackdrop = false,
+    }) {
+      final composer = Align(
+        alignment: Alignment.bottomCenter,
+        child: CommentInput(
+          controller: controller,
+          focusNode: focusNode,
+          onSubmit: onSubmit ?? () {},
+          onChanged: onChanged,
+          replyToDisplayName: replyToDisplayName,
+          onCancelReply: onCancelReply ?? () {},
+          isEditing: isEditing,
+          onCancelEdit: onCancelEdit ?? () {},
+          onVideoReplyPressed: onVideoReplyPressed,
+          onStickerPressed: onStickerPressed,
+          pendingSticker: pendingSticker,
+          onRemoveSticker: onRemoveSticker,
+          mentionSuggestions: mentionSuggestions,
+          onMentionQuery: onMentionQuery,
+          onMentionSelected: onMentionSelected,
+        ),
+      );
+      return ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            // The sheet wraps its surface in an opaque GestureDetector that
+            // takes taps no inner widget claims; without one, a tap beside the
+            // field reaches no hit target at all.
+            body: sheetBackdrop
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {},
+                      ),
+                      composer,
+                    ],
+                  )
+                : composer,
           ),
         ),
-      ),
-    );
+      );
+    }
 
     Future<void> focus(WidgetTester tester) async {
       focusNode.requestFocus();
@@ -245,6 +264,48 @@ void main() {
         expect(controller.text, 'Nice loop');
       });
 
+      testWidgets('sends a draft already in the field', (tester) async {
+        controller.text = 'A draft';
+        var sent = false;
+        await tester.pumpWidget(input(onSubmit: () => sent = true));
+
+        await tester.tap(_send());
+        await tester.pump();
+
+        expect(sent, isTrue);
+      });
+
+      testWidgets('turns off when the sheet clears the field', (tester) async {
+        var sent = false;
+        await tester.pumpWidget(input(onSubmit: () => sent = true));
+        await focus(tester);
+        await tester.enterText(find.byType(TextField), 'Posted');
+        await tester.pump();
+
+        // The sheet clears the field this way once a post is accepted, which
+        // TextField.onChanged does not report.
+        controller.clear();
+        await tester.pump();
+        await tester.tap(_send());
+        await tester.pump();
+
+        expect(sent, isFalse);
+      });
+
+      testWidgets('shows no progress while a comment posts', (tester) async {
+        // Posting is optimistic, so the send button has no in-flight state.
+        await tester.pumpWidget(input());
+        await focus(tester);
+        await tester.enterText(find.byType(TextField), 'Nice loop');
+        await tester.pump();
+
+        await tester.tap(_send());
+        await tester.pump();
+
+        expect(find.byType(DivineCircularProgressIndicator), findsNothing);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      });
+
       testWidgets('sends a waiting sticker with the field empty', (
         tester,
       ) async {
@@ -291,6 +352,62 @@ void main() {
       });
     });
 
+    group('emoji panel', () {
+      setUp(() {
+        // The panel reads its recently used emoji from preferences.
+        SharedPreferences.setMockInitialValues({});
+      });
+
+      testWidgets('reports a picked emoji, which the sheet then posts', (
+        tester,
+      ) async {
+        final changes = <String>[];
+        await tester.pumpWidget(input(onChanged: changes.add));
+        await focus(tester);
+
+        await tester.tap(_emoji());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('😀'));
+        await tester.pump();
+
+        expect(changes, ['😀']);
+      });
+
+      testWidgets('reports the delete key, so a deleted word is not posted', (
+        tester,
+      ) async {
+        final changes = <String>[];
+        await tester.pumpWidget(input(onChanged: changes.add));
+        await focus(tester);
+        await tester.enterText(find.byType(TextField), 'Nice loop');
+        changes.clear();
+
+        await tester.tap(_emoji());
+        await tester.pumpAndSettle();
+        await tester.longPress(find.bySemanticsLabel(l10n.commonDelete));
+        await tester.pump();
+
+        expect(changes, ['Nice']);
+      });
+
+      testWidgets('updates the mention query from the delete key', (
+        tester,
+      ) async {
+        final queries = <String>[];
+        await tester.pumpWidget(input(onMentionQuery: queries.add));
+        await focus(tester);
+        await tester.enterText(find.byType(TextField), 'hi @ali');
+        queries.clear();
+
+        await tester.tap(_emoji());
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+        await tester.pump();
+
+        expect(queries, ['al']);
+      });
+    });
+
     group('waiting sticker', () {
       testWidgets('shows in the field and leaves with its X', (tester) async {
         var removed = false;
@@ -315,7 +432,9 @@ void main() {
         (tester) async {
           debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
           try {
-            await tester.pumpWidget(input(pendingSticker: _balloonDog));
+            await tester.pumpWidget(
+              input(pendingSticker: _balloonDog, sheetBackdrop: true),
+            );
             await focus(tester);
             expect(focusNode.hasFocus, isTrue);
 

@@ -29,6 +29,7 @@ import 'package:openvine/screens/comments/comments.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../builders/comment_builder.dart';
 import '../../helpers/test_helpers.dart';
@@ -942,6 +943,29 @@ void main() {
             verify(() => mockComposerBloc.add(captureAny())).captured.last
                 as CommentTextChanged;
         expect(captured.text, 'Test comment');
+      });
+
+      testWidgets('adds CommentTextChanged for an emoji from the panel', (
+        tester,
+      ) async {
+        // The panel reads its recently used emoji from preferences.
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pump();
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsIdentifier('dm_emoji_toggle_button'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('😀'));
+        await tester.pump();
+
+        // The bloc posts the text it was told about, so a pick it never
+        // heard of would be left out of the comment.
+        final captured =
+            verify(() => mockComposerBloc.add(captureAny())).captured.last
+                as CommentTextChanged;
+        expect(captured.text, '😀');
       });
 
       testWidgets('a delayed draft update preserves the active edit', (

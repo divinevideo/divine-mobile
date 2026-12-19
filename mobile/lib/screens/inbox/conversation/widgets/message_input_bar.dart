@@ -305,6 +305,8 @@ class _MessageInputBarState extends State<MessageInputBar>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // A composer can hand over a controller that already holds a draft.
+    _hasText = _controller.text.trim().isNotEmpty;
     _controller.addListener(_onTextChanged);
     _focusNode.addListener(_onFocusChanged);
     _panelController.addStatusListener(_onPanelStatusChanged);
@@ -328,11 +330,19 @@ class _MessageInputBarState extends State<MessageInputBar>
         _internalFocusNode = null;
       }
       _focusNode.addListener(_onFocusChanged);
+      // The panel stands in for the keyboard of a focused field only.
+      if (!_focusNode.hasFocus && (_emojiOpen || _awaitingKeyboard)) {
+        _closeEmojiPanel();
+      }
     }
     if (oldWidget.controller != widget.controller) {
       (oldWidget.controller ?? _internalController)?.removeListener(
         _onTextChanged,
       );
+      if (widget.controller != null) {
+        _internalController?.dispose();
+        _internalController = null;
+      }
       _controller.addListener(_onTextChanged);
       _onTextChanged();
     }
@@ -624,6 +634,7 @@ class _MessageInputBarState extends State<MessageInputBar>
                 child: panelActive
                     ? ComposerEmojiPanel(
                         controller: _controller,
+                        onChanged: widget.onChanged,
                         maxLength: widget.maxLength,
                         recentEmoji: _recentEmoji,
                         // Under a SafeArea, such as a sheet's footer, the

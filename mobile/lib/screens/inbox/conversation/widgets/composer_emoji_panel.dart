@@ -135,6 +135,7 @@ class ComposerEmojiPanel extends StatelessWidget {
     required this.maxLength,
     required this.recentEmoji,
     this.bottomPadding = 0,
+    this.onChanged,
     super.key,
   });
 
@@ -156,9 +157,20 @@ class ComposerEmojiPanel extends StatelessWidget {
   /// emoji would shift as the keyboard slid away.
   final double bottomPadding;
 
+  /// Called with the new text after a pick or a delete changes it, as a
+  /// [TextField]'s `onChanged` is for typing: writing to [controller] does
+  /// not call that one.
+  final ValueChanged<String>? onChanged;
+
   /// Emoji the editor fits across 400 logical pixels, plus one; the panel
   /// sizes its grid the same way.
   static const double _columnsPer400 = 10;
+
+  void _edit(TextEditingValue value) {
+    final textChanged = value.text != controller.text;
+    controller.value = value;
+    if (textChanged) onChanged?.call(value.text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,15 +199,17 @@ class ComposerEmojiPanel extends StatelessWidget {
                   builder: (context, constraints) => EmojiPicker(
                     key: recentEmoji.pickerKey,
                     onEmojiSelected: (_, emoji) {
-                      controller.value = _typeAtSelection(
-                        controller.value,
-                        emoji.emoji,
-                        maxLength: maxLength,
+                      _edit(
+                        _typeAtSelection(
+                          controller.value,
+                          emoji.emoji,
+                          maxLength: maxLength,
+                        ),
                       );
                       recentEmoji.picked(emoji);
                     },
                     onBackspacePressed: () =>
-                        controller.value = _deleteBackward(controller.value),
+                        _edit(_deleteBackward(controller.value)),
                     config: Config(
                       height: constraints.maxHeight,
                       locale: Localizations.localeOf(context),
@@ -228,8 +242,9 @@ class ComposerEmojiPanel extends StatelessWidget {
                                   config: config,
                                   state: state,
                                   tabController: tabController,
-                                  onDeleteWord: () => controller.value =
-                                      _deleteWordBackward(controller.value),
+                                  onDeleteWord: () => _edit(
+                                    _deleteWordBackward(controller.value),
+                                  ),
                                 ),
                       ),
                       // The delete key sits in the category bar, and searching would

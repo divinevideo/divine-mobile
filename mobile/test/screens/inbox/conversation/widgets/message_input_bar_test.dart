@@ -432,6 +432,7 @@ void main() {
       Future<TextEditingController> pumpEmojiBar(
         WidgetTester tester, {
         bool showEmojiPicker = true,
+        ValueChanged<String>? onChanged,
       }) async {
         final controller = TextEditingController();
         addTearDown(controller.dispose);
@@ -441,6 +442,7 @@ void main() {
             controller: controller,
             actions: [if (showEmojiPicker) const MessageInputEmojiAction()],
             onSend: (_) {},
+            onChanged: onChanged,
           ),
         );
         await tester.showKeyboard(find.byType(TextField));
@@ -610,6 +612,108 @@ void main() {
 
         expect(find.text('🏁'), findsOneWidget);
         expect(find.text('😀'), findsNothing);
+      });
+
+      group('reports its edits like typing', () {
+        testWidgets('a picked emoji', (tester) async {
+          final changes = <String>[];
+          final controller = await pumpEmojiBar(
+            tester,
+            onChanged: changes.add,
+          );
+          controller.value = const TextEditingValue(
+            text: 'Hi',
+            selection: TextSelection.collapsed(offset: 2),
+          );
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(changes, ['Hi😀']);
+        });
+
+        testWidgets('the delete key', (tester) async {
+          final changes = <String>[];
+          final controller = await pumpEmojiBar(
+            tester,
+            onChanged: changes.add,
+          );
+          controller.value = const TextEditingValue(
+            text: 'Hey!',
+            selection: TextSelection.collapsed(offset: 4),
+          );
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+
+          expect(changes, ['Hey']);
+        });
+
+        testWidgets('holding the delete key', (tester) async {
+          final changes = <String>[];
+          final controller = await pumpEmojiBar(
+            tester,
+            onChanged: changes.add,
+          );
+          controller.value = const TextEditingValue(
+            text: 'see you soon',
+            selection: TextSelection.collapsed(offset: 12),
+          );
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.longPress(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+
+          expect(changes, ['see you']);
+        });
+
+        testWidgets('nothing when the delete key finds nothing to delete', (
+          tester,
+        ) async {
+          final changes = <String>[];
+          await pumpEmojiBar(tester, onChanged: changes.add);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+
+          expect(changes, isEmpty);
+        });
+      });
+
+      testWidgets('closes when a new focus node takes over without focus', (
+        tester,
+      ) async {
+        final first = FocusNode();
+        final second = FocusNode();
+        addTearDown(first.dispose);
+        addTearDown(second.dispose);
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        MessageInputBar bar(FocusNode node) => MessageInputBar(
+          controller: controller,
+          focusNode: node,
+          actions: const [MessageInputEmojiAction()],
+          onSend: (_) {},
+        );
+        await pumpBar(tester, bar(first));
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        expect(find.byType(ComposerEmojiPanel), findsOneWidget);
+
+        await pumpBar(tester, bar(second));
+        await tester.pumpAndSettle();
+
+        expect(second.hasFocus, isFalse);
+        expect(find.byType(ComposerEmojiPanel), findsNothing);
       });
 
       testWidgets('the delete key removes the character before the cursor', (
@@ -1310,6 +1414,44 @@ void main() {
         await tester.enterText(find.byType(TextField), 'hi');
 
         expect(changes, ['hi']);
+      });
+
+      testWidgets('offers send for text already in the controller', (
+        tester,
+      ) async {
+        final controller = TextEditingController(text: 'A draft');
+        addTearDown(controller.dispose);
+        String? sent;
+        await pumpBar(
+          tester,
+          MessageInputBar(controller: controller, onSend: (t) => sent = t),
+        );
+
+        expect(sendEnabled(tester), isTrue);
+        await tester.tap(sendButton());
+        await tester.pump();
+
+        expect(sent, 'A draft');
+      });
+
+      testWidgets('starts fresh when it goes back to its own controller', (
+        tester,
+      ) async {
+        final external = TextEditingController();
+        addTearDown(external.dispose);
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
+        await tester.enterText(find.byType(TextField), 'Typed before');
+
+        await pumpBar(
+          tester,
+          MessageInputBar(controller: external, onSend: (_) {}),
+        );
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
+
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty,
+        );
       });
 
       testWidgets('sends from the keyboard action when asked to', (
