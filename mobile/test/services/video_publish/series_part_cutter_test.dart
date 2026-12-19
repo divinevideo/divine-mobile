@@ -113,6 +113,53 @@ void main() {
         },
       );
 
+      for (final proven in ['{"videoHash":"part"}', null]) {
+        test(
+          "adds the poster's identity to a part's proof "
+          '${proven == null ? 'its render left unproven' : 'once it is proven'}',
+          () async {
+            final steps = <String>[];
+            final attached = <(String, String?)>[];
+            final cutter = SeriesPartCutter(
+              render: (outputPath, _) async =>
+                  File(outputPath).writeAsStringSync('cut'),
+              prove:
+                  ({
+                    required clip,
+                    required clips,
+                    required editorStateHistory,
+                  }) async {
+                    steps.add('prove');
+                    return proven;
+                  },
+              attachCreatorIdentity:
+                  ({required filePath, proofManifestJson}) async {
+                    steps.add('attach');
+                    attached.add((filePath, proofManifestJson));
+                    return '{"videoHash":"part","creator":"poster"}';
+                  },
+              outputDirectory: () async => outputDirectory,
+            );
+
+            final part = await cutter.cut(
+              _seriesDraft(),
+              _window,
+              'publish_1_part2',
+            );
+
+            // The binding hashes the file, which signing the edit rewrites.
+            expect(steps, ['prove', 'attach']);
+            final (filePath, proof) = attached.single;
+            expect(filePath, part.clip.video?.file?.path);
+            expect(proof, proven);
+            expect(
+              part.proofManifestJson,
+              '{"videoHash":"part","creator":"poster"}',
+            );
+          },
+        );
+      }
+
       test(
         'clips and rebases timed hit regions with their geometry and audience',
         () async {

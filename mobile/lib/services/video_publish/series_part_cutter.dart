@@ -10,6 +10,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:path/path.dart' as p;
@@ -34,24 +35,32 @@ typedef ProveSeriesPart = Future<String?> Function({
 /// Cuts the parts of a 60s render into videos of their own (#8105).
 class SeriesPartCutter {
   /// Creates a cutter. The defaults render and prove on the device.
+  ///
+  /// [attachCreatorIdentity] adds the poster's identity to each part's proof,
+  /// as a post's proof carries it. Without it a part names no creator.
   const SeriesPartCutter({
     RenderSeriesPart render = VideoEditorRenderService.cancelAndRender,
     ProveSeriesPart prove = VideoEditorRenderService.reproofRenderedClip,
+    AttachCreatorIdentity? attachCreatorIdentity,
     Future<Directory> Function() outputDirectory =
         getApplicationDocumentsDirectory,
   }) : _render = render,
        _prove = prove,
+       _attachCreatorIdentity = attachCreatorIdentity,
        _outputDirectory = outputDirectory;
 
   final RenderSeriesPart _render;
   final ProveSeriesPart _prove;
+  final AttachCreatorIdentity? _attachCreatorIdentity;
   final Future<Directory> Function() _outputDirectory;
 
   /// Cuts [window] out of the render of [series] into a file of its own, as
   /// the video of the part whose draft is [partId].
   ///
   /// The part is proven as an edit of the completed render, preserving its
-  /// full composition history and its decision about unattested sources.
+  /// full composition history and its decision about unattested sources,
+  /// and then gains the identity of the account posting it: the binding
+  /// covers one file, so the render's cannot stand for its parts (#12201).
   ///
   /// Throws a [VideoRenderFailedException] when the cut fails, and a
   /// [StateError] when [series] has no render.
@@ -116,11 +125,19 @@ class SeriesPartCutter {
         duration: window.duration,
         stickerRegions: _regionsInWindow(rendered.stickerRegions, window),
       );
-      final proof = await _prove(
+      final proven = await _prove(
         clip: clip,
         clips: [rendered],
         editorStateHistory: series.editorStateHistory,
       );
+      // After the edit is signed, which rewrites the file the binding hashes.
+      final attachCreatorIdentity = _attachCreatorIdentity;
+      final proof = attachCreatorIdentity == null
+          ? proven
+          : await attachCreatorIdentity(
+              filePath: cutPath,
+              proofManifestJson: proven,
+            );
       handedOff = true;
       return (clip: clip, proofManifestJson: proof);
     } on VideoRenderFailedException {

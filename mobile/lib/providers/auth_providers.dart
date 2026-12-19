@@ -39,6 +39,7 @@ import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/secure_storage_options.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/web_auth_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -452,6 +453,20 @@ final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
   ref.onDispose(httpClient.close);
   return client;
 });
+
+/// Adds the identity of the account posting a video to the video's proof.
+///
+/// The binding, the NIP-05 and the verifier are read for each video rather
+/// than when this provider is built, so none of them is watched here.
+final creatorIdentityProofProvider = Provider<CreatorIdentityProof>(
+  (ref) => CreatorIdentityProof(
+    createBinding: (filePath) =>
+        ref.read(c2paCreatorBindingFactoryProvider).create(filePath),
+    nip05: () => ref.read(authServiceProvider).currentProfile?.nip05,
+    verifyClaims: (request) =>
+        ref.read(cawgVerifierClientProvider).verifyClaims(request),
+  ),
+);
 
 /// Provider that sets Zendesk user identity when auth state changes.
 ///
