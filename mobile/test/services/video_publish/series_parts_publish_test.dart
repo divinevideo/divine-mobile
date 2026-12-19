@@ -719,6 +719,63 @@ void main() {
         expect(published, ['publish_1_part3', 'publish_1_part4']);
       });
 
+      test('posts all of the remaining clip at its original episode index after a deletion', () async {
+        final remaining = _clip('remaining', const Duration(seconds: 6));
+        final retry = _seriesDraft(
+          seriesPartsPublished: 1,
+          seriesPublishedUntil: Duration.zero,
+          seriesParts: const {
+            1: VideoSeriesPartDetails(
+              title: 'Second',
+              coverTimestamp: Duration(seconds: 2),
+            ),
+          },
+        ).copyWith(clips: [remaining], finalRenderedClip: remaining);
+        final restored = DivineVideoDraft.fromJson(retry.toJson(), '/tmp');
+        final published = <DivineVideoDraft>[];
+        await publisher().publish(restored, (part) async {
+          published.add(part);
+          return const PublishSuccess();
+        });
+        expect(cuts, [(_windows.first, 'publish_1_part2')]);
+        expect(published.single.title, 'Second');
+        expect(published.single.thumbnailTimestamp, const Duration(seconds: 2));
+      });
+
+      test(
+        'a stale checkpoint cannot report success without publishing',
+        () async {
+          final retry =
+              _seriesDraft(
+                seriesPartsPublished: 1,
+                seriesPublishedUntil: const Duration(seconds: 6),
+              ).copyWith(
+                finalRenderedClip: _clip('shorter', const Duration(seconds: 6)),
+              );
+          final result = await publisher().publish(
+            retry,
+            (_) async => const PublishSuccess(),
+          );
+          expect(result, isA<PublishError>());
+          expect(cuts, isEmpty);
+        },
+      );
+
+      test('adding the final pending episode completes the retry without a new cut', () async {
+        final retry = _seriesDraft(
+          seriesPartsPublished: 3,
+          seriesEpisodeNotAdded: 'episode',
+          seriesPublishedUntil: const Duration(seconds: 20),
+        );
+        final result = await publisher(addEpisode: (_, _) async => true)
+            .publish(
+              retry,
+              (_) async => const PublishSuccess(),
+            );
+        expect(result, isA<PublishSuccess>());
+        expect(cuts, isEmpty);
+      });
+
       test('cuts the rest from where the parts out end when a cut moved '
           'since', () async {
         when(() => drafts.getDraftById('publish_1')).thenAnswer(

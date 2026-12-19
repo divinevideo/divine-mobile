@@ -4014,6 +4014,41 @@ void main() {
           );
         });
 
+        for (final delete in [true, false]) {
+          test(
+            'repositions the checkpoint after ${delete ? 'deleting' : 'trimming'} the published clip',
+            () async {
+              final original = draftWith(null);
+              final first = original.clips.single.copyWith(
+                duration: const Duration(seconds: 6),
+              );
+              final next = first.copyWith(id: 'next');
+              when(() => mockDraftStorage.getDraftById('draft-series'))
+                  .thenAnswer(
+                    (_) async => original.copyWith(
+                      clips: [first, next],
+                      maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                      seriesPartsPublished: 1,
+                      seriesPublishedUntil: const Duration(seconds: 6),
+                    ),
+                  );
+              final notifier = container.read(videoEditorProvider.notifier);
+              await notifier.restoreDraft('draft-series');
+              container.read(clipManagerProvider.notifier).replaceClips([
+                if (!delete)
+                  first.copyWith(trimEnd: const Duration(seconds: 2)),
+                next,
+              ], autosave: false);
+              final saved = notifier.getActiveDraft(isAutosave: true);
+              expect(saved.seriesPartsPublished, 1);
+              expect(
+                saved.seriesPublishedUntil,
+                Duration(seconds: delete ? 0 : 4),
+              );
+            },
+          );
+        }
+
         test('keeps the parts of a 60s draft already out', () async {
           when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
             (_) async => draftWith(null).copyWith(

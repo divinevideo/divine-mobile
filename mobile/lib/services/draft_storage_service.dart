@@ -662,8 +662,9 @@ class DraftStorageService {
       );
     }
 
-    return _clearUnusableFinalRenderedClip(
-      draft.copyWith(clips: validClips, skipUpdateLastModified: true),
+    return _clearUnusableFinalRenderedClip(draft).copyWith(
+      clips: validClips,
+      skipUpdateLastModified: true,
     );
   }
 
@@ -697,8 +698,9 @@ class DraftStorageService {
       );
     }
 
-    return _clearUnusableFinalRenderedClip(
-      draft.copyWith(clips: validClips, skipUpdateLastModified: true),
+    return _clearUnusableFinalRenderedClip(draft).copyWith(
+      clips: validClips,
+      skipUpdateLastModified: true,
     );
   }
 

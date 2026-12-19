@@ -978,7 +978,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
           ? state.seriesEpisodeNotAdded
           : null,
       seriesPublishedUntil: _clipManager.postsAsSeries
-          ? state.seriesPublishedUntil
+          ? state.seriesPublishedUntilFor(_clips)
           : null,
     );
   }
@@ -1593,6 +1593,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
                 ScheduleTimeValidation.ok
         ? savedScheduledAt
         : null;
+    final resumePosition = draft.seriesResumePosition;
     final restoredTags = HashtagExtractor.normalizeVideoHashtags(
       draft.hashtags,
     ).toSet();
@@ -1643,8 +1644,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       seriesPartsPublished: draft.seriesPartsPublished,
       seriesEpisodeNotAdded: draft.seriesEpisodeNotAdded,
       clearSeriesEpisodeNotAdded: draft.seriesEpisodeNotAdded == null,
-      seriesPublishedUntil: draft.seriesPublishedUntil,
-      clearSeriesPublishedUntil: draft.seriesPublishedUntil == null,
+      seriesOriginalClips: resumePosition == null ? const [] : draft.clips,
+      seriesPublishedUntil: resumePosition,
+      clearSeriesPublishedUntil: resumePosition == null,
     );
 
     // Restoring is read-only: don't autosave here. An autosave would bump the

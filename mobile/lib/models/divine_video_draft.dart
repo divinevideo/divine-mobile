@@ -20,7 +20,9 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -350,7 +352,7 @@ class DivineVideoDraft {
         _ => null,
       },
       seriesPublishedUntil: switch (json['seriesPublishedUntilMs']) {
-        final int ms when ms > 0 => Duration(milliseconds: ms),
+        final int ms when ms >= 0 => Duration(milliseconds: ms),
         _ => null,
       },
       customThumbnailPath: resolvePath(
@@ -562,6 +564,34 @@ class DivineVideoDraft {
   /// which goes on after its first [seriesPartsPublished] parts.
   final Duration? seriesPublishedUntil;
 
+  /// Resolve count-only drafts against the original cuts before the editor
+  /// can move them or remove footage.
+  Duration? get seriesResumePosition {
+    if (seriesPublishedUntil != null || !postsAsSeries) {
+      return seriesPublishedUntil;
+    }
+    final posted =
+        seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1);
+    if (posted == 0) return null;
+    final duration =
+        finalRenderedClip?.duration ??
+        TransitionTimelineMap.fromClips(
+          clips,
+          maxOutputDuration: maxOutputDuration!,
+        ).loopPoint;
+    final windows = videoSeriesPartWindows(duration, cuts: seriesCuts);
+    return posted <= windows.length ? windows[posted - 1].end : null;
+  }
+
+  /// The checkpoint expressed on a replacement timeline, including when
+  /// media validation drops a missing source before a Library post.
+  Duration? seriesPublishedUntilFor(List<DivineVideoClip> edited) =>
+      seriesCheckpointAfterEdit(
+        until: seriesResumePosition,
+        original: clips,
+        edited: edited,
+      );
+
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
 
@@ -717,7 +747,14 @@ class DivineVideoDraft {
     seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
         ? null
         : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
-    seriesPublishedUntil: seriesPublishedUntil ?? this.seriesPublishedUntil,
+    seriesPublishedUntil:
+        seriesPublishedUntil ??
+        (clips == null ||
+                (this.finalRenderedClip != null &&
+                    !clearFinalRenderedClip &&
+                    finalRenderedClip == null)
+            ? this.seriesPublishedUntil
+            : seriesPublishedUntilFor(clips)),
   );
 
   static const _sentinel = Object();
