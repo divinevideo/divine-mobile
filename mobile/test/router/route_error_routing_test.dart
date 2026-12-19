@@ -1,5 +1,5 @@
-// ABOUTME: Localized route error UI for unknown paths via GoRouter.errorBuilder
-// ABOUTME: Covers GoRouter.errorBuilder and RouteErrorScreen from app routes (#3371)
+// ABOUTME: Localized route error UI for unknown paths via GoRouter.errorPageBuilder
+// ABOUTME: Covers routeErrorPage and RouteErrorScreen from app routes (#3371, #9602)
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +33,7 @@ void main() {
   }
 
   group(RouteErrorScreen, () {
-    testWidgets('errorBuilder shows RouteErrorScreen for unknown location', (
+    testWidgets('error page shows RouteErrorScreen for unknown location', (
       tester,
     ) async {
       final strings = AppLocalizationsEn();
@@ -60,6 +60,32 @@ void main() {
 
       expect(find.byType(RouteErrorScreen), findsOneWidget);
       expect(find.text(strings.routeUnknownPath), findsOneWidget);
+    });
+
+    // routeErrorPage has no transition, so the route normaliser's rescue back
+    // into the tab shell cannot meet the leaving shell (#9602).
+    testWidgets('the app router builds its error page with routeErrorPage', (
+      tester,
+    ) async {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(authenticatedAuth()),
+          currentMinorAccountReviewStatusProvider.overrideWith(
+            (ref) async => MinorAccountReviewStatus.active(),
+          ),
+          currentAccountDeletionAttemptProvider.overrideWith(
+            (ref) async => null,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(currentMinorAccountReviewStatusProvider.future);
+
+      await _pumpRouter(tester, container);
+
+      final builder = container.read(goRouterProvider).routerDelegate.builder;
+      expect(builder.errorPageBuilder, same(routeErrorPage));
+      expect(builder.errorBuilder, isNull);
     });
   });
 
