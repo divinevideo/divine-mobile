@@ -15,7 +15,7 @@ import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/utils/dead_image_hosts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/avatar_failure_cache.dart';
-import 'package:openvine/widgets/avatar_new_videos.dart';
+import 'package:openvine/widgets/avatar_unwatched_videos.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -179,7 +179,7 @@ class UserAvatar extends StatelessWidget {
             repository != null &&
             repository.accepts(author) &&
             size > 0
-        ? AvatarNewVideos(
+        ? AvatarUnwatchedVideos(
             repository: repository,
             author: author,
             playingVideoId: playingVideoId,

@@ -16,8 +16,8 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-class AvatarNewVideos extends StatefulWidget {
-  const AvatarNewVideos({
+class AvatarUnwatchedVideos extends StatefulWidget {
+  const AvatarUnwatchedVideos({
     required this.repository,
     required this.author,
     required this.size,
@@ -35,10 +35,10 @@ class AvatarNewVideos extends StatefulWidget {
   final Widget child;
 
   @override
-  State<AvatarNewVideos> createState() => _AvatarNewVideosState();
+  State<AvatarUnwatchedVideos> createState() => _AvatarUnwatchedVideosState();
 }
 
-class _AvatarNewVideosState extends State<AvatarNewVideos> {
+class _AvatarUnwatchedVideosState extends State<AvatarUnwatchedVideos> {
   final _visibilityKey = UniqueKey();
   bool _visible = false;
 

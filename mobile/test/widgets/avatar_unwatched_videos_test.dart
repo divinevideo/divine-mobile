@@ -11,7 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
-import 'package:openvine/widgets/avatar_new_videos.dart';
+import 'package:openvine/widgets/avatar_unwatched_videos.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
