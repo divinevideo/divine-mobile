@@ -13,6 +13,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
@@ -70,6 +71,7 @@ class VideoEditorProviderState {
     this.seriesPartsPublished = 0,
     this.seriesEpisodeNotAdded,
     this.seriesPublishedUntil,
+    this.seriesOriginalClips = const [],
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
@@ -383,6 +385,16 @@ class VideoEditorProviderState {
   /// [DivineVideoDraft.seriesPublishedUntil].
   final Duration? seriesPublishedUntil;
 
+  /// Timeline the checkpoint belongs to, unchanged across undo and redo.
+  final List<DivineVideoClip> seriesOriginalClips;
+
+  Duration? seriesPublishedUntilFor(List<DivineVideoClip> clips) =>
+      seriesCheckpointAfterEdit(
+        until: seriesPublishedUntil,
+        original: seriesOriginalClips,
+        edited: clips,
+      );
+
   /// Whether the video is valid and ready to be posted.
   ///
   /// Returns true if:
@@ -520,6 +532,7 @@ class VideoEditorProviderState {
     String? seriesEpisodeNotAdded,
     bool clearSeriesEpisodeNotAdded = false,
     Duration? seriesPublishedUntil,
+    List<DivineVideoClip>? seriesOriginalClips,
     bool clearSeriesPublishedUntil = false,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
@@ -622,6 +635,7 @@ class VideoEditorProviderState {
       seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
           ? null
           : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
+      seriesOriginalClips: seriesOriginalClips ?? this.seriesOriginalClips,
       seriesPublishedUntil: clearSeriesPublishedUntil
           ? null
           : (seriesPublishedUntil ?? this.seriesPublishedUntil),
