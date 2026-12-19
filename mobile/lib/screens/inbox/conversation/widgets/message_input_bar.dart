@@ -531,98 +531,105 @@ class _MessageInputBarState extends State<MessageInputBar>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    decoration: BoxDecoration(
-                      color: context.vineColors.surfaceContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ?widget.attachments,
-                        // Field honours font scaling (#4620): no
-                        // withNoTextScaling.
-                        _FieldSemantics(
-                          identifier: widget.fieldSemanticIdentifier,
-                          label: widget.fieldSemanticLabel,
-                          hint: widget.fieldSemanticHint,
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            enabled: widget.enabled,
-                            // Read-only keeps the keyboard down while the emoji
-                            // panel stands in for it; the cursor stays.
-                            readOnly: _emojiOpen && _hasSoftKeyboard,
-                            showCursor: true,
-                            onTap: _emojiOpen ? _showKeyboard : null,
-                            onChanged: widget.onChanged,
-                            style: VineTheme.bodyLargeFont(
-                              color: context.vineColors.primaryText,
-                            ),
-                            cursorColor: context.vineColors.accentPositive,
-                            keyboardType: TextInputType.multiline,
-                            textCapitalization: widget.textCapitalization,
-                            // DMs: Return = newline; send via button only
-                            // (#4620).
-                            textInputAction: widget.sendsOnEnter
-                                ? TextInputAction.send
-                                : TextInputAction.newline,
-                            onSubmitted: widget.sendsOnEnter
-                                ? (_) => _handleSend()
-                                : null,
-                            // A raw TextField leaves spell check off unless a
-                            // config is passed.
-                            spellCheckConfiguration: widget.checksSpelling
-                                ? DivineTextField.defaultSpellCheckConfiguration
-                                : null,
-                            minLines: 1,
-                            maxLines: 5,
-                            maxLength: widget.maxLength,
-                            buildCounter: _buildCounter,
-                            contextMenuBuilder: widget.offersFormatting
-                                ? _buildContextMenu
-                                : _buildPlainContextMenu,
-                            decoration: InputDecoration(
-                              hintText:
-                                  widget.hintText ??
-                                  context.l10n.dmMessageInputHint,
-                              hintStyle: VineTheme.bodyLargeFont(
-                                color: context.vineColors.onSurfaceMuted,
-                              ),
-                              border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
+              // With less room than it wants, the bar gives up lines of text:
+              // the field scrolls, and the actions and send stay in view.
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      decoration: BoxDecoration(
+                        color: context.vineColors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ?widget.attachments,
+                          // Field honours font scaling (#4620): no
+                          // withNoTextScaling.
+                          Flexible(
+                            child: _FieldSemantics(
+                              identifier: widget.fieldSemanticIdentifier,
+                              label: widget.fieldSemanticLabel,
+                              hint: widget.fieldSemanticHint,
+                              child: TextField(
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                enabled: widget.enabled,
+                                // Read-only keeps the keyboard down while the emoji
+                                // panel stands in for it; the cursor stays.
+                                readOnly: _emojiOpen && _hasSoftKeyboard,
+                                showCursor: true,
+                                onTap: _emojiOpen ? _showKeyboard : null,
+                                onChanged: widget.onChanged,
+                                style: VineTheme.bodyLargeFont(
+                                  color: context.vineColors.primaryText,
+                                ),
+                                cursorColor: context.vineColors.accentPositive,
+                                keyboardType: TextInputType.multiline,
+                                textCapitalization: widget.textCapitalization,
+                                // DMs: Return = newline; send via button only
+                                // (#4620).
+                                textInputAction: widget.sendsOnEnter
+                                    ? TextInputAction.send
+                                    : TextInputAction.newline,
+                                onSubmitted: widget.sendsOnEnter
+                                    ? (_) => _handleSend()
+                                    : null,
+                                // A raw TextField leaves spell check off unless a
+                                // config is passed.
+                                spellCheckConfiguration: widget.checksSpelling
+                                    ? DivineTextField
+                                          .defaultSpellCheckConfiguration
+                                    : null,
+                                minLines: 1,
+                                maxLines: 5,
+                                maxLength: widget.maxLength,
+                                buildCounter: _buildCounter,
+                                contextMenuBuilder: widget.offersFormatting
+                                    ? _buildContextMenu
+                                    : _buildPlainContextMenu,
+                                decoration: InputDecoration(
+                                  hintText:
+                                      widget.hintText ??
+                                      context.l10n.dmMessageInputHint,
+                                  hintStyle: VineTheme.bodyLargeFont(
+                                    color: context.vineColors.onSurfaceMuted,
+                                  ),
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        ?widget.footer,
-                        _ActionRowReveal(
-                          expanded: expanded,
-                          builder: (reveal) => _ActionRow(
-                            reveal: reveal,
-                            actions: widget.actions,
-                            enabled: widget.enabled && !widget.sending,
-                            emojiOpen: _emojiOpen,
-                            onToggleEmoji: _toggleEmojiPanel,
-                            sending: widget.sending,
-                            onSend: _canSend ? _handleSend : null,
-                            sendSemanticLabel:
-                                widget.sendSemanticLabel ??
-                                context.l10n.dmMessageSendLabel,
-                            sendSemanticIdentifier:
-                                widget.sendSemanticIdentifier,
+                          ?widget.footer,
+                          _ActionRowReveal(
+                            expanded: expanded,
+                            builder: (reveal) => _ActionRow(
+                              reveal: reveal,
+                              actions: widget.actions,
+                              enabled: widget.enabled && !widget.sending,
+                              emojiOpen: _emojiOpen,
+                              onToggleEmoji: _toggleEmojiPanel,
+                              sending: widget.sending,
+                              onSend: _canSend ? _handleSend : null,
+                              sendSemanticLabel:
+                                  widget.sendSemanticLabel ??
+                                  context.l10n.dmMessageSendLabel,
+                              sendSemanticIdentifier:
+                                  widget.sendSemanticIdentifier,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

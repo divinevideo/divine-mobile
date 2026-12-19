@@ -1,6 +1,8 @@
 // ABOUTME: The comments sheet's composer: the DM composer's bar, with a row
 // ABOUTME: of video reply, sticker and emoji under the text, and send at its end.
 
+import 'dart:math' as math;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -94,6 +96,11 @@ class CommentInput extends StatelessWidget {
   /// gap below them.
   static const double _suggestionsGap = 16;
 
+  static const double _dividerHeight = 2;
+
+  /// Room always kept for the suggestions while they are open: about one row.
+  static const double _suggestionRowHeight = 56;
+
   void _handleTextChanged(String text) {
     final cursorPos = controller.selection.baseOffset;
     if (cursorPos >= 0) {
@@ -134,93 +141,112 @@ class CommentInput extends StatelessWidget {
     final l10n = context.l10n;
     final isReplying = replyToDisplayName != null;
     final sticker = pendingSticker;
+    // The room the bar may take: all the sheet gives, less this widget's own
+    // top edge, and less one row of suggestions while they are open. Short of
+    // room, the bar gives up lines of text before anything leaves the screen.
+    final topEdge = mentionSuggestions.isEmpty
+        ? _dividerHeight
+        : _suggestionsGap + _suggestionRowHeight;
     return TextFieldTapRegion(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The sheet leaves the composer's top edge to it: a divider under
-          // the comments, or the suggestions with the same gap above them as
-          // the bar keeps below.
-          if (mentionSuggestions.isEmpty)
-            Divider(height: 2, color: context.vineColors.surfaceContainer)
-          else ...[
-            const SizedBox(height: _suggestionsGap),
-            Flexible(
-              child: MentionOverlay(
-                suggestions: mentionSuggestions,
-                onSelect: _handleMentionSelected,
-                // The same fill as the field below it.
-                backgroundColor: context.vineColors.surfaceContainer,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The sheet leaves the composer's top edge to it: a divider under
+            // the comments, or the suggestions with the same gap above them as
+            // the bar keeps below.
+            if (mentionSuggestions.isEmpty)
+              Divider(
+                height: _dividerHeight,
+                color: context.vineColors.surfaceContainer,
+              )
+            else ...[
+              const SizedBox(height: _suggestionsGap),
+              Flexible(
+                child: MentionOverlay(
+                  suggestions: mentionSuggestions,
+                  onSelect: _handleMentionSelected,
+                  // The same fill as the field below it.
+                  backgroundColor: context.vineColors.surfaceContainer,
+                ),
+              ),
+            ],
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, constraints.maxHeight - topEdge),
+              ),
+              child: MessageInputBar(
+                controller: controller,
+                focusNode: focusNode,
+                // The comments sheet clears the field once the post is accepted.
+                clearOnSend: false,
+                onSend: (_) => onSubmit(),
+                onChanged: _handleTextChanged,
+                canSendWithoutText: sticker != null,
+                textCapitalization: TextCapitalization.sentences,
+                // A new comment is usually one line, so the keyboard's action
+                // key posts it; a reply or an edit keeps it for new lines.
+                sendsOnEnter: !isReplying && !isEditing,
+                // Comments are not read as markdown, and have no DM size limit.
+                offersFormatting: false,
+                maxLength: null,
+                checksSpelling: true,
+                hintText: isEditing
+                    ? l10n.commentsInputHintEdit
+                    : l10n.commentsInputHint,
+                fieldSemanticIdentifier: 'comment_text_field',
+                fieldSemanticLabel: isEditing
+                    ? l10n.commentsInputSemanticLabelEdit
+                    : isReplying
+                    ? l10n.commentsInputSemanticLabelReply
+                    : l10n.commentsInputSemanticLabel,
+                fieldSemanticHint: isEditing
+                    ? l10n.commentsInputSemanticHintEdit
+                    : isReplying
+                    ? l10n.commentsInputSemanticHintReply
+                    : l10n.commentsInputSemanticHint,
+                sendSemanticLabel: l10n.videoOverlayCommentBarSendLabel,
+                sendSemanticIdentifier: 'send_comment_button',
+                // The waiting sticker steps aside while people are suggested, so
+                // the list gets its room; it is still sent, and shows again once
+                // the list closes.
+                attachments: sticker == null || mentionSuggestions.isNotEmpty
+                    ? null
+                    : _PendingSticker(
+                        sticker: sticker,
+                        onRemove: onRemoveSticker,
+                      ),
+                footer: isEditing
+                    ? _EditIndicator(onCancel: onCancelEdit!)
+                    : isReplying
+                    ? _ReplyIndicator(
+                        displayName: replyToDisplayName!,
+                        onCancel: onCancelReply!,
+                      )
+                    : null,
+                // An edit changes only the text.
+                actions: [
+                  if (!isEditing && onVideoReplyPressed != null)
+                    MessageInputButtonAction(
+                      icon: DivineIconName.videoCamera,
+                      semanticLabel: l10n.commentsRecordVideoButtonLabel,
+                      semanticIdentifier: 'record_video_comment_button',
+                      onPressed: onVideoReplyPressed,
+                    ),
+                  if (!isEditing && onStickerPressed != null)
+                    MessageInputButtonAction(
+                      icon: DivineIconName.sticker,
+                      semanticLabel: l10n.dmAttachSticker,
+                      semanticIdentifier: 'comment_sticker_button',
+                      onPressed: onStickerPressed,
+                    ),
+                  const MessageInputEmojiAction(),
+                ],
               ),
             ),
           ],
-          MessageInputBar(
-            controller: controller,
-            focusNode: focusNode,
-            // The comments sheet clears the field once the post is accepted.
-            clearOnSend: false,
-            onSend: (_) => onSubmit(),
-            onChanged: _handleTextChanged,
-            canSendWithoutText: sticker != null,
-            textCapitalization: TextCapitalization.sentences,
-            // A new comment is usually one line, so the keyboard's action
-            // key posts it; a reply or an edit keeps it for new lines.
-            sendsOnEnter: !isReplying && !isEditing,
-            // Comments are not read as markdown, and have no DM size limit.
-            offersFormatting: false,
-            maxLength: null,
-            checksSpelling: true,
-            hintText: isEditing
-                ? l10n.commentsInputHintEdit
-                : l10n.commentsInputHint,
-            fieldSemanticIdentifier: 'comment_text_field',
-            fieldSemanticLabel: isEditing
-                ? l10n.commentsInputSemanticLabelEdit
-                : isReplying
-                ? l10n.commentsInputSemanticLabelReply
-                : l10n.commentsInputSemanticLabel,
-            fieldSemanticHint: isEditing
-                ? l10n.commentsInputSemanticHintEdit
-                : isReplying
-                ? l10n.commentsInputSemanticHintReply
-                : l10n.commentsInputSemanticHint,
-            sendSemanticLabel: l10n.videoOverlayCommentBarSendLabel,
-            sendSemanticIdentifier: 'send_comment_button',
-            // The waiting sticker steps aside while people are suggested, so
-            // the list gets its room; it is still sent, and shows again once
-            // the list closes.
-            attachments: sticker == null || mentionSuggestions.isNotEmpty
-                ? null
-                : _PendingSticker(sticker: sticker, onRemove: onRemoveSticker),
-            footer: isEditing
-                ? _EditIndicator(onCancel: onCancelEdit!)
-                : isReplying
-                ? _ReplyIndicator(
-                    displayName: replyToDisplayName!,
-                    onCancel: onCancelReply!,
-                  )
-                : null,
-            // An edit changes only the text.
-            actions: [
-              if (!isEditing && onVideoReplyPressed != null)
-                MessageInputButtonAction(
-                  icon: DivineIconName.videoCamera,
-                  semanticLabel: l10n.commentsRecordVideoButtonLabel,
-                  semanticIdentifier: 'record_video_comment_button',
-                  onPressed: onVideoReplyPressed,
-                ),
-              if (!isEditing && onStickerPressed != null)
-                MessageInputButtonAction(
-                  icon: DivineIconName.sticker,
-                  semanticLabel: l10n.dmAttachSticker,
-                  semanticIdentifier: 'comment_sticker_button',
-                  onPressed: onStickerPressed,
-                ),
-              const MessageInputEmojiAction(),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

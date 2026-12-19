@@ -168,6 +168,82 @@ void main() {
       );
     });
 
+    group('small phones', () {
+      const sixLines = 'one\ntwo\nthree\nfour\nfive\nsix';
+      final people = List.generate(
+        5,
+        (i) => MentionSuggestion(
+          pubkey: testPubkeyFromSeed(i + 1),
+          displayName: 'Person $i',
+        ),
+      );
+
+      // The room the comments sheet leaves its composer above the keyboard:
+      // 93% of the screen, less the header and the keyboard with its gap.
+      for (final (name, room, sticker, suggestions) in [
+        ('375x667 with a sticker and six lines', 284.0, true, false),
+        ('320x568 with a sticker and six lines', 236.0, true, false),
+        ('320x568 with suggestions and six lines', 236.0, false, true),
+        (
+          '320x568 with a sticker, suggestions and six lines',
+          236.0,
+          true,
+          true,
+        ),
+      ]) {
+        testWidgets('keeps the whole composer in view on $name', (
+          tester,
+        ) async {
+          controller.text = sixLines;
+          await tester.pumpWidget(
+            input(
+              availableHeight: room,
+              onVideoReplyPressed: () {},
+              onStickerPressed: () {},
+              pendingSticker: sticker ? _balloonDog : null,
+              mentionSuggestions: suggestions ? people : const [],
+            ),
+          );
+          await focus(tester);
+
+          expect(tester.takeException(), isNull);
+          final composer = tester.getRect(find.byType(CommentInput));
+          final field = tester.getRect(find.byType(TextField));
+          expect(
+            tester.getRect(_send()).bottom,
+            lessThanOrEqualTo(composer.bottom),
+          );
+          expect(_send().hitTestable(), findsOneWidget);
+          expect(_emoji().hitTestable(), findsOneWidget);
+          // At least one line of text stays readable.
+          expect(field.height, greaterThanOrEqualTo(40));
+          expect(field.top, greaterThanOrEqualTo(composer.top));
+          if (suggestions) {
+            expect(find.text('Person 0').hitTestable(), findsOneWidget);
+          }
+        });
+      }
+
+      testWidgets('keeps all its lines when there is room for them', (
+        tester,
+      ) async {
+        controller.text = sixLines;
+        await tester.pumpWidget(input(pendingSticker: _balloonDog));
+        await focus(tester);
+        final roomy = tester.getRect(find.byType(TextField)).height;
+
+        await tester.pumpWidget(
+          input(pendingSticker: _balloonDog, availableHeight: 284),
+        );
+        await tester.pump();
+
+        expect(
+          tester.getRect(find.byType(TextField)).height,
+          lessThan(roomy),
+        );
+      });
+    });
+
     group('renders', () {
       testWidgets('uses the DM composer bar', (tester) async {
         await tester.pumpWidget(input());
