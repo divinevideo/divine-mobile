@@ -3063,11 +3063,14 @@ class VideoRecorderBloc
     await _readSharedPreferences().setBool(levelEnabledPrefsKey, event.enabled);
   }
 
+  /// The clip reads its look when the camera finishes writing the take.
+  bool get _isLookLocked => state.isShutterActive || state.hasRecordingInFlight;
+
   Future<void> _onShowFiltersChanged(
     VideoRecorderShowFiltersChanged event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
-    if (event.enabled == state.showFilters) return;
+    if (_isLookLocked || event.enabled == state.showFilters) return;
     emit(
       state.copyWith(
         showFilters: event.enabled,
@@ -3199,6 +3202,7 @@ class VideoRecorderBloc
     VideoRecorderCameraSettingsReset event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
+    if (_isLookLocked) return;
     // Through the microphone queue, so a choice tapped before Reset cannot
     // land after it.
     add(const VideoRecorderAudioInputSelected(null));
@@ -3209,6 +3213,8 @@ class VideoRecorderBloc
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
     }
+    // The shutter can start a take while the previous settings are saved.
+    if (_isLookLocked) return;
     // A mode without the Filter and Look sections leaves them for the modes
     // that show them.
     if (state.offersCaptureLook) {
@@ -3231,7 +3237,7 @@ class VideoRecorderBloc
   ) {
     // A tile can receive pointer-up after the shutter starts a take, or
     // the shutter can start between dispatch and handling this event.
-    if (state.isShutterActive || state.hasRecordingInFlight) return;
+    if (_isLookLocked) return;
     emit(state.copyWith(captureLook: event.look));
   }
 
@@ -3242,11 +3248,7 @@ class VideoRecorderBloc
     // A take gets the look the recorder holds when it ends, so the filter
     // stays put while one runs rather than showing one look and keeping
     // another.
-    if (!state.offersFilters ||
-        state.isShutterActive ||
-        state.hasRecordingInFlight) {
-      return;
-    }
+    if (!state.offersFilters || _isLookLocked) return;
     emit(
       state.copyWith(
         captureLook: state.captureLook.withFilterStep(event.step),
