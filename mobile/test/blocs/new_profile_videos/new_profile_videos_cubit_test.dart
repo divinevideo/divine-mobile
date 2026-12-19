@@ -87,201 +87,211 @@ void main() {
     addTearDown(repository.close);
   });
 
-  test(
-    'avatar and card share reads and react to partial and complete playback',
-    () async {
-      stub(Stream.value([second, first, _video(1), _video(0)]));
-      final avatar = observe();
-      final card = observe(playing: first.id);
-      await pumpEventQueue();
-      expect(avatar.state.videos, [second, first]);
-      expect(card.state.videos, [second]);
-      await repository.recordPlayback(first);
-      await pumpEventQueue();
-      expect(avatar.state.videos, [second]);
-      await repository.recordPlayback(second);
-      await pumpEventQueue();
-      expect(avatar.state.videos, isEmpty);
-      expect(card.state.videos, isEmpty);
-      verify(
-        () => videos.watchVideosByAuthors(
-          includeOverflow: true,
-          authorPubkeys: [_person],
-          limit: any(named: 'limit'),
-        ),
-      ).called(1);
-    },
-  );
+  group('watch', () {
+    test(
+      'avatar and card share reads and react to partial and complete playback',
+      () async {
+        stub(Stream.value([second, first, _video(1), _video(0)]));
+        final avatar = observe();
+        final card = observe(playing: first.id);
+        await pumpEventQueue();
+        expect(avatar.state.videos, [second, first]);
+        expect(card.state.videos, [second]);
+        await repository.recordPlayback(first);
+        await pumpEventQueue();
+        expect(avatar.state.videos, [second]);
+        await repository.recordPlayback(second);
+        await pumpEventQueue();
+        expect(avatar.state.videos, isEmpty);
+        expect(card.state.videos, isEmpty);
+        verify(
+          () => videos.watchVideosByAuthors(
+            includeOverflow: true,
+            authorPubkeys: [_person],
+            limit: any(named: 'limit'),
+          ),
+        ).called(1);
+      },
+    );
 
-  test(
-    'a visit alone cannot trigger network reads, first playback can',
-    () async {
-      rows.clear();
-      final avatar = observe();
+    test(
+      'a visit alone cannot trigger network reads, first playback can',
+      () async {
+        rows.clear();
+        final avatar = observe();
+        await pumpEventQueue();
+        verifyZeroInteractions(videos);
+        stub(Stream.value([second, first]));
+        await repository.recordPlayback(first);
+        await pumpEventQueue();
+        expect(avatar.state.videos, [second]);
+      },
+    );
+
+    test('never reads the signed-in account or signed-out history', () async {
+      observe(author: _viewer);
+      when(() => history.ownerPubkey).thenReturn(null);
+      observe();
       await pumpEventQueue();
+      verifyNever(() => history.playbacks(any()));
       verifyZeroInteractions(videos);
-      stub(Stream.value([second, first]));
-      await repository.recordPlayback(first);
-      await pumpEventQueue();
-      expect(avatar.state.videos, [second]);
-    },
-  );
+    });
 
-  test('never reads the signed-in account or signed-out history', () async {
-    observe(author: _viewer);
-    when(() => history.ownerPubkey).thenReturn(null);
-    observe();
-    await pumpEventQueue();
-    verifyNever(() => history.playbacks(any()));
-    verifyZeroInteractions(videos);
-  });
+    test(
+      'batches authors, isolating results, and replays cached answers',
+      () async {
+        rows.add(watched(_other, 'initial'));
+        final otherVideo = _video(4, author: _other);
+        when(
+          () => videos.watchVideosByAuthors(
+            includeOverflow: true,
+            authorPubkeys: [_person, _other],
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => Stream.value([otherVideo, first]));
+        final a = observe();
+        final b = observe(author: _other);
+        await pumpEventQueue();
+        expect(a.state.videos, [first]);
+        expect(b.state.videos, [otherVideo]);
+        final again = observe();
+        await pumpEventQueue();
+        expect(again.state.videos, [first]);
+        verify(() => history.playbacks(any())).called(1);
+      },
+    );
 
-  test(
-    'batches authors, isolating results, and replays cached answers',
-    () async {
-      rows.add(watched(_other, 'initial'));
-      final otherVideo = _video(4, author: _other);
-      when(
-        () => videos.watchVideosByAuthors(
-          includeOverflow: true,
-          authorPubkeys: [_person, _other],
-          limit: any(named: 'limit'),
-        ),
-      ).thenAnswer((_) => Stream.value([otherVideo, first]));
-      final a = observe();
-      final b = observe(author: _other);
-      await pumpEventQueue();
-      expect(a.state.videos, [first]);
-      expect(b.state.videos, [otherVideo]);
-      final again = observe();
-      await pumpEventQueue();
-      expect(again.state.videos, [first]);
-      verify(() => history.playbacks(any())).called(1);
-    },
-  );
+    test(
+      'paginates past 100 newer watched publications with an inclusive cursor',
+      () async {
+        final page = List.generate(100, (i) => _video(102 - i));
+        rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
+        stub(Stream.value(page));
+        when(
+          () => videos.watchVideosByAuthors(
+            includeOverflow: true,
+            authorPubkeys: [_person],
+            limit: 100,
+            until: 3,
+          ),
+        ).thenAnswer((_) => Stream.value([page.last, first]));
+        final card = observe();
+        await pumpEventQueue();
+        expect(card.state.videos, [first]);
+      },
+    );
 
-  test(
-    'paginates past 100 newer watched publications with an inclusive cursor',
-    () async {
-      final page = List.generate(100, (i) => _video(102 - i));
-      rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
-      stub(Stream.value(page));
-      when(
-        () => videos.watchVideosByAuthors(
-          includeOverflow: true,
-          authorPubkeys: [_person],
-          limit: 100,
-          until: 3,
-        ),
-      ).thenAnswer((_) => Stream.value([page.last, first]));
+    test(
+      'an older API page cannot roll back a relay edit in overflow',
+      () async {
+        final page = List.generate(100, (i) => _video(102 - i));
+        rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
+        final original = _video(2, tag: 'original');
+        final edit = original.copyWith(id: 'edit', eventCreatedAt: 103);
+        stub(Stream.value([...page, edit]));
+        when(
+          () => videos.watchVideosByAuthors(
+            includeOverflow: true,
+            authorPubkeys: [_person],
+            limit: 100,
+            until: 3,
+          ),
+        ).thenAnswer((_) => Stream.value([page.last, original]));
+        final card = observe();
+        await pumpEventQueue();
+        expect(card.state.videos.single.id, edit.id);
+      },
+    );
+
+    test('an edit of a watched publication stays watched', () async {
+      final original = _video(2, tag: 'original');
+      rows.add(watched(_person, original.feedDedupKey));
+      stub(Stream.value([_video(5, id: 'revision', tag: 'original')]));
       final card = observe();
       await pumpEventQueue();
-      expect(card.state.videos, [first]);
-    },
-  );
-
-  test('an older API page cannot roll back a relay edit in overflow', () async {
-    final page = List.generate(100, (i) => _video(102 - i));
-    rows.addAll(page.map((v) => watched(_person, v.feedDedupKey)));
-    final original = _video(2, tag: 'original');
-    final edit = original.copyWith(id: 'edit', eventCreatedAt: 103);
-    stub(Stream.value([...page, edit]));
-    when(
-      () => videos.watchVideosByAuthors(
-        includeOverflow: true,
-        authorPubkeys: [_person],
-        limit: 100,
-        until: 3,
-      ),
-    ).thenAnswer((_) => Stream.value([page.last, original]));
-    final card = observe();
-    await pumpEventQueue();
-    expect(card.state.videos.single.id, edit.id);
-  });
-
-  test('an edit of a watched publication stays watched', () async {
-    final original = _video(2, tag: 'original');
-    rows.add(watched(_person, original.feedDedupKey));
-    stub(Stream.value([_video(5, id: 'revision', tag: 'original')]));
-    final card = observe();
-    await pumpEventQueue();
-    expect(card.state.videos, isEmpty);
-  });
-
-  test('discards a stale read when the relays connect', () async {
-    final early = StreamController<List<VideoEvent>>();
-    addTearDown(early.close);
-    stub(early.stream);
-    final card = observe();
-    await pumpEventQueue();
-    stub(
-      Stream.fromIterable([
-        [first],
-        [second, first],
-      ]),
-    );
-    card.refresh();
-    await pumpEventQueue();
-    early.add([]);
-    await pumpEventQueue();
-    expect(card.state.videos, [second, first]);
-  });
-
-  test('expires pending posts while offline, including on reopen', () {
-    fakeAsync((time) {
-      final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;
-      final post = first.copyWith(expirationTimestamp: expires);
-      stub(Stream.value([post]));
-      NewProfileVideosCubit open() => NewProfileVideosCubit(
-        repository: repository,
-        profilePubkey: _person,
-      );
-      final avatar = open();
-      time.flushMicrotasks();
-      expect(avatar.state.videos, [post]);
-      stub(Stream.error(Exception('offline')));
-      avatar.refresh();
-      time.elapse(const Duration(seconds: 3));
-      final reopened = open();
-      time.flushMicrotasks();
-      expect(avatar.state.videos, isEmpty);
-      expect(reopened.state.videos, isEmpty);
-      unawaited(avatar.close());
-      unawaited(reopened.close());
-      time.flushMicrotasks();
+      expect(card.state.videos, isEmpty);
     });
   });
+  group('refresh', () {
+    test('discards a stale read when the relays connect', () async {
+      final early = StreamController<List<VideoEvent>>();
+      addTearDown(early.close);
+      stub(early.stream);
+      final card = observe();
+      await pumpEventQueue();
+      stub(
+        Stream.fromIterable([
+          [first],
+          [second, first],
+        ]),
+      );
+      card.refresh();
+      await pumpEventQueue();
+      early.add([]);
+      await pumpEventQueue();
+      expect(card.state.videos, [second, first]);
+    });
 
-  test('a partial refresh keeps both pages and retries on reopen', () async {
-    stub(Stream.value([first]));
-    final avatar = observe();
-    await pumpEventQueue();
-    Stream<List<VideoEvent>> partial() async* {
-      yield [second];
-      throw Exception('offline');
-    }
+    test('expires pending posts while offline, including on reopen', () {
+      fakeAsync((time) {
+        final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;
+        final post = first.copyWith(expirationTimestamp: expires);
+        stub(Stream.value([post]));
+        NewProfileVideosCubit open() => NewProfileVideosCubit(
+          repository: repository,
+          profilePubkey: _person,
+        );
+        final avatar = open();
+        time.flushMicrotasks();
+        expect(avatar.state.videos, [post]);
+        stub(Stream.error(Exception('offline')));
+        avatar.refresh();
+        time.elapse(const Duration(seconds: 3));
+        final reopened = open();
+        time.flushMicrotasks();
+        expect(avatar.state.videos, isEmpty);
+        expect(reopened.state.videos, isEmpty);
+        unawaited(avatar.close());
+        unawaited(reopened.close());
+        time.flushMicrotasks();
+      });
+    });
 
-    stub(partial());
-    avatar.refresh();
-    await pumpEventQueue();
-    expect(avatar.state.videos, [second, first]);
-    stub(Stream.value([second]));
-    final card = observe();
-    await pumpEventQueue();
-    expect(card.state.videos, [second]);
-    expect(avatar.state.videos, [second]);
-  });
+    test('a partial refresh keeps both pages and retries on reopen', () async {
+      stub(Stream.value([first]));
+      final avatar = observe();
+      await pumpEventQueue();
+      Stream<List<VideoEvent>> partial() async* {
+        yield [second];
+        throw Exception('offline');
+      }
 
-  test('keeps the previous answer through a failed refresh', () async {
-    stub(Stream.value([first]));
-    final card = observe();
-    await pumpEventQueue();
-    stub(Stream.error(Exception('offline')));
-    card.refresh();
-    await pumpEventQueue();
-    expect(card.state.videos, [first]);
-    final reopened = observe();
-    await pumpEventQueue();
-    expect(reopened.state.videos, card.state.videos);
+      stub(partial());
+      avatar.refresh();
+      await pumpEventQueue();
+      expect(avatar.state.videos, [second, first]);
+      stub(partial());
+      final retry = observe();
+      await pumpEventQueue();
+      expect(retry.state.videos, [second, first]);
+      stub(Stream.value([second]));
+      final card = observe();
+      await pumpEventQueue();
+      expect(card.state.videos, [second]);
+      expect(avatar.state.videos, [second]);
+    });
+
+    test('keeps the previous answer through a failed refresh', () async {
+      stub(Stream.value([first]));
+      final card = observe();
+      await pumpEventQueue();
+      stub(Stream.error(Exception('offline')));
+      card.refresh();
+      await pumpEventQueue();
+      expect(card.state.videos, [first]);
+      final reopened = observe();
+      await pumpEventQueue();
+      expect(reopened.state.videos, card.state.videos);
+    });
   });
 }

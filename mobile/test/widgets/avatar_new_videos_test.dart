@@ -77,66 +77,72 @@ void main() {
     content: '',
   );
 
-  testWidgets('keeps the original target and clears after playback', (
-    tester,
-  ) async {
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    final rect = tester.getRect(find.byType(UserAvatar));
-    expect(find.byType(AvatarVideoRing), findsNothing);
-    updates.add([video]);
-    await tester.pump();
-    await tester.pump();
-    expect(tester.getRect(find.byType(AvatarVideoRing)), rect);
-    await tester.tapAt(rect.topLeft + const Offset(2, 2));
-    expect(taps, 1);
-    updates.add([]);
-    await tester.pumpAndSettle();
-    expect(find.byType(AvatarVideoRing), findsNothing);
-    expect(tester.getRect(find.byType(UserAvatar)), rect);
+  group('interactions', () {
+    testWidgets('keeps the original target and clears after playback', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(find.byType(UserAvatar));
+      expect(find.byType(AvatarVideoRing), findsNothing);
+      updates.add([video]);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getRect(find.byType(AvatarVideoRing)), rect);
+      await tester.tapAt(rect.topLeft + const Offset(2, 2));
+      expect(taps, 1);
+      updates.add([]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AvatarVideoRing), findsNothing);
+      expect(tester.getRect(find.byType(UserAvatar)), rect);
+    });
   });
-
-  testWidgets('runs for 1.8 s, rests, then starts again at 5 s', (
-    tester,
-  ) async {
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    updates.add([video]);
-    await tester.pump();
-    await tester.pump();
-    expect(tester.binding.transientCallbackCount, greaterThan(0));
-    await tester.pump(const Duration(milliseconds: 1850));
-    expect(tester.binding.transientCallbackCount, 0);
-    await tester.pump(const Duration(milliseconds: 3100));
-    expect(tester.binding.transientCallbackCount, 0);
-    await tester.pump(const Duration(milliseconds: 60));
-    expect(tester.binding.transientCallbackCount, greaterThan(0));
-    await tester.pumpWidget(const SizedBox.shrink());
-    expect(updates.hasListener, isFalse);
-  });
-
-  for (final size in [17.0, 44.0, 144.0]) {
-    testWidgets('reduce motion keeps a static border at $size', (tester) async {
-      await tester.pumpWidget(app(reduce: true, size: size));
+  group('renders', () {
+    testWidgets('runs for 1.8 s, rests, then starts again at 5 s', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
       await tester.pumpAndSettle();
       updates.add([video]);
-      await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(AvatarVideoRing)), Size.square(size));
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 1850));
       expect(tester.binding.transientCallbackCount, 0);
+      await tester.pump(const Duration(milliseconds: 3100));
+      expect(tester.binding.transientCallbackCount, 0);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(updates.hasListener, isFalse);
     });
-  }
 
-  testWidgets('blocked accounts never request videos', (tester) async {
-    when(() => blocks.canUnblock(author)).thenReturn(true);
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    verifyNever(() => repository.watch(author));
+    for (final size in [17.0, 44.0, 144.0]) {
+      testWidgets('reduce motion keeps a static border at $size', (
+        tester,
+      ) async {
+        await tester.pumpWidget(app(reduce: true, size: size));
+        await tester.pumpAndSettle();
+        updates.add([video]);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(AvatarVideoRing)), Size.square(size));
+        await tester.pump(const Duration(seconds: 5));
+        expect(tester.binding.transientCallbackCount, 0);
+      });
+    }
   });
+  group('visibility', () {
+    testWidgets('blocked accounts never request videos', (tester) async {
+      when(() => blocks.canUnblock(author)).thenReturn(true);
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      verifyNever(() => repository.watch(author));
+    });
 
-  testWidgets('deleted accounts never request videos', (tester) async {
-    await tester.pumpWidget(app(vanished: true));
-    await tester.pumpAndSettle();
-    verifyNever(() => repository.watch(author));
+    testWidgets('deleted accounts never request videos', (tester) async {
+      await tester.pumpWidget(app(vanished: true));
+      await tester.pumpAndSettle();
+      verifyNever(() => repository.watch(author));
+    });
   });
 }

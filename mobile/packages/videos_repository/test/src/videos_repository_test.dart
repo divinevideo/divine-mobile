@@ -26825,7 +26825,7 @@ void main() {
                 (call.positionalArguments.single as List<Filter>).single;
             final refill = filter.until != null;
             return (
-              events: refill ? <Event>[] : [relayVideo(3), relayVideo(2)],
+              events: refill ? [relayVideo(2)] : [relayVideo(3), relayVideo(2)],
               timedOut: refill,
               noRelays: false,
             );
@@ -26849,6 +26849,28 @@ void main() {
               ),
               emitsError(isA<RelayReadUnavailableException>()),
             ]),
+          );
+        },
+      );
+
+      test(
+        'a failed API and empty relays leave the profile retryable',
+        () async {
+          final api = availableApi();
+          answerApi(api, (_) async => throw Exception('offline'));
+          answerRelays([]);
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+          );
+          await expectLater(
+            repo
+                .watchVideosByAuthors(
+                  authorPubkeys: [memberKey(1)],
+                  includeOverflow: true,
+                )
+                .last,
+            throwsA(isA<Exception>()),
           );
         },
       );

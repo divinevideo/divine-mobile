@@ -6332,6 +6332,7 @@ class VideosRepository {
           until: until,
         );
       } on Exception catch (error, stackTrace) {
+        incomplete(error);
         Log.warning(
           'Members feed API read failed; reading relays alone',
           name: 'VideosRepository',
@@ -6568,10 +6569,14 @@ class VideosRepository {
             until: cursor,
           ),
         ], requireAllRelaysSettled: true);
-        if (read.events.isEmpty && (read.noRelays || read.timedOut)) {
-          throw RelayReadUnavailableException(
+        if (read.noRelays || read.timedOut) {
+          final error = RelayReadUnavailableException(
             read.noRelays ? 'no relay took the read' : 'the read timed out',
           );
+          if (read.events.isEmpty) throw error;
+          // A timeout may carry locally cached rows. Keep them for display
+          // without letting that partial answer replace a complete one.
+          onIncomplete(error);
         }
         final fresh = read.events.where((event) => seen.add(event.id)).toList();
         final page = _transformAndFilter(fresh);

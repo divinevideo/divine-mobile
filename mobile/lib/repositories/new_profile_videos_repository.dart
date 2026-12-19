@@ -214,7 +214,7 @@ class NewProfileVideosRepository {
           // The API and relay snapshots can arrive separately.
           for (final author in active.keys) {
             final entry = active[author]!;
-            if (until == null && entry.loaded == null) {
+            if (until == null && entry.videos.isEmpty) {
               entry.replace(found[author]!.values);
             }
           }
