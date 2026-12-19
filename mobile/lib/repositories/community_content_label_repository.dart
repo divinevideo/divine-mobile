@@ -85,11 +85,11 @@ class CommunityContentLabelRepository {
   /// any labels that did cross. A successful query where nothing crossed
   /// returns an empty set.
   Future<Set<String>> communityLabelsForVideo(VideoEvent video) async {
-    final events = await _queryLabelEvents(video);
-    if (events == null) {
+    final read = await _queryLabelEvents(video);
+    if (read == null) {
       throw const CommunityLabelUnavailableException('relay query failed');
     }
-    if (events.isEmpty) return {};
+    final events = read.events;
 
     final authorsByLabel = <String, Set<String>>{};
     for (final event in events) {
@@ -107,7 +107,14 @@ class CommunityContentLabelRepository {
       for (final entry in authorsByLabel.entries)
         if (entry.value.length >= threshold) entry.key: entry.value,
     };
-    if (candidateLabels.isEmpty) return {};
+    if (candidateLabels.isEmpty) {
+      if (!read.isComplete) {
+        throw const CommunityLabelUnavailableException(
+          'relay query incomplete',
+        );
+      }
+      return {};
+    }
 
     final divineByAuthor = await _resolveDivineAuthors(
       candidateLabels.values.expand((authors) => authors).toSet(),
@@ -130,9 +137,9 @@ class CommunityContentLabelRepository {
       if (confirmed + undetermined >= threshold) couldHaveCrossed = true;
     }
 
-    if (couldHaveCrossed) {
+    if (!read.isComplete || couldHaveCrossed) {
       throw CommunityLabelUnavailableException(
-        'identity lookup failed',
+        read.isComplete ? 'identity lookup failed' : 'relay query incomplete',
         surfaced,
       );
     }
@@ -186,7 +193,7 @@ class CommunityContentLabelRepository {
   ) async {
     // A relay failure here degrades to the session-remembered suggestions
     // only, rather than throwing — the "already suggested" hint is advisory.
-    final events = await _queryLabelEvents(video) ?? const <Event>[];
+    final events = (await _queryLabelEvents(video))?.events ?? const <Event>[];
     final labels = <String>{...?_ownSuggestionsThisSession[video.id]};
     for (final event in events.where((event) => event.pubkey == myPubkey)) {
       labels.addAll(_contentWarningValues(event));
@@ -194,9 +201,11 @@ class CommunityContentLabelRepository {
     return labels;
   }
 
-  /// Queries the video's kind 1985 label events, deduped by id. Returns `null`
-  /// when the relay query fails (distinct from a successful empty result).
-  Future<List<Event>?> _queryLabelEvents(VideoEvent video) async {
+  /// Keeps received labels on an incomplete read without treating the result
+  /// as evidence that no additional warning exists.
+  Future<({List<Event> events, bool isComplete})?> _queryLabelEvents(
+    VideoEvent video,
+  ) async {
     try {
       final addressableId = _addressableTargetFor(video);
       final filters = <Filter>[
@@ -204,17 +213,17 @@ class CommunityContentLabelRepository {
         if (addressableId != null && addressableId.isNotEmpty)
           Filter(kinds: [EventKind.label], a: [addressableId]),
       ];
-      // Outer timeout shorter than the SDK's internal one: the SDK swallows
-      // its own TimeoutException and resolves with a (usually empty) partial
-      // list, so a hang would be cached as a genuine "no warnings". A shorter
-      // outer timeout surfaces the hang as our own TimeoutException (caught
-      // below → null → degraded → retried). See queryTimeout doc for the
-      // residual fast-empty limitation.
-      final events = await _nostrClient
-          .queryEvents(filters)
+      final read = await _nostrClient
+          .readEvents(filters, requireAllRelaysSettled: true)
           .timeout(CommunityContentWarningConstants.queryTimeout);
       final seen = <String>{};
-      return events.where((event) => seen.add(event.id)).toList();
+      return (
+        events: read.events.where((event) => seen.add(event.id)).toList(),
+        isComplete:
+            read.isComplete &&
+            read.answeredNetworkRelayCount > 0 &&
+            read.unsentNetworkRelayCount == 0,
+      );
     } on Exception catch (e) {
       Log.warning(
         'community label query failed: $e',

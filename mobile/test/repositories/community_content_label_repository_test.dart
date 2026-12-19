@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event, EventKind, Filter;
+import 'package:nostr_sdk/nostr_sdk.dart'
+    show Event, EventKind, Filter, QueryEnd, QueryResult;
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/community_content_warning_constants.dart';
@@ -82,20 +83,31 @@ void main() {
       ).thenAnswer((_) async => true);
     });
 
+    QueryResult result(List<Event> events) => QueryResult(
+      events: events,
+      endedBy: QueryEnd.complete,
+      answeredNetworkRelayCount: 1,
+    );
+
     void stubQuery(List<Event> events) {
       when(
-        () => nostrClient.queryEvents(any()),
-      ).thenAnswer((_) async => events);
+        () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+      ).thenAnswer((_) async => result(events));
     }
 
     group('communityLabelsForVideo', () {
       test('queries e and a targets for addressable videos', () async {
         final captured = <List<Filter>>[];
-        when(() => nostrClient.queryEvents(captureAny())).thenAnswer((
+        when(
+          () => nostrClient.readEvents(
+            captureAny(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((
           invocation,
         ) async {
           captured.add(invocation.positionalArguments.first as List<Filter>);
-          return const <Event>[];
+          return result(const []);
         });
 
         await repository.communityLabelsForVideo(video);
@@ -111,11 +123,16 @@ void main() {
         when(() => video.shareKind).thenReturn(22);
         when(() => video.isAddressableShareKind).thenReturn(false);
         final captured = <List<Filter>>[];
-        when(() => nostrClient.queryEvents(captureAny())).thenAnswer((
+        when(
+          () => nostrClient.readEvents(
+            captureAny(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((
           invocation,
         ) async {
           captured.add(invocation.positionalArguments.first as List<Filter>);
-          return const <Event>[];
+          return result(const []);
         });
 
         await repository.communityLabelsForVideo(video);
@@ -219,9 +236,57 @@ void main() {
         expect(result, isEmpty);
       });
 
+      for (final end in [QueryEnd.relayClosed, QueryEnd.socketDropped]) {
+        test(
+          'rejects an empty read ended by ${end.name}, then retries',
+          () async {
+            when(
+              () =>
+                  nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+            ).thenAnswer(
+              (_) async => QueryResult(events: const [], endedBy: end),
+            );
+
+            await expectLater(
+              repository.communityLabelsForVideo(video),
+              throwsA(isA<CommunityLabelUnavailableException>()),
+            );
+
+            stubQuery(const []);
+            expect(await repository.communityLabelsForVideo(video), isEmpty);
+          },
+        );
+      }
+
+      test('preserves verified labels even when a relay read drops', () async {
+        when(
+          () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => QueryResult(
+            endedBy: QueryEnd.socketDropped,
+            events: [
+              _labelEvent(authorA, ['gambling'], videoId: videoId),
+              _labelEvent(authorB, ['gambling'], videoId: videoId),
+              _labelEvent(authorC, ['gambling'], videoId: videoId),
+            ],
+          ),
+        );
+
+        await expectLater(
+          repository.communityLabelsForVideo(video),
+          throwsA(
+            isA<CommunityLabelUnavailableException>().having(
+              (error) => error.confirmedLabels,
+              'confirmed labels',
+              {'gambling'},
+            ),
+          ),
+        );
+      });
+
       test('throws CommunityLabelUnavailable when the query fails', () async {
         when(
-          () => nostrClient.queryEvents(any()),
+          () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
         ).thenThrow(Exception('relay down'));
 
         expect(
@@ -238,8 +303,9 @@ void main() {
           // outer timeout must surface it as a degraded result instead.
           fakeAsync((async) {
             when(
-              () => nostrClient.queryEvents(any()),
-            ).thenAnswer((_) => Completer<List<Event>>().future);
+              () =>
+                  nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+            ).thenAnswer((_) => Completer<QueryResult>().future);
 
             Object? caught;
             // Hold the request open so fake time trips the repository timeout;
