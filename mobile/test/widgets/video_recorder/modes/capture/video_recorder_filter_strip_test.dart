@@ -293,6 +293,40 @@ void main() {
         verifyNever(() => recorderBloc.add(any()));
       });
 
+      testWidgets(
+        'a touch interrupting a swipe keeps the selected tile centered',
+        (
+          tester,
+        ) async {
+          await pumpStrip(
+            tester,
+            const VideoRecorderBlocState(showFilters: true),
+          );
+          states.add(
+            const VideoRecorderBlocState(
+              showFilters: true,
+              captureLook: CaptureLook(filter: 'Clarendon'),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 30));
+          final position = tester
+              .state<ScrollableState>(find.byType(Scrollable))
+              .position;
+          expect(position.pixels, inExclusiveRange(0, 34));
+
+          // Touch the strip outside a tile before the swipe reaches halfway.
+          await tester.tapAt(
+            tester.getTopLeft(find.byType(ListView)) + const Offset(100, 10),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.getCenter(tile('Clarendon')).dx, middleOf(tester));
+          verifyNever(() => recorderBloc.add(any()));
+        },
+      );
+
       testWidgets('reverses a swipe before the next tile reaches the middle', (
         tester,
       ) async {

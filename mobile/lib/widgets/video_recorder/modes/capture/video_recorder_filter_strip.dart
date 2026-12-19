@@ -116,6 +116,7 @@ class _FilterRowState extends State<_FilterRow> {
   /// The tile a move started here is heading for. Tiles it passes on the way
   /// are not picks.
   int? _movingTo;
+  int _moveId = 0;
 
   @override
   void initState() {
@@ -183,10 +184,16 @@ class _FilterRowState extends State<_FilterRow> {
       return;
     }
     _movingTo = index;
+    final moveId = ++_moveId;
     _controller
         .animateTo(offset, duration: _scrollDuration, curve: Curves.easeOut)
         .whenComplete(() {
-          if (_movingTo == index) _movingTo = null;
+          if (!mounted || moveId != _moveId || _movingTo != index) return;
+          _movingTo = null;
+          // Touching the strip cancels animateTo, even when the finger
+          // lifts without dragging. Finish the pick before the old slot
+          // can snap back under the button.
+          if (_middleIndex != index) _parkOn(name);
         })
         .ignore();
   }
