@@ -6512,11 +6512,16 @@ class VideosRepository {
         }
         // A server ignoring offset must not trap a filtered read in a loop.
         final boundary = page.videos.lastOrNull?.id ?? page.nextCursor;
-        if (boundary != null && boundary == lastBoundary) break;
         // Malformed rows still consume offsets. With no ID or cursor we
         // cannot detect a looping server, so bound consecutive blind reads.
         unidentifiedPages = boundary == null ? unidentifiedPages + 1 : 0;
-        if (unidentifiedPages >= 10) break;
+        if ((boundary != null && boundary == lastBoundary) ||
+            unidentifiedPages >= 10) {
+          // The server still advertises more rows. Keep usable results
+          // without treating this stop as the end of a profile.
+          onIncomplete(const FunnelcakeException('Author pagination stalled'));
+          break;
+        }
         lastBoundary = boundary;
       }
     }

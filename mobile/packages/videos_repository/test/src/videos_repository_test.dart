@@ -27555,6 +27555,42 @@ void main() {
           },
         );
 
+        for (final malformed in [false, true]) {
+          test(
+            'reports incomplete profile pagination after '
+            '${malformed ? "unidentified pages" : "a repeated filtered page"}',
+            () async {
+              final api = availableApi();
+              var reads = 0;
+              answerApi(api, (_) async {
+                if (++reads > 10) return pageOf([]);
+                if (!malformed) return pageOf([statsFor(1)], hasMore: true);
+                return const RecentVideosResponse(
+                  videos: [],
+                  serverItemCount: 1,
+                  hasMore: true,
+                );
+              });
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: api,
+                blockFilter: (_) => true,
+              );
+
+              await expectLater(
+                repo
+                    .watchVideosByAuthors(
+                      authorPubkeys: [memberKey(1)],
+                      publishedAfter: 0,
+                    )
+                    .last,
+                throwsA(isA<FunnelcakeException>()),
+              );
+              expect(reads, malformed ? 10 : 2);
+            },
+          );
+        }
+
         test('advances past malformed rows without a cursor', () async {
           final api = availableApi();
           answerApi(api, (call) async {

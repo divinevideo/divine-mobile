@@ -4,8 +4,11 @@ import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart' show AuthorVideoWatch;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Event;
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
@@ -16,6 +19,10 @@ import '../../helpers/test_pubkeys.dart';
 class _History extends Mock implements ProfileVisitsRepository {}
 
 class _Videos extends Mock implements VideosRepository {}
+
+class _Api extends Mock implements FunnelcakeApiClient {}
+
+class _Relays extends Mock implements NostrClient {}
 
 final String _person = testPubkeyFromSeed(2);
 final String _other = testPubkeyFromSeed(3);
@@ -386,6 +393,62 @@ void main() {
       expect(card.state.videos, [second]);
       expect(avatar.state.videos, [second]);
     });
+
+    test(
+      'a stalled API refresh keeps pending posts and retries on reopen',
+      () async {
+        stub(Stream.value([first]));
+        final avatar = observe();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [first]);
+
+        final api = _Api();
+        final relays = _Relays();
+        when(() => api.isAvailable).thenReturn(true);
+        when(
+          () => api.getVideosByAuthors(
+            authors: [_person],
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+            sort: 'published',
+          ),
+        ).thenAnswer(
+          (call) async => RecentVideosResponse(
+            videos: const [],
+            serverItemCount: 1,
+            nextCursor: 'stalled',
+            hasMore: (call.namedArguments[#offset]! as int) < 2,
+          ),
+        );
+        when(
+          () => relays.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        final source = VideosRepository(
+          nostrClient: relays,
+          funnelcakeApiClient: api,
+        );
+        stub(
+          source.watchVideosByAuthors(
+            authorPubkeys: [_person],
+            publishedAfter: 1,
+          ),
+        );
+        avatar.refresh();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [first]);
+
+        stub(Stream.value([second]));
+        final reopened = observe();
+        await pumpEventQueue();
+        expect(reopened.state.videos, [second]);
+        expect(avatar.state.videos, [second]);
+      },
+    );
 
     test('keeps the previous answer through a failed refresh', () async {
       stub(Stream.value([first]));
