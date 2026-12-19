@@ -111,6 +111,7 @@ class VideoRecorderBlocState extends Equatable {
     this.pictureSettings = const CameraPictureSettings(),
     this.pictureCapabilities = const CameraPictureCapabilities(),
     this.captureLook = const CaptureLook(),
+    this.captureLookFromFilterScroll = false,
     this.isStartingRecording = false,
     this.isStoppingRecording = false,
     this.pendingStopAfterStart = false,
@@ -375,6 +376,9 @@ class VideoRecorderBlocState extends Equatable {
   /// the camera. Only the modes that [offersCaptureLook] act on it: see
   /// [activeCaptureLook].
   final CaptureLook captureLook;
+
+  /// Whether the scrolling filter strip produced the last look change.
+  final bool captureLookFromFilterScroll;
 
   /// True while [VideoRecorderRecordingStartRequested] is in-flight (between
   /// pressing record and the camera reporting the first keyframe).
@@ -739,6 +743,7 @@ class VideoRecorderBlocState extends Equatable {
     CameraPictureSettings? pictureSettings,
     CameraPictureCapabilities? pictureCapabilities,
     CaptureLook? captureLook,
+    bool captureLookFromFilterScroll = false,
     bool? isStartingRecording,
     bool? isStoppingRecording,
     bool? pendingStopAfterStart,
@@ -837,6 +842,9 @@ class VideoRecorderBlocState extends Equatable {
       pictureSettings: pictureSettings ?? this.pictureSettings,
       pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
       captureLook: captureLook ?? this.captureLook,
+      captureLookFromFilterScroll: captureLook == null
+          ? this.captureLookFromFilterScroll
+          : captureLookFromFilterScroll,
       isStartingRecording: isStartingRecording ?? this.isStartingRecording,
       isStoppingRecording: isStoppingRecording ?? this.isStoppingRecording,
       pendingStopAfterStart:
@@ -929,6 +937,7 @@ class VideoRecorderBlocState extends Equatable {
     pictureSettings,
     pictureCapabilities,
     captureLook,
+    captureLookFromFilterScroll,
     isStartingRecording,
     isStoppingRecording,
     pendingStopAfterStart,

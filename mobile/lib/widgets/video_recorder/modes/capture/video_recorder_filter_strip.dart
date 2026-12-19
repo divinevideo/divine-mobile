@@ -148,8 +148,14 @@ class _FilterRowState extends State<_FilterRow> {
     if (_isTakeRunning(bloc.state)) return;
     final look = bloc.state.captureLook;
     final name = _filterNames[index];
-    if (look.filterModel?.name == name) return;
-    bloc.add(VideoRecorderCaptureLookChanged(look.withFilter(name)));
+    // Dispatch each crossing. Several moves can arrive before the Bloc
+    // responds, including a return to the Bloc’s still-current filter.
+    bloc.add(
+      VideoRecorderCaptureLookChanged(
+        look.withFilter(name),
+        fromFilterScroll: true,
+      ),
+    );
     runDetached(
       HapticFeedback.selectionClick(),
       'play filter strip tick',
@@ -207,8 +213,9 @@ class _FilterRowState extends State<_FilterRow> {
       listeners: [
         BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
           listenWhen: (previous, current) =>
+              !current.captureLookFromFilterScroll &&
               previous.captureLook.filterModel?.name !=
-              current.captureLook.filterModel?.name,
+                  current.captureLook.filterModel?.name,
           listener: (context, state) =>
               _bringToMiddle(state.captureLook.filterModel?.name),
         ),

@@ -248,6 +248,45 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('a batched drag reversal keeps the original filter', (
+        tester,
+      ) async {
+        const original = VideoRecorderBlocState(showFilters: true);
+        await pumpStrip(tester, original);
+        final finger = TestPointer(17);
+        final start = tester.getCenter(tile('Juno'));
+        final dispatch = tester.binding.handlePointerEvent;
+        dispatch(finger.down(start));
+        dispatch(finger.move(start - const Offset(24, 0)));
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        expect(position.isScrollingNotifier.value, isTrue);
+
+        // Both moves reach the strip before the Bloc can acknowledge either.
+        final aim = finger.location! + Offset(position.pixels, 0);
+        dispatch(finger.move(aim - const Offset(36, 0)));
+        dispatch(finger.move(aim - const Offset(30, 0)));
+        final picks = verify(
+          () => recorderBloc.add(captureAny()),
+        ).captured.cast<VideoRecorderCaptureLookChanged>();
+        expect(picks.map((event) => event.look.filter), [firstFilter, null]);
+
+        for (final event in picks) {
+          states.add(
+            original.copyWith(
+              captureLook: event.look,
+              captureLookFromFilterScroll: event.fromFilterScroll,
+            ),
+          );
+        }
+        await tester.pump();
+        dispatch(finger.move(aim - const Offset(20, 0)));
+        expect(position.pixels, closeTo(20, 0.5));
+        dispatch(finger.up(timeStamp: const Duration(seconds: 1)));
+        await tester.pumpAndSettle();
+        expect(position.pixels, 0);
+      });
       testWidgets('centers a viewfinder pick made while holding a drag', (
         tester,
       ) async {
@@ -368,6 +407,7 @@ void main() {
           () => recorderBloc.add(
             VideoRecorderCaptureLookChanged(
               CaptureLook(filter: firstFilter, contrast: 0.1),
+              fromFilterScroll: true,
             ),
           ),
         ).called(1);
@@ -396,6 +436,7 @@ void main() {
           picks.last,
           VideoRecorderCaptureLookChanged(
             CaptureLook(filter: CaptureLook.filterChoices[restingIndex]),
+            fromFilterScroll: true,
           ),
         );
       });

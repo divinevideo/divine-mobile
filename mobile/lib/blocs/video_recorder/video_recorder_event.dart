@@ -422,12 +422,18 @@ final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
 /// Sent on every slider tick while dragging and for each filter the strip
 /// picks; the latest one wins.
 final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
-  const VideoRecorderCaptureLookChanged(this.look);
+  const VideoRecorderCaptureLookChanged(
+    this.look, {
+    this.fromFilterScroll = false,
+  });
 
   final CaptureLook look;
 
+  /// True when the scrolling strip already moved to this pick.
+  final bool fromFilterScroll;
+
   @override
-  List<Object?> get props => [look];
+  List<Object?> get props => [look, fromFilterScroll];
 }
 
 /// Moves the look's filter [step] places along the filter strip's order, as a

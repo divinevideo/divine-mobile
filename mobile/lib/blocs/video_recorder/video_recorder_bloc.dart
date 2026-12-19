@@ -3063,14 +3063,15 @@ class VideoRecorderBloc
     await _readSharedPreferences().setBool(levelEnabledPrefsKey, event.enabled);
   }
 
-  /// The clip reads its look when the camera finishes writing the take.
-  bool get _isLookLocked => state.isShutterActive || state.hasRecordingInFlight;
+  /// True through shutter activation and while the camera writes the take.
+  bool get _isTakeInProgress =>
+      state.isShutterActive || state.hasRecordingInFlight;
 
   Future<void> _onShowFiltersChanged(
     VideoRecorderShowFiltersChanged event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
-    if (_isLookLocked || event.enabled == state.showFilters) return;
+    if (_isTakeInProgress || event.enabled == state.showFilters) return;
     emit(
       state.copyWith(
         showFilters: event.enabled,
@@ -3138,7 +3139,8 @@ class VideoRecorderBloc
     VideoRecorderAudioInputSelected event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
-    if (event.id == state.selectedAudioInputId) return;
+    // The microphone queue can reach this choice after the shutter starts.
+    if (_isTakeInProgress || event.id == state.selectedAudioInputId) return;
     await _selectAudioInput(emit, event.id);
   }
 
@@ -3202,7 +3204,7 @@ class VideoRecorderBloc
     VideoRecorderCameraSettingsReset event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
-    if (_isLookLocked) return;
+    if (_isTakeInProgress) return;
     // Through the microphone queue, so a choice tapped before Reset cannot
     // land after it.
     add(const VideoRecorderAudioInputSelected(null));
@@ -3210,12 +3212,12 @@ class VideoRecorderBloc
       emit(state.copyWith(showLevel: false));
       await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);
     }
-    if (_isLookLocked) return;
+    if (_isTakeInProgress) return;
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
     }
     // The shutter can start a take while the previous settings are saved.
-    if (_isLookLocked) return;
+    if (_isTakeInProgress) return;
     // A mode without the Filter and Look sections leaves them for the modes
     // that show them.
     if (state.offersCaptureLook) {
@@ -3225,12 +3227,12 @@ class VideoRecorderBloc
         await _readSharedPreferences().setBool(filtersEnabledPrefsKey, false);
       }
     }
-    if (_isLookLocked) return;
+    if (_isTakeInProgress) return;
     if (state.chosenSlowMotionFrameRate != null) {
       emit(state.copyWith(clearChosenSlowMotionFrameRate: true));
       await _reconcileSlowMotion(emit);
     }
-    if (_isLookLocked) return;
+    if (_isTakeInProgress) return;
     await _applyPictureSettings(emit, const CameraPictureSettings());
   }
 
@@ -3240,11 +3242,16 @@ class VideoRecorderBloc
   ) {
     // A tile can receive pointer-up after the shutter starts a take, or
     // the shutter can start between dispatch and handling this event.
-    if (_isLookLocked) return;
+    if (_isTakeInProgress) return;
     // A slider tick queued before the switch rebuilt can still carry the
     // previous filter. Keep the adjustments without re-enabling that filter.
     final look = state.showFilters ? event.look : event.look.withFilter(null);
-    emit(state.copyWith(captureLook: look));
+    emit(
+      state.copyWith(
+        captureLook: look,
+        captureLookFromFilterScroll: event.fromFilterScroll,
+      ),
+    );
   }
 
   void _onCaptureFilterStepped(
@@ -3254,7 +3261,7 @@ class VideoRecorderBloc
     // A take gets the look the recorder holds when it ends, so the filter
     // stays put while one runs rather than showing one look and keeping
     // another.
-    if (!state.offersFilters || _isLookLocked) return;
+    if (!state.offersFilters || _isTakeInProgress) return;
     emit(
       state.copyWith(
         captureLook: state.captureLook.withFilterStep(event.step),
@@ -3276,8 +3283,12 @@ class VideoRecorderBloc
     required bool enabled,
   }) async {
     emit(state.copyWith(isLowLightBoostEnabled: enabled));
-    await _readSharedPreferences().setBool(lowLightBoostPrefsKey, enabled);
-    await _applyLowLightBoost(emit);
+    // Send the camera command in the same turn. If Reset waits for disk first,
+    // the shutter can start a take before the camera receives the change.
+    await Future.wait<void>([
+      _readSharedPreferences().setBool(lowLightBoostPrefsKey, enabled),
+      _applyLowLightBoost(emit),
+    ]);
   }
 
   /// Hands the low-light boost choice to the camera and shows what the camera
