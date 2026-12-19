@@ -4889,50 +4889,55 @@ void main() {
           );
         });
 
-        test('rerenders a storage-cleared series and preserves the saved part checkpoint', () async {
-          final stale = minuteDraft().copyWith(
-            finalRenderVersion: 1,
-            clearFinalRenderedClip: true,
+        for (final version in [1, DivineVideoDraft.currentFinalRenderVersion]) {
+          test(
+            'rerenders a missing v$version series render and keeps the checkpoint',
+            () async {
+              final stale = minuteDraft().copyWith(
+                finalRenderVersion: version,
+                clearFinalRenderedClip: true,
+              );
+              final saved = stale.copyWith(seriesPartsPublished: 1);
+              when(() => mockDraftService.getDraftById(stale.id))
+                  .thenAnswer((_) async => saved);
+              var renders = 0;
+              retryRender = (draft) async {
+                renders++;
+                expect(
+                  draft.maxOutputDuration,
+                  VideoEditorConstants.seriesMaxDuration,
+                );
+                return draft.copyWith(
+                  finalRenderedClip: _createTestClip().copyWith(
+                    duration: const Duration(seconds: 12),
+                  ),
+                );
+              };
+              expect(
+                await minuteService.publishVideo(draft: stale),
+                isA<PublishSuccess>(),
+              );
+              expect(renders, 1);
+              expect(cuts, [
+                const VideoSeriesPartWindow(
+                  start: Duration(seconds: 6),
+                  end: Duration(seconds: 12),
+                ),
+              ]);
+              expect(steps, ['publish', 'append']);
+              final writes = verify(
+                () => mockDraftService.saveDraft(captureAny()),
+              ).captured.cast<DivineVideoDraft>();
+              expect(
+                writes
+                    .where((draft) => draft.id == stale.id)
+                    .last
+                    .seriesPartsPublished,
+                2,
+              );
+            },
           );
-          final saved = stale.copyWith(seriesPartsPublished: 1);
-          when(() => mockDraftService.getDraftById(stale.id))
-              .thenAnswer((_) async => saved);
-          var renders = 0;
-          retryRender = (draft) async {
-            renders++;
-            expect(
-              draft.maxOutputDuration,
-              VideoEditorConstants.seriesMaxDuration,
-            );
-            return draft.copyWith(
-              finalRenderedClip: _createTestClip().copyWith(
-                duration: const Duration(seconds: 12),
-              ),
-            );
-          };
-          expect(
-            await minuteService.publishVideo(draft: stale),
-            isA<PublishSuccess>(),
-          );
-          expect(renders, 1);
-          expect(cuts, [
-            const VideoSeriesPartWindow(
-              start: Duration(seconds: 6),
-              end: Duration(seconds: 12),
-            ),
-          ]);
-          expect(steps, ['publish', 'append']);
-          final writes = verify(() => mockDraftService.saveDraft(captureAny()))
-              .captured
-              .cast<DivineVideoDraft>();
-          expect(
-            writes
-                .where((draft) => draft.id == stale.id)
-                .last
-                .seriesPartsPublished,
-            2,
-          );
-        });
+        }
 
         test(
           'retains the membership checkpoint when a legacy render fails',

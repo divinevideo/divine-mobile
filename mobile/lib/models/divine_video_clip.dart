@@ -48,6 +48,7 @@ class DivineVideoClip {
     this.trimStart = Duration.zero,
     this.trimEnd = Duration.zero,
     this.sourceStartOffset = Duration.zero,
+    this.splitSourceClipId,
     this.minTrimStart = Duration.zero,
     this.volume = 1,
     this.equalizer = model.EqualizerSettings.none,
@@ -204,6 +205,10 @@ class DivineVideoClip {
   /// timeline thumbnail raster — can stay anchored to the original
   /// recording's timeline instead of re-anchoring at the new file's zero.
   final Duration sourceStartOffset;
+
+  /// ID of the timeline clip these split frames came from. Splitting again
+  /// keeps it, but duplicating starts a separate use of the same file.
+  final String? splitSourceClipId;
 
   /// The lowest [trimStart] this clip may be trimmed back to — its floor within
   /// the source file.
@@ -936,6 +941,7 @@ class DivineVideoClip {
     Duration? trimStart,
     Duration? trimEnd,
     Duration? sourceStartOffset,
+    String? splitSourceClipId,
     Duration? minTrimStart,
     double? volume,
     model.EqualizerSettings? equalizer,
@@ -1024,6 +1030,9 @@ class DivineVideoClip {
       trimStart: trimStart ?? this.trimStart,
       trimEnd: trimEnd ?? this.trimEnd,
       sourceStartOffset: sourceStartOffset ?? this.sourceStartOffset,
+      splitSourceClipId:
+          splitSourceClipId ??
+          (isNewLogicalClip ? null : this.splitSourceClipId),
       minTrimStart: minTrimStart ?? this.minTrimStart,
       volume: volume ?? this.volume,
       equalizer: equalizer ?? this.equalizer,
@@ -1144,6 +1153,7 @@ class DivineVideoClip {
       ..._subMillisecondJson('trimEndUs', trimEnd),
       if (sourceStartOffset > Duration.zero)
         'sourceStartOffsetMs': sourceStartOffset.inMilliseconds,
+      if (splitSourceClipId != null) 'splitSourceClipId': splitSourceClipId,
       if (minTrimStart > Duration.zero)
         'minTrimStartMs': minTrimStart.inMilliseconds,
       'volume': volume,
@@ -1295,6 +1305,7 @@ class DivineVideoClip {
       sourceStartOffset: Duration(
         milliseconds: (json['sourceStartOffsetMs'] as int?) ?? 0,
       ),
+      splitSourceClipId: json['splitSourceClipId'] as String?,
       minTrimStart: Duration(
         milliseconds: (json['minTrimStartMs'] as int?) ?? 0,
       ),

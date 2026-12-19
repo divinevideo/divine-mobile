@@ -751,15 +751,43 @@ class DraftStorageService {
     );
   }
 
+  // The background retry owns the checkpoint until parking transfers it
+  // back to the source, or success consumes both rows. The autosave slot
+  // can already belong to a new recording.
+  Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) {
+    final pending = <String>{};
+    for (final row in rows) {
+      final source = row.sourceDraftId;
+      if (source == null ||
+          (row.maxOutputDurationMs ?? 0) <=
+              VideoEditorConstants.maxDuration.inMilliseconds ||
+          (row.publishStatus != PublishStatus.publishing.name &&
+              row.publishStatus != PublishStatus.failed.name)) {
+        continue;
+      }
+      pending.add(row.id);
+      if (source != VideoEditorConstants.autoSaveId) pending.add(source);
+    }
+    return pending;
+  }
+
+  /// Recheck stale Library actions without loading other editor histories.
+  Future<bool> isPendingSeriesDraft(String id) async {
+    final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
+    return _pendingSeriesDraftIds(rows).contains(id);
+  }
+
   /// Library metadata without decoding or retaining any draft history.
   /// Clip payloads are validated one draft at a time to preserve stop-motion
   /// recovery and missing-media filtering; none escape into Library state.
   Future<List<DraftSummary>> getDraftSummaries() async {
     final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
     final documentsPath = await getDocumentsPath();
+    final pending = _pendingSeriesDraftIds(rows);
     final summaries = <DraftSummary>[];
     final emptyDraftIds = <String>[];
     for (final row in rows) {
+      if (pending.contains(row.id)) continue;
       final clipRows = await _clipsDao.getClipsByDraftId(row.id);
       if (clipRows.isEmpty) {
         emptyDraftIds.add(row.id);

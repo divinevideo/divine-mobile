@@ -28,6 +28,7 @@ class DraftSummary extends Equatable {
     publishStatus: draft.publishStatus,
     clipCount: draft.clips.length,
     canAddToSeries:
+        draft.maxOutputDuration == null &&
         draft.seriesSelection == null &&
         draft.scheduledAt == null &&
         draft.videoReplyContext == null &&
