@@ -330,7 +330,7 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
     if (recoveryStatus != null) {
       emit(state.copyWith(status: recoveryStatus, clearSigningIn: true));
     }
-    await _authService.acceptTerms();
+    if (!await _acceptTermsOrShowError(emit)) return;
     emit(
       state.copyWith(
         status: WelcomeStatus.navigatingToLoginOptions,
@@ -450,7 +450,7 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       name: 'WelcomeBloc',
       category: LogCategory.auth,
     );
-    await _authService.acceptTerms();
+    if (!await _acceptTermsOrShowError(emit)) return;
     emit(state.copyWith(status: WelcomeStatus.navigatingToCreateAccount));
     emit(state.copyWith(status: WelcomeStatus.loaded));
   }
