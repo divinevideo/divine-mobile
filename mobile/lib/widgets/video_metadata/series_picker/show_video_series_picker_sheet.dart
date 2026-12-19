@@ -82,7 +82,7 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
           ),
         ),
       ),
-      body: formOnly ? const NewVideoSeriesForm() : null,
+      body: formOnly ? const NewVideoSeriesForm.forPicker() : null,
       buildScrollBody: formOnly
           ? null
           : (scrollController) =>
@@ -414,7 +414,7 @@ class _FormFittedSheetState extends State<_FormFittedSheet> {
             alignment: Alignment.topCenter,
             child: SafeArea(
               top: false,
-              child: NewVideoSeriesForm(
+              child: NewVideoSeriesForm.forPicker(
                 scrollController: _fields,
                 footer:
                     context.read<VideoSeriesPickerCubit>().publishedEpisode ==
