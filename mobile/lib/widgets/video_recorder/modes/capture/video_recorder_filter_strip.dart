@@ -242,9 +242,11 @@ class _FilterRowState extends State<_FilterRow> {
                     label: name ?? l10n.videoRecorderFilterOriginal,
                     isSelected: name == picked,
                     matrix: filtered.previewMatrix,
-                    onTap: () => context.read<VideoRecorderBloc>().add(
-                      VideoRecorderCaptureLookChanged(filtered),
-                    ),
+                    onTap: () {
+                      final bloc = context.read<VideoRecorderBloc>();
+                      if (_isTakeRunning(bloc.state)) return;
+                      bloc.add(VideoRecorderCaptureLookChanged(filtered));
+                    },
                   ),
                 ),
               );

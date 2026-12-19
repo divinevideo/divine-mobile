@@ -3229,6 +3229,9 @@ class VideoRecorderBloc
     VideoRecorderCaptureLookChanged event,
     Emitter<VideoRecorderBlocState> emit,
   ) {
+    // A tile can receive pointer-up after the shutter starts a take, or
+    // the shutter can start between dispatch and handling this event.
+    if (state.isShutterActive || state.hasRecordingInFlight) return;
     emit(state.copyWith(captureLook: event.look));
   }
 

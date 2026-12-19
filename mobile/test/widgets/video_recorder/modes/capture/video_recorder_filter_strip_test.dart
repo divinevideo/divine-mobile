@@ -371,6 +371,33 @@ void main() {
         ).called(1);
       });
 
+      testWidgets('ignores a filter tap released after recording starts', (
+        tester,
+      ) async {
+        await pumpStrip(
+          tester,
+          const VideoRecorderBlocState(showFilters: true),
+        );
+        final finger = await tester.startGesture(
+          tester.getCenter(tile(firstFilter)),
+        );
+        states.add(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            recordingState: VideoRecorderState.recording,
+          ),
+        );
+        await tester.pump();
+        await finger.up();
+        await tester.pump();
+
+        verifyNever(
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderCaptureLookChanged>()),
+          ),
+        );
+      });
+
       testWidgets('ignores taps while a take runs', (tester) async {
         await pumpStrip(
           tester,

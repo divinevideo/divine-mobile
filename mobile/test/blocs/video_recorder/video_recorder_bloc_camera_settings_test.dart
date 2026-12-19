@@ -501,6 +501,28 @@ void main() {
     group(VideoRecorderCaptureLookChanged, () {
       const look = CaptureLook(contrast: 0.1, saturation: -0.2);
 
+      for (final state in const [
+        VideoRecorderBlocState(recordingState: VideoRecorderState.recording),
+        VideoRecorderBlocState(isStoppingRecording: true),
+      ]) {
+        test(
+          'ignores a queued filter change while ${state.isStoppingRecording ? "stopping" : "recording"}',
+          () async {
+            final bloc = buildBloc(
+              state.copyWith(showFilters: true, captureLook: look),
+            );
+            addTearDown(bloc.close);
+
+            bloc.add(
+              VideoRecorderCaptureLookChanged(look.withFilter('Clarendon')),
+            );
+            await pumpEventQueue();
+
+            expect(bloc.state.captureLook, look);
+          },
+        );
+      }
+
       test('sets the look the next takes carry', () async {
         final bloc = buildBloc(const VideoRecorderBlocState());
         addTearDown(bloc.close);
