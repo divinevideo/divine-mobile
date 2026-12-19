@@ -3,11 +3,15 @@
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/constants/terms_acceptance_keys.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/services/auth/account_session_store.dart';
+import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth/pending_account_cleanup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _MockPreferences extends Mock implements SharedPreferences {}
 
 void main() {
   const npub =
@@ -65,6 +69,40 @@ void main() {
   });
 
   group('acceptTerms', () {
+    for (final failure in [
+      'terms write',
+      'age write',
+      'timestamp readback',
+      'age readback',
+    ]) {
+      test('rejects $failure failure', () async {
+        final prefs = _MockPreferences();
+        final acceptedAt = DateTime.utc(2026, 12, 18);
+        when(() => prefs.setString(any(), any())).thenAnswer(
+          (_) async => failure != 'terms write',
+        );
+        when(() => prefs.setBool(any(), any())).thenAnswer(
+          (_) async => failure != 'age write',
+        );
+        when(prefs.reload).thenAnswer((_) async {});
+        when(
+          () => prefs.getString(TermsAcceptanceKeys.termsAcceptedAt),
+        ).thenReturn(
+          failure == 'timestamp readback' ? null : acceptedAt.toIso8601String(),
+        );
+        when(() => prefs.getBool(TermsAcceptanceKeys.ageVerified16Plus))
+            .thenReturn(failure == 'age readback' ? false : true);
+
+        await expectLater(
+          withClock(
+            Clock.fixed(acceptedAt),
+            AccountSessionStore(prefs).acceptTerms,
+          ),
+          throwsA(isA<AccountStorageException>()),
+        );
+      });
+    }
+
     test(
       'records explicit acceptance without changing session or account data',
       () async {

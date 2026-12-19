@@ -14,6 +14,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/welcome/welcome_bloc.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -804,6 +805,115 @@ void main() {
       );
     });
 
+    group('consent persistence failures', () {
+      blocTest<WelcomeBloc, WelcomeState>(
+        'recovery to login options stays on welcome if consent cannot persist',
+        build: () {
+          when(() => mockAuthService.signInForAccount(any(), any()))
+              .thenThrow(SessionExpiredException());
+          when(() => mockAuthService.acceptTerms()).thenThrow(
+            const AccountStorageException(
+              'Terms acceptance readback did not match',
+            ),
+          );
+          return buildBloc();
+        },
+        seed: () => const WelcomeState(
+          status: WelcomeStatus.loaded,
+          previousAccounts: [_testPreviousAccount],
+        ),
+        act: (bloc) => bloc.add(const WelcomeLogBackInRequested()),
+        expect: () => [
+          const WelcomeState(
+            status: WelcomeStatus.accepting,
+            previousAccounts: [_testPreviousAccount],
+            signingInPubkeyHex: _testPubkeyHex,
+          ),
+          const WelcomeState(
+            status: WelcomeStatus.sessionExpired,
+            previousAccounts: [_testPreviousAccount],
+          ),
+          const WelcomeState(
+            status: WelcomeStatus.error,
+            previousAccounts: [_testPreviousAccount],
+          ),
+        ],
+        verify: (bloc) => expect(bloc.state.status, WelcomeStatus.error),
+      );
+
+      for (final action in <WelcomeEvent>[
+        const WelcomeCreateAccountRequested(),
+        const WelcomeLoginOptionsRequested(),
+      ]) {
+        blocTest<WelcomeBloc, WelcomeState>(
+          '$action waits for persisted consent before navigation',
+          build: buildBloc,
+          seed: () => const WelcomeState(status: WelcomeStatus.loaded),
+          act: (bloc) async {
+            final persisted = Completer<void>();
+            when(() => mockAuthService.acceptTerms()).thenAnswer(
+              (_) => persisted.future,
+            );
+            final accepting = bloc.stream.firstWhere(
+              (state) => state.status == WelcomeStatus.accepting,
+            );
+            bloc.add(action);
+            await accepting;
+            expect(bloc.state.status, WelcomeStatus.accepting);
+            persisted.complete();
+          },
+          expect: () => [
+            const WelcomeState(status: WelcomeStatus.accepting),
+            WelcomeState(
+              status: action is WelcomeCreateAccountRequested
+                  ? WelcomeStatus.navigatingToCreateAccount
+                  : WelcomeStatus.navigatingToLoginOptions,
+            ),
+            const WelcomeState(status: WelcomeStatus.loaded),
+          ],
+        );
+
+        blocTest<WelcomeBloc, WelcomeState>(
+          '$action stays on welcome and permits a successful retry',
+          build: () {
+            var attempts = 0;
+            when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {
+              if (attempts++ == 0) {
+                throw const AccountStorageException(
+                  'Terms acceptance readback did not match',
+                );
+              }
+            });
+            return buildBloc();
+          },
+          seed: () => const WelcomeState(status: WelcomeStatus.loaded),
+          act: (bloc) async {
+            final failed = bloc.stream.firstWhere(
+              (state) => state.status == WelcomeStatus.error,
+            );
+            bloc.add(action);
+            await failed;
+            bloc.add(action);
+          },
+          expect: () => [
+            const WelcomeState(status: WelcomeStatus.accepting),
+            const WelcomeState(status: WelcomeStatus.error),
+            const WelcomeState(status: WelcomeStatus.accepting),
+            WelcomeState(
+              status: action is WelcomeCreateAccountRequested
+                  ? WelcomeStatus.navigatingToCreateAccount
+                  : WelcomeStatus.navigatingToLoginOptions,
+            ),
+            const WelcomeState(status: WelcomeStatus.loaded),
+          ],
+          verify: (bloc) {
+            expect(bloc.state.status, WelcomeStatus.loaded);
+            verify(() => mockAuthService.acceptTerms()).called(2);
+          },
+        );
+      }
+    });
+
     group('$WelcomeCreateAccountRequested', () {
       blocTest<WelcomeBloc, WelcomeState>(
         'calls acceptTerms and emits navigating then loaded',
@@ -811,6 +921,7 @@ void main() {
         seed: () => const WelcomeState(status: WelcomeStatus.loaded),
         act: (bloc) => bloc.add(const WelcomeCreateAccountRequested()),
         expect: () => [
+          const WelcomeState(status: WelcomeStatus.accepting),
           const WelcomeState(status: WelcomeStatus.navigatingToCreateAccount),
           const WelcomeState(status: WelcomeStatus.loaded),
         ],
@@ -827,6 +938,7 @@ void main() {
         seed: () => const WelcomeState(status: WelcomeStatus.loaded),
         act: (bloc) => bloc.add(const WelcomeLoginOptionsRequested()),
         expect: () => [
+          const WelcomeState(status: WelcomeStatus.accepting),
           const WelcomeState(status: WelcomeStatus.navigatingToLoginOptions),
           const WelcomeState(status: WelcomeStatus.loaded),
         ],

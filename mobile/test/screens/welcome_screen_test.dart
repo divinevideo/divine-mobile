@@ -658,6 +658,47 @@ void main() {
         },
       );
 
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets(
+          '$label shows an error and allows retry after storage failure',
+          (tester) async {
+            when(() => mockAuthService.acceptTerms()).thenThrow(
+              const AccountStorageException(
+                'Terms acceptance readback did not match',
+              ),
+            );
+            await tester.pumpWidget(createTestWidget());
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            expect(find.text(l10n.authSignInFailed), findsOneWidget);
+            expect(find.text('Create a new Divine account'), findsOneWidget);
+            expect(
+              find.text('Sign in with an existing account'),
+              findsOneWidget,
+            );
+            expect(find.text('Create Account'), findsNothing);
+            expect(find.text('Sign in'), findsNothing);
+
+            when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(
+              find.text(
+                label.startsWith('Create') ? 'Create Account' : 'Sign in',
+              ),
+              findsOneWidget,
+            );
+            verify(() => mockAuthService.acceptTerms()).called(2);
+          },
+        );
+      }
+
       testWidgets(
         'tapping create account opens account creation',
         (tester) async {
