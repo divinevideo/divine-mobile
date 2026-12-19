@@ -147,13 +147,16 @@ class MessageInputBar extends StatefulWidget {
   /// the keyboard's place below the bar while it is open.
   final List<MessageInputAction> actions;
 
-  /// What waits to be sent with the text, shown above it.
+  /// What waits to be sent with the text, shown above it, or in the row of
+  /// actions when the bar is too short for it there.
   final Widget? attachments;
 
-  /// Optional suggestions above the bubble, sharing room with the composer.
+  /// Shown above the field, such as people to mention, or in the row of
+  /// actions when the bar is too short for them there.
   final Widget? suggestions;
 
-  /// Minimum height of [footer], for allocating space to [suggestions].
+  /// The height [footer] needs, so a bar too short for it moves it into the
+  /// row of actions. At 0 the footer always stays under the text.
   final double footerMinimumHeight;
 
   /// Whether there is something to send besides the text, such as
@@ -184,7 +187,8 @@ class MessageInputBar extends StatefulWidget {
   final String? hintText;
 
   /// Shown under the text, above the row of actions, such as a note saying
-  /// what the text replies to.
+  /// what the text replies to; in the row itself when the bar is too short
+  /// for it, see [footerMinimumHeight].
   final Widget? footer;
 
   /// Whether the keyboard's action key sends rather than starting a new
