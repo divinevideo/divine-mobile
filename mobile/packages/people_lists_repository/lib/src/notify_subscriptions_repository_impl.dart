@@ -588,5 +588,7 @@ class _NotifyListSnapshot {
     creators: const {},
     series: const {},
     createdAt: createdAt,
+    // Expiration clears the payload, but the ID still breaks timestamp ties.
+    eventId: eventId,
   );
 }

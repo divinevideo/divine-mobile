@@ -1041,6 +1041,42 @@ void main() {
         },
       );
 
+      test(
+        'an expired higher id cannot erase the same-second winning members',
+        () async {
+          final winner = _notifyEvent([creatorA], series: [seriesA])
+            ..id =
+                '00000000000000000000000000000000'
+                '00000000000000000000000000000000';
+          stubRead([winner]);
+          expect(
+            await repository.readSubscriptions(ownerPubkey: ownerPubkey),
+            equals({creatorA}),
+          );
+
+          final expired = _notifyEvent([creatorC], series: [seriesB])
+            ..tags.add(['expiration', '1710003600'])
+            ..id =
+                'ffffffffffffffffffffffffffffffff'
+                'ffffffffffffffffffffffffffffffff';
+          stubRead([expired]);
+          stubPublishSuccess();
+          await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+
+          final published =
+              verify(() => client.publishEvent(captureAny())).captured.single
+                  as Event;
+          expect(
+            _publishedMembers(published),
+            unorderedEquals([creatorA, creatorB]),
+          );
+          expect(_publishedSeries(published), [seriesA]);
+        },
+      );
+
       test('replaces a stale snapshot and emits the new set', () async {
         var events = [
           _notifyEvent([creatorA]),
