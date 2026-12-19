@@ -97,6 +97,46 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
     ),
 ];
 
+/// The windows still to publish, with the indices used for episode details.
+///
+/// An episode waiting for series membership is already posted. It has no
+/// editable window, even though it has not joined the series yet.
+class VideoSeriesPartPlan {
+  const VideoSeriesPartPlan({required this.windows, this.firstIndex = 0});
+
+  factory VideoSeriesPartPlan.remaining({
+    required Duration total,
+    required List<Duration> cuts,
+    required int published,
+    required Duration? publishedUntil,
+  }) => VideoSeriesPartPlan(
+    firstIndex: published,
+    windows: published > 0 && publishedUntil != null
+        ? videoSeriesPartWindowsAfter(
+            total,
+            publishedUntil: publishedUntil,
+            cuts: cuts,
+          )
+        : videoSeriesPartWindows(total, cuts: cuts).skip(published).toList(),
+  );
+
+  final List<VideoSeriesPartWindow> windows;
+  final int firstIndex;
+
+  int get count => firstIndex + windows.length;
+
+  Iterable<(int, VideoSeriesPartWindow)> get indexed sync* {
+    for (final (offset, window) in windows.indexed) {
+      yield (firstIndex + offset, window);
+    }
+  }
+
+  /// Open the first remaining episode on entry or if a shorter render
+  /// dropped the selected episode.
+  int openIndex(int selected) =>
+      selected >= firstIndex && selected < count ? selected : firstIndex;
+}
+
 /// Where the parts of a video of [total] length start, after the first:
 /// the cuts [videoSeriesPartWindows] makes from [cuts].
 List<Duration> videoSeriesCuts(

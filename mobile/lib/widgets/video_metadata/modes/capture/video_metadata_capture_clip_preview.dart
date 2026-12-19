@@ -136,7 +136,9 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
                       if (renderedPath != null && parts.length > 1)
                         _LaterPartCoversPreloader(
                           videoPath: renderedPath,
-                          parts: parts.sublist(1),
+                          parts: parts.first.index == 0
+                              ? parts.sublist(1)
+                              : parts,
                         ),
                       // Video thumbnail or placeholder
                       ExcludeSemantics(
@@ -260,8 +262,8 @@ class _OpenPart {
 /// Every part when the rendered video posts as a series, with the frame
 /// each shows as its cover; empty when it posts as a single video.
 List<_OpenPart> _seriesParts(WidgetRef ref) {
-  final windows = videoSeriesPartWindowsOf(ref);
-  if (windows.length < 2) return const [];
+  final plan = videoSeriesPartPlanOf(ref);
+  if (plan.count < 2) return const [];
   final firstCover = ref.watch(
     videoEditorProvider.select((state) => state.thumbnailTimestamp),
   );
@@ -269,7 +271,7 @@ List<_OpenPart> _seriesParts(WidgetRef ref) {
     videoEditorProvider.select((state) => state.seriesParts),
   );
   return [
-    for (final (index, window) in windows.indexed)
+    for (final (index, window) in plan.indexed)
       _OpenPart(
         index: index,
         window: window,
@@ -287,7 +289,8 @@ _OpenPart? _openPart(BuildContext context, List<_OpenPart> parts) {
   final activeIndex = context.select(
     (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
   );
-  return parts[activeIndex < parts.length ? activeIndex : 0];
+  final offset = activeIndex - parts.first.index;
+  return parts[offset >= 0 && offset < parts.length ? offset : 0];
 }
 
 /// Reads the cover of every part in [parts] from the render at [videoPath]
