@@ -29,4 +29,8 @@ abstract class CommunityContentWarningConstants {
   /// Bounds the whole label read, including any wait for a query-pool slot.
   /// A deadline leaves the warning unresolved so a later attempt can retry.
   static const Duration queryTimeout = Duration(seconds: 4);
+
+  /// Deadline of the relay read inside [queryTimeout]. It ends first, so a
+  /// relay that never answers cannot discard labels the others already sent.
+  static const Duration relayReadTimeout = Duration(seconds: 3);
 }

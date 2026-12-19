@@ -214,7 +214,11 @@ class CommunityContentLabelRepository {
           Filter(kinds: [EventKind.label], a: [addressableId]),
       ];
       final read = await _nostrClient
-          .readEvents(filters, requireAllRelaysSettled: true)
+          .readEvents(
+            filters,
+            timeout: CommunityContentWarningConstants.relayReadTimeout,
+            requireAllRelaysSettled: true,
+          )
           .timeout(CommunityContentWarningConstants.queryTimeout);
       final seen = <String>{};
       return (

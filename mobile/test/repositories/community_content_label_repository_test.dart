@@ -57,6 +57,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(<Filter>[]);
+      registerFallbackValue(Duration.zero);
       registerFallbackValue(
         Event(_placeholderPubkey, EventKind.label, const [], ''),
       );
@@ -91,7 +92,11 @@ void main() {
 
     void stubQuery(List<Event> events) {
       when(
-        () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        () => nostrClient.readEvents(
+          any(),
+          timeout: any(named: 'timeout'),
+          requireAllRelaysSettled: true,
+        ),
       ).thenAnswer((_) async => result(events));
     }
 
@@ -101,6 +106,7 @@ void main() {
         when(
           () => nostrClient.readEvents(
             captureAny(),
+            timeout: any(named: 'timeout'),
             requireAllRelaysSettled: true,
           ),
         ).thenAnswer((
@@ -126,6 +132,7 @@ void main() {
         when(
           () => nostrClient.readEvents(
             captureAny(),
+            timeout: any(named: 'timeout'),
             requireAllRelaysSettled: true,
           ),
         ).thenAnswer((
@@ -241,8 +248,11 @@ void main() {
           'rejects an empty read ended by ${end.name}, then retries',
           () async {
             when(
-              () =>
-                  nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+              () => nostrClient.readEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+                requireAllRelaysSettled: true,
+              ),
             ).thenAnswer(
               (_) async => QueryResult(events: const [], endedBy: end),
             );
@@ -260,7 +270,11 @@ void main() {
 
       test('preserves verified labels even when a relay read drops', () async {
         when(
-          () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+          () => nostrClient.readEvents(
+            any(),
+            timeout: any(named: 'timeout'),
+            requireAllRelaysSettled: true,
+          ),
         ).thenAnswer(
           (_) async => QueryResult(
             endedBy: QueryEnd.socketDropped,
@@ -284,9 +298,68 @@ void main() {
         );
       });
 
+      test(
+        'ends the relay read before its own timeout, so labels received from '
+        'other relays survive a silent one',
+        () {
+          fakeAsync((async) {
+            when(
+              () => nostrClient.readEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+                requireAllRelaysSettled: true,
+              ),
+            ).thenAnswer((invocation) {
+              // A relay that never answers holds the read until its deadline,
+              // which then reports what the other relays sent.
+              final read = Completer<QueryResult>();
+              Timer(invocation.namedArguments[#timeout] as Duration, () {
+                read.complete(
+                  QueryResult(
+                    endedBy: QueryEnd.deadline,
+                    events: [
+                      _labelEvent(authorA, ['gambling'], videoId: videoId),
+                      _labelEvent(authorB, ['gambling'], videoId: videoId),
+                      _labelEvent(authorC, ['gambling'], videoId: videoId),
+                    ],
+                  ),
+                );
+              });
+              return read.future;
+            });
+
+            Object? caught;
+            unawaited(
+              repository
+                  .communityLabelsForVideo(video)
+                  .then<void>(
+                    (_) {},
+                    onError: (Object error) {
+                      caught = error;
+                    },
+                  ),
+            );
+            async.elapse(CommunityContentWarningConstants.queryTimeout);
+
+            expect(
+              caught,
+              isA<CommunityLabelUnavailableException>().having(
+                (error) => error.confirmedLabels,
+                'confirmed labels',
+                {'gambling'},
+              ),
+            );
+          });
+        },
+      );
+
       test('throws CommunityLabelUnavailable when the query fails', () async {
         when(
-          () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+          () => nostrClient.readEvents(
+            any(),
+            timeout: any(named: 'timeout'),
+            requireAllRelaysSettled: true,
+          ),
         ).thenThrow(Exception('relay down'));
 
         expect(
@@ -303,8 +376,11 @@ void main() {
           // outer timeout must surface it as a degraded result instead.
           fakeAsync((async) {
             when(
-              () =>
-                  nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+              () => nostrClient.readEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+                requireAllRelaysSettled: true,
+              ),
             ).thenAnswer((_) => Completer<QueryResult>().future);
 
             Object? caught;
