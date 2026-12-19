@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -1040,6 +1041,42 @@ void main() {
         },
       );
 
+      test(
+        'an expired higher id cannot erase the same-second winning members',
+        () async {
+          final winner = _notifyEvent([creatorA], series: [seriesA])
+            ..id =
+                '00000000000000000000000000000000'
+                '00000000000000000000000000000000';
+          stubRead([winner]);
+          expect(
+            await repository.readSubscriptions(ownerPubkey: ownerPubkey),
+            equals({creatorA}),
+          );
+
+          final expired = _notifyEvent([creatorC], series: [seriesB])
+            ..tags.add(['expiration', '1710003600'])
+            ..id =
+                'ffffffffffffffffffffffffffffffff'
+                'ffffffffffffffffffffffffffffffff';
+          stubRead([expired]);
+          stubPublishSuccess();
+          await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+
+          final published =
+              verify(() => client.publishEvent(captureAny())).captured.single
+                  as Event;
+          expect(
+            _publishedMembers(published),
+            unorderedEquals([creatorA, creatorB]),
+          );
+          expect(_publishedSeries(published), [seriesA]);
+        },
+      );
+
       test('replaces a stale snapshot and emits the new set', () async {
         var events = [
           _notifyEvent([creatorA]),
@@ -1304,6 +1341,277 @@ void main() {
           reason: 'a late listener must see the loaded set, not only changes',
         );
       });
+    });
+
+    group('source lifecycle tags (#8832, #8831)', () {
+      Event notifySource(
+        List<List<String>> extra, {
+        int createdAt = 1710000000,
+      }) => Event(
+        ownerPubkey,
+        Nip51PeopleListCodec.kind,
+        [
+          ['d', Nip51PeopleListCodec.notifyDTag],
+          ['title', 'Notify'],
+          ['p', creatorA],
+          ...extra,
+        ],
+        '',
+        createdAt: createdAt,
+      );
+
+      test(
+        'a relay list whose expiration has passed counts as no list',
+        () async {
+          stubRead([
+            notifySource(const [
+              ['expiration', '1710003600'],
+            ]),
+          ]);
+          stubPublishSuccess();
+
+          await repository.subscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorB,
+          );
+
+          final published =
+              verify(() => client.publishEvent(captureAny())).captured.single
+                  as Event;
+          expect(_publishedMembers(published), equals([creatorB]));
+          expect(published.tags.where((t) => t.first == 'expiration'), isEmpty);
+          expect(published.createdAt, greaterThan(1710000000));
+        },
+      );
+
+      test('keeps a pending expiration through a subscribe', () async {
+        stubRead([
+          notifySource(const [
+            ['expiration', '4102444800'],
+          ]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.single
+                as Event;
+        expect(_publishedMembers(published), equals([creatorA, creatorB]));
+        expect(
+          published.tags,
+          contains(equals(const ['expiration', '4102444800'])),
+        );
+      });
+
+      test(
+        'does not build on its own publish once that expiration passed',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          stubPublishSuccess();
+          await withClock(Clock.fixed(start), () async {
+            await repository.subscribe(
+              ownerPubkey: ownerPubkey,
+              creatorPubkey: creatorB,
+            );
+          });
+          // Past the expiry the relays stop serving the list.
+          stubRead(const []);
+
+          await withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            return repository.subscribe(
+              ownerPubkey: ownerPubkey,
+              creatorPubkey: creatorC,
+            );
+          });
+
+          final published = verify(
+            () => client.publishEvent(captureAny()),
+          ).captured.cast<Event>();
+          expect(published, hasLength(2));
+          expect(_publishedMembers(published.last), equals([creatorC]));
+          expect(
+            published.last.tags.where((t) => t.first == 'expiration'),
+            isEmpty,
+          );
+          expect(
+            published.last.createdAt,
+            greaterThan(published.first.createdAt),
+          );
+        },
+      );
+
+      test('a subscribe drops the source client tag', () async {
+        stubRead([
+          notifySource(const [
+            ['client', 'Another App'],
+          ]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.single
+                as Event;
+        expect(published.tags.where((t) => t.first == 'client'), isEmpty);
+      });
+
+      test(
+        'moves from an expired cached list to a newer one in one emission',
+        () async {
+          final start = DateTime.utc(2026);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          await withClock(Clock.fixed(start), () {
+            return repository.refresh(ownerPubkey: ownerPubkey);
+          });
+          final emitted = <Set<String>>[];
+          final subscription = withClock(
+            Clock.fixed(start),
+            () => repository
+                .watchSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add),
+          );
+          addTearDown(subscription.cancel);
+          await pumpEventQueue();
+          expect(
+            emitted,
+            equals([
+              {creatorA},
+            ]),
+          );
+
+          stubRead([
+            _notifyEvent([creatorB], createdAt: startSeconds + 1000),
+          ]);
+          await withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            return repository.refresh(ownerPubkey: ownerPubkey);
+          });
+          await pumpEventQueue();
+
+          expect(
+            emitted,
+            equals([
+              {creatorA},
+              {creatorB},
+            ]),
+          );
+        },
+      );
+
+      test('reads a cached list as empty once its expiration passes', () async {
+        final start = DateTime.utc(2027);
+        final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+        stubRead([
+          notifySource([
+            ['expiration', '${startSeconds + 600}'],
+          ], createdAt: startSeconds - 60),
+        ]);
+        final before = await withClock(
+          Clock.fixed(start),
+          () => repository.readSubscriptions(ownerPubkey: ownerPubkey),
+        );
+        expect(before, equals({creatorA}));
+
+        final after = await withClock(
+          Clock.fixed(start.add(const Duration(hours: 1))),
+          () => repository.readSubscriptions(ownerPubkey: ownerPubkey),
+        );
+
+        expect(after, isEmpty);
+      });
+
+      test(
+        'a creator watcher that starts after the cached list expired sees '
+        'it empty',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            notifySource([
+              ['expiration', '${startSeconds + 600}'],
+            ], createdAt: startSeconds - 60),
+          ]);
+          final before = await withClock(
+            Clock.fixed(start),
+            () => repository.readSubscriptions(ownerPubkey: ownerPubkey),
+          );
+          expect(before, equals({creatorA}));
+
+          final emitted = <Set<String>>[];
+          withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            final subscription = repository
+                .watchSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add);
+            addTearDown(subscription.cancel);
+          });
+          await pumpEventQueue();
+
+          expect(emitted, equals([<String>{}]));
+        },
+      );
+
+      test(
+        'a series watcher that starts after the cached list expired sees '
+        'it empty',
+        () async {
+          final start = DateTime.utc(2027);
+          final startSeconds = start.millisecondsSinceEpoch ~/ 1000;
+          stubRead([
+            _notifyEvent(
+              [creatorA],
+              series: [seriesA],
+              createdAt: startSeconds - 60,
+            )..tags.add(['expiration', '${startSeconds + 600}']),
+          ]);
+          await withClock(Clock.fixed(start), () {
+            return repository.refresh(ownerPubkey: ownerPubkey);
+          });
+          final before = <Set<String>>[];
+          final earlyWatch = withClock(
+            Clock.fixed(start),
+            () => repository
+                .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(before.add),
+          );
+          await pumpEventQueue();
+          await earlyWatch.cancel();
+          expect(
+            before,
+            equals([
+              {seriesA},
+            ]),
+          );
+
+          final emitted = <Set<String>>[];
+          withClock(Clock.fixed(start.add(const Duration(hours: 1))), () {
+            final subscription = repository
+                .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+                .listen(emitted.add);
+            addTearDown(subscription.cancel);
+          });
+          await pumpEventQueue();
+
+          expect(emitted, equals([<String>{}]));
+        },
+      );
     });
   });
 }

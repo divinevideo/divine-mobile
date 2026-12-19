@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:people_lists_repository/src/nip51_people_list_codec.dart';
@@ -87,6 +88,7 @@ class NotifySubscriptionsRepositoryImpl
 
   @override
   Stream<Set<String>> watchSubscriptions({required String ownerPubkey}) {
+    _expireCachedSnapshot(ownerPubkey);
     final subject = _subjectFor(ownerPubkey);
     // Seed asynchronously so a listener that subscribes before the first
     // relay read still receives the loaded set rather than only future
@@ -99,6 +101,7 @@ class NotifySubscriptionsRepositoryImpl
 
   @override
   Stream<Set<String>> watchSeriesSubscriptions({required String ownerPubkey}) {
+    _expireCachedSnapshot(ownerPubkey);
     final subject = _seriesSubjectFor(ownerPubkey);
     if (!_snapshots.containsKey(ownerPubkey)) {
       _ensureSnapshot(ownerPubkey).ignore();
@@ -370,6 +373,7 @@ class NotifySubscriptionsRepositoryImpl
   /// Returns `null` when the list has never been read successfully. The
   /// failure is deliberately not cached, so the next call retries.
   Future<_NotifyListSnapshot?> _ensureSnapshot(String ownerPubkey) async {
+    _expireCachedSnapshot(ownerPubkey);
     final cached = _snapshots[ownerPubkey];
     if (cached != null) return cached;
 
@@ -392,19 +396,33 @@ class NotifySubscriptionsRepositoryImpl
     final loaded = await _readFromRelays(ownerPubkey);
     if (loaded == null || _disposed) return null;
 
+    // This device's own last publish can outlive its NIP-40 expiration. The
+    // relays stopped serving it, so it is no base to build on, but the next
+    // publish must still supersede its revision.
+    final previous = _snapshots[ownerPubkey];
+    final current = previous != null && previous.hasExpiredAt(clock.now())
+        ? previous.emptied()
+        : previous;
+
     // A relay may still echo a revision replaced by this device. Keep the
     // complete newer source so rapid mutations do not undo one another.
-    final current = _snapshots[ownerPubkey];
-    if (current != null &&
-        (current.createdAt > loaded.createdAt ||
-            (current.createdAt == loaded.createdAt &&
-                current.eventId != null &&
-                loaded.eventId != null &&
-                current.eventId!.compareTo(loaded.eventId!) < 0))) {
-      return current;
+    final winner = current != null && current.supersedes(loaded)
+        ? current
+        : loaded;
+    // Emit only the winner, so an expired snapshot that loses never shows
+    // listeners an empty list on its way out.
+    if (!identical(winner, previous)) _publishSnapshot(ownerPubkey, winner);
+    return winner;
+  }
+
+  /// Replaces a cached snapshot whose NIP-40 expiration has passed with its
+  /// emptied form, so reads and new watchers stop showing a list the relays
+  /// no longer serve.
+  void _expireCachedSnapshot(String ownerPubkey) {
+    final cached = _snapshots[ownerPubkey];
+    if (cached != null && cached.hasExpiredAt(clock.now())) {
+      _publishSnapshot(ownerPubkey, cached.emptied());
     }
-    _publishSnapshot(ownerPubkey, loaded);
-    return loaded;
   }
 
   /// Reads the current `d=notify` event for [ownerPubkey], or `null` when the
@@ -457,7 +475,7 @@ class NotifySubscriptionsRepositoryImpl
             );
             return null;
           }
-          return _NotifyListSnapshot(
+          final snapshot = _NotifyListSnapshot(
             creators: members.toSet(),
             series: series.toSet(),
             createdAt: event.createdAt,
@@ -465,6 +483,11 @@ class NotifySubscriptionsRepositoryImpl
             sourceContent: event.content,
             eventId: event.id,
           );
+          // A relay that ignores NIP-40 can still return a list past its
+          // expiration; the others no longer serve it, so it counts as none.
+          return snapshot.hasExpiredAt(clock.now())
+              ? snapshot.emptied()
+              : snapshot;
       }
     } on Object catch (error) {
       Log.warning(
@@ -560,4 +583,30 @@ class _NotifyListSnapshot {
   final List<List<String>>? sourceTags;
   final String? sourceContent;
   final String? eventId;
+
+  /// Whether the NIP-40 expiration of the source event has been reached at
+  /// [now].
+  bool hasExpiredAt(DateTime now) {
+    final tags = sourceTags;
+    return tags != null && Nip51PeopleListCodec.hasExpired(tags, now: now);
+  }
+
+  /// Whether this revision replaces [other]: a newer `created_at`, or the
+  /// same one with the lower event ID, which NIP-01 keeps.
+  bool supersedes(_NotifyListSnapshot other) =>
+      createdAt > other.createdAt ||
+      (createdAt == other.createdAt &&
+          eventId != null &&
+          other.eventId != null &&
+          eventId!.compareTo(other.eventId!) < 0);
+
+  /// No members and no source, at this snapshot's revision, so the next
+  /// publish starts a fresh list that still replaces this one.
+  _NotifyListSnapshot emptied() => _NotifyListSnapshot(
+    creators: const {},
+    series: const {},
+    createdAt: createdAt,
+    // Expiration clears the payload, but the ID still breaks timestamp ties.
+    eventId: eventId,
+  );
 }

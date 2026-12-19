@@ -834,5 +834,103 @@ void main() {
         expect(decoded!.pubkeys, isEmpty);
       });
     });
+
+    group('hasExpired', () {
+      final now = DateTime.utc(2027);
+      final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
+
+      test('is true once the expiration timestamp has been reached', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired([
+            ['d', 'l'],
+            ['expiration', '$nowSeconds'],
+          ], now: now),
+          isTrue,
+        );
+      });
+
+      test('is false while the expiration is still ahead', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired([
+            ['d', 'l'],
+            ['expiration', '${nowSeconds + 1}'],
+          ], now: now),
+          isFalse,
+        );
+      });
+
+      test('is false without an expiration tag', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired(const [
+            ['d', 'l'],
+          ], now: now),
+          isFalse,
+        );
+      });
+
+      test('ignores an expiration value that is not a timestamp', () {
+        expect(
+          Nip51PeopleListCodec.hasExpired(const [
+            ['d', 'l'],
+            ['expiration', 'soon'],
+          ], now: now),
+          isFalse,
+        );
+      });
+    });
+
+    group('client tag', () {
+      final list = UserList(
+        id: 'shared',
+        name: 'Renamed',
+        pubkeys: const [memberPubkeyA],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      const source = [
+        ['d', 'shared'],
+        ['title', 'Shared'],
+        ['client', 'Another App', '31990:abc:app'],
+        ['p', memberPubkeyA],
+      ];
+
+      test('a membership edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encode(
+          list,
+          sourceTags: source,
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+        expect(payload.tags, contains(equals(const ['title', 'Shared'])));
+      });
+
+      test('an info edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encodeInfoEdit(
+          list,
+          sourceTags: source,
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+        expect(payload.tags, contains(equals(const ['title', 'Renamed'])));
+      });
+
+      test('a reserved list edit drops the source client tag', () {
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyA],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['client', 'Another App'],
+            ['p', memberPubkeyA],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags.where((t) => t.first == 'client'), isEmpty);
+      });
+    });
   });
 }
