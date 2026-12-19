@@ -483,6 +483,25 @@ class InstallHooksTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(runs, [])
 
+    def test_pre_push_leaves_out_files_tagged_with_a_triple_quoted_integration_string(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        for tag in (
+            "'''integration'''",
+            '"""integration"""',
+            "r'''integration'''",
+            'r"""integration"""',
+        ):
+            with self.subTest(tag=tag):
+                (self.root / "mobile" / path).write_text(
+                    f"@Tags(['skip_very_good_optimization', {tag}])\nlibrary;\n"
+                )
+
+                result, runs = self.push_test_runs()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(runs, [])
+
     def test_pre_push_runs_files_whose_integration_tag_is_not_on_the_first_directive(self):
         # package:test reads suite tags from the first directive only, so this
         # file's tests run under --exclude-tags integration.

@@ -45,7 +45,7 @@ run_changed_tests() {
         if grep -q '@Tags' "$file" &&
             awk -v preserve_tag_literals=1 -f "$REPO_ROOT/mobile/scripts/lib/dart_code_only.awk" "$file" |
             tr '\n' ' ' |
-            grep -E "^[^;]*@Tags[[:space:]]*\([[:space:]]*\[([^]]*,)?[[:space:]]*r?['\"]integration['\"][[:space:]]*(,|])" > /dev/null; then
+            grep -E "^[^;]*@Tags[[:space:]]*\([[:space:]]*\[([^]]*,)?[[:space:]]*r?('integration'|\"integration\"|'''integration'''|\"\"\"integration\"\"\")[[:space:]]*(,|])" > /dev/null; then
             echo "Skipping integration-tagged $file (run it explicitly)"
             continue
         fi
