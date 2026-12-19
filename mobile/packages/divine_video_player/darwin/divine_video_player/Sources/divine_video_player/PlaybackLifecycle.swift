@@ -61,25 +61,40 @@ import AppKit
 /// AppKit reports visibility independently of activation. Observe the same
 /// application-wide boundary as Flutter's macOS hidden lifecycle state.
 final class MacPlaybackVisibility: NSObject {
-    static var applicationIsVisible: Bool {
-        NSApplication.shared.occlusionState.contains(.visible)
-    }
-
-    private let isVisible: () -> Bool
+    private(set) var isVisible: Bool
+    private let readOcclusion: () -> Bool
+    private let hasVisibleWindow: () -> Bool
     private let onChange: (Bool) -> Void
 
     init(center: NotificationCenter = .default,
-         isVisible: @escaping () -> Bool = { MacPlaybackVisibility.applicationIsVisible },
+         readOcclusion: @escaping () -> Bool = {
+             NSApplication.shared.occlusionState.contains(.visible)
+         },
+         hasVisibleWindow: @escaping () -> Bool = {
+             NSApplication.shared.windows.contains { $0.isVisible && !$0.isMiniaturized }
+         },
          onChange: @escaping (Bool) -> Void) {
-        self.isVisible = isVisible
+        self.readOcclusion = readOcclusion
+        self.hasVisibleWindow = hasVisibleWindow
+        isVisible = readOcclusion() || hasVisibleWindow()
         self.onChange = onChange
         super.init()
+        center.addObserver(self, selector: #selector(willBecomeActive),
+                           name: NSApplication.willBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(visibilityChanged),
                            name: NSApplication.didChangeOcclusionStateNotification, object: nil)
     }
 
+    // Cmd-Tab and Mission Control can leave occlusionState stuck at hidden.
+    // Like Flutter (flutter/flutter#155977), recover from the window before
+    // didBecomeActive. A subsequent occlusion notification wins again.
+    @objc private func willBecomeActive() {
+        isVisible = hasVisibleWindow()
+    }
+
     @objc private func visibilityChanged() {
-        onChange(isVisible())
+        isVisible = readOcclusion()
+        onChange(isVisible)
     }
 }
 #endif

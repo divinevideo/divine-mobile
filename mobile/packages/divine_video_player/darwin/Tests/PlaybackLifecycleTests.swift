@@ -12,7 +12,12 @@ struct PlaybackLifecycleTests {
         var visible = true
         var watching = PlaybackLifecycle(requiresExplicitPlayback: true)
         var transitions = [Bool]()
-        let observer = MacPlaybackVisibility(center: center, isVisible: { visible }) { shown in
+        var windowVisible = false
+        let observer = MacPlaybackVisibility(
+            center: center,
+            readOcclusion: { visible },
+            hasVisibleWindow: { windowVisible }
+        ) { shown in
             transitions.append(shown)
             if shown {
                 precondition(!watching.foreground(pendingSeek: true),
@@ -31,6 +36,20 @@ struct PlaybackLifecycleTests {
             precondition(transitions == [false, true])
             precondition(watching.requestPlay(applicationActive: true, allowDeferredStart: false),
                          "A fresh Play works after restore")
+
+            visible = false
+            center.post(name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+            center.post(name: NSApplication.willBecomeActiveNotification, object: nil)
+            precondition(!observer.isVisible, "Activation cannot restore a minimized window")
+            windowVisible = true
+            center.post(name: NSApplication.willBecomeActiveNotification, object: nil)
+            precondition(observer.isVisible, "Cmd-Tab can leave the occlusion flag stale")
+            precondition(!watching.foreground(pendingSeek: false))
+            precondition(watching.requestPlay(applicationActive: observer.isVisible,
+                                             allowDeferredStart: false))
+            center.post(name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+            precondition(!observer.isVisible && watching.isBackgrounded,
+                         "The next occlusion must still pause playback")
         }
         #endif
         for macHosted in [true, false] {

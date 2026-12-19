@@ -24,6 +24,9 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
     #if os(macOS)
     private var visibility: MacPlaybackVisibility?
     private var sleeping = false
+    private var permitsMacPlayback: Bool {
+        !sleeping && NSApplication.shared.isActive && visibility?.isVisible == true
+    }
     #endif
 
     private var globalChannel: FlutterMethodChannel?
@@ -241,7 +244,7 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
     @objc private func appDidBecomeActive() {
         guard !isEngineTornDown, let engineId else { return }
         #if os(macOS)
-        guard !sleeping, NSApplication.shared.isActive, MacPlaybackVisibility.applicationIsVisible else { return }
+        guard permitsMacPlayback else { return }
         #else
         guard UIApplication.shared.applicationState == .active else { return }
         #endif
@@ -424,6 +427,11 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
                 bufferProfile: PlayerBufferProfile(wireValue: args["bufferProfile"] as? String),
                 requiresExplicitPlayback: requiresExplicitPlayback
             )
+            #if os(macOS)
+            // New players must use this engine's reconciled visibility too,
+            // even if they missed a sleep, occlusion or activation callback.
+            instance.hostAllowsPlayback = { [weak self] in self?.permitsMacPlayback == true }
+            #endif
             // Record the owning engine using the key captured at register,
             // not a second resolution through the registrar. The plugin
             // instance whose global channel received this `create` is the
