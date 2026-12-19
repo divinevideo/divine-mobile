@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
@@ -19,6 +18,7 @@ import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/router/route_arrival.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
@@ -56,9 +56,7 @@ class RequestPreviewView extends ConsumerWidget {
     // cubit emits `denied` synchronously during its `create:`/`load()`, before
     // any listener could subscribe.
     if (status == RequestPreviewStatus.denied) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) context.go(InboxPage.path);
-      });
+      goOnceRouteHasArrived(context, InboxPage.path);
       return const Scaffold(body: SizedBox.shrink());
     }
 

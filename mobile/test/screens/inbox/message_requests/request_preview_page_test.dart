@@ -3,10 +3,11 @@
 // ABOUTME: with RequestPreviewCubit and MessageRequestActionsCubit provided.
 
 import 'package:dm_repository/dm_repository.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/dm/message_requests/request_preview_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -14,6 +15,8 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/app_router.dart';
+import 'package:openvine/router/navigator_keys.dart';
+import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_view.dart';
@@ -32,6 +35,35 @@ class _MockDmRepository extends Mock implements DmRepository {
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockOfficials extends Mock implements OfficialAccountsService {}
+
+/// A bottom-nav shell built like the app's, with the real messaging routes
+/// beside it, so a request opened with go() replaces the shell (#9602).
+GoRouter _shellRouterWithMessaging() => GoRouter(
+  navigatorKey: NavigatorKeys.root,
+  initialLocation: '/home',
+  routes: [
+    StatefulShellRoute.indexedStack(
+      pageBuilder: (context, state, shell) =>
+          NoTransitionPage<void>(key: state.pageKey, child: shell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/home', builder: (_, _) => const SizedBox.shrink()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: InboxPage.path,
+              builder: (_, _) => const Scaffold(body: Text('inbox')),
+            ),
+          ],
+        ),
+      ],
+    ),
+    ...messagingRoutes(),
+  ],
+);
 
 void main() {
   const testPubkey =
@@ -220,6 +252,43 @@ void main() {
           verifyNever(() => mockGoRouter.go(any()));
         },
       );
+
+      testWidgets('a DM-restricted user sent into a request with go() from a '
+          'tab lands on one inbox (#9602)', (tester) async {
+        when(
+          () => mockOfficials.isReadableByProtectedMinor(any()),
+        ).thenReturn(true);
+        final router = _shellRouterWithMessaging();
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          testProviderScope(
+            mockAuthService: mockAuthService,
+            additionalOverrides: [
+              dmRepositoryProvider.overrideWithValue(mockDmRepository),
+              isDmRestrictedProvider.overrideWithValue(true),
+              officialAccountsServiceProvider.overrideWithValue(mockOfficials),
+            ],
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+        expect(find.byType(StatefulNavigationShell), findsOneWidget);
+
+        router.go(const RequestPreviewRouteData(id: conversationId).location);
+        // Denied in its first frame and bounced after it, while the preview
+        // is still arriving over the leaving shell.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(StatefulNavigationShell), findsOneWidget);
+        expect(find.text('inbox'), findsOneWidget);
+        expect(find.byType(RequestPreviewView), findsNothing);
+      });
     });
 
     group('repository identity', () {
