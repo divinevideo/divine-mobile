@@ -94,26 +94,32 @@ class _DesktopStageState extends State<DesktopStage> {
       if (stay == null) return widget.feed;
       // Like the landscape comments host, keep the composer mounted but
       // unfocused. Only the item that was on stage can keep this panel.
-      return Row(
-        children: [
-          Expanded(
-            child: SuspendedDesktopStage(stage: _stage, child: widget.feed),
-          ),
-          BlocProvider<DesktopStageCubit>.value(
-            value: _stage,
-            child: BlocSelector<DesktopStageCubit, DesktopStageState, bool>(
-              selector: (state) => identical(state.item?.stay, stay),
-              builder: (_, keep) => keep
-                  ? Offstage(
-                      child: TickerMode(
-                        enabled: false,
-                        child: panel,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+      return BlocSelector<
+        DesktopStageCubit,
+        DesktopStageState,
+        DesktopStageTab?
+      >(
+        bloc: _stage,
+        selector: (state) =>
+            identical(state.item?.stay, stay) ? state.tab : null,
+        builder: (_, tab) => Row(
+          children: [
+            Expanded(
+              child: SuspendedDesktopStage(
+                stage: _stage,
+                holdsViewer: tab == DesktopStageTab.comments,
+                child: widget.feed,
+              ),
             ),
-          ),
-        ],
+            if (tab != null)
+              BlocProvider<DesktopStageCubit>.value(
+                value: _stage,
+                child: Offstage(
+                  child: TickerMode(enabled: false, child: panel),
+                ),
+              ),
+          ],
+        ),
       );
     }
     final onPrevious = widget.onPreviousVideo;
