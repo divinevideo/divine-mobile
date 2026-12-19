@@ -5,12 +5,15 @@ import 'dart:async';
 
 import 'package:analytics/analytics.dart';
 import 'package:db_client/db_client.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' as models show UserProfile;
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -23,10 +26,12 @@ import 'package:openvine/services/auth/following_prefetch_marker.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/nip07_service.dart';
 import 'package:openvine/services/nip07_types.dart';
+import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/committed_list_account.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -40,6 +45,8 @@ class _MockIdentityEventsDao extends Mock implements IdentityEventsDao {}
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockVerifierClient extends Mock implements VerifierClient {}
+
+class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 const _accountPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -443,6 +450,175 @@ void main() {
       expired.value = true;
 
       expect(seen, equals([false, true]));
+    });
+  });
+
+  group('zendeskIdentitySyncProvider', () {
+    const channel = MethodChannel('com.openvine/zendesk_support');
+    final firstNpub = Nip19.encodePubKey(syntheticTestPubkey);
+    final secondNpub = Nip19.encodePubKey(syntheticOtherTestPubkey);
+
+    late _MockAuthService authService;
+    late _MockProfileRepository profileRepository;
+    late StreamController<AuthState> authStates;
+    late Map<String, Completer<models.UserProfile?>> profileReads;
+    late int tickets;
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      ZendeskSupportService.resetForTesting();
+      tickets = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'createTicket') tickets++;
+            return true;
+          });
+      ZendeskSupportService.configure(
+        appId: 'test-app',
+        clientId: 'test-client',
+        zendeskUrl: 'https://example.test',
+      );
+      authStates = StreamController<AuthState>.broadcast();
+      authService = _MockAuthService();
+      when(() => authService.isAuthenticated).thenReturn(true);
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenReturn(syntheticTestPubkey);
+      when(
+        () => authService.authStateStream,
+      ).thenAnswer((_) => authStates.stream);
+      profileReads = {
+        syntheticTestPubkey: Completer<models.UserProfile?>(),
+        syntheticOtherTestPubkey: Completer<models.UserProfile?>(),
+      };
+      profileRepository = _MockProfileRepository();
+      when(
+        () => profileRepository.getCachedProfile(pubkey: any(named: 'pubkey')),
+      ).thenAnswer(
+        (invocation) =>
+            profileReads[invocation.namedArguments[#pubkey]]!.future,
+      );
+    });
+
+    tearDown(() async {
+      await authStates.close();
+      ZendeskSupportService.resetForTesting();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    void startSync() {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(authService),
+          profileRepositoryProvider.overrideWithValue(profileRepository),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(zendeskIdentitySyncProvider);
+    }
+
+    Future<void> signOut() async {
+      authStates.add(AuthState.unauthenticated);
+      await pumpEventQueue();
+    }
+
+    Future<void> signInSecondAccount() async {
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenReturn(syntheticOtherTestPubkey);
+      authStates.add(AuthState.authenticated);
+      await pumpEventQueue();
+    }
+
+    Future<bool> submitFirstAccountsForm() =>
+        ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+          userPubkey: syntheticTestPubkey,
+        );
+
+    models.UserProfile profile(String pubkey, String name) =>
+        models.UserProfile(
+          pubkey: pubkey,
+          displayName: name,
+          rawData: const {},
+          createdAt: DateTime.utc(2026),
+          eventId: pubkey,
+        );
+
+    test('sends nothing for the previous account while the new one is still '
+        'loading its profile', () async {
+      startSync();
+      await signOut();
+      await signInSecondAccount();
+
+      expect(await submitFirstAccountsForm(), isFalse);
+      expect(tickets, 0);
+      expect(ZendeskSupportService.userNpub, secondNpub);
+    });
+
+    test('still sends a form after sign-out when nobody else signed '
+        'in', () async {
+      startSync();
+      await signOut();
+
+      expect(await submitFirstAccountsForm(), isTrue);
+      expect(tickets, 1);
+    });
+
+    test('a late profile does not bring back the previous account', () async {
+      startSync();
+      await signOut();
+      await signInSecondAccount();
+      profileReads[syntheticOtherTestPubkey]!.complete(
+        profile(syntheticOtherTestPubkey, 'Second'),
+      );
+      await pumpEventQueue();
+      expect(ZendeskSupportService.userName, 'Second');
+
+      profileReads[syntheticTestPubkey]!.complete(
+        profile(syntheticTestPubkey, 'First'),
+      );
+      await pumpEventQueue();
+
+      expect(ZendeskSupportService.userNpub, secondNpub);
+      expect(ZendeskSupportService.userName, 'Second');
+    });
+
+    test('a late profile does not undo a sign-out', () async {
+      startSync();
+      await signOut();
+
+      profileReads[syntheticTestPubkey]!.complete(
+        profile(syntheticTestPubkey, 'First'),
+      );
+      await pumpEventQueue();
+
+      expect(ZendeskSupportService.userNpub, isNull);
+    });
+
+    test('keeps the account when its profile cannot be read', () async {
+      startSync();
+      profileReads[syntheticTestPubkey]!.completeError(Exception('database'));
+      await pumpEventQueue();
+
+      expect(ZendeskSupportService.userNpub, firstNpub);
+    });
+
+    test('keeps the name while the same account is set again', () async {
+      startSync();
+      profileReads[syntheticTestPubkey]!.complete(
+        profile(syntheticTestPubkey, 'First'),
+      );
+      await pumpEventQueue();
+      expect(ZendeskSupportService.userName, 'First');
+      profileReads[syntheticTestPubkey] = Completer<models.UserProfile?>();
+
+      authStates.add(AuthState.authenticated);
+      await pumpEventQueue();
+
+      expect(ZendeskSupportService.userName, 'First');
     });
   });
 
