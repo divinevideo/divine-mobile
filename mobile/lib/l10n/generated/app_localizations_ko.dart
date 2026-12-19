@@ -1954,6 +1954,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return '챌린지 스티커, $title 열기';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => '멘션 스티커, 프로필 열기';
 
   @override
@@ -12942,6 +12947,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       '비공개 목록은 시청자에게 보이지 않아요. 여기서 고르려면 프로필에서 목록을 공개로 바꿔 주세요.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => '챌린지';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      '시청자가 탭하면 챌린지가 열리고 참여할 수 있어요.';
 
   @override
   String get videoEditorInteractiveStickersTitle => '인터랙티브';

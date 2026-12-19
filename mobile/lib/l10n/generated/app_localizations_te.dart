@@ -2146,6 +2146,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'ఛాలెంజ్ స్టిక్కర్, $title తెరుస్తుంది';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ప్రస్తావన స్టిక్కర్, ప్రొఫైల్ తెరుస్తుంది';
 
@@ -13842,6 +13847,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'వీక్షకులు ప్రైవేట్ జాబితాలను చూడలేరు. ఇక్కడ ఎంచుకోవడానికి మీ ప్రొఫైల్‌లో ఒకదాన్ని పబ్లిక్ చేయండి.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'ఛాలెంజ్';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'వీక్షకులు దాన్ని ట్యాప్ చేసి ఛాలెంజ్‌ను తెరిచి అందులో పాల్గొనవచ్చు.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'ఇంటరాక్టివ్';

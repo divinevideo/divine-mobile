@@ -2082,6 +2082,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Pelekat cabaran, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Pelekat sebutan, membuka profil';
 
@@ -13538,6 +13543,13 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Penonton tidak dapat melihat senarai peribadi. Jadikan salah satu senarai awam di profil anda untuk memilihnya di sini.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Cabaran';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Penonton ketik padanya untuk membuka cabaran dan menyertainya.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';

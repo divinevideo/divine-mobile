@@ -1944,6 +1944,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'チャレンジステッカー、$title を開きます';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'メンションステッカー、プロフィールを開きます';
 
   @override
@@ -12921,6 +12926,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       '非公開リストは視聴者に表示されません。ここで選ぶには、プロフィールでリストを公開にしてください。';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'チャレンジ';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      '視聴者がタップすると、チャレンジが開いて参加できます。';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'インタラクティブ';
