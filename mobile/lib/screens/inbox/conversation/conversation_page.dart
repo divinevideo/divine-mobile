@@ -6,7 +6,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/conversation/collaborator_invite_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
@@ -19,6 +18,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/thirty_days_quest_providers.dart';
+import 'package:openvine/router/route_arrival.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
@@ -177,9 +177,7 @@ class _DeniedConversationRedirectState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(InboxPage.path);
-    });
+    goOnceRouteHasArrived(context, InboxPage.path);
   }
 
   @override
@@ -353,14 +351,14 @@ class _FollowRefiledMessagesState extends State<_FollowRefiledMessages> {
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
     if (movedTo.isNotEmpty && isCurrent && !_followed) {
       _followed = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (movedTo.length == 1) {
+      if (movedTo.length == 1) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           ConversationRouteData(id: movedTo.single).pushReplacement(context);
-        } else {
-          context.go(InboxPage.path);
-        }
-      });
+        });
+      } else {
+        goOnceRouteHasArrived(context, InboxPage.path);
+      }
     }
     return widget.child;
   }
