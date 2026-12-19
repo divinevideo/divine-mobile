@@ -90,19 +90,24 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
             evidence = binding | {"play_upload_skipped": True}
         else:
             evidence = binding
-        if claim in paths or not ledger.create_json(claim, evidence, f"Bind Android build {number}"):
-            existing = ledger.read_json(claim)
-            check_identity(existing)
-            if rejection is None and existing.get("play_bundle_error"):
-                raise ProviderError("Android build number already rejected; use a new build number")
-            if rejection is None and bool(existing.get("play_upload_skipped")) != skip_play_upload:
-                raise ProviderError("Artifact identity is already spent; do not rebuild it")
+        if claim not in paths and ledger.create_json(claim, evidence, f"Bind Android build {number}"):
+            return True
+        existing = ledger.read_json(claim)
+        check_identity(existing)
+        if rejection is None and existing.get("play_bundle_error"):
+            raise ProviderError("Android build number already rejected; use a new build number")
+        if rejection is None and bool(existing.get("play_upload_skipped")) != skip_play_upload:
+            raise ProviderError("Artifact identity is already spent; do not rebuild it")
+        return False
 
     bundle_error = None
     try:
         # The release coordinator checks this exact call in the tagged source.
         verify_flutter_libraries(payload)
     except InvalidAndroidBundleError as error:
+        # The APK manifest does not bind the original AAB bytes.
+        if manifest is not None and prior is None and upload is None and claim not in paths:
+            raise ProviderError("APK manifest alone cannot establish the original bundle identity") from error
         # A replacement must never invalidate an already retained AAB.
         if prior is not None:
             check_identity(prior)
@@ -166,17 +171,20 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         )
     else:
         record["release_notes"] = bundle_from_env(env, source, "android")
-    if not bundle_error:
-        claim_identity()
-    if not skip_play_upload and prior is None and upload is None:
-        # Token failures are safe to retry. Do not leave a manifest or take
-        # ownership of submission until authorization has succeeded.
+    initial_submission = not skip_play_upload and prior is None and upload is None
+    if initial_submission and claim not in paths:
+        # Authorize before binding an identity so a token failure leaves no
+        # record that could be mistaken for an interrupted submission.
         play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
+    if not bundle_error:
+        claimed = claim_identity()
+        if initial_submission and not claimed:
+            raise ProviderError("Android submission pending or interrupted. Reconcile with Play before retrying")
     retain_downloads(
         {**env, "RELEASE_NOTES_BUNDLE": json.dumps(record["release_notes"])},
         ledger, source, version, number,
     )
-    # Only the creator owns the initial submission. The train owns retries
+    # Only the creator of both records owns the initial submission. The train owns retries
     # after a deferral and reconciles them against Play before sending.
     created = prior is None and ledger.create_json(remote, record, f"Record signed Android artifact {number}")
     if prior is None and not created:

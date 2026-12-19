@@ -151,10 +151,12 @@ class PublishBundleTest(unittest.TestCase):
 
         def interleave(*args):
             with patch.object(publish_play_bundle, "retain_downloads", retain):
-                self.publish()
+                with self.assertRaisesRegex(ProviderError, "pending or interrupted"):
+                    self.publish()
 
         with patch.object(publish_play_bundle, "retain_downloads", interleave):
             self.publish()
+        self.publish()  # A completed receipt can now be reused.
         self.assertEqual(len(self.play.calls), 1)
 
     def test_second_publisher_cannot_submit_while_the_first_is_in_flight(self):
@@ -225,7 +227,47 @@ class PublishBundleTest(unittest.TestCase):
         with patch.object(publish_play_bundle, "play_token", side_effect=ProviderError("offline")):
             with self.assertRaisesRegex(ProviderError, "offline"):
                 publish_play_bundle.publish_bundle(self.env, ledger=self.ledger)
+        self.assertFalse(self.ledger.files)
         self.publish()
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_identity_only_replay_cannot_submit_to_play_again(self):
+        self.publish()
+        path = "artifacts/android-identities/123.json"
+        self.ledger = MemoryLedgerStore({path: self.ledger.read_json(path)})
+
+        with self.assertRaisesRegex(ProviderError, "Reconcile with Play"):
+            self.publish()
+
+        self.assertFalse(self.ledger.creates)
+        self.assertEqual(len(self.play.calls), 1)
+
+    def test_publisher_with_interrupted_retention_requires_reconciliation(self):
+        with patch.object(publish_play_bundle, "retain_downloads", side_effect=OSError("offline")):
+            with self.assertRaisesRegex(OSError, "offline"):
+                self.publish()
+        self.assertEqual(set(self.ledger.files), {"artifacts/android-identities/123.json"})
+        with self.assertRaisesRegex(ProviderError, "Reconcile with Play"):
+            self.publish()
+        self.assertFalse(self.play.calls)
+
+    def test_matching_manifest_alone_cannot_reject_replacement_bundle_bytes(self):
+        self.env["RELEASE_TRAIN_SCHEDULED"] = "true"
+        apk_root = Path("build/app/outputs/apk/release")
+        apk_root.mkdir(parents=True)
+        for abi in ("armeabi-v7a", "arm64-v8a"):
+            (apk_root / f"app-{abi}-release.apk").write_bytes(b"standalone apk")
+        self.publish()
+        path = "artifacts/android-downloads/123.json"
+        self.ledger = MemoryLedgerStore({path: self.ledger.read_json(path)})
+        write_android_bundle(self.aab, omit="base/lib/x86_64/libflutter.so")
+
+        for skip_play in ("false", "true"):
+            with self.subTest(skip_play=skip_play):
+                self.env["SKIP_PLAY_UPLOAD"] = skip_play
+                with self.assertRaisesRegex(ProviderError, "original bundle identity"):
+                    self.publish()
+                self.assertFalse(self.ledger.creates)
         self.assertEqual(len(self.play.calls), 1)
 
     def test_legacy_artifact_alone_protects_the_original_bundle(self):
@@ -361,7 +403,7 @@ class PublishBundleTest(unittest.TestCase):
         levels = {"android": "production"}
         self.assertFalse(runner.plan_tick(snap, state, levels)["actions"])
         snap["android"]["internal"][0].pop("play_bundle_rejected", None)
-        clean = state | {"invalid_android_uploads": []}
+        clean = state | {"invalid_android_uploads": [], "holds": {}}
         self.assertEqual(runner.plan_tick(snap, clean, levels)["actions"][0]["kind"], "play-production")
 
     def test_missing_engine_or_app_blocks_publication_before_retention(self):
