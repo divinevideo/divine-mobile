@@ -956,4 +956,75 @@ void main() {
       });
     });
   });
+
+  group('clipsShownInExport', () {
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+    DivineVideoClip clip(
+      String id,
+      Duration duration, {
+      ClipTransition? transition,
+    }) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+      duration: duration,
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+      transition: transition,
+    );
+
+    List<String> shownIds(List<DivineVideoClip> clips) => [
+      for (final shown in clipsShownInExport(clips)) shown.id,
+    ];
+
+    test('keeps every clip of a video shorter than the cap', () {
+      expect(
+        shownIds([clip('a', ms(2000)), clip('b', ms(2000))]),
+        equals(['a', 'b']),
+      );
+    });
+
+    test('leaves out the clips that start after the export stops', () {
+      // b starts at 4 s, c at 8 s; the export stops at 6.3 s.
+      expect(
+        shownIds([
+          clip('a', ms(4000)),
+          clip('b', ms(4000)),
+          clip('c', ms(4000)),
+        ]),
+        equals(['a', 'b']),
+      );
+    });
+
+    test('counts a clip from where a transition blends it in', () {
+      const blend = ClipTransition(
+        type: ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 400),
+      );
+
+      // Without the blend b starts at 6.5 s, with it at 6.1 s.
+      expect(
+        shownIds([clip('a', ms(6500)), clip('b', ms(2000))]),
+        equals(['a']),
+      );
+      expect(
+        shownIds([clip('a', ms(6500), transition: blend), clip('b', ms(2000))]),
+        equals(['a', 'b']),
+      );
+    });
+
+    test('counts a clip the loop blend moves before the cap', () {
+      // The dissolve back into the first clip moves b from 6.8 s to 6.2 s.
+      const wrap = ClipTransition(
+        type: ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 600),
+      );
+
+      expect(
+        shownIds([clip('a', ms(6800)), clip('b', ms(2000), transition: wrap)]),
+        equals(['a', 'b']),
+      );
+    });
+  });
 }

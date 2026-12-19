@@ -41,6 +41,17 @@ class NativeProofModeService {
   @visibleForTesting
   static C2paSigningService Function()? c2paSigningServiceFactoryOverride;
 
+  /// Whether this build can C2PA-sign, in place of
+  /// [C2paSigningService.isSigningConfigured] and
+  /// [C2paSigningService.hasSigningToken]. A test build carries no token.
+  @visibleForTesting
+  static bool? buildSignsOverride;
+
+  static bool get _buildSigns =>
+      buildSignsOverride ??
+      (C2paSigningService.isSigningConfigured &&
+          C2paSigningService.hasSigningToken);
+
   /// Builds the signed-in account's creator binding for a file about to be
   /// signed, so every recording, edit and post names who made it (#9893).
   ///
@@ -385,9 +396,10 @@ class NativeProofModeService {
   /// [layerClips] are clips composited over the track, and [otherSources]
   /// any images or sounds that went in besides. The app's own recordings
   /// among the sources whose capture signing failed earlier are signed first
-  /// (see [signOwnRecordings]). When a clip's media cannot be named, such as
-  /// stop-motion stills, the output is not C2PA-signed at all rather than
-  /// signed with part of its history.
+  /// (see [signOwnRecordings]), unless this build cannot sign at all, where
+  /// every attempt would fail on every export (#10239). When a clip's media
+  /// cannot be named, such as stop-motion stills, the output is not
+  /// C2PA-signed at all rather than signed with part of its history.
   ///
   /// An own recording that still could not be signed, for example offline,
   /// leaves the output unsigned too, but not as footage without a camera
@@ -401,10 +413,12 @@ class NativeProofModeService {
     Map<String, dynamic>? editorStateHistory,
     VoidCallback? onRecordingsSigned,
   }) async {
-    final recordingsLeftUnsigned = await signOwnRecordings([
-      ...clips,
-      ...layerClips,
-    ], otherSources: otherSources);
+    final recordingsLeftUnsigned =
+        _buildSigns &&
+        await signOwnRecordings([
+          ...clips,
+          ...layerClips,
+        ], otherSources: otherSources);
     onRecordingsSigned?.call();
     final proof = await proofFile(
       output,
