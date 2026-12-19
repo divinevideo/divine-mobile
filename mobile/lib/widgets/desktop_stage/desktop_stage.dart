@@ -12,6 +12,7 @@ import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/ui/desktop/desktop_tooltip.dart';
 import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_actions.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_item_reporter.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_panel.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
@@ -29,6 +30,7 @@ class DesktopStage extends StatefulWidget {
   const DesktopStage({
     required this.feed,
     required this.topBar,
+    this.suspended = false,
     this.onPreviousVideo,
     this.onNextVideo,
     this.onInteraction,
@@ -37,6 +39,9 @@ class DesktopStage extends StatefulWidget {
 
   /// The feed, or what stands in for it while it loads, fails or is empty.
   final Widget feed;
+
+  /// The window is narrow. [feed] includes its own controls and comments.
+  final bool suspended;
 
   /// The bar over the stage's top edge (see [DesktopStageTopBar]).
   final Widget topBar;
@@ -59,6 +64,16 @@ class DesktopStage extends StatefulWidget {
 class _DesktopStageState extends State<DesktopStage> {
   final _stage = DesktopStageCubit();
   final _comments = CommentsPanelCubit();
+  final GlobalKey _panelKey = GlobalKey();
+  Object? _suspendedStay;
+
+  @override
+  void didUpdateWidget(DesktopStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.suspended && !oldWidget.suspended) {
+      _suspendedStay = _stage.state.item?.stay;
+    }
+  }
 
   @override
   void dispose() {
@@ -69,6 +84,38 @@ class _DesktopStageState extends State<DesktopStage> {
 
   @override
   Widget build(BuildContext context) {
+    final panel = ExcludeFocus(
+      key: _panelKey,
+      excluding: widget.suspended,
+      child: DesktopStagePanel(commentsPanel: _comments),
+    );
+    if (widget.suspended) {
+      final stay = _suspendedStay;
+      if (stay == null) return widget.feed;
+      // Like the landscape comments host, keep the composer mounted but
+      // unfocused. Only the item that was on stage can keep this panel.
+      return Row(
+        children: [
+          Expanded(
+            child: SuspendedDesktopStage(stage: _stage, child: widget.feed),
+          ),
+          BlocProvider<DesktopStageCubit>.value(
+            value: _stage,
+            child: BlocSelector<DesktopStageCubit, DesktopStageState, bool>(
+              selector: (state) => identical(state.item?.stay, stay),
+              builder: (_, keep) => keep
+                  ? Offstage(
+                      child: TickerMode(
+                        enabled: false,
+                        child: panel,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      );
+    }
     final onPrevious = widget.onPreviousVideo;
     final onNext = widget.onNextVideo;
     final insets = const FeedStageStyle().videoInsets;
@@ -122,7 +169,7 @@ class _DesktopStageState extends State<DesktopStage> {
                     ),
                   ),
                 ),
-                DesktopStagePanel(commentsPanel: _comments),
+                panel,
               ],
             ),
           ),

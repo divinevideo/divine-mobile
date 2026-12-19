@@ -514,7 +514,16 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     // The desktop layout shows the feed's loop on a stage beside a panel for
     // its details and comments, under a bar of its own.
     final desktopLayout = DesktopLayoutScope.isActiveOf(context);
+    final desktopEnabled =
+        desktopLayout ||
+        (isDesktopLayoutPlatform &&
+            ref.watch(isFeatureEnabledProvider(FeatureFlag.desktopLayout)));
+    final viewer = desktopEnabled
+        ? ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))
+        : null;
     Widget onStage(Widget body, {bool canPage = false}) => DesktopStage(
+      key: ValueKey(viewer),
+      suspended: !desktopLayout,
       topBar: DesktopStageTopBar(
         onInteraction: _playbackBudget.recordInteraction,
       ),
@@ -836,7 +845,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     canPage: true,
                   );
                 }
-                return FeedCommentsPanelHost(
+                final compact = FeedCommentsPanelHost(
                   child: RefreshIndicator(
                     color: VineTheme.onPrimary,
                     backgroundColor: VineTheme.vineGreen,
@@ -853,6 +862,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     ),
                   ),
                 );
+                return desktopEnabled ? onStage(compact) : compact;
               },
             ),
           ),

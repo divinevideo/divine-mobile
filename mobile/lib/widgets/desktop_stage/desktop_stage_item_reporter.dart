@@ -11,6 +11,22 @@ import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/blocs/video_save/video_save_cubit.dart';
 import 'package:openvine/providers/repository_providers.dart';
 
+/// Keeps the current item attached across a narrow window without exposing
+/// desktop actions or intercepting the compact feed's own controls.
+class SuspendedDesktopStage extends InheritedWidget {
+  const SuspendedDesktopStage({
+    required this.stage,
+    required super.child,
+    super.key,
+  });
+
+  final DesktopStageCubit stage;
+
+  @override
+  bool updateShouldNotify(SuspendedDesktopStage oldWidget) =>
+      stage != oldWidget.stage;
+}
+
 /// Tells the [DesktopStageCubit] above it, when there is one, that [video]
 /// is the feed's current video, handing over the [VideoInteractionsBloc] and
 /// [VideoLoopsCubit] this feed item provides, and a [VideoSaveCubit] it keeps
@@ -49,7 +65,11 @@ class _DesktopStageItemReporterState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final stage = context.read<DesktopStageCubit?>();
+    final stage =
+        context.read<DesktopStageCubit?>() ??
+        context
+            .dependOnInheritedWidgetOfExactType<SuspendedDesktopStage>()
+            ?.stage;
     if (!identical(stage, _stage)) {
       _withdraw();
       _stage = stage;
