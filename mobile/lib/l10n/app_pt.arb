@@ -126,6 +126,8 @@
   "videoSeriesContinuousLabel": "Reproduzir como um só vídeo",
   "videoSeriesContinuousOnSubtitle": "Os episódios emendam um no outro, sem pausa",
   "videoSeriesContinuousOffSubtitle": "Um episódio por vez, deslize para o próximo",
+  "videoSeriesEpisodeTagsLabel": "Tags dos episódios",
+  "videoSeriesEpisodeTagsHelper": "Novos episódios começam com essas tags. Você ainda pode mudá-las em cada post.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Comece você} =1{{count} participação} many{{count} de participações} other{{count} participações}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} participações",
   "videoStickerAddYoursOpenSemanticLabel": "Ver quem participou",

@@ -2529,6 +2529,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoSeriesContinuousOffSubtitle => 'አንድ ክፍል በአንድ ጊዜ፣ ለቀጣዩ ያንሸራትቱ';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'የክፍሎች መለያዎች';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'አዲስ ክፍሎች በእነዚህ መለያዎች ይጀምራሉ። በእያንዳንዱ ልጥፍ ላይ አሁንም መቀየር ይችላሉ።';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

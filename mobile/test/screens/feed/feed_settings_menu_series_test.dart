@@ -19,7 +19,9 @@ import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
+import 'package:openvine/widgets/video_metadata/series_picker/new_video_series_form.dart';
 
+import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -312,11 +314,27 @@ void main() {
       await openPicker(tester);
       await tester.tap(find.text(l10n.videoSeriesNewSeries));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.librarySeriesVisibility), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, destination.name);
+      // The episode tags push the rest of the form below the sheet. The first
+      // scrollable is the form's own list; its text fields scroll too.
+      final form = find
+          .descendant(
+            of: find.byType(NewVideoSeriesForm),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       if (continuous) {
-        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
+        final playback = find.text(l10n.videoSeriesContinuousLabel);
+        await scrollUntilTappable(tester, playback, 100, scrollable: form);
+        await tester.tap(playback);
       }
+      await scrollUntilTappable(
+        tester,
+        find.text(l10n.librarySeriesVisibility),
+        100,
+        scrollable: form,
+      );
+      expect(find.text(l10n.librarySeriesVisibility), findsOneWidget);
       await tester.pump();
       await tester.tap(find.bySemanticsLabel(l10n.listDone));
       await tester.pumpAndSettle();

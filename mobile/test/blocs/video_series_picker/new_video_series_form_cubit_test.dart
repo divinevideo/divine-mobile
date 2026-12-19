@@ -1,5 +1,6 @@
 // ABOUTME: Tests the New series form's cubit: a series needs a name, its name
-// ABOUTME: and description come back trimmed, and it can play as one video.
+// ABOUTME: and description come back trimmed, its tags as picked, and it can
+// ABOUTME: play as one video.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,17 @@ void main() {
             name: 'Road trip',
             description: 'Six seconds a day.',
           ),
+        );
+      });
+
+      test('gives the series the tags it started with', () {
+        final form = NewVideoSeriesFormCubit(tags: const ['cooking'])
+          ..nameChanged('Kitchen diaries');
+        addTearDown(form.close);
+
+        expect(
+          form.series,
+          const NewVideoSeries(name: 'Kitchen diaries', tags: ['cooking']),
         );
       });
 
@@ -69,13 +81,35 @@ void main() {
         act: (form) => form
           ..nameChanged('Road')
           ..descriptionChanged('About')
+          ..tagsChanged(const ['travel'])
           ..continuousChanged(continuous: true)
           ..nameChanged('Road trip'),
         expect: () => const [
-          (name: 'Road', description: '', continuous: false),
-          (name: 'Road', description: 'About', continuous: false),
-          (name: 'Road', description: 'About', continuous: true),
-          (name: 'Road trip', description: 'About', continuous: true),
+          (name: 'Road', description: '', tags: <String>[], continuous: false),
+          (
+            name: 'Road',
+            description: 'About',
+            tags: <String>[],
+            continuous: false,
+          ),
+          (
+            name: 'Road',
+            description: 'About',
+            tags: ['travel'],
+            continuous: false,
+          ),
+          (
+            name: 'Road',
+            description: 'About',
+            tags: ['travel'],
+            continuous: true,
+          ),
+          (
+            name: 'Road trip',
+            description: 'About',
+            tags: ['travel'],
+            continuous: true,
+          ),
         ],
       );
     });

@@ -2616,6 +2616,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'حلقة واحدة في كل مرة، والانتقال إلى التالية بالسحب';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'وسوم الحلقات';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'تبدأ الحلقات الجديدة بهذه الوسوم، مع إمكانية تغييرها في كل منشور.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

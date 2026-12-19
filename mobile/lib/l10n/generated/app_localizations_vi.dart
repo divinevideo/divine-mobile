@@ -2549,6 +2549,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Từng tập một, vuốt để xem tập tiếp theo';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Thẻ cho các tập';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Các tập mới sẽ bắt đầu với những thẻ này. Bạn vẫn có thể đổi chúng ở từng bài đăng.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

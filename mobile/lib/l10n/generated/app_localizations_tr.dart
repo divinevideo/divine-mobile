@@ -2522,6 +2522,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Her seferinde bir bölüm, sonraki için kaydır';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Bölüm etiketleri';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Yeni bölümler bu etiketlerle başlar. Her gönderide yine de değiştirebilirsin.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

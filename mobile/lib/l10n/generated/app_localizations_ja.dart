@@ -2402,6 +2402,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoSeriesContinuousOffSubtitle => '1話ずつ再生します。スワイプで次の話へ';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => '各話のタグ';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      '新しく投稿する話には、このタグが最初から付きます。投稿ごとに変更することもできます。';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

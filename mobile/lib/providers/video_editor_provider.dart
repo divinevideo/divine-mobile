@@ -249,6 +249,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   bool get isAutosavedDraft => state.isAutosavedDraft;
 
   int _renderGeneration = 0;
+  int _seriesPickGeneration = 0;
   Future<void>? _activeRenderFuture;
 
   /// The flash check of [_flashCheckVideo] while it runs; see
@@ -658,6 +659,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       description: resolved.description,
       tags: resolved.tags,
       captionTags: resolved.captionTags,
+      seriesTags: state.seriesTags.intersection(resolved.tags),
       metadataLimitReached: limitReached,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
@@ -701,6 +703,52 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clearSeriesSelection: selection == null,
     );
     triggerAutosave();
+  }
+
+  /// Posts into [selection], as picked on the Series field, and fills in the
+  /// tags its creator set on the series for every new episode. The creator
+  /// can still add or remove any of them.
+  ///
+  /// The tags the previous pick filled in go first, so switching series does
+  /// not leave the other series' tags behind. The creator's own tags stay,
+  /// including one they typed as a hashtag after the series filled it in.
+  ///
+  /// Which tags a series filled in is not saved with a draft, so a restored
+  /// draft's tags all count as the creator's own: switching series after
+  /// reopening one keeps the first series' tags, as it does for a draft the
+  /// Library added to a series.
+  Future<void> pickSeries(VideoSeriesSelection? selection) async {
+    if (state.seriesSelection == selection) return;
+    final pick = ++_seriesPickGeneration;
+    final filled = state.inheritedOnlyTags;
+    setSeriesSelection(selection);
+    // Tags kept from the caption now belong to the creator, even if the
+    // next pick has no defaults or its lookup is still pending.
+    if (state.seriesTags.isNotEmpty) {
+      state = state.copyWith(seriesTags: const {});
+    }
+    if (filled.isNotEmpty) {
+      updateMetadata(tags: state.tags.difference(filled));
+    }
+
+    final readTags = ref.read(seriesTagsForPostProvider);
+    final seriesTags = switch (selection) {
+      null => const <String>[],
+      NewVideoSeries(:final tags) => tags,
+      final ExistingVideoSeries series =>
+        await readTags?.call(series) ?? const <String>[],
+    };
+    // Another pick, even of the same series, or a closed editor wins over a
+    // slow read.
+    if (!ref.mounted ||
+        pick != _seriesPickGeneration ||
+        state.seriesSelection != selection ||
+        seriesTags.isEmpty) {
+      return;
+    }
+    final before = state.tags;
+    updateMetadata(tags: {...before, ...seriesTags});
+    state = state.copyWith(seriesTags: state.tags.difference(before));
   }
 
   /// Set NIP-32 content warning labels for the current video.
@@ -1591,6 +1639,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionTags: restoredTags.intersection(
         captionHashtags(title: draft.title, description: draft.description),
       ),
+      // Nor which tags its series filled in; they stay as the creator's own.
+      seriesTags: const {},
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,

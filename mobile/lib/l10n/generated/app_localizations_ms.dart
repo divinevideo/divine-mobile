@@ -2561,6 +2561,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Satu episod pada satu masa, leret untuk seterusnya';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Tag episod';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Episod baharu bermula dengan tag ini. Anda masih boleh menukarnya pada setiap siaran.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

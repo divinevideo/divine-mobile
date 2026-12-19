@@ -151,12 +151,29 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
 
   /// Adds a series to the current payloads, without rewriting clips or
   /// restoring stale editor data. A stale pick cancels the entire batch.
+  ///
+  /// Each tag calculation in [edits] is valid only for its source payload.
+  /// A null tag list keeps the current tags.
   Future<bool> addToSeries({
     required Set<String> ids,
     required String ownerPubkey,
     required Map<String, dynamic> series,
-  }) async {
+    Map<String, ({String source, List<String>? tags})> edits = const {},
+  }) => transaction(() async {
     if (ids.isEmpty) return false;
+    final hashtags = <String, List<String>>{};
+    for (final entry in edits.entries) {
+      // Compare inside the write transaction. Two saves can share a
+      // timestamp. Bind each payload separately to avoid encoding the
+      // entire batch of editor histories into a single JSON parameter.
+      final draft = selectOnly(drafts)
+        ..addColumns([drafts.id])
+        ..where(
+          drafts.id.equals(entry.key) & drafts.data.equals(entry.value.source),
+        );
+      if (await draft.getSingleOrNull() == null) return false;
+      if (entry.value.tags case final tags?) hashtags[entry.key] = tags;
+    }
     final now = DateTime.now();
     final changed = await customUpdate(
       '''
@@ -168,7 +185,15 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
           AND EXISTS (SELECT 1 FROM clips WHERE draft_id = drafts.id)
       )
       UPDATE drafts
-      SET data = json_set(data, '\$.series', json(?3), '\$.lastModified', ?4),
+      SET data = CASE
+            WHEN EXISTS (SELECT 1 FROM json_each(?7) WHERE key = drafts.id)
+            THEN json_set(
+              data, '\$.series', json(?3), '\$.lastModified', ?4,
+              '\$.hashtags',
+              json((SELECT value FROM json_each(?7) WHERE key = drafts.id))
+            )
+            ELSE json_set(data, '\$.series', json(?3), '\$.lastModified', ?4)
+          END,
           last_modified = ?5, owner_pubkey = ?2
       WHERE id IN (SELECT id FROM eligible)
         AND (SELECT count(*) FROM eligible) = ?6
@@ -180,12 +205,13 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         Variable.withString(now.toIso8601String()),
         Variable.withDateTime(now),
         Variable.withInt(ids.length),
+        Variable.withString(jsonEncode(hashtags)),
       ],
       updates: {drafts},
       updateKind: UpdateKind.update,
     );
     return changed == ids.length;
-  }
+  });
 
   /// Library projection: transfer scalar metadata, never the draft payload.
   /// The render version predates a dedicated column; extract only that scalar

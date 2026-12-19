@@ -7,12 +7,14 @@ import 'dart:io';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -166,6 +168,82 @@ void main() {
           );
         },
       );
+
+      group('episode tags', () {
+        Future<Set<String>> tagsOf(String id) async =>
+            (await service.getDraftById(id))!.hashtags;
+
+        test("adds a new series' tags after the draft's own", () async {
+          await service.saveDraft(makeDraft('first'));
+
+          expect(
+            await service.addToSeries(
+              {'first'},
+              const NewVideoSeries(name: 'Road trip', tags: ['vanlife']),
+              episodeTags: const ['vanlife', 'travel'],
+            ),
+            isTrue,
+          );
+
+          expect(await tagsOf('first'), orderedEquals(['travel', 'vanlife']));
+        });
+
+        test('adds the tags to every draft of a batch', () async {
+          await service.saveDraft(makeDraft('first'));
+          await service.saveDraft(
+            makeDraft('second').copyWith(hashtags: {'beach'}),
+          );
+
+          expect(
+            await service.addToSeries(
+              {'first', 'second'},
+              selection,
+              episodeTags: const ['vanlife'],
+            ),
+            isTrue,
+          );
+
+          expect(await tagsOf('first'), {'travel', 'vanlife'});
+          expect(await tagsOf('second'), {'beach', 'vanlife'});
+        });
+
+        test('adds only as many tags as a post can carry', () async {
+          final own = {
+            for (var i = 0; i < HashtagExtractor.maxHashtagsPerVideo - 1; i++)
+              'own$i',
+          };
+          await service.saveDraft(makeDraft('first').copyWith(hashtags: own));
+
+          expect(
+            await service.addToSeries(
+              {'first'},
+              selection,
+              episodeTags: const ['vanlife', 'roadtrip'],
+            ),
+            isTrue,
+          );
+
+          expect(await tagsOf('first'), {...own, 'vanlife'});
+        });
+
+        test('keeps a tag the creator took off before posting', () async {
+          await service.saveDraft(makeDraft('first'));
+          await service.addToSeries(
+            {'first'},
+            selection,
+            episodeTags: const ['vanlife'],
+          );
+          final assigned = (await service.getDraftById('first'))!;
+          expect(assigned.hashtags, contains('vanlife'));
+
+          await service.saveDraft(assigned.copyWith(hashtags: {'travel'}));
+          final posted = resolveDraftPublishMetadata(
+            (await service.getDraftById('first'))!,
+          );
+
+          expect(posted.hashtags, ['travel']);
+        });
+      });
 
       test('rejects foreign, deleted, scheduled and publishing drafts and their sources', () async {
         await DraftStorageService(

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/curated_list_editor_session_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
@@ -14,7 +16,8 @@ import 'package:openvine/widgets/video_metadata/series_picker/show_video_series_
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 
 /// The Series field of a new post. Tapping it opens the sheet that picks one
-/// of the creator's series, "No series", or a new one.
+/// of the creator's series, "No series", or a new one. Picking a series
+/// fills in the tags it gives every new episode.
 class VideoMetadataSeriesSelector extends ConsumerWidget {
   /// Creates the Series field.
   const VideoMetadataSeriesSelector({super.key});
@@ -51,13 +54,19 @@ class _SeriesTile extends ConsumerWidget {
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final notifier = ref.read(videoEditorProvider.notifier);
+    final editor = ref.read(videoEditorProvider);
     final picked = await showVideoSeriesPickerSheet(
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
-      current: ref.read(videoEditorProvider).seriesSelection,
+      current: editor.seriesSelection,
+      // A series tag also in the caption is now the creator's own.
+      postTags:
+          ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))
+          ? [...editor.tags.difference(editor.inheritedOnlyTags)]
+          : const [],
     );
     if (picked == null || !context.mounted) return;
-    notifier.setSeriesSelection(picked.selection);
+    await notifier.pickSeries(picked.selection);
   }
 
   @override

@@ -2415,6 +2415,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesContinuousOffSubtitle => '一次播放一集，滑动查看下一集';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => '每集标签';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper => '新的一集会默认带上这些标签。你仍然可以在每次发布时修改。';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

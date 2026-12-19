@@ -2607,6 +2607,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Eén aflevering tegelijk, swipe voor de volgende';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Afleveringtags';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Nieuwe afleveringen beginnen met deze tags. Je kunt ze per post nog aanpassen.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

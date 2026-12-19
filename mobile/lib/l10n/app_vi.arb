@@ -126,6 +126,8 @@
   "videoSeriesContinuousLabel": "Phát như một video",
   "videoSeriesContinuousOnSubtitle": "Các tập nối liền nhau, không ngắt quãng",
   "videoSeriesContinuousOffSubtitle": "Từng tập một, vuốt để xem tập tiếp theo",
+  "videoSeriesEpisodeTagsLabel": "Thẻ cho các tập",
+  "videoSeriesEpisodeTagsHelper": "Các tập mới sẽ bắt đầu với những thẻ này. Bạn vẫn có thể đổi chúng ở từng bài đăng.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Hãy là người đầu tiên} =1{{count} người đã tham gia} other{{count} người đã tham gia}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} người đã tham gia",
   "videoStickerAddYoursOpenSemanticLabel": "Xem ai đã tham gia",

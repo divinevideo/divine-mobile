@@ -79,6 +79,7 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
       request.name,
       description: request.description,
       continuous: request.continuous,
+      tags: request.tags,
     );
     if (isClosed || !service.isCurrentSession) return null;
     return result is SeriesCreated && result.series.pubkey == _owner

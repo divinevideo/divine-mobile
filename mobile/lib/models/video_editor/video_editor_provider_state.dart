@@ -10,6 +10,7 @@ import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/caption_hashtags.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -46,6 +47,7 @@ class VideoEditorProviderState {
     this.tags = const {},
     this.publishedTags = const {},
     this.captionTags = const {},
+    this.seriesTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
     this.seriesSelection,
@@ -151,6 +153,16 @@ class VideoEditorProviderState {
   /// loses its hashtag. Every other tag was there on its own, so typing
   /// through its hashtag leaves it alone.
   final Set<String> captionTags;
+
+  /// The part of [tags] the picked series filled in, which goes again when
+  /// another series is picked. A tag the creator removes or had already is
+  /// not part of it. Not saved with a draft.
+  final Set<String> seriesTags;
+
+  /// Defaults the creator has not claimed in the title or description.
+  Set<String> get inheritedOnlyTags => seriesTags.difference(
+    captionHashtags(title: title, description: description),
+  );
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -453,6 +465,7 @@ class VideoEditorProviderState {
     String? description,
     Set<String>? tags,
     Set<String>? captionTags,
+    Set<String>? seriesTags,
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
@@ -539,6 +552,7 @@ class VideoEditorProviderState {
       tags: nextTags,
       publishedTags: publishedTags,
       captionTags: captionTags ?? this.captionTags,
+      seriesTags: seriesTags ?? this.seriesTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       seriesSelection: clearSeriesSelection

@@ -40,7 +40,8 @@ extension _CuratedListCreation on CuratedListService {
   /// Queues [CuratedListService.createSeries] behind other list creations.
   Future<SeriesCreationResult> _queueSeriesCreation(
     String name,
-    String? description, {
+    String? description,
+    List<String> tags, {
     required bool continuous,
   }) async {
     if (!_authService.isAuthenticated ||
@@ -49,7 +50,7 @@ extension _CuratedListCreation on CuratedListService {
     }
     return _serializeListOperation(
       CuratedListService._createListOperationId,
-      () => _createSeries(name, description, continuous: continuous),
+      () => _createSeries(name, description, tags, continuous: continuous),
       cancelled: const SeriesCreationFailed(),
     );
   }
@@ -59,7 +60,8 @@ extension _CuratedListCreation on CuratedListService {
   /// first or replacing a list created on another device at the same time.
   Future<SeriesCreationResult> _createSeries(
     String name,
-    String? description, {
+    String? description,
+    List<String> tags, {
     required bool continuous,
   }) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
@@ -72,6 +74,7 @@ extension _CuratedListCreation on CuratedListService {
         name,
         description: description,
         continuous: continuous,
+        tags: tags,
         owner: owner,
         listId: listId,
       ),
@@ -83,6 +86,7 @@ extension _CuratedListCreation on CuratedListService {
     String name, {
     required String? description,
     required bool continuous,
+    required List<String> tags,
     required String owner,
     required String listId,
   }) async {
@@ -94,6 +98,7 @@ extension _CuratedListCreation on CuratedListService {
       id: listId,
       name: name,
       description: description,
+      tags: tags,
       videoEventIds: const [],
       pubkey: owner,
       createdAt: now,

@@ -1,5 +1,5 @@
 // ABOUTME: Tests the series steps the publish flow is handed: creating a new
-// ABOUTME: series and adding an episode, both through the account's lists.
+// ABOUTME: series, adding an episode, and reading the tags episodes start with.
 
 import 'dart:async';
 
@@ -55,10 +55,13 @@ void main() {
     _ListsState lists, {
     bool seriesEnabled = true,
     bool seriesPlayerEnabled = true,
+    bool episodeTagsEnabled = true,
   }) {
     final container = ProviderContainer(
       overrides: [
         curatedListsStateProvider.overrideWith(() => lists),
+        isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+            .overrideWithValue(episodeTagsEnabled),
         isFeatureEnabledProvider(
           FeatureFlag.videoSeries,
         ).overrideWithValue(seriesEnabled),
@@ -71,7 +74,28 @@ void main() {
     return container;
   }
 
+  group('while episode tags are off', () {
+    test('series posting stays available', () {
+      final container = containerWith(
+        _ListsState(service),
+        episodeTagsEnabled: false,
+      );
+
+      expect(container.read(seriesTagsForPostProvider), isNull);
+      expect(container.read(createSeriesForPublishProvider), isNotNull);
+    });
+  });
+
   group('while series are off', () {
+    test('reads no tags for a new episode', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesEnabled: false,
+      );
+
+      expect(container.read(seriesTagsForPostProvider), isNull);
+    });
+
     test('creates no series', () {
       final container = containerWith(
         _ListsState(service),
@@ -235,6 +259,7 @@ void main() {
     const request = NewVideoSeries(
       name: 'Kitchen diaries',
       description: 'One recipe a week',
+      tags: ['cooking', 'recipes'],
     );
 
     CuratedList createdSeries({String? pubkey}) => CuratedList(
@@ -253,6 +278,7 @@ void main() {
           any(),
           description: any(named: 'description'),
           continuous: any(named: 'continuous'),
+          tags: any(named: 'tags'),
         ),
       ).thenAnswer((_) async => result);
     }
@@ -293,7 +319,7 @@ void main() {
       );
     });
 
-    test('creates the series with the name and description', () async {
+    test('creates the series with the name, description and tags', () async {
       stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
       final container = containerWith(_ListsState(service));
 
@@ -303,6 +329,7 @@ void main() {
         () => service.createSeries(
           request.name,
           description: request.description,
+          tags: request.tags,
         ),
       ).called(1);
     });
@@ -376,8 +403,53 @@ void main() {
         () => service.createSeries(
           any(),
           description: any(named: 'description'),
+          tags: any(named: 'tags'),
         ),
       );
+    });
+  });
+  group('seriesTagsForPostProvider', () {
+    final picked = ExistingVideoSeries('30005:$creator:9c1d4e2a-series');
+
+    test('reads the tags the series gives its episodes', () async {
+      when(() => service.getListById(seriesId)).thenReturn(
+        CuratedList(
+          id: '9c1d4e2a-series',
+          name: 'Kitchen diaries',
+          pubkey: creator,
+          videoEventIds: const [],
+          tags: const ['cooking', 'recipes'],
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        ),
+      );
+      final container = containerWith(_ListsState(service));
+
+      final tags = await container.read(seriesTagsForPostProvider)!(picked);
+
+      expect(tags, ['cooking', 'recipes']);
+    });
+
+    test('reads nothing for a series the lists do not hold', () async {
+      when(() => service.getListById(seriesId)).thenReturn(null);
+      final container = containerWith(_ListsState(service));
+
+      final tags = await container.read(seriesTagsForPostProvider)!(picked);
+
+      expect(tags, isEmpty);
+    });
+
+    test('reads nothing when the lists fail to load', () async {
+      final container = containerWith(
+        _ListsState(service, buildError: StateError('relay closed')),
+      );
+
+      final tags = await container.read(seriesTagsForPostProvider)!(picked);
+
+      expect(tags, isEmpty);
     });
   });
 }
