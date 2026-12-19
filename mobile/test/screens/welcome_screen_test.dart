@@ -345,6 +345,48 @@ void main() {
         },
       );
 
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets('$label failure restores consent-gated guest entry', (
+          tester,
+        ) async {
+          await useTallSurface(tester);
+          when(() => mockAuthService.acceptTerms()).thenThrow(
+            const AccountStorageException(
+              'Terms acceptance readback did not match',
+            ),
+          );
+          var loads = 0;
+          await tester.pumpWidget(
+            createTestWidget(
+              guestEntry: true,
+              guestLoader: (_, {required muted}) async {
+                loads++;
+                return null;
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+          expect(loads, 0);
+          expect(find.text('Watch Classics as a guest'), findsOneWidget);
+
+          final persisted = Completer<void>();
+          when(() => mockAuthService.acceptTerms())
+              .thenAnswer((_) => persisted.future);
+          await tester.tap(find.text('Watch Classics as a guest'));
+          await tester.pump();
+          expect(loads, 0);
+          persisted.complete();
+          await tester.pumpAndSettle();
+          expect(loads, 1);
+          verify(() => mockAuthService.acceptTerms()).called(2);
+        });
+      }
+
       testWidgets(
         'a failed consent write leaves the guest catalog untouched',
         (tester) async {

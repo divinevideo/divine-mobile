@@ -481,6 +481,9 @@ class WelcomeBloc extends Bloc<WelcomeEvent, WelcomeState> {
       // welcome actions available for an explicit retry after storage fails.
       addError(error, stackTrace);
       emit(state.copyWith(status: WelcomeStatus.error, clearSigningIn: true));
+      // The loaded state restores every eligible welcome action, including
+      // guest entry, after the listener displays the error.
+      emit(state.copyWith(status: WelcomeStatus.loaded));
       return false;
     }
   }

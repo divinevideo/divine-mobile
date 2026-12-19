@@ -837,8 +837,12 @@ void main() {
             status: WelcomeStatus.error,
             previousAccounts: [_testPreviousAccount],
           ),
+          const WelcomeState(
+            status: WelcomeStatus.loaded,
+            previousAccounts: [_testPreviousAccount],
+          ),
         ],
-        verify: (bloc) => expect(bloc.state.status, WelcomeStatus.error),
+        verify: (bloc) => expect(bloc.state.status, WelcomeStatus.loaded),
       );
 
       for (final action in <WelcomeEvent>[
@@ -898,6 +902,7 @@ void main() {
           expect: () => [
             const WelcomeState(status: WelcomeStatus.accepting),
             const WelcomeState(status: WelcomeStatus.error),
+            const WelcomeState(status: WelcomeStatus.loaded),
             const WelcomeState(status: WelcomeStatus.accepting),
             WelcomeState(
               status: action is WelcomeCreateAccountRequested
