@@ -90,6 +90,48 @@ void main() {
       });
     });
 
+    testWidgets('fits a narrow screen with large Dutch text', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final dutch = lookupAppLocalizations(const Locale('nl'));
+      final requeue = Completer<bool>();
+      when(
+        () => repository.retryFailedPendingSave(pubkey),
+      ).thenAnswer((_) => requeue.future);
+      await tester.pumpWidget(
+        testMaterialApp(
+          mockProfileRepository: repository,
+          locale: const Locale('nl'),
+          theme: VineTheme.theme,
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2),
+              ),
+              child: SingleChildScrollView(
+                child: PendingProfileSaveBanner(pubkey: pubkey),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await showSlot(tester, PendingProfileSaveStatus.failed);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(dutch.profileSaveFailedTitle), findsOneWidget);
+      expect(find.text(dutch.profileSaveRetryAction), findsOneWidget);
+      await tester.ensureVisible(find.text(dutch.profileSaveRetryAction));
+      await tester.tap(find.text(dutch.profileSaveRetryAction));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text(dutch.profileSaveRetryingAction), findsOneWidget);
+      slot.add(entry(PendingProfileSaveStatus.pending));
+      requeue.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text(dutch.profileSaveFailedTitle), findsNothing);
+    });
+
     group('interactions', () {
       testWidgets(
         'Retry re-queues the save once, shows Retrying, then hides',

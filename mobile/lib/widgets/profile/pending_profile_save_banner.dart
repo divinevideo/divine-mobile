@@ -62,53 +62,65 @@ class _PendingProfileSaveBannerView extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(_BannerTokens.padding),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: _BannerTokens.contentSpacing,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: _BannerTokens.iconTopPadding,
-                ),
-                child: ExcludeSemantics(
-                  child: DivineIcon(
-                    icon: DivineIconName.warningCircle,
-                    color: colors.accentWarning,
-                    size: 20,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: _BannerTokens.contentSpacing,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: _BannerTokens.iconTopPadding,
+                    ),
+                    child: ExcludeSemantics(
+                      child: DivineIcon(
+                        icon: DivineIconName.warningCircle,
+                        color: colors.accentWarning,
+                        size: 20,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: _BannerTokens.textSpacing,
-                  children: [
-                    Text(
-                      l10n.profileSaveFailedTitle,
-                      style: VineTheme.titleMediumFont(color: colors.onSurface),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: _BannerTokens.textSpacing,
+                      children: [
+                        Text(
+                          l10n.profileSaveFailedTitle,
+                          style: VineTheme.titleMediumFont(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        Text(
+                          l10n.profileSaveFailedDetail,
+                          style: VineTheme.bodySmallFont(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      l10n.profileSaveFailedDetail,
-                      style: VineTheme.bodySmallFont(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              DivineButton(
-                label: retrying
-                    ? l10n.profileSaveRetryingAction
-                    : l10n.profileSaveRetryAction,
-                size: DivineButtonSize.small,
-                onPressed: retrying
-                    ? null
-                    : () => runDetached(
-                        context.read<PendingProfileSaveBannerCubit>().retry(),
-                        'retry failed profile save',
-                        logName: 'PendingProfileSaveBanner',
-                        category: LogCategory.ui,
-                      ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: DivineButton(
+                  label: retrying
+                      ? l10n.profileSaveRetryingAction
+                      : l10n.profileSaveRetryAction,
+                  size: DivineButtonSize.small,
+                  maxLines: 3,
+                  onPressed: retrying
+                      ? null
+                      : () => runDetached(
+                          context.read<PendingProfileSaveBannerCubit>().retry(),
+                          'retry failed profile save',
+                          logName: 'PendingProfileSaveBanner',
+                          category: LogCategory.ui,
+                        ),
+                ),
               ),
             ],
           ),
