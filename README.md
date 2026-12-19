@@ -48,18 +48,18 @@ mise exec -- flutter run -d <device>
 
 Common alternatives from `mobile/`:
 
-- `./run_dev.sh ios debug`
-- `./run_dev.sh android debug`
-- `./run_dev.sh macos debug`
+- `mise exec -- ./run_dev.sh ios debug`
+- `mise exec -- ./run_dev.sh android debug`
+- `mise exec -- ./run_dev.sh macos debug`
 - `mise run local_android` - Android emulator against the default local stack
 
 If a build fails from generated code or CocoaPods state, use the targeted scripts first (from `mobile/`):
 
-- `./build_ios.sh debug --codegen && ./run_dev.sh ios debug`
-- `./build_ios.sh debug --pod-reset && ./run_dev.sh ios debug`
-- `./build_macos.sh debug --codegen && ./run_dev.sh macos debug`
+- `mise exec -- ./build_ios.sh debug --codegen && mise exec -- ./run_dev.sh ios debug`
+- `mise exec -- ./build_ios.sh debug --pod-reset && mise exec -- ./run_dev.sh ios debug`
+- `mise exec -- ./build_macos.sh debug --codegen && mise exec -- ./run_dev.sh macos debug`
 
-For local cache resets from `mobile/`: `./clear_cache.sh` or `./clear_cache.sh --full`. See `docs/BUILD_SPEED_CHECKLIST.md` for the decision flow.
+For local cache resets from `mobile/`, use `mise exec -- ./clear_cache.sh` or `mise exec -- ./clear_cache.sh --full`. See `docs/BUILD_SPEED_CHECKLIST.md` for the decision flow.
 
 ### Daily development
 
@@ -94,7 +94,7 @@ registration. See [#7051](https://github.com/divinevideo/divine-mobile/issues/70
 `video_creation_flow` only opens the registration form and does not submit
 sign-up or require the Docker stack.
 
-When running multiple targets with `flutter drive` on a physical iPhone,
+When running multiple targets with `mise exec -- flutter drive` on a physical iPhone,
 verify the test name printed in the log matches the requested target. The
 reporter of #7051 observed an earlier suite's installed binary being reused.
 If that happens, run `rm -rf build/ios/Debug-iphoneos` from `mobile/` before
