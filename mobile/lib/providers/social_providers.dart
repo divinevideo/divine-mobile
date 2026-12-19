@@ -76,9 +76,10 @@ part 'social_providers.g.dart';
 /// each time `connectivity_plus` reports any non-`none` result, so work queued
 /// during a brief network drop is re-driven the moment connectivity returns —
 /// without waiting for an app-foreground transition. `→ none` transitions are
-/// filtered out because a sweep fired on going offline has nothing to do; the
-/// profile-save consumer relies on that to avoid a futile offline trigger.
-/// The DM reaction sweep wakes on a relay connecting instead (#8516).
+/// filtered out because a sweep fired on going offline has nothing to do. The
+/// profile-save sweep also checks [dmSendConnectivityIsOffline] before each
+/// attempt (#8389), so for it the filter only skips a pass that would stop
+/// there. The DM reaction sweep wakes on a relay connecting instead (#8516).
 Stream<void> _dmRetryConnectivityTriggerStream() => Connectivity()
     .onConnectivityChanged
     .where((results) => results.any((r) => r != ConnectivityResult.none))
@@ -436,6 +437,7 @@ final profileSaveRetryServiceProvider = Provider<ProfileSaveRetryService?>((
     // Shared connectivity trigger: re-drive the moment the network returns,
     // not only on an app-foreground transition.
     retryTriggerStream: _dmRetryConnectivityTriggerStream(),
+    isOffline: dmSendConnectivityIsOffline,
   );
 
   runProviderDetached(
