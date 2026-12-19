@@ -224,40 +224,53 @@ class _FilterRowState extends State<_FilterRow> {
         container: true,
         explicitChildNodes: true,
         child: LayoutBuilder(
-          builder: (context, constraints) => ListView.builder(
-            controller: _controller,
-            scrollDirection: .horizontal,
-            physics: const _SlotSnapPhysics(),
-            // Lets the first and the last tile reach the middle.
-            padding: .symmetric(
-              horizontal: ((constraints.maxWidth - _slotWidth) / 2).clamp(
-                0,
-                double.infinity,
-              ),
-            ),
-            itemExtent: _slotWidth,
-            itemCount: _filterNames.length,
-            itemBuilder: (context, index) {
-              final name = _filterNames[index];
-              final filtered = look.withFilter(name);
-              return _AroundRecordButton(
-                index: index,
-                controller: _controller,
-                child: Center(
-                  child: _FilterTile(
-                    label: name ?? l10n.videoRecorderFilterOriginal,
-                    isSelected: name == picked,
-                    matrix: filtered.previewMatrix,
-                    onTap: () {
-                      final bloc = context.read<VideoRecorderBloc>();
-                      if (_isTakeRunning(bloc.state)) return;
-                      bloc.add(VideoRecorderCaptureLookChanged(filtered));
-                    },
+          builder: (context, constraints) {
+            // Center the end tiles. Keep one slot of each margin inside
+            // the list when it fits, so the first and last tiles can still
+            // take taps where they move out over that margin.
+            final margin = ((constraints.maxWidth - _slotWidth) / 2).clamp(
+              0.0,
+              double.infinity,
+            );
+            final spacer = margin >= _slotWidth ? 1 : 0;
+            return ListView.builder(
+              controller: _controller,
+              scrollDirection: .horizontal,
+              physics: const _SlotSnapPhysics(),
+              padding: .symmetric(horizontal: margin - spacer * _slotWidth),
+              itemExtent: _slotWidth,
+              itemCount: _filterNames.length + 2 * spacer,
+              semanticChildCount: _filterNames.length,
+              // Put these inside the translation in _AroundRecordButton.
+              // Wrapping it would clip taps to the untranslated slot.
+              addSemanticIndexes: false,
+              addRepaintBoundaries: false,
+              itemBuilder: (context, slot) {
+                final index = slot - spacer;
+                if (index < 0 || index >= _filterNames.length) {
+                  return const SizedBox.shrink();
+                }
+                final name = _filterNames[index];
+                final filtered = look.withFilter(name);
+                return _AroundRecordButton(
+                  index: index,
+                  controller: _controller,
+                  child: Center(
+                    child: _FilterTile(
+                      label: name ?? l10n.videoRecorderFilterOriginal,
+                      isSelected: name == picked,
+                      matrix: filtered.previewMatrix,
+                      onTap: () {
+                        final bloc = context.read<VideoRecorderBloc>();
+                        if (_isTakeRunning(bloc.state)) return;
+                        bloc.add(VideoRecorderCaptureLookChanged(filtered));
+                      },
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -299,12 +312,12 @@ class _AroundRecordButton extends StatelessWidget {
         final nearness = Curves.easeIn.transform(
           (1 - distance / (_slotWidth * 0.8)).clamp(0.0, 1.0),
         );
-        return Opacity(
-          opacity: 1 - nearness,
-          // The picked tile still tells a screen reader it is picked.
-          alwaysIncludeSemantics: true,
-          child: Transform.translate(
-            offset: Offset(towardsEnd * fromMiddle.sign * stepOut, 0),
+        return Transform.translate(
+          offset: Offset(towardsEnd * fromMiddle.sign * stepOut, 0),
+          child: Opacity(
+            opacity: 1 - nearness,
+            // The picked tile still tells a screen reader it is picked.
+            alwaysIncludeSemantics: true,
             child: Transform.scale(
               scale: lerpDouble(1, _tileBehindButtonScale, nearness),
               child: child,
@@ -312,7 +325,10 @@ class _AroundRecordButton extends StatelessWidget {
           ),
         );
       },
-      child: child,
+      child: IndexedSemantics(
+        index: index,
+        child: RepaintBoundary(child: child),
+      ),
     );
   }
 }

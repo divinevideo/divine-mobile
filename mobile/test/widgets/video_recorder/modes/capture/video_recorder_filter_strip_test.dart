@@ -432,6 +432,45 @@ void main() {
         expect(position.pixels, 0);
       });
 
+      final choices = CaptureLook.filterChoices;
+      for (final direction in TextDirection.values) {
+        for (final (picked, target) in [
+          (null, 'Clarendon'),
+          ('Clarendon', null),
+          (choices[choices.length - 2], choices.last),
+        ]) {
+          final label = target ?? l10n.videoRecorderFilterOriginal;
+          testWidgets(
+            'tapping the outer edge selects $label in ${direction.name}',
+            (
+              tester,
+            ) async {
+              await pumpStrip(
+                tester,
+                VideoRecorderBlocState(
+                  showFilters: true,
+                  captureLook: CaptureLook(filter: picked),
+                ),
+                child: Directionality(
+                  textDirection: direction,
+                  child: const VideoRecorderFilterStrip(),
+                ),
+              );
+
+              final center = tester.getCenter(circleOf(label));
+              final outward = (center.dx - middleOf(tester)).sign;
+              await tester.tapAt(center + Offset(20 * outward, 0));
+
+              verify(
+                () => recorderBloc.add(
+                  VideoRecorderCaptureLookChanged(CaptureLook(filter: target)),
+                ),
+              ).called(1);
+            },
+          );
+        }
+      }
+
       testWidgets('tapping a filter picks it and keeps the Adjust values', (
         tester,
       ) async {
