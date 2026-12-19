@@ -13,6 +13,7 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
+import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -204,6 +205,13 @@ class SeriesPartsPublish {
       seriesPublishedUntil: saved?.seriesPublishedUntilFor(series.clips),
       skipUpdateLastModified: true,
     );
+    // Validate after loading the durable checkpoint, but before appending,
+    // cutting or uploading anything. A later failure cannot undo a post.
+    final plan = progressed.remainingSeriesPlan;
+    if (plan.windows.isNotEmpty &&
+        resolveDraftPublishMetadata(progressed).exceedsLimit) {
+      return const PublishError(PublishErrorKind.metadataLimitReached);
+    }
     final pending = progressed.seriesEpisodeNotAdded;
     if (pending case final episode?) {
       // The part is out already: add it to the series, without posting it
@@ -218,15 +226,6 @@ class SeriesPartsPublish {
       );
       await _drafts.saveDraft(progressed);
     }
-    final published = progressed.seriesPartsPublished;
-    // The rest is cut after where the parts already out end, so cuts moved in
-    // the editor since change no part that is out.
-    final plan = VideoSeriesPartPlan.remaining(
-      total: rendered.duration,
-      cuts: series.seriesCuts,
-      published: published,
-      publishedUntil: progressed.seriesPublishedUntil,
-    );
     // Only a membership-only retry can succeed without posting a video.
     // Otherwise success would let draft cleanup erase an incomplete series.
     if (plan.windows.isEmpty && pending == null) {

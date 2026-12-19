@@ -2,6 +2,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 
 /// Warning banner displayed when metadata size exceeds the 64KB limit.
@@ -11,8 +12,9 @@ class VideoMetadataLimitWarningBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(clipManagerProvider);
     final limitReached = ref.watch(
-      videoEditorProvider.select((s) => s.metadataLimitReached),
+      videoEditorProvider.select((s) => s.metadataLimitReachedFor(timeline)),
     );
     if (!limitReached) return const SizedBox.shrink();
 

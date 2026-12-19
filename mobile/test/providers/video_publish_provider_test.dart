@@ -31,6 +31,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -1221,6 +1222,45 @@ void main() {
               };
           return steps;
         }
+
+        testWidgets(
+          'checks later metadata before creating a series from a saved draft',
+          (tester) async {
+            final steps = stopAtRender([]);
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                steps.add('create');
+                return existing;
+              },
+            );
+            final context = tester.element(find.byType(SizedBox));
+            await container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(
+                  context,
+                  minuteDraft().copyWith(
+                    clips: [
+                      clip().copyWith(duration: const Duration(seconds: 12)),
+                    ],
+                    hashtags: {'cat'},
+                    seriesParts: {
+                      1: VideoSeriesPartDetails(description: 'x' * 65534),
+                    },
+                  ),
+                );
+            expect(steps, isEmpty);
+            await tester.pump();
+            expect(
+              find.text(
+                lookupAppLocalizations(const Locale('en')).publishErrorMessage(
+                  PublishErrorKind.metadataLimitReached,
+                ),
+              ),
+              findsOneWidget,
+            );
+          },
+        );
 
         testWidgets('posts into a new series named after its first part', (
           tester,

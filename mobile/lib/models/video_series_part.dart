@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 
 /// Whether [id] belongs to an internal upload cut from [seriesId].
 bool isSeriesPartDraftId(String id, String? seriesId) {
@@ -101,7 +102,7 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
 ///
 /// An episode waiting for series membership is already posted. It has no
 /// editable window, even though it has not joined the series yet.
-class VideoSeriesPartPlan {
+class VideoSeriesPartPlan extends Equatable {
   const VideoSeriesPartPlan({required this.windows, this.firstIndex = 0});
 
   factory VideoSeriesPartPlan.remaining({
@@ -124,6 +125,30 @@ class VideoSeriesPartPlan {
   final int firstIndex;
 
   int get count => firstIndex + windows.length;
+
+  @override
+  List<Object?> get props => [firstIndex, windows];
+
+  /// Each episode has its own text and shares the canonical outbound tags.
+  /// Ignore details for already published episodes and removed windows.
+  bool exceedsMetadataLimit({
+    required String title,
+    required String description,
+    required Map<int, VideoSeriesPartDetails> parts,
+    required Iterable<String> tags,
+  }) {
+    for (var index = firstIndex; index < count; index++) {
+      final part = parts[index];
+      if (exceedsMetadataByteLimit(
+        title: index == 0 ? title : part?.title ?? '',
+        description: index == 0 ? description : part?.description ?? '',
+        tags: tags,
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   Iterable<(int, VideoSeriesPartWindow)> get indexed sync* {
     for (final (offset, window) in windows.indexed) {
