@@ -792,6 +792,39 @@ void main() {
       expect(card.state.videos, [second, first]);
     });
 
+    test('a month-long deadline uses web-safe timers and expires on time', () {
+      fakeAsync((time) {
+        const month = Duration(days: 31);
+        final expires = clock.now().add(month).millisecondsSinceEpoch ~/ 1000;
+        final post = first.copyWith(expirationTimestamp: expires);
+        stub(Stream.value([post]));
+        NewProfileVideosCubit open() => NewProfileVideosCubit(
+          repository: repository,
+          profilePubkey: _person,
+        );
+        final avatar = open();
+        time.flushMicrotasks();
+        expect(avatar.state.videos, [post]);
+        // Leave the entry cached without listeners, so no feed refresh
+        // can clear it independently of the expiry timer.
+        unawaited(avatar.close());
+        time.flushMicrotasks();
+        Duration delay() =>
+            time.pendingTimers.singleWhere((t) => !t.isPeriodic).duration;
+        expect(delay().inMilliseconds, lessThanOrEqualTo(0x7fffffff));
+        time.elapse(const Duration(days: 25));
+        expect(delay(), lessThanOrEqualTo(const Duration(days: 7)));
+        time.elapse(const Duration(days: 6));
+        expect(time.nonPeriodicTimerCount, 0);
+        stub(Stream.error(Exception('offline')));
+        final reopened = open();
+        time.flushMicrotasks();
+        expect(reopened.state.videos, isEmpty);
+        unawaited(reopened.close());
+        time.flushMicrotasks();
+      });
+    });
+
     test('expires pending posts while offline, including on reopen', () {
       fakeAsync((time) {
         final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;

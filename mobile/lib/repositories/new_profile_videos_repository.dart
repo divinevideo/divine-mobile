@@ -447,7 +447,11 @@ class _Author {
       pending.add(video);
     }
     // Expiration applies to cached and in-flight posts even while offline.
-    if (next != null) _expiry = Timer(Duration(milliseconds: next), publish);
+    if (next != null) {
+      // Browser timers overflow beyond a signed 32-bit millisecond delay.
+      // Each wakeup checks the absolute deadline again, including offline.
+      _expiry = Timer(Duration(milliseconds: min(next, 0x7fffffff)), publish);
+    }
     videos = pending;
     result.add(pending);
   }
