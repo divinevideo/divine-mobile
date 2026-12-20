@@ -61,6 +61,19 @@ void main() {
       return tester.state<EditableTextState>(find.byType(EditableText));
     }
 
+    void expectUnderlinedMisspelling(EditableTextState state) {
+      expect(
+        (state.renderEditable.text! as TextSpan).children!
+            .whereType<TextSpan>()
+            .any(
+              (span) =>
+                  span.text == 'tset' &&
+                  span.style?.decoration == TextDecoration.underline,
+            ),
+        isTrue,
+      );
+    }
+
     testWidgets(
       'completing spell check between frames does not break hit testing',
       (tester) async {
@@ -104,16 +117,7 @@ void main() {
           const SpellCheckResults('tset ', suggestionSpans),
         );
         expect(state.renderEditable.debugNeedsLayout, isFalse);
-        expect(
-          (state.renderEditable.text! as TextSpan).children!
-              .whereType<TextSpan>()
-              .any(
-                (span) =>
-                    span.text == 'tset' &&
-                    span.style?.decoration == TextDecoration.underline,
-              ),
-          isTrue,
-        );
+        expectUnderlinedMisspelling(state);
 
         // Subsequent hit testing after layout also succeeds.
         await gesture.down(tester.getCenter(find.byType(DivineTextField)));
@@ -138,11 +142,12 @@ void main() {
         final controller = TextEditingController();
         final state = await pumpField(tester, controller, delegate);
 
-        // First apply a misspelling so the text span has an underline.
+        // First apply a misspelling with the caret past the span.
+        // iOS hides the underline when the caret touches either boundary.
         state.userUpdateTextEditingValue(
           const TextEditingValue(
-            text: 'tset',
-            selection: TextSelection.collapsed(offset: 4),
+            text: 'tset ',
+            selection: TextSelection.collapsed(offset: 5),
           ),
           SelectionChangedCause.keyboard,
         );
@@ -151,8 +156,9 @@ void main() {
         await tester.pump();
         expect(
           state.spellCheckResults,
-          const SpellCheckResults('tset', suggestionSpans),
+          const SpellCheckResults('tset ', suggestionSpans),
         );
+        expectUnderlinedMisspelling(state);
 
         // Now complete an empty (no-misspelling) result between frames.
         state.userUpdateTextEditingValue(

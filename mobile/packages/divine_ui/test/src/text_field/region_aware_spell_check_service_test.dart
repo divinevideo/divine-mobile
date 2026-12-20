@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -285,7 +286,7 @@ void main() {
         'defers non-null results until the scheduled frame callback fires',
         () async {
           const span = SuggestionSpan(TextRange(start: 0, end: 3), ['The']);
-          final frameCallbacks = <FrameCallback>[];
+          var registered = Completer<FrameCallback>();
           final delegate = _FakeSpellCheckService(
             (locale, _) async =>
                 locale == const Locale('en', 'US') ? const [span] : null,
@@ -293,7 +294,7 @@ void main() {
           final service = RegionAwareSpellCheckService(
             delegate: delegate,
             deviceLocales: const [],
-            scheduleFrame: frameCallbacks.add,
+            scheduleFrame: (callback) => registered.complete(callback),
           );
 
           // Initial (uncached) lookup defers until the frame callback runs.
@@ -301,23 +302,22 @@ void main() {
           final firstFuture = service
               .fetchSpellCheckSuggestions(const Locale('en'), 'Teh')
               .then((value) => firstResult = value);
-          await Future<void>.delayed(Duration.zero);
-          expect(frameCallbacks, hasLength(1));
+          final firstFrame = await registered.future;
           expect(firstResult, isNull);
 
-          frameCallbacks.removeAt(0)(Duration.zero);
+          firstFrame(Duration.zero);
           expect(await firstFuture, const [span]);
 
           // Cached-locale lookup also defers until the frame callback runs.
+          registered = Completer<FrameCallback>();
           List<SuggestionSpan>? secondResult;
           final secondFuture = service
               .fetchSpellCheckSuggestions(const Locale('en'), 'Helo')
               .then((value) => secondResult = value);
-          await Future<void>.delayed(Duration.zero);
-          expect(frameCallbacks, hasLength(1));
+          final secondFrame = await registered.future;
           expect(secondResult, isNull);
 
-          frameCallbacks.removeAt(0)(Duration.zero);
+          secondFrame(Duration.zero);
           expect(await secondFuture, const [span]);
         },
       );
@@ -325,23 +325,22 @@ void main() {
       test(
         'defers empty suggestion lists until the scheduled frame callback',
         () async {
-          final frameCallbacks = <FrameCallback>[];
+          final registered = Completer<FrameCallback>();
           final delegate = _FakeSpellCheckService((_, _) async => const []);
           final service = RegionAwareSpellCheckService(
             delegate: delegate,
             deviceLocales: const [],
-            scheduleFrame: frameCallbacks.add,
+            scheduleFrame: registered.complete,
           );
 
           List<SuggestionSpan>? resolved;
           final future = service
               .fetchSpellCheckSuggestions(const Locale('en'), 'hello')
               .then((value) => resolved = value);
-          await Future<void>.delayed(Duration.zero);
-          expect(frameCallbacks, hasLength(1));
+          final frame = await registered.future;
           expect(resolved, isNull);
 
-          frameCallbacks.removeAt(0)(Duration.zero);
+          frame(Duration.zero);
           expect(await future, isEmpty);
         },
       );
