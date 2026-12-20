@@ -4385,6 +4385,40 @@ void main() {
         }
 
         test(
+          'retains an unresolved parked series and its original source',
+          () async {
+            final parked = draftWith(null).copyWith(
+              id: '${VideoEditorConstants.publishPrefixId}_1',
+              sourceDraftId: 'original',
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            );
+            when(() => mockDraftStorage.getDraftById(parked.id))
+                .thenAnswer((_) async => parked);
+            when(() => mockDraftStorage.saveDraft(any()))
+                .thenAnswer((_) async {});
+            when(mockDraftStorage.deleteAutosavedDraft)
+                .thenAnswer((_) async => false);
+            final notifier = container.read(videoEditorProvider.notifier);
+            await notifier.initialize(draftId: parked.id);
+
+            expect(
+              notifier.getActiveDraft(forPublish: true).sourceDraftId,
+              'original',
+            );
+            expect(
+              await notifier.saveAsDraft(enforceCreateNewDraft: true),
+              DraftSaveOutcome.saved,
+            );
+            final saved = verify(() => mockDraftStorage.saveDraft(captureAny()))
+                .captured
+                .cast<DivineVideoDraft>()
+                .single;
+            expect(saved.id, parked.id);
+            expect(saved.sourceDraftId, 'original');
+          },
+        );
+
+        test(
           'a missing posted source invalidates the render on editor restore',
           () async {
             const six = Duration(seconds: 6);

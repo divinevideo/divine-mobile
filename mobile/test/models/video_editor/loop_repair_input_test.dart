@@ -62,6 +62,15 @@ LoopRepairResult _trimResult(List<DivineVideoClip> clips, int rawTrimMs) =>
     );
 void main() {
   group('Loop repair input mapping', () {
+    test('rejects a series render beyond the native analysis limit', () {
+      final input = LoopRepairInputMapper.fromComposition(
+        [_clip('one'), _clip('two'), _clip('three')],
+        composition: const {},
+        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+      );
+      expect(input.capability, LoopRepairCapability.unsupported);
+    });
+
     test('does not analyze keyframed footage as if it were still', () {
       final clip = _clip('moving').copyWith(
         trimStart: const Duration(seconds: 1),

@@ -232,13 +232,35 @@ class VideoPublishService {
       }
       try {
         _backgroundUploadId = null;
+        final owner = authService.currentPublicKeyHex;
+        var toRender = draft;
+        if (draft.finalRenderedClip == null || draft.hasStaleFinalRender) {
+          final saved = await draftService.getDraftById(draft.id);
+          if (saved != null && saved.postsAsSeries) {
+            final hasRender =
+                saved.finalRenderedClip?.hasResolvableVideoFile ?? false;
+            toRender = hasRender
+                ? saved
+                : saved.copyWith(clearFinalRenderedClip: true);
+          }
+        }
+        if (authService.currentPublicKeyHex != owner ||
+            (seriesControl?.isSeriesParked(draft.id) ?? false)) {
+          return const PublishError(.accountChanged);
+        }
         final rendered = await recoverLegacyDraftRender(
-          draft,
+          toRender,
           currentPubkey: () => authService.currentPublicKeyHex,
           render: rerenderDraft,
         );
-        if (rendered == null) {
+        if (rendered == null ||
+            (seriesControl?.isSeriesParked(draft.id) ?? false)) {
           return const PublishError(.accountChanged);
+        }
+        if (!identical(rendered, toRender)) {
+          // A retry must use the same render as an episode whose reply was lost.
+          await (seriesControl?.saveSeriesProgress(rendered) ??
+              draftService.saveDraft(rendered));
         }
         return await _seriesParts.publish(rendered, (part) {
           _backgroundUploadId = null; // Each part uploads a file of its own.
