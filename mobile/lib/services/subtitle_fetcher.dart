@@ -492,9 +492,7 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
     final httpUrl = _parseHttpSubtitleUrl(ref);
     if (httpUrl != null) {
       final fetched = await _fetchHttp(httpClient, httpUrl, warn: warn);
-      if (requireCompleteRefRead &&
-          (fetched == null ||
-              fetched.status == SubtitleFetchStatus.unavailable)) {
+      if (requireCompleteRefRead && fetched == null) {
         sawIncompleteRefRead = true;
       }
       final cues = accept(fetched);
