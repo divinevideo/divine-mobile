@@ -6,6 +6,11 @@ class NewProfileVideosState extends Equatable {
 
   final List<VideoEvent> videos;
 
+  // VideoEvent compares only the ID. A relay can enrich the API copy
+  // while the card is open, changing its playback key or deadline.
   @override
-  List<Object?> get props => [videos];
+  List<Object?> get props => [
+    for (final video in videos)
+      (video.id, video.feedDedupKey, video.expirationTimestamp),
+  ];
 }

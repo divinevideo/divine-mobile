@@ -344,6 +344,25 @@ void main() {
     );
 
     test(
+      'an open card receives newly learned tags for the same event',
+      () async {
+        const expires = 4102444800;
+        final addressed = first.copyWith(addressableDTag: 'post');
+        stub(
+          Stream.fromIterable([
+            [first],
+            [addressed],
+            [addressed.copyWith(expirationTimestamp: expires)],
+          ]),
+        );
+        final card = observe();
+        await pumpEventQueue();
+        expect(card.state.videos.single.feedDedupKey, addressed.feedDedupKey);
+        expect(card.state.videos.single.expirationTimestamp, expires);
+      },
+    );
+
+    test(
       'a merged page retires an ID-only copy superseded by an edit',
       () async {
         final edit = second.copyWith(addressableDTag: 'post');
