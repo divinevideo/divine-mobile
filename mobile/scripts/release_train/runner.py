@@ -2549,6 +2549,20 @@ def main(env=os.environ):
             "Invalid RELEASE_STORE_REVIEW_MODE (expected advisory or strict)"
         )
     runtime = Runtime(env)
+    if env.get("RELEASE_SETUP_ROOMS") == "true":
+        from release_train.setup import configure_rooms
+
+        if (env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+                or any(env.get(key) for key in ("RELEASE_ACKNOWLEDGE", "RELEASE_APPROVE_STORE_REVIEW",
+                                                "RELEASE_DIAGNOSE_ANDROID_UPLOAD"))
+                or any(env.get(key) == "true" for key in ("RELEASE_BOOTSTRAP", "RELEASE_SETUP_CODEMAGIC"))):
+            raise ProviderError("Rooms setup requires a standalone manual dispatch")
+        if env.get("RELEASE_DRY_RUN") != "false":
+            print("Would configure the encrypted Rooms invite and relay in Codemagic.")
+            return 0
+        configure_rooms(runtime.cm, env.get("CONCORD_INVITE_URL", ""), env.get("CONCORD_RELAY_URL", ""))
+        print("Verified both encrypted Rooms settings in Codemagic.")
+        return 0
     if env.get("RELEASE_DIAGNOSE_ANDROID_UPLOAD"):
         if env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or any(
             env.get(name) for name in ["RELEASE_ACKNOWLEDGE"]
