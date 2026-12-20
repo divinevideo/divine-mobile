@@ -288,6 +288,30 @@ void main() {
           expect(cubit.state.cues.single.text, 'auto transcript');
         },
       );
+
+      test(
+        'allows opening automatic transcript when textTrackRefs holds only '
+        'empty strings',
+        () async {
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: _video.copyWith(textTrackRefs: const ['']),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.ready);
+          expect(cubit.state.cues.single.text, 'auto transcript');
+        },
+      );
     });
 
     blocTest<SubtitleEditorCubit, SubtitleEditorState>(

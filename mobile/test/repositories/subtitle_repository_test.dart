@@ -279,6 +279,36 @@ void main() {
       );
 
       test(
+        'loads the singular textTrackRef when textTrackRefs holds only empty '
+        'strings',
+        () async {
+          when(
+            () => httpClient.get(Uri.parse(editedVttUrl)),
+          ).thenAnswer((_) async => http.Response(editedVtt, 200));
+          when(
+            () => httpClient.get(
+              Uri.parse('https://media.divine.video/$videoHash/vtt'),
+            ),
+          ).thenAnswer((_) async => http.Response(autoTranscriptVtt, 200));
+
+          final result = await repo.loadCues(
+            _video.copyWith(
+              sha256: videoHash,
+              textTrackRef: editedVttUrl,
+              textTrackRefs: const [''],
+            ),
+          );
+
+          expect(result.cues.single.text, equals('creator edit'));
+          verifyNever(
+            () => httpClient.get(
+              Uri.parse('https://media.divine.video/$videoHash/vtt'),
+            ),
+          );
+        },
+      );
+
+      test(
         'loads automatic transcript when video has no explicit text-track refs',
         () async {
           when(

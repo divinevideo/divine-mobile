@@ -1021,6 +1021,30 @@ void main() {
       );
 
       test(
+        'treats empty-string refs as no refs, so the automatic transcript '
+        'still opens',
+        () async {
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((request) async {
+              if (request.url.path == '/$videoHash/vtt') {
+                return http.Response(_vtt, 200);
+              }
+              return http.Response('', 404);
+            }),
+            nostrClient: null,
+            delay: (_) async {},
+            textTrackRefs: const [''],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.source, SubtitleFetchSource.autoTranscript);
+          expect(result.cues.single.text, equals('hello'));
+        },
+      );
+
+      test(
         'keeps falling back to automatic transcript when '
         'allowAutoTranscriptFallback is true (playback)',
         () async {
