@@ -1425,44 +1425,48 @@ void main() {
         ],
       );
 
+      late Completer<UserProfile?> lateCacheCompleter;
+      late StreamController<UserProfile?> lateProfileStreamController;
+
       blocTest<MyProfileBloc, MyProfileState>(
         'does not clobber settled notFound state when getCachedProfile '
         'completes after fetchFreshProfile returns null',
         setUp: () {
-          final cacheCompleter = Completer<UserProfile?>();
-          final controller = StreamController<UserProfile?>();
-          profileStreamController = controller;
+          lateCacheCompleter = Completer<UserProfile?>();
+          lateProfileStreamController = StreamController<UserProfile?>();
+          profileStreamController = lateProfileStreamController;
           addTearDown(() async {
-            if (!cacheCompleter.isCompleted) {
-              cacheCompleter.complete(null);
+            if (!lateCacheCompleter.isCompleted) {
+              lateCacheCompleter.complete(null);
             }
-            if (!controller.isClosed) {
-              await controller.close();
+            if (!lateProfileStreamController.isClosed) {
+              await lateProfileStreamController.close();
             }
           });
           when(
             () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
-          ).thenAnswer((_) => cacheCompleter.future);
+          ).thenAnswer((_) => lateCacheCompleter.future);
           when(
             () => mockProfileRepository.watchProfile(pubkey: testPubkey),
-          ).thenAnswer((_) => controller.stream);
+          ).thenAnswer((_) => lateProfileStreamController.stream);
           when(
             () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
           ).thenAnswer((_) async => null);
           when(
             () => mockProfileRepository.isConfirmedMissing(testPubkey),
           ).thenReturn(true);
-          // Finish cache lookup after fetchFreshProfile already settled.
-          Future<void>.delayed(Duration.zero, () {
-            cacheCompleter.complete(null);
-            controller.add(null);
-          });
         },
         build: createBloc,
         act: (bloc) async {
           bloc
             ..add(const MyProfileSubscriptionRequested())
             ..add(const MyProfileFetchRequested());
+          await pumpEventQueue();
+          // Finish cache lookup and stream tick after fetchFreshProfile has
+          // already settled the bloc into MyProfileError.notFound.
+          lateCacheCompleter.complete(null);
+          await pumpEventQueue();
+          lateProfileStreamController.add(null);
           await pumpEventQueue();
         },
         expect: () => [

@@ -360,7 +360,7 @@ class RelayDiscoveryOrchestrator {
 
       relay.onMessage = (relay, json) async {
         if (json.isEmpty) return;
-        final messageType = json[0] as String;
+        final messageType = json[0];
         if (messageType == 'EVENT' && json.length >= 3) {
           final event = _parseVerifiedKind0Event(
             json[2],
@@ -419,7 +419,7 @@ class RelayDiscoveryOrchestrator {
         }
       }
 
-      if (discoveredEvent != null) {
+      if (discoveredEvent != null && _isSessionCurrent(pubkeyHex)) {
         final onDiscovered = _onExistingProfileDiscovered;
         if (onDiscovered != null) {
           try {
