@@ -222,6 +222,20 @@ void main() {
       expect(redactNip46PairingUrls(backticked), equals(backticked));
     });
 
+    test('redacts URI components containing apostrophes and parentheses', () {
+      final label = Uri.encodeComponent("Signer's App (Beta)");
+      const token = "part'one)part-two";
+      final uri = 'bunker://$pubkey?name=$label&secret=$token';
+
+      expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
+    });
+
+    test('redacts URIs containing IPv6 zone identifiers', () {
+      const uri = 'bunker://$pubkey?relay=wss://[fe80::1%25en0]&secret=$secret';
+
+      expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
+    });
+
     test('redacts NIP-46 URIs containing unencoded IPv6 relay literals', () {
       const ipv6Uri =
           'nostrconnect://$pubkey?relay=ws://[::1]:8080&secret=$secret';

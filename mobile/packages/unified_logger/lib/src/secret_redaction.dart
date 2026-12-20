@@ -106,10 +106,11 @@ String _redactSqliteBoundValues(String text) {
 /// The `secret=` query parameter authenticates the NIP-46 pairing handshake
 /// and must never reach logs. Bare scheme mentions in prose (such as
 /// `Initiating nostrconnect:// session...` or backticked `` `bunker://` ``)
-/// do not match. IPv6 literals such as `[::1]` inside relay parameters stay
-/// part of the redacted URI so trailing `&secret=` parameters cannot escape.
+/// do not match. Once a URI starts, apostrophes, parentheses and brackets
+/// stay part of the redacted token: they may occur inside query parameters
+/// or relay addresses. This can consume adjacent closing punctuation in prose.
 final RegExp nip46PairingUrlPattern = RegExp(
-  r'''(?:nostrconnect|bunker)://(?:[^\s'"`<>)}\]\[]|\[[0-9a-fA-F:.]+\])+''',
+  r'''(?:nostrconnect|bunker)://[^\s'"`<>)}\]][^\s"`<>}]*''',
   caseSensitive: false,
 );
 
