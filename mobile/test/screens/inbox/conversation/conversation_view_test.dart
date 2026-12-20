@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock/clock.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart' show ContentPolicyState;
 // `ProfileStats` here is the domain model from `models`, not the Drift
@@ -2105,7 +2106,6 @@ void main() {
       });
 
       group('between own bubbles', () {
-        final seconds = now.millisecondsSinceEpoch ~/ 1000;
         DmMessage own(
           String id,
           int secondsAgo,
@@ -2116,11 +2116,11 @@ void main() {
           conversationId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
           senderPubkey: currentPubkey,
           content: content,
-          createdAt: seconds - secondsAgo,
+          createdAt: clock.now().millisecondsSinceEpoch ~/ 1000 - secondsAgo,
           giftWrapId: '${id}f'.padRight(64, 'f'),
           tags: tags,
         );
-        final sticker = own(
+        DmMessage sticker() => own(
           '2',
           20,
           DmSticker.contentFor(DivineStickerName.balloonDog),
@@ -2142,7 +2142,7 @@ void main() {
             buildSubject(
               state: ConversationState(
                 status: ConversationStatus.loaded,
-                messages: [sticker, own('3', 30, 'before the sticker')],
+                messages: [sticker(), own('3', 30, 'before the sticker')],
               ),
             ),
           );
@@ -2158,7 +2158,7 @@ void main() {
             buildSubject(
               state: ConversationState(
                 status: ConversationStatus.loaded,
-                messages: [own('1', 10, 'after the sticker'), sticker],
+                messages: [own('1', 10, 'after the sticker'), sticker()],
               ),
             ),
           );
@@ -2167,25 +2167,40 @@ void main() {
           expect(bubbleOf(tester, 'after the sticker').isFirstInGroup, isTrue);
         });
 
-        testWidgets('dates a message from this minute by the clock', (
-          tester,
-        ) async {
-          await tester.pumpWidget(
-            buildSubject(
-              state: ConversationState(
-                status: ConversationStatus.loaded,
-                messages: [own('1', 10, 'just sent')],
-              ),
-            ),
-          );
-          await tester.pump();
+        testWidgets(
+          'uses the clock for this minute and the date across midnight',
+          (tester) async {
+            // A merged shard can register the test before midnight and run it
+            // the next day. Create and format both messages on the same clock.
+            await withClock(
+              Clock.fixed(DateTime(2026, 2, 3, 0, 0, 15)),
+              () async {
+                await tester.pumpWidget(
+                  buildSubject(
+                    state: ConversationState(
+                      status: ConversationStatus.loaded,
+                      messages: [
+                        own('1', 10, 'just sent'),
+                        own('2', 30, 'before midnight'),
+                      ],
+                    ),
+                  ),
+                );
+                await tester.pump();
 
-          expect(find.text(l10n.timeVerboseNow), findsNothing);
-          expect(
-            bubbleOf(tester, 'just sent').timestamp,
-            matches(RegExp(r'\d{1,2}[:.]\d{2}')),
-          );
-        });
+                expect(find.text(l10n.timeVerboseNow), findsNothing);
+                expect(
+                  bubbleOf(tester, 'just sent').timestamp,
+                  matches(RegExp(r'\d{1,2}[:.]\d{2}')),
+                );
+                expect(
+                  bubbleOf(tester, 'before midnight').timestamp,
+                  l10n.timeYesterday,
+                );
+              },
+            );
+          },
+        );
       });
     });
 
