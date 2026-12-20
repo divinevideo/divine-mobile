@@ -407,7 +407,7 @@ extension _AccountSignOut on AuthService {
     if (owner != null) {
       // Detach our container so deleteOwnedLoginStrict does not dispose it:
       // on the pre-flight path, teardown callbacks still sign with it
-      // afterwards. _signOutNative disposes it once this deletion returns.
+      // afterwards. _signOutNative disposes it after teardown and cleanup.
       _keyStorage.detachCachedContainerIfIdentical(_currentKeyContainer);
       await _keyStorage.deleteOwnedLoginStrict(
         owner,
