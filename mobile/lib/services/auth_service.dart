@@ -118,6 +118,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     ExistingProfileDiscoveredCallback? onExistingProfileDiscovered,
     AuthUrlLauncher? launchAuthUrl,
     String? profileCheckIndexerUrl,
+    WebSocketChannelFactory? profileCheckChannelFactory,
     List<String>? indexerRelays,
     String? primaryRelayUrl,
     RelayDiscoveryService? relayDiscoveryService,
@@ -136,6 +137,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
        _launchAuthUrl = launchAuthUrl,
        _backgroundActivityManager = backgroundActivityManager,
        _profileCheckIndexerUrl = profileCheckIndexerUrl,
+       _profileCheckChannelFactory = profileCheckChannelFactory,
        _primaryRelayUrl = primaryRelayUrl ?? AppConstants.defaultRelayUrl,
        _relayDiscoveryService =
            relayDiscoveryService ??
@@ -177,6 +179,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         relayDiscoveryService: _relayDiscoveryService,
         primaryRelayUrl: _primaryRelayUrl,
         profileCheckIndexerUrl: _profileCheckIndexerUrl,
+        profileCheckChannelFactory: _profileCheckChannelFactory,
         isSessionCurrent: _isRelayDiscoveryCurrent,
         currentIdentity: () => _currentIdentity,
         onUserRelays: (relays) => _userRelays = relays,
@@ -234,6 +237,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   @visibleForTesting
   CrashReporter get crashReporterForTesting => _crashReporter;
   final String? _profileCheckIndexerUrl;
+
+  /// Test seam: the WebSocket transport for the profile check. Null in
+  /// production, where the platform socket is used.
+  final WebSocketChannelFactory? _profileCheckChannelFactory;
   final RemoteSignerFactory _remoteSignerFactory;
   final Duration _startupNetworkOperationTimeout;
 

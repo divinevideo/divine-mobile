@@ -1,7 +1,6 @@
 // ABOUTME: Tests for RelayDiscoveryOrchestrator — NIP-65 discovery write-backs,
 // ABOUTME: stale-session guard, fallback relays, and bootstrap kind:10002.
 
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,86 +12,11 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth/relay_discovery_orchestrator.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../../helpers/fake_web_socket_channel.dart';
 
 class _MockRelayDiscoveryService extends Mock
     implements RelayDiscoveryService {}
-
-/// In-memory [WebSocketSink] that records frames and never touches a socket.
-class _FakeWebSocketSink implements WebSocketSink {
-  final List<dynamic> added = [];
-  final Completer<void> _done = Completer<void>();
-
-  @override
-  void add(dynamic data) => added.add(data);
-
-  @override
-  void addError(Object error, [StackTrace? stackTrace]) {}
-
-  @override
-  Future<void> addStream(Stream<dynamic> stream) async {
-    await stream.forEach(add);
-  }
-
-  @override
-  Future<void> close([int? closeCode, String? closeReason]) async {
-    if (!_done.isCompleted) _done.complete();
-  }
-
-  @override
-  Future<void> get done => _done.future;
-}
-
-/// In-memory [WebSocketChannel] whose inbound stream is driven by the test via
-/// [simulateMessage], so the profile-check REQ/EVENT/EOSE exchange runs with no
-/// real socket. Mirrors the fake in `nostr_sdk`'s connection-manager tests.
-class _FakeWebSocketChannel implements WebSocketChannel {
-  _FakeWebSocketChannel({Future<void>? readyFuture})
-    : _ready = readyFuture ?? Future<void>.value();
-
-  final _FakeWebSocketSink _sink = _FakeWebSocketSink();
-  final StreamController<dynamic> _controller =
-      StreamController<dynamic>.broadcast();
-  final Future<void> _ready;
-
-  /// Push a raw server frame down to the connected client.
-  void simulateMessage(dynamic message) => _controller.add(message);
-
-  @override
-  WebSocketSink get sink => _sink;
-
-  @override
-  Stream<dynamic> get stream => _controller.stream;
-
-  @override
-  Future<void> get ready => _ready;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('${invocation.memberName} is not mocked');
-}
-
-/// Hands out [_FakeWebSocketChannel]s and, when [readyError] is set, makes the
-/// handshake fail so `RelayBase.connect()` reports a dead connection.
-class _FakeWebSocketChannelFactory implements WebSocketChannelFactory {
-  _FakeWebSocketChannelFactory({this.readyError});
-
-  final Object? readyError;
-  final List<_FakeWebSocketChannel> createdChannels = [];
-
-  _FakeWebSocketChannel get lastChannel => createdChannels.last;
-
-  @override
-  WebSocketChannel create(Uri uri) {
-    final channel = _FakeWebSocketChannel(
-      readyFuture: readyError != null
-          ? Future<void>.error(readyError!)
-          : Future<void>.value(),
-    );
-    createdChannels.add(channel);
-    return channel;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -352,7 +276,7 @@ void main() {
       test(
         'reports true and forwards verified kind:0 EVENT for caching',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
           final kind0 = buildSignedKind0Event();
 
           final future = buildOrchestrator(
@@ -383,7 +307,7 @@ void main() {
 
       group('rejects a frame without caching or reporting a profile', () {
         Future<void> checkWithFrame(Object eventJson) async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
           final future = buildOrchestrator(
             profileCheckChannelFactory: channelFactory,
             profileCheckIndexerUrl: indexerUrl,
@@ -472,7 +396,7 @@ void main() {
       test(
         'decides on the first EVENT frame and ignores later frames',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
           const otherPrivateKey =
               '1111111111111111111111111111111111111111111111111111111111111111';
           final wrongAuthorEvent = buildSignedKind0Event(
@@ -508,7 +432,7 @@ void main() {
         'keeps hasExistingProfile true when caching the discovered profile '
         'throws',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
           final kind0 = buildSignedKind0Event();
 
           final future = buildOrchestrator(
@@ -532,7 +456,7 @@ void main() {
       test(
         'ignores profile check result and skips caching for a stale session',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
           final kind0 = buildSignedKind0Event();
 
           final future = buildOrchestrator(
@@ -553,7 +477,7 @@ void main() {
       );
 
       test('uses an opaque subscription id for the profile check', () async {
-        final channelFactory = _FakeWebSocketChannelFactory();
+        final channelFactory = FakeWebSocketChannelFactory();
 
         final future = buildOrchestrator(
           profileCheckChannelFactory: channelFactory,
@@ -562,7 +486,7 @@ void main() {
 
         await pumpEventQueue();
         final request = jsonDecode(
-          channelFactory.lastChannel._sink.added.single as String,
+          channelFactory.lastChannel.sentFrames.single as String,
         ) as List<dynamic>;
         final subscriptionId = request[1] as String;
         channelFactory.lastChannel.simulateMessage(
@@ -577,7 +501,7 @@ void main() {
       test(
         'generates a different id for each profile check',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
 
           final firstFuture = buildOrchestrator(
             profileCheckChannelFactory: channelFactory,
@@ -585,7 +509,7 @@ void main() {
           ).checkExistingProfile(testPubkey);
           await pumpEventQueue();
           final firstRequest = jsonDecode(
-            channelFactory.createdChannels[0]._sink.added.single as String,
+            channelFactory.createdChannels[0].sentFrames.single as String,
           ) as List<dynamic>;
           final firstId = firstRequest[1] as String;
           channelFactory.createdChannels[0].simulateMessage(
@@ -599,7 +523,7 @@ void main() {
           ).checkExistingProfile(testPubkey);
           await pumpEventQueue();
           final secondRequest = jsonDecode(
-            channelFactory.createdChannels[1]._sink.added.single as String,
+            channelFactory.createdChannels[1].sentFrames.single as String,
           ) as List<dynamic>;
           final secondId = secondRequest[1] as String;
           channelFactory.createdChannels[1].simulateMessage(
@@ -614,7 +538,7 @@ void main() {
       test(
         'reports false when the indexer returns EOSE with no event',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory();
+          final channelFactory = FakeWebSocketChannelFactory();
 
           final future = buildOrchestrator(
             profileCheckChannelFactory: channelFactory,
@@ -634,7 +558,7 @@ void main() {
       test(
         'reports false when the indexer connection cannot be established',
         () async {
-          final channelFactory = _FakeWebSocketChannelFactory(
+          final channelFactory = FakeWebSocketChannelFactory(
             readyError: Exception('handshake failed'),
           );
 
