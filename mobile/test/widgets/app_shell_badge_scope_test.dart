@@ -315,7 +315,6 @@ void main() {
       container = buildContainer(
         () => ProviderContainer(
           overrides: [
-            _accountScopeKey.overrideWith((ref) => 'account-a'),
             _dmSelector.overrideWith((ref) => dm),
             _followSelector.overrideWith((ref) => follow),
             _blocklistSelector.overrideWith((ref) => blocklist),
