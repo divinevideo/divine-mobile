@@ -166,9 +166,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   String? _draftId;
+  ({String id, String? sourceId})? _parkedSeries;
   String get draftId => _draftId ?? VideoEditorConstants.autoSaveId;
   set draftId(String? id) {
     _draftId = id;
+    if (_parkedSeries?.id != id) _parkedSeries = null;
   }
 
   Timer? _autosaveTimer;
@@ -918,10 +920,14 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     inspiredByVideo ??= _attributionSourceFromClips();
     final keepRender = forPublish || state.stillStickers.isEmpty;
 
+    final id =
+        draftId ??
+        (isAutosave ? VideoEditorConstants.autoSaveId : this.draftId);
     return DivineVideoDraft.create(
-      id:
-          draftId ??
-          (isAutosave ? VideoEditorConstants.autoSaveId : this.draftId),
+      id: id,
+      sourceDraftId: _clipManager.postsAsSeries && _parkedSeries?.id == id
+          ? _parkedSeries?.sourceId
+          : null,
       clips: _clips,
       title: state.title,
       description: state.description,
@@ -1370,7 +1376,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final continuingSeries =
         this.draftId != VideoEditorConstants.autoSaveId &&
         (state.seriesPartsPublished > 0 ||
-            state.seriesEpisodeNotAdded != null) &&
+            state.seriesEpisodeNotAdded != null ||
+            _parkedSeries?.id == this.draftId) &&
         _clipManager.postsAsSeries;
     final draftId = enforceCreateNewDraft && !continuingSeries
         ? 'draft_${DateTime.now().microsecondsSinceEpoch}'
@@ -1474,6 +1481,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       return false;
     }
 
+    _parkedSeries =
+        draft.postsAsSeries &&
+            draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_')
+        ? (id: draft.id, sourceId: draft.sourceDraftId)
+        : null;
     _challengeContext = draft.challengeContext;
     ref.read(collabRoomPostProvider.notifier).set(draft.collabRoomId);
     // The draft's own reply target wins over whatever the provider holds, so a

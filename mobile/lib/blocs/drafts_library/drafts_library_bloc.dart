@@ -106,7 +106,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
 
   /// Fetch current content only when Post is selected; never retain it in state.
   Future<DivineVideoDraft?> loadDraftForPost(String id) =>
-      _loadListableDraft(() => _draftStorageService.getValidatedDraftById(id));
+      _loadListableDraft(() => _draftStorageService.getDraftForPost(id));
 
   /// Load the full composition for sharing, including any missing sources
   /// so the exporter can refuse an incomplete project.

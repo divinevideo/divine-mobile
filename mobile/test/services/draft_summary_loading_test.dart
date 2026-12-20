@@ -180,6 +180,51 @@ void main() {
         ]);
       });
 
+      test(
+        'posts a parked series from its render when the source is missing',
+        () async {
+          final draft = makeDraft(
+            '${VideoEditorConstants.publishPrefixId}_render',
+          );
+          final source = draft.clips.single.copyWith(
+            video: EditorVideo.file('${directory.path}/missing.mp4'),
+          );
+          final render = File('${directory.path}/rendered.mp4');
+          await render.writeAsBytes([0]);
+          final parked = draft.copyWith(
+            clips: [source],
+            finalRenderedClip: draft.clips.single.copyWith(
+              id: 'render',
+              video: EditorVideo.file(render.path),
+            ),
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            sourceDraftId: 'original',
+          );
+          await service.saveDraft(parked);
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+
+          final row = (await db.draftsDao.getDraftSummaries()).single;
+          expect(row.renderedFilePath, 'rendered.mp4');
+          expect(
+            row.finalRenderVersion,
+            DivineVideoDraft.currentFinalRenderVersion,
+          );
+          expect(
+            row.maxOutputDurationMs,
+            VideoEditorConstants.seriesMaxDuration.inMilliseconds,
+          );
+          expect(render.existsSync(), isTrue);
+          expect((await service.getDraftSummaries()).map((draft) => draft.id), [
+            parked.id,
+          ]);
+          expect(await service.getValidatedDraftById(parked.id), isNull);
+          final retry = await library.loadDraftForPost(parked.id);
+          expect(retry?.clips.single.id, source.id);
+          expect(retry?.finalRenderedClip?.id, 'render');
+        },
+      );
+
       test('failed episode stays available only to its series retry', () async {
         final parent = makeDraft('publish_1').copyWith(
           publishStatus: PublishStatus.failed,

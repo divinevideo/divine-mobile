@@ -27,6 +27,7 @@ abstract final class LoopRepairInputMapper {
     final supported =
         platformSupported &&
         exportClips.isNotEmpty &&
+        compositionDuration(exportClips) <= VideoEditorConstants.maxDuration &&
         !hasSourceTrackedLayers &&
         exportClips.every(
           (clip) =>

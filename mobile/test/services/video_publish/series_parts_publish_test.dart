@@ -819,7 +819,7 @@ void main() {
       ]) {
         test(
           'a late ${pending ? 'append' : 'post'} after parking updates only '
-          'the ${named ? 'named' : 'fresh'} draft',
+          'the retry copy (${named ? 'named source' : 'autosave'})',
           () async {
             const six = Duration(seconds: 6);
             final copy =
@@ -833,7 +833,6 @@ void main() {
                       ? 'named'
                       : VideoEditorConstants.autoSaveId,
                 );
-            final target = named ? 'named' : copy.id;
             final rows = {
               copy.id: copy,
               if (named)
@@ -904,10 +903,10 @@ void main() {
             );
             await bloc.parkInFlight();
             await vanished;
-            expect(rows.keys, [target]);
-            expect(rows[target]!.publishStatus, PublishStatus.draft);
+            expect(rows.keys, [copy.id, if (named) 'named']);
+            expect(rows[copy.id]!.publishStatus, PublishStatus.draft);
             expect(
-              rows[target]!.seriesEpisodeNotAdded,
+              rows[copy.id]!.seriesEpisodeNotAdded,
               copy.seriesEpisodeNotAdded,
             );
             finish.complete();
@@ -917,13 +916,16 @@ void main() {
               PublishErrorKind.accountChanged,
             );
             await bloc.close();
-            expect(rows.keys, [target]);
-            final parked = rows[target]!;
+            expect(rows.keys, [copy.id, if (named) 'named']);
+            final parked = rows[copy.id]!;
             expect(parked.publishStatus, PublishStatus.draft);
             expect(parked.seriesPartsPublished, 1);
             expect(parked.seriesEpisodeNotAdded, isNull);
             expect(parked.seriesPublishedUntil, six);
-            if (named) expect(parked.title, 'Saved title');
+            if (named) {
+              expect(parked.sourceDraftId, 'named');
+              expect(rows['named']!.seriesPartsPublished, 0);
+            }
             expect(
               cuts,
               pending ? isEmpty : [(_windows.first, 'publish_1_part1')],

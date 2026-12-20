@@ -495,7 +495,7 @@ void main() {
               'history': ['saved undo state'],
             },
           );
-          when(() => mockDraftStorageService.getValidatedDraftById('draft1'))
+          when(() => mockDraftStorageService.getDraftForPost('draft1'))
               .thenAnswer((_) async => full);
           final bloc = createBloc();
           addTearDown(bloc.close);
@@ -508,7 +508,7 @@ void main() {
         () async {
           final bloc = createBloc();
           addTearDown(bloc.close);
-          when(() => mockDraftStorageService.getValidatedDraftById('gone'))
+          when(() => mockDraftStorageService.getDraftForPost('gone'))
               .thenAnswer((_) async => null);
           for (final status in [
             PublishStatus.published,
@@ -516,7 +516,7 @@ void main() {
             PublishStatus.scheduled,
           ]) {
             when(
-              () => mockDraftStorageService.getValidatedDraftById(status.name),
+              () => mockDraftStorageService.getDraftForPost(status.name),
             ).thenAnswer((_) async => createFullDraft(publishStatus: status));
           }
           expect(await bloc.loadDraftForPost('gone'), isNull);

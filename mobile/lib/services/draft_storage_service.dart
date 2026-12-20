@@ -448,11 +448,9 @@ class DraftStorageService {
         // timeline even when a source went missing, or the checkpoint
         // could project to zero and replay footage already posted.
         if (draft != null &&
-            draft.postsAsSeries &&
             (status == PublishStatus.publishing ||
                 status == PublishStatus.failed) &&
-            !draft.hasStaleFinalRender &&
-            (draft.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
+            _hasUsableSeriesRender(draft)) {
           drafts.add(draft);
           continue;
         }
@@ -658,6 +656,19 @@ class DraftStorageService {
     return draft == null ? null : _validatedDraft(draft);
   }
 
+  /// A direct series retry keeps the source timeline paired with its render.
+  /// The original clips need not exist to cut that completed render again.
+  Future<DivineVideoDraft?> getDraftForPost(String id) async {
+    final draft = await getDraftById(id);
+    if (draft == null || _hasUsableSeriesRender(draft)) return draft;
+    return _validatedDraft(draft);
+  }
+
+  bool _hasUsableSeriesRender(DivineVideoDraft draft) =>
+      draft.postsAsSeries &&
+      !draft.hasStaleFinalRender &&
+      (draft.finalRenderedClip?.hasResolvableVideoFile ?? false);
+
   /// Get the autosaved draft with validation.
   ///
   /// Returns null if no autosave exists or all clips are invalid.
@@ -803,13 +814,17 @@ class DraftStorageService {
               documentsPath,
             ),
         ]);
-        if (clips.isEmpty) continue;
         final renderPath = resolvePath(row.renderedFilePath, documentsPath);
         final hasUsableRender =
             row.finalRenderVersion ==
                 DivineVideoDraft.currentFinalRenderVersion &&
             renderPath != null &&
             File(renderPath).existsSync();
+        final hasUsableSeriesRender =
+            hasUsableRender &&
+            (row.maxOutputDurationMs ?? 0) >
+                VideoEditorConstants.maxDuration.inMilliseconds;
+        if (clips.isEmpty && !hasUsableSeriesRender) continue;
         summaries.add(
           DraftSummary(
             id: row.id,
@@ -817,7 +832,7 @@ class DraftStorageService {
             title: row.title,
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),
-            clipCount: clips.length,
+            clipCount: hasUsableSeriesRender ? clipRows.length : clips.length,
             canAddToSeries: row.canAddToSeries,
             seriesName: row.seriesName,
             coverThumbnailPath:
@@ -825,7 +840,7 @@ class DraftStorageService {
                 (hasUsableRender
                     ? resolvePath(row.renderedThumbnailPath, documentsPath)
                     : null) ??
-                clips.first.thumbnailPath,
+                clips.firstOrNull?.thumbnailPath,
           ),
         );
       } on Object catch (error, stack) {

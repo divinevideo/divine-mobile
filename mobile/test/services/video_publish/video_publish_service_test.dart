@@ -5025,6 +5025,70 @@ void main() {
         }
 
         test(
+          'saves the recovered series render before the first episode '
+          'and reuses it after an unconfirmed publish',
+          () async {
+            final stale = minuteDraft().copyWith(
+              clearFinalRenderedClip: true,
+            );
+            final directory = Directory.systemTemp.createTempSync(
+              'series-render-retry-',
+            );
+            addTearDown(() => directory.deleteSync(recursive: true));
+            final renderFile = File('${directory.path}/recovered.mp4')
+              ..writeAsBytesSync([0]);
+            var stored = stale.copyWith(seriesPartsPublished: 1);
+            when(() => mockDraftService.getDraftById(stale.id))
+                .thenAnswer((_) async => stored);
+            when(() => mockDraftService.draftExists(any()))
+                .thenAnswer((_) async => true);
+            when(() => mockDraftService.saveDraft(any())).thenAnswer(
+              (call) async {
+                final draft =
+                    call.positionalArguments.single as DivineVideoDraft;
+                if (draft.id == stale.id) {
+                  steps.add('save parent');
+                  stored = draft;
+                }
+              },
+            );
+            var renders = 0;
+            retryRender = (draft) async {
+              renders++;
+              expect(draft.seriesPartsPublished, 1);
+              return draft.copyWith(
+                finalRenderedClip: _createTestClip().copyWith(
+                  video: EditorVideo.file(renderFile.path),
+                  duration: const Duration(seconds: 12),
+                ),
+              );
+            };
+
+            stubPublish(published: false);
+            expect(
+              await minuteService.publishVideo(draft: stale),
+              isA<PublishError>(),
+            );
+            expect(steps, ['save parent', 'publish']);
+            expect(stored.seriesPartsPublished, 1);
+            expect(
+              stored.finalRenderedClip?.video?.file?.path,
+              renderFile.path,
+            );
+
+            steps.clear();
+            stubPublish();
+            expect(
+              await minuteService.publishVideo(draft: stale),
+              isA<PublishSuccess>(),
+            );
+            expect(renders, 1);
+            expect(steps, ['publish', 'append', 'save parent']);
+            expect(stored.seriesPartsPublished, 2);
+          },
+        );
+
+        test(
           'retains the membership checkpoint when a legacy render fails',
           () async {
             final stale = minuteDraft().copyWith(

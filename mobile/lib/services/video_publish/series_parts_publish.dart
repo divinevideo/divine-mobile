@@ -428,7 +428,7 @@ class SeriesPartsPublish {
         path == null ||
         p.basename(path) != seriesPartCacheFilename(renderPath, window) ||
         clip.duration != window.duration ||
-        !await File(path).exists()) {
+        !File(path).existsSync()) {
       return null;
     }
     // Re-proving a cached clip can change bytes a relay already accepted.
