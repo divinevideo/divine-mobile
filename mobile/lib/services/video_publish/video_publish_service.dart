@@ -33,6 +33,7 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
+import 'package:openvine/services/video_publish/draft_mention_resolution_text.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/draft_sticker_regions.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
@@ -787,7 +788,7 @@ class VideoPublishService {
     final resolver = mentionResolutionService;
     if (resolver == null) return const [];
 
-    final rawText = _videoPublishMentionResolutionText(draft);
+    final rawText = videoPublishMentionResolutionText(draft);
     final selectedMentions = draft.captionMentions
         .map(
           (mention) => MentionBinding(
@@ -1410,73 +1411,6 @@ class VideoPublishService {
 
     return null;
   }
-}
-
-String _videoPublishMentionResolutionText(DivineVideoDraft draft) {
-  return [
-    draft.description,
-    ..._extractVideoPublishTextOverlayStrings(draft.editorStateHistory),
-  ].where((text) => text.trim().isNotEmpty).join('\n');
-}
-
-List<String> _extractVideoPublishTextOverlayStrings(
-  Map<String, dynamic> editorStateHistory,
-) {
-  final overlays = <String>{};
-  if (editorStateHistory.isEmpty) return const [];
-
-  final references = _mapReferences(editorStateHistory['references']);
-  final history = editorStateHistory['history'];
-  if (history is! Iterable) return const [];
-
-  final historyItems = history.toList();
-  final position = editorStateHistory['position'];
-  if (position == -1) return const [];
-
-  final currentIndex =
-      position is int && position >= 0 && position < historyItems.length
-      ? position
-      : historyItems.length - 1;
-  if (currentIndex < 0) return const [];
-
-  final currentHistoryItem = historyItems[currentIndex];
-  if (currentHistoryItem is! Map) return const [];
-
-  final layers = currentHistoryItem['layers'];
-  if (layers is! Iterable) return const [];
-
-  for (final rawLayer in layers) {
-    if (rawLayer is! Map) continue;
-    final layer = Map<String, dynamic>.from(rawLayer);
-    final id = layer['id'];
-    final mergedLayer = id is String
-        ? <String, dynamic>{...?references[id], ...layer}
-        : layer;
-
-    final type = mergedLayer['type'];
-    final text = mergedLayer['text'];
-    if ((type == null || type == 'text') &&
-        text is String &&
-        text.trim().isNotEmpty) {
-      overlays.add(text);
-    }
-  }
-
-  return overlays.toList();
-}
-
-Map<String, Map<String, dynamic>> _mapReferences(Object? rawReferences) {
-  if (rawReferences is! Map) return const {};
-
-  final references = <String, Map<String, dynamic>>{};
-  for (final entry in rawReferences.entries) {
-    final key = entry.key;
-    final value = entry.value;
-    if (key is String && value is Map) {
-      references[key] = Map<String, dynamic>.from(value);
-    }
-  }
-  return references;
 }
 
 List<String> _excludeCollaboratorPubkeys(
