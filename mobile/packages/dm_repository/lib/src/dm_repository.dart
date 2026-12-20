@@ -11545,8 +11545,10 @@ class DmRepository {
       return PendingCollaboratorInvite(
         rumorId: row.id,
         collaboratorPubkey: row.recipientPubkey,
-        creatorPubkey: metadata.creatorPubkey,
-        videoAddress: metadata.videoAddress,
+        creatorPubkey: metadata.creatorPubkey.toLowerCase(),
+        videoAddress: canonicalCollaboratorInviteVideoAddress(
+          metadata.videoAddress,
+        )!,
         title: metadata.title,
         thumbnailUrl: metadata.thumbnailUrl,
         relayHint: metadata.relayHint,

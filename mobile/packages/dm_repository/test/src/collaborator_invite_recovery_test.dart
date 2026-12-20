@@ -202,6 +202,7 @@ void main() {
               recipient: OutgoingWrapStatus.pending,
               self: OutgoingWrapStatus.pending,
               senderPubkey: _ownerPubkey.toUpperCase(),
+              videoAddress: '34236:${_ownerPubkey.toUpperCase()}:video:1',
             ),
             _inviteRow(
               id: 'spoofed',
@@ -604,7 +605,7 @@ void main() {
 
     test(
       'parseCollaboratorInviteRumor matches author and p-tag pubkeys '
-      'case-insensitively and canonicalizes hex pubkey while keeping d-tag',
+      'case-insensitively while preserving the wire address',
       () {
         final upperCreator = _ownerPubkey.toUpperCase();
         final metadata = parseCollaboratorInviteRumor(
@@ -623,8 +624,8 @@ void main() {
         );
 
         expect(metadata, isNotNull);
-        expect(metadata!.creatorPubkey, _ownerPubkey);
-        expect(metadata.videoAddress, '34236:$_ownerPubkey:Video:1');
+        expect(metadata!.creatorPubkey, upperCreator);
+        expect(metadata.videoAddress, '34236:$upperCreator:Video:1');
         expect(metadata.videoDTag, 'Video:1');
       },
     );

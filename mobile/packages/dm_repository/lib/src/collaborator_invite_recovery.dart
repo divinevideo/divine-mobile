@@ -52,7 +52,7 @@ class CollaboratorInviteRumorMetadata extends Equatable {
     this.thumbnailUrl,
   });
 
-  /// Full Nostr address for the invited video.
+  /// Original Nostr address, preserving existing response and local-state keys.
   final String videoAddress;
 
   /// Kind component extracted from [videoAddress].
@@ -327,11 +327,15 @@ bool _isAddressTag(List<String> tag) {
   return tag.length >= 2 && tag[0] == CollaboratorInviteTags.address;
 }
 
-/// Returns the canonical video coordinate, preserving its case-sensitive d-tag.
+/// Returns the canonical coordinate for grouping and retrying pending invites.
 ///
-/// Returns `null` for a malformed coordinate.
-String? canonicalCollaboratorInviteVideoAddress(String address) =>
-    _parseAddress(address)?.videoAddress;
+/// Preserves the case-sensitive d-tag. Returns `null` for a malformed address.
+String? canonicalCollaboratorInviteVideoAddress(String address) {
+  final parsed = _parseAddress(address);
+  if (parsed == null) return null;
+  return '${parsed.videoKind}:${parsed.creatorPubkey.toLowerCase()}:'
+      '${parsed.videoDTag}';
+}
 
 ({String videoAddress, int videoKind, String creatorPubkey, String videoDTag})?
 _parseAddress(String value) {
@@ -339,17 +343,16 @@ _parseAddress(String value) {
   if (parts.length < 3) return null;
 
   final kind = int.tryParse(parts[0]);
-  final rawCreatorPubkey = parts[1];
+  final creatorPubkey = parts[1];
   final dTag = parts.sublist(2).join(':');
   if (kind == null ||
-      !NostrHexUtils.isValidPubkey(rawCreatorPubkey) ||
+      !NostrHexUtils.isValidPubkey(creatorPubkey) ||
       dTag.isEmpty) {
     return null;
   }
 
-  final creatorPubkey = rawCreatorPubkey.toLowerCase();
   return (
-    videoAddress: '$kind:$creatorPubkey:$dTag',
+    videoAddress: value,
     videoKind: kind,
     creatorPubkey: creatorPubkey,
     videoDTag: dTag,
