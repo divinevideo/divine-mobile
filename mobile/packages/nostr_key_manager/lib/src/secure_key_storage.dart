@@ -220,14 +220,14 @@ class SecureKeyStorage {
     );
   }
 
-  /// Detaches the in-memory cached container without disposing it when it is
-  /// the exact [container] instance still owned by the caller.
+  /// Forgets the cached container, without disposing it, if it is the exact
+  /// [container] instance.
   ///
-  /// Callers that hold a live [SecureKeyContainer] reference and must run
-  /// signed teardown work (such as push deregistration) between deleting
-  /// persisted keys and disposing their own container call this before
-  /// [deleteOwnedLoginStrict]. Any non-identical cached container remains
-  /// attached and is still disposed by [deleteOwnedLoginStrict].
+  /// The caller then owns disposing [container]. Call it before
+  /// [deleteOwnedLoginStrict] to keep signing with [container] after the
+  /// stored keys are gone. A different cached container stays cached, and
+  /// [deleteOwnedLoginStrict] disposes it only when it belongs to the deleted
+  /// owner.
   void detachCachedContainerIfIdentical(SecureKeyContainer? container) {
     if (container != null && identical(_cachedKeyContainer, container)) {
       _clearCache();
