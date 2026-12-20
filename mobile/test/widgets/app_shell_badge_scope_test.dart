@@ -3,6 +3,8 @@
 // ABOUTME: turns the eager-create test red. Also documents the pre-fix crash:
 // ABOUTME: a lazy create started from _InboxBadgeRepositorySync's listener
 // ABOUTME: re-enters itself mid-wave and throws a Null-cast TypeError.
+// ABOUTME: Also pins #10283: after an account switch, a sign-out remount must
+// ABOUTME: not let the old sync listeners read a deactivated ancestor.
 
 import 'dart:async';
 
@@ -362,10 +364,10 @@ void main() {
           await notifB.unread.close();
         });
 
-        // Boot an initial container and swap UncontrolledProviderScope to the
-        // active container (the exact ContainerSwapHost pattern on sign-out /
-        // account switch), so the active container's derived-provider refresh
-        // runs on Riverpod's Timer.zero fallback rather than before buildScope.
+        // Swap the scope onto a second container, as ContainerSwapHost does on
+        // an account switch: UncontrolledProviderScope registers its vsync only
+        // in initState, so this container's refreshes wait on a Timer.zero that
+        // a plain pump() never fires.
         final bootContainer = buildContainer(ProviderContainer.new);
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -382,12 +384,11 @@ void main() {
           blocklist: _buildBlocklist(),
         );
 
-        // Simulate sign-out: the account-scoped ancestor key flips in the same
-        // frame that the badge repositories invalidate. During buildScope,
-        // Flutter deactivates the old AppShellBadgeScope (leaving its
-        // ConsumerElement listeners registered until finalizeTree) and mounts
-        // the replacement, whose eager BlocProvider `ref.read` flushes the
-        // dirty providers and notifies the deactivated listener.
+        // Sign out after the switch: the account key flips in the same frame
+        // the badge repositories change. Flutter deactivates the old scope,
+        // whose sync widgets keep their ref.listen subscriptions until
+        // finalizeTree, and mounts the replacement, whose eager BlocProvider
+        // reads refresh the repositories and notify the deactivated listeners.
         container.read(_accountScopeKey.notifier).state = 'signed-out';
         container.read(_notificationSelector.notifier).state = notifB.repo;
         container.read(_dmSelector.notifier).state = dmB.dm;
@@ -515,8 +516,11 @@ void main() {
   });
 }
 
-/// Mirrors `AppCompositionRoot` wrapping `AppShellBadgeScope` inside a
-/// `SavedSoundsScope` whose `ValueKey` changes on sign-out / account switch.
+/// Mirrors `AppCompositionRoot` wrapping `AppShellBadgeScope` in a
+/// `SavedSoundsScope`, which re-keys when the account changes within one
+/// container (sign-in, sign-out). The key is set directly so this host is
+/// marked dirty before the refresh timer fires; production derives it from
+/// `savedSoundsServiceProvider`.
 class _AccountKeyedBadgeHost extends ConsumerWidget {
   const _AccountKeyedBadgeHost({required this.child});
 

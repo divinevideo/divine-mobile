@@ -1,5 +1,6 @@
 // ABOUTME: Tests DmRestrictionGateSync (#176): a DM-restriction flip is pumped
 // ABOUTME: into the shared inbox gate's changes stream (list + badge re-filter).
+// ABOUTME: A flip during a same-frame remount is skipped, not thrown (#10283).
 
 import 'dart:async';
 
@@ -108,9 +109,9 @@ void main() {
           return built;
         }
 
-        // Swap UncontrolledProviderScope onto the active container (matching
-        // ContainerSwapHost) so derived-provider flushes run on Riverpod's
-        // Timer.zero fallback rather than before buildScope.
+        // Swap the scope onto a second container, as ContainerSwapHost does on
+        // an account switch, so this container's refreshes wait on a
+        // Timer.zero that a plain pump() never fires.
         final bootContainer = buildGuarded(ProviderContainer.new);
         await tester.pumpWidget(
           UncontrolledProviderScope(
