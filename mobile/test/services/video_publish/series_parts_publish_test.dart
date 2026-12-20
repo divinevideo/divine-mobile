@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:caption_generator/caption_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -704,6 +706,127 @@ void main() {
           },
         );
       });
+
+      for (final (named, pending) in [
+        (true, true),
+        (false, true),
+        (true, false),
+        (false, false),
+      ]) {
+        test(
+          'a late ${pending ? 'append' : 'post'} after parking updates only '
+          'the ${named ? 'named' : 'fresh'} draft',
+          () async {
+            const six = Duration(seconds: 6);
+            final copy =
+                _seriesDraft(
+                  seriesEpisodeNotAdded: pending
+                      ? '34236:${'a' * 64}:first'
+                      : null,
+                  seriesPublishedUntil: pending ? six : null,
+                ).copyWith(
+                  sourceDraftId: named
+                      ? 'named'
+                      : VideoEditorConstants.autoSaveId,
+                );
+            final target = named ? 'named' : copy.id;
+            final rows = {
+              copy.id: copy,
+              if (named)
+                'named': _seriesDraft().copyWith(
+                  id: 'named',
+                  publishStatus: PublishStatus.draft,
+                  clearSourceDraftId: true,
+                  title: 'Saved title',
+                ),
+            };
+            when(() => drafts.getDraftById(any())).thenAnswer(
+              (call) async => rows[call.positionalArguments.single],
+            );
+            when(() => drafts.draftExists(any())).thenAnswer(
+              (call) async => rows.containsKey(call.positionalArguments.single),
+            );
+            when(() => drafts.deleteDraft(any())).thenAnswer((call) async {
+              rows.remove(call.positionalArguments.single);
+            });
+            when(() => drafts.saveDraft(any())).thenAnswer((call) async {
+              final saved = call.positionalArguments.single as DivineVideoDraft;
+              rows[saved.id] = saved;
+            });
+            when(
+              () => drafts.updatePublishStatus(
+                draftId: copy.id,
+                status: PublishStatus.draft,
+              ),
+            ).thenAnswer((_) async {
+              if (!rows.containsKey(copy.id)) return false;
+              rows[copy.id] = rows[copy.id]!.copyWith(
+                publishStatus: PublishStatus.draft,
+              );
+              return true;
+            });
+            final bloc = BackgroundPublishBloc(
+              videoPublishServiceFactory: ({required onProgress}) =>
+                  throw UnimplementedError(),
+              draftStorageService: drafts,
+            );
+            final inFlight = Completer<void>();
+            final finish = Completer<void>();
+            final process =
+                publisher(
+                  addEpisode: (_, _) async {
+                    inFlight.complete();
+                    await finish.future;
+                    return true;
+                  },
+                ).publish(copy, (_) async {
+                  inFlight.complete();
+                  await finish.future;
+                  return const PublishSuccess();
+                }, control: bloc);
+            final started = bloc.stream.firstWhere(
+              (state) => state.hasUploadInProgress,
+            );
+            bloc.add(
+              BackgroundPublishRequested(
+                draft: copy,
+                publishmentProcess: process,
+              ),
+            );
+            await started;
+            await inFlight.future;
+            final vanished = bloc.stream.firstWhere(
+              (state) => !state.hasUploadInProgress,
+            );
+            await bloc.parkInFlight();
+            await vanished;
+            expect(rows.keys, [target]);
+            expect(rows[target]!.publishStatus, PublishStatus.draft);
+            expect(
+              rows[target]!.seriesEpisodeNotAdded,
+              copy.seriesEpisodeNotAdded,
+            );
+            finish.complete();
+            final result = await process;
+            expect(
+              (result as PublishError).kind,
+              PublishErrorKind.accountChanged,
+            );
+            await bloc.close();
+            expect(rows.keys, [target]);
+            final parked = rows[target]!;
+            expect(parked.publishStatus, PublishStatus.draft);
+            expect(parked.seriesPartsPublished, 1);
+            expect(parked.seriesEpisodeNotAdded, isNull);
+            expect(parked.seriesPublishedUntil, six);
+            if (named) expect(parked.title, 'Saved title');
+            expect(
+              cuts,
+              pending ? isEmpty : [(_windows.first, 'publish_1_part1')],
+            );
+          },
+        );
+      }
 
       test('goes on after the parts the saved draft counts as out', () async {
         when(

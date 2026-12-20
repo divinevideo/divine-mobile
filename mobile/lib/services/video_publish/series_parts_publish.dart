@@ -112,6 +112,15 @@ DivineVideoDraft seriesPartDraft(
   );
 }
 
+/// Coordinates episode checkpoints with a background upload's account switch.
+abstract interface class SeriesPublishControl {
+  /// Whether the upload has been parked and must start no further work.
+  bool isSeriesParked(String draftId);
+
+  /// Saves progress to the row that currently owns the retry.
+  Future<void> saveSeriesProgress(DivineVideoDraft draft);
+}
+
 /// Publishes a draft that [DivineVideoDraft.postsAsSeries] as its series.
 ///
 /// Each part is cut from the draft's render and published like any video,
@@ -177,8 +186,14 @@ class SeriesPartsPublish {
   /// now, so the confirmation leads to the start of what just went out.
   Future<PublishResult> publish(
     DivineVideoDraft series,
-    Future<PublishResult> Function(DivineVideoDraft part) publishPart,
-  ) async {
+    Future<PublishResult> Function(DivineVideoDraft part) publishPart, {
+    SeriesPublishControl? control,
+  }) async {
+    const stopped = PublishError(PublishErrorKind.accountChanged);
+    bool parked() => control?.isSeriesParked(series.id) ?? false;
+    Future<void> save(DivineVideoDraft draft) =>
+        control?.saveSeriesProgress(draft) ?? _drafts.saveDraft(draft);
+
     final cut = _cut;
     final rendered = series.finalRenderedClip;
     if (cut == null || rendered == null || series.hasStaleFinalRender) {
@@ -197,6 +212,7 @@ class SeriesPartsPublish {
     // A retry hands back the draft as it was first published; how far the
     // series got is only on the saved one.
     final saved = await _drafts.getDraftById(series.id);
+    if (parked()) return stopped;
     var progressed = series.copyWith(
       seriesPartsPublished: saved?.seriesPartsPublished,
       seriesEpisodeNotAdded: saved?.seriesEpisodeNotAdded,
@@ -225,7 +241,8 @@ class SeriesPartsPublish {
         clearSeriesEpisodeNotAdded: true,
         skipUpdateLastModified: true,
       );
-      await _drafts.saveDraft(progressed);
+      await save(progressed);
+      if (parked()) return stopped;
     }
     // Adding an already public episode settles membership only. Compare
     // the render with the edited timeline before declaring the draft done.
@@ -262,7 +279,7 @@ class SeriesPartsPublish {
         window: window,
         count: plan.count,
         cut: cut,
-        publishPart: publishPart,
+        publishPart: (part) async => parked() ? stopped : publishPart(part),
       );
       if (result is! PublishSuccess) return result;
       final previous = first;
@@ -286,7 +303,7 @@ class SeriesPartsPublish {
         // Counting the part would leave it out of the series for good, and
         // posting it again would post it twice: keep its address for a
         // retry, and stop before a later part goes in ahead of it.
-        await _drafts.saveDraft(
+        await save(
           progressed.copyWith(
             seriesEpisodeNotAdded: episode,
             seriesPublishedUntil: window.end,
@@ -301,7 +318,8 @@ class SeriesPartsPublish {
         seriesPublishedUntil: window.end,
         skipUpdateLastModified: true,
       );
-      await _drafts.saveDraft(progressed);
+      await save(progressed);
+      if (parked()) return stopped;
     }
     return first ?? const PublishSuccess();
   }

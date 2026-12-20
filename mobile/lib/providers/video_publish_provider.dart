@@ -849,6 +849,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
       final publishmentProcess = publishService.publishVideo(
         draft: publishDraft,
+        seriesControl: backgroundPublishBloc,
       );
       final videoReplyContext = publishDraft.videoReplyContext;
       final isVideoReply = videoReplyContext != null;

@@ -1554,7 +1554,10 @@ void main() {
         ),
         setUp: () {
           when(
-            () => mockPublishService.publishVideo(draft: draft),
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: any(named: 'seriesControl'),
+            ),
           ).thenAnswer((_) => Future.value(const PublishSuccess()));
         },
         seed: () => BackgroundPublishState(
@@ -1583,8 +1586,13 @@ void main() {
             recentlyPublished: [PublishedVideo(draftId: draftId)],
           ),
         ],
-        verify: (_) {
-          verify(() => mockPublishService.publishVideo(draft: draft)).called(1);
+        verify: (bloc) {
+          verify(
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: bloc,
+            ),
+          ).called(1);
         },
       );
 
@@ -1614,7 +1622,12 @@ void main() {
           serviceCompleter.complete(mockPublishService);
 
           await expectLater(closeFuture, completes);
-          verifyNever(() => mockPublishService.publishVideo(draft: draft));
+          verifyNever(
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: any(named: 'seriesControl'),
+            ),
+          );
         },
       );
 
@@ -1638,7 +1651,10 @@ void main() {
         );
         await pumpEventQueue();
         when(
-          () => mockPublishService.publishVideo(draft: draft),
+          () => mockPublishService.publishVideo(
+            draft: draft,
+            seriesControl: any(named: 'seriesControl'),
+          ),
         ).thenAnswer((_) => publishCompleter.future);
 
         bloc.add(BackgroundPublishRetryRequested(draftId: draftId));
