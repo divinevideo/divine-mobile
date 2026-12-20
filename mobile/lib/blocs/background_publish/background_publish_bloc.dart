@@ -485,9 +485,19 @@ class BackgroundPublishBloc
     required String sourceId,
   }) async {
     final copy = await _draftStorageService.getDraftById(copyId);
-    if (copy == null ||
-        (copy.seriesPartsPublished == 0 &&
-            copy.seriesEpisodeNotAdded == null)) {
+    if (copy == null) return true;
+    // Keep the same parent ID while an episode can still reach a relay or
+    // its reply may have been lost. The child owns the exact cut for retry.
+    if (copy.postsAsSeries &&
+        (copy.publishStatus == PublishStatus.publishing ||
+            (copy.seriesEpisodeNotAdded == null &&
+                await _draftStorageService.getDraftById(
+                      seriesPartDraftId(copyId, copy.seriesPartsPublished),
+                    ) !=
+                    null))) {
+      return false;
+    }
+    if (copy.seriesPartsPublished == 0 && copy.seriesEpisodeNotAdded == null) {
       return true;
     }
     return _transferSeriesProgress(copy, sourceId);

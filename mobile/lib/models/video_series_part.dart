@@ -224,15 +224,17 @@ List<Duration> videoSeriesCutsWithMoved(
   // Every part after the cut at most one post long, or every part before.
   final lowest = _later(previous + min, total - max * (cuts.length - index));
   final highest = _earlier(next - min, max * (index + 1));
-  if (highest < lowest) return cuts;
+  // Cuts are stored in whole milliseconds. Round the feasible bounds
+  // inward so a fractional render length cannot add an extra episode.
+  final lowestMs =
+      (lowest.inMicroseconds + Duration.microsecondsPerMillisecond - 1) ~/
+      Duration.microsecondsPerMillisecond;
+  final highestMs = highest.inMilliseconds;
+  if (highestMs < lowestMs) return cuts;
 
   final moved = [...cuts];
-  moved[index] = _wholeMilliseconds(
-    position < lowest
-        ? lowest
-        : position > highest
-        ? highest
-        : position,
+  moved[index] = Duration(
+    milliseconds: position.inMilliseconds.clamp(lowestMs, highestMs),
   );
   for (var i = index + 1; i < moved.length; i++) {
     moved[i] = _earlier(moved[i], moved[i - 1] + max);

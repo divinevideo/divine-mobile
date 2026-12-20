@@ -747,7 +747,7 @@ void main() {
       tester,
     ) async {
       final draft = _renderedDraft().copyWith(
-        id: 'publish_1',
+        id: '${VideoEditorConstants.publishPrefixId}_1',
         sourceDraftId: VideoEditorConstants.autoSaveId,
         maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
         seriesSelection: ExistingVideoSeries(
@@ -830,7 +830,8 @@ void main() {
       final copy = verify(() => draftStorage.saveDraft(captureAny())).captured
           .cast<DivineVideoDraft>()
           .single;
-      expect(copy.sourceDraftId, draft.id);
+      expect(copy.id, draft.id);
+      expect(copy.sourceDraftId, VideoEditorConstants.autoSaveId);
       expect(copy.seriesPartsPublished, 1);
       verify(
         () => backgroundPublishBloc.add(
@@ -852,7 +853,7 @@ void main() {
       );
     });
 
-    testWidgets('drops a part a series left behind and surfaces the series', (
+    testWidgets('keeps the unresolved part and surfaces its series', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -887,6 +888,7 @@ void main() {
         id: 'publish_1_part2',
         sourceDraftId: 'publish_1',
       );
+      final checkpointedPart = leftPart.copyWith(id: 'publish_1_part1');
 
       final draftStorage = _MockDraftStorageService();
       when(() => draftStorage.getDraftsByPublishStatuses(any())).thenAnswer(
@@ -894,7 +896,7 @@ void main() {
             (invocation.positionalArguments.first as Set<PublishStatus>)
                 .contains(PublishStatus.published)
             ? const []
-            : [series, leftPart],
+            : [series, leftPart, checkpointedPart],
       );
       when(() => draftStorage.deleteDraft(any())).thenAnswer((_) async {});
       final backgroundPublishBloc = _MockBackgroundPublishBloc();
@@ -927,7 +929,8 @@ void main() {
           .read(videoPublishProvider.notifier)
           .resumePendingPublishes(tester.element(find.byType(SizedBox)));
 
-      verify(() => draftStorage.deleteDraft('publish_1_part2')).called(1);
+      verifyNever(() => draftStorage.deleteDraft('publish_1_part2'));
+      verify(() => draftStorage.deleteDraft('publish_1_part1')).called(1);
       final surfaced = verify(
         () => backgroundPublishBloc.add(captureAny()),
       ).captured;

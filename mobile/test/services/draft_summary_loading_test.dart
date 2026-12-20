@@ -156,6 +156,30 @@ void main() {
         },
       );
 
+      test('lists a parked publish copy in place of its original', () async {
+        final source = makeDraft('original').copyWith(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        final parked = makeDraft('${VideoEditorConstants.publishPrefixId}_1')
+            .copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              sourceDraftId: source.id,
+              publishStatus: PublishStatus.draft,
+            );
+        await service.saveDraft(source);
+        await service.saveDraft(parked);
+
+        expect((await service.getDraftSummaries()).map((d) => d.id), [
+          parked.id,
+        ]);
+        expect(await service.isPendingSeriesDraft(source.id), isTrue);
+        expect(await service.isPendingSeriesDraft(parked.id), isFalse);
+        await service.deleteDraft(parked.id);
+        expect((await service.getDraftSummaries()).map((d) => d.id), [
+          source.id,
+        ]);
+      });
+
       test('failed episode stays available only to its series retry', () async {
         final parent = makeDraft('publish_1').copyWith(
           publishStatus: PublishStatus.failed,

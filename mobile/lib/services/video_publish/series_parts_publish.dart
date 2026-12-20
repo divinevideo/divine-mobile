@@ -15,6 +15,7 @@ import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
 /// One part of a series as a video of its own: the cut file, and the proof
@@ -41,6 +42,14 @@ typedef AddSeriesEpisode = Future<bool> Function(
 /// [seriesId].
 String seriesPartDraftId(String seriesId, int index) =>
     '${seriesId}_part${index + 1}';
+
+/// Stable local filename for an unchanged render and episode window.
+String seriesPartCacheFilename(
+  String renderPath,
+  VideoSeriesPartWindow window,
+) =>
+    '${p.basenameWithoutExtension(renderPath)}_part_'
+    '${window.start.inMilliseconds}-${window.end.inMilliseconds}.mp4';
 
 /// Whether [draft] publishes one part of a series rather than a post of its
 /// own. Such a draft lives only while its part publishes.
@@ -96,6 +105,7 @@ DivineVideoDraft seriesPartDraft(
     id: seriesPartDraftId(series.id, index),
     title: index == 0 ? series.title : details?.title ?? '',
     description: index == 0 ? series.description : details?.description ?? '',
+    captionMentions: index == 0 ? series.captionMentions : const [],
     finalRenderedClip: video.clip,
     proofManifestJson: video.proofManifestJson,
     clearProofManifestJson: video.proofManifestJson == null,
@@ -288,6 +298,18 @@ class SeriesPartsPublish {
         count: plan.count,
         cut: cut,
         publishPart: (part) async => parked() ? stopped : publishPart(part),
+        checkpoint: (result) async {
+          final episode = result.seriesEpisodeNotAdded;
+          progressed = progressed.copyWith(
+            seriesPartsPublished: episode == null ? index + 1 : null,
+            seriesEpisodeNotAdded: episode,
+            clearSeriesEpisodeNotAdded: episode == null,
+            seriesPublishedUntil: window.end,
+            skipUpdateLastModified: true,
+          );
+          await save(progressed);
+          return !parked();
+        },
       );
       if (result is! PublishSuccess) return result;
       final previous = first;
@@ -307,26 +329,9 @@ class SeriesPartsPublish {
                   previous.collabRoomNotificationPending,
               seriesEpisodeNotAdded: previous.seriesEpisodeNotAdded,
             );
-      if (result.seriesEpisodeNotAdded case final episode?) {
-        // Counting the part would leave it out of the series for good, and
-        // posting it again would post it twice: keep its address for a
-        // retry, and stop before a later part goes in ahead of it.
-        await save(
-          progressed.copyWith(
-            seriesEpisodeNotAdded: episode,
-            seriesPublishedUntil: window.end,
-            skipUpdateLastModified: true,
-          ),
-        );
+      if (result.seriesEpisodeNotAdded != null) {
         return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
       }
-      progressed = progressed.copyWith(
-        seriesPartsPublished: index + 1,
-        clearSeriesEpisodeNotAdded: true,
-        seriesPublishedUntil: window.end,
-        skipUpdateLastModified: true,
-      );
-      await save(progressed);
       if (parked()) return stopped;
     }
     return first ?? const PublishSuccess();
@@ -351,12 +356,16 @@ class SeriesPartsPublish {
     required int count,
     required CutSeriesPart cut,
     required Future<PublishResult> Function(DivineVideoDraft part) publishPart,
+    required Future<bool> Function(PublishSuccess result) checkpoint,
   }) async {
     final partId = seriesPartDraftId(series.id, index);
     DivineVideoClip? partClip;
     var published = false;
+    var mayReclaim = false;
     try {
-      final video = await cut(series, window, partId);
+      final video =
+          await _savedCut(series, window, partId) ??
+          await cut(series, window, partId);
       partClip = video.clip;
       _active = (
         partId: partId,
@@ -367,7 +376,10 @@ class SeriesPartsPublish {
       final result = await publishPart(
         seriesPartDraft(series, index: index, window: window, video: video),
       );
-      published = result is PublishSuccess;
+      if (result is PublishSuccess) {
+        published = true;
+        mayReclaim = await checkpoint(result);
+      }
       return result;
     } on VideoRenderFailedException catch (error, stackTrace) {
       Log.error(
@@ -383,17 +395,44 @@ class SeriesPartsPublish {
       );
     } finally {
       _active = null;
-      // A failed part whose row was saved keeps its row and its cut: its
-      // event may have reached a relay whose answer was lost, and a retry
-      // posting the same file again replaces it rather than adding a second
-      // one. A leftover row goes at the next start. Otherwise the part's row
-      // goes, and with it the file cut for it; the recording and the cover
-      // stay with the series draft, which still holds them.
-      if (published || !await _drafts.draftExists(partId)) {
-        await _drafts.deleteDraft(partId);
-        await _deleteCutFile(partClip);
+      // A saved part can have reached a relay even if its reply was lost.
+      // Reclaim an acknowledged cut only after saving its parent checkpoint.
+      try {
+        if (mayReclaim || (!published && !await _drafts.draftExists(partId))) {
+          await _drafts.deleteDraft(partId);
+          await _deleteCutFile(partClip);
+        }
+      } on Exception catch (error, stackTrace) {
+        Log.warning(
+          'Could not reclaim a series episode draft',
+          name: 'SeriesPartsPublish',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
+  }
+
+  Future<SeriesPartVideo?> _savedCut(
+    DivineVideoDraft series,
+    VideoSeriesPartWindow window,
+    String partId,
+  ) async {
+    final renderPath = series.finalRenderedClip?.video?.file?.path;
+    if (renderPath == null) return null;
+    final saved = await _drafts.getDraftById(partId);
+    final clip = saved?.finalRenderedClip;
+    final path = clip?.video?.file?.path;
+    if (clip == null ||
+        path == null ||
+        p.basename(path) != seriesPartCacheFilename(renderPath, window) ||
+        clip.duration != window.duration ||
+        !await File(path).exists()) {
+      return null;
+    }
+    // Re-proving a cached clip can change bytes a relay already accepted.
+    return (clip: clip, proofManifestJson: saved?.proofManifestJson);
   }
 
   /// Deletes the file cut for a part that never got a row of its own, such

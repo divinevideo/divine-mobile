@@ -150,6 +150,14 @@ void main() {
       );
     });
 
+    test('keeps two episodes when the lower cut limit is fractional', () {
+      const total = Duration(microseconds: 10000500);
+      final cuts = videoSeriesCutsWithMoved([_ms(6300)], 0, _ms(1000), total);
+
+      expect(cuts, [_ms(3701)]);
+      expect(videoSeriesPartWindows(total, cuts: cuts), hasLength(2));
+    });
+
     test('pushes the cuts after it along to keep each part in one post', () {
       expect(
         videoSeriesCutsWithMoved(
