@@ -26810,6 +26810,86 @@ void main() {
         expect(filters.single.limit, equals(10));
       });
 
+      for (final profile in [false, true]) {
+        test('bounds distinct hidden pages and signals incomplete reads '
+            '(profile: $profile)', () async {
+          final api = availableApi();
+          var apiReads = 0;
+          var relayReads = 0;
+          answerApi(api, (_) async {
+            final top = 100 - 2 * apiReads++;
+            return pageOf([
+              statsFor(top),
+              statsFor(top - 1),
+            ], hasMore: top > 60);
+          });
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer((_) async {
+            final top = 100 - 2 * relayReads++;
+            return (
+              events: [
+                if (top > 60) ...[relayVideo(top), relayVideo(top - 1)],
+              ],
+              timedOut: false,
+              noRelays: false,
+            );
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+            deletedFilter: (_) => true,
+          );
+          await expectLater(
+            repo
+                .watchVideosByAuthors(
+                  authorPubkeys: [for (var i = 59; i <= 100; i++) memberKey(i)],
+                  limit: 2,
+                  publishedAfter: profile ? 0 : null,
+                )
+                .last,
+            throwsA(isA<AuthorPageLimitException>()),
+          );
+          expect((apiReads, relayReads), (3, 3));
+        });
+      }
+
+      test('bounds the relay work when archives use import times', () async {
+        var reads = 0;
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) async {
+          final top = 100 - 2 * reads++;
+          return (
+            events: [
+              for (var i = top; i > top - 2 && i > 0; i--)
+                _createVideoEventWithDTag(
+                  id: videoIdFor(i),
+                  pubkey: memberKey(1),
+                  dTag: 'post-$i',
+                  videoUrl: 'https://example.com/$i.mp4',
+                  createdAt: 1704067200 + i,
+                  publishedAt: 1504067200 + i,
+                ),
+            ],
+            timedOut: false,
+            noRelays: false,
+          );
+        });
+        final posts = await repository.getVideosByAuthors(
+          authorPubkeys: [memberKey(1)],
+          limit: 2,
+        );
+        expect(posts.map((post) => post.id), [videoIdFor(100), videoIdFor(99)]);
+        expect(reads, lessThanOrEqualTo(3));
+      });
+
       test('a failed API refill retains its initial usable posts', () async {
         final api = availableApi();
         answerRelays([]);
@@ -26980,7 +27060,7 @@ void main() {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: api,
-          blockFilter: (_) => true,
+          deletedFilter: (_) => true,
         );
         await repo
             .watchVideosByAuthors(
@@ -27052,7 +27132,7 @@ void main() {
           });
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
-            blockFilter: (author) => author == memberKey(1),
+            deletedFilter: (video) => video.pubkey == memberKey(1),
           );
           await expectLater(
             repo.watchVideosByAuthors(authorPubkeys: [memberKey(1)], limit: 1),
@@ -27074,7 +27154,7 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: api,
-            blockFilter: (author) => author == memberKey(1),
+            deletedFilter: (video) => video.pubkey == memberKey(1),
           );
           await expectLater(
             repo.watchVideosByAuthors(authorPubkeys: [memberKey(1)], limit: 1),
@@ -27574,7 +27654,7 @@ void main() {
               final repo = VideosRepository(
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: api,
-                blockFilter: (_) => true,
+                deletedFilter: (_) => true,
               );
 
               await expectLater(
@@ -27718,6 +27798,21 @@ void main() {
               authorPubkeys: [memberKey(1)],
             );
 
+            verifyNever(
+              () => api.getVideosByAuthors(
+                authors: any(named: 'authors'),
+                limit: any(named: 'limit'),
+                offset: any(named: 'offset'),
+                before: any(named: 'before'),
+                sort: any(named: 'sort'),
+              ),
+            );
+            verifyNever(
+              () => mockNostrClient.queryEventsDetailed(
+                any(),
+                requireAllRelaysSettled: true,
+              ),
+            );
             expect(result, isEmpty);
           },
         );
