@@ -10,7 +10,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/features/guest_classics/guest_classics_providers.dart';
-import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -214,8 +213,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     // A refresh re-decodes the route state, which drops non-JSON extras
     // without a codec (#9292).
     extraCodec: RouteExtraCodec(),
-    errorBuilder: (context, state) =>
-        RouteErrorScreen(message: context.l10n.routeUnknownPath),
+    errorPageBuilder: routeErrorPage,
     redirect: (context, state) => appRouterRedirect(ref, state),
     routes: appRoutes(ref),
   );

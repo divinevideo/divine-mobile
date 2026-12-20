@@ -1,5 +1,5 @@
 // ABOUTME: Shared full-screen layout for route validation failures and not-found UI.
-// ABOUTME: Keeps DiVineAppBar + body copy consistent before wiring GoRouter.errorBuilder.
+// ABOUTME: Keeps DiVineAppBar + body copy consistent; routeErrorPage is GoRouter's error page.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -77,3 +77,14 @@ class RouteErrorScreen extends StatelessWidget {
     );
   }
 }
+
+/// The page GoRouter shows for a location no route matches.
+///
+/// It has no transition: the route normaliser can rescue such a location into
+/// the tab shell with a second `go()` the frame after, and the returning shell
+/// must not meet the leaving one while this page is still sliding in (#9602).
+Page<void> routeErrorPage(BuildContext context, GoRouterState state) =>
+    NoTransitionPage<void>(
+      key: state.pageKey,
+      child: RouteErrorScreen(message: context.l10n.routeUnknownPath),
+    );
