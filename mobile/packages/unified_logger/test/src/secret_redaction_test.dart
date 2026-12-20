@@ -261,8 +261,10 @@ void main() {
         const nsec =
             'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
         const bunkerWithNsec =
-            'bunker://7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'
-            '?relay=wss%3A%2F%2Frelay.example.com&nsec=$nsec&secret=topsecret123';
+            'bunker://'
+            '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'
+            '?relay=wss%3A%2F%2Frelay.example.com'
+            '&nsec=$nsec&secret=topsecret123';
         const connectWithNsecHost =
             'nostrconnect://$nsec?relay=wss://r.example&secret=topsecret456';
 
