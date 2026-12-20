@@ -7,6 +7,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockRepository extends Mock implements CommunityContentLabelRepository {}
 
@@ -367,5 +368,36 @@ void main() {
         verify(() => repository.communityLabelsForVideo(any())).called(2);
       },
     );
+
+    group('a lookup that ends without an answer', () {
+      late LogCaptureService logCapture;
+
+      setUp(() async {
+        logCapture = LogCaptureService();
+        await logCapture.clearAllLogs();
+      });
+
+      tearDown(() async {
+        await logCapture.clearAllLogs();
+      });
+
+      test('is logged with the full video id', () async {
+        when(() => repository.communityLabelsForVideo(any())).thenAnswer(
+          (_) async =>
+              throw const CommunityLabelUnavailableException('relay down'),
+        );
+
+        await service.prefetch(video);
+
+        final warnings = logCapture.getRecentLogs().where(
+          (entry) =>
+              entry.name == 'CommunityContentLabelService' &&
+              entry.level == LogLevel.warning,
+        );
+        expect(warnings, hasLength(1));
+        expect(warnings.single.message, contains(videoId));
+        expect(warnings.single.message, contains('relay down'));
+      });
+    });
   });
 }

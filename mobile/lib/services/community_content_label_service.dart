@@ -9,6 +9,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:pool/pool.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Caches community-suggested content-warning labels per video and exposes
 /// which of them should surface a warning for the current viewer.
@@ -127,7 +128,15 @@ class CommunityContentLabelService extends ChangeNotifier {
       labels = await repository.communityLabelsForVideo(video);
     } on CommunityLabelUnavailableException catch (error) {
       labels = error.confirmedLabels;
-      if (labels.isEmpty) return;
+      if (labels.isEmpty) {
+        // Nothing is cached, so previews gated on this video stay hidden.
+        Log.warning(
+          'Community labels unavailable for video $id: $error',
+          name: 'CommunityContentLabelService',
+          category: LogCategory.system,
+        );
+        return;
+      }
       isComplete = false;
     }
 
