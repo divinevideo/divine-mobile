@@ -325,7 +325,7 @@ def screen(plan, snapshot, approval, *, dry, confirmed=None, mode='strict'):
     regressions, missing provenance, non-ancestor baselines, and unreadable
     plists) still block submission, while path-based review checklists are
     reported in `plan['reasons']` without halting automated store submissions.
-    The initial Mac App Store checklist still requires explicit confirmation.
+    This includes the initial Mac App Store checklist.
     """
     confirmed = confirmed or {}
     accepted = {}
