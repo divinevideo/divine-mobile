@@ -4384,6 +4384,39 @@ void main() {
           );
         }
 
+        test(
+          'a missing posted source invalidates the render on editor restore',
+          () async {
+            const six = Duration(seconds: 6);
+            final draft = draftWith(null);
+            final second = draft.clips.single.copyWith(duration: six);
+            when(() => mockDraftStorage.getDraftById(draft.id)).thenAnswer(
+              (_) async => draft.copyWith(
+                clips: [
+                  second.copyWith(
+                    id: 'first',
+                    video: EditorVideo.file('$clipVideoPath.gone'),
+                  ),
+                  second,
+                ],
+                finalRenderedClip: second.copyWith(
+                  id: 'render',
+                  duration: six * 2,
+                ),
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                seriesPartsPublished: 1,
+                seriesPublishedUntil: six,
+              ),
+            );
+            final notifier = container.read(videoEditorProvider.notifier);
+            expect(await notifier.restoreDraft(draft.id), isTrue);
+            final saved = notifier.getActiveDraft(isAutosave: true);
+            expect(saved.clips.single.id, second.id);
+            expect(saved.finalRenderedClip, isNull);
+            expect(saved.seriesPublishedUntil, Duration.zero);
+          },
+        );
+
         test('restores where a 60s draft was cut', () async {
           when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
             (_) async => draftWith(null).copyWith(

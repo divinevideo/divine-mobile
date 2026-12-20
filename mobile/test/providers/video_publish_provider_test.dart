@@ -841,9 +841,21 @@ void main() {
         id: 'publish_1',
         clips: [
           _renderedDraft().clips.first.copyWith(
+            video: EditorVideo.file('${recordingDir.path}/gone.mp4'),
+          ),
+          _renderedDraft().clips.first.copyWith(
+            id: 'second',
             video: EditorVideo.file(recording.path),
           ),
         ],
+        finalRenderedClip: _renderedDraft().clips.first.copyWith(
+          id: 'render',
+          video: EditorVideo.file(recording.path),
+          duration: const Duration(seconds: 12),
+        ),
+        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        seriesPartsPublished: 1,
+        seriesPublishedUntil: const Duration(seconds: 6),
         sourceDraftId: 'draft_1',
         publishStatus: PublishStatus.publishing,
       );
