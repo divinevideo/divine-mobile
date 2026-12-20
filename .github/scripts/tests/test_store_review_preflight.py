@@ -540,6 +540,24 @@ class StoreReviewTest(unittest.TestCase):
                 self.assertIn('App Sandbox', plan['reasons'][0])
                 self.assertNotIn('approve_store_review', plan['reasons'][0])
 
+    def test_advisory_requires_confirmation_to_restore_mac_app_store_distribution(self):
+        self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
+        action = self.macos_action(self.commit())
+        for state in ('REMOVED_FROM_SALE', 'DEVELOPER_REMOVED_FROM_SALE', 'REPLACED_WITH_NEW_VERSION'):
+            with self.subTest(state=state):
+                snapshot = {'macos': {
+                    'versions': [{'id': 'prior', 'version': '1.0.1', 'state': state}],
+                    'builds': [],
+                }}
+                plan = {'actions': [action], 'errors': [], 'reasons': []}
+                store_review.screen(plan, snapshot, '', dry=False, mode='advisory')
+                self.assertEqual(plan['actions'], [])
+                self.assertIn('restoring Mac App Store distribution', plan['errors'][0])
+                token = plan['errors'][0].split('approve_store_review=')[1].split('`')[0]
+                approved = {'actions': [action], 'errors': [], 'reasons': []}
+                store_review.screen(approved, snapshot, token, dry=False, mode='advisory')
+                self.assertEqual(approved['actions'], [action])
+
     def test_macos_live_legacy_version_without_provenance_fails_closed_without_token(self):
         self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
         candidate = self.commit()

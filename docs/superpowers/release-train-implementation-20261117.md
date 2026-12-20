@@ -124,7 +124,8 @@ Repository variables:
   non-ancestor production baseline, unreadable `Info.plist`) always block store
   submission in both modes. In `advisory` mode, path-based review checklist
   findings are surfaced in the run summary without halting automated store
-  submissions, including the first Mac App Store submission. In `strict` mode,
+  submissions, including the first Mac App Store submission. Restoring Mac App
+  Store distribution after a previous release requires confirmation. In `strict` mode,
   each flagged checklist requires an exact manual `approve_store_review`
   dispatch token.
 - `TESTFLIGHT_PUBLIC_GROUP_ID`: defaults to the existing OpenVineTesters ID.

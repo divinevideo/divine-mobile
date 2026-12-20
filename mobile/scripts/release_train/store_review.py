@@ -21,6 +21,9 @@ IOS_PROJECT = 'mobile/ios/Runner.xcodeproj/project.pbxproj'
 CODEMAGIC = 'codemagic.yaml'
 STORE_ACTIONS = {'app-store', 'play-production'}
 STORE_REVIEW_MODES = frozenset({'advisory', 'strict'})
+PAST_MAC_DISTRIBUTION_STATES = frozenset({
+    'DEVELOPER_REMOVED_FROM_SALE', 'REMOVED_FROM_SALE', 'REPLACED_WITH_NEW_VERSION',
+})
 # Screens and the blocs, services, providers and packages that carry out the flow.
 MODERATION_PATHS = (
     'mobile/lib/features/chat/', 'mobile/lib/screens/inbox/',
@@ -270,6 +273,7 @@ def check_candidate(action, snapshot, approvals, *, mode='strict'):
         raise ProviderError('candidate source provenance is missing. Verify the store build identity.')
     label = f"{build['version']}+{build['number']} ({source})"
     platform_data = snapshot.get(platform, {})
+    previous_mac_distribution = []
     try:
         if (
             platform == 'macos'
@@ -277,12 +281,21 @@ def check_candidate(action, snapshot, approvals, *, mode='strict'):
             and not _live_versions(platform_data)
         ):
             macos_plist(source)
-            baseline_key = None
-            label += ' (initial Mac App Store release)'
+            previous_mac_distribution = sorted(
+                (v['version'], v['state'], v['id'])
+                for v in platform_data['versions']
+                if v['state'] in PAST_MAC_DISTRIBUTION_STATES
+            )
+            baseline_key = previous_mac_distribution or None
+            if previous_mac_distribution:
+                label += ' (restoring Mac App Store distribution)'
+                context = 'A previously distributed Mac version is no longer live.'
+            else:
+                label += ' (initial Mac App Store release)'
+                context = 'Initial Mac App Store release has no live macOS production baseline.'
             findings = [
-                'Initial Mac App Store release has no live macOS production baseline. '
-                'Verify macOS entitlements, App Sandbox, privacy manifest, permission prompts, '
-                f'moderation/account flows and Mac App Store listing/screenshots. {APPLE}'
+                f'{context} Verify macOS entitlements, App Sandbox, privacy manifest, '
+                f'permission prompts, moderation/account flows and Mac App Store listing/screenshots. {APPLE}'
             ]
         else:
             baseline = production_build(platform, platform_data)
@@ -296,7 +309,7 @@ def check_candidate(action, snapshot, approvals, *, mode='strict'):
         raise ProviderError(f'{label}: {error}') from None
     if not findings:
         return None, f'{label}: none of the watched store review paths changed.'
-    if mode == 'advisory':
+    if mode == 'advisory' and not previous_mac_distribution:
         return None, f'{label}: advisory review checklist (hard checks passed). {" ".join(findings)}'
     digest = hashlib.sha256(json.dumps([
         platform,
@@ -325,7 +338,8 @@ def screen(plan, snapshot, approval, *, dry, confirmed=None, mode='strict'):
     regressions, missing provenance, non-ancestor baselines, and unreadable
     plists) still block submission, while path-based review checklists are
     reported in `plan['reasons']` without halting automated store submissions.
-    This includes the initial Mac App Store checklist.
+    This includes the initial Mac App Store checklist. Restoring macOS
+    distribution after a previous release still requires explicit confirmation.
     """
     confirmed = confirmed or {}
     accepted = {}
