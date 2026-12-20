@@ -252,6 +252,9 @@ class NewProfileVideosRepository {
         final pages = snapshots.handleError((Object error, StackTrace stack) {
           if (error is AuthorPageLimitException && error.until > 0) {
             refill = error.until;
+            if (error.failure case final failure?) {
+              incomplete ??= (failure, stack);
+            }
           } else {
             incomplete ??= (error, stack);
           }

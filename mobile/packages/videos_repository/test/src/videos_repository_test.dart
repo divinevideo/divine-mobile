@@ -26857,6 +26857,55 @@ void main() {
         });
       }
 
+      test('an API continuation carries a partial relay timeout '
+          'alongside usable rows', () async {
+        final api = availableApi();
+        answerApi(api, (call) async {
+          final offset = call.namedArguments[#offset]! as int;
+          return pageOf([statsFor(3 - offset)], hasMore: true);
+        });
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [relayVideo(3)],
+            timedOut: true,
+            noRelays: false,
+          ),
+        );
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+          deletedFilter: (video) => video.id != videoIdFor(3),
+        );
+        await expectLater(
+          repo.watchVideosByAuthors(
+            authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
+            limit: 2,
+            publishedAfter: 0,
+          ),
+          emitsInOrder([
+            isA<List<VideoEvent>>().having(
+              (page) => page.single.id,
+              'id',
+              videoIdFor(3),
+            ),
+            emitsError(
+              isA<AuthorPageLimitException>()
+                  .having((error) => error.until, 'until', 1704067201)
+                  .having(
+                    (error) => error.failure,
+                    'failure',
+                    isA<RelayReadUnavailableException>(),
+                  ),
+            ),
+          ]),
+        );
+      });
+
       test('bounds the relay work when archives use import times', () async {
         var reads = 0;
         when(

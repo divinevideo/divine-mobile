@@ -616,6 +616,83 @@ void main() {
       return posts;
     }
 
+    test('an older page cannot clear a cached post when the API failed '
+        'and filtered relay pages reached their budget', () async {
+      final cached = post(900, 'cached');
+      final filtered = VideosRepository(
+        nostrClient: relays,
+        funnelcakeApiClient: api,
+        deletedFilter: (video) => video.id != cached.id,
+      );
+      final pending = NewProfileVideosRepository(
+        history: history,
+        videos: () => filtered,
+      );
+      addTearDown(pending.close);
+      respond([cached], []);
+      final posts = <VideoEvent>[];
+      final errors = <Object>[];
+      final subscription = pending
+          .watch(_person)
+          .listen(
+            (snapshot) => posts
+              ..clear()
+              ..addAll(snapshot),
+            onError: errors.add,
+          );
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(posts.single.id, cached.id);
+
+      const failure = FunnelcakeException('unavailable');
+      var olderReads = 0;
+      when(
+        () => api.getVideosByAuthors(
+          authors: [_person],
+          sort: 'published',
+          before: any(named: 'before'),
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((call) async {
+        if (call.namedArguments[#before] == null) throw failure;
+        olderReads++;
+        return const RecentVideosResponse(videos: [], serverItemCount: 0);
+      });
+      when(
+        () => relays.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: true,
+        ),
+      ).thenAnswer((call) async {
+        final filter = (call.positionalArguments.single as List<Filter>).single;
+        final top = filter.until ?? 400;
+        return (
+          events: [
+            for (var i = top; i > top - 100 && i >= 100; i--)
+              Event.fromJson({
+                ...signed.toJson(),
+                'id': id(i),
+                'created_at': i,
+              }),
+          ],
+          timedOut: false,
+          noRelays: false,
+        );
+      });
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        pending.refresh(_person);
+        await pumpEventQueue();
+        expect(olderReads, attempt);
+        expect(posts.map((v) => v.id), [cached.id]);
+        expect(errors.last, same(failure));
+      }
+      respond([], []);
+      pending.refresh(_person);
+      await pumpEventQueue();
+      expect(posts, isEmpty);
+    });
+
     test(
       'learns the address of a watched revision superseded during merge',
       () async {

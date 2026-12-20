@@ -151,10 +151,14 @@ const int _authorRefills = 2;
 /// [until] is the oldest raw timestamp read, before local filtering.
 class AuthorPageLimitException implements Exception {
   /// Creates an incomplete page with its inclusive continuation boundary.
-  const AuthorPageLimitException(this.until);
+  const AuthorPageLimitException(this.until, {this.failure});
 
   /// The next read can overlap this second without skipping older posts.
   final int until;
+
+  /// A separate source read failed. Continuing at [until] can still find
+  /// older posts, but it cannot establish what was missing above that bound.
+  final Exception? failure;
 }
 
 /// How many events naming one file a file-hash lookup reads. Normally one
@@ -6355,9 +6359,11 @@ class VideosRepository {
     // If both sources ran out of budget, resume at the newer boundary
     // so neither source skips a range of posts.
     AuthorPageLimitException? truncated;
-    void noteLimit(Exception error) {
-      if (error is AuthorPageLimitException &&
-          (truncated == null || error.until > truncated!.until)) {
+    Exception? failure;
+    void noteIncomplete(Exception error) {
+      if (error is! AuthorPageLimitException) {
+        failure ??= error;
+      } else if (truncated == null || error.until > truncated!.until) {
         truncated = error;
       }
     }
@@ -6372,7 +6378,7 @@ class VideosRepository {
       onExpired: (video) =>
           expired[video.id.toLowerCase()] = _authorRevision(video),
       onIncomplete: (error) {
-        noteLimit(error);
+        noteIncomplete(error);
         relayError ??= error;
       },
       publishedAfter: publishedAfter,
@@ -6389,7 +6395,7 @@ class VideosRepository {
           api,
           authors,
           onIncomplete: (error) {
-            noteLimit(error);
+            noteIncomplete(error);
             apiError ??= error;
           },
           onDiscardedRevision: onDiscardedRevision,
@@ -6399,6 +6405,7 @@ class VideosRepository {
         );
       } on Exception catch (error, stackTrace) {
         apiError = error;
+        noteIncomplete(error);
         Log.warning(
           'Members feed API read failed; reading relays alone',
           name: 'VideosRepository',
@@ -6454,10 +6461,16 @@ class VideosRepository {
         }
       }
     }
-    if (truncated != null &&
+    // Preserve both signals when one source still has pages and another
+    // failed. A successful continuation cannot repair a gap on this page.
+    final boundary = truncated?.until;
+    final limitReached = boundary == null
+        ? null
+        : AuthorPageLimitException(boundary, failure: failure);
+    if (limitReached != null &&
         (merged ?? fromApi ?? const <VideoEvent>[]).isEmpty &&
         !hasDiscarded) {
-      throw truncated!;
+      throw limitReached;
     }
     if (merged != null) {
       yield merged;
@@ -6471,7 +6484,7 @@ class VideosRepository {
     }
     // A profile may show the usable rows immediately, but must retry a
     // partial read instead of treating it as the end of the author's posts.
-    final refillError = truncated ?? relayError ?? apiError;
+    final refillError = limitReached ?? failure;
     if (publishedAfter != null && refillError != null) throw refillError;
   }
 
