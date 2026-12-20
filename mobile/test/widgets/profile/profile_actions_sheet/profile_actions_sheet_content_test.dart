@@ -43,6 +43,7 @@ void main() {
       void Function(ProfileActionType action)? onMaybeLater,
       MockGoRouter? goRouter,
       EmailConfirmationCubit? emailConfirmationCubit,
+      TextScaler? textScaler,
     }) {
       // The button sits in a nested navigator, like a tab of the app shell,
       // so a sheet shown on the nearest navigator would stay inside it.
@@ -50,6 +51,12 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: textScaler == null
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
           home: Scaffold(
             body: Navigator(
               onGenerateRoute: (_) => MaterialPageRoute<void>(
@@ -528,13 +535,18 @@ void main() {
       Widget buildSupporterApp({
         required List<ProfileActionType> actions,
         void Function(ProfileActionType action)? onMaybeLater,
+        TextScaler? textScaler,
       }) => ProviderScope(
         overrides: [
           supporterRepositoryProvider.overrideWithValue(repository),
           supporterStoreBillingAvailableProvider.overrideWithValue(true),
           nostrSessionProvider.overrideWith(_SignedOutSession.new),
         ],
-        child: buildApp(actions: actions, onMaybeLater: onMaybeLater),
+        child: buildApp(
+          actions: actions,
+          onMaybeLater: onMaybeLater,
+          textScaler: textScaler,
+        ),
       );
 
       testWidgets('opens the tall sheet on the root navigator too', (
@@ -612,35 +624,85 @@ void main() {
         expect(find.text(l10n.profileMaybeLaterLabel), findsOneWidget);
       });
 
-      testWidgets('Maybe Later reports the dismissal and closes the sheet', (
+      testWidgets(
+        'Maybe Later is immediately visible, reports dismissal, and closes',
+        (tester) async {
+          final dismissed = <ProfileActionType>[];
+          await tester.pumpWidget(
+            buildSupporterApp(
+              actions: [ProfileActionType.becomeSupporter],
+              onMaybeLater: dismissed.add,
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+
+          final viewport =
+              tester.view.physicalSize / tester.view.devicePixelRatio;
+          final maybeLaterButton = find.widgetWithText(
+            DivineButton,
+            l10n.profileMaybeLaterLabel,
+          );
+          final rect = tester.getRect(maybeLaterButton);
+          expect(rect.top, greaterThanOrEqualTo(0));
+          expect(rect.bottom, lessThanOrEqualTo(viewport.height));
+
+          await tester.tap(maybeLaterButton);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SupporterContent), findsNothing);
+          expect(dismissed, [ProfileActionType.becomeSupporter]);
+        },
+      );
+
+      testWidgets(
+        'keeps Maybe Later visible without scrolling on a compact viewport '
+        'with scaled text',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 568);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          final dismissed = <ProfileActionType>[];
+          await tester.pumpWidget(
+            buildSupporterApp(
+              actions: [ProfileActionType.becomeSupporter],
+              onMaybeLater: dismissed.add,
+              textScaler: const TextScaler.linear(2),
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+
+          final maybeLaterButton = find.widgetWithText(
+            DivineButton,
+            l10n.profileMaybeLaterLabel,
+          );
+          final rect = tester.getRect(maybeLaterButton);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+          expect(rect.top, greaterThanOrEqualTo(0));
+          expect(rect.bottom, lessThanOrEqualTo(568));
+
+          await tester.tap(maybeLaterButton);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SupporterContent), findsNothing);
+          expect(dismissed, [ProfileActionType.becomeSupporter]);
+        },
+      );
+
+      testWidgets('does not chain after dismissing completeProfile', (
         tester,
       ) async {
         final dismissed = <ProfileActionType>[];
-        await tester.pumpWidget(
-          buildSupporterApp(
-            actions: [ProfileActionType.becomeSupporter],
-            onMaybeLater: dismissed.add,
-          ),
-        );
-        await tester.tap(find.text('Open'));
-        await tester.pumpAndSettle();
-
-        await tester.ensureVisible(find.text(l10n.profileMaybeLaterLabel));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.profileMaybeLaterLabel));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(SupporterContent), findsNothing);
-        expect(dismissed, [ProfileActionType.becomeSupporter]);
-      });
-
-      testWidgets('comes after a pending setup action', (tester) async {
         await tester.pumpWidget(
           buildSupporterApp(
             actions: [
               ProfileActionType.completeProfile,
               ProfileActionType.becomeSupporter,
             ],
+            onMaybeLater: dismissed.add,
           ),
         );
         await tester.tap(find.text('Open'));
@@ -651,9 +713,45 @@ void main() {
         await tester.tap(find.text(l10n.profileMaybeLaterLabel));
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.profileCompleteYourProfile), findsNothing);
-        expect(find.byType(SupporterContent), findsOneWidget);
+        expect(find.byType(ProfileActionsSheetContent), findsNothing);
+        expect(find.byType(SupporterContent), findsNothing);
+        expect(dismissed, [ProfileActionType.completeProfile]);
       });
+
+      testWidgets(
+        'still chains setup actions before stopping ahead of becomeSupporter',
+        (tester) async {
+          final dismissed = <ProfileActionType>[];
+          await tester.pumpWidget(
+            buildSupporterApp(
+              actions: [
+                ProfileActionType.secureAccount,
+                ProfileActionType.completeProfile,
+                ProfileActionType.becomeSupporter,
+              ],
+              onMaybeLater: dismissed.add,
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.profileSecureYourAccount), findsOneWidget);
+
+          await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.profileCompleteYourProfile), findsOneWidget);
+          expect(find.byType(SupporterContent), findsNothing);
+
+          await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ProfileActionsSheetContent), findsNothing);
+          expect(find.byType(SupporterContent), findsNothing);
+          expect(dismissed, [
+            ProfileActionType.secureAccount,
+            ProfileActionType.completeProfile,
+          ]);
+        },
+      );
     });
   });
 }

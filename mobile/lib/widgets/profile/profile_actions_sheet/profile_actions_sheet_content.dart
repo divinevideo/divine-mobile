@@ -30,9 +30,10 @@ abstract class ProfileActionsSheetSizing {
 ///
 /// The short prompts use a sheet sized to its content. When the sheet opens on
 /// the supporter invitation it is the tall, draggable variant, with the
-/// content scrolling inside it. A supporter invitation reached through "Maybe
-/// later" stays in the short sheet and scrolls inside it. Either way it opens
-/// on the root navigator, so it covers the tab shell's bottom navigation.
+/// content scrolling above a pinned dismiss footer. Dismissing an earlier
+/// prompt never chains into the supporter invitation, so it only opens when
+/// launched directly. Either way it opens on the root navigator, so it covers
+/// the tab shell's bottom navigation.
 Future<void> showProfileActionsSheet({
   required BuildContext context,
   required List<ProfileActionType> actions,
@@ -73,9 +74,12 @@ Future<void> showProfileActionsSheet({
 ///
 /// Displays a prompt for each pending [ProfileActionType] in order.
 /// When the user taps "Maybe Later", the sheet transitions to the next
-/// action (if any) or dismisses. Tapping the primary button navigates
-/// to the corresponding screen and closes the sheet. Email confirmation
-/// and the supporter prompt also offer actions within the sheet.
+/// action — unless no actions remain or the next action is
+/// [ProfileActionType.becomeSupporter], in which case the sheet dismisses
+/// rather than chaining immediately into the supporter invitation. Tapping
+/// the primary button navigates to the corresponding screen and closes the
+/// sheet. Email confirmation and the supporter prompt also offer actions
+/// within the sheet.
 class ProfileActionsSheetContent extends StatefulWidget {
   /// Creates a [ProfileActionsSheetContent].
   ///
@@ -109,7 +113,8 @@ class _ProfileActionsSheetContentState
   void _onMaybeLater() {
     widget.onMaybeLater?.call(widget.actions[_currentIndex]);
     final nextIndex = _currentIndex + 1;
-    if (nextIndex >= widget.actions.length) {
+    if (nextIndex >= widget.actions.length ||
+        widget.actions[nextIndex] == ProfileActionType.becomeSupporter) {
       Navigator.of(context).pop();
       return;
     }
@@ -355,8 +360,8 @@ class _ActionPrompt extends StatelessWidget {
   }
 }
 
-/// The Supporter screen's content, so the user can join from the sheet,
-/// followed by "Maybe later".
+/// The Supporter screen's content in a scrollable body above a pinned
+/// "Maybe later" footer so the dismiss action stays visible without scrolling.
 class _SupporterPrompt extends ConsumerWidget {
   const _SupporterPrompt({
     required this.onMaybeLater,
@@ -373,28 +378,38 @@ class _SupporterPrompt extends ConsumerWidget {
       supporterStoreBillingAvailableProvider,
     );
     return SupporterCubitScope(
-      child: SingleChildScrollView(
-        controller: scrollController,
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            SupporterContent(storeBillingAvailable: storeBillingAvailable),
-            DivineButton(
-              label: context.l10n.profileMaybeLaterLabel,
-              onPressed: onMaybeLater,
-              type: DivineButtonType.secondary,
-              expanded: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            fit: scrollController != null ? FlexFit.tight : FlexFit.loose,
+            child: SingleChildScrollView(
+              controller: scrollController,
+              padding: const EdgeInsets.all(16),
+              child: SupporterContent(
+                storeBillingAvailable: storeBillingAvailable,
+              ),
             ),
-          ],
-        ),
+          ),
+          Divider(
+            height: 2,
+            color: context.vineColors.surfaceContainer,
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: DivineButton(
+                label: context.l10n.profileMaybeLaterLabel,
+                onPressed: onMaybeLater,
+                type: DivineButtonType.secondary,
+                expanded: true,
+                maxLines: 2,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
