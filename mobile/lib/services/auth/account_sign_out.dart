@@ -753,6 +753,14 @@ extension _AccountSignOut on AuthService {
     final pubkeyAtSignOutStart =
         liveContainer?.publicKeyHex ?? currentPublicKeyHex;
     final npubAtSignOutStart = liveContainer?.npub ?? currentNpub;
+    if (outgoingContainer != null && liveContainer == null) {
+      Log.warning(
+        'signOut: outgoing key container was already disposed; using session '
+        'pubkey=${pubkeyForLogs(pubkeyAtSignOutStart, whenNull: "null")}',
+        name: 'AuthService',
+        category: LogCategory.auth,
+      );
+    }
     Log.info(
       'signOut: starting — '
       'authSource=${_authSource.name}, '
