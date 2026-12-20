@@ -124,12 +124,12 @@ class _InboxBadgeRepositorySyncState
   @override
   Widget build(BuildContext context) {
     ref.listen(notificationRepositoryProvider, (_, repository) {
-      if (!_isActive || !mounted) return;
+      if (!_isActive) return;
       context.read<NotificationBadgeCubit>().setRepository(repository);
     });
 
     void syncDmUnread() {
-      if (!_isActive || !mounted) return;
+      if (!_isActive) return;
       context.read<DmUnreadCountCubit>().setRepositories(
         dmRepository: ref.read(dmRepositoryProvider),
         followRepository: ref.read(followRepositoryProvider),

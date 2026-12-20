@@ -49,7 +49,7 @@ class _DmRestrictionGateSyncState extends ConsumerState<DmRestrictionGateSync> {
   @override
   Widget build(BuildContext context) {
     ref.listen<bool>(isDmRestrictedProvider, (previous, next) {
-      if (!_isActive || !mounted) return;
+      if (!_isActive) return;
       if (previous != next) {
         ref.read(protectedMinorInboxGateProvider).notifyRestrictionChanged();
       }
