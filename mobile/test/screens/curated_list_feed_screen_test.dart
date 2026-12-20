@@ -2257,6 +2257,44 @@ void main() {
         },
       );
 
+      testWidgets(
+        'Linux uses the feed with Auto on for a compatible series',
+        (tester) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              videoEvents: [
+                for (var index = 1; index <= 3; index++)
+                  part(index).copyWith(dimensions: '720x1280'),
+              ],
+              discoveredList: roadTrip(isSeries: true),
+              initialListIndex: 1,
+              extraOverrides: [
+                for (final flag in [
+                  FeatureFlag.seriesPlayer,
+                  FeatureFlag.seriesContinuousPlayback,
+                ])
+                  isFeatureEnabledProvider(flag).overrideWithValue(true),
+                isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                    .overrideWithValue(false),
+              ],
+            ),
+          );
+          await tester.pump();
+          final mode = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(mode.series, isNotNull);
+          expect(mode.continuousPlaybackEnabled, isFalse);
+          final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+            find.byType(PooledFullscreenVideoFeedScreen),
+          );
+          expect(feed.autoAdvance, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.linux),
+      );
+
       testWidgets('numbers its episodes, keeping a gap for a missing one', (
         tester,
       ) async {

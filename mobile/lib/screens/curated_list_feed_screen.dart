@@ -3,7 +3,7 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +32,7 @@ import 'package:openvine/utils/curated_list_revision.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/platform_support.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/share_list_link.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
@@ -1080,10 +1081,11 @@ class _ListBody extends ConsumerWidget {
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
             contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
                 ContentFilterPreference.show,
-        // The web player holds only one clip. Keep the feed's per-episode
-        // lookup while any community warning result is missing or expired.
+        // The web player holds only one clip, and Linux cannot trim to
+        // common track ends. Keep the feed's per-episode lookup while
+        // any community warning result is missing or expired.
         continuousPlaybackEnabled:
-            !kIsWeb &&
+            hasNativeVideoPlayer &&
             (communityLabels == null ||
                 videos.every(communityLabels.hasCompleteResultFor)) &&
             ref.watch(
