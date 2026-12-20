@@ -589,7 +589,10 @@ class DivineVideoDraft {
     cuts: seriesCuts,
     published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
     publishedUntil: seriesPublishedUntil,
-    publishedWindows: seriesCheckpoint.publishedWindows(clips),
+    publishedWindows: seriesCheckpoint.publishedWindows(
+      clips,
+      renderedDuration: finalRenderedClip?.duration,
+    ),
   );
 
   /// Resolve count-only drafts against the original cuts before the editor

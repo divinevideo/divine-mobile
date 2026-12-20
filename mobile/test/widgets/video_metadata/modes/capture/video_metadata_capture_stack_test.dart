@@ -47,6 +47,7 @@ void main() {
       VideoEditorProviderState? state,
       ClipManagerState? timeline,
       VoidCallback? onPost,
+      Future<DivineVideoClip> Function()? render,
     }) {
       return ProviderScope(
         overrides: [
@@ -64,6 +65,7 @@ void main() {
             () => _MockVideoEditorNotifier(
               state ?? VideoEditorProviderState(),
               onPost,
+              render,
             ),
           ),
         ],
@@ -214,6 +216,51 @@ void main() {
       expect(post.onPressed, isNotNull);
       expect(find.text(l10n.videoMetadataLimitReachedWarning), findsNothing);
     });
+
+    for (final seconds in [6, 8]) {
+      testWidgets(
+        'retries a ${seconds}s render with unpublished footage through 12s',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final full = testClip.copyWith(duration: const Duration(seconds: 12));
+          var renders = 0;
+          var posts = 0;
+          await tester.pumpWidget(
+            buildWidget(
+              state: VideoEditorProviderState(
+                finalRenderedClip: testClip.copyWith(
+                  duration: Duration(seconds: seconds),
+                ),
+                seriesPartsPublished: 1,
+                seriesPublishedUntil: const Duration(seconds: 6),
+              ),
+              timeline: ClipManagerState(
+                clips: [full],
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              ),
+              render: () async {
+                renders++;
+                return full;
+              },
+              onPost: () => posts++,
+            ),
+          );
+
+          expect(find.text(l10n.seriesManageEpisodesEmpty), findsNothing);
+          expect(find.text(l10n.videoMetadataGenerationFailed), findsOneWidget);
+          expect(find.byType(VideoMetadataCaptureBottomBar), findsNothing);
+          await tester.tap(find.widgetWithText(DivineButton, l10n.commonRetry));
+          await tester.pump();
+          expect(renders, 1);
+          expect(posts, 0);
+          final form = tester.widget<VideoMetadataFormFields>(
+            find.byType(VideoMetadataFormFields),
+          );
+          expect(form.seriesPartIndex, 1);
+          expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
+        },
+      );
+    }
 
     testWidgets('only offers Back after the last unposted clip is removed', (
       tester,
@@ -428,7 +475,21 @@ class _MockClipManagerNotifier extends ClipManagerNotifier {
 }
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
-  _MockVideoEditorNotifier(this._state, this.onPost);
+  _MockVideoEditorNotifier(this._state, this.onPost, this.render);
+
+  final Future<DivineVideoClip> Function()? render;
+
+  @override
+  void invalidateFinalRenderedClip() {
+    state = state.copyWith(clearFinalRenderedClip: true);
+  }
+
+  @override
+  Future<void> startRenderVideo() async {
+    if (state.finalRenderedClip != null) return;
+    final clip = await render!();
+    state = state.copyWith(finalRenderedClip: clip);
+  }
 
   final VoidCallback? onPost;
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_app_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
@@ -32,6 +33,18 @@ class _CaptureStackView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = videoSeriesPartPlanOf(ref);
+    // A truncated export can end at the published checkpoint, or leave
+    // only part of the next episode. Compare with the same source timeline
+    // the publisher checks before treating the remaining footage as gone.
+    if (plan.firstIndex > 0) {
+      final timeline = ref.watch(clipManagerProvider);
+      final incomplete = ref.watch(
+        videoEditorProvider.select(
+          (editor) => editor.needsSeriesRerender(timeline, plan),
+        ),
+      );
+      if (incomplete) return const _IncompleteSeriesRender();
+    }
     // Removing the last unposted clip can leave only public episodes.
     // A pending series append is the only action still available here.
     if (plan.firstIndex > 0 && plan.windows.isEmpty) {
@@ -98,6 +111,42 @@ class _CaptureStackView extends ConsumerWidget {
             ),
           ],
           bottomBar: const VideoMetadataCaptureBottomBar(),
+        ),
+      ),
+    );
+  }
+}
+
+class _IncompleteSeriesRender extends ConsumerWidget {
+  const _IncompleteSeriesRender();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: context.vineColors.surfaceContainerHigh,
+      appBar: const VideoMetadataCaptureAppBar(showPreview: false),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            DivineInfoCard(
+              tone: .error,
+              icon: .warning,
+              message: context.l10n.videoMetadataGenerationFailed,
+            ),
+            const SizedBox(height: 16),
+            DivineButton(
+              label: context.l10n.commonRetry,
+              onPressed: () async {
+                if (ref.read(videoEditorProvider).finalRenderedClip == null) {
+                  return;
+                }
+                final editor = ref.read(videoEditorProvider.notifier);
+                editor.invalidateFinalRenderedClip();
+                await editor.startRenderVideo();
+              },
+            ),
+          ],
         ),
       ),
     );

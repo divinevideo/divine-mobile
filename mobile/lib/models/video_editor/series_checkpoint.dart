@@ -1,6 +1,7 @@
 // ABOUTME: Tracks the source frames of posted series episodes across edits.
 // ABOUTME: A reorder can move already posted footage anywhere in a render.
 
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_series_part.dart';
@@ -93,7 +94,10 @@ class SeriesCheckpoint {
   /// Project the posted frames onto this edit. During a transition either
   /// clip can contribute new footage, so exclude a stretch only when every
   /// visible source there has already been posted.
-  List<VideoSeriesPartWindow> publishedWindows(List<DivineVideoClip> clips) {
+  List<VideoSeriesPartWindow> publishedWindows(
+    List<DivineVideoClip> clips, {
+    Duration? renderedDuration,
+  }) {
     if (isEmpty) return const [];
     final unpublished = <_Span>[];
     var end = Duration.zero;
@@ -115,9 +119,20 @@ class SeriesCheckpoint {
         ));
       }
     }
+    // An encoder can pad the last frame. Extend only a posted interval
+    // that reaches the actual timeline end. A real short gap stays unposted.
+    final paddedEnd =
+        renderedDuration != null &&
+            renderedDuration > end &&
+            renderedDuration - end <= VideoEditorConstants.keyframeTolerance
+        ? renderedDuration
+        : end;
     return [
       for (final gap in _gaps(Duration.zero, end, unpublished))
-        VideoSeriesPartWindow(start: gap.start, end: gap.end),
+        VideoSeriesPartWindow(
+          start: gap.start,
+          end: gap.end == end ? paddedEnd : gap.end,
+        ),
     ];
   }
 
