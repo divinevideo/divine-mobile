@@ -211,7 +211,10 @@ void main() {
           SuggestionSpan(TextRange(start: 0, end: 4), ['test']),
         ]);
         await tester.idle();
+        // The reply still waits for a frame after the field is gone.
+        expect(tester.binding.transientCallbackCount, equals(1));
         await tester.pump();
+        expect(tester.binding.transientCallbackCount, equals(0));
         expect(tester.takeException(), isNull);
       },
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
