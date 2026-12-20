@@ -16,7 +16,15 @@
     * openvine/database (under getFilesDir, where getApplicationSupportDirectory
       points) holds the encrypted local database, its WAL, SHM and journal
       files, and the copies a recovery sets aside. All of them need the
-      database cipher key above.
+      database cipher key above. The fixed-name files inside openvine/database
+      are also excluded explicitly alongside the directory: when restoring a
+      backup created by an older build (before #11167 added these rules)
+      onto a fresh install, AOSP's BackupUtils.isFileSpecifiedInPathList checks
+      File.isDirectory() against the target disk. Because openvine/database
+      does not exist yet on a fresh install, the directory rule falls back to
+      exact path equality and lets divine_db.db restore without its key.
+      Explicit file entries match by exact path equality even before the
+      directory exists.
     * wallet (also under getFilesDir) holds the Cashu wallet's encrypted
       recovery file, whose key flutter_secure_storage keeps. The wallet key
       and proofs are also kept on the user's relays (NIP-60), which is how a
@@ -33,12 +41,26 @@
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
         <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
         <exclude domain="file" path="openvine/database" />
+        <exclude domain="file" path="openvine/database/divine_db.db" />
+        <exclude domain="file" path="openvine/database/divine_db.db-journal" />
+        <exclude domain="file" path="openvine/database/divine_db.db-wal" />
+        <exclude domain="file" path="openvine/database/divine_db.db-shm" />
+        <exclude domain="file" path="openvine/database/divine_db.version" />
+        <exclude domain="file" path="openvine/database/divine_db.db.sqlcipher_migrating" />
+        <exclude domain="file" path="openvine/database/divine_db.db.corruption_salvage" />
         <exclude domain="file" path="wallet" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
         <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
         <exclude domain="file" path="openvine/database" />
+        <exclude domain="file" path="openvine/database/divine_db.db" />
+        <exclude domain="file" path="openvine/database/divine_db.db-journal" />
+        <exclude domain="file" path="openvine/database/divine_db.db-wal" />
+        <exclude domain="file" path="openvine/database/divine_db.db-shm" />
+        <exclude domain="file" path="openvine/database/divine_db.version" />
+        <exclude domain="file" path="openvine/database/divine_db.db.sqlcipher_migrating" />
+        <exclude domain="file" path="openvine/database/divine_db.db.corruption_salvage" />
         <exclude domain="file" path="wallet" />
     </device-transfer>
 </data-extraction-rules>
