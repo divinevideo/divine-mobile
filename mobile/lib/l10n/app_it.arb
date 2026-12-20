@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Riprova",
   "profileCollaboratorInviteRetryingAction": "Nuovo tentativo",
+  "profileSaveFailedTitle": "Le modifiche al tuo profilo non sono state inviate",
+  "profileSaveFailedDetail": "Le abbiamo conservate. Riprova per inviarle ora.",
+  "profileSaveRetryAction": "Riprova",
+  "profileSaveRetryingAction": "Nuovo tentativo",
   "profileCollaboratorInviteRetryUnavailable": "Il nuovo invio degli inviti a collaborare non è disponibile al momento.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Inviti a collaborare inviati.} =1{1 invito a collaborare deve ancora essere inviato.} other{{count} inviti a collaborare devono ancora essere inviati.}}",
   "@profileCollaboratorInviteRetryResult": {

@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Réessayer",
   "profileCollaboratorInviteRetryingAction": "Nouvel essai",
+  "profileSaveFailedTitle": "Les modifications de ton profil n'ont pas été envoyées",
+  "profileSaveFailedDetail": "On les a gardées. Réessaie pour les envoyer maintenant.",
+  "profileSaveRetryAction": "Réessayer",
+  "profileSaveRetryingAction": "Nouvel essai",
   "profileCollaboratorInviteRetryUnavailable": "Le renvoi des invitations de collaborateur est indisponible pour le moment.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Invitations de collaborateur envoyées.} =1{{count} invitation de collaborateur reste à envoyer.} other{{count} invitations de collaborateur restent à envoyer.}}",
   "@profileCollaboratorInviteRetryResult": {

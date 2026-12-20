@@ -263,6 +263,7 @@ void main() {
       WidgetTester tester,
       List<VideoEvent> videos, {
       bool autoAdvance = false,
+      bool replaceInPlaceOnAdvance = false,
       bool homeFeed = false,
       GlobalKey<FeedVideosState>? feedKey,
       ValueNotifier<bool>? showPeopleCard,
@@ -375,6 +376,7 @@ void main() {
       Widget buildFeed({required bool peopleCardVisible}) => FeedVideos(
         key: feedKey,
         videos: videos,
+        replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
         interstitialIndex: peopleCardVisible ? 1 : null,
         interstitialBuilder: peopleCardVisible
             ? (_) => const Center(child: Text('People to follow'))
@@ -771,6 +773,94 @@ void main() {
         await unmount(tester);
       });
 
+      group('replaceInPlaceOnAdvance', () {
+        Future<(InfiniteVideoFeedState, List<double>)> pumpSeries(
+          WidgetTester tester, {
+          bool autoAdvance = false,
+          GlobalKey<FeedVideosState>? feedKey,
+        }) async {
+          await pumpFeed(
+            tester,
+            [_makeVideo(0), _makeVideo(1), _makeVideo(2)],
+            feedKey: feedKey,
+            autoAdvance: autoAdvance,
+            replaceInPlaceOnAdvance: true,
+          );
+          final feed = tester.state<InfiniteVideoFeedState>(
+            find.byType(InfiniteVideoFeed),
+          );
+          final observedPositions = <double>[];
+          feed.pagePositionListenable.addListener(
+            () => observedPositions.add(feed.pagePositionListenable.value),
+          );
+          return (feed, observedPositions);
+        }
+
+        testWidgets('Auto cuts between episodes and wraps to a warm start', (
+          tester,
+        ) async {
+          final (feed, observedPositions) = await pumpSeries(
+            tester,
+            autoAdvance: true,
+          );
+
+          // A single position update per move means no intermediate frames.
+          await finishPlays(tester, 0, 1);
+          expect(feed.currentIndex, equals(1));
+          expect(activeIndices, equals([1]));
+          expect(observedPositions, equals([1.0]));
+
+          await finishPlays(tester, 1, 1);
+          expect(feed.currentIndex, equals(2));
+          expect(activeIndices, equals([1, 2]));
+          expect(observedPositions, equals([1.0, 2.0]));
+          // The first episode stays loaded for the wrap.
+          expect(feed.debugLiveControllerIndices, contains(0));
+
+          // The wrap cuts back to 0 without passing through 1.
+          await finishPlays(tester, 2, 1);
+          expect(feed.currentIndex, equals(0));
+          expect(activeIndices, equals([1, 2, 0]));
+          expect(observedPositions, equals([1.0, 2.0, 0.0]));
+
+          await unmount(tester);
+        });
+
+        testWidgets('a bottom-bar jump cuts straight to the episode', (
+          tester,
+        ) async {
+          final feedKey = GlobalKey<FeedVideosState>();
+          final (feed, observedPositions) = await pumpSeries(
+            tester,
+            feedKey: feedKey,
+          );
+
+          await feedKey.currentState!.advanceFromUserAction(2);
+
+          expect(feed.currentIndex, equals(2));
+          expect(activeIndices, equals([2]));
+          expect(observedPositions, equals([2.0]));
+          await unmount(tester);
+        });
+
+        testWidgets('keyboard next and previous cut without animating', (
+          tester,
+        ) async {
+          final (feed, observedPositions) = await pumpSeries(tester);
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pump();
+          expect(feed.currentIndex, equals(1));
+          expect(observedPositions, equals([1.0]));
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pump();
+          expect(feed.currentIndex, equals(0));
+          expect(observedPositions, equals([1.0, 0.0]));
+          await unmount(tester);
+        });
+      });
+
       testWidgets('Auto-Advance onto a people card keeps the playback budget', (
         tester,
       ) async {
@@ -811,6 +901,36 @@ void main() {
           find.byKey(const ValueKey('paused-playback-controls')),
           findsOneWidget,
         );
+        await unmount(tester);
+      });
+
+      testWidgets('enables Auto from paused series under reduced motion', (
+        tester,
+      ) async {
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        await pumpFeed(
+          tester,
+          [_makeVideo(0), _makeVideo(1)],
+          replaceInPlaceOnAdvance: true,
+        );
+        await finishPlays(tester, 0, 10);
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final toggle = find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance);
+        expect(toggle, findsOneWidget);
+        await tester.tap(toggle);
+        await tester.pump();
+        await finishPlays(tester, 0, 1);
+        expect(activeIndices, equals([1]));
         await unmount(tester);
       });
     });

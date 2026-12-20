@@ -658,6 +658,20 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'دوبارہ کوشش جاری ہے';
 
   @override
+  String get profileSaveFailedTitle =>
+      'آپ کی پروفائل کی تبدیلیاں نہیں بھیجی گئیں';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'ہم نے انہیں محفوظ رکھا ہے۔ ابھی بھیجنے کے لیے دوبارہ کوشش کریں۔';
+
+  @override
+  String get profileSaveRetryAction => 'دوبارہ کوشش کریں';
+
+  @override
+  String get profileSaveRetryingAction => 'دوبارہ کوشش جاری ہے';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'شریک کار دعوت کی دوبارہ کوشش فی الحال دستیاب نہیں ہے۔';
 

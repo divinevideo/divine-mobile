@@ -378,6 +378,11 @@ def plan_tick(snapshot, state, levels):
         if level == "off":
             reasons.append(f"{platform}: {level}")
             continue
+        if platform == "android" and snapshot.get("android_upload_errors"):
+            # Hold native builds and Play operations. Independently verified
+            # APKs still go through plan_distribution below.
+            errors.extend(snapshot["android_upload_errors"])
+            continue
         data = snapshot.get(platform, {})
         active = any(
             b.get("platform") == platform and b.get("status") in ACTIVE
@@ -402,6 +407,13 @@ def plan_tick(snapshot, state, levels):
             )
 
         play_hold = state.get("holds", {}).get(platform)
+        if (
+            platform == "android"
+            and isinstance(play_hold, str)
+            and play_hold.startswith("android-recording:")
+        ):
+            errors.append("android: waiting for the current release train to record the rejection")
+            continue
         play_upload_hold = (
             platform == "android"
             and level == "production"
@@ -420,9 +432,15 @@ def plan_tick(snapshot, state, levels):
             if not play_rejected_only:
                 continue
         if play_hold:
-            errors.append(
-                f"{platform}: acknowledge {play_hold} after resolving the provider failure"
-            )
+            if platform == "android" and (platform in dry_platforms or snapshot.get("android_preview")):
+                errors.append(
+                    f"android: projected queue hold {play_hold}. Run the current train with "
+                    "dry_run off, Android enabled and acknowledge empty to confirm the saved hold."
+                )
+            else:
+                errors.append(
+                    f"{platform}: acknowledge {play_hold} after resolving the provider failure"
+                )
             if not play_upload_hold:
                 continue
         if play_rejected_only or play_upload_hold_only:
@@ -453,10 +471,7 @@ def plan_tick(snapshot, state, levels):
                     attempt=attempt.get("count", 0) + 1,
                     skip_play_upload=True,
                 )
-                reasons.append(
-                    "android: building direct-distribution candidate "
-                    "(skipping Google Play upload while Play is blocked)"
-                )
+                reasons.append("android: skipping Google Play upload while Play is blocked")
             else:
                 why = _build_skip_reasons(
                     platform="android",
@@ -512,22 +527,28 @@ def plan_tick(snapshot, state, levels):
         )
         if platform == "android":
             retry_upload = state.get("deferred_android")
-            if (not retry_upload and not can_build
+            if (not retry_upload and (not can_build or snapshot.get("android_publisher_unavailable"))
                     and level == "production" and data.get("lifecycle_complete")):
                 observed_builds = data.get("internal", []) + data.get("production", [])
                 observed_builds += [
                     b for release in data.get("releases", []) for b in release["builds"]
                 ]
-                highest_uploaded = max(
-                    [b["number"] for b in observed_builds] + state.get("resolved_android_uploads", []),
-                    default=0,
-                )
+                # A rejected upload is terminal for older runners, but it
+                # cannot supersede a valid build that has yet to reach Play.
+                invalid_uploads = set(state.get("invalid_android_uploads", []))
+                uploaded = set(state.get("resolved_android_uploads", [])) - invalid_uploads
+                uploaded.update(b["number"] for b in observed_builds)
+                highest_uploaded = max(uploaded, default=0)
                 retry_upload = max(
                     (b for b in snapshot.get("distribution", {}).get("play_upload_candidates", [])
-                     if b["number"] > highest_uploaded),
+                     if b["number"] > highest_uploaded and b["number"] not in invalid_uploads),
                     key=lambda b: b["number"],
                     default=None,
                 )
+                floor = retry_upload["number"] if retry_upload else highest_uploaded
+                for number in snapshot.get("distribution", {}).get("unreadable_play", []):
+                    if number > floor and number not in invalid_uploads:
+                        errors.append(f"android: could not verify Play retry evidence for build {number}")
             if retry_upload:
                 if can_replace and not active:
                     action("retry-android-upload", platform, **retry_upload)
@@ -818,6 +839,8 @@ def plan_tick(snapshot, state, levels):
                 b
                 for b in data.get("internal", [])
                 if b.get("ci_verified")
+                and not b.get("play_bundle_rejected")
+                and b["number"] not in state.get("invalid_android_uploads", [])
                 and periods.get(str(b["number"]), {}).get("completed")
                 and parse_version(b["version"]) > highest
             ]
@@ -834,11 +857,11 @@ def plan_tick(snapshot, state, levels):
                     "android production: wait 48 hours after the last promotion or observed publication"
                 )
             if eligible and play_budget:
-                action(
-                    "play-production",
-                    platform,
-                    build=max(eligible, key=lambda b: b["number"]),
-                )
+                selected = max(eligible, key=lambda b: b["number"])
+                if selected.get("play_bundle_unreadable"):
+                    errors.append(f"android: could not verify Play promotion for build {selected['number']}")
+                else:
+                    action("play-production", platform, build=selected)
     from release_train.android_distribution import plan_distribution
     distribution = plan_distribution(snapshot, state, levels)
     actions.extend(distribution["actions"])

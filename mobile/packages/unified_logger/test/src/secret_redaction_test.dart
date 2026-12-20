@@ -187,17 +187,140 @@ void main() {
     });
   });
 
+  group('redactNip46PairingUrls', () {
+    const pubkey =
+        '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
+    const secret = 'deadbeefcafebabe';
+
+    test('redacts nostrconnect:// and bunker:// URIs with secrets', () {
+      const nostrConnect =
+          'nostrconnect://$pubkey?relay=wss%3A%2F%2Frelay.nsec.app&secret=$secret';
+      const bunker =
+          'bunker://$pubkey?relay=wss%3A%2F%2Frelay.nsec.app&secret=$secret';
+
+      final redactedConnect = redactNip46PairingUrls('URL: $nostrConnect');
+      final redactedBunker = redactNip46PairingUrls('URL: $bunker');
+
+      expect(redactedConnect, equals('URL: [REDACTED]'));
+      expect(redactedBunker, equals('URL: [REDACTED]'));
+    });
+
+    test('stops at quotes and brackets around embedded NIP-46 URIs', () {
+      const json = '{"url":"nostrconnect://$pubkey?secret=$secret","ok":true}';
+
+      expect(
+        redactNip46PairingUrls(json),
+        equals('{"url":"[REDACTED]","ok":true}'),
+      );
+    });
+
+    test('preserves bare scheme prose without authority or query', () {
+      const prose = 'Initiating nostrconnect:// session...';
+      const backticked = 'Invalid `bunker://` URI';
+
+      expect(redactNip46PairingUrls(prose), equals(prose));
+      expect(redactNip46PairingUrls(backticked), equals(backticked));
+    });
+
+    test('redacts URI components containing apostrophes and parentheses', () {
+      final label = Uri.encodeComponent("Signer's App (Beta)");
+      const token = "part'one)part-two";
+      final uri = 'bunker://$pubkey?name=$label&secret=$token';
+
+      expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
+    });
+
+    test('redacts malformed unquoted URLs to the end of the line', () {
+      const withSpace = 'bunker://$pubkey?name=A B&secret=$secret';
+      const withQuote = 'bunker://$pubkey?name=A"B&secret=$secret';
+      for (final uri in [withSpace, withQuote]) {
+        expect(
+          redactLogSecrets('URL: $uri\nNext diagnostic'),
+          'URL: [REDACTED]\nNext diagnostic',
+        );
+      }
+    });
+
+    test('redacts JSON-quoted URLs with whitespace and escaped quotes', () {
+      final json = jsonEncode({
+        'url': 'bunker://$pubkey?name=A "B"&secret=$secret',
+        'ok': true,
+      });
+      expect(redactLogSecrets(json), '{"url":"[REDACTED]","ok":true}');
+    });
+
+    test('redacts a pasted URI containing unencoded braces', () {
+      const uri = 'bunker://$pubkey?name=App{Beta}&secret=$secret';
+
+      expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
+    });
+
+    test('redacts URIs containing IPv6 zone identifiers', () {
+      const uri = 'bunker://$pubkey?relay=wss://[fe80::1%25en0]&secret=$secret';
+
+      expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
+    });
+
+    test('redacts NIP-46 URIs containing unencoded IPv6 relay literals', () {
+      const ipv6Uri =
+          'nostrconnect://$pubkey?relay=ws://[::1]:8080&secret=$secret';
+
+      final redacted = redactNip46PairingUrls('URL: $ipv6Uri');
+
+      expect(redacted, equals('URL: [REDACTED]'));
+      expect(redacted, isNot(contains(secret)));
+      expect(redacted, isNot(contains('secret=')));
+    });
+  });
+
   group('redactLogSecrets', () {
-    test('removes both private keys and push tickets', () {
+    test('removes private keys, NIP-46 pairing URLs, and push tickets', () {
       const nsec =
           'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+      const pairingUrl =
+          'nostrconnect://7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'
+          '?relay=wss%3A%2F%2Frelay.example.com&secret=topsecret123';
       final ticket = '12' * 32;
 
-      final redacted = redactLogSecrets('$nsec ["dm_push_ticket","$ticket"]');
+      final redacted = redactLogSecrets(
+        '$nsec $pairingUrl ["dm_push_ticket","$ticket"]',
+      );
 
       expect(redacted, isNot(contains('nsec1')));
+      expect(redacted, isNot(contains('topsecret123')));
+      expect(redacted, isNot(contains('secret=')));
+      expect(redacted, isNot(contains('nostrconnect://')));
       expect(redacted, isNot(contains(ticket)));
     });
+
+    test(
+      'redacts full NIP-46 URIs that carry an nsec before secret= without '
+      'leaving secret= behind',
+      () {
+        const nsec =
+            'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+        const bunkerWithNsec =
+            'bunker://'
+            '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'
+            '?relay=wss%3A%2F%2Frelay.example.com'
+            '&nsec=$nsec&secret=topsecret123';
+        const connectWithNsecHost =
+            'nostrconnect://$nsec?relay=wss://r.example&secret=topsecret456';
+
+        final redactedBunker = redactLogSecrets('Failed: $bunkerWithNsec');
+        final redactedConnect = redactLogSecrets('URL: $connectWithNsecHost');
+
+        expect(redactedBunker, equals('Failed: [REDACTED]'));
+        expect(redactedBunker, isNot(contains('topsecret123')));
+        expect(redactedBunker, isNot(contains('secret=')));
+        expect(redactedBunker, isNot(contains('nsec1')));
+
+        expect(redactedConnect, equals('URL: [REDACTED]'));
+        expect(redactedConnect, isNot(contains('topsecret456')));
+        expect(redactedConnect, isNot(contains('secret=')));
+        expect(redactedConnect, isNot(contains('nsec1')));
+      },
+    );
 
     group('with a database error', () {
       // The layout package:sqlite3's SqliteException.toString writes: the

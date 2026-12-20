@@ -2649,6 +2649,36 @@ void main() {
           );
         });
 
+        testWidgets(
+          'does not render an invite card in a group when a member sends '
+          "another member's video",
+          (tester) async {
+            nextSecond = 0;
+            final message = messageFrom(alice, 'Check out this collab');
+            final spoofed = DmMessage(
+              id: message.id,
+              conversationId: message.conversationId,
+              senderPubkey: alice,
+              content: message.content,
+              createdAt: message.createdAt,
+              giftWrapId: message.giftWrapId,
+              tags: const [
+                ['divine', 'collab-invite'],
+                ['a', '34236:$bob:surf-loop', 'wss://relay.divine.video'],
+                ['p', bob],
+                ['role', 'Collaborator'],
+                ['title', 'Surf loop'],
+              ],
+            );
+
+            await pumpThread(tester, groupThread([spoofed]));
+
+            expect(find.byType(CollaboratorInviteCard), findsNothing);
+            expect(find.byType(MessageBubble), findsOneWidget);
+            expect(find.text('Check out this collab'), findsOneWidget);
+          },
+        );
+
         testWidgets('leaves an invite untitled by name while its sender '
             'resolves, rather than naming the room', (tester) async {
           nextSecond = 0;
@@ -6609,6 +6639,150 @@ void main() {
             find.text('Hey, want to ride together this weekend?'),
             findsOneWidget,
           );
+        },
+      );
+
+      testWidgets(
+        'falls back to a plain message bubble when invite sender did not '
+        'create the referenced video',
+        (tester) async {
+          const realCreatorPubkey =
+              '5566778855667788556677885566778855667788556677885566778855667788';
+          final message = DmMessage(
+            id: '5555555555555555555555555555555555555555555555555555555555555555',
+            conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            senderPubkey: otherPubkey,
+            content: 'You were invited to collaborate.',
+            createdAt: now.millisecondsSinceEpoch ~/ 1000,
+            giftWrapId: 'eeeeeeeeffffffff000000001111111122222222333333334444444455555555',
+            tags: const [
+              ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$realCreatorPubkey:skate-loop',
+                'wss://relay.divine.video',
+                'root',
+              ],
+              ['p', currentPubkey],
+              ['p', realCreatorPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
+              ['thumb', 'https://cdn.divine.video/thumbs/skate-loop.jpg'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [message],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byType(CollaboratorInviteCard), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+          expect(find.byType(MessageBubble), findsOneWidget);
+          expect(find.text('You were invited to collaborate.'), findsOneWidget);
+          verifyNever(() => mockInviteActionsCubit.loadInvites(any()));
+          verifyNever(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              any(),
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          );
+        },
+      );
+
+      testWidgets(
+        'suppresses a spoofed invite that carries the plaintext invite suffix',
+        (tester) async {
+          const realCreatorPubkey =
+              '5566778855667788556677885566778855667788556677885566778855667788';
+          final message = DmMessage(
+            id: '4444444444444444444444444444444444444444444444444444444444444444',
+            conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            senderPubkey: otherPubkey,
+            content:
+                'I invited you to collaborate on "Skate loop" on Divine: '
+                'https://divine.video/video/skate-loop '
+                'Open Divine to review and accept.',
+            createdAt: now.millisecondsSinceEpoch ~/ 1000,
+            giftWrapId: 'ffffffff00000000111111112222222233333333444444445555555566666666',
+            tags: const [
+              ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$realCreatorPubkey:skate-loop',
+                'wss://relay.divine.video',
+                'root',
+              ],
+              ['p', currentPubkey],
+              ['p', realCreatorPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [message],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byType(CollaboratorInviteCard), findsNothing);
+          expect(find.byType(MessageBubble), findsNothing);
+          verifyNever(() => mockInviteActionsCubit.loadInvites(any()));
+        },
+      );
+
+      testWidgets(
+        'renders collaborator invite card when sender matches creator '
+        'case-insensitively',
+        (tester) async {
+          const creatorPubkey =
+              'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd';
+          final upperCreator = creatorPubkey.toUpperCase();
+          final message = DmMessage(
+            id: '3333333333333333333333333333333333333333333333333333333333333333',
+            conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            senderPubkey: upperCreator,
+            content: 'You were invited to collaborate.',
+            createdAt: now.millisecondsSinceEpoch ~/ 1000,
+            giftWrapId: '0000000011111111222222223333333344444444555555556666666677777777',
+            tags: [
+              const ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$upperCreator:skate-loop',
+                'wss://relay.divine.video',
+              ],
+              const ['p', creatorPubkey],
+              const ['role', 'Collaborator'],
+              const ['title', 'Skate loop'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              counterparty: creatorPubkey,
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [message],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byType(CollaboratorInviteCard), findsOneWidget);
+          expect(find.textContaining('Skate loop'), findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsOneWidget);
         },
       );
     });

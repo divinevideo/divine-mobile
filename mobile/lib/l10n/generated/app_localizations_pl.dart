@@ -671,6 +671,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Ponawianie';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Zmiany w twoim profilu nie zostały wysłane';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Zachowaliśmy je. Ponów, aby wysłać je teraz.';
+
+  @override
+  String get profileSaveRetryAction => 'Ponów';
+
+  @override
+  String get profileSaveRetryingAction => 'Ponawianie';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Ponawianie zaproszenia dla współtwórcy jest teraz niedostępne.';
 

@@ -384,6 +384,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   bool hasMore = false,
   bool isLoadingMore = false,
   Key? feedKey,
+  bool replaceInPlaceOnAdvance = false,
   ViewTrafficSource trafficSource = ViewTrafficSource.unknown,
   String? sourceDetail,
   int feedSessionRevision = 0,
@@ -426,6 +427,7 @@ Future<ProviderContainer> _pumpFeedVideos(
         hasMore: hasMore,
         isLoadingMore: isLoadingMore,
         stageStyle: stageStyle,
+        replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
         onActiveVideoChanged: onActiveVideoChanged,
       );
     }
@@ -442,6 +444,7 @@ Future<ProviderContainer> _pumpFeedVideos(
       isLoadingMore: isLoadingMore,
       showTopScrim: showTopScrim,
       stageStyle: stageStyle,
+      replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
       onActiveVideoChanged: onActiveVideoChanged,
     );
   }
@@ -2801,11 +2804,13 @@ void main() {
       addTearDown(analytics.dispose);
       final first = _makeVideo();
       final second = _makeVideo(id: 'b' * 64);
+      var activeIndex = 0;
       await _pumpFeedVideos(
         tester,
         videos: [first, second],
         feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
           ..stub(const FeedAutoAdvanceState(enabled: true)),
+        onActiveVideoChanged: (_, index) => activeIndex = index,
         additionalOverrides: [
           consumptionAnalyticsTrackerProvider.overrideWithValue(
             ConsumptionAnalyticsTracker(analytics: () => analytics),
@@ -2821,9 +2826,95 @@ void main() {
       recovery.onSkipBrokenVideo();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(activeIndex, equals(1));
       expect(analytics.events, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('automatic broken-video recovery cuts straight to the next '
+        'video when replacing in place', (tester) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      final first = _makeVideo();
+      final second = _makeVideo(id: 'b' * 64);
+      await _pumpFeedVideos(
+        tester,
+        videos: [first, second],
+        replaceInPlaceOnAdvance: true,
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.state<InfiniteVideoFeedState>(
+        find.byType(InfiniteVideoFeed),
+      );
+      final positions = <double>[];
+      feed.pagePositionListenable.addListener(
+        () => positions.add(feed.pagePositionListenable.value),
+      );
+      final recovery = tester
+          .widgetList<FeedAutoAdvancePastErrorListener>(
+            find.byType(FeedAutoAdvancePastErrorListener),
+          )
+          .singleWhere((listener) => listener.videoId == first.id);
+
+      recovery.onSkipBrokenVideo();
+
+      // The cut lands before any frame is drawn, in a single position update.
+      expect(feed.currentIndex, equals(1));
+      expect(positions, equals([1.0]));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(analytics.events, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    group('Auto past a broken video under reduced motion', () {
+      for (final (reduceMotion, replaceInPlaceOnAdvance, landsOn) in [
+        // Control: Auto skips a broken video.
+        (false, false, 1),
+        // A skip would swipe between pages, so the feed stays put.
+        (true, false, 0),
+        // A skip cuts in place, so a series still moves on.
+        (true, true, 1),
+      ]) {
+        testWidgets('lands on $landsOn with reduced motion $reduceMotion and '
+            'replaceInPlaceOnAdvance $replaceInPlaceOnAdvance', (tester) async {
+          if (reduceMotion) {
+            addTearDown(
+              tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+            );
+            tester.platformDispatcher.accessibilityFeaturesTestValue =
+                const FakeAccessibilityFeatures(disableAnimations: true);
+          }
+          final first = _makeVideo();
+          final second = _makeVideo(id: 'b' * 64);
+          var activeIndex = 0;
+          await _pumpFeedVideos(
+            tester,
+            videos: [first, second],
+            replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+            videoPlaybackStatusCubit: _MockVideoPlaybackStatusCubit()
+              ..stub(PlaybackStatus.notFound, first.id),
+            feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+              ..stub(const FeedAutoAdvanceState(enabled: true)),
+            onActiveVideoChanged: (_, index) => activeIndex = index,
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(activeIndex, equals(landsOn));
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
     });
 
     for (final status in [

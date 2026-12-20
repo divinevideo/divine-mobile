@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_page_reveal_path.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_transition_target.dart';
 
 /// Flies [origin]'s picture from its tile to the frame the page shows the
@@ -657,22 +658,12 @@ class _PageReveal extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    if (!gate.isOpen) return Path()..addRect(Offset.zero & size);
-    final around = Path.combine(
-      PathOperation.difference,
-      Path()..addRect(Offset.zero & size),
-      Path()..addRRect(page),
-    );
-    final flight = this.flight;
-    if (flight == null) return around;
-    return Path.combine(
-      PathOperation.union,
-      around,
-      Path.combine(
-        PathOperation.intersect,
-        Path()..addRRect(flight),
-        Path()..addRRect(bounds),
-      ),
+    return videoTilePageRevealPath(
+      size: size,
+      page: page,
+      flight: flight,
+      bounds: bounds,
+      gateIsOpen: gate.isOpen,
     );
   }
 

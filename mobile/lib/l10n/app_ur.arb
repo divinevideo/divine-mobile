@@ -418,6 +418,10 @@
   },
   "profileCollaboratorInviteRetryAction": "دوبارہ کوشش کریں",
   "profileCollaboratorInviteRetryingAction": "دوبارہ کوشش جاری ہے",
+  "profileSaveFailedTitle": "آپ کی پروفائل کی تبدیلیاں نہیں بھیجی گئیں",
+  "profileSaveFailedDetail": "ہم نے انہیں محفوظ رکھا ہے۔ ابھی بھیجنے کے لیے دوبارہ کوشش کریں۔",
+  "profileSaveRetryAction": "دوبارہ کوشش کریں",
+  "profileSaveRetryingAction": "دوبارہ کوشش جاری ہے",
   "profileCollaboratorInviteRetryUnavailable": "شریک کار دعوت کی دوبارہ کوشش فی الحال دستیاب نہیں ہے۔",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{شریک کار دعوتیں بھیج دی گئیں۔} =1{1 شریک کار دعوت ابھی بھیجنا باقی ہے۔} other{{count} شریک کار دعوتیں ابھی بھیجنی باقی ہیں۔}}",
   "@profileCollaboratorInviteRetryResult": {

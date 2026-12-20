@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Tentar novamente",
   "profileCollaboratorInviteRetryingAction": "Tentando novamente",
+  "profileSaveFailedTitle": "Suas alterações no perfil não foram enviadas",
+  "profileSaveFailedDetail": "Nós as guardamos. Tente novamente para enviá-las agora.",
+  "profileSaveRetryAction": "Tentar novamente",
+  "profileSaveRetryingAction": "Tentando novamente",
   "profileCollaboratorInviteRetryUnavailable": "Não é possível reenviar o convite de colaborador agora.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Convites de colaborador enviados.} =1{{count} convite de colaborador ainda precisa ser enviado.} other{{count} convites de colaborador ainda precisam ser enviados.}}",
   "@profileCollaboratorInviteRetryResult": {

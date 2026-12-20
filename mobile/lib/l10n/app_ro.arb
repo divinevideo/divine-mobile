@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Reîncearcă",
   "profileCollaboratorInviteRetryingAction": "Se reîncearcă",
+  "profileSaveFailedTitle": "Modificările profilului tău nu au fost trimise",
+  "profileSaveFailedDetail": "Le-am păstrat. Reîncearcă pentru a le trimite acum.",
+  "profileSaveRetryAction": "Reîncearcă",
+  "profileSaveRetryingAction": "Se reîncearcă",
   "profileCollaboratorInviteRetryUnavailable": "Reîncercarea invitației de colaborator nu e disponibilă acum.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Invitațiile de colaborator au fost trimise.} =1{1 invitație de colaborator încă trebuie trimisă.} few{{count} invitații de colaborator încă trebuie trimise.} other{{count} de invitații de colaborator încă trebuie trimise.}}",
   "@profileCollaboratorInviteRetryResult": {

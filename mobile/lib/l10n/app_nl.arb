@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Opnieuw proberen",
   "profileCollaboratorInviteRetryingAction": "Bezig met opnieuw proberen",
+  "profileSaveFailedTitle": "Je profielwijzigingen zijn niet verstuurd",
+  "profileSaveFailedDetail": "We hebben ze bewaard. Probeer het opnieuw om ze nu te versturen.",
+  "profileSaveRetryAction": "Opnieuw proberen",
+  "profileSaveRetryingAction": "Bezig met opnieuw proberen",
   "profileCollaboratorInviteRetryUnavailable": "Opnieuw proberen van samenwerkingsuitnodiging is nu niet beschikbaar.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Samenwerkingsuitnodigingen verzonden.} =1{1 samenwerkingsuitnodiging moet nog verzonden worden.} other{{count} samenwerkingsuitnodigingen moeten nog verzonden worden.}}",
   "@profileCollaboratorInviteRetryResult": {

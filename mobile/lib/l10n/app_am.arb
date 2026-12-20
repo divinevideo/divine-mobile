@@ -5436,6 +5436,10 @@
   },
   "profileCollaboratorInviteRetryAction": "እንደገና ሞክር",
   "profileCollaboratorInviteRetryingAction": "እንደገና በመሞከር ላይ",
+  "profileSaveFailedTitle": "የመገለጫ ለውጦችዎ አልተላኩም",
+  "profileSaveFailedDetail": "አስቀምጠናቸዋል። አሁን ለመላክ እንደገና ይሞክሩ።",
+  "profileSaveRetryAction": "እንደገና ይሞክሩ",
+  "profileSaveRetryingAction": "እንደገና በመሞከር ላይ",
   "profileCollaboratorInviteRetryUnavailable": "የተባባሪ ግብዣ እንደገና መሞከር አሁን አይገኝም።",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{የተባባሪ ግብዣዎች ተልከዋል።} =1{{count} የተባባሪ ግብዣ አሁንም መላክ ይፈልጋል።} other{{count} የተባባሪ ግብዣዎች አሁንም መላክ ይፈልጋሉ።}}",
   "@profileCollaboratorInviteRetryResult": {

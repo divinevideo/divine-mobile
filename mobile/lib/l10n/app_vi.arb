@@ -418,6 +418,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Thử lại",
   "profileCollaboratorInviteRetryingAction": "Đang thử lại",
+  "profileSaveFailedTitle": "Thay đổi hồ sơ của bạn chưa được gửi",
+  "profileSaveFailedDetail": "Bọn mình đã giữ lại. Thử lại để gửi ngay bây giờ.",
+  "profileSaveRetryAction": "Thử lại",
+  "profileSaveRetryingAction": "Đang thử lại",
   "profileCollaboratorInviteRetryUnavailable": "Hiện chưa thể gửi lại lời mời cộng tác.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Đã gửi lời mời cộng tác.} =1{Vẫn còn 1 lời mời cộng tác chưa gửi được.} other{Vẫn còn {count} lời mời cộng tác chưa gửi được.}}",
   "@profileCollaboratorInviteRetryResult": {

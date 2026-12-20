@@ -385,6 +385,11 @@ MockProfileRepository createMockProfileRepository() {
   when(
     () => mockRepo.watchProfileStats(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) => Stream.value(null));
+  // The own-profile header watches for a profile save that never went out
+  // (#8389); with nothing queued the banner stays hidden.
+  when(
+    () => mockRepo.watchPendingSave(any()),
+  ).thenAnswer((_) => const Stream.empty());
 
   return mockRepo;
 }

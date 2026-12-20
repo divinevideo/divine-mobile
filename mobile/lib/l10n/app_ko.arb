@@ -4905,6 +4905,10 @@
   },
   "profileCollaboratorInviteRetryAction": "다시 시도",
   "profileCollaboratorInviteRetryingAction": "다시 시도 중",
+  "profileSaveFailedTitle": "프로필 변경 사항이 전송되지 않았어요",
+  "profileSaveFailedDetail": "변경 사항은 보관해 뒀어요. 지금 보내려면 다시 시도해 주세요.",
+  "profileSaveRetryAction": "다시 시도",
+  "profileSaveRetryingAction": "다시 시도 중",
   "profileCollaboratorInviteRetryUnavailable": "지금은 콜라보 초대를 다시 보낼 수 없어요.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{콜라보 초대를 보냈어요.} =1{보내야 할 콜라보 초대가 1건 남아 있어요.} other{보내야 할 콜라보 초대가 {count}건 남아 있어요.}}",
   "@profileCollaboratorInviteRetryResult": {

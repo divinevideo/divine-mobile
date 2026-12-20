@@ -89,10 +89,13 @@ class OtherProfileScreen extends ConsumerWidget {
     final profileVisitsRepository = ref.watch(profileVisitsRepositoryProvider);
 
     return BlocProvider(
-      // Re-create the bloc when captured dependencies change. A keyless
-      // create: would keep stale repositories/current-user state after auth or
-      // account changes.
+      // Re-create the bloc when the viewed profile or any captured dependency
+      // changes. Navigating directly from one /profile-view/:npub to another
+      // reuses the route's pageKey and updates this widget in place; without
+      // `pubkey` in the key, the previous profile's OtherProfileBloc (and its
+      // name, bio, avatar, and claims) would stay mounted for the new profile.
       key: ValueKey((
+        pubkey,
         profileRepository,
         blocklistRepository,
         currentUserPubkey,

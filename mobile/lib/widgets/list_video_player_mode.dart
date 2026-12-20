@@ -219,6 +219,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
               trafficSource: widget.trafficSource,
               onBack: widget.onExit,
               bottomBarBuilder: bottomBarBuilder,
+              replaceInPlaceOnAdvance: series != null,
             );
       content = series == null || lastSeenAt == null
           ? player

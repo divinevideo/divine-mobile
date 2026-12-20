@@ -680,6 +680,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Se reîncearcă';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Modificările profilului tău nu au fost trimise';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Le-am păstrat. Reîncearcă pentru a le trimite acum.';
+
+  @override
+  String get profileSaveRetryAction => 'Reîncearcă';
+
+  @override
+  String get profileSaveRetryingAction => 'Se reîncearcă';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Reîncercarea invitației de colaborator nu e disponibilă acum.';
 

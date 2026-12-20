@@ -666,6 +666,19 @@ class AppLocalizationsTe extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'మళ్లీ ప్రయత్నిస్తోంది';
 
   @override
+  String get profileSaveFailedTitle => 'మీ ప్రొఫైల్ మార్పులు పంపబడలేదు';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'మేము వాటిని ఉంచాము. ఇప్పుడే పంపడానికి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get profileSaveRetryAction => 'మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get profileSaveRetryingAction => 'మళ్లీ ప్రయత్నిస్తోంది';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'సహకారి ఆహ్వానం మళ్లీ ప్రయత్నించడం ప్రస్తుతం అందుబాటులో లేదు.';
 

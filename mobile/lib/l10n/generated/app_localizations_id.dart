@@ -596,6 +596,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Mencoba lagi';
 
   @override
+  String get profileSaveFailedTitle => 'Perubahan profilmu belum terkirim';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Kami menyimpannya. Coba lagi untuk mengirimnya sekarang.';
+
+  @override
+  String get profileSaveRetryAction => 'Coba lagi';
+
+  @override
+  String get profileSaveRetryingAction => 'Mencoba lagi';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Kirim ulang undangan kolaborator sedang tidak tersedia saat ini.';
 

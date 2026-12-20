@@ -9,6 +9,8 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cache_sync/cache_sync.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:db_client/db_client.dart'
+    show PendingProfileSaveEntry, PendingProfileSaveStatus;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -66,6 +68,7 @@ import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
+import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
 import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
@@ -462,6 +465,8 @@ void main() {
       required bool isOwnProfile,
       int videoCount = 10,
       ProfileRepository? profileRepository,
+      // Backs the own-profile failed-save banner (#8389).
+      ProfileRepository? pendingSaveRepository,
       UserProfile? profile,
       UserProfile? suppliedProfile,
       ProfileStats? profileStats,
@@ -621,6 +626,8 @@ void main() {
           ),
           if (profileRepository != null)
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
+          if (pendingSaveRepository != null)
+            profileRepositoryProvider.overrideWithValue(pendingSaveRepository),
           if (supporterRepository != null) ...[
             supporterRepositoryProvider.overrideWithValue(supporterRepository),
             supporterStoreBillingAvailableProvider.overrideWithValue(false),
@@ -827,6 +834,46 @@ void main() {
         },
       );
     }
+
+    group('failed profile save banner (#8389)', () {
+      for (final ownProfile in [true, false]) {
+        testWidgets(
+          '${ownProfile ? 'shows' : 'does not show'} a failed save on '
+          '${ownProfile ? 'your own' : "someone else's"} profile',
+          (tester) async {
+            final repository = createMockProfileRepository();
+            when(() => repository.watchPendingSave(testUserHex)).thenAnswer(
+              (_) => Stream.value(
+                PendingProfileSaveEntry(
+                  userPubkey: testUserHex,
+                  payloadJson: const PendingProfileSave(
+                    pubkey: testUserHex,
+                    displayName: 'After',
+                  ).encode(),
+                  claimConfirmed: true,
+                  status: PendingProfileSaveStatus.failed,
+                  queuedAt: DateTime.utc(2026, 12, 19),
+                ),
+              ),
+            );
+
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: ownProfile,
+                pendingSaveRepository: repository,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(enL10n.profileSaveFailedTitle),
+              ownProfile ? findsOneWidget : findsNothing,
+            );
+          },
+        );
+      }
+    });
 
     group('supporter status', () {
       const supporterPicture = 'https://example.com/supporter.jpg';
@@ -3585,6 +3632,51 @@ void main() {
     );
 
     group('Stats row skeleton timeout', () {
+      testWidgets(
+        'starts a fresh stats loading window when the profile changes',
+        (
+          tester,
+        ) async {
+          final activeProfile = ValueNotifier(testUserHex);
+          addTearDown(activeProfile.dispose);
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(
+                body: ValueListenableBuilder<String>(
+                  valueListenable: activeProfile,
+                  builder: (_, pubkey, _) => ProfileHeaderStatsRow(
+                    userIdHex: pubkey,
+                    displayName: null,
+                    isOwnProfile: false,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+
+          activeProfile.value = syntheticOtherTestPubkey;
+          await tester.pump();
+          // The first account's expired timer must not suppress the new shimmer.
+          final skeleton = tester.widget<Skeletonizer>(
+            find.descendant(
+              of: find.byType(ProfileHeaderStatsRow),
+              matching: find.bySubtype<Skeletonizer>(),
+            ),
+          );
+          expect(skeleton.enabled, isTrue);
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+        },
+      );
+
       testWidgets(
         'shows placeholder columns as skeleton while profileStats is null before timeout',
         (tester) async {

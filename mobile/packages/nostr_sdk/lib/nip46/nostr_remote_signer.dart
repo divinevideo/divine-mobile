@@ -66,12 +66,16 @@ class NostrRemoteSigner extends NostrSigner {
 
   final Relay Function(String address, RelayStatus status)? _relayFactory;
 
+  final void Function(String message) _logger;
+
   NostrRemoteSigner(
     this.relayMode,
     this.info, {
     @visibleForTesting
     Relay Function(String address, RelayStatus status)? relayFactory,
-  }) : _relayFactory = relayFactory {
+    @visibleForTesting void Function(String message) logger = log,
+  }) : _relayFactory = relayFactory,
+       _logger = logger {
     if (!keyIsValid(info.remoteSignerPubkey)) {
       throw ArgumentError.value(
         info.remoteSignerPubkey,
@@ -126,18 +130,18 @@ class NostrRemoteSigner extends NostrSigner {
   bool _relaysSuspended = false;
 
   Future<String?> connect({bool sendConnectRequest = true}) async {
-    log(
+    _logger(
       '[NIP46] connect: STARTING - _subscriptionSinceTimestamp=$_subscriptionSinceTimestamp, relays.length=${relays.length}, callbacks=${callbacks.keys.toList()}',
     );
 
     if (_isClosed) return null;
     if (StringUtil.isBlank(info.nsec)) {
-      log('[NIP46] connect: nsec is blank, returning null');
+      _logger('[NIP46] connect: nsec is blank, returning null');
       return null;
     }
 
     localNostrSigner = LocalNostrSigner(Nip19.decode(info.nsec!));
-    log('[NIP46] connect: created localNostrSigner');
+    _logger('[NIP46] connect: created localNostrSigner');
 
     final query = await genQueryMsg();
     if (_isClosed || query == null) return null;
@@ -152,7 +156,7 @@ class NostrRemoteSigner extends NostrSigner {
     await Future.wait(relays.map(_connectIfDisconnected));
 
     if (sendConnectRequest) {
-      log(
+      _logger(
         '[NIP46] connect: relays status after delay: ${relays.map((r) => "${r.relayStatus.addr}=${r.relayStatus.connected}").join(", ")}',
       );
 
@@ -161,11 +165,14 @@ class NostrRemoteSigner extends NostrSigner {
         info.optionalSecret ?? "",
         "sign_event,get_relays,get_public_key,nip04_encrypt,nip04_decrypt,nip44_encrypt,nip44_decrypt",
       ]);
-      log(
+      _logger(
         '[NIP46] connect: sending connect request id=${request.id} to remoteSignerPubkey=${pubkeyForLogs(info.remoteSignerPubkey)}',
       );
       var result = await sendAndWaitForResult(request, timeout: 120);
-      log('[NIP46] connect: result=$result');
+      _logger(
+        '[NIP46] connect: completed '
+        '(hasResult=${result != null && result.isNotEmpty})',
+      );
       return result;
     }
     return null;
@@ -178,7 +185,7 @@ class NostrRemoteSigner extends NostrSigner {
     // return a 32-byte hex key, and everything downstream trusts this value
     // as the account identity (#7344).
     if (pubkey == null || !keyIsValid(pubkey)) {
-      log('[NIP46] pullPubkey: dropping non-hex get_public_key result');
+      _logger('[NIP46] pullPubkey: dropping non-hex get_public_key result');
       return null;
     }
     final normalizedPubkey = pubkey.toLowerCase();
@@ -196,7 +203,7 @@ class NostrRemoteSigner extends NostrSigner {
         final subscriptionId = json[1];
         final event = Event.fromJson(json[2]);
         if (_seenResponseIds.contains(event.id)) return;
-        log(
+        _logger(
           '[NIP46] onMessage: received event subscriptionId=$subscriptionId, kind=${event.kind} from ${pubkeyForLogs(event.pubkey)}, createdAt=${event.createdAt}',
         );
         if (event.kind == EventKind.nostrRemoteSigning) {
@@ -205,7 +212,7 @@ class NostrRemoteSigner extends NostrSigner {
           // keys legitimately differ for some bunkers.
           final expectedSigner = info.remoteSignerPubkey;
           if (event.pubkey.toLowerCase() != expectedSigner.toLowerCase()) {
-            log(
+            _logger(
               '[NIP46] onMessage: dropping kind-24133 event from an '
               'unexpected author: expected=${pubkeyForLogs(expectedSigner)} '
               'got=${pubkeyForLogs(event.pubkey)}',
@@ -216,7 +223,7 @@ class NostrRemoteSigner extends NostrSigner {
           // verification. Both are required — an attacker clears isValid
           // trivially by recomputing the id over their own forged event.
           if (!event.isValid || !event.isSigned) {
-            log(
+            _logger(
               '[NIP46] onMessage: dropping kind-24133 event from '
               '${pubkeyForLogs(event.pubkey)} that failed id/signature '
               'validation',
@@ -236,10 +243,7 @@ class NostrRemoteSigner extends NostrSigner {
           if (_isClosed) return;
           if (response != null) {
             if (response.result == 'auth_url' && !response.isAuthChallenge) {
-              log(
-                '[NIP46] onMessage: ignoring malformed auth challenge for '
-                'id=${response.id}',
-              );
+              _logger('[NIP46] onMessage: ignoring malformed auth challenge');
               return;
             }
             // An auth challenge answers a request the client already sent, so
@@ -248,13 +252,13 @@ class NostrRemoteSigner extends NostrSigner {
             // surface after the author check above (#7339).
             if (response.isAuthChallenge) {
               if (!callbacks.containsKey(response.id)) {
-                log(
+                _logger(
                   '[NIP46] onMessage: ignoring auth challenge for unknown '
-                  'request id=${response.id}',
+                  'request id',
                 );
                 return;
               }
-              log(
+              _logger(
                 '[NIP46] onMessage: auth challenge received for '
                 'id=${response.id}',
               );
@@ -262,7 +266,7 @@ class NostrRemoteSigner extends NostrSigner {
               // re-opening the browser on reconnection when historical events
               // are replayed from the relay.
               if (_openedAuthUrls.contains(response.id)) {
-                log(
+                _logger(
                   '[NIP46] onMessage: auth URL already opened for id=${response.id}, ignoring',
                 );
                 return;
@@ -287,13 +291,27 @@ class NostrRemoteSigner extends NostrSigner {
               // Check if bunker returned an error response
               final error = response.error;
               if (error != null) {
-                log(
-                  '[NIP46] onMessage: bunker returned error for id=${response.id}: $error',
+                _logger(
+                  '[NIP46] onMessage: bunker returned error for id=${response.id} '
+                  '(method=$method)',
                 );
+                // A refusal may echo the session's pairing credential. Keep
+                // the explanation safe even when callers log the exception.
+                var reason = error;
+                final secret = info.optionalSecret;
+                if (secret != null && secret.isNotEmpty) {
+                  for (final value in {
+                    Uri.encodeComponent(secret),
+                    Uri.encodeQueryComponent(secret),
+                    secret,
+                  }) {
+                    reason = reason.replaceAll(value, '[REDACTED]');
+                  }
+                }
                 completer.completeError(
                   SignerRequestRefusedException(
                     method,
-                    reason: error.isEmpty ? null : error,
+                    reason: reason.isEmpty ? null : reason,
                   ),
                 );
               } else {
@@ -301,11 +319,11 @@ class NostrRemoteSigner extends NostrSigner {
               }
             }
           } else {
-            log('[NIP46] onMessage: failed to decrypt response');
+            _logger('[NIP46] onMessage: failed to decrypt response');
           }
         }
       } catch (err, stackTrace) {
-        log('[NIP46] onMessage error: $err\n$stackTrace');
+        _logger('[NIP46] onMessage error: $err\n$stackTrace');
         // Re-throw to ensure the error is not silently swallowed
         // This allows the caller to handle the error appropriately
         rethrow;
@@ -318,11 +336,11 @@ class NostrRemoteSigner extends NostrSigner {
         await _onSubscriptionReady(relay);
       }
     } else if (messageType == "NOTICE") {
-      log('[NIP46] onMessage: NOTICE: ${json.length > 1 ? json[1] : ""}');
+      _logger('[NIP46] onMessage: NOTICE: ${json.length > 1 ? json[1] : ""}');
     } else if (messageType == "AUTH") {
-      log('[NIP46] onMessage: AUTH challenge received');
+      _logger('[NIP46] onMessage: AUTH challenge received');
     } else if (messageType == "OK") {
-      log(
+      _logger(
         '[NIP46] onMessage: OK received: ${json.length > 1 ? json.sublist(1).join(", ") : ""}',
       );
     }
@@ -386,7 +404,7 @@ class NostrRemoteSigner extends NostrSigner {
     }
     _readyGenerations.remove(relay);
     await relay.connect(
-      onReplayFailure: (id) => log(
+      onReplayFailure: (id) => _logger(
         '[NIP46] could not re-issue subscription $id on '
         '${relay.relayStatus.addr}',
       ),
@@ -495,7 +513,7 @@ class NostrRemoteSigner extends NostrSigner {
     final filter = await _subscriptionFilter();
     if (filter == null) return null;
     final subscriptionId = StringUtil.rndSecureNameStr(12);
-    log('[NIP46] genQueryMsg: subscription $subscriptionId filter=$filter');
+    _logger('[NIP46] genQueryMsg: subscription $subscriptionId filter=$filter');
     return ['REQ', subscriptionId, filter];
   }
 
@@ -504,7 +522,7 @@ class NostrRemoteSigner extends NostrSigner {
   Future<Map<String, dynamic>?> _subscriptionFilter() async {
     final pubkey = await localNostrSigner.getPublicKey();
     if (pubkey == null) {
-      log('[NIP46] genQueryMsg: pubkey is null');
+      _logger('[NIP46] genQueryMsg: pubkey is null');
       return null;
     }
     final since = _subscriptionSinceTimestamp ??= _nowInSeconds();
@@ -529,14 +547,14 @@ class NostrRemoteSigner extends NostrSigner {
 
     var senderPubkey = await localNostrSigner.getPublicKey();
     if (_isClosed) return null;
-    log(
+    _logger(
       '[NIP46] sendAndWaitForResult: method=${request.method}, senderPubkey=${pubkeyForLogs(senderPubkey)}',
     );
     var content = await request.encrypt(
       localNostrSigner,
       info.remoteSignerPubkey,
     );
-    log(
+    _logger(
       '[NIP46] sendAndWaitForResult: encrypted content length=${content?.length ?? 0}',
     );
     if (StringUtil.isNotBlank(senderPubkey) && content != null) {
@@ -546,12 +564,12 @@ class NostrRemoteSigner extends NostrSigner {
       event = await localNostrSigner.signEvent(event);
       if (event != null) {
         var json = ["EVENT", event.toJson()];
-        log(
+        _logger(
           '[NIP46] sendAndWaitForResult: sending event id=${event.id} to ${relays.length} relays',
         );
 
         if (_isClosed) {
-          log(
+          _logger(
             '[NIP46] sendAndWaitForResult: signer closed while signing, '
             'abandoning request',
           );
@@ -592,14 +610,16 @@ class NostrRemoteSigner extends NostrSigner {
           }
         }
 
-        log(
+        _logger(
           '[NIP46] sendAndWaitForResult: waiting for response with timeout=${timeout}s',
         );
         try {
           return await completer.future.timeout(
             duration,
             onTimeout: () {
-              log('[NIP46] sendAndWaitForResult: TIMEOUT waiting for response');
+              _logger(
+                '[NIP46] sendAndWaitForResult: TIMEOUT waiting for response',
+              );
               // Clean up callback and pending request on timeout
               callbacks.remove(request.id);
               _pendingRequests.remove(request.id);
@@ -615,10 +635,10 @@ class NostrRemoteSigner extends NostrSigner {
           rethrow;
         }
       } else {
-        log('[NIP46] sendAndWaitForResult: failed to sign event');
+        _logger('[NIP46] sendAndWaitForResult: failed to sign event');
       }
     } else {
-      log('[NIP46] sendAndWaitForResult: senderPubkey or content is null');
+      _logger('[NIP46] sendAndWaitForResult: senderPubkey or content is null');
     }
     return null;
   }
@@ -753,13 +773,15 @@ class NostrRemoteSigner extends NostrSigner {
       relay.disconnect();
       relay.dispose();
     } catch (e) {
-      log('[NIP46] error shutting down relay ${relay.relayStatus.addr}: $e');
+      _logger(
+        '[NIP46] error shutting down relay ${relay.relayStatus.addr}: $e',
+      );
     }
   }
 
   @override
   void close() {
-    log('[NIP46] close: closing signer and disconnecting all relays');
+    _logger('[NIP46] close: closing signer and disconnecting all relays');
     _isClosed = true;
 
     // Disconnect all relays to stop reconnection attempts

@@ -300,12 +300,15 @@ void main() {
         });
 
         testWidgets('plays a series not set to one video one episode at a '
-            'time', (tester) async {
+            'time, replacing in place on advance', (tester) async {
           await tester.pumpWidget(buildSubject(series: series));
           await tester.pump();
 
           expect(find.byType(SeriesContinuousPlayer), findsNothing);
-          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+          final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+            find.byType(PooledFullscreenVideoFeedScreen),
+          );
+          expect(feed.replaceInPlaceOnAdvance, isTrue);
           await unmount(tester);
         });
 
@@ -324,7 +327,10 @@ void main() {
           await tester.pumpWidget(buildSubject());
           await tester.pump();
 
-          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+          final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+            find.byType(PooledFullscreenVideoFeedScreen),
+          );
+          expect(feed.replaceInPlaceOnAdvance, isFalse);
           expect(find.byType(SeriesEpisodeStrip), findsNothing);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();

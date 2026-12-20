@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Coba lagi",
   "profileCollaboratorInviteRetryingAction": "Mencoba lagi",
+  "profileSaveFailedTitle": "Perubahan profilmu belum terkirim",
+  "profileSaveFailedDetail": "Kami menyimpannya. Coba lagi untuk mengirimnya sekarang.",
+  "profileSaveRetryAction": "Coba lagi",
+  "profileSaveRetryingAction": "Mencoba lagi",
   "profileCollaboratorInviteRetryUnavailable": "Kirim ulang undangan kolaborator sedang tidak tersedia saat ini.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Undangan kolaborator terkirim.} =1{1 undangan kolaborator masih perlu dikirim.} other{{count} undangan kolaborator masih perlu dikirim.}}",
   "@profileCollaboratorInviteRetryResult": {

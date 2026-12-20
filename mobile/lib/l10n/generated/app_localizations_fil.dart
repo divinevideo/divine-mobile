@@ -630,6 +630,20 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Sinusubukan ulit';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Hindi naipadala ang mga pagbabago sa profile mo';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Itinabi namin ang mga ito. Subukan ulit para maipadala na ngayon.';
+
+  @override
+  String get profileSaveRetryAction => 'Subukan ulit';
+
+  @override
+  String get profileSaveRetryingAction => 'Sinusubukan ulit';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Hindi available ngayon ang pag-retry ng collaborator invite.';
 

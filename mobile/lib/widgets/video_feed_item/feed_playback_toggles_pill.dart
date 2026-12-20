@@ -31,7 +31,12 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
     super.key,
     this.onAutoAdvanceToggled,
     this.onInteraction,
+    this.allowAutoAdvanceWithReducedMotion = false,
   });
+
+  /// Whether to offer the Auto toggle under reduced motion. Pass `true` only
+  /// where Auto cuts to the next video instead of animating a page swipe.
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// Reports an explicit activation of any of the toggles.
   final VoidCallback? onInteraction;
@@ -60,6 +65,8 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
               foregroundColor: chromeForeground,
               onAutoAdvanceToggled: onAutoAdvanceToggled,
               onInteraction: onInteraction,
+              allowAutoAdvanceWithReducedMotion:
+                  allowAutoAdvanceWithReducedMotion,
             ),
             _AudioToggle(
               foregroundColor: chromeForeground,
@@ -111,6 +118,7 @@ class FeedPlaybackToggleBar extends StatelessWidget {
             foregroundColor: VineTheme.onSurfaceVariant,
             onAutoAdvanceToggled: onAutoAdvanceToggled,
             onInteraction: onInteraction,
+            allowAutoAdvanceWithReducedMotion: false,
             label: l10n.desktopToggleAutoAdvance,
           ),
         ),
@@ -150,8 +158,8 @@ Color _toggleIconColor({
 
 /// Auto-advance ("compilations") toggle. Confirms its new state in a
 /// snackbar. Hidden when the OS-level
-/// reduced-motion preference is set — auto-advance is unavailable in
-/// that state. Also hidden when no [FeedAutoAdvanceCubit] is provided
+/// reduced-motion preference is set and Auto would animate between pages.
+/// Also hidden when no [FeedAutoAdvanceCubit] is provided
 /// in the surrounding scope, so the pill can be rendered in any
 /// surface without requiring callers to wire up the cubit when they
 /// don't use auto-advance.
@@ -159,6 +167,7 @@ class _PlaybackModeToggle extends StatelessWidget {
   const _PlaybackModeToggle({
     required this.foregroundColor,
     required this.onInteraction,
+    required this.allowAutoAdvanceWithReducedMotion,
     this.onAutoAdvanceToggled,
     this.label,
   });
@@ -170,10 +179,12 @@ class _PlaybackModeToggle extends StatelessWidget {
   final Color foregroundColor;
   final VoidCallback? onInteraction;
   final VoidCallback? onAutoAdvanceToggled;
+  final bool allowAutoAdvanceWithReducedMotion;
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!allowAutoAdvanceWithReducedMotion &&
+        MediaQuery.disableAnimationsOf(context)) {
       return const SizedBox.shrink();
     }
     final cubit = _maybeReadFeedAutoAdvanceCubit(context);

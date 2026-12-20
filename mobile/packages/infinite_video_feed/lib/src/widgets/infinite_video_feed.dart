@@ -77,6 +77,7 @@ class InfiniteVideoFeed extends StatefulWidget {
     this.scrollDirection = Axis.vertical,
     this.keepPreviousAlive = true,
     this.keepNextAlive = true,
+    this.preloadWrapToStart = false,
     this.releaseNeighboursWhenInactive = false,
     this.releaseCurrentWhenInactive = false,
     this.prefetchCount = 8,
@@ -256,6 +257,13 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// initialized alongside the current one. Defaults to `true`.
   final bool keepNextAlive;
 
+  /// Whether playing the last video keeps the first video's player warm in the
+  /// live window so wrapping back to index `0` starts without a cold load.
+  ///
+  /// Only takes effect while [keepNextAlive] is `true` and neighbours are not
+  /// released. Defaults to `false`.
+  final bool preloadWrapToStart;
+
   /// Whether the neighbour players and disk prefetch are released while the
   /// feed is inactive (see [isActive]).
   ///
@@ -414,9 +422,9 @@ class InfiniteVideoFeed extends StatefulWidget {
 /// failover, slow-load detection, stalled-playback recovery, and
 /// per-controller stream subscriptions.
 ///
-/// Exposes [pauseActive], [resumeActive], [animateToPage], [nextPage],
-/// [previousPage] and [currentIndex] for owning widgets that need to drive the
-/// feed imperatively.
+/// Exposes [pauseActive], [resumeActive], [animateToPage], [jumpToPage],
+/// [nextPage], [previousPage] and [currentIndex] for owning widgets that need
+/// to drive the feed imperatively.
 ///
 /// A mouse wheel notch, or a trackpad swipe a browser reports as wheel events,
 /// moves exactly one video (see [PointerScrollPager]).
@@ -740,6 +748,21 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
   }
 
+  /// Jumps the page view directly to [index] without a scroll animation.
+  void jumpToPage(int index) {
+    if (!mounted || widget.videos.isEmpty) return;
+    if (!_pageController.hasClients) return;
+
+    final targetIndex = index.clamp(0, widget.videos.length - 1);
+    final targetPage = _pageForVideo(targetIndex);
+    _ignoringTransientInterstitial = true;
+    try {
+      _pageController.jumpToPage(targetPage);
+    } finally {
+      _ignoringTransientInterstitial = false;
+    }
+  }
+
   /// Animates to the next page (video or armed interstitial), or calls
   /// [InfiniteVideoFeed.onForwardBoundary] when already on the last video.
   Future<void> nextPage() => _stepPage(1);
@@ -843,7 +866,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ///
   /// Device benchmarks use this hook because a continuously-rendering native
   /// texture prevents the integration-test binding from settling a synthetic
-  /// drag. Production callers should use [animateToPage].
+  /// drag. Production callers should use [animateToPage] or [jumpToPage].
   @visibleForTesting
   void debugActivatePage(int index) {
     if (!mounted || widget.videos.isEmpty) return;
@@ -954,6 +977,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         bunnyRoutingChanged ||
         widget.preferB2Original != oldWidget.preferB2Original;
     if (widget.videos == oldWidget.videos && !routingChanged) {
+      if (widget.preloadWrapToStart != oldWidget.preloadWrapToStart &&
+          widget.videos.isNotEmpty) {
+        unawaited(_updatePlayerWindow(_currentIndex));
+      }
       return;
     }
 
@@ -1619,10 +1646,18 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final end = widget.keepNextAlive && keepNeighbours
         ? (index + 1).clamp(0, lastIndex)
         : index;
+    final wrapTarget =
+        widget.preloadWrapToStart &&
+            widget.keepNextAlive &&
+            keepNeighbours &&
+            index == lastIndex &&
+            lastIndex > 0
+        ? 0
+        : null;
 
     // Dispose controllers outside the live window.
     _controllers.keys
-        .where((i) => i < start || i > end)
+        .where((i) => (i < start || i > end) && i != wrapTarget)
         .toList()
         .forEach(_disposeAt);
 
@@ -1633,12 +1668,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     if (_playerWindowGeneration != generation || !mounted) return;
 
+    final nextTarget = index + 1 <= lastIndex ? index + 1 : wrapTarget;
     if (widget.keepNextAlive &&
         keepNeighbours &&
-        index + 1 <= lastIndex &&
-        !_controllers.containsKey(index + 1) &&
-        !_restoreTerminalErrorAt(index + 1)) {
-      unawaited(_initController(index + 1).then((_) {}));
+        nextTarget != null &&
+        !_controllers.containsKey(nextTarget) &&
+        !_restoreTerminalErrorAt(nextTarget)) {
+      unawaited(_initController(nextTarget).then((_) {}));
     }
 
     // Give the current video a bandwidth head-start before loading the
@@ -2336,7 +2372,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         if (!ownsFailover() || !_viewerAllowsPlayback(controller)) return;
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
-          _staleDetector.resetGrace();
+          _staleDetector.start(index, controller);
         }
       }
     } on Object catch (e, stackTrace) {
@@ -2477,7 +2513,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         }
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
-          _staleDetector.resetGrace();
+          _staleDetector.start(index, controller);
         }
       }
       if (!controller.state.hasError) _processingRetryAttempts.remove(index);

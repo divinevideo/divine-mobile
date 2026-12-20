@@ -13,11 +13,15 @@ class PausedVideoOverlay extends StatefulWidget {
   const PausedVideoOverlay({
     required this.controller,
     this.isVisible = true,
+    this.allowAutoAdvanceWithReducedMotion = false,
     super.key,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+
+  /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
+  final bool allowAutoAdvanceWithReducedMotion;
 
   @override
   State<PausedVideoOverlay> createState() => _PausedVideoOverlayState();
@@ -275,7 +279,10 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
               children: [
                 // On the desktop stage the toggles are in the bar over it.
                 if (context.read<DesktopStageCubit?>() == null) ...[
-                  const FeedPlaybackTogglesPill(),
+                  FeedPlaybackTogglesPill(
+                    allowAutoAdvanceWithReducedMotion:
+                        widget.allowAutoAdvanceWithReducedMotion,
+                  ),
                   const SizedBox(height: 16),
                 ],
                 IgnorePointer(

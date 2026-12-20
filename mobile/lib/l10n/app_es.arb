@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Reintentar",
   "profileCollaboratorInviteRetryingAction": "Reintentando",
+  "profileSaveFailedTitle": "Tus cambios de perfil no se enviaron",
+  "profileSaveFailedDetail": "Los guardamos. Reintentá para enviarlos ahora.",
+  "profileSaveRetryAction": "Reintentar",
+  "profileSaveRetryingAction": "Reintentando",
   "profileCollaboratorInviteRetryUnavailable": "El reintento de invitaciones de colaborador no está disponible ahora mismo.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Invitaciones de colaborador enviadas.} =1{Falta enviar 1 invitación de colaborador.} other{Faltan enviar {count} invitaciones de colaborador.}}",
   "@profileCollaboratorInviteRetryResult": {

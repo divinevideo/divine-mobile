@@ -594,6 +594,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Tekrar deneniyor';
 
   @override
+  String get profileSaveFailedTitle => 'Profil değişikliklerin gönderilmedi';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Onları sakladık. Şimdi göndermek için tekrar dene.';
+
+  @override
+  String get profileSaveRetryAction => 'Tekrar dene';
+
+  @override
+  String get profileSaveRetryingAction => 'Tekrar deneniyor';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'İş birlikçi davetini tekrar deneme şu anda kullanılamıyor.';
 

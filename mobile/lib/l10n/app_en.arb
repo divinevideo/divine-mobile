@@ -492,6 +492,22 @@
   },
   "profileCollaboratorInviteRetryAction": "Retry",
   "profileCollaboratorInviteRetryingAction": "Retrying",
+  "profileSaveFailedTitle": "Your profile changes didn't go out",
+  "@profileSaveFailedTitle": {
+    "description": "Own-profile banner headline when a saved profile edit could not be published after every automatic retry."
+  },
+  "profileSaveFailedDetail": "We kept them. Retry to send them now.",
+  "@profileSaveFailedDetail": {
+    "description": "Own-profile banner detail under profileSaveFailedTitle: the edit is kept on the device and Retry sends it again."
+  },
+  "profileSaveRetryAction": "Retry",
+  "@profileSaveRetryAction": {
+    "description": "Button on the failed profile-save banner that sends the kept edit again."
+  },
+  "profileSaveRetryingAction": "Retrying",
+  "@profileSaveRetryingAction": {
+    "description": "Label of the failed profile-save banner button while the retry is being queued."
+  },
   "profileCollaboratorInviteRetryUnavailable": "Collaborator invite retry is unavailable right now.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Collaborator invites sent.} =1{1 collaborator invite still needs to send.} other{{count} collaborator invites still need to send.}}",
   "@profileCollaboratorInviteRetryResult": {

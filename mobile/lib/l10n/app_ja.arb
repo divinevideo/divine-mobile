@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "再送信",
   "profileCollaboratorInviteRetryingAction": "再送信中",
+  "profileSaveFailedTitle": "プロフィールの変更が送信されませんでした",
+  "profileSaveFailedDetail": "変更は保持しています。今すぐ送信するには再試行してください。",
+  "profileSaveRetryAction": "再試行",
+  "profileSaveRetryingAction": "再試行中",
   "profileCollaboratorInviteRetryUnavailable": "今はコラボ招待の再送信ができないよ。",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{コラボの招待を送信したよ。} =1{コラボの招待が1件まだ送信されてないよ。} other{コラボの招待が{count}件まだ送信されてないよ。}}",
   "@profileCollaboratorInviteRetryResult": {
