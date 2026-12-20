@@ -872,23 +872,25 @@ void main() {
 
       test(
         'does not fall back to stale embedded content whose hash mismatches '
-        'the primary Blossom ref',
+        'the primary Blossom ref, even when that ref serves cleanly',
         () async {
-          final nostr = _MockNostr();
-          stubCurrentVersion(nostr, const CurrentVersionAbsent());
-
+          // The ref answers with an empty track, so no read failed: only the
+          // hash check can keep the older embedded captions out.
+          const emptyTrack = 'WEBVTT\n\n';
           final result = await fetchSubtitleCues(
-            httpClient: _FakeClient((_) async => http.Response('', 503)),
-            nostrClient: nostr,
+            httpClient: _FakeClient(
+              (_) async => http.Response(emptyTrack, 200),
+            ),
+            nostrClient: null,
             delay: (_) async {},
             textTrackContent: _vtt,
-            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            textTrackRefs: [_blossomUrlOf(emptyTrack)],
             sha256: videoHash,
             sourcePreference: SubtitleSourcePreference.refsFirst,
             allowAutoTranscriptFallback: false,
           );
 
-          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.status, SubtitleFetchStatus.empty);
           expect(result.cues, isEmpty);
         },
       );
