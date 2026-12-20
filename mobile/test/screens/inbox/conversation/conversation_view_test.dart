@@ -2167,40 +2167,44 @@ void main() {
           expect(bubbleOf(tester, 'after the sticker').isFirstInGroup, isTrue);
         });
 
-        testWidgets(
-          'uses the clock for this minute and the date across midnight',
-          (tester) async {
-            // A merged shard can register the test before midnight and run it
-            // the next day. Create and format both messages on the same clock.
-            await withClock(
-              Clock.fixed(DateTime(2026, 2, 3, 0, 0, 15)),
-              () async {
-                await tester.pumpWidget(
-                  buildSubject(
-                    state: ConversationState(
-                      status: ConversationStatus.loaded,
-                      messages: [
-                        own('1', 10, 'just sent'),
-                        own('2', 30, 'before midnight'),
-                      ],
+        // A shard can register tests before midnight and run them the next
+        // day. Create and format each message on the same clock. Adjacent
+        // messages from the same sender would share one visible timestamp.
+        for (final secondsAgo in [10, 30]) {
+          final today = secondsAgo == 10;
+          testWidgets(
+            today
+                ? 'shows a clock time for a message sent just after midnight'
+                : 'shows Yesterday for a message sent just before midnight',
+            (tester) async {
+              await withClock(
+                Clock.fixed(DateTime(2026, 2, 3, 0, 0, 15)),
+                () async {
+                  await tester.pumpWidget(
+                    buildSubject(
+                      state: ConversationState(
+                        status: ConversationStatus.loaded,
+                        messages: [own('1', secondsAgo, 'just sent')],
+                      ),
                     ),
-                  ),
-                );
-                await tester.pump();
+                  );
+                  await tester.pump();
 
-                expect(find.text(l10n.timeVerboseNow), findsNothing);
-                expect(
-                  bubbleOf(tester, 'just sent').timestamp,
-                  matches(RegExp(r'\d{1,2}[:.]\d{2}')),
-                );
-                expect(
-                  bubbleOf(tester, 'before midnight').timestamp,
-                  l10n.timeYesterday,
-                );
-              },
-            );
-          },
-        );
+                  expect(find.text(l10n.timeVerboseNow), findsNothing);
+                  expect(
+                    find.descendant(
+                      of: find.byType(MessageBubble),
+                      matching: today
+                          ? find.textContaining(RegExp(r'\d{1,2}[:.]\d{2}'))
+                          : find.text(l10n.timeYesterday),
+                    ),
+                    findsOneWidget,
+                  );
+                },
+              );
+            },
+          );
+        }
       });
     });
 
