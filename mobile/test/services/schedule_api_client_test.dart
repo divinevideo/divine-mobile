@@ -304,6 +304,11 @@ void main() {
         expect(
           result,
           isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
               .having((r) => r.reason, 'reason', 'http_429')
               .having((r) => r.unavailable, 'unavailable', isFalse),
         );
@@ -323,11 +328,17 @@ void main() {
 
         expect(
           result,
-          isA<ScheduleSubmitTransientFailure>().having(
-            (r) => r.unavailable,
-            'unavailable',
-            isTrue,
-          ),
+          isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
+              .having(
+                (r) => r.unavailable,
+                'unavailable',
+                isTrue,
+              ),
         );
       });
 
@@ -340,6 +351,11 @@ void main() {
         expect(
           result,
           isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
               .having((r) => r.reason, 'reason', 'http_404')
               .having((r) => r.unavailable, 'unavailable', isTrue),
         );
@@ -354,6 +370,11 @@ void main() {
         expect(
           result,
           isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isFalse,
+              )
               .having((r) => r.reason, 'reason', 'http_500')
               .having((r) => r.unavailable, 'unavailable', isFalse),
         );
@@ -395,11 +416,17 @@ void main() {
 
           expect(
             result,
-            isA<ScheduleSubmitTransientFailure>().having(
-              (r) => r.reason,
-              'reason',
-              'timeout',
-            ),
+            isA<ScheduleSubmitTransientFailure>()
+                .having(
+                  (r) => r.definitelyNotQueued,
+                  'definitelyNotQueued',
+                  isFalse,
+                )
+                .having(
+                  (r) => r.reason,
+                  'reason',
+                  'timeout',
+                ),
           );
         });
       });

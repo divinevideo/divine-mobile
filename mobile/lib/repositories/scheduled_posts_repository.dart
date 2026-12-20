@@ -244,21 +244,16 @@ class ScheduledPostsRepository {
         ScheduledPostSubmitResult.rejected(kind: kind, message: message),
       ),
       ScheduleSubmitTransientFailure(
-        reason: ScheduleSubmitTransientFailure.missingSignature,
-      )
-          when !mayBeHeldByRelay(post) =>
+        :final reason,
+        :final unavailable,
+        :final definitelyNotQueued,
+      ) =>
         (
           ScheduledPostStatus.pendingSubmit,
-          _neverSent,
-          const ScheduledPostSubmitResult.retryLater(
-            ScheduleSubmitTransientFailure.missingSignature,
-          ),
+          '${unavailable ? _unavailablePrefix : ''}'
+              '${definitelyNotQueued && !mayBeHeldByRelay(post) ? _notQueued : reason}',
+          ScheduledPostSubmitResult.retryLater(reason),
         ),
-      ScheduleSubmitTransientFailure(:final reason, :final unavailable) => (
-        ScheduledPostStatus.pendingSubmit,
-        unavailable ? '$_unavailablePrefix$reason' : reason,
-        ScheduledPostSubmitResult.retryLater(reason),
-      ),
     };
     final applied = await _updateActive(
       eventId,
@@ -490,21 +485,26 @@ class ScheduledPostsRepository {
     );
   }
 
-  // Persist a local-only failure separately from the attempt counter used
-  // for backoff. Only write this marker if every attempt stopped before POST.
-  // Older rows with several attempts have only the last reason, so treat
-  // those conservatively even if that last request never left the phone.
-  static const _neverSent = 'local: schedule request never sent';
+  // Keep the retry counter independent of acceptance. Only persist this
+  // marker if every attempt was known to have missed the queue.
+  static const _notQueued = 'schedule request not accepted';
 
   /// A missing schedule response does not rule out relay acceptance.
-  static bool mayBeHeldByRelay(ScheduledPost post) =>
-      post.status == ScheduledPostStatus.scheduled ||
-      (post.status == ScheduledPostStatus.pendingSubmit &&
-          post.attempts > 0 &&
-          post.failureReason != _neverSent &&
-          !(post.attempts == 1 &&
-              post.failureReason ==
-                  ScheduleSubmitTransientFailure.missingSignature));
+  static bool mayBeHeldByRelay(ScheduledPost post) {
+    if (post.status == ScheduledPostStatus.scheduled) return true;
+    if (post.status != ScheduledPostStatus.pendingSubmit ||
+        post.attempts == 0) {
+      return false;
+    }
+    return switch (post.failureReason) {
+      _notQueued || '$_unavailablePrefix$_notQueued' => false,
+      // Older rows stored only the last reason. A safe final attempt
+      // cannot tell us what happened on previous attempts.
+      ScheduleSubmitTransientFailure.missingSignature ||
+      '${_unavailablePrefix}http_404' => post.attempts > 1,
+      _ => true,
+    };
+  }
 
   /// Withdraws [eventId] from the relay and marks the row cancelled.
   ///

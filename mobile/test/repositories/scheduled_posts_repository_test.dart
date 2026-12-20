@@ -361,6 +361,42 @@ void main() {
         );
       });
 
+      for (final previousTimeout in [false, true]) {
+        test('unrouted POST after prior timeout: $previousTimeout', () async {
+          final event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          if (previousTimeout) {
+            when(() => client.schedule(any())).thenAnswer(
+              (_) async => const ScheduleSubmitTransientFailure('timeout'),
+            );
+            await repository.submit(event.id);
+          }
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitTransientFailure(
+              'http_404',
+              unavailable: true,
+            ),
+          );
+          await repository.submit(event.id);
+          await repository.submit(event.id);
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure(
+              'http_404',
+              unavailable: true,
+            ),
+          );
+          final result = await repository.cancelOnServer(event.id);
+          if (previousTimeout) {
+            expect(result, ScheduledPostCancelOutcome.unavailable);
+            verify(() => client.cancel(event.id)).called(1);
+          } else {
+            expect(result, ScheduledPostCancelOutcome.cancelled);
+            expect(await repository.pending(), isEmpty);
+            verifyNever(() => client.cancel(any()));
+          }
+        });
+      }
+
       test('a 404 the relay answered itself keeps the normal pace', () async {
         final post = await afterTransientFailure(
           const ScheduleSubmitTransientFailure('http_404'),

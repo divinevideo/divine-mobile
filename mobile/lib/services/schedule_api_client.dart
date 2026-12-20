@@ -74,7 +74,21 @@ final class ScheduleSubmitRejected extends ScheduleSubmitResult {
 /// unparseable body, no NIP-98 token — or the endpoint is not served yet.
 /// The caller keeps the post locally and retries later.
 final class ScheduleSubmitTransientFailure extends ScheduleSubmitResult {
-  const ScheduleSubmitTransientFailure(this.reason, {this.unavailable = false});
+  const ScheduleSubmitTransientFailure(
+    this.reason, {
+    this.unavailable = false,
+    this.explicitlyDeclined = false,
+  });
+
+  /// The scheduling endpoint explicitly refused this request.
+  final bool explicitlyDeclined;
+
+  /// A gateway 404 never reached the scheduler. An ambiguous HTTP error,
+  /// including a bare 503, does not establish whether it accepted the post.
+  bool get definitelyNotQueued =>
+      explicitlyDeclined ||
+      reason == missingSignature ||
+      (unavailable && reason == 'http_404');
 
   final String reason;
 
@@ -355,6 +369,9 @@ class ScheduleApiClient {
     return ScheduleSubmitTransientFailure(
       'http_$status',
       unavailable: unavailable,
+      explicitlyDeclined:
+          (status == 429 || status == 503) &&
+          _decodeMap(body)?['accepted'] == false,
     );
   }
 
