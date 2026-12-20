@@ -264,8 +264,8 @@ class FeedVideos extends ConsumerStatefulWidget {
   /// Whether advancing from one video to the next (auto-advance, wrapping to
   /// the start, jumping from a bottom bar, keyboard next/previous, or skipping
   /// an unavailable video) replaces the active video in place instead of
-  /// swiping across pages, and keeps the first video warm when playing the
-  /// last so wrapping back to the start stays seamless.
+  /// swiping across pages. On platforms that keep neighbouring players alive,
+  /// the first video stays warm while playing the last.
   final bool replaceInPlaceOnAdvance;
 
   @override

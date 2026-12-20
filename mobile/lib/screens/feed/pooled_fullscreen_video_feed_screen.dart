@@ -792,7 +792,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  void _animateToPage(int index) {
+  void _moveToPage(int index) {
     // New native player path.
     final feedVideosState = _feedVideosKey.currentState;
     if (feedVideosState != null) {
@@ -862,14 +862,14 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   }
 
   /// React to a pending skip target emitted by the BLoC after a confirmed
-  /// 404. Animates the active feed (pooled on native, page controller on
-  /// web) and acknowledges the signal so the BLoC clears it.
+  /// 404. Moves the active feed to the target and acknowledges the signal so
+  /// the BLoC clears it.
   Future<void> _handlePendingSkip(int nextIndex) async {
     try {
-      _animateToPage(nextIndex);
+      _moveToPage(nextIndex);
     } on Exception catch (error, stackTrace) {
       Log.error(
-        'FullscreenFeedContent: animateToPage failed during skip',
+        'FullscreenFeedContent: moveToPage failed during skip',
         name: 'FullscreenFeedContent',
         category: LogCategory.video,
         error: error,
@@ -886,7 +886,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     continueFeedAutoAdvanceAfterPagination(
       cubit: _autoAdvanceCubit,
       snapshot: _autoAdvanceSnapshot(state),
-      animateToPage: _animateToPage,
+      animateToPage: _moveToPage,
     );
   }
 
@@ -982,7 +982,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     final videos = bloc.state.videos;
     for (var i = 0; i < videos.length; i++) {
       if (videos[i].id == videoId) {
-        _animateToPage(i);
+        _moveToPage(i);
         return;
       }
     }
@@ -1129,7 +1129,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                 context.read<VideoPlaybackStatusCubit>().state,
               ),
             ),
-            // Animate the feed when the BLoC signals a pending skip after a
+            // Move the feed when the BLoC signals a pending skip after a
             // confirmed 404 removal.
             BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
               listenWhen: (prev, curr) =>
@@ -1471,7 +1471,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                                     .replaceInPlaceOnAdvance,
                                                 // FullscreenFeedBloc owns
                                                 // unavailability confirmation,
-                                                // pruning, and skip animation
+                                                // pruning, and skip navigation
                                                 // for this surface.
                                                 confirmUnavailableMedia: false,
                                                 onActiveVideoChanged: (video, index) {
