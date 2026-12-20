@@ -6367,6 +6367,81 @@ void main() {
           }
         },
       );
+
+      testWidgets(
+        'keeps the first video warm while stepping onto the last one',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: List.generate(3, (i) => _makeVideo('v$i')),
+                  cache: cache,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            key.currentState!.jumpToPage(1);
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+
+            key.currentState!.jumpToPage(2);
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+            // The first video's player is kept, not released and re-created.
+            expect(harness.createdPlayerIds, hasLength(3));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'releases the first video once playback leaves the last one',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: List.generate(5, (i) => _makeVideo('v$i')),
+                  cache: cache,
+                  initialIndex: 4,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {0, 3, 4});
+
+            key.currentState!.jumpToPage(2);
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.debugLiveControllerIndices, {1, 2, 3});
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
     });
 
     group('nextPage and previousPage', () {
