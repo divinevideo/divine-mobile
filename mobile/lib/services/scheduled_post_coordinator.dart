@@ -484,11 +484,12 @@ class ScheduledPostCoordinator {
     try {
       outcome = await _broadcast(event, isRetry: true);
     } on AccountRestrictedPublishException catch (e) {
-      // A waiting action must still withdraw a relay-held post. A local
-      // rejection says nothing about whether the relay already published it.
-      if (!ScheduledPostsRepository.mayBeHeldByRelay(row) ||
-          (!_acting.contains(row.eventId) &&
-              !_withdrawing.contains(row.eventId))) {
+      // A local restriction cannot settle an earlier relay hand-off.
+      // Keep that row withdrawable even when Cancel starts after this
+      // sweep. Back off further attempts until the next retry or sync.
+      if (ScheduledPostsRepository.mayBeHeldByRelay(row)) {
+        _repository.recordClientPublishFailure(row.eventId);
+      } else {
         await _repository.markFailed(row.eventId, e.reason);
       }
       return false;
