@@ -87,14 +87,11 @@ class AppShellBadgeScope extends ConsumerWidget {
 /// and so rebuild on auth-ready. Swapping only the cubit subscriptions avoids
 /// remounting MaterialApp/AppShell.
 ///
-/// Tracks element activation explicitly (`deactivate`/`activate`) because
-/// `ConsumerStatefulElement` closes `ref.listen` subscriptions in `unmount()`,
-/// not `deactivate()`, and `mounted` stays `true` while an element is inactive
-/// (#10283). During sign-out, an account-keyed ancestor (`SavedSoundsScope`)
-/// can deactivate this subtree and mount its replacement in the same build
-/// pass; when the replacement's eager `BlocProvider` flushes dirty repository
-/// providers via `ref.read`, this listener can fire while deactivated, where
-/// `context.read`/`ref.read` throws.
+/// Ignores notifications after `deactivate()`: `ref.listen` subscriptions
+/// stay open until `unmount()` and `mounted` stays true in between, so a
+/// remount in the same frame (a sign-out after an account switch, #10283) can
+/// reach these listeners when `context.read` and `ref.read` throw. Skipping is
+/// safe: the replacement creates its cubits from the current repositories.
 class _InboxBadgeRepositorySync extends ConsumerStatefulWidget {
   const _InboxBadgeRepositorySync({required this.child});
 

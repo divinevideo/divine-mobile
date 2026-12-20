@@ -13,12 +13,12 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 /// `ref.listen` is paused while its provider is inactive (Riverpod 3 activity
 /// semantics): with no DM surface mounted nothing would pump the flip, and the
 /// app-shell unread badge would stay stale until the next DM event. A widget
-/// listener is always active.
+/// listener is never paused.
 ///
-/// Tracks element activation explicitly (`deactivate`/`activate`) for the same
-/// reason as `_InboxBadgeRepositorySync` (#10283): `ref.read` looks up the
-/// ancestor `ProviderScope`, which throws if the listener fires after
-/// `deactivate()` and before `unmount()`.
+/// Ignores notifications after `deactivate()`: the subscription stays open
+/// until `unmount()`, and `ref.read` throws on a deactivated element (#10283).
+/// A flip skipped there needs no tick: the gate reads the restriction each
+/// time it filters, and its listeners are rebuilt when the account changes.
 class DmRestrictionGateSync extends ConsumerStatefulWidget {
   /// Creates the sync wrapper around [child].
   const DmRestrictionGateSync({required this.child, super.key});
