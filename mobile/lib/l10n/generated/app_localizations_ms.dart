@@ -624,6 +624,19 @@ class AppLocalizationsMs extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Sedang mencuba semula';
 
   @override
+  String get profileSaveFailedTitle => 'Perubahan profil anda tidak dihantar';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Kami menyimpannya. Cuba semula untuk menghantarnya sekarang.';
+
+  @override
+  String get profileSaveRetryAction => 'Cuba Semula';
+
+  @override
+  String get profileSaveRetryingAction => 'Sedang mencuba semula';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Cubaan semula jemputan kolaborator tidak tersedia sekarang.';
 

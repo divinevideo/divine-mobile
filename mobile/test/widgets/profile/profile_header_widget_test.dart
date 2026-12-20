@@ -9,6 +9,8 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cache_sync/cache_sync.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:db_client/db_client.dart'
+    show PendingProfileSaveEntry, PendingProfileSaveStatus;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -462,6 +464,8 @@ void main() {
       required bool isOwnProfile,
       int videoCount = 10,
       ProfileRepository? profileRepository,
+      // Backs the own-profile failed-save banner (#8389).
+      ProfileRepository? pendingSaveRepository,
       UserProfile? profile,
       UserProfile? suppliedProfile,
       ProfileStats? profileStats,
@@ -621,6 +625,8 @@ void main() {
           ),
           if (profileRepository != null)
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
+          if (pendingSaveRepository != null)
+            profileRepositoryProvider.overrideWithValue(pendingSaveRepository),
           if (supporterRepository != null) ...[
             supporterRepositoryProvider.overrideWithValue(supporterRepository),
             supporterStoreBillingAvailableProvider.overrideWithValue(false),
@@ -827,6 +833,46 @@ void main() {
         },
       );
     }
+
+    group('failed profile save banner (#8389)', () {
+      for (final ownProfile in [true, false]) {
+        testWidgets(
+          '${ownProfile ? 'shows' : 'does not show'} a failed save on '
+          '${ownProfile ? 'your own' : "someone else's"} profile',
+          (tester) async {
+            final repository = createMockProfileRepository();
+            when(() => repository.watchPendingSave(testUserHex)).thenAnswer(
+              (_) => Stream.value(
+                PendingProfileSaveEntry(
+                  userPubkey: testUserHex,
+                  payloadJson: const PendingProfileSave(
+                    pubkey: testUserHex,
+                    displayName: 'After',
+                  ).encode(),
+                  claimConfirmed: true,
+                  status: PendingProfileSaveStatus.failed,
+                  queuedAt: DateTime.utc(2026, 12, 19),
+                ),
+              ),
+            );
+
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: ownProfile,
+                pendingSaveRepository: repository,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(enL10n.profileSaveFailedTitle),
+              ownProfile ? findsOneWidget : findsNothing,
+            );
+          },
+        );
+      }
+    });
 
     group('supporter status', () {
       const supporterPicture = 'https://example.com/supporter.jpg';

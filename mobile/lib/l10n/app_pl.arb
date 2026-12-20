@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Ponów",
   "profileCollaboratorInviteRetryingAction": "Ponawianie",
+  "profileSaveFailedTitle": "Zmiany w twoim profilu nie zostały wysłane",
+  "profileSaveFailedDetail": "Zachowaliśmy je. Ponów, aby wysłać je teraz.",
+  "profileSaveRetryAction": "Ponów",
+  "profileSaveRetryingAction": "Ponawianie",
   "profileCollaboratorInviteRetryUnavailable": "Ponawianie zaproszenia dla współtwórcy jest teraz niedostępne.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Zaproszenia dla współtwórców wysłane.} =1{1 zaproszenie dla współtwórcy wciąż czeka na wysłanie.} few{{count} zaproszenia dla współtwórców wciąż czekają na wysłanie.} many{{count} zaproszeń dla współtwórców wciąż czeka na wysłanie.} other{{count} zaproszenia dla współtwórców wciąż czeka na wysłanie.}}",
   "@profileCollaboratorInviteRetryResult": {

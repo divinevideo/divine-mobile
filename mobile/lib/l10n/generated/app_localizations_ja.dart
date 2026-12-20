@@ -570,6 +570,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '再送信中';
 
   @override
+  String get profileSaveFailedTitle => 'プロフィールの変更が送信されませんでした';
+
+  @override
+  String get profileSaveFailedDetail => '変更は保持しています。今すぐ送信するには再試行してください。';
+
+  @override
+  String get profileSaveRetryAction => '再試行';
+
+  @override
+  String get profileSaveRetryingAction => '再試行中';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '今はコラボ招待の再送信ができないよ。';
 
   @override

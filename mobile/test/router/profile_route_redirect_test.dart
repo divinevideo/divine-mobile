@@ -233,6 +233,10 @@ void main() {
     when(
       () => profileRepository.watchProfileStats(pubkey: any(named: 'pubkey')),
     ).thenAnswer((_) => const Stream<ProfileStats?>.empty());
+    // The own-profile header watches for a failed profile save (#8389).
+    when(
+      () => profileRepository.watchPendingSave(any()),
+    ).thenAnswer((_) => const Stream.empty());
     when(
       () => profileRepository.fetchFreshProfile(pubkey: any(named: 'pubkey')),
     ).thenAnswer(

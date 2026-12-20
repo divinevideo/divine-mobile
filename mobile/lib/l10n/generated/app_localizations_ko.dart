@@ -571,6 +571,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '다시 시도 중';
 
   @override
+  String get profileSaveFailedTitle => '프로필 변경 사항이 전송되지 않았어요';
+
+  @override
+  String get profileSaveFailedDetail => '변경 사항은 보관해 뒀어요. 지금 보내려면 다시 시도해 주세요.';
+
+  @override
+  String get profileSaveRetryAction => '다시 시도';
+
+  @override
+  String get profileSaveRetryingAction => '다시 시도 중';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       '지금은 콜라보 초대를 다시 보낼 수 없어요.';
 

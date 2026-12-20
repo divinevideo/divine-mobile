@@ -5352,6 +5352,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Försök igen",
   "profileCollaboratorInviteRetryingAction": "Försöker igen",
+  "profileSaveFailedTitle": "Dina profiländringar skickades inte",
+  "profileSaveFailedDetail": "Vi har sparat dem. Försök igen för att skicka dem nu.",
+  "profileSaveRetryAction": "Försök igen",
+  "profileSaveRetryingAction": "Försöker igen",
   "profileCollaboratorInviteRetryUnavailable": "Det går inte att skicka samarbetsinbjudan igen just nu.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Samarbetsinbjudningar skickade.} =1{1 samarbetsinbjudan behöver fortfarande skickas.} other{{count} samarbetsinbjudningar behöver fortfarande skickas.}}",
   "@profileCollaboratorInviteRetryResult": {

@@ -1814,6 +1814,15 @@ class ProfileRepository implements ProfileReader {
     await _pendingProfileSavesDao?.resetSyncingToPending(pubkey);
   }
 
+  /// Re-queue the save for [pubkey] that the background retry gave up on, with
+  /// a fresh retry budget and a new generation, so the retry service drives it
+  /// again. Returns whether a failed save was re-queued: false when nothing is
+  /// queued, when the queued save has not failed, or when no
+  /// [PendingProfileSavesDao] was injected.
+  Future<bool> retryFailedPendingSave(String pubkey) async {
+    return await _pendingProfileSavesDao?.retryFailed(pubkey) ?? false;
+  }
+
   /// Attempt to publish the queued save for [pubkey] once.
   ///
   /// Claim-first (only when not yet confirmed and a divine.video username is

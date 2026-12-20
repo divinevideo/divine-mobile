@@ -665,6 +665,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Wird wiederholt';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Deine Profiländerungen wurden nicht gesendet';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Wir haben sie behalten. Versuch es erneut, um sie jetzt zu senden.';
+
+  @override
+  String get profileSaveRetryAction => 'Erneut versuchen';
+
+  @override
+  String get profileSaveRetryingAction => 'Wird wiederholt';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Das erneute Senden der Mitwirkenden-Einladung ist gerade nicht möglich.';
 

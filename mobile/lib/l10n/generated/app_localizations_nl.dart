@@ -661,6 +661,20 @@ class AppLocalizationsNl extends AppLocalizations {
       'Bezig met opnieuw proberen';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Je profielwijzigingen zijn niet verstuurd';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'We hebben ze bewaard. Probeer het opnieuw om ze nu te versturen.';
+
+  @override
+  String get profileSaveRetryAction => 'Opnieuw proberen';
+
+  @override
+  String get profileSaveRetryingAction => 'Bezig met opnieuw proberen';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Opnieuw proberen van samenwerkingsuitnodiging is nu niet beschikbaar.';
 

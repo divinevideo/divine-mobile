@@ -649,6 +649,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'እንደገና በመሞከር ላይ';
 
   @override
+  String get profileSaveFailedTitle => 'የመገለጫ ለውጦችዎ አልተላኩም';
+
+  @override
+  String get profileSaveFailedDetail => 'አስቀምጠናቸዋል። አሁን ለመላክ እንደገና ይሞክሩ።';
+
+  @override
+  String get profileSaveRetryAction => 'እንደገና ይሞክሩ';
+
+  @override
+  String get profileSaveRetryingAction => 'እንደገና በመሞከር ላይ';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'የተባባሪ ግብዣ እንደገና መሞከር አሁን አይገኝም።';
 

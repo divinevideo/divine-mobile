@@ -418,6 +418,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Cuba Semula",
   "profileCollaboratorInviteRetryingAction": "Sedang mencuba semula",
+  "profileSaveFailedTitle": "Perubahan profil anda tidak dihantar",
+  "profileSaveFailedDetail": "Kami menyimpannya. Cuba semula untuk menghantarnya sekarang.",
+  "profileSaveRetryAction": "Cuba Semula",
+  "profileSaveRetryingAction": "Sedang mencuba semula",
   "profileCollaboratorInviteRetryUnavailable": "Cubaan semula jemputan kolaborator tidak tersedia sekarang.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Jemputan kolaborator dihantar.} =1{1 jemputan kolaborator masih perlu dihantar.} other{{count} jemputan kolaborator masih perlu dihantar.}}",
   "@profileCollaboratorInviteRetryResult": {

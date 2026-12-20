@@ -4389,6 +4389,10 @@
   },
   "profileCollaboratorInviteRetryAction": "Subukan ulit",
   "profileCollaboratorInviteRetryingAction": "Sinusubukan ulit",
+  "profileSaveFailedTitle": "Hindi naipadala ang mga pagbabago sa profile mo",
+  "profileSaveFailedDetail": "Itinabi namin ang mga ito. Subukan ulit para maipadala na ngayon.",
+  "profileSaveRetryAction": "Subukan ulit",
+  "profileSaveRetryingAction": "Sinusubukan ulit",
   "profileCollaboratorInviteRetryUnavailable": "Hindi available ngayon ang pag-retry ng collaborator invite.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Naipadala na ang mga collaborator invite.} =1{{count} collaborator invite ang kailangan pang ipadala.} other{{count} collaborator invite ang kailangan pang ipadala.}}",
   "@profileCollaboratorInviteRetryResult": {
