@@ -217,9 +217,9 @@ void main() {
       expect(find.text(l10n.videoMetadataLimitReachedWarning), findsNothing);
     });
 
-    for (final seconds in [6, 8]) {
+    for (final (seconds, posted) in [(0, 0), (6, 0), (6, 1), (8, 1)]) {
       testWidgets(
-        'retries a ${seconds}s render with unpublished footage through 12s',
+        'retries a ${seconds}s render of 12s with $posted posted',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
           final full = testClip.copyWith(duration: const Duration(seconds: 12));
@@ -231,8 +231,10 @@ void main() {
                 finalRenderedClip: testClip.copyWith(
                   duration: Duration(seconds: seconds),
                 ),
-                seriesPartsPublished: 1,
-                seriesPublishedUntil: const Duration(seconds: 6),
+                seriesPartsPublished: posted,
+                seriesPublishedUntil: posted == 0
+                    ? null
+                    : const Duration(seconds: 6),
               ),
               timeline: ClipManagerState(
                 clips: [full],
@@ -256,7 +258,7 @@ void main() {
           final form = tester.widget<VideoMetadataFormFields>(
             find.byType(VideoMetadataFormFields),
           );
-          expect(form.seriesPartIndex, 1);
+          expect(form.seriesPartIndex, posted);
           expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
         },
       );
