@@ -68,6 +68,7 @@ import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
+import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
 import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
@@ -3631,6 +3632,51 @@ void main() {
     );
 
     group('Stats row skeleton timeout', () {
+      testWidgets(
+        'starts a fresh stats loading window when the profile changes',
+        (
+          tester,
+        ) async {
+          final activeProfile = ValueNotifier(testUserHex);
+          addTearDown(activeProfile.dispose);
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(
+                body: ValueListenableBuilder<String>(
+                  valueListenable: activeProfile,
+                  builder: (_, pubkey, _) => ProfileHeaderStatsRow(
+                    userIdHex: pubkey,
+                    displayName: null,
+                    isOwnProfile: false,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+
+          activeProfile.value = syntheticOtherTestPubkey;
+          await tester.pump();
+          // The first account's expired timer must not suppress the new shimmer.
+          final skeleton = tester.widget<Skeletonizer>(
+            find.descendant(
+              of: find.byType(ProfileHeaderStatsRow),
+              matching: find.bySubtype<Skeletonizer>(),
+            ),
+          );
+          expect(skeleton.enabled, isTrue);
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+        },
+      );
+
       testWidgets(
         'shows placeholder columns as skeleton while profileStats is null before timeout',
         (tester) async {

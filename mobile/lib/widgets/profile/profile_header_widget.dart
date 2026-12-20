@@ -182,6 +182,17 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
   final _deferredLoginOptionsNavigator = DeferredLoginOptionsNavigator();
 
   @override
+  void didUpdateWidget(ProfileHeaderWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userIdHex != widget.userIdHex) {
+      _identitySkeletonTimer?.cancel();
+      _identitySkeletonTimer = null;
+      _identityTimeoutExpired = false;
+      _wasLoadingIdentity = null;
+    }
+  }
+
+  @override
   void dispose() {
     _identitySkeletonTimer?.cancel();
     _deferredLoginOptionsNavigator.dispose();
