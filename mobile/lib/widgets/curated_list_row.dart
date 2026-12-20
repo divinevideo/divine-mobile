@@ -5,6 +5,8 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -105,7 +107,7 @@ class CuratedListRow extends ConsumerWidget {
 }
 
 /// A list's cover: its own image, else its first video's thumbnail, else a
-/// list icon. A chosen cover needs its own episode and warning checks.
+/// list icon. Series artwork can depict an episode and needs its warning check.
 class _ListCover extends ConsumerWidget {
   const _ListCover({required this.list, required this.coverEpisode});
 
@@ -117,17 +119,23 @@ class _ListCover extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.vineColors;
-    final episode = coverEpisode;
-    final url = list.hasChosenCover
-        ? episode?.effectiveThumbnailUrl
+    final useEpisodeArtwork =
+        list.hasChosenCover ||
+        (list.imageUrl != null &&
+            ref.watch(
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+            ));
+    final needsExactEpisode = useEpisodeArtwork && list.isSeries;
+    final video =
+        needsExactEpisode && coverEpisode?.addressableId != list.coverEpisode
+        ? null
+        : coverEpisode;
+    // Saved artwork can depict a different video from the one we checked.
+    final url = useEpisodeArtwork
+        ? video?.effectiveThumbnailUrl
         : list.imageUrl ??
-              episode?.effectiveThumbnailUrl ??
+              video?.effectiveThumbnailUrl ??
               list.thumbnailUrls.firstOrNull;
-    final video = list.hasChosenCover
-        ? (episode?.addressableId == list.coverEpisode ? episode : null)
-        : list.imageUrl == null && episode?.effectiveThumbnailUrl == url
-        ? episode
-        : null;
     final placeholder = ColoredBox(
       color: colors.surfaceContainer,
       child: Center(
@@ -144,14 +152,16 @@ class _ListCover extends ConsumerWidget {
         placeholder: (_, _) => placeholder,
         errorWidget: (_, _, _) => placeholder,
       );
-      if (video != null &&
+      final matchesVideo = video?.effectiveThumbnailUrl == url;
+      if (matchesVideo &&
+          video != null &&
           !ref.watch(curatedListThumbnailFilterProvider)(video)) {
         cover = CommunityWarningPreview(
           video: video,
           placeholder: placeholder,
           child: image,
         );
-      } else if (video == null && !list.hasChosenCover) {
+      } else if (!matchesVideo && !useEpisodeArtwork) {
         cover = image;
       }
     }

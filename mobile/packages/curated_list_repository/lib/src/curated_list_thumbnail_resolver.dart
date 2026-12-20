@@ -37,9 +37,13 @@ final _eventIdPattern = RegExp(r'^[0-9a-f]{64}$');
 
 bool _isEventId(String ref) => _eventIdPattern.hasMatch(ref);
 
+bool _hasSeriesCover(CuratedList list) =>
+    list.hasChosenCover || (list.isSeries && list.imageUrl != null);
+
 /// Key for looking up the video supplied with a list row's cover.
-String? curatedListCoverKey(CuratedList list) =>
-    list.hasChosenCover ? list.coverEpisode : 'fallback:${list.authorScopedId}';
+String? curatedListCoverKey(CuratedList list) => _hasSeriesCover(list)
+    ? list.coverEpisode
+    : 'fallback:${list.authorScopedId}';
 
 /// Resolves list-card preview thumbnails for a batch of lists at once.
 ///
@@ -78,22 +82,22 @@ class CuratedListThumbnailResolver {
   final void Function()? _onLateThumbnailCheck;
 
   /// URL-only galleries keep list order. Only rows that can check the
-  /// episode's community warnings at display time request chosen covers.
+  /// episode's community warnings at display time request series covers.
   Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})> resolve(
     List<CuratedList> lists, {
     required int maxThumbnails,
-    bool includeChosenCovers = false,
+    bool includeRowCovers = false,
     bool includeGalleryVideos = false,
   }) async {
-    final widgetPreviews = includeChosenCovers || includeGalleryVideos;
-    final chosen = {
-      if (includeChosenCovers)
+    final widgetPreviews = includeRowCovers || includeGalleryVideos;
+    final seriesCovers = {
+      if (includeRowCovers)
         for (final list in lists)
-          if (list.hasChosenCover) ?list.coverEpisode,
+          if (_hasSeriesCover(list)) ?list.coverEpisode,
     };
     final windows = [
       for (final list in lists)
-        if (includeChosenCovers && list.hasChosenCover)
+        if (includeRowCovers && _hasSeriesCover(list))
           const <String>[]
         else
           list.videoEventIds.take(maxThumbnails * 2).toList(),
@@ -102,7 +106,7 @@ class CuratedListThumbnailResolver {
     final firstThumbnails = {
       for (final window in windows) ...window.take(maxThumbnails),
     };
-    await _lookUp({...chosen, ...firstThumbnails}, outcomes);
+    await _lookUp({...seriesCovers, ...firstThumbnails}, outcomes);
     final checkTime = clock.stopwatch();
     if (!widgetPreviews) {
       await _checkThumbnails(firstThumbnails, outcomes, checkTime);
@@ -156,12 +160,12 @@ class CuratedListThumbnailResolver {
           ),
       ],
       covers: {
-        for (final address in chosen)
+        for (final address in seriesCovers)
           if (outcomes[address] case _Found(
             :final video,
           ) when !_hidesPreview(video))
             address: video,
-        if (includeChosenCovers)
+        if (includeRowCovers)
           for (var i = 0; i < lists.length; i++)
             if ((curatedListCoverKey(lists[i]), previews[i].videos.firstOrNull)
                 case (

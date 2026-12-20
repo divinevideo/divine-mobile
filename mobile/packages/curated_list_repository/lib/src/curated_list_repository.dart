@@ -1401,7 +1401,7 @@ class CuratedListRepository {
   ) => _thumbnailResolver.resolve(
     lists,
     maxThumbnails: 1,
-    includeChosenCovers: true,
+    includeRowCovers: true,
   );
 
   /// Resolves video candidates for gallery widgets that check warnings while

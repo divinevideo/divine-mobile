@@ -1015,6 +1015,39 @@ void main() {
         },
       );
 
+      test('saved series artwork uses the first episode as its gate', () async {
+        const first = '34236:$_testPubkey:first';
+        const next = '34236:$_testPubkey:next';
+        final list =
+            createList(
+              id: 'saved-series',
+              pubkey: _testPubkey,
+              videoEventIds: [first, next],
+            ).copyWith(
+              imageUrl: 'https://example.com/first.jpg',
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            );
+        answerThumbnailRead([
+          Event(
+            _testPubkey,
+            34236,
+            [
+              ['d', 'next'],
+              ['url', 'https://example.com/next.mp4'],
+              ['thumb', 'https://example.com/next.jpg'],
+            ],
+            '',
+          ),
+        ]);
+
+        final result = await repository.resolveListCovers([list]);
+
+        expect(curatedListCoverKey(list), first);
+        expect(result.covers[curatedListCoverKey(list)], isNull);
+      });
+
       for (final chosenHidden in [false, true]) {
         test(
           'keeps URL-only previews in list order and '
