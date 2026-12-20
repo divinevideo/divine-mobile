@@ -4877,6 +4877,97 @@ void main() {
       });
     });
 
+    group('getVideoRevisions', () {
+      final oldId = 'a' * 64;
+      final newId = 'b' * 64;
+
+      void answer(String body, int status) => when(
+        () => mockHttpClient.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => http.Response(body, status));
+
+      test('returns the versions in the order the server lists them', () async {
+        answer(
+          '{"revisions": {"$oldId": ["$oldId", "$newId"]}, "missing": []}',
+          200,
+        );
+
+        expect(
+          await client.getVideoRevisions(oldId),
+          equals([oldId, newId]),
+        );
+        final sent = verify(
+          () => mockHttpClient.post(
+            captureAny(),
+            headers: any(named: 'headers'),
+            body: captureAny(named: 'body'),
+          ),
+        ).captured;
+        expect((sent[0] as Uri).path, equals('/api/videos/revisions/bulk'));
+        expect(
+          jsonDecode(sent[1] as String),
+          equals({
+            'event_ids': [oldId],
+          }),
+        );
+      });
+
+      test('returns nothing for an id that is not a video', () async {
+        answer('{"revisions": {}, "missing": ["$oldId"]}', 200);
+
+        expect(await client.getVideoRevisions(oldId), isEmpty);
+      });
+
+      for (final (name, body, status) in [
+        ('a server error', '{"error": "Internal server error"}', 500),
+        ('no revisions', '{"missing": []}', 200),
+        ('a revision list of another shape', '{"revisions": {"ID": 1}}', 200),
+        ('ids that are not text', '{"revisions": {"ID": [1]}}', 200),
+        ('no JSON', '<html>', 200),
+      ]) {
+        test('throws when the answer is $name', () async {
+          answer(body.replaceFirst('ID', oldId), status);
+
+          await expectLater(
+            client.getVideoRevisions(oldId),
+            throwsA(isA<FunnelcakeException>()),
+          );
+        });
+      }
+
+      test('throws for an empty id without asking', () async {
+        await expectLater(
+          client.getVideoRevisions(''),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        verifyNever(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        );
+      });
+
+      test('throws when the request times out', () async {
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(TimeoutException('slow'));
+
+        await expectLater(
+          client.getVideoRevisions(oldId),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+      });
+    });
+
     group('getVideoComments', () {
       const testVideoId =
           'feedfeedfeedfeedfeedfeedfeedfeed'

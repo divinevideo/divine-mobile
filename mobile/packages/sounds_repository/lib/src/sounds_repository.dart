@@ -1447,12 +1447,28 @@ class SoundsRepository {
   /// has no such sound, because it was never there, was deleted, or is hidden
   /// by moderation. A copy on a relay or in the cache does not count.
   ///
+  /// When [eventId] is a video that has since been edited, this returns the
+  /// original sound of its newest version, whose id differs from [eventId].
+  ///
   /// Throws a [FunnelcakeException] when the server could not answer.
   Future<AudioEvent?> fetchSoundByIdConfirmed(String eventId) async {
     final client = _funnelcakeApiClient;
     if (client == null) throw const FunnelcakeNotConfiguredException();
-    final event = await client.getEvent(eventId);
+    final event =
+        await client.getEvent(eventId) ??
+        await _newestVideoRevision(client, eventId);
     return event == null ? null : _soundFromEvent(event);
+  }
+
+  /// The version that replaced the video [eventId], or null when it was never
+  /// replaced or its newest version is deleted or hidden.
+  Future<Event?> _newestVideoRevision(
+    FunnelcakeApiClient client,
+    String eventId,
+  ) async {
+    final revisions = await client.getVideoRevisions(eventId);
+    if (revisions.isEmpty || revisions.last == eventId) return null;
+    return client.getEvent(revisions.last);
   }
 
   /// The sound [event] is or carries, or null when it is neither a sound nor

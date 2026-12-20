@@ -14,7 +14,8 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 /// [AudioReusePolicy.allowAudioReuse].
 class YearInReviewSoundTakedowns {
   /// [loadSound] returns null only for a sound that is known not to exist, and
-  /// throws when it could not find out.
+  /// throws when it could not find out. For a video that was edited since its
+  /// sound was used, it returns the newest version's sound, under another id.
   const YearInReviewSoundTakedowns({
     required Future<AudioEvent?> Function(String) loadSound,
     required Future<Map<String, AudioReusePolicy>> Function(Iterable<String>)
@@ -73,9 +74,7 @@ class YearInReviewSoundTakedowns {
     final id = clip.soundEventId?.toLowerCase();
     if (id == null) return clip;
     final sound = await _loadSound(id).timeout(_timeout);
-    if (sound == null || sound.attributionEventId?.toLowerCase() != id) {
-      return clip.silenced();
-    }
+    if (sound == null) return clip.silenced();
     final source = sound.sourceVideoReference;
     final hasSource = source != null && source.isNotEmpty;
     // A video's own sound always has an address, so one without is unknown.

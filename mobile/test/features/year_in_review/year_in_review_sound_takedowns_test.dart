@@ -188,12 +188,23 @@ void main() {
         },
       );
 
-      test('silences a clip answered with another sound', () async {
-        loadSound = (_) async => _sound().copyWith(id: 'd' * 64);
+      test('keeps the sound of a source video edited since, and still checks '
+          'that video', () async {
+        loadSound = (_) async => AudioEvent(
+          id: 'video_${'d' * 64}',
+          pubkey: _soundCreator,
+          createdAt: 2,
+          sourceVideoReference: _sourceVideo,
+        );
+        policies[_sourceVideo] = _optedOut;
 
-        final clip = await check(_clip(soundEventId: _soundId));
+        final kept = await check(_clip(soundEventId: _soundId));
+        expect(kept.includeAudio, isTrue);
+        expect(kept.audioSources, contains(_sourceVideo));
 
-        expect(clip.includeAudio, isFalse);
+        policies[_sourceVideo] = _takenDown;
+        final muted = await check(_clip(soundEventId: _soundId));
+        expect(muted.includeAudio, isFalse);
       });
 
       test('silences a clip whose own video has no address', () async {

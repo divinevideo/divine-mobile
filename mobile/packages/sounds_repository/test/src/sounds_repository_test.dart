@@ -2859,9 +2859,26 @@ void main() {
         addTearDown(sounds.dispose);
       });
 
-      void answer(Event? event) => when(
-        () => api.getEvent(testEventId1),
-      ).thenAnswer((_) async => event);
+      void answer(Event? event, {List<String> revisions = const []}) {
+        when(
+          () => api.getEvent(testEventId1),
+        ).thenAnswer((_) async => event);
+        when(
+          () => api.getVideoRevisions(testEventId1),
+        ).thenAnswer((_) async => revisions);
+      }
+
+      Event videoEvent(String id) => Event.fromJson({
+        'id': id,
+        'pubkey': testPubkey1,
+        'kind': 34236,
+        'created_at': 2000,
+        'content': '',
+        'tags': [
+          ['d', 'puppet-show'],
+        ],
+        'sig': '',
+      });
 
       test('returns the sound the server has without asking relays', () async {
         answer(
@@ -2880,25 +2897,52 @@ void main() {
       });
 
       test("returns a video's original sound", () async {
-        answer(
-          Event.fromJson({
-            'id': testEventId1,
-            'pubkey': testPubkey1,
-            'kind': 34236,
-            'created_at': 2000,
-            'content': '',
-            'tags': [
-              ['d', 'puppet-show'],
-            ],
-            'sig': '',
-          }),
-        );
+        answer(videoEvent(testEventId1));
 
         final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
 
         expect(sound?.isOriginalSound, isTrue);
         expect(sound?.attributionEventId, testEventId1);
         expect(sound?.pubkey, testPubkey1);
+      });
+
+      test('returns the original sound of a video edited since', () async {
+        answer(null, revisions: [testEventId1, testEventId2]);
+        when(
+          () => api.getEvent(testEventId2),
+        ).thenAnswer((_) async => videoEvent(testEventId2));
+
+        final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
+
+        expect(sound?.isOriginalSound, isTrue);
+        expect(sound?.sourceVideoReference, '34236:$testPubkey1:puppet-show');
+      });
+
+      test('returns null when the newest version is hidden', () async {
+        answer(null, revisions: [testEventId1, testEventId2]);
+        when(() => api.getEvent(testEventId2)).thenAnswer((_) async => null);
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
+        verify(() => api.getEvent(testEventId2)).called(1);
+      });
+
+      test('asks once for a hidden video that was never replaced', () async {
+        answer(null, revisions: [testEventId1]);
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
+        verify(() => api.getEvent(testEventId1)).called(1);
+      });
+
+      test('throws when the server cannot list the versions', () async {
+        answer(null);
+        when(
+          () => api.getVideoRevisions(testEventId1),
+        ).thenThrow(const FunnelcakeTimeoutException());
+
+        await expectLater(
+          sounds.fetchSoundByIdConfirmed(testEventId1),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
       });
 
       test('returns null for a sound the server lacks or hides, even when '
