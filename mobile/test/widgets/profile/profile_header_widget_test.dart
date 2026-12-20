@@ -1186,6 +1186,7 @@ void main() {
                 isOwnProfile: true,
                 sharedPreferences: prefs,
                 suppliedProfile: createTestProfile(),
+                supporterClient: supporterClient(isPublicSupporter: false),
                 supporterRepository: repository,
                 disableAnimations: true,
               ),
@@ -1194,6 +1195,17 @@ void main() {
 
             await tester.tap(find.text(l10n.profileCompleteYourProfile));
             await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<ProfileActionsSheetContent>(
+                    find.byType(ProfileActionsSheetContent),
+                  )
+                  .actions,
+              [
+                ProfileActionType.completeProfile,
+                ProfileActionType.becomeSupporter,
+              ],
+            );
             await tester.tap(find.text(l10n.profileMaybeLaterLabel));
             await tester.pumpAndSettle();
 
