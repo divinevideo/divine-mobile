@@ -164,24 +164,14 @@ class _ConversationPageContent extends ConsumerWidget {
 
 /// Bounces a DM-restricted user back to the inbox, where the filtered
 /// conversation list still reaches anything they may access (#176).
-class DeniedConversationRedirect extends StatefulWidget {
+class DeniedConversationRedirect extends StatelessWidget {
   const DeniedConversationRedirect({super.key});
 
   @override
-  State<DeniedConversationRedirect> createState() =>
-      _DeniedConversationRedirectState();
-}
-
-class _DeniedConversationRedirectState
-    extends State<DeniedConversationRedirect> {
-  @override
-  void initState() {
-    super.initState();
-    goOnceRouteHasArrived(context, InboxPage.path);
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: SizedBox.shrink());
+  Widget build(BuildContext context) => const RouteArrivalRedirect(
+    location: InboxPage.path,
+    child: Scaffold(body: SizedBox.shrink()),
+  );
 }
 
 class _ConversationBlocScope extends ConsumerWidget {
@@ -349,17 +339,19 @@ class _FollowRefiledMessagesState extends State<_FollowRefiledMessages> {
       (ConversationRefileCubit cubit) => cubit.state,
     );
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
-    if (movedTo.isNotEmpty && isCurrent && !_followed) {
-      _followed = true;
-      if (movedTo.length == 1) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          ConversationRouteData(id: movedTo.single).pushReplacement(context);
-        });
-      } else {
-        goOnceRouteHasArrived(context, InboxPage.path);
-      }
+    if (movedTo.length == 1 && isCurrent && !_followed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _followed || ModalRoute.isCurrentOf(context) == false) {
+          return;
+        }
+        _followed = true;
+        ConversationRouteData(id: movedTo.single).pushReplacement(context);
+      });
     }
-    return widget.child;
+    return RouteArrivalRedirect(
+      enabled: movedTo.length > 1 && !_followed,
+      location: InboxPage.path,
+      child: widget.child,
+    );
   }
 }

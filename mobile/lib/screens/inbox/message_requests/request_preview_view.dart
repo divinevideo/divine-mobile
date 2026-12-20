@@ -56,8 +56,10 @@ class RequestPreviewView extends ConsumerWidget {
     // cubit emits `denied` synchronously during its `create:`/`load()`, before
     // any listener could subscribe.
     if (status == RequestPreviewStatus.denied) {
-      goOnceRouteHasArrived(context, InboxPage.path);
-      return const Scaffold(body: SizedBox.shrink());
+      return const RouteArrivalRedirect(
+        location: InboxPage.path,
+        child: Scaffold(body: SizedBox.shrink()),
+      );
     }
 
     final participantPubkeys = context.select(

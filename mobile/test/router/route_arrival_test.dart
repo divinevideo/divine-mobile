@@ -1,4 +1,4 @@
-// ABOUTME: Tests goOnceRouteHasArrived: go() only once the calling route has
+// ABOUTME: Tests RouteArrivalRedirect: go() only once the calling route has
 // ABOUTME: arrived, and never for a route popped before it arrives (#9602).
 
 import 'dart:async';
@@ -9,27 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_arrival.dart';
 
-/// Bounces to the inbox as the denied conversation does.
-class _BouncesToInbox extends StatefulWidget {
-  const _BouncesToInbox();
-
-  @override
-  State<_BouncesToInbox> createState() => _BouncesToInboxState();
-}
-
-class _BouncesToInboxState extends State<_BouncesToInbox> {
-  @override
-  void initState() {
-    super.initState();
-    goOnceRouteHasArrived(context, '/inbox');
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: Text('thread'));
-}
-
 void main() {
-  group('goOnceRouteHasArrived', () {
+  group('RouteArrivalRedirect', () {
     late GoRouter router;
 
     setUp(() {
@@ -44,7 +25,17 @@ void main() {
             path: '/inbox',
             builder: (_, _) => const Scaffold(body: Text('inbox')),
           ),
-          GoRoute(path: '/thread', builder: (_, _) => const _BouncesToInbox()),
+          GoRoute(
+            path: '/profile',
+            builder: (_, _) => const Scaffold(body: Text('profile')),
+          ),
+          GoRoute(
+            path: '/thread',
+            builder: (_, _) => const RouteArrivalRedirect(
+              location: '/inbox',
+              child: Scaffold(body: Text('thread')),
+            ),
+          ),
         ],
       );
     });
@@ -75,6 +66,44 @@ void main() {
 
       expect(find.text('inbox'), findsOneWidget);
       expect(find.text('thread'), findsNothing);
+    });
+
+    testWidgets('waits for a profile pushed during entrance to close '
+        'before redirecting exactly once', (tester) async {
+      var redirects = 0;
+      router.routeInformationProvider.addListener(() {
+        if (router.routeInformationProvider.value.uri.path == '/inbox') {
+          redirects++;
+        }
+      });
+      await pushThreadMidEntrance(tester);
+
+      unawaited(router.push<void>('/profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('profile'), findsOneWidget);
+      expect(redirects, 0);
+
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('inbox'), findsOneWidget);
+      expect(redirects, 1);
+    });
+
+    testWidgets('drops a covered redirect when the thread is removed', (
+      tester,
+    ) async {
+      await pushThreadMidEntrance(tester);
+      unawaited(router.push<void>('/profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('profile'), findsOneWidget);
+
+      router.go('/home');
+      await tester.pumpAndSettle();
+
+      expect(find.text('home'), findsOneWidget);
+      expect(find.text('inbox'), findsNothing);
     });
 
     testWidgets('does not navigate when the route is popped before it '
