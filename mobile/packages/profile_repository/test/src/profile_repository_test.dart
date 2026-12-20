@@ -10041,6 +10041,95 @@ void main() {
           );
         },
       );
+
+      test(
+        'keeps REST profiles already stored when a later stats write fails '
+        'and sends the rest to relays',
+        () async {
+          final stored = 'a' * 64;
+          final failing = 'd' * 64;
+          final mockStatsDao = MockProfileStatsDao();
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
+            (_) async => BulkProfilesResponse(
+              profiles: {
+                for (final pk in [stored, failing])
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'REST $pk',
+                    }),
+                    social: const ProfileSocialData(
+                      followerCount: 5,
+                      followingCount: 3,
+                    ),
+                  ),
+              },
+            ),
+          );
+          void stubStatsWrite(String pubkey, Future<void> Function() answer) {
+            when(
+              () => mockStatsDao.upsertStats(
+                pubkey: any(named: 'pubkey', that: equals(pubkey)),
+                videoCount: any(named: 'videoCount'),
+                followerCount: any(named: 'followerCount'),
+                followingCount: any(named: 'followingCount'),
+                totalViews: any(named: 'totalViews'),
+                totalLikes: any(named: 'totalLikes'),
+              ),
+            ).thenAnswer((_) => answer());
+          }
+
+          stubStatsWrite(stored, () async {});
+          stubStatsWrite(
+            failing,
+            () async => throw Exception('database is locked'),
+          );
+          when(() => mockNostrClient.fetchProfile(any())).thenAnswer((
+            invocation,
+          ) async {
+            final pk = invocation.positionalArguments.first as String;
+            final event = MockEvent();
+            when(() => event.kind).thenReturn(0);
+            when(() => event.pubkey).thenReturn(pk);
+            when(() => event.createdAt).thenReturn(1704067200);
+            when(() => event.id).thenReturn('relay_$pk');
+            when(
+              () => event.content,
+            ).thenReturn(jsonEncode({'display_name': 'Relay $pk'}));
+            return event;
+          });
+          when(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            profileStatsDao: mockStatsDao,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: [stored, failing],
+          );
+
+          expect(result[stored]?.displayName, equals('REST $stored'));
+          expect(result[failing]?.displayName, equals('Relay $failing'));
+          verifyNever(() => mockNostrClient.fetchProfile(stored));
+        },
+      );
     });
 
     group('block filter', () {
