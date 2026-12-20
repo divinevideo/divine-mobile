@@ -83,6 +83,32 @@ class _SharedCacheSecureKeyStorage extends SecureKeyStorage {
   }
 }
 
+/// A real [SecureKeyStorage] whose owned-login deletion fails before removing
+/// anything while [failDeletion] is set.
+class _FailingOwnedLoginDeleteStorage extends SecureKeyStorage {
+  _FailingOwnedLoginDeleteStorage()
+    : super(securityConfig: SecurityConfig.desktop);
+
+  bool failDeletion = false;
+
+  @override
+  Future<void> deleteOwnedLoginStrict(
+    String ownerPubkey, {
+    void Function()? ensureCurrent,
+  }) {
+    if (failDeletion) {
+      throw const SecureKeyStorageException(
+        'Platform key deletion failed',
+        code: 'platform_deletion_failed',
+      );
+    }
+    return super.deleteOwnedLoginStrict(
+      ownerPubkey,
+      ensureCurrent: ensureCurrent,
+    );
+  }
+}
+
 void main() {
   setupTestEnvironment();
 
@@ -536,6 +562,46 @@ void main() {
         keyStorage: keyStorage,
         pubkeyHex: pubkeyHex,
         npub: npub,
+      );
+    });
+
+    test('keeps the account signed in and able to sign when pre-flight key '
+        'deletion fails, then removes it on retry', () async {
+      final keyStorage = _FailingOwnedLoginDeleteStorage();
+      final authService = await createAuthService(keyStorage: keyStorage);
+      addTearDown(authService.dispose);
+
+      final nsec = Nip19.encodePrivateKey(generatePrivateKey());
+      expect((await authService.importFromNsec(nsec)).success, isTrue);
+      final pubkeyHex = authService.currentPublicKeyHex!;
+      final npub = authService.currentNpub!;
+      final priorIdentity = authService.currentIdentity! as LocalNostrIdentity;
+
+      keyStorage.failDeletion = true;
+      await expectLater(
+        authService.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true),
+        throwsA(isA<SecureKeyStorageException>()),
+      );
+
+      expect(authService.isAuthenticated, isTrue);
+      final signed = await priorIdentity.signEvent(
+        Event(pubkeyHex, 1, const [], 'after-failed-removal'),
+      );
+      expect(signed?.sig, isNotEmpty);
+
+      keyStorage.failDeletion = false;
+      await seedAccountLocalState(pubkeyHex);
+      await authService.signOut(
+        deleteKeys: true,
+        abortOnKeyDeletionFailure: true,
+      );
+
+      await expectAccountFullyCleaned(
+        authService: authService,
+        keyStorage: keyStorage,
+        pubkeyHex: pubkeyHex,
+        npub: npub,
+        priorIdentity: priorIdentity,
       );
     });
   });
