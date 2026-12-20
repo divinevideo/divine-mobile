@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/message_requests/message_request_actions_cubit.dart';
 import 'package:openvine/blocs/dm/message_requests/request_preview_cubit.dart';
@@ -551,7 +552,7 @@ class _InvitePreview extends ConsumerWidget {
 
     final isSent =
         currentPubkey.isNotEmpty &&
-        inviteMessage.message.senderPubkey == currentPubkey;
+        pubkeysEqual(inviteMessage.message.senderPubkey, currentPubkey);
     final invite = inviteMessage.invite;
     final collaboratorPubkey = CollaboratorInvite.collaboratorPubkeyFor(
       isSent: isSent,

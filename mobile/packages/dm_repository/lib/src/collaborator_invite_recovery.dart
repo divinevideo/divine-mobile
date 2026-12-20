@@ -5,6 +5,7 @@ import 'package:db_client/db_client.dart';
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 
 /// Shared collaborator-invite tag names used across publish, parse, and retry
 /// flows.
@@ -257,10 +258,16 @@ class CollaboratorInviteRetrySummary extends Equatable {
 }
 
 /// Parses collaborator-invite metadata from a rumor event.
+///
+/// Returns `null` when the rumor's author does not match the video address
+/// creator.
 CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumor(
   Event rumorEvent,
 ) {
-  return parseCollaboratorInviteRumorTags(rumorEvent.tags);
+  final metadata = parseCollaboratorInviteRumorTags(rumorEvent.tags);
+  if (metadata == null) return null;
+  if (!pubkeysEqual(rumorEvent.pubkey, metadata.creatorPubkey)) return null;
+  return metadata;
 }
 
 /// Parses collaborator-invite metadata from rumor tags.
@@ -283,7 +290,9 @@ CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumorTags(
       .where(NostrHexUtils.isValidPubkey)
       .toList(growable: false);
   if (pTagValues.isNotEmpty &&
-      !pTagValues.contains(parsedAddress.creatorPubkey)) {
+      !pTagValues.any(
+        (pubkey) => pubkeysEqual(pubkey, parsedAddress.creatorPubkey),
+      )) {
     return null;
   }
 

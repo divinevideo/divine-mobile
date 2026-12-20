@@ -13,12 +13,13 @@ void main() {
 
   DmMessage messageWithTags(
     List<List<String>> tags, {
+    String senderPubkey = creatorPubkey,
     String content = 'fallback copy',
   }) {
     return DmMessage(
       id: messageId,
       conversationId: 'conversation-id',
-      senderPubkey: creatorPubkey,
+      senderPubkey: senderPubkey,
       content: content,
       createdAt: 1700000000,
       giftWrapId: 'gift-wrap-id',
@@ -143,5 +144,80 @@ void main() {
 
       expect(CollaboratorInviteParser.parse(message), isNull);
     });
+
+    test(
+      'rejects invite when DM sender is not the video creator even if '
+      'creator p tag is present',
+      () {
+        const spoofedSender =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        const recipientPubkey =
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+        final message = messageWithTags(
+          [
+            ['divine', 'collab-invite'],
+            ['a', videoAddress, 'wss://relay.divine.video', 'root'],
+            ['p', recipientPubkey],
+            ['p', creatorPubkey],
+            ['role', 'Collaborator'],
+            ['title', 'Skate loop'],
+          ],
+          senderPubkey: spoofedSender,
+        );
+
+        expect(CollaboratorInviteParser.parse(message), isNull);
+      },
+    );
+
+    test('rejects invite when DM sender pubkey is empty or invalid', () {
+      for (final invalidSender in ['', 'not-a-hex-pubkey']) {
+        final message = messageWithTags(
+          [
+            ['divine', 'collab-invite'],
+            ['a', videoAddress, 'wss://relay.divine.video', 'root'],
+            ['p', creatorPubkey],
+            ['role', 'Collaborator'],
+          ],
+          senderPubkey: invalidSender,
+        );
+
+        expect(CollaboratorInviteParser.parse(message), isNull);
+      }
+    });
+
+    test(
+      'rejects invite when the video address tag is missing',
+      () {
+        final message = messageWithTags([
+          ['divine', 'collab-invite'],
+          ['p', creatorPubkey],
+          ['role', 'Collaborator'],
+        ]);
+
+        expect(CollaboratorInviteParser.parse(message), isNull);
+      },
+    );
+
+    test(
+      'accepts invite when sender, address creator, and p tag differ only '
+      'by hex case',
+      () {
+        final upperCreator = creatorPubkey.toUpperCase();
+        final upperAddress = '34236:$upperCreator:video-d-tag';
+        final message = messageWithTags([
+          ['divine', 'collab-invite'],
+          ['a', upperAddress, 'wss://relay.divine.video', 'root'],
+          ['p', creatorPubkey],
+          ['role', 'Collaborator'],
+          ['title', 'Skate loop'],
+        ]);
+
+        final invite = CollaboratorInviteParser.parse(message);
+
+        expect(invite, isNotNull);
+        expect(invite!.creatorPubkey, upperCreator);
+        expect(invite.videoAddress, upperAddress);
+      },
+    );
   });
 }

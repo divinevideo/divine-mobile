@@ -569,6 +569,54 @@ void main() {
       expect(metadata.title, isNull);
       expect(metadata.thumbnailUrl, isNull);
     });
+
+    test(
+      'parseCollaboratorInviteRumor rejects rumor whose author did not '
+      'create the video',
+      () {
+        final metadata = parseCollaboratorInviteRumor(
+          Event(_collaboratorA, 14, [
+            [
+              CollaboratorInviteTags.markerName,
+              CollaboratorInviteTags.markerValue,
+            ],
+            [CollaboratorInviteTags.address, _videoAddress],
+            [CollaboratorInviteTags.pubkey, _ownerPubkey],
+            [
+              CollaboratorInviteTags.role,
+              CollaboratorInviteTags.collaboratorRole,
+            ],
+          ], 'invite'),
+        );
+
+        expect(metadata, isNull);
+      },
+    );
+
+    test(
+      'parseCollaboratorInviteRumor matches author and p-tag pubkeys '
+      'case-insensitively',
+      () {
+        final upperCreator = _ownerPubkey.toUpperCase();
+        final metadata = parseCollaboratorInviteRumor(
+          Event(_ownerPubkey, 14, [
+            [
+              CollaboratorInviteTags.markerName,
+              CollaboratorInviteTags.markerValue,
+            ],
+            [CollaboratorInviteTags.address, '34236:$upperCreator:video:1'],
+            [CollaboratorInviteTags.pubkey, _ownerPubkey],
+            [
+              CollaboratorInviteTags.role,
+              CollaboratorInviteTags.collaboratorRole,
+            ],
+          ], 'invite'),
+        );
+
+        expect(metadata, isNotNull);
+        expect(metadata!.creatorPubkey, upperCreator);
+      },
+    );
   });
 
   group('retryPendingCollaboratorInvites', () {

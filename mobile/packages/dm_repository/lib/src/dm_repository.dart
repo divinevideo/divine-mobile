@@ -11536,7 +11536,8 @@ class DmRepository {
       if (json is! Map<String, dynamic>) return null;
       final rumorEvent = Event.fromJson(json);
       final metadata = parseCollaboratorInviteRumor(rumorEvent);
-      if (metadata == null || metadata.creatorPubkey != ownerPubkey) {
+      if (metadata == null ||
+          !pubkeysEqual(metadata.creatorPubkey, ownerPubkey)) {
         return null;
       }
 
