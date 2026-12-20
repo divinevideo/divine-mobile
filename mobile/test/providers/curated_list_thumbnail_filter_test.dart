@@ -399,6 +399,69 @@ void main() {
       });
     });
 
+    group('a warning learned elsewhere', () {
+      late _Fixture fixture;
+      var hasWarning = false;
+      var labelClockOffset = Duration.zero;
+
+      void openApproved(FakeAsync async) {
+        hasWarning = false;
+        labelClockOffset = Duration.zero;
+        unawaited(
+          _Fixture.open(
+            communityNow: () => clock.now().add(labelClockOffset),
+            communityLabels: () async => {if (hasWarning) 'flashing-lights'},
+          ).then((value) => fixture = value),
+        );
+        async.flushMicrotasks();
+        expect(fixture.subscription.read().requireValue.single.thumbnailUrls, [
+          _thumbnail,
+        ]);
+      }
+
+      VideoEvent videoWithId(String id) {
+        final video = fixture.stats.toVideoEvent();
+        return id == video.id ? video : video.copyWith(id: id);
+      }
+
+      test('retires an approved preview before its approval runs out', () {
+        fakeAsync((async) {
+          openApproved(async);
+          // Playback rechecks the video after its label result has lapsed,
+          // before the gallery's own expiry timer fires.
+          labelClockOffset = const Duration(minutes: 6);
+          hasWarning = true;
+          unawaited(
+            fixture.container
+                .read(communityContentLabelServiceProvider)
+                .prefetch(videoWithId(_event)),
+          );
+          async.elapse(const Duration(seconds: 1));
+
+          expect(
+            fixture.subscription.read().requireValue.single.thumbnailUrls,
+            isEmpty,
+          );
+        });
+      });
+
+      test('about another video leaves the gallery alone', () {
+        fakeAsync((async) {
+          openApproved(async);
+          final states = fixture.states.length;
+          hasWarning = true;
+          unawaited(
+            fixture.container
+                .read(communityContentLabelServiceProvider)
+                .prefetch(videoWithId('d' * 64)),
+          );
+          async.elapse(const Duration(seconds: 1));
+
+          expect(fixture.states, hasLength(states));
+        });
+      });
+    });
+
     test('an unanswered warning check keeps the preview hidden', () async {
       final fixture = await _Fixture.open(
         communityLabels: () =>
