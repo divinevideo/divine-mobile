@@ -381,59 +381,93 @@ void main() {
         },
       );
 
-      test(
-        'rejects unsigned, mismatched, and non-kind-0 frames without caching '
-        'or reporting an existing profile',
-        () async {
+      group('rejects a frame without caching or reporting a profile', () {
+        Future<void> checkWithFrame(Object eventJson) async {
           final channelFactory = _FakeWebSocketChannelFactory();
-          const otherPrivateKey =
-              '1111111111111111111111111111111111111111111111111111111111111111';
-          final otherPubkey = getPublicKey(otherPrivateKey);
-          final wrongAuthorEvent = buildSignedKind0Event(
-            privateKey: otherPrivateKey,
-            pubkey: otherPubkey,
-          );
-          final wrongKindEvent = buildSignedKind0Event(
-            kind: EventKind.textNote,
-          );
-          final tamperedEvent = buildSignedKind0Event().toJson()
-            ..['content'] = '{"name":"tampered"}';
-
           final future = buildOrchestrator(
             profileCheckChannelFactory: channelFactory,
             profileCheckIndexerUrl: indexerUrl,
           ).checkExistingProfile(testPubkey);
 
           await pumpEventQueue();
-          // Unsigned minimal frame
-          channelFactory.lastChannel.simulateMessage(
-            jsonEncode(<dynamic>[
-              'EVENT',
-              'sub',
-              <String, dynamic>{'kind': 0, 'pubkey': testPubkey},
-            ]),
-          );
-          // Signed by a different pubkey
-          channelFactory.lastChannel.simulateMessage(
-            jsonEncode(<dynamic>['EVENT', 'sub', wrongAuthorEvent.toJson()]),
-          );
-          // Wrong kind
-          channelFactory.lastChannel.simulateMessage(
-            jsonEncode(<dynamic>['EVENT', 'sub', wrongKindEvent.toJson()]),
-          );
-          // Tampered content (fails id/signature verification)
-          channelFactory.lastChannel.simulateMessage(
-            jsonEncode(<dynamic>['EVENT', 'sub', tamperedEvent]),
-          );
-          channelFactory.lastChannel.simulateMessage(
-            jsonEncode(<dynamic>['EOSE', 'sub']),
-          );
+          channelFactory.lastChannel
+            ..simulateMessage(jsonEncode(<dynamic>['EVENT', 'sub', eventJson]))
+            ..simulateMessage(jsonEncode(<dynamic>['EOSE', 'sub']));
           await future;
+        }
+
+        test('when the payload does not parse as an event', () async {
+          await checkWithFrame(<String, dynamic>{
+            'kind': 0,
+            'pubkey': testPubkey,
+          });
 
           expect(hasProfileWrites, equals([false]));
           expect(discoveredProfileEvents, isEmpty);
-        },
-      );
+        });
+
+        test('when the event is signed by a different pubkey', () async {
+          const otherPrivateKey =
+              '1111111111111111111111111111111111111111111111111111111111111111';
+          await checkWithFrame(
+            buildSignedKind0Event(
+              privateKey: otherPrivateKey,
+              pubkey: getPublicKey(otherPrivateKey),
+            ).toJson(),
+          );
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        });
+
+        test('when the event is not kind 0', () async {
+          await checkWithFrame(
+            buildSignedKind0Event(kind: EventKind.textNote).toJson(),
+          );
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        });
+
+        test('when the id does not match the contents', () async {
+          await checkWithFrame(
+            buildSignedKind0Event().toJson()
+              ..['content'] = '{"name":"tampered"}',
+          );
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        });
+
+        test('when the event has a correct id but no signature', () async {
+          final unsigned = Event(
+            testPubkey,
+            EventKind.metadata,
+            const <List<String>>[],
+            '{"name":"alice"}',
+          );
+          expect(unsigned.isValid, isTrue);
+
+          await checkWithFrame(unsigned.toJson());
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        });
+
+        test(
+          'when the signature belongs to another event by the same key',
+          () async {
+            final otherEvent = buildSignedKind0Event(content: '{}');
+            final forged = buildSignedKind0Event().toJson()
+              ..['sig'] = otherEvent.sig;
+
+            await checkWithFrame(forged);
+
+            expect(hasProfileWrites, equals([false]));
+            expect(discoveredProfileEvents, isEmpty);
+          },
+        );
+      });
 
       test(
         'keeps hasExistingProfile true when caching the discovered profile '
