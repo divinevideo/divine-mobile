@@ -305,31 +305,20 @@ class SeriesPartsPublish {
           skipUpdateLastModified: true,
         )
         .remainingSeriesPlan;
+    if (plan.missesFootage(timeline, rendered.duration)) {
+      return const PublishError(PublishErrorKind.generic);
+    }
     if (plan.windows.isEmpty) {
-      // An encoded render may end one frame before the edited timeline.
-      // Only forgive rounding beyond the render, never an unpublished gap.
-      final hasUnpublishedFootage = timeline.windows.any(
-        (part) =>
-            part.start < rendered.duration ||
-            part.end - rendered.duration >
-                VideoEditorConstants.keyframeTolerance,
-      );
-      return progressed.seriesPartsPublished > 0 && !hasUnpublishedFootage
+      return progressed.seriesPartsPublished > 0
           ? const PublishSuccess()
           : const PublishError(PublishErrorKind.generic);
     }
 
     // Never cut a sliver left by a trim or reorder. Borrowing from a
-    // neighbour would post frames again. A partial render can also contain
-    // valid cuts but end before the last unpublished footage. Allow one
-    // frame of rounding between the timeline and the encoded file.
-    final lastUnposted = timeline.windows.lastOrNull?.end;
+    // neighbour would post frames again.
     if (plan.windows.any(
-          (part) => part.duration < VideoEditorConstants.seriesMinPartDuration,
-        ) ||
-        (lastUnposted != null &&
-            lastUnposted - rendered.duration >
-                VideoEditorConstants.keyframeTolerance)) {
+      (part) => part.duration < VideoEditorConstants.seriesMinPartDuration,
+    )) {
       return const PublishError(PublishErrorKind.generic);
     }
     PublishSuccess? first;

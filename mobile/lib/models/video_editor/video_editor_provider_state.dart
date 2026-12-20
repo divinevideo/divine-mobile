@@ -427,14 +427,9 @@ class VideoEditorProviderState {
   ) {
     final rendered = finalRenderedClip;
     if (rendered == null) return false;
-    final last = copyWith(clearFinalRenderedClip: true)
-        .seriesPlanFor(timeline)
-        .windows
-        .lastOrNull;
-    return last != null &&
-        (plan.windows.isEmpty ||
-            last.end - rendered.duration >
-                VideoEditorConstants.keyframeTolerance);
+    final source = copyWith(clearFinalRenderedClip: true)
+        .seriesPlanFor(timeline);
+    return plan.missesFootage(source, rendered.duration);
   }
 
   /// A retry can no longer change the text of an episode already posted.

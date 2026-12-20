@@ -295,6 +295,35 @@ void main() {
       expect(back.onPressed, isNotNull);
     });
 
+    testWidgets('keeps membership retry for a last frame rounded down', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final full = testClip.copyWith(duration: const Duration(seconds: 12));
+      const encoded = Duration(milliseconds: 11990);
+      var posts = 0;
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: full.copyWith(duration: encoded),
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: encoded,
+            seriesEpisodeNotAdded: '34236:${'a' * 64}:second',
+          ),
+          timeline: ClipManagerState(
+            clips: [full],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+          onPost: () => posts++,
+        ),
+      );
+      expect(find.text(l10n.videoMetadataGenerationFailed), findsNothing);
+      expect(find.text(l10n.publishErrorSeriesEpisodeNotAdded), findsOneWidget);
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+      expect(posts, 1);
+    });
+
     testWidgets('only retries membership when the final episode is up', (
       tester,
     ) async {
