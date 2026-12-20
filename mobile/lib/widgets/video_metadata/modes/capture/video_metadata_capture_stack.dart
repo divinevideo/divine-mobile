@@ -32,14 +32,25 @@ class _CaptureStackView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = videoSeriesPartPlanOf(ref);
-    // Every episode is already public. The retry only attaches the last
-    // one to its series, so no next episode can receive edits or a cover.
-    if (plan.firstIndex > 0 &&
-        plan.windows.isEmpty &&
-        ref.watch(
-          videoEditorProvider.select((s) => s.seriesEpisodeNotAdded != null),
-        )) {
-      return const _SeriesMembershipRetry();
+    // Removing the last unposted clip can leave only public episodes.
+    // A pending series append is the only action still available here.
+    if (plan.firstIndex > 0 && plan.windows.isEmpty) {
+      final pending = ref.watch(
+        videoEditorProvider.select((s) => s.seriesEpisodeNotAdded != null),
+      );
+      if (pending) return const _SeriesMembershipRetry();
+      return Scaffold(
+        backgroundColor: context.vineColors.surfaceContainerHigh,
+        appBar: const VideoMetadataCaptureAppBar(showPreview: false),
+        body: Center(
+          child: Text(
+            context.l10n.seriesManageEpisodesEmpty,
+            style: VineTheme.bodyLargeFont(
+              color: context.vineColors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
     }
     final activeIndex = context.select(
       (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
