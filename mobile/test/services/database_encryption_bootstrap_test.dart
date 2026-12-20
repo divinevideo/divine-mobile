@@ -1554,6 +1554,36 @@ void main() {
       },
     );
 
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      test(
+        '${platform.name} restore without a database does not clear '
+        'sync checkpoints',
+        () async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          when(
+            () => storage.isCupertinoProtectedDataAvailable(),
+          ).thenAnswer((_) async => true);
+          when(() => storage.mOptions).thenReturn(
+            const MacOsOptions(useDataProtectionKeyChain: false),
+          );
+          var resetCalled = false;
+
+          final bootstrap = DatabaseEncryptionBootstrap(
+            secureStorage: storage,
+            ensureRuntime: () async {},
+            isCipherAvailable: () => true,
+            migrate: (_) async => CipherMigrationOutcome.noDatabase,
+            deleteDatabase: () async => fail('no file to delete'),
+            onDatabaseReset: () async => resetCalled = true,
+          );
+          await bootstrap.resolveCipherKey();
+
+          expect(resetCalled, isFalse);
+        },
+      );
+    }
+
     test('does not clear DM sync state when the key is intact', () async {
       const existing =
           '2dd29ca851e7b56e4697b0e1f08507293d761a05ce4d1b628663f411a8086d99';
