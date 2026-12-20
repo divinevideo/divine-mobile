@@ -148,8 +148,8 @@ class _ShareDialogVideo extends ConsumerWidget {
 /// The people the viewer shares with most, and a way to search for anyone
 /// else.
 ///
-/// One row that always fits, rather than the sheet's scrolling one: a mouse
-/// wheel cannot scroll sideways.
+/// Keep Search accessible when the window narrows while the dialog is open.
+/// The contacts can wrap inside the dialog's vertical scroll view.
 class _ShareDialogPeople extends StatelessWidget {
   const _ShareDialogPeople({
     required this.state,
@@ -200,8 +200,8 @@ class _ShareDialogPeople extends StatelessWidget {
                 ),
             ],
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            runSpacing: 12,
             children: [
               for (final (index, contact) in contacts.take(_maxPeople).indexed)
                 _ShareContactSlot(

@@ -200,9 +200,18 @@ class DesktopStageTopBar extends StatelessWidget {
         height: DesktopLayoutMetrics.stageTopBarHeight,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: FeedModePicker(
-            onInteraction: onInteraction,
-            trailing: FeedPlaybackToggleBar(onInteraction: onInteraction),
+          child: LayoutBuilder(
+            builder: (context, constraints) => FeedModePicker(
+              onInteraction: onInteraction,
+              // Reserve space for the picker and its caret even when the
+              // localized playback labels would fill the whole bar.
+              trailing: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 2 / 3,
+                ),
+                child: FeedPlaybackToggleBar(onInteraction: onInteraction),
+              ),
+            ),
           ),
         ),
       ),

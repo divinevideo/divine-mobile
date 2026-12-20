@@ -9,16 +9,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
+import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+
+class _MockVideoFeedBloc extends MockBloc<VideoFeedEvent, VideoFeedBlocState>
+    implements VideoFeedBloc {}
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
@@ -560,9 +566,14 @@ Next caption
       await reactionsCubit.close();
     });
 
-    Widget buildBar({VoidCallback? onInteraction}) => ProviderScope(
+    Widget buildBar({
+      VoidCallback? onInteraction,
+      Widget? child,
+      Locale? locale,
+    }) => ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       child: MaterialApp(
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: MultiBlocProvider(
@@ -573,7 +584,8 @@ Next caption
           ],
           child: Scaffold(
             body: Center(
-              child: FeedPlaybackToggleBar(onInteraction: onInteraction),
+              child:
+                  child ?? FeedPlaybackToggleBar(onInteraction: onInteraction),
             ),
           ),
         ),
@@ -585,6 +597,50 @@ Next caption
           find.byWidgetPredicate((w) => w is DivineIcon && w.icon == icon),
         )
         .color;
+
+    testWidgets(
+      'keeps the picker and all controls reachable on a narrow desktop at double text size',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const locale = Locale('de');
+        final labels = lookupAppLocalizations(locale);
+        final feed = _MockVideoFeedBloc();
+        when(() => feed.state).thenReturn(
+          const VideoFeedBlocState(status: VideoFeedStatus.success),
+        );
+        addTearDown(feed.close);
+        await tester.pumpWidget(
+          buildBar(
+            locale: locale,
+            child: BlocProvider<VideoFeedBloc>.value(
+              value: feed,
+              child: const DesktopLayoutScope(
+                isActive: true,
+                // Minimum 1100px window less the rail and details panel.
+                child: SizedBox(width: 612, child: DesktopStageTopBar()),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(labels.feedModeForYou).hitTestable(), findsOneWidget);
+        for (final label in [
+          labels.videoActionEnableAutoAdvance,
+          labels.videoPlayerMute,
+          labels.videoSettingsCaptionsDisable,
+          labels.videoSettingsReactionsEnable,
+        ]) {
+          expect(find.bySemanticsLabel(label).hitTestable(), findsOneWidget);
+        }
+        await tester.tap(
+          find.bySemanticsLabel(labels.videoSettingsReactionsEnable),
+        );
+        await tester.pump();
+        expect(reactionsCubit.state, isTrue);
+      },
+    );
 
     testWidgets("labels every toggle, side by side in the design's order", (
       tester,

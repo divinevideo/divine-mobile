@@ -254,8 +254,9 @@ class _CreatorStats extends ConsumerWidget {
           ? bloc.state.followerCount
           : null,
     );
-    return Row(
+    return Wrap(
       spacing: 24,
+      runSpacing: 12,
       children: [
         _CreatorStat(count: stats?.videoCount, label: l10n.profileVideosLabel),
         _CreatorStat(

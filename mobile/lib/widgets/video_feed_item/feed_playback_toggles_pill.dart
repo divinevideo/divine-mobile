@@ -106,26 +106,34 @@ class FeedPlaybackToggleBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        _PlaybackModeToggle(
-          foregroundColor: VineTheme.onSurfaceVariant,
-          onAutoAdvanceToggled: onAutoAdvanceToggled,
-          onInteraction: onInteraction,
-          label: l10n.desktopToggleAutoAdvance,
+        Flexible(
+          child: _PlaybackModeToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onAutoAdvanceToggled: onAutoAdvanceToggled,
+            onInteraction: onInteraction,
+            label: l10n.desktopToggleAutoAdvance,
+          ),
         ),
-        _AudioToggle(
-          foregroundColor: VineTheme.onSurfaceVariant,
-          onInteraction: onInteraction,
-          label: l10n.menuBarMute,
+        Flexible(
+          child: _AudioToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onInteraction: onInteraction,
+            label: l10n.menuBarMute,
+          ),
         ),
-        _CaptionsToggle(
-          foregroundColor: VineTheme.onSurfaceVariant,
-          onInteraction: onInteraction,
-          label: l10n.videoEditorCaptionsLabel,
+        Flexible(
+          child: _CaptionsToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onInteraction: onInteraction,
+            label: l10n.videoEditorCaptionsLabel,
+          ),
         ),
-        _ReactionsToggle(
-          foregroundColor: VineTheme.onSurfaceVariant,
-          onInteraction: onInteraction,
-          label: l10n.desktopToggleReactions,
+        Flexible(
+          child: _ReactionsToggle(
+            foregroundColor: VineTheme.onSurfaceVariant,
+            onInteraction: onInteraction,
+            label: l10n.desktopToggleReactions,
+          ),
         ),
       ],
     );
@@ -450,6 +458,7 @@ class _PopoverToggle extends StatelessWidget {
                   Text(
                     label,
                     maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: VineTheme.labelSmallFont(
                       color: isOn
                           ? VineTheme.whiteText
@@ -462,15 +471,13 @@ class _PopoverToggle extends StatelessWidget {
           ),
         ),
       );
-      final shortcut = this.shortcut;
-      return shortcut == null
-          ? toggle
-          : DesktopTooltip(
-              label: label,
-              shortcut: shortcut,
-              side: DesktopTooltipSide.below,
-              child: toggle,
-            );
+      // Keep the full label available when the bar has to shorten it.
+      return DesktopTooltip(
+        label: label,
+        shortcut: shortcut,
+        side: DesktopTooltipSide.below,
+        child: toggle,
+      );
     }
     final bg = isOn ? VineTheme.scrim50 : VineTheme.scrim15;
     return Semantics(

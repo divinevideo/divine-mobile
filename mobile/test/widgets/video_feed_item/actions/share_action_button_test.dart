@@ -3366,6 +3366,21 @@ void main() {
         expect(find.text(l10n.desktopShareSaveToLibrary), findsNothing);
       });
 
+      testWidgets(
+        'keeps contacts and Search reachable after a narrow desktop resize',
+        (tester) async {
+          await openDialog(tester);
+          tester.view.physicalSize = const Size(500, 900);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Friend 6').hitTestable(), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel(l10n.shareFindPeople));
+          await tester.pumpAndSettle();
+          expect(find.byType(FindPeopleSheet), findsOneWidget);
+        },
+      );
+
       testWidgets('shows six people and a search for the rest', (
         tester,
       ) async {

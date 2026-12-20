@@ -203,6 +203,7 @@ void main() {
       OtherProfileBloc? otherProfileBloc,
       FollowRepository? followRepository,
       Widget? beside,
+      Locale? locale,
       List<Override> moreOverrides = const [],
     }) async {
       tester.view.physicalSize = const Size(400, 900);
@@ -210,6 +211,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         testMaterialApp(
+          locale: locale,
           additionalOverrides: [
             userProfileReactiveProvider.overrideWith(
               (ref, pubkey) => Stream.value(
@@ -291,6 +293,29 @@ void main() {
         expect(find.text('23.2K'), findsOneWidget);
         expect(find.text('410'), findsOneWidget);
       });
+
+      testWidgets(
+        'keeps all counts inside a narrow desktop panel at double text size',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          const locale = Locale('pl');
+          final labels = lookupAppLocalizations(locale);
+          await pumpTab(tester, locale: locale);
+
+          expect(tester.takeException(), isNull);
+          final panel = tester.getRect(find.byType(DesktopStageCreatorView));
+          for (final label in [
+            labels.profileVideosLabel,
+            labels.profileFollowersLabel,
+            labels.profileFollowingStatLabel,
+          ]) {
+            final rect = tester.getRect(find.text(label));
+            expect(rect.left, greaterThanOrEqualTo(panel.left));
+            expect(rect.right, lessThanOrEqualTo(panel.right));
+          }
+        },
+      );
 
       testWidgets('no identifier that belongs to someone else', (
         tester,
