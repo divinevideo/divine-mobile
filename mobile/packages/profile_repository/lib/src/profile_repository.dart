@@ -3721,17 +3721,10 @@ class ProfileRepository implements ProfileReader {
         final chunk = chunks[index];
         try {
           responses[index] = await getBulkProfilesFromApi(chunk);
-        } on FunnelcakeApiException catch (e) {
-          if (e.statusCode == 429) {
+        } on Exception catch (e) {
+          if (e is FunnelcakeApiException && e.statusCode == 429) {
             rateLimited = true;
           }
-          Log.warning(
-            'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '
-            '(${chunk.length} pubkeys): $e',
-            name: 'ProfileRepository.fetchBatchProfiles',
-            category: LogCategory.api,
-          );
-        } on Exception catch (e) {
           Log.warning(
             'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '
             '(${chunk.length} pubkeys): $e',

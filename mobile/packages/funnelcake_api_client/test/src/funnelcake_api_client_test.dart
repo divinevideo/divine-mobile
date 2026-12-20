@@ -7770,7 +7770,7 @@ void main() {
         final result = await client.getBulkProfiles(pubkeys);
 
         expect(requestSizes, [100, 100, 100, 100, 100]);
-        expect(peakInFlight, lessThanOrEqualTo(4));
+        expect(peakInFlight, equals(4));
         expect(result.profiles, hasLength(500));
       });
 

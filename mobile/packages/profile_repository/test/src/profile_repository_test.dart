@@ -9859,7 +9859,7 @@ void main() {
           );
 
           expect(requestedSizes, [100, 100, 100, 100, 100]);
-          expect(peakInFlight, lessThanOrEqualTo(4));
+          expect(peakInFlight, equals(4));
           expect(result, hasLength(500));
           verifyNever(() => mockNostrClient.fetchProfile(any()));
         },
@@ -9961,6 +9961,8 @@ void main() {
           final chunk0First = pubkeys[0];
           final dispatchedBatches = <List<String>>[];
           final relayRequested = <String>[];
+          final releaseOtherChunks = Completer<void>();
+          final waveStarted = Completer<void>();
 
           when(
             () => mockUserProfilesDao.getProfilesByPubkeys(any()),
@@ -9971,6 +9973,9 @@ void main() {
           ) async {
             final batch = invocation.positionalArguments.first as List<String>;
             dispatchedBatches.add(batch);
+            if (dispatchedBatches.length == 4 && !waveStarted.isCompleted) {
+              waveStarted.complete();
+            }
             if (batch.first == chunk0First) {
               throw const FunnelcakeApiException(
                 message: 'Too Many Requests',
@@ -9978,6 +9983,7 @@ void main() {
                 url: 'https://api.divine.video/api/users/bulk',
               );
             }
+            await releaseOtherChunks.future;
             return BulkProfilesResponse(
               profiles: {
                 for (final pk in batch)
@@ -10014,9 +10020,13 @@ void main() {
             funnelcakeApiClient: mockFunnelcakeClient,
           );
 
-          final result = await repoWithFunnelcake.fetchBatchProfiles(
+          final resultFuture = repoWithFunnelcake.fetchBatchProfiles(
             pubkeys: pubkeys,
           );
+          await waveStarted.future;
+          await pumpEventQueue();
+          releaseOtherChunks.complete();
+          final result = await resultFuture;
 
           // 4 concurrent workers start chunks 0..3; chunk 0 gets 429 so
           // chunk 4 is never dispatched.
