@@ -34,6 +34,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
@@ -206,7 +207,7 @@ void main() {
       ) async {
         final video = VideoEvent(
           id: videoIdFor(1),
-          pubkey: videoIdFor(2),
+          pubkey: testPubkeyFromSeed(2),
           createdAt: 1750000000,
           timestamp: now,
           content: '',
