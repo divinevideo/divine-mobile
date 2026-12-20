@@ -36,6 +36,14 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
       _video.textTrackRefs.any((ref) => ref.isNotEmpty) ||
       (_video.textTrackRef != null && _video.textTrackRef!.isNotEmpty);
 
+  /// Whether cues from [source] may be edited and saved as this video's
+  /// track: a generated track stands in only when the video names none.
+  bool _canEdit(SubtitleFetchSource? source) => switch (source) {
+    null || SubtitleFetchSource.ref || SubtitleFetchSource.embedded => true,
+    SubtitleFetchSource.autoTranscript ||
+    SubtitleFetchSource.translation => !_hasExplicitTrackRefs,
+  };
+
   /// Loads existing subtitle cues for the video.
   ///
   /// Emits [SubtitleEditorStatus.loading] then either:
@@ -57,8 +65,15 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     try {
       final result = await _repository.loadCues(_video);
       if (isClosed) return;
-      if (_hasExplicitTrackRefs &&
-          result.source == SubtitleFetchSource.autoTranscript) {
+      if (!_canEdit(result.source)) {
+        // The repository never serves a generated track for a video with
+        // refs, so reaching this is a bug there: report it, open nothing.
+        addError(
+          StateError(
+            'loadCues served ${result.source} for a video with text-track refs',
+          ),
+          StackTrace.current,
+        );
         emit(
           state.copyWith(
             status: SubtitleEditorStatus.unavailable,
