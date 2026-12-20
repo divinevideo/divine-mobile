@@ -280,7 +280,7 @@ class ScheduledPostCoordinator {
       if (_acting.contains(post.eventId)) continue;
       if (_repository.shouldPublishDirectly(post, now)) {
         if (!_repository.isClientPublishBackingOff(post, now)) {
-          await _publishHeldPost(post);
+          await _publishDuePost(post);
         }
       } else if (_repository.isSubmitDue(post, now)) {
         await _repository.submit(post.eventId);
@@ -328,7 +328,7 @@ class ScheduledPostCoordinator {
       if (_stop) return;
       if (_acting.contains(post.eventId)) continue;
       if (_withdrawing.contains(post.eventId)) continue;
-      await _publishHeldPost(post);
+      await _publishDuePost(post);
     }
   }
 
@@ -392,9 +392,39 @@ class ScheduledPostCoordinator {
     };
   }
 
+  /// Holds a sweep's broadcast across planning and any change of event id.
+  /// A Library action may arrive after the sweep checked [_acting]. Keep
+  /// its answer available even if success retires the row before it resumes.
+  final _broadcasts = <String, ({bool heldByRelay, Future<bool> published})>{};
+
+  Future<void> _publishDuePost(ScheduledPost post) async {
+    final done = Completer<bool>();
+    final broadcast = (
+      heldByRelay: post.status == ScheduledPostStatus.scheduled,
+      published: done.future,
+    );
+    _broadcasts[post.eventId] = broadcast;
+    var published = false;
+    try {
+      // The snapshot can predate an action that has already finished.
+      final current = await _repository.getById(post.eventId);
+      if (_stop || current == null || current.status != post.status) return;
+      published = await _publishHeldPost(
+        current,
+        onRedate: (id) => _broadcasts[id] = broadcast,
+      );
+    } finally {
+      _broadcasts.removeWhere((_, result) => result == broadcast);
+      done.complete(published);
+    }
+  }
+
   /// Broadcasts a held [post] from this device. A transient failure leaves
   /// the row for the next sweep; the relay may still publish it meanwhile.
-  Future<bool> _publishHeldPost(ScheduledPost post) async {
+  Future<bool> _publishHeldPost(
+    ScheduledPost post, {
+    void Function(String)? onRedate,
+  }) async {
     var row = post;
     // A row that was never handed off is broadcast from here up to
     // directPublishLead before its time, and it carries created_at ==
@@ -410,7 +440,7 @@ class ScheduledPostCoordinator {
       final plan = await _planImmediateBroadcast(post);
       if (_stop || plan == null) return false;
       row = plan.redate
-          ? await _redateForImmediateBroadcast(plan.post) ?? plan.post
+          ? await _redateForImmediateBroadcast(plan.post, onRedate) ?? plan.post
           : plan.post;
     }
     if (_stop) return false;
@@ -419,7 +449,12 @@ class ScheduledPostCoordinator {
     try {
       outcome = await _broadcast(event, isRetry: true);
     } on AccountRestrictedPublishException catch (e) {
-      await _repository.markFailed(row.eventId, e.reason);
+      // A waiting action must still withdraw a relay-held post. A local
+      // rejection says nothing about whether the relay already published it.
+      if (_broadcasts[row.eventId]?.heldByRelay != true ||
+          !_acting.contains(row.eventId)) {
+        await _repository.markFailed(row.eventId, e.reason);
+      }
       return false;
     }
     if (outcome != EventPublishOutcome.published) {
@@ -432,8 +467,9 @@ class ScheduledPostCoordinator {
       return false;
     }
     if (_disposed) return true;
-    await _repository.markPublished(row.eventId);
-    await _finalizePublished(row.eventId);
+    if (await _repository.markPublished(row.eventId)) {
+      await _finalizePublished(row.eventId);
+    }
     return true;
   }
 
@@ -488,12 +524,14 @@ class ScheduledPostCoordinator {
   /// signer refuses, leaving the original row in place.
   Future<ScheduledPost?> _redateForImmediateBroadcast(
     ScheduledPost post,
+    void Function(String)? onRedate,
   ) async {
     final now = _now().toUtc().millisecondsSinceEpoch ~/ 1000;
     if (post.publishAt <= now) return post;
     final signed = await _resign(post, createdAt: now);
     if (_stop || signed == null) return null;
     if (signed.id == post.eventId) return post;
+    onRedate?.call(signed.id);
     final replacement = await _repository.enqueue(
       event: signed,
       draftId: post.draftId,
@@ -728,8 +766,9 @@ class ScheduledPostCoordinator {
   Future<ScheduledPostActionOutcome> _whileHolding(
     String eventId,
     Future<ScheduledPostActionOutcome> Function(void Function(String) hold)
-    action,
-  ) async {
+    action, {
+    bool cancelling = false,
+  }) async {
     final held = <String>[];
     void hold(String id) {
       if (_acting.add(id)) held.add(id);
@@ -737,6 +776,14 @@ class ScheduledPostCoordinator {
 
     hold(eventId);
     try {
+      // A cancel can still ask the relay whether this post went live.
+      // Every replacement must wait before it signs another copy.
+      final broadcast = _broadcasts[eventId];
+      if (broadcast != null && !(cancelling && broadcast.heldByRelay)) {
+        final published = await broadcast.published;
+        if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
+        if (published) return ScheduledPostActionOutcome.alreadyPublished;
+      }
       return await action(hold);
     } finally {
       held.forEach(_acting.remove);
@@ -765,8 +812,13 @@ class ScheduledPostCoordinator {
   Future<ScheduledPostActionOutcome> cancel(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
     return _whileHolding(eventId, (_) async {
+      final broadcast = _broadcasts[eventId]?.published;
       final post = await _repository.getById(eventId);
-      if (post == null) return ScheduledPostActionOutcome.done;
+      if (post == null) {
+        return broadcast != null && await broadcast
+            ? ScheduledPostActionOutcome.alreadyPublished
+            : ScheduledPostActionOutcome.done;
+      }
       if (post.status == ScheduledPostStatus.published) {
         return ScheduledPostActionOutcome.alreadyPublished;
       }
@@ -774,12 +826,15 @@ class ScheduledPostCoordinator {
       switch (await _repository.cancelOnServer(
         eventId,
         stillOwner: () => _ownsOutbox,
+        pendingBroadcast: broadcast,
       )) {
         case ScheduledPostCancelOutcome.cancelled:
           await _finalizeCancelled(post);
           return ScheduledPostActionOutcome.done;
         case ScheduledPostCancelOutcome.alreadyPublished:
-          await _finalizePublished(post.eventId);
+          if (broadcast == null || !_awaitingSeries.contains(eventId)) {
+            await _finalizePublished(post.eventId);
+          }
           return ScheduledPostActionOutcome.alreadyPublished;
         case ScheduledPostCancelOutcome.unavailable:
           // The relay never heard the withdrawal, so the row stays as it is
@@ -791,7 +846,7 @@ class ScheduledPostCoordinator {
         case ScheduledPostCancelOutcome.failure:
           return ScheduledPostActionOutcome.failed;
       }
-    });
+    }, cancelling: true);
   }
 
   /// Moves [eventId] to [newPublishAt]: a newly signed event replaces the

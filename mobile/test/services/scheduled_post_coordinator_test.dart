@@ -76,6 +76,7 @@ void main() {
   late List<Event> broadcasts;
   late EventPublishOutcome broadcastOutcome;
   late Object? broadcastError;
+  late Future<void> Function()? duringBroadcast;
   late List<(Event, String?)> recorded;
   late List<(Event, ScheduledPost?)> seriesAppends;
   late SeriesEpisodeOutcome seriesOutcome;
@@ -105,6 +106,7 @@ void main() {
     broadcasts = [];
     broadcastOutcome = EventPublishOutcome.published;
     broadcastError = null;
+    duringBroadcast = null;
     recorded = [];
     seriesAppends = [];
     seriesOutcome = SeriesEpisodeOutcome.settled;
@@ -127,6 +129,7 @@ void main() {
       repository: repository,
       broadcast: (event, {isRetry = false}) async {
         expect(isRetry, isTrue, reason: 'held events are retries');
+        await duringBroadcast?.call();
         final error = broadcastError;
         if (error != null) throw error;
         broadcasts.add(event);
@@ -2023,6 +2026,156 @@ void main() {
           ),
         );
       });
+    });
+
+    group('a Library action during a fallback broadcast', () {
+      late Event event;
+      late Completer<void> started;
+      late Completer<void> release;
+
+      setUp(() {
+        event = buildEvent(collab: true, series: 'plants');
+        now = publishAt.add(const Duration(minutes: 7));
+        started = Completer<void>();
+        release = Completer<void>();
+        duringBroadcast = () {
+          duringBroadcast = null;
+          started.complete();
+          return release.future;
+        };
+      });
+
+      void verifyPublishedOnce() {
+        expect(recorded.single.$1.id, event.id);
+        verify(() => draftService.deleteDraft('draft-1')).called(1);
+        verify(
+          () => inviteService.sendInvites(
+            collaboratorPubkeys: {collaborator},
+            creatorPubkey: owner,
+            videoAddress: '34236:$owner:video-1',
+            title: 'Plants',
+            thumbnailUrl: 'https://cdn.example.com/thumb.jpg',
+            relayHint: 'wss://relay.divine.video',
+          ),
+        ).called(1);
+      }
+
+      final actions = {
+        'cancel': () => coordinator.cancel(event.id),
+        'reschedule': () => coordinator.reschedule(
+          event.id,
+          now.add(const Duration(hours: 1)),
+        ),
+        'publishNow': () => coordinator.publishNow(event.id),
+      };
+
+      for (final MapEntry(key: name, value: act) in actions.entries) {
+        test('$name cannot replace or retire a direct broadcast', () async {
+          await enqueue(event);
+          stubAccepted();
+          final sweep = coordinator.sweep();
+          await started.future;
+          final action = act();
+          await pumpEventQueue();
+          release.complete();
+          await sweep;
+
+          expect(await action, ScheduledPostActionOutcome.alreadyPublished);
+          expect(signCalls, 0);
+          expect(broadcasts.single.id, event.id);
+          expect(seriesAppends.single.$1.id, event.id);
+          expect(await repository.list(), isEmpty);
+          verifyNever(() => client.schedule(any()));
+          verifyNever(() => client.cancel(any()));
+          verifyPublishedOnce();
+        });
+      }
+
+      test(
+        'cancel leaves only the series retry after a direct broadcast',
+        () async {
+          await enqueue(event);
+          seriesOutcome = SeriesEpisodeOutcome.retryLater;
+          final sweep = coordinator.sweep();
+          await started.future;
+          final cancelling = coordinator.cancel(event.id);
+          await pumpEventQueue();
+          release.complete();
+          await sweep;
+
+          expect(await cancelling, ScheduledPostActionOutcome.alreadyPublished);
+          expect(seriesAppends.single.$1.id, event.id);
+          expect(
+            repository.isAwaitingSeries((await repository.list()).single),
+            isTrue,
+          );
+          seriesOutcome = SeriesEpisodeOutcome.settled;
+          await coordinator.sweep();
+          expect(await repository.list(), isEmpty);
+          verifyPublishedOnce();
+        },
+      );
+
+      test('cancel can withdraw after an unconfirmed broadcast', () async {
+        await enqueue(event);
+        broadcastOutcome = EventPublishOutcome.transientFailure;
+        final sweep = coordinator.sweep();
+        await started.future;
+        final cancelling = coordinator.cancel(event.id);
+        await pumpEventQueue();
+        expect(await repository.getById(event.id), isNotNull);
+        release.complete();
+        await sweep;
+
+        expect(await cancelling, ScheduledPostActionOutcome.done);
+        expect(await repository.list(), isEmpty);
+        expect(seriesAppends, isEmpty);
+        expect(recorded, isEmpty);
+      });
+
+      for (final restricted in [false, true]) {
+        test(
+          'a late ${restricted ? 'restriction' : 'success'} keeps the relay-confirmed series retry',
+          () async {
+            await enqueue(event, status: ScheduledPostStatus.scheduled);
+            seriesOutcome = SeriesEpisodeOutcome.retryLater;
+            final sweep = coordinator.sweep();
+            await started.future;
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelConflict('published'),
+            );
+            when(() => client.list()).thenAnswer(
+              (_) async => ScheduleListLoaded([
+                serverEntry(event, ScheduledPostServerState.published),
+              ]),
+            );
+            final cancelling = coordinator.cancel(event.id);
+            await pumpEventQueue();
+            if (restricted) {
+              broadcastError = const AccountRestrictedPublishException(
+                reason: 'blocked: account suspended',
+                source: AccountRestrictionSource.webSocket,
+              );
+            }
+            release.complete();
+            await sweep;
+            expect(
+              await cancelling,
+              ScheduledPostActionOutcome.alreadyPublished,
+            );
+
+            expect(
+              repository.isAwaitingSeries((await repository.list()).single),
+              isTrue,
+            );
+            expect(seriesAppends.single.$1.id, event.id);
+            seriesOutcome = SeriesEpisodeOutcome.settled;
+            await coordinator.sweep();
+            expect(await repository.list(), isEmpty);
+            verifyPublishedOnce();
+          },
+        );
+      }
     });
 
     group('an action racing a sweep', () {

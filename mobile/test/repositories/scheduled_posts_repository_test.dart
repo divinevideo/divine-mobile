@@ -1072,6 +1072,66 @@ void main() {
     });
 
     group('row bookkeeping', () {
+      final lateWrites = {
+        'markPublished': (String id) => repository.markPublished(id),
+        'markFailed': (String id) => repository.markFailed(id, 'blocked'),
+        'requeue': (String id) => repository.requeue(id),
+      };
+
+      for (final MapEntry(key: name, value: write) in lateWrites.entries) {
+        test(
+          'a late $name does not wake the outbox for a retired row',
+          () async {
+            final event = buildEvent();
+            await repository.enqueue(event: event, draftId: 'draft-1');
+            await repository.delete(event.id);
+            var changes = 0;
+            final subscription = repository.changes.listen((_) => changes++);
+            addTearDown(subscription.cancel);
+
+            await write(event.id);
+            await pumpEventQueue();
+
+            expect(changes, 0);
+            expect(await repository.list(), isEmpty);
+          },
+        );
+
+        test('a late $name preserves a series retry', () async {
+          final event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          await repository.markPublished(event.id);
+          await repository.markAwaitingSeries(event.id);
+
+          await write(event.id);
+
+          expect(
+            repository.isAwaitingSeries((await repository.list()).single),
+            isTrue,
+          );
+        });
+      }
+
+      test('a late hand-off cannot reset a series retry', () async {
+        final event = buildEvent();
+        await repository.enqueue(event: event, draftId: 'draft-1');
+        when(() => client.schedule(any())).thenAnswer((_) async {
+          await repository.markPublished(event.id);
+          await repository.markAwaitingSeries(event.id);
+          return ScheduleSubmitAccepted(
+            eventId: event.id,
+            publishAt: event.createdAt,
+          );
+        });
+
+        await repository.submit(event.id);
+
+        expect(
+          repository.isAwaitingSeries((await repository.list()).single),
+          isTrue,
+        );
+      });
+
       test('markPublished, markFailed, requeue and delete', () async {
         final event = buildEvent();
         await repository.enqueue(event: event, draftId: 'draft-1');

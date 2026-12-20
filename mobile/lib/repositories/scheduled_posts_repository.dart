@@ -225,35 +225,34 @@ class ScheduledPostsRepository {
     }
 
     final result = await _client.schedule(decodeEvent(post));
-    final attemptedAt = _now();
-    switch (result) {
-      case ScheduleSubmitAccepted():
-        await _dao.updateStatus(
-          eventId: eventId,
-          status: ScheduledPostStatus.scheduled,
-          clearFailureReason: true,
-          attemptedAt: attemptedAt,
-        );
-        _notify();
-        return const ScheduledPostSubmitResult.submitted();
-      case ScheduleSubmitRejected(:final kind, :final message):
-        await _dao.updateStatus(
-          eventId: eventId,
-          status: ScheduledPostStatus.failed,
-          failureReason: message,
-          attemptedAt: attemptedAt,
-        );
-        _notify();
-        return ScheduledPostSubmitResult.rejected(kind: kind, message: message);
-      case ScheduleSubmitTransientFailure(:final reason, :final unavailable):
-        await _dao.updateStatus(
-          eventId: eventId,
-          failureReason: unavailable ? '$_unavailablePrefix$reason' : reason,
-          attemptedAt: attemptedAt,
-        );
-        _notify();
-        return ScheduledPostSubmitResult.retryLater(reason);
-    }
+    final (status, reason, outcome) = switch (result) {
+      ScheduleSubmitAccepted() => (
+        ScheduledPostStatus.scheduled,
+        null,
+        const ScheduledPostSubmitResult.submitted(),
+      ),
+      ScheduleSubmitRejected(:final kind, :final message) => (
+        ScheduledPostStatus.failed,
+        message,
+        ScheduledPostSubmitResult.rejected(kind: kind, message: message),
+      ),
+      ScheduleSubmitTransientFailure(:final reason, :final unavailable) => (
+        ScheduledPostStatus.pendingSubmit,
+        unavailable ? '$_unavailablePrefix$reason' : reason,
+        ScheduledPostSubmitResult.retryLater(reason),
+      ),
+    };
+    final applied = await _updateActive(
+      eventId,
+      status: status,
+      expected: ScheduledPostStatus.pendingSubmit,
+      attemptedAt: _now(),
+      failureReason: reason,
+    );
+    // A stale rejection must not send the caller down its delete path.
+    return applied
+        ? outcome
+        : const ScheduledPostSubmitResult.retryLater('not_pending');
   }
 
   /// Whether a `pendingSubmit` row's backoff has elapsed at [now].
@@ -478,9 +477,11 @@ class ScheduledPostsRepository {
   /// Only a `scheduled` row is on the relay's side: a `pendingSubmit` row
   /// was never handed off and a `failed` row is terminal there, so both are
   /// cancelled locally without a round trip (as is a relay 404).
+  /// [pendingBroadcast] reports whether a racing fallback published it.
   Future<ScheduledPostCancelOutcome> cancelOnServer(
     String eventId, {
     bool Function()? stillOwner,
+    Future<bool>? pendingBroadcast,
   }) async {
     bool owned() => stillOwner?.call() ?? true;
     // A hand-off still in flight can yet leave the relay holding the post,
@@ -488,16 +489,23 @@ class ScheduledPostsRepository {
     await _handOffs[eventId]?.future;
     if (!owned()) return ScheduledPostCancelOutcome.failure;
     final post = await _dao.getById(eventId);
-    if (post == null) return ScheduledPostCancelOutcome.cancelled;
-
-    if (post.status == ScheduledPostStatus.published) {
+    if (post?.status == ScheduledPostStatus.published) {
       return ScheduledPostCancelOutcome.alreadyPublished;
     }
 
-    final result = post.status == ScheduledPostStatus.scheduled
+    final result = post?.status == ScheduledPostStatus.scheduled
         ? await cancelRemote(eventId, stillOwner: stillOwner)
         : ScheduledPostCancelOutcome.cancelled;
     if (!owned()) return ScheduledPostCancelOutcome.failure;
+
+    // A relay confirmation can settle the post immediately. Otherwise
+    // don't withdraw the only copy while a direct broadcast may succeed.
+    if (result != ScheduledPostCancelOutcome.alreadyPublished &&
+        pendingBroadcast != null &&
+        await pendingBroadcast) {
+      return ScheduledPostCancelOutcome.alreadyPublished;
+    }
+    if (post == null) return ScheduledPostCancelOutcome.cancelled;
 
     // A sync can find the post live during either the DELETE or the
     // conflict lookup. Never overwrite that verdict or its series marker.
@@ -582,14 +590,40 @@ class ScheduledPostsRepository {
     return state;
   }
 
-  Future<void> markPublished(String eventId) async {
-    await _dao.updateStatus(
-      eventId: eventId,
-      status: ScheduledPostStatus.published,
-      clearFailureReason: true,
-    );
-    _notify();
+  /// An in-flight broadcast or hand-off can finish after another path
+  /// settled the row. Never overwrite a series retry or notify for a row
+  /// that was already retired.
+  Future<bool> _updateActive(
+    String eventId, {
+    required ScheduledPostStatus status,
+    ScheduledPostStatus? expected,
+    String? failureReason,
+    DateTime? attemptedAt,
+    bool resetAttempts = false,
+  }) async {
+    final changed = await _dao.transaction(() async {
+      final current = await _dao.getById(eventId);
+      if (current == null ||
+          current.status == ScheduledPostStatus.published ||
+          current.status == ScheduledPostStatus.cancelled ||
+          (expected != null && current.status != expected)) {
+        return false;
+      }
+      return _dao.updateStatus(
+        eventId: eventId,
+        status: status,
+        failureReason: failureReason,
+        clearFailureReason: failureReason == null,
+        attemptedAt: attemptedAt,
+        resetAttempts: resetAttempts,
+      );
+    });
+    if (changed) _notify();
+    return changed;
   }
+
+  Future<bool> markPublished(String eventId) =>
+      _updateActive(eventId, status: ScheduledPostStatus.published);
 
   /// Kept as the stored reason of a published row that only waits to join its
   /// series.
@@ -609,25 +643,19 @@ class ScheduledPostsRepository {
       post.status == ScheduledPostStatus.published &&
       post.failureReason == _awaitingSeriesReason;
 
-  Future<void> markFailed(String eventId, String reason) async {
-    await _dao.updateStatus(
-      eventId: eventId,
-      status: ScheduledPostStatus.failed,
-      failureReason: reason,
-    );
-    _notify();
-  }
+  Future<bool> markFailed(String eventId, String reason) => _updateActive(
+    eventId,
+    status: ScheduledPostStatus.failed,
+    failureReason: reason,
+  );
 
   /// Returns a failed row to the queue for a fresh run of hand-off attempts.
-  Future<void> requeue(String eventId) async {
-    await _dao.updateStatus(
-      eventId: eventId,
-      status: ScheduledPostStatus.pendingSubmit,
-      clearFailureReason: true,
-      resetAttempts: true,
-    );
-    _notify();
-  }
+  Future<bool> requeue(String eventId) => _updateActive(
+    eventId,
+    status: ScheduledPostStatus.pendingSubmit,
+    expected: ScheduledPostStatus.failed,
+    resetAttempts: true,
+  );
 
   Future<void> delete(String eventId) async {
     await _dao.deleteById(eventId);
