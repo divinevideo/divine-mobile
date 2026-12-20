@@ -106,12 +106,14 @@ String _redactSqliteBoundValues(String text) {
 /// The `secret=` query parameter authenticates the NIP-46 pairing handshake
 /// and must never reach logs. Bare scheme mentions in prose (such as
 /// `Initiating nostrconnect:// session...` or backticked `` `bunker://` ``)
-/// do not match. Once a URI starts, apostrophes, parentheses, braces and
-/// brackets stay part of the redacted token: they may occur inside query
-/// parameters or relay addresses. This can consume adjacent closing
-/// punctuation in prose.
+/// do not match. A double-quoted URI is redacted through its closing quote
+/// (respecting escapes), keeping surrounding JSON fields. For an unquoted
+/// URI, redact through the end of the line: malformed pasted values may
+/// include spaces or punctuation, so a token boundary can expose a secret.
 final RegExp nip46PairingUrlPattern = RegExp(
-  r'''(?:nostrconnect|bunker)://[^\s'"`<>)}\]][^\s"`<>]*''',
+  r'''(")(?:nostrconnect|bunker)://(?=[^\s'"`<>)}\]])'''
+  r'''(?:\\[^\r\n]|[^"\\\r\n])*(?=")|'''
+  r'''(?:nostrconnect|bunker)://[^\s'"`<>)}\]][^\r\n]*''',
   caseSensitive: false,
 );
 
@@ -124,7 +126,10 @@ final _mayCarryNip46PairingUrl = RegExp(
 /// [redactedNostrPrivateKey].
 String redactNip46PairingUrls(String text) {
   if (!_mayCarryNip46PairingUrl.hasMatch(text)) return text;
-  return text.replaceAll(nip46PairingUrlPattern, redactedNostrPrivateKey);
+  return text.replaceAllMapped(
+    nip46PairingUrlPattern,
+    (match) => '${match[1] ?? ''}$redactedNostrPrivateKey',
+  );
 }
 
 /// [text] with every secret the log sink knows removed: NIP-46 pairing URIs,

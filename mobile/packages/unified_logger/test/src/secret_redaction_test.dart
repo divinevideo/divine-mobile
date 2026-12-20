@@ -230,6 +230,25 @@ void main() {
       expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
     });
 
+    test('redacts malformed unquoted URLs to the end of the line', () {
+      const withSpace = 'bunker://$pubkey?name=A B&secret=$secret';
+      const withQuote = 'bunker://$pubkey?name=A"B&secret=$secret';
+      for (final uri in [withSpace, withQuote]) {
+        expect(
+          redactLogSecrets('URL: $uri\nNext diagnostic'),
+          'URL: [REDACTED]\nNext diagnostic',
+        );
+      }
+    });
+
+    test('redacts JSON-quoted URLs with whitespace and escaped quotes', () {
+      final json = jsonEncode({
+        'url': 'bunker://$pubkey?name=A "B"&secret=$secret',
+        'ok': true,
+      });
+      expect(redactLogSecrets(json), '{"url":"[REDACTED]","ok":true}');
+    });
+
     test('redacts a pasted URI containing unencoded braces', () {
       const uri = 'bunker://$pubkey?name=App{Beta}&secret=$secret';
 
