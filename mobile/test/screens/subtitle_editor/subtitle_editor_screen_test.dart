@@ -217,7 +217,7 @@ void main() {
 
     testWidgets(
       'shows load error without cues or save when an edited video track '
-      'cannot be loaded (#9003)',
+      'only resolved to the automatic transcript (#9003)',
       (tester) async {
         final repo = _MockSubtitleRepository();
         final editedVideo = _video().copyWith(
@@ -233,7 +233,9 @@ void main() {
         );
         when(() => repo.loadCues(any())).thenAnswer(
           (_) async => const SubtitleFetchResult(
-            SubtitleFetchStatus.unavailable,
+            SubtitleFetchStatus.available,
+            cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+            source: SubtitleFetchSource.autoTranscript,
           ),
         );
 
@@ -257,6 +259,7 @@ void main() {
         expect(find.text(l10n.subtitleEditorRetry), findsOneWidget);
         expect(find.text(l10n.subtitleEditorSave), findsNothing);
         expect(cueTextFields(l10n), findsNothing);
+        expect(find.text('auto transcript'), findsNothing);
 
         await tester.tap(find.text(l10n.subtitleEditorRetry));
         await tester.pumpAndSettle();
