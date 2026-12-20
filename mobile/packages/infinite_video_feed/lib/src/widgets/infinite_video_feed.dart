@@ -2336,7 +2336,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         if (!ownsFailover() || !_viewerAllowsPlayback(controller)) return;
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
-          _staleDetector.resetGrace();
+          _staleDetector.start(index, controller);
         }
       }
     } on Object catch (e, stackTrace) {
@@ -2477,7 +2477,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         }
         if (index == _currentIndex && _isActive) {
           _watchdog.start(index, controller);
-          _staleDetector.resetGrace();
+          _staleDetector.start(index, controller);
         }
       }
       if (!controller.state.hasError) _processingRetryAttempts.remove(index);
