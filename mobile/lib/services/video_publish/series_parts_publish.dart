@@ -253,7 +253,15 @@ class SeriesPartsPublish {
         )
         .remainingSeriesPlan;
     if (plan.windows.isEmpty) {
-      return progressed.seriesPartsPublished > 0 && timeline.windows.isEmpty
+      // An encoded render may end one frame before the edited timeline.
+      // Only forgive rounding beyond the render, never an unpublished gap.
+      final hasUnpublishedFootage = timeline.windows.any(
+        (part) =>
+            part.start < rendered.duration ||
+            part.end - rendered.duration >
+                VideoEditorConstants.keyframeTolerance,
+      );
+      return progressed.seriesPartsPublished > 0 && !hasUnpublishedFootage
           ? const PublishSuccess()
           : const PublishError(PublishErrorKind.generic);
     }

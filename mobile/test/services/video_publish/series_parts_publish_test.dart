@@ -1079,20 +1079,32 @@ void main() {
         );
       }
 
-      test('adding the final pending episode completes the retry without a new cut', () async {
-        final retry = _seriesDraft(
-          seriesPartsPublished: 3,
-          seriesEpisodeNotAdded: 'episode',
-          seriesPublishedUntil: const Duration(seconds: 20),
-        );
-        final result = await publisher(addEpisode: (_, _) async => true)
-            .publish(
-              retry,
-              (_) async => const PublishSuccess(),
+      for (final (shortfall, completes) in [
+        (0, true),
+        (10, true),
+        (34, false),
+      ]) {
+        test(
+          'retry with a pending final episode and a ${shortfall}ms '
+          'shortfall ${completes ? 'completes' : 'keeps the draft'}',
+          () async {
+            final encodedDuration = Duration(milliseconds: 20000 - shortfall);
+            final retry = _seriesDraft(
+              seriesPartsPublished: 3,
+              seriesEpisodeNotAdded: 'episode',
+              seriesPublishedUntil: encodedDuration,
+            ).copyWith(finalRenderedClip: _clip('render', encodedDuration));
+            final result = await publisher(addEpisode: (_, _) async => true)
+                .publish(retry, (_) async => fail('published another episode'));
+
+            expect(
+              result,
+              completes ? isA<PublishSuccess>() : isA<PublishError>(),
             );
-        expect(result, isA<PublishSuccess>());
-        expect(cuts, isEmpty);
-      });
+            expect(cuts, isEmpty);
+          },
+        );
+      }
 
       test('cuts the rest from where the parts out end when a cut moved '
           'since', () async {

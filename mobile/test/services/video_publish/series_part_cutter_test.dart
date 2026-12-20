@@ -222,6 +222,35 @@ void main() {
         );
       });
 
+      for (final existing in [false, true]) {
+        test('a failed proof preserves pre-existing cuts only (existing: '
+            '$existing)', () async {
+          final cut = File(
+            path.join(outputDirectory.path, 'render_part_6300-12600.mp4'),
+          );
+          if (existing) cut.writeAsStringSync('cached cut');
+          final cutter = SeriesPartCutter(
+            render: (outputPath, _) async {
+              if (existing) fail('rendered a cached cut');
+              File(outputPath).writeAsStringSync('new cut');
+            },
+            prove: ({
+              required clip,
+              required clips,
+              required editorStateHistory,
+            }) async => throw StateError('proof unavailable'),
+            outputDirectory: () async => outputDirectory,
+          );
+
+          await expectLater(
+            cutter.cut(_seriesDraft(), _window, 'publish_1_part2'),
+            throwsStateError,
+          );
+          expect(cut.existsSync(), existing);
+          if (existing) expect(cut.readAsStringSync(), 'cached cut');
+        });
+      }
+
       for (final renderAttested in [false, true]) {
         test('keeps the composed render provenance when attested=$renderAttested', () async {
           const proofHash =
