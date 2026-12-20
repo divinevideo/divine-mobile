@@ -570,6 +570,24 @@ void main() {
           expect(hasProfileWrites, equals([false]));
         },
       );
+
+      test(
+        'reports nothing when the connection fails for a stale session',
+        () async {
+          final channelFactory = FakeWebSocketChannelFactory(
+            readyError: Exception('handshake failed'),
+          );
+          sessionCurrent = false;
+
+          await buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+          ).checkExistingProfile(testPubkey);
+
+          expect(channelFactory.createdChannels, hasLength(1));
+          expect(hasProfileWrites, isEmpty);
+        },
+      );
     });
 
     group('connectToFallbackRelays', () {
