@@ -1,0 +1,345 @@
+// ABOUTME: Regression tests for #10281 — removing an account from the device
+// ABOUTME: cleans up local DM/account data even when key deletion disposes
+// ABOUTME: the cached SecureKeyContainer held by AuthService.
+
+import 'dart:convert';
+
+import 'package:cache_sync/cache_sync.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_key_manager/nostr_key_manager.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Nip19, generatePrivateKey;
+import 'package:openvine/models/known_account.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/relay_discovery_service.dart';
+import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test_setup.dart';
+import 'support/auth_service_test_harness.dart';
+
+class _MockRelayDiscoveryService extends Mock
+    implements RelayDiscoveryService {}
+
+class _RecordingCacheDao implements CacheDao {
+  final Map<String, String> store = {};
+  final List<String> deletedPrefixes = [];
+
+  @override
+  Future<CacheEntry?> readEntry(String key) async {
+    final payload = store[key];
+    return payload == null
+        ? null
+        : CacheEntry(payload: payload, isStale: false);
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async {
+    store[key] = payload;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    store.remove(key);
+  }
+
+  @override
+  Future<void> deletePrefix(String prefix) async {
+    deletedPrefixes.add(prefix);
+    store.removeWhere((key, _) => key.startsWith(prefix));
+  }
+
+  @override
+  Future<int> totalPayloadBytes() async =>
+      store.values.fold<int>(0, (sum, v) => sum + v.length);
+
+  @override
+  Future<void> evictOldest(int bytesToFree) async {}
+}
+
+/// A real [SecureKeyStorage] that keeps its cached [SecureKeyContainer] across
+/// [clearCache] calls, preserving the exact aliasing condition from #10281
+/// where [AuthService] holds the same container instance that
+/// [SecureKeyStorage.deleteOwnedLoginStrict] disposes during pre-flight key
+/// deletion.
+class _SharedCacheSecureKeyStorage extends SecureKeyStorage {
+  _SharedCacheSecureKeyStorage()
+    : super(securityConfig: SecurityConfig.desktop);
+
+  @override
+  void clearCache() {
+    // Intentionally keep the cached container so _currentKeyContainer and
+    // SecureKeyStorage._cachedKeyContainer remain the same object.
+  }
+}
+
+void main() {
+  setupTestEnvironment();
+
+  group('AuthService account removal cleanup (#10281)', () {
+    late _MockRelayDiscoveryService discovery;
+    late _RecordingCacheDao cacheDao;
+    late List<({String? userPubkey, bool deleteUserData, bool forgetAccount})>
+    databaseCleanups;
+
+    setUp(() async {
+      AuthServiceChannelMocks.install();
+      SharedPreferences.setMockInitialValues({kKnownAccountsKey: '[]'});
+      cacheDao = _RecordingCacheDao();
+      await CacheSync.init(dao: cacheDao);
+      databaseCleanups = [];
+      discovery = _MockRelayDiscoveryService();
+      when(() => discovery.discoverRelays(any())).thenAnswer(
+        (_) async =>
+            RelayDiscoveryResult.failure('No network in removal tests'),
+      );
+      when(() => discovery.clearCache(any())).thenAnswer((_) async {});
+    });
+
+    tearDown(() async {
+      AuthServiceChannelMocks.remove();
+    });
+
+    Future<UserDataCleanupService> createCleanupService() async {
+      final prefs = await SharedPreferences.getInstance();
+      return UserDataCleanupService(prefs)
+        ..onDatabaseCleanup =
+            ({
+              String? userPubkey,
+              bool deleteUserData = false,
+              bool preserveActiveSession = false,
+              bool forgetAccount = false,
+            }) async {
+              databaseCleanups.add((
+                userPubkey: userPubkey,
+                deleteUserData: deleteUserData,
+                forgetAccount: forgetAccount,
+              ));
+            };
+    }
+
+    Future<AuthService> createAuthService({
+      SecureKeyStorage? keyStorage,
+      UserDataCleanupService? cleanupService,
+    }) async {
+      final cleanup = cleanupService ?? await createCleanupService();
+      return AuthService(
+        backgroundActivityManager: BackgroundActivityManager(),
+        userDataCleanupService: cleanup,
+        keyStorage:
+            keyStorage ??
+            SecureKeyStorage(securityConfig: SecurityConfig.desktop),
+        flutterSecureStorage: const FlutterSecureStorage(),
+        relayDiscoveryService: discovery,
+        profileCheckIndexerUrl: 'unsupported://profile.invalid',
+      );
+    }
+
+    Future<void> seedAccountLocalState(String pubkeyHex) async {
+      await CacheSync.write<String>(
+        key: '$pubkeyHex:dm_conversations',
+        value: '{"conversations":1}',
+        toJson: (value) => value,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('dm_last_sync_$pubkeyHex', '2026-01-01T00:00:00Z');
+    }
+
+    Future<void> expectAccountFullyCleaned({
+      required AuthService authService,
+      required SecureKeyStorage keyStorage,
+      required String pubkeyHex,
+      required String npub,
+    }) async {
+      expect(authService.isAuthenticated, isFalse);
+      expect(authService.currentIdentity, isNull);
+      expect(authService.currentPublicKeyHex, isNull);
+      expect(await keyStorage.hasKeys(), isFalse);
+
+      expect(
+        databaseCleanups,
+        contains((
+          userPubkey: pubkeyHex,
+          deleteUserData: false,
+          forgetAccount: true,
+        )),
+        reason:
+            'DM conversations and messages must be cleared for the removed '
+            'account with forgetAccount: true',
+      );
+      verify(() => discovery.clearCache(npub)).called(1);
+      expect(cacheDao.deletedPrefixes, contains(pubkeyHex));
+      expect(
+        cacheDao.store.containsKey('$pubkeyHex:dm_conversations'),
+        isFalse,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      final knownAccounts = (jsonDecode(
+        prefs.getString(kKnownAccountsKey) ?? '[]',
+      ) as List<dynamic>).cast<Map<String, dynamic>>();
+      expect(
+        knownAccounts.any((account) => account['pubkeyHex'] == pubkeyHex),
+        isFalse,
+      );
+    }
+
+    test('removing an imported nsec account immediately cleans up local data '
+        'even when key deletion disposes the cached container', () async {
+      final keyStorage = _SharedCacheSecureKeyStorage();
+      final authService = await createAuthService(keyStorage: keyStorage);
+      addTearDown(authService.dispose);
+
+      final privateKeyHex = generatePrivateKey();
+      final nsec = Nip19.encodePrivateKey(privateKeyHex);
+      final importResult = await authService.importFromNsec(nsec);
+      expect(importResult.success, isTrue);
+
+      final pubkeyHex = authService.currentPublicKeyHex!;
+      final npub = authService.currentNpub!;
+      await seedAccountLocalState(pubkeyHex);
+
+      await authService.signOut(
+        deleteKeys: true,
+        abortOnKeyDeletionFailure: true,
+      );
+
+      await expectAccountFullyCleaned(
+        authService: authService,
+        keyStorage: keyStorage,
+        pubkeyHex: pubkeyHex,
+        npub: npub,
+      );
+    });
+
+    test('removing a newly created account immediately cleans up local data '
+        'even when key deletion disposes the cached container', () async {
+      final keyStorage = _SharedCacheSecureKeyStorage();
+      final authService = await createAuthService(keyStorage: keyStorage);
+      addTearDown(authService.dispose);
+
+      await ignoringDiscoveryErrors(authService.createAnonymousAccount);
+      expect(authService.isAuthenticated, isTrue);
+
+      final pubkeyHex = authService.currentPublicKeyHex!;
+      final npub = authService.currentNpub!;
+      await seedAccountLocalState(pubkeyHex);
+
+      await authService.signOut(
+        deleteKeys: true,
+        abortOnKeyDeletionFailure: true,
+      );
+
+      await expectAccountFullyCleaned(
+        authService: authService,
+        keyStorage: keyStorage,
+        pubkeyHex: pubkeyHex,
+        npub: npub,
+      );
+    });
+
+    test(
+      'removing an imported account with real SecureKeyStorage cleans up '
+      'local data in the same session and after cold-start restore',
+      () async {
+        // Session 1: import key and remove immediately with unmodified
+        // SecureKeyStorage.
+        final keyStorage1 = SecureKeyStorage(
+          securityConfig: SecurityConfig.desktop,
+        );
+        final auth1 = await createAuthService(keyStorage: keyStorage1);
+        addTearDown(auth1.dispose);
+
+        final nsec1 = Nip19.encodePrivateKey(generatePrivateKey());
+        expect((await auth1.importFromNsec(nsec1)).success, isTrue);
+        final pubkey1 = auth1.currentPublicKeyHex!;
+        final npub1 = auth1.currentNpub!;
+        await seedAccountLocalState(pubkey1);
+
+        await auth1.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+
+        await expectAccountFullyCleaned(
+          authService: auth1,
+          keyStorage: keyStorage1,
+          pubkeyHex: pubkey1,
+          npub: npub1,
+        );
+
+        // Session 2 -> cold-start restore (primaryReadBeforeFence: true keeps
+        // AuthService._currentKeyContainer identical to SecureKeyStorage's
+        // cached container) -> immediate removal.
+        databaseCleanups.clear();
+        cacheDao.deletedPrefixes.clear();
+        reset(discovery);
+        when(() => discovery.discoverRelays(any())).thenAnswer(
+          (_) async =>
+              RelayDiscoveryResult.failure('No network in removal tests'),
+        );
+        when(() => discovery.clearCache(any())).thenAnswer((_) async {});
+
+        final keyStorage2a = SecureKeyStorage(
+          securityConfig: SecurityConfig.desktop,
+        );
+        final auth2a = await createAuthService(keyStorage: keyStorage2a);
+        final nsec2 = Nip19.encodePrivateKey(generatePrivateKey());
+        expect((await auth2a.importFromNsec(nsec2)).success, isTrue);
+        final pubkey2 = auth2a.currentPublicKeyHex!;
+        final npub2 = auth2a.currentNpub!;
+        await auth2a.dispose();
+
+        final keyStorage2b = SecureKeyStorage(
+          securityConfig: SecurityConfig.desktop,
+        );
+        final auth2b = await createAuthService(keyStorage: keyStorage2b);
+        addTearDown(auth2b.dispose);
+        await auth2b.initialize();
+        expect(auth2b.isAuthenticated, isTrue);
+        expect(auth2b.currentPublicKeyHex, pubkey2);
+        await seedAccountLocalState(pubkey2);
+
+        await auth2b.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+
+        await expectAccountFullyCleaned(
+          authService: auth2b,
+          keyStorage: keyStorage2b,
+          pubkeyHex: pubkey2,
+          npub: npub2,
+        );
+      },
+    );
+
+    test('removing a newly created account with real SecureKeyStorage cleans '
+        'up local data immediately', () async {
+      final keyStorage = SecureKeyStorage(
+        securityConfig: SecurityConfig.desktop,
+      );
+      final authService = await createAuthService(keyStorage: keyStorage);
+      addTearDown(authService.dispose);
+
+      await ignoringDiscoveryErrors(authService.createAnonymousAccount);
+      expect(authService.isAuthenticated, isTrue);
+
+      final pubkeyHex = authService.currentPublicKeyHex!;
+      final npub = authService.currentNpub!;
+      await seedAccountLocalState(pubkeyHex);
+
+      await authService.signOut(
+        deleteKeys: true,
+        abortOnKeyDeletionFailure: true,
+      );
+
+      await expectAccountFullyCleaned(
+        authService: authService,
+        keyStorage: keyStorage,
+        pubkeyHex: pubkeyHex,
+        npub: npub,
+      );
+    });
+  });
+}

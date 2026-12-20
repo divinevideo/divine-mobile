@@ -740,13 +740,14 @@ extension _AccountSignOut on AuthService {
     bool runTeardownCallbacks = true,
   }) async {
     final pubkeyAtSignOutStart = _currentKeyContainer?.publicKeyHex;
+    final npubAtSignOutStart = _currentKeyContainer?.npub;
     Log.info(
       'signOut: starting — '
       'authSource=${_authSource.name}, '
       'deleteKeys=$deleteKeys, '
       'abortOnKeyDeletionFailure=$abortOnKeyDeletionFailure, '
       'deleteLocalUserData=$deleteLocalUserData, '
-      'currentPubkey=${pubkeyForLogs(_currentKeyContainer?.publicKeyHex, whenNull: "null")}',
+      'currentPubkey=${pubkeyForLogs(pubkeyAtSignOutStart, whenNull: "null")}',
       name: 'AuthService',
       category: LogCategory.auth,
     );
@@ -767,9 +768,11 @@ extension _AccountSignOut on AuthService {
       // Clear TOS acceptance on any logout - user must re-accept when logging
       // back in
       final prefs = await SharedPreferences.getInstance();
-      final currentPubkey = _currentKeyContainer?.publicKeyHex;
-
-      final leavingNpub = _currentKeyContainer?.npub;
+      // Reuse the identifiers captured before _deleteSignOutLogin: deleting
+      // the stored login disposes SecureKeyStorage's cached container, which
+      // can be the same object held in _currentKeyContainer (#10281).
+      final currentPubkey = pubkeyAtSignOutStart;
+      final leavingNpub = npubAtSignOutStart;
       if (!deleteKeys && leavingNpub != null) {
         await prefs.setString(
           kSessionRecoveryAnchorKey,
@@ -820,7 +823,7 @@ extension _AccountSignOut on AuthService {
       await prefs.remove(SharedPreferencesRelayStorage.defaultKey);
       await prefs.remove(SharedPreferencesRelayStorage.defaultRemovedRelaysKey);
 
-      await _relayDiscoveryService.clearCache(_currentKeyContainer?.npub ?? '');
+      await _relayDiscoveryService.clearCache(leavingNpub ?? '');
 
       // Failed ordinary cleanup can leave drafts awaiting archival. Keep their
       // attribution so a later account sweep retries instead of orphaning them.
