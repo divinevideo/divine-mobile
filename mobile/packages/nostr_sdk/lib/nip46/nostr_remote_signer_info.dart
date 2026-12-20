@@ -226,9 +226,16 @@ class NostrRemoteSignerInfo {
     String bunkerUrlText, {
     String? nsec,
   }) {
-    var uri = Uri.parse(bunkerUrlText);
-
-    var pars = uri.queryParametersAll;
+    final Uri uri;
+    final Map<String, List<String>> pars;
+    try {
+      uri = Uri.parse(bunkerUrlText);
+      pars = uri.queryParametersAll;
+    } on FormatException {
+      // FormatException includes its source. The pasted URI may contain a
+      // pairing credential or a client private key.
+      throw const FormatException('Invalid bunker URL');
+    }
 
     var remoteSignerPubkey = uri.host;
 
