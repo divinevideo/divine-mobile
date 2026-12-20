@@ -307,6 +307,22 @@ void main() {
         expect(copied.pendingRepublish, isTrue);
         expect(copied.name, equals(list.name));
       });
+
+      test('drops preview videos when the previews they came from change', () {
+        final video = VideoEvent(
+          id: 'a' * 64,
+          pubkey: 'd' * 64,
+          createdAt: 1750000000,
+          content: '',
+          timestamp: now,
+        );
+        final list = createSubject().copyWith(thumbnailVideos: [video]);
+
+        expect(list, isNot(createSubject()));
+        expect(list.copyWith(name: 'Renamed').thumbnailVideos, [video]);
+        expect(list.copyWith(thumbnailUrls: const []).thumbnailVideos, isEmpty);
+        expect(list.copyWith(videoEventIds: const []).thumbnailVideos, isEmpty);
+      });
     });
 
     group('toJson', () {
