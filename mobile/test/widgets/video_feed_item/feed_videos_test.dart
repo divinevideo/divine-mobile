@@ -379,6 +379,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   bool hasMore = false,
   bool isLoadingMore = false,
   Key? feedKey,
+  bool replaceInPlaceOnAdvance = false,
   ViewTrafficSource trafficSource = ViewTrafficSource.unknown,
   String? sourceDetail,
   int feedSessionRevision = 0,
@@ -419,6 +420,7 @@ Future<ProviderContainer> _pumpFeedVideos(
         releaseNeighboursWhenInactive: releaseNeighboursWhenInactive,
         hasMore: hasMore,
         isLoadingMore: isLoadingMore,
+        replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
         onActiveVideoChanged: onActiveVideoChanged,
       );
     }
@@ -434,6 +436,7 @@ Future<ProviderContainer> _pumpFeedVideos(
       hasMore: hasMore,
       isLoadingMore: isLoadingMore,
       showTopScrim: showTopScrim,
+      replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
       onActiveVideoChanged: onActiveVideoChanged,
     );
   }
@@ -2660,11 +2663,13 @@ void main() {
       addTearDown(analytics.dispose);
       final first = _makeVideo();
       final second = _makeVideo(id: 'b' * 64);
+      var activeIndex = 0;
       await _pumpFeedVideos(
         tester,
         videos: [first, second],
         feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
           ..stub(const FeedAutoAdvanceState(enabled: true)),
+        onActiveVideoChanged: (_, index) => activeIndex = index,
         additionalOverrides: [
           consumptionAnalyticsTrackerProvider.overrideWithValue(
             ConsumptionAnalyticsTracker(analytics: () => analytics),
@@ -2678,6 +2683,51 @@ void main() {
           )
           .singleWhere((listener) => listener.videoId == first.id);
       recovery.onSkipBrokenVideo();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(activeIndex, equals(1));
+      expect(analytics.events, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('automatic broken-video recovery cuts straight to the next '
+        'video when replacing in place', (tester) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      final first = _makeVideo();
+      final second = _makeVideo(id: 'b' * 64);
+      await _pumpFeedVideos(
+        tester,
+        videos: [first, second],
+        replaceInPlaceOnAdvance: true,
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.state<InfiniteVideoFeedState>(
+        find.byType(InfiniteVideoFeed),
+      );
+      final positions = <double>[];
+      feed.pagePositionListenable.addListener(
+        () => positions.add(feed.pagePositionListenable.value),
+      );
+      final recovery = tester
+          .widgetList<FeedAutoAdvancePastErrorListener>(
+            find.byType(FeedAutoAdvancePastErrorListener),
+          )
+          .singleWhere((listener) => listener.videoId == first.id);
+
+      recovery.onSkipBrokenVideo();
+
+      // The cut lands before any frame is drawn, in a single position update.
+      expect(feed.currentIndex, equals(1));
+      expect(positions, equals([1.0]));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(analytics.events, isEmpty);
