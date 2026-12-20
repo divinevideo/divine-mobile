@@ -482,6 +482,7 @@ void main() {
       String? displayNameHint,
       String? avatarUrlHint,
       MyProfileState? myProfileState,
+      MyProfileBloc? myProfileBloc,
       bool provideMyProfileBloc = true,
       PeopleListsState? peopleListsState,
       BackgroundPublishState? backgroundPublishState,
@@ -554,15 +555,21 @@ void main() {
 
       if (isOwnProfile) {
         if (provideMyProfileBloc) {
-          final mockMyProfileBloc = _MockMyProfileBloc();
-          final state =
-              myProfileState ??
-              (profile != null
-                  ? MyProfileUpdated(profile: profile)
-                  : const MyProfileInitial());
-          when(() => mockMyProfileBloc.state).thenReturn(state);
+          final MyProfileBloc effectiveMyProfileBloc;
+          if (myProfileBloc != null) {
+            effectiveMyProfileBloc = myProfileBloc;
+          } else {
+            final mockMyProfileBloc = _MockMyProfileBloc();
+            final state =
+                myProfileState ??
+                (profile != null
+                    ? MyProfileUpdated(profile: profile)
+                    : const MyProfileInitial());
+            when(() => mockMyProfileBloc.state).thenReturn(state);
+            effectiveMyProfileBloc = mockMyProfileBloc;
+          }
           header = BlocProvider<MyProfileBloc>.value(
-            value: mockMyProfileBloc,
+            value: effectiveMyProfileBloc,
             child: header,
           );
         }
@@ -5315,6 +5322,67 @@ void main() {
 
         expect(findIdentitySkeletonizer(tester).enabled, isFalse);
       });
+
+      testWidgets(
+        'new profile settles out of identity skeleton immediately when '
+        'fetchFreshProfile returns null without waiting for the 7s timeout',
+        (tester) async {
+          final profileReader = createMockProfileRepository();
+          final fetchCompleter = Completer<UserProfile?>();
+          final watchController = StreamController<UserProfile?>.broadcast();
+
+          when(
+            () => profileReader.getCachedProfile(pubkey: testUserHex),
+          ).thenAnswer((_) async => null);
+          when(
+            () => profileReader.watchProfile(pubkey: testUserHex),
+          ).thenAnswer((_) => watchController.stream);
+          when(
+            () => profileReader.fetchFreshProfile(pubkey: testUserHex),
+          ).thenAnswer((_) => fetchCompleter.future);
+          when(
+            () => profileReader.isConfirmedMissing(testUserHex),
+          ).thenReturn(true);
+
+          final bloc =
+              MyProfileBloc(
+                  profileRepository: profileReader,
+                  pubkey: testUserHex,
+                )
+                ..add(const MyProfileSubscriptionRequested())
+                ..add(const MyProfileFetchRequested());
+
+          try {
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: true,
+                myProfileBloc: bloc,
+              ),
+            );
+            await tester.pump();
+            watchController.add(null);
+            await tester.pump();
+
+            // While the remote fetch is still in flight, the skeleton stays on.
+            expect(findIdentitySkeletonizer(tester).enabled, isTrue);
+
+            // As soon as fetchFreshProfile resolves to null, the skeleton drops
+            // without advancing the 7-second fallback timer.
+            fetchCompleter.complete(null);
+            await tester.pump();
+            await tester.pump();
+
+            expect(findIdentitySkeletonizer(tester).enabled, isFalse);
+          } finally {
+            if (!fetchCompleter.isCompleted) fetchCompleter.complete(null);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await watchController.close();
+            await tester.pump();
+            await tester.runAsync(bloc.close);
+          }
+        },
+      );
 
       testWidgets(
         'skeleton dissolves to fallback after the 7s timeout — even when '

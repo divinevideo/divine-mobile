@@ -108,6 +108,7 @@ void main() {
     late _MockRelayDiscoveryService discoveryService;
     late List<List<DiscoveredRelay>> userRelaysWrites;
     late List<bool> hasProfileWrites;
+    late List<Event> discoveredProfileEvents;
     late List<(String, List<String>)> externalRelayCalls;
     late NostrIdentity? identity;
     late bool sessionCurrent;
@@ -118,15 +119,28 @@ void main() {
       discoveryService = _MockRelayDiscoveryService();
       userRelaysWrites = [];
       hasProfileWrites = [];
+      discoveredProfileEvents = [];
       externalRelayCalls = [];
       identity = null;
       sessionCurrent = true;
       bootstrapCallback = null;
     });
 
+    Event buildSignedKind0Event({
+      String privateKey = testPrivateKey,
+      String pubkey = testPubkey,
+      int kind = EventKind.metadata,
+      String content = '{"name":"alice","display_name":"Alice"}',
+    }) {
+      final event = Event(pubkey, kind, const <List<String>>[], content);
+      event.sign(privateKey);
+      return event;
+    }
+
     RelayDiscoveryOrchestrator buildOrchestrator({
       WebSocketChannelFactory? profileCheckChannelFactory,
       String? profileCheckIndexerUrl,
+      Future<void> Function(Event event)? onExistingProfileDiscovered,
     }) => RelayDiscoveryOrchestrator(
       relayDiscoveryService: discoveryService,
       primaryRelayUrl: primaryRelayUrl,
@@ -134,6 +148,9 @@ void main() {
       currentIdentity: () => identity,
       onUserRelays: userRelaysWrites.add,
       onHasExistingProfile: hasProfileWrites.add,
+      onExistingProfileDiscovered:
+          onExistingProfileDiscovered ??
+          (event) async => discoveredProfileEvents.add(event),
       userRelaysDiscoveredCallback: () =>
           (pubkey, urls) => externalRelayCalls.add((pubkey, urls)),
       bootstrapRelayListCallback: () => bootstrapCallback,
@@ -332,30 +349,139 @@ void main() {
         },
       );
 
-      test('reports true when the indexer returns a kind:0 EVENT', () async {
-        final channelFactory = _FakeWebSocketChannelFactory();
+      test(
+        'reports true and forwards verified kind:0 EVENT for caching',
+        () async {
+          final channelFactory = _FakeWebSocketChannelFactory();
+          final kind0 = buildSignedKind0Event();
 
-        final future = buildOrchestrator(
-          profileCheckChannelFactory: channelFactory,
-          profileCheckIndexerUrl: indexerUrl,
-        ).checkExistingProfile(testPubkey);
+          final future = buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+          ).checkExistingProfile(testPubkey);
 
-        // Let connect() finish so the inbound stream listener is attached
-        // before the frame is pushed — the channel stream is broadcast and
-        // drops events that arrive with no listener.
-        await pumpEventQueue();
-        channelFactory.lastChannel.simulateMessage(
-          jsonEncode(<dynamic>[
-            'EVENT',
-            'sub',
-            <String, dynamic>{'kind': 0, 'pubkey': testPubkey},
-          ]),
-        );
-        await future;
+          // Let connect() finish so the inbound stream listener is attached
+          // before the frame is pushed — the channel stream is broadcast and
+          // drops events that arrive with no listener.
+          await pumpEventQueue();
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', kind0.toJson()]),
+          );
+          await future;
 
-        expect(hasProfileWrites, equals([true]));
-        expect(channelFactory.createdChannels, hasLength(1));
-      });
+          expect(hasProfileWrites, equals([true]));
+          expect(discoveredProfileEvents, hasLength(1));
+          expect(discoveredProfileEvents.single.id, equals(kind0.id));
+          expect(discoveredProfileEvents.single.pubkey, equals(testPubkey));
+          expect(
+            discoveredProfileEvents.single.content,
+            equals('{"name":"alice","display_name":"Alice"}'),
+          );
+          expect(channelFactory.createdChannels, hasLength(1));
+        },
+      );
+
+      test(
+        'rejects unsigned, mismatched, and non-kind-0 frames without caching '
+        'or reporting an existing profile',
+        () async {
+          final channelFactory = _FakeWebSocketChannelFactory();
+          const otherPrivateKey =
+              '1111111111111111111111111111111111111111111111111111111111111111';
+          final otherPubkey = getPublicKey(otherPrivateKey);
+          final wrongAuthorEvent = buildSignedKind0Event(
+            privateKey: otherPrivateKey,
+            pubkey: otherPubkey,
+          );
+          final wrongKindEvent = buildSignedKind0Event(
+            kind: EventKind.textNote,
+          );
+          final tamperedEvent = buildSignedKind0Event().toJson()
+            ..['content'] = '{"name":"tampered"}';
+
+          final future = buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+          ).checkExistingProfile(testPubkey);
+
+          await pumpEventQueue();
+          // Unsigned minimal frame
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>[
+              'EVENT',
+              'sub',
+              <String, dynamic>{'kind': 0, 'pubkey': testPubkey},
+            ]),
+          );
+          // Signed by a different pubkey
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', wrongAuthorEvent.toJson()]),
+          );
+          // Wrong kind
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', wrongKindEvent.toJson()]),
+          );
+          // Tampered content (fails id/signature verification)
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', tamperedEvent]),
+          );
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EOSE', 'sub']),
+          );
+          await future;
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        },
+      );
+
+      test(
+        'keeps hasExistingProfile true when caching the discovered profile '
+        'throws',
+        () async {
+          final channelFactory = _FakeWebSocketChannelFactory();
+          final kind0 = buildSignedKind0Event();
+
+          final future = buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+            onExistingProfileDiscovered: (_) async {
+              throw Exception('db locked');
+            },
+          ).checkExistingProfile(testPubkey);
+
+          await pumpEventQueue();
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', kind0.toJson()]),
+          );
+          await future;
+
+          expect(hasProfileWrites, equals([true]));
+        },
+      );
+
+      test(
+        'ignores profile check result and skips caching for a stale session',
+        () async {
+          final channelFactory = _FakeWebSocketChannelFactory();
+          final kind0 = buildSignedKind0Event();
+
+          final future = buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+          ).checkExistingProfile(testPubkey);
+
+          await pumpEventQueue();
+          sessionCurrent = false;
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', kind0.toJson()]),
+          );
+          await future;
+
+          expect(hasProfileWrites, isEmpty);
+          expect(discoveredProfileEvents, isEmpty);
+        },
+      );
 
       test('uses an opaque subscription id for the profile check', () async {
         final channelFactory = _FakeWebSocketChannelFactory();

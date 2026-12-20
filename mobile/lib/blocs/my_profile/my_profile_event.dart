@@ -34,7 +34,10 @@ final class MyProfileSubscriptionRequested extends MyProfileEvent {
 /// The result is written to the local DB by [ProfileRepository], which
 /// triggers the watch stream from [MyProfileSubscriptionRequested].
 ///
-/// Non-fatal if it fails — the stream continues showing cached data.
+/// When a cached profile is already displayed, a null or failing fetch leaves
+/// it intact. When no profile is displayed yet, the handler settles to
+/// [MyProfileError] so loading skeletons resolve immediately instead of
+/// waiting for a UI fallback timeout.
 final class MyProfileFetchRequested extends MyProfileEvent {
   const MyProfileFetchRequested();
 }

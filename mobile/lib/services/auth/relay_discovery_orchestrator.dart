@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/models/auth_service_callbacks.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,6 +64,7 @@ class RelayDiscoveryOrchestrator {
     required UserRelaysDiscoveredCallback? Function()
     userRelaysDiscoveredCallback,
     required BootstrapRelayListCallback? Function() bootstrapRelayListCallback,
+    ExistingProfileDiscoveredCallback? onExistingProfileDiscovered,
     String? profileCheckIndexerUrl,
     WebSocketChannelFactory? profileCheckChannelFactory,
   }) : _relayDiscoveryService = relayDiscoveryService,
@@ -73,6 +75,7 @@ class RelayDiscoveryOrchestrator {
        _onHasExistingProfile = onHasExistingProfile,
        _userRelaysDiscoveredCallback = userRelaysDiscoveredCallback,
        _bootstrapRelayListCallback = bootstrapRelayListCallback,
+       _onExistingProfileDiscovered = onExistingProfileDiscovered,
        _profileCheckIndexerUrl = profileCheckIndexerUrl,
        _profileCheckChannelFactory = profileCheckChannelFactory;
 
@@ -84,6 +87,7 @@ class RelayDiscoveryOrchestrator {
   final void Function(bool hasProfile) _onHasExistingProfile;
   final UserRelaysDiscoveredCallback? Function() _userRelaysDiscoveredCallback;
   final BootstrapRelayListCallback? Function() _bootstrapRelayListCallback;
+  final ExistingProfileDiscoveredCallback? _onExistingProfileDiscovered;
   final String? _profileCheckIndexerUrl;
 
   /// Test seam: injects the WebSocket transport used by [checkExistingProfile].
@@ -325,7 +329,10 @@ class RelayDiscoveryOrchestrator {
   /// Uses a direct WebSocket connection to an indexer relay (purplepag.es
   /// indexes kind 0 events) to check for existing profiles. The outcome is
   /// reported via [onHasExistingProfile]; a null [pubkeyHex] (no key
-  /// container) reports `false` without any network traffic.
+  /// container) reports `false` without any network traffic. When a verified
+  /// kind-0 event is found, it is also handed to
+  /// [_onExistingProfileDiscovered] so it can be cached locally instead of
+  /// being discarded.
   Future<void> checkExistingProfile(String? pubkeyHex) async {
     if (pubkeyHex == null) {
       _onHasExistingProfile(false);
@@ -348,19 +355,24 @@ class RelayDiscoveryOrchestrator {
         relayStatus,
         channelFactory: _profileCheckChannelFactory,
       );
-      final completer = Completer<bool>();
+      final completer = Completer<Event?>();
       final subscriptionId = StringUtil.rndSecureNameStr(16);
 
       relay.onMessage = (relay, json) async {
         if (json.isEmpty) return;
         final messageType = json[0] as String;
         if (messageType == 'EVENT' && json.length >= 3) {
-          if (!completer.isCompleted) {
-            completer.complete(true);
+          final event = _parseVerifiedKind0Event(
+            json[2],
+            indexerUrl,
+            pubkeyHex,
+          );
+          if (event != null && !completer.isCompleted) {
+            completer.complete(event);
           }
         } else if (messageType == 'EOSE') {
           if (!completer.isCompleted) {
-            completer.complete(false);
+            completer.complete(null);
           }
         }
       };
@@ -374,17 +386,28 @@ class RelayDiscoveryOrchestrator {
 
       final connected = await relay.connect();
       if (!connected) {
-        _onHasExistingProfile(false);
+        if (_isSessionCurrent(pubkeyHex)) {
+          _onHasExistingProfile(false);
+        }
         return;
       }
 
-      bool hasProfile;
+      Event? discoveredEvent;
       try {
-        hasProfile = await completer.future.timeout(
+        discoveredEvent = await completer.future.timeout(
           const Duration(seconds: 10),
-          onTimeout: () => false,
+          onTimeout: () => null,
         );
-        _onHasExistingProfile(hasProfile);
+        if (!_isSessionCurrent(pubkeyHex)) {
+          Log.info(
+            'Ignoring profile check result for stale session',
+            name: 'RelayDiscoveryOrchestrator',
+            category: LogCategory.auth,
+          );
+          await relay.send(<dynamic>['CLOSE', subscriptionId]);
+          return;
+        }
+        _onHasExistingProfile(discoveredEvent != null);
         await relay.send(<dynamic>['CLOSE', subscriptionId]);
       } finally {
         try {
@@ -396,6 +419,22 @@ class RelayDiscoveryOrchestrator {
         }
       }
 
+      if (discoveredEvent != null) {
+        final onDiscovered = _onExistingProfileDiscovered;
+        if (onDiscovered != null) {
+          try {
+            await onDiscovered(discoveredEvent);
+          } on Object catch (e) {
+            Log.warning(
+              '⚠️ Failed to cache discovered profile: $e',
+              name: 'RelayDiscoveryOrchestrator',
+              category: LogCategory.auth,
+            );
+          }
+        }
+      }
+
+      final hasProfile = discoveredEvent != null;
       Log.info(
         '${hasProfile ? "✅" : "📝"} Profile check: '
         'hasExistingProfile=$hasProfile',
@@ -403,7 +442,9 @@ class RelayDiscoveryOrchestrator {
         category: LogCategory.auth,
       );
     } catch (e) {
-      _onHasExistingProfile(false);
+      if (_isSessionCurrent(pubkeyHex)) {
+        _onHasExistingProfile(false);
+      }
 
       Log.warning(
         '⚠️ Profile check failed: $e - assuming no existing profile',
@@ -411,5 +452,57 @@ class RelayDiscoveryOrchestrator {
         category: LogCategory.auth,
       );
     }
+  }
+
+  /// Parses and verifies a kind-0 event frame received from [indexerUrl] for
+  /// [pubkeyHex]. Returns `null` if malformed, mismatched, or unsigned.
+  Event? _parseVerifiedKind0Event(
+    Object? rawEvent,
+    String indexerUrl,
+    String pubkeyHex,
+  ) {
+    void reject(String reason) {
+      Log.warning(
+        '  Rejecting kind-0 frame from $indexerUrl: $reason',
+        name: 'RelayDiscoveryOrchestrator',
+        category: LogCategory.auth,
+      );
+    }
+
+    if (rawEvent is! Map<String, dynamic>) {
+      reject('event payload is not a JSON object');
+      return null;
+    }
+
+    final Event event;
+    try {
+      event = Event.fromJson(rawEvent);
+    } on Object catch (e) {
+      reject('unparseable ($e)');
+      return null;
+    }
+
+    if (event.kind != EventKind.metadata) {
+      reject('kind ${event.kind}, expected ${EventKind.metadata}');
+      return null;
+    }
+    if (event.pubkey != pubkeyHex) {
+      reject(
+        'authored by ${pubkeyForLogs(event.pubkey)}, '
+        'asked for ${pubkeyForLogs(pubkeyHex)}',
+      );
+      return null;
+    }
+    // `isValid` recomputes the id; `isSigned` verifies the Schnorr signature.
+    // Both are needed before trusting an unmediated indexer WebSocket frame.
+    if (!event.isValid) {
+      reject('event id does not match its contents');
+      return null;
+    }
+    if (!event.isSigned) {
+      reject('missing or invalid signature');
+      return null;
+    }
+    return event;
   }
 }

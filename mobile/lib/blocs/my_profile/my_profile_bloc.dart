@@ -134,14 +134,20 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       pubkey: pubkey,
     );
     if (isClosed) return;
-    emit(
-      MyProfileLoading(
-        profile: cachedProfile,
-        extractedUsername: cachedProfile?.divineUsername,
-        externalNip05: cachedProfile?.externalNip05,
-        verifiedClaims: _claimsFromState(state),
-      ),
-    );
+    // If a concurrent MyProfileFetchRequested already settled without a
+    // profile while the cache read was in flight, keep that terminal state
+    // instead of resetting back to MyProfileLoading (which would re-arm the
+    // identity skeleton timer).
+    if (cachedProfile != null || state is! MyProfileError) {
+      emit(
+        MyProfileLoading(
+          profile: cachedProfile,
+          extractedUsername: cachedProfile?.divineUsername,
+          externalNip05: cachedProfile?.externalNip05,
+          verifiedClaims: _claimsFromState(state),
+        ),
+      );
+    }
 
     await emit.forEach<UserProfile?>(
       _profileRepository.watchProfile(pubkey: pubkey),
@@ -159,7 +165,12 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
           );
         }
         final currentProfile = _profileFromState(state);
-        if (currentProfile == null) return const MyProfileLoading();
+        if (currentProfile == null) {
+          // Keep an already-settled missing/error state rather than bouncing
+          // back to loading on subsequent empty Drift ticks.
+          if (state is MyProfileError) return state;
+          return const MyProfileLoading();
+        }
         return MyProfileLoading(
           profile: currentProfile,
           extractedUsername: currentProfile.divineUsername,
@@ -179,9 +190,19 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     Emitter<MyProfileState> emit,
   ) async {
     try {
-      await _profileRepository.fetchFreshProfile(pubkey: pubkey);
+      final freshProfile = await _profileRepository.fetchFreshProfile(
+        pubkey: pubkey,
+      );
+      if (isClosed) return;
+      if (freshProfile == null && _profileFromState(state) == null) {
+        emit(MyProfileError(errorType: _missingProfileErrorType()));
+      }
     } on Exception catch (e, stackTrace) {
       addError(e, stackTrace);
+      if (isClosed) return;
+      if (_profileFromState(state) == null) {
+        emit(const MyProfileError(errorType: MyProfileErrorType.networkError));
+      }
     }
   }
 

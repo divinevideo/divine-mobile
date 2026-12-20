@@ -115,6 +115,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     FlutterSecureStorage? flutterSecureStorage,
     OAuthConfig? oauthConfig,
     PreFetchFollowingCallback? preFetchFollowing,
+    ExistingProfileDiscoveredCallback? onExistingProfileDiscovered,
     AuthUrlLauncher? launchAuthUrl,
     String? profileCheckIndexerUrl,
     List<String>? indexerRelays,
@@ -131,6 +132,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
        _oauthClient = oauthClient,
        _flutterSecureStorage = flutterSecureStorage,
        _preFetchFollowing = preFetchFollowing,
+       _onExistingProfileDiscovered = onExistingProfileDiscovered,
        _launchAuthUrl = launchAuthUrl,
        _backgroundActivityManager = backgroundActivityManager,
        _profileCheckIndexerUrl = profileCheckIndexerUrl,
@@ -179,6 +181,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         currentIdentity: () => _currentIdentity,
         onUserRelays: (relays) => _userRelays = relays,
         onHasExistingProfile: (hasProfile) => _hasExistingProfile = hasProfile,
+        onExistingProfileDiscovered: _onExistingProfileDiscovered,
         userRelaysDiscoveredCallback: () => _onUserRelaysDiscovered,
         bootstrapRelayListCallback: () => _onBootstrapRelayListRequested,
       );
@@ -224,6 +227,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     reportError: _reportAuthError,
   );
   final PreFetchFollowingCallback? _preFetchFollowing;
+  final ExistingProfileDiscoveredCallback? _onExistingProfileDiscovered;
   final AuthUrlLauncher? _launchAuthUrl;
   final BackgroundActivityManager _backgroundActivityManager;
   final CrashReporter _crashReporter;
