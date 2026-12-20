@@ -119,7 +119,6 @@ void main() {
         expect(state.renderEditable.debugNeedsLayout, isFalse);
         expectUnderlinedMisspelling(state);
 
-        // Subsequent hit testing after layout also succeeds.
         await gesture.down(tester.getCenter(find.byType(DivineTextField)));
         await gesture.up();
         expect(tester.takeException(), isNull);
@@ -142,7 +141,6 @@ void main() {
         final controller = TextEditingController();
         final state = await pumpField(tester, controller, delegate);
 
-        // First apply a misspelling with the caret past the span.
         // iOS hides the underline when the caret touches either boundary.
         state.userUpdateTextEditingValue(
           const TextEditingValue(
@@ -160,7 +158,6 @@ void main() {
         );
         expectUnderlinedMisspelling(state);
 
-        // Now complete an empty (no-misspelling) result between frames.
         state.userUpdateTextEditingValue(
           const TextEditingValue(
             text: 'test',
