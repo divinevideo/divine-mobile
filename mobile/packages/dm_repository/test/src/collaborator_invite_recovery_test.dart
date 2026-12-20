@@ -60,8 +60,9 @@ OutgoingDm _inviteRow({
   required OutgoingWrapStatus self,
   DateTime? queuedAt,
   String videoAddress = _videoAddress,
+  String senderPubkey = _ownerPubkey,
 }) {
-  final rumor = Event(_ownerPubkey, 14, [
+  final rumor = Event(senderPubkey, 14, [
     [CollaboratorInviteTags.pubkey, collaboratorPubkey],
     [CollaboratorInviteTags.markerName, CollaboratorInviteTags.markerValue],
     [
@@ -200,6 +201,14 @@ void main() {
               collaboratorPubkey: _collaboratorB,
               recipient: OutgoingWrapStatus.pending,
               self: OutgoingWrapStatus.pending,
+              senderPubkey: _ownerPubkey.toUpperCase(),
+            ),
+            _inviteRow(
+              id: 'spoofed',
+              collaboratorPubkey: _collaboratorA,
+              recipient: OutgoingWrapStatus.failed,
+              self: OutgoingWrapStatus.failed,
+              senderPubkey: _collaboratorB,
             ),
             _inviteRow(
               id: 'self-only',
@@ -599,13 +608,13 @@ void main() {
       () {
         final upperCreator = _ownerPubkey.toUpperCase();
         final metadata = parseCollaboratorInviteRumor(
-          Event(_ownerPubkey, 14, [
+          Event(upperCreator, 14, [
             [
               CollaboratorInviteTags.markerName,
               CollaboratorInviteTags.markerValue,
             ],
             [CollaboratorInviteTags.address, '34236:$upperCreator:Video:1'],
-            [CollaboratorInviteTags.pubkey, _ownerPubkey],
+            [CollaboratorInviteTags.pubkey, upperCreator],
             [
               CollaboratorInviteTags.role,
               CollaboratorInviteTags.collaboratorRole,

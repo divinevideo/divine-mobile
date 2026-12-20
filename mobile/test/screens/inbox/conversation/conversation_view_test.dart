@@ -6746,11 +6746,13 @@ void main() {
         'renders collaborator invite card when sender matches creator '
         'case-insensitively',
         (tester) async {
-          final upperOtherPubkey = otherPubkey.toUpperCase();
+          const creatorPubkey =
+              'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd';
+          final upperCreator = creatorPubkey.toUpperCase();
           final message = DmMessage(
             id: '3333333333333333333333333333333333333333333333333333333333333333',
             conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
-            senderPubkey: otherPubkey,
+            senderPubkey: upperCreator,
             content: 'You were invited to collaborate.',
             createdAt: now.millisecondsSinceEpoch ~/ 1000,
             giftWrapId: '0000000011111111222222223333333344444444555555556666666677777777',
@@ -6758,10 +6760,10 @@ void main() {
               const ['divine', 'collab-invite'],
               [
                 'a',
-                '34236:$upperOtherPubkey:skate-loop',
+                '34236:$upperCreator:skate-loop',
                 'wss://relay.divine.video',
               ],
-              const ['p', otherPubkey],
+              const ['p', creatorPubkey],
               const ['role', 'Collaborator'],
               const ['title', 'Skate loop'],
             ],
@@ -6769,6 +6771,7 @@ void main() {
 
           await tester.pumpWidget(
             buildSubject(
+              counterparty: creatorPubkey,
               state: ConversationState(
                 status: ConversationStatus.loaded,
                 messages: [message],

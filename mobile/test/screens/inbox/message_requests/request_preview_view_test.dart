@@ -1325,14 +1325,13 @@ void main() {
       );
 
       testWidgets(
-        'renders invite card when sender matches address creator '
-        'case-insensitively',
+        'renders an outgoing invite as sent when sender pubkey casing differs',
         (tester) async {
-          final upperOtherPubkey = otherPubkey.toUpperCase();
+          final upperCurrentPubkey = currentPubkey.toUpperCase();
           final inviteMessage = DmMessage(
             id: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
             conversationId: conversationId,
-            senderPubkey: otherPubkey,
+            senderPubkey: upperCurrentPubkey,
             content: 'You were invited to collaborate.',
             createdAt: 1700000000,
             giftWrapId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
@@ -1340,10 +1339,10 @@ void main() {
               const ['divine', 'collab-invite'],
               [
                 'a',
-                '34236:$upperOtherPubkey:skate-loop',
+                '34236:$currentPubkey:skate-loop',
                 'wss://relay.divine.video',
               ],
-              const ['p', otherPubkey],
+              const ['p', currentPubkey],
               const ['role', 'Collaborator'],
               const ['title', 'Skate loop'],
             ],
@@ -1363,6 +1362,17 @@ void main() {
 
           expect(find.byType(CollaboratorInviteCard), findsOneWidget);
           expect(find.text('Skate loop'), findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteSentStatus), findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+          expect(
+            tester
+                .widget<CollaboratorInviteCard>(
+                  find.byType(CollaboratorInviteCard),
+                )
+                .collaboratorPubkey,
+            otherPubkey,
+          );
         },
       );
     });

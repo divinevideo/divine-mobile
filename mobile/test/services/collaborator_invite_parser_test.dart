@@ -210,7 +210,7 @@ void main() {
           ['p', creatorPubkey],
           ['role', 'Collaborator'],
           ['title', 'Skate loop'],
-        ]);
+        ], senderPubkey: upperCreator);
 
         final invite = CollaboratorInviteParser.parse(message);
 
