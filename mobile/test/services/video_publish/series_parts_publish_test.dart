@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
@@ -168,6 +169,26 @@ void main() {
       expect(part.thumbnailTimestamp, const Duration(seconds: 3));
       expect(part.customThumbnailPath, isNull);
       expect(part.proofManifestJson, isNull);
+    });
+
+    test('keeps selected caption mentions with the first episode', () {
+      final mention = CaptionMention(display: 'Alex', pubkey: 'a' * 64);
+      final series = _seriesDraft().copyWith(captionMentions: [mention]);
+      final first = seriesPartDraft(
+        series,
+        index: 0,
+        window: _windows[0],
+        video: _video('publish_1_part1'),
+      );
+      final later = seriesPartDraft(
+        series,
+        index: 1,
+        window: _windows[1],
+        video: _video('publish_1_part2'),
+      );
+
+      expect(first.captionMentions, [mention]);
+      expect(later.captionMentions, isEmpty);
     });
 
     group('closed captions', () {
@@ -545,6 +566,50 @@ void main() {
         );
       });
 
+      for (final missingMembership in [false, true]) {
+        test('checkpoints before cleanup when membership is '
+            '${missingMembership ? 'pending' : 'saved'}', () async {
+          const episode = '34236:example:episode';
+          final writes = <DivineVideoDraft>[];
+          when(() => drafts.saveDraft(any())).thenAnswer((invocation) async {
+            writes.add(
+              invocation.positionalArguments.single as DivineVideoDraft,
+            );
+          });
+          when(() => drafts.deleteDraft('publish_1_part1')).thenAnswer((
+            _,
+          ) async {
+            expect(writes, hasLength(1));
+            final checkpoint = writes.single;
+            expect(checkpoint.seriesPartsPublished, missingMembership ? 0 : 1);
+            expect(
+              checkpoint.seriesEpisodeNotAdded,
+              missingMembership ? episode : null,
+            );
+            throw const FileSystemException('cleanup unavailable');
+          });
+          final result = await publisher().publish(_seriesDraft(), (
+            part,
+          ) async {
+            if (part.id != 'publish_1_part1') {
+              return const PublishError(PublishErrorKind.serverUnreachable);
+            }
+            return PublishSuccess(
+              seriesEpisodeNotAdded: missingMembership ? episode : null,
+            );
+          });
+
+          expect(
+            result,
+            PublishError(
+              missingMembership
+                  ? PublishErrorKind.seriesEpisodeNotAdded
+                  : PublishErrorKind.serverUnreachable,
+            ),
+          );
+        });
+      }
+
       test('stops at a failed part, keeping the parts before it', () async {
         final published = <String>[];
 
@@ -563,6 +628,45 @@ void main() {
         ]);
         verify(() => drafts.deleteDraft('publish_1_part2')).called(1);
       });
+
+      for (final matchingWindow in [true, false]) {
+        test('reuses the saved proof only for the same render and window '
+            '(matches: $matchingWindow)', () async {
+          final dir = await Directory.systemTemp.createTemp('series_retry');
+          addTearDown(() => dir.delete(recursive: true));
+          final end = matchingWindow ? 6000 : 5000;
+          final cached = File('${dir.path}/render_part_0-$end.mp4')
+            ..writeAsStringSync('original episode');
+          final series = _seriesDraft();
+          final savedClip = _clip(
+            'publish_1_part1',
+            _windows.first.duration,
+          ).copyWith(video: EditorVideo.file(cached.path));
+          when(() => drafts.getDraftById('publish_1_part1')).thenAnswer(
+            (_) async => seriesPartDraft(
+              series,
+              index: 0,
+              window: _windows.first,
+              video: (clip: savedClip, proofManifestJson: 'original proof'),
+            ),
+          );
+          when(() => drafts.draftExists('publish_1_part1')).thenAnswer(
+            (_) async => true,
+          );
+
+          await publisher().publish(series, (part) async {
+            expect(
+              part.proofManifestJson,
+              matchingWindow ? 'original proof' : null,
+            );
+            if (matchingWindow) expect(part.finalRenderedClip, same(savedClip));
+            return const PublishError(PublishErrorKind.serverUnreachable);
+          });
+
+          expect(cuts, hasLength(matchingWindow ? 0 : 1));
+          expect(cached.readAsStringSync(), 'original episode');
+        });
+      }
 
       test('keeps the cut of a failed part that saved its draft, for the '
           'retry to post again', () async {

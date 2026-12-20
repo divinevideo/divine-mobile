@@ -83,9 +83,7 @@ class SeriesPartCutter {
       directory,
       renderPath == null
           ? '${partId}_${stamp}_cut.mp4'
-          : '${p.basenameWithoutExtension(renderPath)}_part_'
-                '${window.start.inMilliseconds}-'
-                '${window.end.inMilliseconds}.mp4',
+          : seriesPartCacheFilename(renderPath, window),
     );
     final hasCachedCut = File(cutPath).existsSync();
     var createdCut = false;

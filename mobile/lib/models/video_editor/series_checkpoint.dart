@@ -68,9 +68,9 @@ class SeriesCheckpoint {
     final posted = {
       for (final entry in _posted.entries) entry.key: [...entry.value],
     };
-    for (final (clip, start) in _clipStarts(clips)) {
+    for (final (clip, start, end) in _clipSpans(clips)) {
       if (start >= until) break;
-      final played = until - start;
+      final played = (until < end ? until : end) - start;
       final source = clip.sourceStartOffset + clip.trimStart;
       final spans = posted[_source(clip)] ??= [];
       final span = (
@@ -97,12 +97,16 @@ class SeriesCheckpoint {
     if (isEmpty) return const [];
     final unpublished = <_Span>[];
     var end = Duration.zero;
-    for (final (clip, start) in _clipStarts(clips)) {
-      end = start + clip.playbackDuration;
+    for (final (clip, start, spanEnd) in _clipSpans(clips)) {
+      end = spanEnd;
       final source = clip.sourceStartOffset + clip.trimStart;
+      final played = spanEnd - start;
+      final sourceEnd = played == clip.playbackDuration
+          ? clip.trimmedDuration
+          : clip.playbackOffsetToSourceOffset(played);
       for (final gap in _gaps(
         source,
-        source + clip.trimmedDuration,
+        source + sourceEnd,
         _posted[_source(clip)] ?? const [],
       )) {
         unpublished.add((
@@ -162,7 +166,7 @@ Iterable<_Span> _gaps(Duration start, Duration end, List<_Span> spans) sync* {
 
 /// Overlapping transitions introduce the incoming clip before its neighbour
 /// ends. The loop overlap moves the first clip's head to the loop point.
-Iterable<(DivineVideoClip, Duration)> _clipStarts(
+Iterable<(DivineVideoClip, Duration, Duration)> _clipSpans(
   List<DivineVideoClip> clips,
 ) sync* {
   if (clips.isEmpty) return;
@@ -174,9 +178,14 @@ Iterable<(DivineVideoClip, Duration)> _clipStarts(
         : Duration.zero;
   }
 
-  var start = -overlap(clips.last);
+  final wrap = overlap(clips.last);
+  var start = -wrap;
   for (final clip in clips) {
-    yield (clip, start);
-    start += clip.playbackDuration - overlap(clip);
+    final end = start + clip.playbackDuration;
+    yield (clip, start, end);
+    start = end - overlap(clip);
+  }
+  if (wrap > Duration.zero) {
+    yield (clips.first, start, start + wrap);
   }
 }

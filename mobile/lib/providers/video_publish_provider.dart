@@ -327,13 +327,26 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     );
 
     final backgroundPublishBloc = context.read<BackgroundPublishBloc>();
+    final pendingSeries = {
+      for (final draft in pendingDrafts)
+        if (draft.postsAsSeries) draft.id: draft,
+    };
 
     for (final draft in pendingDrafts) {
-      // A part of a series lives only while it publishes. One left behind by
-      // an interrupted series goes; the series itself is surfaced, and its
-      // retry cuts the part again (#8105).
       if (isSeriesPartDraft(draft)) {
-        await _draftService.deleteDraft(draft.id);
+        final parentId = draft.sourceDraftId!;
+        final parent =
+            pendingSeries[parentId] ??
+            await _draftService.getDraftById(parentId);
+        // The next cut may already have reached a relay. Keep it for its
+        // parent to retry, but surface only the parent in the publish UI.
+        final isUnresolved =
+            parent != null &&
+            parent.postsAsSeries &&
+            parent.seriesEpisodeNotAdded == null &&
+            draft.id ==
+                seriesPartDraftId(parentId, parent.seriesPartsPublished);
+        if (!isUnresolved) await _draftService.deleteDraft(draft.id);
         continue;
       }
 
@@ -774,15 +787,22 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             );
       }
 
+      final resumesParkedSeries =
+          draft.postsAsSeries &&
+          draft.publishStatus == PublishStatus.draft &&
+          draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
       final publishDraft = draft.copyWith(
-        id:
-            '${VideoEditorConstants.publishPrefixId}_'
-            '${DateTime.now().microsecondsSinceEpoch}',
+        id: resumesParkedSeries
+            ? draft.id
+            : '${VideoEditorConstants.publishPrefixId}_'
+                  '${DateTime.now().microsecondsSinceEpoch}',
         finalRenderedClip: finalRenderedClip,
         proofManifestJson: proofManifestJson,
         publishStatus: PublishStatus.publishing,
         clearPublishError: true,
-        sourceDraftId: sourceDraftId,
+        sourceDraftId: resumesParkedSeries
+            ? draft.sourceDraftId
+            : sourceDraftId,
         publishAttempts: draft.publishAttempts + 1,
       );
 

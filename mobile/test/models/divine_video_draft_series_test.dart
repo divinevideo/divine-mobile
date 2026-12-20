@@ -345,6 +345,44 @@ void main() {
         expect(edited.seriesPublishedUntil, const Duration(milliseconds: 5600));
       });
 
+      test('keeps the incoming head of a closing dissolve until posted', () {
+        const six = Duration(seconds: 6);
+        const eleven = Duration(seconds: 11);
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        final first = draft.clips.single.copyWith(duration: six);
+        final second = first.copyWith(id: 'second');
+        final posted = draft.copyWith(
+          clips: [second, first],
+          seriesPartsPublished: 1,
+          seriesPublishedUntil: six,
+        );
+        final edited = posted.copyWith(
+          clips: [
+            first,
+            second.copyWith(
+              transition: const ClipTransition(
+                type: ClipTransitionType.dissolve,
+                duration: Duration(seconds: 1),
+              ),
+            ),
+          ],
+        );
+
+        expect(edited.remainingSeriesPlan.windows, const [
+          VideoSeriesPartWindow(
+            start: Duration.zero,
+            end: Duration(seconds: 5),
+          ),
+          VideoSeriesPartWindow(start: Duration(seconds: 10), end: eleven),
+        ]);
+        final completed = edited.copyWith(seriesPublishedUntil: eleven);
+        expect(completed.seriesProgress.publishedWindows([first]), const [
+          VideoSeriesPartWindow(start: Duration.zero, end: six),
+        ]);
+      });
+
       test('round-trips a part that is out but not in its series', () {
         final episode = '34236:${'a' * 64}:part-two';
         final draft = _draft(

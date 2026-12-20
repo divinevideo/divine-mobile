@@ -1055,6 +1055,37 @@ void main() {
         );
 
         blocTest(
+          'keeps the publish copy when its next episode has been saved',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          setUp: () {
+            when(
+              () => mockDraftStorageService.getDraftById('${draftId}_part3'),
+            ).thenAnswer((_) async => seriesDraft('${draftId}_part3'));
+            when(
+              () => mockDraftStorageService.getDraftById('draft_source'),
+            ).thenAnswer((_) async => seriesDraft('draft_source'));
+          },
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest(
           "keeps the publish copy when that draft is not this account's",
           build: () => BackgroundPublishBloc(
             videoPublishServiceFactory: defaultVieoPublishServiceFactory,

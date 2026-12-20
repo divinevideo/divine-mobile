@@ -776,22 +776,31 @@ class DraftStorageService {
     );
   }
 
-  // The background retry owns the checkpoint until parking transfers it
-  // back to the source, or success consumes both rows. The autosave slot
-  // can already belong to a new recording.
+  // The publish copy owns the checkpoint until parking transfers it back
+  // to the source, or success consumes both rows. A parked copy that owns an
+  // unresolved attempt remains listable in place of its original source.
+  // The autosave slot can already belong to a new recording.
   Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) {
     final pending = <String>{};
     for (final row in rows) {
       final source = row.sourceDraftId;
       if (source == null ||
           (row.maxOutputDurationMs ?? 0) <=
-              VideoEditorConstants.maxDuration.inMilliseconds ||
-          (row.publishStatus != PublishStatus.publishing.name &&
-              row.publishStatus != PublishStatus.failed.name)) {
+              VideoEditorConstants.maxDuration.inMilliseconds) {
         continue;
       }
-      pending.add(row.id);
-      if (source != VideoEditorConstants.autoSaveId) pending.add(source);
+      final active =
+          row.publishStatus == PublishStatus.publishing.name ||
+          row.publishStatus == PublishStatus.failed.name;
+      final parked =
+          row.publishStatus == PublishStatus.draft.name &&
+          row.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+      if (active) pending.add(row.id);
+      if ((active || parked) &&
+          source != row.id &&
+          source != VideoEditorConstants.autoSaveId) {
+        pending.add(source);
+      }
     }
     return pending;
   }
