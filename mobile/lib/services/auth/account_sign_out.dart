@@ -404,6 +404,11 @@ extension _AccountSignOut on AuthService {
   ) async {
     ensureCurrent();
     if (owner != null) {
+      // Detach our live container before deleteOwnedLoginStrict so pre-flight
+      // key deletion does not dispose _currentKeyContainer while signed
+      // session teardown callbacks (such as push deregistration) still need
+      // it. AuthService disposes _currentKeyContainer at session teardown.
+      _keyStorage.detachCachedContainerIfIdentical(_currentKeyContainer);
       await _keyStorage.deleteOwnedLoginStrict(
         owner,
         ensureCurrent: ensureCurrent,
@@ -739,8 +744,9 @@ extension _AccountSignOut on AuthService {
     bool deleteLocalUserData = false,
     bool runTeardownCallbacks = true,
   }) async {
-    final pubkeyAtSignOutStart = _currentKeyContainer?.publicKeyHex;
-    final npubAtSignOutStart = _currentKeyContainer?.npub;
+    final pubkeyAtSignOutStart =
+        _currentKeyContainer?.publicKeyHex ?? currentPublicKeyHex;
+    final npubAtSignOutStart = _currentKeyContainer?.npub ?? currentNpub;
     Log.info(
       'signOut: starting — '
       'authSource=${_authSource.name}, '

@@ -9,8 +9,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Nip19, generatePrivateKey;
+import 'package:nostr_sdk/nostr_sdk.dart' show Event, Nip19, generatePrivateKey;
 import 'package:openvine/models/known_account.dart';
+import 'package:openvine/services/auth/account_session_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
@@ -147,8 +148,22 @@ void main() {
         value: '{"conversations":1}',
         toJson: (value) => value,
       );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('dm_last_sync_$pubkeyHex', '2026-01-01T00:00:00Z');
+    }
+
+    Future<bool> Function() registerSignedTeardownProbe(
+      AuthService authService,
+      String pubkeyHex,
+    ) {
+      var signedOk = false;
+      authService.registerBeforeSessionTeardownCallback(() async {
+        final identity = authService.currentIdentity;
+        if (identity == null) return;
+        final signed = await identity.signEvent(
+          Event(pubkeyHex, 1, const [], 'push-deregistration-probe'),
+        );
+        signedOk = signed != null && signed.sig.isNotEmpty;
+      });
+      return () async => signedOk;
     }
 
     Future<void> expectAccountFullyCleaned({
@@ -204,12 +219,23 @@ void main() {
       final pubkeyHex = authService.currentPublicKeyHex!;
       final npub = authService.currentNpub!;
       await seedAccountLocalState(pubkeyHex);
+      final signedDuringTeardown = registerSignedTeardownProbe(
+        authService,
+        pubkeyHex,
+      );
 
       await authService.signOut(
         deleteKeys: true,
         abortOnKeyDeletionFailure: true,
       );
 
+      expect(
+        await signedDuringTeardown(),
+        isTrue,
+        reason:
+            'beforeSessionTeardownCallback (e.g. push deregistration) must '
+            'still be able to sign before AuthService disposes the container',
+      );
       await expectAccountFullyCleaned(
         authService: authService,
         keyStorage: keyStorage,
@@ -230,12 +256,17 @@ void main() {
       final pubkeyHex = authService.currentPublicKeyHex!;
       final npub = authService.currentNpub!;
       await seedAccountLocalState(pubkeyHex);
+      final signedDuringTeardown = registerSignedTeardownProbe(
+        authService,
+        pubkeyHex,
+      );
 
       await authService.signOut(
         deleteKeys: true,
         abortOnKeyDeletionFailure: true,
       );
 
+      expect(await signedDuringTeardown(), isTrue);
       await expectAccountFullyCleaned(
         authService: authService,
         keyStorage: keyStorage,
@@ -245,8 +276,8 @@ void main() {
     });
 
     test(
-      'removing an imported account with real SecureKeyStorage cleans up '
-      'local data in the same session and after cold-start restore',
+      'removing an account restored via _checkExistingAuth with unmodified '
+      'SecureKeyStorage signs teardown callbacks and cleans up local data',
       () async {
         // Session 1: import key and remove immediately with unmodified
         // SecureKeyStorage.
@@ -271,9 +302,10 @@ void main() {
           npub: npub1,
         );
 
-        // Session 2 -> cold-start restore (primaryReadBeforeFence: true keeps
-        // AuthService._currentKeyContainer identical to SecureKeyStorage's
-        // cached container) -> immediate removal.
+        // Session 2: restore through _checkExistingAuth (kLastUsedNpubKey
+        // absent, kKnownAccountsKey empty, kAuthenticationSourceKey set),
+        // which genuinely aliases AuthService._currentKeyContainer to
+        // SecureKeyStorage._cachedKeyContainer with unmodified SecureKeyStorage.
         databaseCleanups.clear();
         cacheDao.deletedPrefixes.clear();
         reset(discovery);
@@ -293,6 +325,10 @@ void main() {
         final npub2 = auth2a.currentNpub!;
         await auth2a.dispose();
 
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(kLastUsedNpubKey);
+        await prefs.setString(kKnownAccountsKey, '[]');
+
         final keyStorage2b = SecureKeyStorage(
           securityConfig: SecurityConfig.desktop,
         );
@@ -302,9 +338,20 @@ void main() {
         expect(auth2b.isAuthenticated, isTrue);
         expect(auth2b.currentPublicKeyHex, pubkey2);
         await seedAccountLocalState(pubkey2);
+        final signedDuringTeardown = registerSignedTeardownProbe(
+          auth2b,
+          pubkey2,
+        );
 
         await auth2b.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
 
+        expect(
+          await signedDuringTeardown(),
+          isTrue,
+          reason:
+              'Unmodified SecureKeyStorage + _checkExistingAuth aliasing must '
+              'keep the live container usable until teardown callbacks finish',
+        );
         await expectAccountFullyCleaned(
           authService: auth2b,
           keyStorage: keyStorage2b,
