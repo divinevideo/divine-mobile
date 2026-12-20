@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:db_client/db_client.dart' show AuthorVideoWatch;
+import 'package:db_client/db_client.dart' show AppDatabase, AuthorVideoWatch;
+import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -381,6 +382,7 @@ void main() {
     );
 
     test('an event-ID watch hides the addressed copy and its edits', () async {
+      when(() => history.recordPlaybackAliases(any())).thenAnswer((_) async {});
       rows.add(watched(_person, first.id));
       final addressed = first.copyWith(addressableDTag: 'post');
       stub(Stream.value([addressed]));
@@ -413,6 +415,42 @@ void main() {
         addTearDown(reopened.close);
         stub(Stream.value([first]));
         expect(await reopened.watch(_person).first, isEmpty);
+      },
+    );
+
+    test(
+      'a learned address keeps its original watch after reopening',
+      () async {
+        final database = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(database.close);
+        var now = DateTime.fromMillisecondsSinceEpoch(1200);
+        final stored = ProfileVisitsRepository(
+          database: database,
+          ownerPubkey: _viewer,
+          now: () => now,
+        );
+        await stored.recordPlayback(_person, first.id);
+        now = DateTime.fromMillisecondsSinceEpoch(4500);
+        NewProfileVideosRepository open() => NewProfileVideosRepository(
+          history: stored,
+          videos: () => videos,
+        );
+        final original = open();
+        final addressed = first.copyWith(addressableDTag: 'publication');
+        stub(Stream.value([addressed]));
+        expect(await original.watch(_person).first, isEmpty);
+        await original.close();
+
+        final reopened = open();
+        addTearDown(reopened.close);
+        stub(Stream.value([second.copyWith(addressableDTag: 'publication')]));
+        expect(await reopened.watch(_person).first, isEmpty);
+        final saved = await stored.playbacks([_person]);
+        final alias = saved.singleWhere(
+          (row) => row.videoKey == addressed.feedDedupKey,
+        );
+        expect(alias.watchedAt, 1200);
+        expect(alias.ownerPubkey, _viewer);
       },
     );
 

@@ -31,6 +31,24 @@ class ProfileVisitsRepository {
     );
   }
 
+  /// Attach addresses learned after playing an ID-only API copy. Read the
+  /// original rows for this owner, including any playback during the fetch.
+  Future<void> recordPlaybackAliases(
+    Map<String, Map<String, String>> addressesByAuthor,
+  ) async {
+    final watches = await playbacks(addressesByAuthor.keys);
+    for (final watch in watches) {
+      final address = addressesByAuthor[watch.authorPubkey]?[watch.videoKey];
+      if (address == null) continue;
+      await _database.profileVisitsDao.recordPlayback(
+        ownerPubkey: watch.ownerPubkey,
+        authorPubkey: watch.authorPubkey,
+        videoKey: address,
+        at: DateTime.fromMillisecondsSinceEpoch(watch.watchedAt),
+      );
+    }
+  }
+
   Future<List<AuthorVideoWatch>> playbacks(Iterable<String> authors) async {
     final owner = ownerPubkey;
     if (owner == null) return const [];

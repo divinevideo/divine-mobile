@@ -126,6 +126,20 @@ class NewProfileVideosRepository {
     }
   }
 
+  Future<void> _trackWrite(Future<void> write) async {
+    _writes.add(write);
+    try {
+      await write;
+    } finally {
+      _writes.remove(write);
+    }
+  }
+
+  // Include writes already in flight when learning a new address. Their
+  // callers own any errors, and close waits for the alias write too.
+  Future<void> _drainWrites() =>
+      Future.wait(_writes.map((write) => write.catchError((Object _) {})));
+
   /// Playback, not visiting a profile or simply mounting a feed page, counts.
   Future<void> recordPlayback(VideoEvent video) async {
     final author = video.pubkey;
@@ -139,15 +153,11 @@ class NewProfileVideosRepository {
       entry.watched.addAll(keys);
       entry.publish();
     }
-    final write = Future.wait([
-      for (final key in keys) _history.recordPlayback(author, key),
-    ]);
-    _writes.add(write);
-    try {
-      await write;
-    } finally {
-      _writes.remove(write);
-    }
+    await _trackWrite(
+      Future.wait([
+        for (final key in keys) _history.recordPlayback(author, key),
+      ]),
+    );
     if (_disposed) return;
     final current = _entries[author];
     if (current != null) {
@@ -172,9 +182,11 @@ class NewProfileVideosRepository {
     try {
       final history = await _history.playbacks(batch.keys);
       batch.removeWhere(stale);
+      final persisted = <(String, String)>{};
       for (final watch in history) {
         final entry = batch[watch.authorPubkey];
         if (entry == null) continue;
+        persisted.add((watch.authorPubkey, watch.videoKey));
         entry.watched.add(watch.videoKey);
         if (entry.since == null || watch.watchedAt < entry.since!) {
           entry.since = watch.watchedAt;
@@ -227,13 +239,19 @@ class NewProfileVideosRepository {
             }
           }
           page = videos;
+          final aliases = <String, Map<String, String>>{};
           for (final video in videos) {
             final entry = active[video.pubkey];
-            if (entry == null ||
-                video.isRepost ||
-                video.createdAt * 1000 <= entry.since!) {
-              continue;
+            if (entry == null || video.isRepost) continue;
+            final id = video.id.toLowerCase();
+            final key = video.feedDedupKey;
+            if (key != id &&
+                entry.watched.contains(id) &&
+                persisted.add((video.pubkey, key))) {
+              (aliases[video.pubkey] ??= {})[id] = key;
+              entry.watched.add(key);
             }
+            if (video.createdAt * 1000 <= entry.since!) continue;
             entry.include(found[video.pubkey]!, video);
           }
           // Apply learned deadlines immediately, even if the next page
@@ -248,6 +266,12 @@ class NewProfileVideosRepository {
               }
             }
             entry.replace(pending.values);
+          }
+          if (aliases.isNotEmpty) {
+            final priorWrites = _drainWrites();
+            await _trackWrite(
+              priorWrites.then((_) => _history.recordPlaybackAliases(aliases)),
+            );
           }
         }
         active.removeWhere(stale);
@@ -301,8 +325,7 @@ class NewProfileVideosRepository {
       entry.close();
     }
     _entries.clear();
-    // The playback caller reports failures. A failed write is also drained.
-    await Future.wait(_writes.map((write) => write.catchError((Object _) {})));
+    await _drainWrites();
   }
 }
 
