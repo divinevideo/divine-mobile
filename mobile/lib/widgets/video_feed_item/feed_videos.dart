@@ -504,7 +504,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     // something holds the viewer on the video.
     if (widget.hasMore != oldWidget.hasMore ||
         widget.isLoadingMore != oldWidget.isLoadingMore) {
-      if (MediaQuery.disableAnimationsOf(context) || _holdsViewerOnVideo) {
+      if (_holdsViewerOnVideo) {
         _autoAdvanceCubit.clearPendingPaginationAdvance();
         return;
       }
@@ -663,8 +663,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// Whether something holds the viewer on the current video, so Auto does
   /// not advance: Reactions mode, on every video, and the comments beside
   /// the desktop stage, which the next video would replace with its own,
-  /// dropping a comment being written.
+  /// dropping a comment being written. Reduced motion also holds sliding
+  /// feeds in place. In-place series transitions can continue.
   bool get _holdsViewerOnVideo =>
+      (!widget.replaceInPlaceOnAdvance &&
+          MediaQuery.disableAnimationsOf(context)) ||
       (context.read<FeedReactionsCubit?>()?.state ?? false) ||
       context.read<DesktopStageCubit?>()?.state.tab ==
           DesktopStageTab.comments ||
@@ -683,9 +686,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       return;
     }
 
-    // Count the loop even when Auto is unavailable. A series can start
-    // with Auto enabled while reduced motion hides its toggle.
-    if (_holdsViewerOnVideo || MediaQuery.disableAnimationsOf(context)) return;
+    if (_holdsViewerOnVideo) return;
     handleFeedAutoAdvanceCompleted(
       cubit: _autoAdvanceCubit,
       snapshot: FeedAutoAdvanceSnapshot(
