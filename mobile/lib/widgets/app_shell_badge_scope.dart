@@ -86,18 +86,50 @@ class AppShellBadgeScope extends ConsumerWidget {
 /// `contentBlocklistRepositoryProvider`) all `ref.watch(nostrServiceProvider)`
 /// and so rebuild on auth-ready. Swapping only the cubit subscriptions avoids
 /// remounting MaterialApp/AppShell.
-class _InboxBadgeRepositorySync extends ConsumerWidget {
+///
+/// Tracks element activation explicitly (`deactivate`/`activate`) because
+/// `ConsumerStatefulElement` closes `ref.listen` subscriptions in `unmount()`,
+/// not `deactivate()`, and `mounted` stays `true` while an element is inactive
+/// (#10283). During sign-out, an account-keyed ancestor (`SavedSoundsScope`)
+/// can deactivate this subtree and mount its replacement in the same build
+/// pass; when the replacement's eager `BlocProvider` flushes dirty repository
+/// providers via `ref.read`, this listener can fire while deactivated, where
+/// `context.read`/`ref.read` throws.
+class _InboxBadgeRepositorySync extends ConsumerStatefulWidget {
   const _InboxBadgeRepositorySync({required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_InboxBadgeRepositorySync> createState() =>
+      _InboxBadgeRepositorySyncState();
+}
+
+class _InboxBadgeRepositorySyncState
+    extends ConsumerState<_InboxBadgeRepositorySync> {
+  var _isActive = true;
+
+  @override
+  void activate() {
+    super.activate();
+    _isActive = true;
+  }
+
+  @override
+  void deactivate() {
+    _isActive = false;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen(notificationRepositoryProvider, (_, repository) {
+      if (!_isActive || !mounted) return;
       context.read<NotificationBadgeCubit>().setRepository(repository);
     });
 
     void syncDmUnread() {
+      if (!_isActive || !mounted) return;
       context.read<DmUnreadCountCubit>().setRepositories(
         dmRepository: ref.read(dmRepositoryProvider),
         followRepository: ref.read(followRepositoryProvider),
@@ -114,6 +146,6 @@ class _InboxBadgeRepositorySync extends ConsumerWidget {
 
     // #176: pump DM-restriction flips into the shared inbox gate so the badge
     // (and any mounted list) re-filters without waiting for a new DM event.
-    return DmRestrictionGateSync(child: child);
+    return DmRestrictionGateSync(child: widget.child);
   }
 }

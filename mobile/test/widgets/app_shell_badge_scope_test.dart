@@ -20,6 +20,7 @@ import 'package:models/models.dart';
 import 'package:notification_repository/notification_repository.dart';
 import 'package:openvine/blocs/dm/conversation_list/protected_minor_inbox_gate.dart';
 import 'package:openvine/blocs/dm/unread_count/dm_unread_count_cubit.dart';
+import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
@@ -83,6 +84,13 @@ final _dmSelector = StateProvider<DmRepository>((_) {
 final _followSelector = StateProvider<FollowRepository>((_) {
   throw StateError('must be overridden');
 });
+final _blocklistSelector = StateProvider<ContentBlocklistRepository>((_) {
+  throw StateError('must be overridden');
+});
+final _notificationSelector = StateProvider<NotificationRepository?>((_) {
+  throw StateError('must be overridden');
+});
+final _accountScopeKey = StateProvider<String>((_) => 'account-a');
 
 ({
   _MockDmRepository dm,
@@ -290,6 +298,132 @@ void main() {
     );
   });
 
+  group('$AppShellBadgeScope sign-out teardown (#10283)', () {
+    /// Mirrors `AppCompositionRoot` + `SavedSoundsScope`: an ancestor keyed on
+    /// the signed-in account swaps keys during sign-out, deactivating the old
+    /// `AppShellBadgeScope` and mounting a replacement in the same frame before
+    /// `finalizeTree` unmounts the old element.
+    Future<void> pumpKeyedScope(
+      WidgetTester tester, {
+      required DmRepository dm,
+      required FollowRepository follow,
+      required NotificationRepository? notification,
+      required ContentBlocklistRepository blocklist,
+    }) async {
+      container = buildContainer(
+        () => ProviderContainer(
+          overrides: [
+            _accountScopeKey.overrideWith((ref) => 'account-a'),
+            _dmSelector.overrideWith((ref) => dm),
+            _followSelector.overrideWith((ref) => follow),
+            _blocklistSelector.overrideWith((ref) => blocklist),
+            _notificationSelector.overrideWith((ref) => notification),
+            dmRepositoryProvider.overrideWith((ref) => ref.watch(_dmSelector)),
+            followRepositoryProvider.overrideWith(
+              (ref) => ref.watch(_followSelector),
+            ),
+            contentBlocklistRepositoryProvider.overrideWith(
+              (ref) => ref.watch(_blocklistSelector),
+            ),
+            protectedMinorInboxGateProvider.overrideWithValue(
+              _PassThroughInboxGate(),
+            ),
+            notificationRepositoryProvider.overrideWith(
+              (ref) => ref.watch(_notificationSelector),
+            ),
+            isDmRestrictedProvider.overrideWithValue(false),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const _AccountKeyedBadgeHost(
+            child: SizedBox.shrink(key: _childKey),
+          ),
+        ),
+      );
+    }
+
+    testWidgets(
+      'deactivating the scope while notification and DM repositories flip in '
+      'the same frame does not read a deactivated ancestor',
+      (tester) async {
+        final dmA = _buildDm();
+        final dmB = _buildDm();
+        final notifA = _buildNotif();
+        final notifB = _buildNotif();
+        addTearDown(() async {
+          await dmA.accepted.close();
+          await dmA.potential.close();
+          await dmB.accepted.close();
+          await dmB.potential.close();
+          await notifA.unread.close();
+          await notifB.unread.close();
+        });
+
+        // Boot an initial container and swap UncontrolledProviderScope to the
+        // active container (the exact ContainerSwapHost pattern on sign-out /
+        // account switch), so the active container's derived-provider refresh
+        // runs on Riverpod's Timer.zero fallback rather than before buildScope.
+        final bootContainer = buildContainer(ProviderContainer.new);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: bootContainer,
+            child: const SizedBox.shrink(),
+          ),
+        );
+
+        await pumpKeyedScope(
+          tester,
+          dm: dmA.dm,
+          follow: _buildFollow(),
+          notification: notifA.repo,
+          blocklist: _buildBlocklist(),
+        );
+
+        // Simulate sign-out: the account-scoped ancestor key flips in the same
+        // frame that the badge repositories invalidate. During buildScope,
+        // Flutter deactivates the old AppShellBadgeScope (leaving its
+        // ConsumerElement listeners registered until finalizeTree) and mounts
+        // the replacement, whose eager BlocProvider `ref.read` flushes the
+        // dirty providers and notifies the deactivated listener.
+        container.read(_accountScopeKey.notifier).state = 'signed-out';
+        container.read(_notificationSelector.notifier).state = notifB.repo;
+        container.read(_dmSelector.notifier).state = dmB.dm;
+        container.read(_followSelector.notifier).state = _buildFollow();
+        container.read(_blocklistSelector.notifier).state = _buildBlocklist();
+        await tester.pump();
+
+        expect(guardedErrors, isEmpty);
+        expect(tester.takeException(), isNull);
+
+        // The replacement scope is mounted and live: its cubits receive
+        // updates from the post-sign-out repositories.
+        notifB.unread.add(3);
+        dmB.accepted.add([_unreadAccepted()]);
+        dmB.potential.add(const []);
+        await tester.pump(const Duration(milliseconds: 250));
+
+        final childElement = tester.element(find.byKey(_childKey));
+        expect(childElement.read<NotificationBadgeCubit>().state, 3);
+        expect(childElement.read<DmUnreadCountCubit>().state, 1);
+
+        // Subsequent repository swaps while mounted still sync normally.
+        final notifC = _buildNotif();
+        addTearDown(notifC.unread.close);
+        container.read(_notificationSelector.notifier).state = notifC.repo;
+        await tester.pump(Duration.zero);
+
+        notifC.unread.add(7);
+        await tester.pump();
+        expect(childElement.read<NotificationBadgeCubit>().state, 7);
+        expect(guardedErrors, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
   group('pre-fix mechanism (#6115 documentation)', () {
     // This group deliberately does NOT pump AppShellBadgeScope: it reproduces
     // the pre-fix crash, which needs `lazy: true` — the exact flag the scope
@@ -372,6 +506,23 @@ void main() {
       },
     );
   });
+}
+
+/// Mirrors `AppCompositionRoot` wrapping `AppShellBadgeScope` inside a
+/// `SavedSoundsScope` whose `ValueKey` changes on sign-out / account switch.
+class _AccountKeyedBadgeHost extends ConsumerWidget {
+  const _AccountKeyedBadgeHost({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accountKey = ref.watch(_accountScopeKey);
+    return KeyedSubtree(
+      key: ValueKey(accountKey),
+      child: AppShellBadgeScope(child: child),
+    );
+  }
 }
 
 /// Mirrors `AppShellBadgeScope`'s wiring but with `lazy: true`, to reproduce

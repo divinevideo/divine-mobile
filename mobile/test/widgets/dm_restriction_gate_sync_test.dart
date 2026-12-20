@@ -1,6 +1,8 @@
 // ABOUTME: Tests DmRestrictionGateSync (#176): a DM-restriction flip is pumped
 // ABOUTME: into the shared inbox gate's changes stream (list + badge re-filter).
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +89,92 @@ void main() {
 
       expect(emissions, isEmpty);
     });
+
+    testWidgets(
+      'deactivating during a same-frame remount does not read a deactivated '
+      'ancestor (#10283)',
+      (tester) async {
+        final guardedErrors = <Object>[];
+        final restricted = StateProvider<bool>((ref) => true);
+        final scopeKey = StateProvider<String>((ref) => 'account-a');
+
+        ProviderContainer buildGuarded(ProviderContainer Function() build) {
+          late ProviderContainer built;
+          runZonedGuarded(
+            () => built = build(),
+            (error, stackTrace) => guardedErrors.add(error),
+          );
+          addTearDown(built.dispose);
+          return built;
+        }
+
+        // Swap UncontrolledProviderScope onto the active container (matching
+        // ContainerSwapHost) so derived-provider flushes run on Riverpod's
+        // Timer.zero fallback rather than before buildScope.
+        final bootContainer = buildGuarded(ProviderContainer.new);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: bootContainer,
+            child: const SizedBox.shrink(),
+          ),
+        );
+
+        final container = buildGuarded(
+          () => ProviderContainer(
+            overrides: [
+              isDmRestrictedProvider.overrideWith(
+                (ref) => ref.watch(restricted),
+              ),
+              officialAccountsServiceProvider.overrideWithValue(officials),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: Consumer(
+              builder: (context, ref, _) {
+                final key = ref.watch(scopeKey);
+                return KeyedSubtree(
+                  key: ValueKey(key),
+                  child: DmRestrictionGateSync(
+                    child: Builder(
+                      builder: (_) {
+                        // Mirrors the replacement scope reading a provider
+                        // that transitively depends on isDmRestrictedProvider.
+                        ref.read(isDmRestrictedProvider);
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        container.read(scopeKey.notifier).state = 'signed-out';
+        container.read(restricted.notifier).state = false;
+        await tester.pump();
+
+        expect(guardedErrors, isEmpty);
+        expect(tester.takeException(), isNull);
+
+        // Subsequent flips while the replacement is active still tick the gate.
+        final gate = container.read(protectedMinorInboxGateProvider);
+        final emissions = <void>[];
+        final sub = gate.changes.listen(emissions.add);
+        addTearDown(sub.cancel);
+
+        container.read(restricted.notifier).state = true;
+        await tester.pump(Duration.zero);
+
+        expect(emissions, hasLength(1));
+        expect(guardedErrors, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('renders', () {

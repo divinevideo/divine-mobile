@@ -14,7 +14,12 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 /// semantics): with no DM surface mounted nothing would pump the flip, and the
 /// app-shell unread badge would stay stale until the next DM event. A widget
 /// listener is always active.
-class DmRestrictionGateSync extends ConsumerWidget {
+///
+/// Tracks element activation explicitly (`deactivate`/`activate`) for the same
+/// reason as `_InboxBadgeRepositorySync` (#10283): `ref.read` looks up the
+/// ancestor `ProviderScope`, which throws if the listener fires after
+/// `deactivate()` and before `unmount()`.
+class DmRestrictionGateSync extends ConsumerStatefulWidget {
   /// Creates the sync wrapper around [child].
   const DmRestrictionGateSync({required this.child, super.key});
 
@@ -22,12 +27,33 @@ class DmRestrictionGateSync extends ConsumerWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DmRestrictionGateSync> createState() =>
+      _DmRestrictionGateSyncState();
+}
+
+class _DmRestrictionGateSyncState extends ConsumerState<DmRestrictionGateSync> {
+  var _isActive = true;
+
+  @override
+  void activate() {
+    super.activate();
+    _isActive = true;
+  }
+
+  @override
+  void deactivate() {
+    _isActive = false;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<bool>(isDmRestrictedProvider, (previous, next) {
+      if (!_isActive || !mounted) return;
       if (previous != next) {
         ref.read(protectedMinorInboxGateProvider).notifyRestrictionChanged();
       }
     });
-    return child;
+    return widget.child;
   }
 }
