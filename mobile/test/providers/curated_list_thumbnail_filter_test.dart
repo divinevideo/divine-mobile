@@ -399,6 +399,26 @@ void main() {
       });
     });
 
+    test('an unanswered warning check keeps the preview hidden', () async {
+      final fixture = await _Fixture.open(
+        communityLabels: () =>
+            Future.error(const CommunityLabelUnavailableException()),
+      );
+
+      expect((await fixture.read()).single.thumbnailUrls, isEmpty);
+    });
+
+    test('a failing warning check leaves the gallery loaded', () async {
+      final fixture = await _Fixture.open(
+        communityLabels: () => Future.error(StateError('label read broke')),
+      );
+
+      final lists = await fixture.read();
+
+      expect(lists.single.thumbnailUrls, isEmpty);
+      expect(fixture.states.whereType<AsyncError<Object?>>(), isEmpty);
+    });
+
     test(
       'REST server Hide cannot regain a preview from unlabelled relays',
       () async {

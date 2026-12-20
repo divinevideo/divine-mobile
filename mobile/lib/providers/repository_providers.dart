@@ -470,21 +470,52 @@ CuratedListRepository curatedListRepository(Ref ref) {
     videoFilter: (video) =>
         !ref.mounted || ref.read(curatedListThumbnailFilterProvider)(video),
     checkThumbnail: (video) async {
-      if (!ref.mounted) return null;
-      if (!ref.read(
-        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-      )) {
-        return true;
-      }
-      final labels = ref.read(communityContentLabelServiceProvider);
-      await labels.prefetchListThumbnail(video);
-      // Never authorize an image from a retired account or label service.
-      if (!ref.mounted ||
-          !identical(ref.read(communityContentLabelServiceProvider), labels)) {
+      try {
+        if (!ref.mounted) return null;
+        if (!ref.read(
+          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+        )) {
+          return true;
+        }
+        final labels = ref.read(communityContentLabelServiceProvider);
+        await labels.prefetchListThumbnail(video);
+        // Never authorize an image from a retired account or label service.
+        if (!ref.mounted ||
+            !identical(
+              ref.read(communityContentLabelServiceProvider),
+              labels,
+            )) {
+          return null;
+        }
+        if (labels.warnLabelsFor(video).isNotEmpty) return false;
+        return labels.hasCompleteResultFor(video) ? true : null;
+      } on Object catch (error, stackTrace) {
+        // The resolver awaits every check together, so a throw here would
+        // blank every list instead of leaving this one slot empty.
+        Log.error(
+          'List thumbnail warning check failed for video ${video.id}: $error',
+          name: 'CuratedListRepository',
+          category: LogCategory.system,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        final reportable = asReportableError(
+          error,
+          context: 'CuratedListRepository.checkThumbnail',
+        );
+        if (reportable != null && ref.mounted) {
+          unawaited(
+            ref
+                .read(crashReportingServiceProvider)
+                .recordError(
+                  reportable,
+                  stackTrace,
+                  reason: 'CuratedListRepository.checkThumbnail',
+                ),
+          );
+        }
         return null;
       }
-      if (labels.warnLabelsFor(video).isNotEmpty) return false;
-      return labels.hasCompleteResultFor(video) ? true : null;
     },
     thumbnailStillAllowed: (video) {
       if (!ref.mounted) return false;
