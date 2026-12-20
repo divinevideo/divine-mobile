@@ -1147,6 +1147,14 @@ void main() {
           // complete it; the supporter invitation must not queue behind it.
           await tester.tap(find.text(l10n.profileCompleteYourProfile));
           await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<ProfileActionsSheetContent>(
+                  find.byType(ProfileActionsSheetContent),
+                )
+                .actions,
+            [ProfileActionType.completeProfile],
+          );
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 
@@ -1193,10 +1201,6 @@ void main() {
 
           await tester.tap(find.text(l10n.supporterJoinLabel));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(
-            find.text(l10n.profileMaybeLaterLabel),
-          );
-          await tester.pumpAndSettle();
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 
@@ -1219,6 +1223,58 @@ void main() {
 
           expect(find.text(l10n.supporterJoinLabel), findsNothing);
         });
+
+        testWidgets(
+          'does not chain after dismissing Complete your profile on a new '
+          'account',
+          (tester) async {
+            final prefs = await SharedPreferences.getInstance();
+            final repository = await membership(tester, isSupporter: false);
+            addTearDown(
+              () => prefs.remove(
+                SupporterPromptDismissalStore.keyFor(testUserHex),
+              ),
+            );
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: true,
+                sharedPreferences: prefs,
+                suppliedProfile: createTestProfile(),
+                supporterClient: supporterClient(isPublicSupporter: false),
+                supporterRepository: repository,
+                disableAnimations: true,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            await tester.tap(find.text(l10n.profileCompleteYourProfile));
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<ProfileActionsSheetContent>(
+                    find.byType(ProfileActionsSheetContent),
+                  )
+                  .actions,
+              [
+                ProfileActionType.completeProfile,
+                ProfileActionType.becomeSupporter,
+              ],
+            );
+            await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+            await tester.pumpAndSettle();
+
+            expect(find.byType(ProfileActionsSheetContent), findsNothing);
+            expect(find.byType(SupporterContent), findsNothing);
+            expect(
+              SupporterPromptDismissalStore(
+                prefs: prefs,
+                userIdHex: testUserHex,
+              ).isDismissed(),
+              isFalse,
+            );
+          },
+        );
       });
 
       group('renders', () {
