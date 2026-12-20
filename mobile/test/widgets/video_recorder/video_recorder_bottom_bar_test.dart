@@ -64,6 +64,7 @@ void main() {
       bool seriesOn = true,
       bool seriesPlayerOn = true,
       bool sixtySecondSeriesOn = true,
+      bool allowSeries = true,
       ClipManagerState? clipManagerState,
     }) {
       return ProviderScope(
@@ -86,10 +87,14 @@ void main() {
         ],
         child: BlocProvider<VideoRecorderBloc>.value(
           value: recorderBloc,
-          child: const MaterialApp(
+          child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: Stack(children: [VideoRecorderBottomBar()])),
+            home: Scaffold(
+              body: Stack(
+                children: [VideoRecorderBottomBar(allowSeries: allowSeries)],
+              ),
+            ),
           ),
         ),
       );
@@ -183,6 +188,18 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
 
         expect(offeredModes(tester), contains(VideoRecorderMode.sixtySeconds));
+      });
+
+      testWidgets('does not offer series recording for a challenge', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(allowSeries: false));
+
+        expect(
+          offeredModes(tester),
+          isNot(contains(VideoRecorderMode.sixtySeconds)),
+        );
+        expect(offeredModes(tester), contains(VideoRecorderMode.capture));
       });
 
       testWidgets('is left out while the series player is off', (tester) async {

@@ -26,6 +26,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -791,6 +792,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           draft.postsAsSeries &&
           draft.publishStatus == PublishStatus.draft &&
           draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+      if (resumesParkedSeries &&
+          context.mounted &&
+          context.read<BackgroundPublishBloc>().isSeriesParked(draft.id)) {
+        final message = currentAppL10n(
+          sharedPreferences,
+        ).publishErrorMessage(PublishErrorKind.interrupted);
+        setError(message);
+        _showPublishError(message);
+        await creationTracker.publishFailed(
+          publishAttempt,
+          reason: 'series_publish_settling',
+        );
+        return;
+      }
       final publishDraft = draft.copyWith(
         id: resumesParkedSeries
             ? draft.id

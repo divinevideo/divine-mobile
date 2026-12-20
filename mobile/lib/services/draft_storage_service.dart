@@ -829,6 +829,11 @@ class DraftStorageService {
     final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
     final documentsPath = await getDocumentsPath();
     final pending = _pendingSeriesDraftIds(rows);
+    final partParents = {
+      for (final row in rows)
+        if (isSeriesPartDraftId(row.id, row.sourceDraftId))
+          row.id: row.sourceDraftId,
+    };
     final summaries = <DraftSummary>[];
     final emptyDraftIds = <String>[];
     for (final row in rows) {
@@ -861,6 +866,12 @@ class DraftStorageService {
           DraftSummary(
             id: row.id,
             sourceDraftId: row.sourceDraftId,
+            hasUnresolvedSeriesPart:
+                partParents[seriesPartDraftId(
+                  row.id,
+                  row.seriesPartsPublished,
+                )] ==
+                row.id,
             title: row.title,
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),

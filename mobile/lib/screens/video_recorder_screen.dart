@@ -142,6 +142,7 @@ class VideoRecorderRoute extends ConsumerWidget {
       fromEditor: fromEditor,
       analyticsSession: analyticsSession,
       collabPart: collabPart != null,
+      challengeRecording: challengeRecordingId != null,
     );
     if (collabPart != null) {
       view = ClipCropGuide(
@@ -430,6 +431,7 @@ class VideoRecorderView extends ConsumerStatefulWidget {
     this.autoRecord = false,
     this.analyticsSession,
     this.collabPart = false,
+    this.challengeRecording = false,
   });
 
   /// Whether the screen is opened from the video editor.
@@ -442,6 +444,9 @@ class VideoRecorderView extends ConsumerStatefulWidget {
   /// mode wheel, no autosaved session offered back, and the part capped at
   /// the post length.
   final bool collabPart;
+
+  /// A challenge entry is submitted for a single published video.
+  final bool challengeRecording;
 
   /// Opens in capture mode and starts recording as soon as the camera is
   /// ready — the bottom-nav hold-to-record shortcut.
@@ -583,13 +588,23 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
         widget.collabPart) {
       return;
     }
-    await offerAutosavedSession(context, ref, openEditorOnRestore: true);
+    await offerAutosavedSession(
+      context,
+      ref,
+      openEditorOnRestore: true,
+      includeSeries: !widget.challengeRecording,
+    );
   }
 
   /// The mode the open asks the bloc for, or `null` to restore the
   /// last-used one. The hold-to-record shortcut always opens in capture mode.
   VideoRecorderMode? get _requestedRecorderMode =>
-      widget.autoRecord || widget.collabPart ? VideoRecorderMode.capture : null;
+      widget.autoRecord ||
+          widget.collabPart ||
+          (widget.challengeRecording &&
+              _lastUsedRecorderMode == VideoRecorderMode.sixtySeconds)
+      ? VideoRecorderMode.capture
+      : null;
 
   /// The persisted last-used mode, which a plain open restores.
   VideoRecorderMode get _lastUsedRecorderMode => VideoRecorderMode.fromName(
@@ -890,6 +905,7 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
               child: _VideoRecorderScaffold(
                 fromEditor: widget.fromEditor,
                 lockedMode: widget.fromEditor || widget.collabPart,
+                allowSeries: !widget.challengeRecording,
               ),
             ),
           ),
@@ -937,6 +953,7 @@ class _VideoRecorderScaffold extends StatelessWidget {
   const _VideoRecorderScaffold({
     required this.fromEditor,
     required this.lockedMode,
+    required this.allowSeries,
   });
 
   final bool fromEditor;
@@ -944,6 +961,7 @@ class _VideoRecorderScaffold extends StatelessWidget {
   /// Whether the mode wheel is hidden: the editor's camera and a room part
   /// record in one mode only.
   final bool lockedMode;
+  final bool allowSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -985,10 +1003,10 @@ class _VideoRecorderScaffold extends StatelessWidget {
                 ),
 
                 if (!lockedMode)
-                  const Padding(
-                    padding: .symmetric(vertical: 22),
+                  Padding(
+                    padding: const .symmetric(vertical: 22),
                     child: HiddenWhileCameraSettingsOpen(
-                      child: VideoRecorderBottomBar(),
+                      child: VideoRecorderBottomBar(allowSeries: allowSeries),
                     ),
                   )
                 else

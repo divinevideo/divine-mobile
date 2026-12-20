@@ -220,7 +220,7 @@ class VideoPublishService {
     if (draft.postsAsSeries) {
       // Background retries enter here without the form's feature gate. A
       // disabled series must keep its draft, not publish standalone parts.
-      if (!_seriesEpisode.includes(draft)) {
+      if (draft.challengeContext != null || !_seriesEpisode.includes(draft)) {
         Log.warning(
           'Series publishing is unavailable for draft ${draft.id}',
           category: LogCategory.video,

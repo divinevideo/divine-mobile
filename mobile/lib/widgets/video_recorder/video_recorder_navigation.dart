@@ -274,9 +274,14 @@ Future<void> offerAutosavedSession(
   BuildContext context,
   WidgetRef ref, {
   required bool openEditorOnRestore,
+  bool includeSeries = true,
 }) async {
   final draft = await findOfferableAutosavedDraft(ref);
-  if (draft == null || !context.mounted) return;
+  if (draft == null ||
+      !context.mounted ||
+      (!includeSeries && draft.postsAsSeries)) {
+    return;
+  }
 
   Log.info(
     '📹 Found valid autosaved draft',
