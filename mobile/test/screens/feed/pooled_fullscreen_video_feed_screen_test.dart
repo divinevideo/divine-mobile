@@ -4664,6 +4664,39 @@ void main() {
         ).called(1);
       });
 
+      for (final autoAdvance in [true, false]) {
+        testWidgets(
+          autoAdvance
+              ? 'a feed opened with Auto on moves on when a video ends'
+              : 'a feed opened without Auto stays on a video that ends',
+          (tester) async {
+            await tester.pumpWidget(
+              buildSubject(
+                state: FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: createTestVideos(),
+                ),
+                autoAdvance: autoAdvance,
+              ),
+            );
+            await tester.pump();
+
+            nativeFeed(tester).onVideoLoopCompleted?.call(0);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            void movedOn() => mockBloc.add(const FullscreenFeedIndexChanged(1));
+            if (autoAdvance) {
+              verify(movedOn).called(1);
+            } else {
+              verifyNever(movedOn);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
       testWidgets('non-swipe interactions suppress auto advance', (
         tester,
       ) async {
