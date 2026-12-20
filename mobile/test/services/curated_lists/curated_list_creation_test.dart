@@ -198,6 +198,7 @@ void main() {
         expect(event.pubkey, equals(_owner));
         final published = CuratedListConverter.fromEvent(event)!;
         expect(published.isSeries, isTrue);
+        expect(event.tags, isNot(contains(['playback', 'continuous'])));
         expect(published.name, equals('Road trip'));
         expect(published.id, equals((result as SeriesCreated).series.id));
       });

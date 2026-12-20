@@ -133,6 +133,33 @@ void main() {
         expect(merged.videoEventIds, [first, c]);
       },
     );
+    test('replaying a rename preserves the remote legacy playback tag', () {
+      final series = base.copyWith(
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      final draft = CuratedListDraftReconciler.stage(
+        series,
+        series.copyWith(name: 'Renamed'),
+      );
+      final remote = series.copyWith(
+        preservedTags: const [
+          ['series', 'true'],
+          ['playback', 'continuous'],
+          ['L', 'genre'],
+        ],
+      );
+
+      final merged = CuratedListDraftReconciler.reconcile(draft, remote)!;
+
+      expect(merged.name, 'Renamed');
+      expect(merged.preservedTags, remote.preservedTags);
+      expect(
+        merged.localEditDraft!.desired.preservedTags,
+        remote.preservedTags,
+      );
+    });
     test('an edit to a list that already was a series still replays', () {
       final series = base.copyWith(
         preservedTags: const [
