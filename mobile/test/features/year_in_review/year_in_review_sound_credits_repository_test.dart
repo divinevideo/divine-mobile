@@ -157,6 +157,28 @@ void main() {
       );
     });
 
+    test('keeps the title for audio reused from an archived video', () async {
+      final sound = AudioEvent.fromVideoOriginalSound(
+        VideoEvent(
+          id: _id,
+          pubkey: testPubkeyFromSeed(1),
+          createdAt: 1,
+          content: 'Archived clip',
+          timestamp: DateTime.utc(2026),
+          title: 'Original Vine title',
+          isVerifiedArchive: true,
+        ),
+      );
+      final repository = YearInReviewSoundCreditsRepository(
+        loadSound: (_) async => sound,
+      );
+
+      expect(
+        await repository.resolve([_id, _other]),
+        {_id: '♫ “Original Vine title” (edited)'},
+      );
+    });
+
     test(
       'keeps creator-only metadata without fabricating licence terms',
       () async {
