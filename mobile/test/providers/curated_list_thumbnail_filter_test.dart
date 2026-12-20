@@ -345,7 +345,7 @@ void main() {
       },
     );
 
-    test('an open gallery picks up a late clean warning check', () {
+    test('an open gallery waits for its pending warning check', () {
       fakeAsync((async) {
         final labels = Completer<Set<String>>();
         late _Fixture fixture;
@@ -356,14 +356,10 @@ void main() {
         );
         async.flushMicrotasks();
         async.elapse(const Duration(seconds: 3));
-        expect(
-          fixture.subscription.read().requireValue.single.thumbnailUrls,
-          isEmpty,
-        );
+        expect(fixture.subscription.read().isLoading, isTrue);
 
         labels.complete({});
-        // Riverpod schedules listeners for the next event-loop turn.
-        async.elapse(Duration.zero);
+        async.flushMicrotasks();
         expect(fixture.subscription.read().requireValue.single.thumbnailUrls, [
           _thumbnail,
         ]);

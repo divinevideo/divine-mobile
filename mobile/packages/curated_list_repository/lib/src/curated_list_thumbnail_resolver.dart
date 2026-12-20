@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 
-import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -26,10 +25,6 @@ const kMaxFiltersPerRelayRequest = 10;
 
 /// How many coordinates share a filter while the REQ has room to spare.
 const _coordinatesPerFilter = 50;
-
-/// Added wall time allowed for community warning checks across a preview
-/// resolution, separate from the existing video lookup budgets.
-const _thumbnailCheckBudget = Duration(seconds: 3);
 
 /// Matches a 64-character lowercase hex Nostr event ID. Every other
 /// reference is read as an addressable coordinate.
@@ -66,10 +61,8 @@ class CuratedListThumbnailResolver {
     required bool Function(VideoEvent video) hidesPreview,
     Future<bool?> Function(VideoEvent video)? checkThumbnail,
     bool Function(VideoEvent video)? thumbnailStillAllowed,
-    void Function()? onLateThumbnailCheck,
   }) : _checkThumbnail = checkThumbnail,
        _thumbnailStillAllowed = thumbnailStillAllowed,
-       _onLateThumbnailCheck = onLateThumbnailCheck,
        _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _hidesPreview = hidesPreview;
@@ -79,7 +72,6 @@ class CuratedListThumbnailResolver {
   final bool Function(VideoEvent video) _hidesPreview;
   final Future<bool?> Function(VideoEvent video)? _checkThumbnail;
   final bool Function(VideoEvent video)? _thumbnailStillAllowed;
-  final void Function()? _onLateThumbnailCheck;
 
   /// URL-only galleries keep list order. Only rows that can check the
   /// episode's community warnings at display time request series covers.
@@ -107,9 +99,8 @@ class CuratedListThumbnailResolver {
       for (final window in windows) ...window.take(maxThumbnails),
     };
     await _lookUp({...seriesCovers, ...firstThumbnails}, outcomes);
-    final checkTime = clock.stopwatch();
     if (!widgetPreviews) {
-      await _checkThumbnails(firstThumbnails, outcomes, checkTime);
+      await _checkThumbnails(firstThumbnails, outcomes);
     }
     // Exclude cover-only responses from the first thumbnail pass. A cover
     // can also be in a different list's backfill window.
@@ -130,7 +121,7 @@ class CuratedListThumbnailResolver {
     };
     await _lookUp(moreThumbnails.difference(outcomes.keys.toSet()), outcomes);
     if (!widgetPreviews) {
-      await _checkThumbnails(moreThumbnails, outcomes, checkTime);
+      await _checkThumbnails(moreThumbnails, outcomes);
     }
     // A chosen-cover lookup can return a reference that won no thumbnail
     // slot in the earlier passes. Only emit URLs for checked candidates.
@@ -215,65 +206,26 @@ class CuratedListThumbnailResolver {
     return (urls: urls, videos: videos, needsMore: false);
   }
 
-  /// Waits for warning checks before a video can become a plain image URL.
-  /// Keep the underlying video for chosen-cover widgets with their own gate.
+  /// Waits for the app's bounded warning queue to settle before emitting
+  /// URLs. A single settled snapshot keeps approved images stable when
+  /// other checks take longer.
   Future<void> _checkThumbnails(
     Set<String> refs,
     Map<String, _Outcome> outcomes,
-    Stopwatch checkTime,
   ) async {
     final check = _checkThumbnail;
     if (check == null) return;
-    final found = [
+    await Future.wait([
       for (final ref in refs)
-        if (outcomes[ref] case final _Found preview) (ref, preview),
-    ];
-    if (found.isEmpty) return;
-    // The deadline can leave candidates unstarted or still waiting. Neither
-    // case authorizes a plain image.
-    for (final (ref, preview) in found) {
-      outcomes[ref] = _Found(
-        preview.video,
-        preview.thumbnailUrl,
-        thumbnailAllowed: null,
-      );
-    }
-
-    final remaining = _thumbnailCheckBudget - checkTime.elapsed;
-    final settled = <String, _Outcome>{};
-    var timedOut = false;
-    var refreshRequested = false;
-    checkTime.start();
-    try {
-      // The app's label service admits checks into its own bounded pool. The
-      // deadline limits the gallery wait, so queued checks can still finish.
-      await Future.wait([
-        for (final (ref, preview) in found)
+        if (outcomes[ref] case final _Found preview)
           check(preview.video).then((allowed) {
-            if (timedOut) {
-              if (allowed != null && !refreshRequested) {
-                refreshRequested = true;
-                _onLateThumbnailCheck?.call();
-              }
-              return;
-            }
-            settled[ref] = _Found(
+            outcomes[ref] = _Found(
               preview.video,
               preview.thumbnailUrl,
               thumbnailAllowed: allowed,
             );
           }),
-      ]).timeout(
-        remaining.isNegative ? Duration.zero : remaining,
-        onTimeout: () {
-          timedOut = true;
-          return const [];
-        },
-      );
-      outcomes.addAll(settled);
-    } finally {
-      checkTime.stop();
-    }
+    ]);
   }
 
   /// Adds an outcome for every reference in [refs] to [outcomes].

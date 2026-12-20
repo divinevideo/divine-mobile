@@ -129,8 +129,6 @@ class CuratedListRepository {
   /// before emitting a plain image URL. It returns true for an allowed
   /// thumbnail, false for a warning, and null if the lookup was inconclusive.
   /// [thumbnailStillAllowed] rechecks an allowed image after other reads.
-  /// [onLateThumbnailCheck] requests a fresh preview when a conclusive
-  /// warning check finishes after the preview was allowed to return.
   CuratedListRepository({
     required NostrClient nostrClient,
     required FunnelcakeApiClient funnelcakeApiClient,
@@ -140,10 +138,8 @@ class CuratedListRepository {
     Object? Function()? videoPolicy,
     Future<bool?> Function(VideoEvent video)? checkThumbnail,
     bool Function(VideoEvent video)? thumbnailStillAllowed,
-    void Function()? onLateThumbnailCheck,
   }) : _checkThumbnail = checkThumbnail,
        _thumbnailStillAllowed = thumbnailStillAllowed,
-       _onLateThumbnailCheck = onLateThumbnailCheck,
        _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _blockFilter = blockFilter,
@@ -159,14 +155,12 @@ class CuratedListRepository {
   final Object? Function()? _videoPolicy;
   final Future<bool?> Function(VideoEvent video)? _checkThumbnail;
   final bool Function(VideoEvent video)? _thumbnailStillAllowed;
-  final void Function()? _onLateThumbnailCheck;
   late final _thumbnailResolver = CuratedListThumbnailResolver(
     nostrClient: _nostrClient,
     funnelcakeApiClient: _funnelcakeApiClient,
     hidesPreview: _shouldHidePreview,
     checkThumbnail: _checkThumbnail,
     thumbnailStillAllowed: _thumbnailStillAllowed,
-    onLateThumbnailCheck: _onLateThumbnailCheck,
   );
   late final _episodeCoverReader = SeriesEpisodeCoverReader(
     readVideos: _videosReader,

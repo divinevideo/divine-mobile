@@ -716,26 +716,25 @@ void main() {
         });
       }
 
-      test('keeps completed checks when another reaches the deadline', () {
+      test('publishes one snapshot after pending warnings settle', () {
         fakeAsync((async) {
-          const blockedImage = 'https://example.com/waiting.jpg';
+          const pendingImage = 'https://example.com/waiting.jpg';
           const allowedImage = 'https://example.com/allowed.jpg';
           final pending = Completer<bool?>();
           repository = CuratedListRepository(
             nostrClient: nostrClient,
             funnelcakeApiClient: funnelcakeApiClient,
             checkThumbnail: (video) =>
-                video.effectiveThumbnailUrl == blockedImage
+                video.effectiveThumbnailUrl == pendingImage
                 ? pending.future
                 : Future.value(true),
           );
           when(
             () => funnelcakeApiClient.getVideoStats(_videoEventId),
-          ).thenAnswer((_) async => _previewStats(thumbnail: blockedImage));
+          ).thenAnswer((_) async => _previewStats(thumbnail: pendingImage));
           when(
             () => funnelcakeApiClient.getVideoStats(_videoEventId2),
           ).thenAnswer((_) async => _previewStats(thumbnail: allowedImage));
-
           List<CuratedList>? result;
           unawaited(
             repository
@@ -745,73 +744,18 @@ void main() {
                 ])
                 .then((lists) => result = lists),
           );
-          async.flushMicrotasks();
-          expect(result, isNull);
 
           async.elapse(const Duration(seconds: 3));
+          expect(result, isNull);
+          pending.complete(false);
+          async.flushMicrotasks();
+
           expect(result, hasLength(2));
           final [waiting, allowed] = result!;
           expect(waiting.thumbnailUrls, isEmpty);
           expect(allowed.thumbnailUrls, [allowedImage]);
-
-          pending.complete(true);
-          async.flushMicrotasks();
-          expect(waiting.thumbnailUrls, isEmpty);
         });
       });
-
-      test(
-        'later candidates still get checked after an inconclusive batch',
-        () {
-          fakeAsync((async) {
-            final firstBatch = Completer<bool?>();
-            final lastCheck = Completer<bool?>();
-            final refs = List.generate(7, (index) => '$index' * 64);
-            const lastImage = 'https://example.com/last.jpg';
-            var checks = 0;
-            var refreshes = 0;
-            repository = CuratedListRepository(
-              nostrClient: nostrClient,
-              funnelcakeApiClient: funnelcakeApiClient,
-              checkThumbnail: (video) {
-                checks++;
-                return video.effectiveThumbnailUrl == lastImage
-                    ? lastCheck.future
-                    : firstBatch.future;
-              },
-              onLateThumbnailCheck: () => refreshes++,
-            );
-            for (final ref in refs) {
-              when(() => funnelcakeApiClient.getVideoStats(ref)).thenAnswer(
-                (_) async => _previewStats(
-                  thumbnail: ref == refs.last
-                      ? lastImage
-                      : 'https://example.com/pending.jpg',
-                ),
-              );
-            }
-            List<CuratedList>? initial;
-            unawaited(
-              repository
-                  .resolveListThumbnails([
-                    for (final (index, ref) in refs.indexed)
-                      createList(id: 'list-$index', videoEventIds: [ref]),
-                  ])
-                  .then((lists) => initial = lists),
-            );
-            async.elapse(const Duration(seconds: 3));
-            expect(initial, hasLength(7));
-            expect(initial!.expand((list) => list.thumbnailUrls), isEmpty);
-
-            firstBatch.complete(null);
-            lastCheck.complete(true);
-            async.flushMicrotasks();
-            expect(checks, 7);
-            expect(refreshes, 1);
-            expect(initial!.expand((list) => list.thumbnailUrls), isEmpty);
-          });
-        },
-      );
 
       test('checks approval again after another list backfills', () async {
         var isCurrent = true;

@@ -505,14 +505,6 @@ CuratedListRepository curatedListRepository(Ref ref) {
           .record(video, validity);
       return true;
     },
-    onLateThumbnailCheck: () {
-      if (ref.mounted &&
-          ref.read(
-            isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-          )) {
-        ref.read(_listThumbnailWarningTokenProvider.notifier).refresh();
-      }
-    },
     // The same read the series player uses, so a cover and the episode behind
     // it follow the same moderation labels.
     videosReader: (videoIds, {required onContentFiltered}) async => ref.mounted
