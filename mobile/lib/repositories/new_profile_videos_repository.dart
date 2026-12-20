@@ -22,6 +22,9 @@ class NewProfileVideosRepository {
   final _entries = <String, _Author>{};
   final _queued = <String>{};
   static const _pageSize = 100;
+  // Always refresh the newest page. Use two more pages to work backwards
+  // through history without rereading the entire archive on every refresh.
+  static const _pagesPerRefresh = 3;
   static const _freshFor = Duration(minutes: 2);
   Timer? _refreshTimer;
   final _writes = <Future<void>>{};
@@ -89,6 +92,7 @@ class NewProfileVideosRepository {
       final entry = item.value;
       if (entry.since == null) continue;
       entry.loaded = null;
+      entry.scan = null;
       entry.replace(const []);
       if (entry.result.hasListener) {
         refresh(item.key);
@@ -127,7 +131,15 @@ class NewProfileVideosRepository {
           entry.loading = false;
         }
       }
-      if (batch.isNotEmpty) unawaited(_load(batch));
+      // A continuation belongs to its original inclusive cursor. A new
+      // author joining this frame must still start at the newest page.
+      final groups = <int?, Map<String, _Author>>{};
+      for (final item in batch.entries) {
+        (groups[item.value.scan?.until] ??= {})[item.key] = item.value;
+      }
+      for (final group in groups.values) {
+        unawaited(_load(group));
+      }
     }
   }
 
@@ -179,6 +191,7 @@ class NewProfileVideosRepository {
 
   Future<void> _load(Map<String, _Author> batch) async {
     final found = <String, Map<String, VideoEvent>>{};
+    final resume = batch.values.first.scan?.until;
     final generations = {for (final e in batch.values) e: e.generation};
     bool stale(String author, _Author entry) =>
         _disposed ||
@@ -209,11 +222,19 @@ class NewProfileVideosRepository {
         );
       batch.removeWhere((_, e) => !e.result.hasListener);
       for (final key in active.keys) {
-        found[key] = {};
+        final entry = active[key]!;
+        final scanned = entry.scan?.ids;
+        found[key] = {
+          if (scanned != null)
+            for (final post in entry.videos)
+              if (scanned.contains(post.id)) post.feedDedupKey: post,
+        };
       }
       int? until;
       (Object, StackTrace)? incomplete;
-      while (active.isNotEmpty) {
+      var pageNumber = 0;
+      while (active.isNotEmpty && pageNumber < _pagesPerRefresh) {
+        pageNumber++;
         var page = <VideoEvent>[];
         int? oldest;
         final discarded = <AuthorVideoRevision>[];
@@ -225,10 +246,15 @@ class NewProfileVideosRepository {
               active.values.map((e) => e.since!).reduce(min) ~/ 1000,
           until: until,
         );
+        int? refill;
         // A healthy source can still supply a full page when its peer
         // times out. Defer the error until its cursor stops advancing.
         final pages = snapshots.handleError((Object error, StackTrace stack) {
-          incomplete ??= (error, stack);
+          if (error is AuthorPageLimitException && error.until > 0) {
+            refill = error.until;
+          } else {
+            incomplete ??= (error, stack);
+          }
         });
         await for (final videos in pages) {
           active.removeWhere(stale);
@@ -317,8 +343,16 @@ class NewProfileVideosRepository {
           }
         }
         active.removeWhere(stale);
-        if (oldest == null || (until != null && oldest > until)) break;
+        // Filtered raw pages can exhaust a source's budget before a
+        // visible page fills. Resume from the newer of the two bounds.
+        final raw = refill;
+        if (raw != null && (oldest == null || raw > oldest)) oldest = raw;
+        if (oldest == null || (until != null && oldest > until)) {
+          active.clear();
+          break;
+        }
         until = oldest == until ? oldest - 1 : oldest;
+        if (pageNumber == 1 && resume != null) until = min(until, resume);
         final boundary = until * 1000;
         // Never cache a partial page as complete when a list scrolls away.
         batch.removeWhere(
@@ -328,6 +362,22 @@ class NewProfileVideosRepository {
           (key, e) => e.since! >= boundary || !batch.containsKey(key),
         );
       }
+      // Save progress independently of timeouts from the other source.
+      // A partial scan keeps the reconciled cache until a full pass succeeds.
+      for (final item in batch.entries) {
+        if (stale(item.key, item.value)) continue;
+        if (active.containsKey(item.key)) {
+          final scanned = incomplete == null
+              ? found[item.key]!.values
+              : item.value.videos;
+          item.value.scan = (
+            until: until!,
+            ids: {for (final post in scanned) post.id},
+          );
+        } else {
+          item.value.scan = null;
+        }
+      }
       final failure = incomplete;
       if (failure != null) {
         Error.throwWithStackTrace(failure.$1, failure.$2);
@@ -335,14 +385,20 @@ class NewProfileVideosRepository {
       batch.removeWhere(stale);
       for (final item in batch.entries) {
         final entry = item.value;
-        entry.replace(found[item.key]?.values ?? const []);
+        if (entry.scan == null) {
+          entry.replace(found[item.key]?.values ?? const []);
+        } else {
+          entry.publish();
+        }
         entry.loaded = clock.now();
       }
     } on Object catch (error, stack) {
       batch.removeWhere(stale);
       for (final item in batch.entries) {
         final entry = item.value;
-        entry.loaded = null;
+        // Keep usable answers warm after a slow relay or stalled API.
+        // A failed first read without a snapshot can retry immediately.
+        entry.loaded = entry.result.hasValue ? clock.now() : null;
         entry.result.addError(error, stack);
         // Replay the last reconciled snapshot after the error so a new
         // listener still gets the usable pages while the retry runs.
@@ -375,6 +431,7 @@ class _Author {
   int generation = 0;
   bool loading = false;
   DateTime? loaded;
+  ({int until, Set<String> ids})? scan;
   Timer? _expiry;
 
   // Keep only immutable tags per event, including after expiration. A

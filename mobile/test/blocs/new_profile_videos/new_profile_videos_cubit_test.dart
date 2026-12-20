@@ -272,6 +272,52 @@ void main() {
       },
     );
 
+    test('a page hidden by filters continues at the raw boundary', () async {
+      stub(Stream.error(const AuthorPageLimitException(90)));
+      when(
+        () => videos.watchVideosByAuthors(
+          onDiscardedRevision: any(named: 'onDiscardedRevision'),
+          authorPubkeys: [_person],
+          limit: 100,
+          publishedAfter: 1,
+          until: 90,
+        ),
+      ).thenAnswer((_) => Stream.value([first]));
+      final avatar = observe();
+      await pumpEventQueue();
+      expect(avatar.state.videos, [first]);
+    });
+
+    test('bounds each refresh and resumes older pending posts', () async {
+      final reads = <int?>[];
+      when(
+        () => videos.watchVideosByAuthors(
+          authorPubkeys: [_person],
+          limit: 100,
+          publishedAfter: 1,
+          until: any(named: 'until'),
+          onDiscardedRevision: any(named: 'onDiscardedRevision'),
+        ),
+      ).thenAnswer((call) {
+        final until = call.namedArguments[#until] as int?;
+        reads.add(until);
+        final top = until ?? 402;
+        return Stream.value([
+          for (var i = top; i > top - 100 && i >= 2; i--) _video(i),
+        ]);
+      });
+      final avatar = observe();
+      await pumpEventQueue();
+      expect(reads, [null, 303, 204]);
+      expect(avatar.state.videos.first.createdAt, 402);
+      expect(avatar.state.videos.last.createdAt, 105);
+      avatar.refresh();
+      await pumpEventQueue();
+      expect(reads, hasLength(lessThanOrEqualTo(6)));
+      expect(avatar.state.videos, hasLength(401));
+      expect(avatar.state.videos.last, first);
+    });
+
     test(
       'follows a full API page even if the parallel relay times out',
       () async {
@@ -976,6 +1022,25 @@ void main() {
       });
     });
 
+    test(
+      'a timeout after usable data does not refetch on every mount',
+      () async {
+        Stream<List<VideoEvent>> partial() async* {
+          yield [first];
+          throw TimeoutException('relay timeout');
+        }
+
+        stub(partial());
+        for (var i = 0; i < 5; i++) {
+          final avatar = observe();
+          await pumpEventQueue();
+          expect(avatar.state.videos, [first]);
+          await avatar.close();
+        }
+        verify(() => history.playbacks(any())).called(1);
+      },
+    );
+
     test('a partial refresh keeps both pages and retries on reopen', () async {
       stub(Stream.value([first]));
       final avatar = observe();
@@ -989,12 +1054,15 @@ void main() {
       avatar.refresh();
       await pumpEventQueue();
       expect(avatar.state.videos, [second, first]);
-      stub(partial());
       final retry = observe();
       await pumpEventQueue();
       expect(retry.state.videos, [second, first]);
+      verify(() => history.playbacks(any())).called(2);
       stub(Stream.value([second]));
-      final card = observe();
+      final card = withClock(
+        Clock.fixed(clock.now().add(const Duration(minutes: 2))),
+        observe,
+      );
       await pumpEventQueue();
       expect(card.state.videos, [second]);
       expect(avatar.state.videos, [second]);
@@ -1049,7 +1117,13 @@ void main() {
         expect(avatar.state.videos, [first]);
 
         stub(Stream.value([second]));
-        final reopened = observe();
+        final cached = observe();
+        await pumpEventQueue();
+        expect(cached.state.videos, [first]);
+        final reopened = withClock(
+          Clock.fixed(clock.now().add(const Duration(minutes: 2))),
+          observe,
+        );
         await pumpEventQueue();
         expect(reopened.state.videos, [second]);
         expect(avatar.state.videos, [second]);
