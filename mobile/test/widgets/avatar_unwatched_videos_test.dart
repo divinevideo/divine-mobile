@@ -10,6 +10,7 @@ import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/avatar_svg_repository.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/widgets/avatar_unwatched_videos.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -18,6 +19,8 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _Repository extends Mock implements NewProfileVideosRepository {}
+
+class _Svg extends Mock implements AvatarSvgRepository {}
 
 class _Blocks extends Mock implements ContentBlocklistRepository {}
 
@@ -44,6 +47,7 @@ void main() {
   });
 
   Widget app({
+    AvatarSvgRepository? svg,
     bool reduce = false,
     double size = 44,
     bool vanished = false,
@@ -63,6 +67,8 @@ void main() {
             child: Center(
               child: UserAvatar(
                 pubkey: author,
+                avatarSvgRepository: svg,
+                imageUrl: svg == null ? null : 'https://example.com/avatar.svg',
                 playingVideo: playing == null
                     ? null
                     : (id: playing.id, key: playing.feedDedupKey),
@@ -106,6 +112,22 @@ void main() {
     });
   });
   group('renders', () {
+    testWidgets('visibility and ring changes keep the avatar mounted', (
+      tester,
+    ) async {
+      final svg = _Svg();
+      when(() => svg.load(any())).thenAnswer((_) async => null);
+      await tester.pumpWidget(app(reduce: true, svg: svg));
+      await tester.pumpAndSettle();
+      updates.add([video]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AvatarVideoRing), findsOneWidget);
+      updates.add([]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AvatarVideoRing), findsNothing);
+      verify(() => svg.load('https://example.com/avatar.svg')).called(1);
+    });
+
     testWidgets('runs for 1.8 s, rests, then starts again at 5 s', (
       tester,
     ) async {

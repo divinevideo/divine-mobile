@@ -40,11 +40,15 @@ class AvatarUnwatchedVideos extends StatefulWidget {
 
 class _AvatarUnwatchedVideosState extends State<AvatarUnwatchedVideos> {
   final _visibilityKey = UniqueKey();
+  // Keep the original image and SVG loader mounted as the visibility,
+  // subscription and optional ring wrappers change around the avatar.
+  final Key _avatarKey = GlobalKey();
   bool _visible = false;
 
   @override
   Widget build(BuildContext context) {
     final active = _visible && TickerMode.valuesOf(context).enabled;
+    final avatar = KeyedSubtree(key: _avatarKey, child: widget.child);
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) {
@@ -52,7 +56,7 @@ class _AvatarUnwatchedVideosState extends State<AvatarUnwatchedVideos> {
         if (mounted && visible != _visible) setState(() => _visible = visible);
       },
       child: !active
-          ? widget.child
+          ? avatar
           : Consumer(
               builder: (context, ref, child) {
                 ref.watch(blocklistVersionProvider);
@@ -93,7 +97,7 @@ class _AvatarUnwatchedVideosState extends State<AvatarUnwatchedVideos> {
                       ),
                 );
               },
-              child: widget.child,
+              child: avatar,
             ),
     );
   }
@@ -151,7 +155,13 @@ class _AvatarVideoRingState extends State<AvatarVideoRing>
     final scale = math.min(1.0, widget.size / 44);
     return RepaintBoundary(
       child: CustomPaint(
-        foregroundPainter: _RingPainter(_sweep, widget.radius, 2.5 * scale),
+        foregroundPainter: _RingPainter(
+          _sweep,
+          widget.radius,
+          2.5 * scale,
+          context.vineColors.accentPositive,
+          context.vineColors.onSurface,
+        ),
         child: Transform.scale(
           scale: 1 - 9 * scale / widget.size,
           transformHitTests: false,
@@ -163,7 +173,11 @@ class _AvatarVideoRingState extends State<AvatarVideoRing>
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.sweep, this.radius, this.width) : super(repaint: sweep);
+  _RingPainter(this.sweep, this.radius, this.width, this.base, this.glint)
+    : super(repaint: sweep);
+
+  final Color base;
+  final Color glint;
 
   final Animation<double> sweep;
   final double radius;
@@ -179,22 +193,14 @@ class _RingPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
-      ..color = VineTheme.primary;
+      ..color = base;
     final t = sweep.value;
     if (t > 0 && t < 1) {
       final strength = math.min(1.0, math.min(t, 1 - t) * 8);
-      final mint = Color.lerp(
-        VineTheme.primary,
-        VineTheme.vineGreenLight,
-        strength,
-      )!;
-      final highlight = Color.lerp(
-        VineTheme.primary,
-        VineTheme.whiteText,
-        strength,
-      )!;
+      final mint = Color.lerp(base, glint, strength * .65)!;
+      final highlight = Color.lerp(base, glint, strength)!;
       paint.shader = SweepGradient(
-        colors: [VineTheme.primary, mint, highlight, mint, VineTheme.primary],
+        colors: [base, mint, highlight, mint, base],
         stops: const [0, .068, .09, .112, .18],
         transform: GradientRotation(
           (Curves.easeInOutSine.transform(t) - .34) * 2 * math.pi,
@@ -206,6 +212,8 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter oldDelegate) =>
+      oldDelegate.base != base ||
+      oldDelegate.glint != glint ||
       oldDelegate.radius != radius ||
       oldDelegate.width != width ||
       oldDelegate.sweep != sweep;
