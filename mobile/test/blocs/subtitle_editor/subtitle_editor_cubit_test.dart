@@ -269,6 +269,53 @@ void main() {
       }
 
       test(
+        'a refused generated track drops the edits and loaded track it had '
+        '(#9003)',
+        () async {
+          const editedRef = 'https://media.divine.video/edited.vtt';
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'edited')],
+              ref: editedRef,
+              source: SubtitleFetchSource.ref,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: _video.copyWith(
+              textTrackRef: editedRef,
+              textTrackRefs: const [editedRef],
+            ),
+          );
+          addTearDown(cubit.close);
+          await cubit.load();
+          cubit
+            ..updateCueText(0, 'corrected')
+            ..selectCue(0);
+          expect(cubit.state.cues, hasLength(1));
+          expect(cubit.state.isDirty, isTrue);
+          expect(cubit.state.selectedCueIndex, 0);
+          expect(cubit.state.loadedTrackRef, editedRef);
+
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.unavailable);
+          expect(cubit.state.cues, isEmpty);
+          expect(cubit.state.isDirty, isFalse);
+          expect(cubit.state.selectedCueIndex, isNull);
+          expect(cubit.state.loadedTrackRef, isNull);
+        },
+      );
+
+      test(
         'allows opening automatic transcript when video has no explicit '
         'text-track refs',
         () async {
