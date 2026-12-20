@@ -3830,7 +3830,9 @@ class FunnelcakeApiClient {
   /// [pubkeys] is the list of public keys to fetch. Duplicate pubkeys are
   /// collapsed while preserving order, and lists larger than
   /// [maxProfilesPerBulkRequest] are split into requests of at most
-  /// [maxProfilesPerBulkRequest] pubkeys and merged.
+  /// [maxProfilesPerBulkRequest] pubkeys and merged. The requests run a few at
+  /// a time, and if any of them fails the whole call throws and discards the
+  /// profiles the others returned.
   ///
   /// Returns a [BulkProfilesResponse] with a map of pubkey to
   /// [UserProfileResult]. Users that exist but have no Kind 0 profile are
@@ -3843,8 +3845,8 @@ class FunnelcakeApiClient {
   /// - [FunnelcakeNotConfiguredException] if the API is not
   ///   configured.
   /// - [FunnelcakeException] if pubkeys list is empty.
-  /// - [FunnelcakeApiException] if the request fails.
-  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeApiException] if any request fails.
+  /// - [FunnelcakeTimeoutException] if any request times out.
   /// - [FunnelcakeException] for other errors.
   Future<BulkProfilesResponse> getBulkProfiles(List<String> pubkeys) async {
     if (!isAvailable) {

@@ -64,8 +64,8 @@ const _usernameOwnerSearchTimeout = Duration(seconds: 3);
 
 const int _searchProfileRecheckBatchSize = ProfileApiCache.maxBulkBatchSize;
 
-// Caps concurrent `/api/users/bulk` chunk requests in `fetchBatchProfiles` so
-// large prewarms stay inside caller budgets without bursting rate limits.
+// At most this many `/api/users/bulk` chunk requests from `fetchBatchProfiles`
+// run at once, so a large batch does not trip Funnelcake's rate limit.
 const int _maxConcurrentBulkProfileChunks = 4;
 
 // Divine usernames resolve as `<username>@divine.video` and are published as
@@ -3527,8 +3527,8 @@ class ProfileRepository implements ProfileReader {
 
     final toCache = <UserProfile>[];
 
-    // Step 2: Funnelcake REST API for uncached (chunked to the server's
-    // maxBulkBatchSize limit so batches > 100 do not fail with HTTP 400).
+    // Step 2: Funnelcake REST API for uncached, chunked here so a failed chunk
+    // falls back to relays without losing the chunks that succeeded.
     if (_funnelcakeApiClient?.isAvailable ?? false) {
       final uncached = remaining.toList(growable: false);
       const batchSize = ProfileApiCache.maxBulkBatchSize;
