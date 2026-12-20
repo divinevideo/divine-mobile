@@ -184,6 +184,8 @@ class _VideoMetadataFormFieldsState
           if (restoreDescription) {
             notifier.restoreIdeasMentions(before.captionMentions);
           }
+          // Undo belongs to episode one, but the form may have switched.
+          if (_editsLaterPart) return;
           final restored = ref.read(videoEditorProvider);
           if (restoreTitle) _titleController.text = restored.title;
           if (restoreDescription) {

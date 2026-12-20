@@ -56,6 +56,7 @@ void main() {
       bool enableInspiredBy = true,
       bool enableSchedule = true,
       bool enableSeries = true,
+      int seriesPartIndex = 0,
       bool enableIdeas = false,
       bool publishingIdeasEnabled = false,
       bool videoSeriesEnabled = false,
@@ -111,6 +112,7 @@ void main() {
                 enableInspiredBy: enableInspiredBy,
                 enableSchedule: enableSchedule,
                 enableSeries: enableSeries,
+                seriesPartIndex: seriesPartIndex,
                 enableIdeas: enableIdeas,
               ),
             ),
@@ -269,6 +271,41 @@ void main() {
 
       String textOf(WidgetTester tester, String label) =>
           tester.widget<DivineTextField>(field(label)).controller!.text;
+
+      testWidgets('undoing an idea leaves the next episode open', (
+        tester,
+      ) async {
+        final editor = _RealMetadataVideoEditorNotifier(state);
+        Widget episode(int index) => buildWidget(
+          editor: editor,
+          seriesPartIndex: index,
+          enableIdeas: true,
+          publishingIdeasEnabled: true,
+          sixtySecondRecording: true,
+        );
+        await tester.pumpWidget(episode(0));
+        await tester.pumpAndSettle();
+        tester
+            .widget<PublishingIdeas>(find.byType(PublishingIdeas))
+            .onApply(
+              const PublishingIdea(title: 'Peak', description: 'View'),
+              IdeaField.both,
+            );
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'Peak');
+        await tester.pumpWidget(episode(1));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'The climb');
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.ideasUndo));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'The climb');
+        expect(textOf(tester, 'Description'), isEmpty);
+        await tester.pumpWidget(episode(0));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), 'Summit day');
+        expect(textOf(tester, 'Description'), 'The whole climb');
+      });
 
       testWidgets('shows the text of the open part', (tester) async {
         final partIndex = ValueNotifier(1);
