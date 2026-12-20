@@ -278,6 +278,19 @@ void main() {
       expect(about(tester), same(before));
     });
 
+    testWidgets('keeps all tabs reachable at double text size', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpPanel(tester);
+
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byType(DesktopStagePanel));
+      for (final id in ['about', 'comments', 'creator']) {
+        final tab = find.bySemanticsIdentifier('desktop_stage_tab_$id');
+        expect(panel.contains(tester.getCenter(tab)), isTrue);
+      }
+    });
+
     testWidgets('starts over for another video', (tester) async {
       await pumpPanel(tester);
       stage.itemActivated(

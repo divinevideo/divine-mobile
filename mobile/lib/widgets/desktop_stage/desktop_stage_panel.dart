@@ -108,7 +108,7 @@ class _PanelTabs extends StatelessWidget {
     final item = this.item;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 0),
-      child: Row(
+      child: Wrap(
         children: [
           _PanelTab(
             identifier: 'desktop_stage_tab_about',
@@ -212,13 +212,16 @@ class _PanelTabState extends State<_PanelTab> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 6,
                     children: [
-                      Text(
-                        widget.label,
-                        maxLines: 1,
-                        style: VineTheme.titleMediumFont(
-                          color: isLit
-                              ? colors.onSurface
-                              : colors.onSurfaceMuted,
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VineTheme.titleMediumFont(
+                            color: isLit
+                                ? colors.onSurface
+                                : colors.onSurfaceMuted,
+                          ),
                         ),
                       ),
                       ?widget.trailing,
