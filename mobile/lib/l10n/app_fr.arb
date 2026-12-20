@@ -7311,5 +7311,20 @@
   "walletDeleteAccountForfeitTitle": "Perdre définitivement les fonds du portefeuille ?",
   "walletDeleteAccountForfeitWarning": "La suppression de ce compte efface définitivement ses clés de signature. Tout solde ecash restant ou paiement en cours sera perdu à jamais et ne pourra pas être récupéré par Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{La suppression de ce compte efface définitivement ses clés de signature. Votre {count} sat restant sera perdu à jamais et ne pourra pas être récupéré par Divine.} many{La suppression de ce compte efface définitivement ses clés de signature. Vos {count} sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.} other{La suppression de ce compte efface définitivement ses clés de signature. Vos {count} sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Supprimer et perdre les fonds"
+  "walletDeleteAccountConfirmForfeitAction": "Supprimer et perdre les fonds",
+  "yearInReviewTitle": "2026 en boucles",
+  "yearInReviewUnavailable": "Ton récap est indisponible.",
+  "yearInReviewThrough": "Jusqu’au {date}",
+  "yearInReviewIncludeStats": "Afficher mes stats",
+  "yearInReviewTopVideos": "{count, plural, =0{Mon top {count} des vidéos par nombre de J’aime} =1{Ma vidéo avec le plus de J’aime} many{Mon top {count} des vidéos par nombre de J’aime} other{Mon top {count} des vidéos par nombre de J’aime}}",
+  "yearInReviewTagline": "On se retrouve dans la prochaine boucle.",
+  "yearInReviewPreview": "Créer mon récap",
+  "yearInReviewSharePost": "Partager la publication",
+  "yearInReviewPublicPost": "Tout le monde peut voir et partager cette publication.",
+  "yearInReviewPost": "Publier sur Divine",
+  "yearInReviewCommunity": "L’année de Divine en boucles",
+  "yearInReviewPosts": "Vidéos que j’ai publiées",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Personnes qui ont regardé depuis le {date}",
+  "yearInReviewClipsUnavailable": "Certaines vidéos étaient indisponibles et ont été retirées du récap."
 }

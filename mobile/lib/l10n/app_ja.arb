@@ -7311,5 +7311,20 @@
   "walletDeleteAccountForfeitTitle": "ウォレット残高を永久に失いますか？",
   "walletDeleteAccountForfeitWarning": "このアカウントを削除すると署名鍵が永久に消去されます。残っているecash残高や処理中の支払いは永久に失われ、Divineでも復旧できません。",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{このアカウントを削除すると署名鍵が永久に消去されます。残りの {count} sats は永久に失われ、Divineでも復旧できません。}}",
-  "walletDeleteAccountConfirmForfeitAction": "残高を放棄して削除"
+  "walletDeleteAccountConfirmForfeitAction": "残高を放棄して削除",
+  "yearInReviewTitle": "ループで振り返る2026年",
+  "yearInReviewUnavailable": "振り返りを表示できません。",
+  "yearInReviewThrough": "{date}まで",
+  "yearInReviewIncludeStats": "自分の数字を表示",
+  "yearInReviewTopVideos": "私の動画の「いいね」数トップ{count}",
+  "yearInReviewTagline": "次のループでまた会いましょう。",
+  "yearInReviewPreview": "振り返りを作る",
+  "yearInReviewSharePost": "投稿をシェア",
+  "yearInReviewPublicPost": "誰でもこの投稿を視聴してシェアできます。",
+  "yearInReviewPost": "Divineに投稿",
+  "yearInReviewCommunity": "ループで振り返るDivineの一年",
+  "yearInReviewPosts": "投稿した動画",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "{date}以降に見てくれた人",
+  "yearInReviewClipsUnavailable": "利用できない動画があったため、振り返りから除外しました。"
 }

@@ -92,6 +92,8 @@ class BuildConfiguration {
             const bool.fromEnvironment('FF_SONG_CATALOG');
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
+      case FeatureFlag.yearInReview:
+        return const bool.fromEnvironment('FF_YEAR_IN_REVIEW');
       case FeatureFlag.seriesPlayer:
         // On: the episode strip and Explore's Series tab let people watch and
         // find series (#11402). Turning it off also stops posting into a
@@ -196,6 +198,8 @@ class BuildConfiguration {
         return 'FF_SONG_CATALOG';
       case FeatureFlag.confirmationSignIn:
         return 'FF_CONFIRMATION_SIGN_IN';
+      case FeatureFlag.yearInReview:
+        return 'FF_YEAR_IN_REVIEW';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
       case FeatureFlag.seriesCover:

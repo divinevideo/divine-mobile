@@ -7311,5 +7311,20 @@
   "walletDeleteAccountForfeitTitle": "Perdere definitivamente i fondi del portafoglio?",
   "walletDeleteAccountForfeitWarning": "L’eliminazione di questo account cancella definitivamente le sue chiavi di firma. Qualsiasi saldo ecash residuo o pagamento in sospeso andrà perso per sempre e non potrà essere recuperato da Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{L’eliminazione di questo account cancella definitivamente le sue chiavi di firma. Il tuo {count} sat residuo andrà perso per sempre e non potrà essere recuperato da Divine.} many{L’eliminazione di questo account cancella definitivamente le sue chiavi di firma. I tuoi {count} sats residui andranno persi per sempre e non potranno essere recuperati da Divine.} other{L’eliminazione di questo account cancella definitivamente le sue chiavi di firma. I tuoi {count} sats residui andranno persi per sempre e non potranno essere recuperati da Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Elimina e perdi i fondi"
+  "walletDeleteAccountConfirmForfeitAction": "Elimina e perdi i fondi",
+  "yearInReviewTitle": "2026 in loop",
+  "yearInReviewUnavailable": "Il tuo riepilogo non è disponibile.",
+  "yearInReviewThrough": "Fino al {date}",
+  "yearInReviewIncludeStats": "Mostra le mie statistiche",
+  "yearInReviewTopVideos": "{count, plural, =1{Il mio video con più Mi piace} many{La top {count} dei miei video per Mi piace} other{La top {count} dei miei video per Mi piace}}",
+  "yearInReviewTagline": "Ci vediamo nel prossimo loop.",
+  "yearInReviewPreview": "Crea il mio riepilogo",
+  "yearInReviewSharePost": "Condividi il post",
+  "yearInReviewPublicPost": "Chiunque può guardare e condividere questo post.",
+  "yearInReviewPost": "Pubblica su Divine",
+  "yearInReviewCommunity": "L’anno di Divine in loop",
+  "yearInReviewPosts": "Video che ho pubblicato",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Persone che hanno guardato dal {date}",
+  "yearInReviewClipsUnavailable": "Alcuni video non erano disponibili e sono rimasti fuori dal riepilogo."
 }

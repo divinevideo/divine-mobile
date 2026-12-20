@@ -7311,5 +7311,20 @@
   "walletDeleteAccountForfeitTitle": "Perder permanentemente os fundos da carteira?",
   "walletDeleteAccountForfeitWarning": "Excluir esta conta apaga permanentemente suas chaves de assinatura. Qualquer saldo ecash restante ou pagamento pendente será perdido para sempre e não poderá ser recuperado pela Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seu {count} sat restante será perdido para sempre e não poderá ser recuperado pela Divine.} many{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus {count} sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.} other{Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus {count} sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Excluir e perder fundos"
+  "walletDeleteAccountConfirmForfeitAction": "Excluir e perder fundos",
+  "yearInReviewTitle": "2026 em loop",
+  "yearInReviewUnavailable": "Seu resumo não está disponível.",
+  "yearInReviewThrough": "Até {date}",
+  "yearInReviewIncludeStats": "Mostrar minhas estatísticas",
+  "yearInReviewTopVideos": "{count, plural, =0{Meu top {count} de vídeos por curtidas} =1{Meu vídeo com mais curtidas} many{Meu top {count} de vídeos por curtidas} other{Meu top {count} de vídeos por curtidas}}",
+  "yearInReviewTagline": "A gente se vê no próximo loop.",
+  "yearInReviewPreview": "Criar meu resumo",
+  "yearInReviewSharePost": "Compartilhar publicação",
+  "yearInReviewPublicPost": "Qualquer pessoa pode assistir a esta publicação e compartilhá-la.",
+  "yearInReviewPost": "Publicar no Divine",
+  "yearInReviewCommunity": "O ano do Divine em loops",
+  "yearInReviewPosts": "Vídeos que publiquei",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Pessoas que assistiram desde {date}",
+  "yearInReviewClipsUnavailable": "Alguns vídeos estavam indisponíveis e ficaram fora do resumo."
 }

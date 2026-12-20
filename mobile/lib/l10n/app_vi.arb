@@ -8553,5 +8553,20 @@
   "walletDeleteAccountForfeitTitle": "Chấp nhận mất vĩnh viễn tiền trong ví?",
   "walletDeleteAccountForfeitWarning": "Xóa tài khoản này sẽ xóa vĩnh viễn khóa ký của tài khoản. Mọi số dư ecash còn lại hoặc giao dịch đang chờ sẽ mất mãi mãi và Divine không thể khôi phục.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Xóa tài khoản này sẽ xóa vĩnh viễn khóa ký của tài khoản. {count} sats còn lại của bạn sẽ mất mãi mãi và Divine không thể khôi phục.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Xóa và mất tiền"
+  "walletDeleteAccountConfirmForfeitAction": "Xóa và mất tiền",
+  "yearInReviewTitle": "2026 qua những vòng lặp",
+  "yearInReviewUnavailable": "Bản tổng kết của bạn hiện không có sẵn.",
+  "yearInReviewThrough": "Đến {date}",
+  "yearInReviewIncludeStats": "Hiện số liệu của tôi",
+  "yearInReviewTopVideos": "{count} video được thích nhất của tôi",
+  "yearInReviewTagline": "Hẹn gặp ở vòng lặp tiếp theo.",
+  "yearInReviewPreview": "Tạo bản tổng kết của tôi",
+  "yearInReviewSharePost": "Chia sẻ bài đăng",
+  "yearInReviewPublicPost": "Ai cũng có thể xem và chia sẻ bài đăng này.",
+  "yearInReviewPost": "Đăng lên Divine",
+  "yearInReviewCommunity": "Một năm của Divine qua những vòng lặp",
+  "yearInReviewPosts": "Video tôi đã đăng",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Người đã xem kể từ {date}",
+  "yearInReviewClipsUnavailable": "Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết."
 }
