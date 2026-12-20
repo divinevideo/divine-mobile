@@ -253,6 +253,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     this.onBack,
     this.isAddYoursSeries = false,
     this.bottomBarBuilder,
+    this.replaceInPlaceOnAdvance = false,
     this.filterOverriddenVideoId,
     super.key,
   });
@@ -315,6 +316,11 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// Builds a bar under the video in place of the comment bar, such as a
   /// series' episode strip. Comments stay one tap away on the right rail.
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
+
+  /// Whether advancing from one video to the next replaces the active video in
+  /// place rather than swiping between pages (used by series playback so
+  /// transitions flow like one continuous video).
+  final bool replaceInPlaceOnAdvance;
 
   /// The video the viewer chose to see although their hosting, camera-verified
   /// or content choices hide it. Those choices still apply to the rest of the
@@ -480,6 +486,7 @@ class _FullscreenFeedBody extends ConsumerWidget {
         },
         onBack: screen.onBack,
         bottomBarBuilder: screen.bottomBarBuilder,
+        replaceInPlaceOnAdvance: screen.replaceInPlaceOnAdvance,
       ),
     );
     // Not around the classics page above, whose own feed lands here.
@@ -656,6 +663,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.onBack,
     this.isAddYoursSeries = false,
     this.bottomBarBuilder,
+    this.replaceInPlaceOnAdvance = false,
     super.key,
   });
 
@@ -710,6 +718,9 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
 
   /// See [PooledFullscreenVideoFeedScreen.bottomBarBuilder].
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
+
+  /// See [PooledFullscreenVideoFeedScreen.replaceInPlaceOnAdvance].
+  final bool replaceInPlaceOnAdvance;
 
   @override
   ConsumerState<FullscreenFeedContent> createState() =>
@@ -785,6 +796,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     // New native player path.
     final feedVideosState = _feedVideosKey.currentState;
     if (feedVideosState != null) {
+      if (widget.replaceInPlaceOnAdvance) {
+        feedVideosState.jumpToPage(index);
+        return;
+      }
       unawaited(feedVideosState.animateToPage(index));
       return;
     }
@@ -1450,6 +1465,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                                     widget.sourceDetail,
                                                 isAddYoursSeries:
                                                     widget.isAddYoursSeries,
+                                                replaceInPlaceOnAdvance: widget
+                                                    .replaceInPlaceOnAdvance,
                                                 // FullscreenFeedBloc owns
                                                 // unavailability confirmation,
                                                 // pruning, and skip animation
