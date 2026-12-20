@@ -9021,6 +9021,391 @@ void main() {
         },
       );
     });
+
+    group(
+      'stale playback detector rearm after failover and processing retry',
+      () {
+        const multiSourceUrl =
+            'https://media.divine.video/'
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/'
+            '720p.mp4';
+        final stallDuration =
+            StalePlaybackDetector.interval *
+            (StalePlaybackDetector.graceAfterPlay +
+                StalePlaybackDetector.heartbeatThreshold +
+                2);
+
+        testWidgets(
+          'keeps stale detection active after slow-load watchdog failover',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(playerIds: const [0]);
+            try {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: [_makeVideo('slow_load', videoUrl: multiSourceUrl)],
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                    slowLoadThreshold: Duration.zero,
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(1));
+
+              // Stay buffering through the first watchdog tick so LoadWatchdog
+              // fails over while the stale detector is still subscribed.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'buffering',
+              });
+              await tester.pump(const Duration(seconds: 1));
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'setClips'), equals(2));
+              expect(harness.countCallsForPlayer(0, 'play'), equals(2));
+
+              // Fallback source plays and freezes: stale detection must fire.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 1800,
+                'durationMs': 6000,
+              });
+              await tester.pump(stallDuration);
+
+              expect(
+                harness.countCallsForPlayer(0, 'seekTo'),
+                greaterThanOrEqualTo(1),
+              );
+              expect(harness.countCallsForPlayer(0, 'setClips'), equals(2));
+            } finally {
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await harness.dispose();
+            }
+          },
+        );
+
+        testWidgets(
+          'restarts stale detection after runtime playback error failover',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(playerIds: const [0]);
+            try {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: [_makeVideo('failover', videoUrl: multiSourceUrl)],
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(1));
+
+              // Runtime error stops the stale detector and fails over to the
+              // next source.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'error',
+                'errorCode': 'parse_error',
+                'errorMessage': 'Synthetic parse failure',
+              });
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'setClips'), equals(2));
+              expect(harness.countCallsForPlayer(0, 'play'), equals(2));
+
+              // The fallback source reports playing with a frozen position.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 1500,
+                'durationMs': 6000,
+              });
+              await tester.pump(stallDuration);
+
+              expect(
+                harness.countCallsForPlayer(0, 'seekTo'),
+                greaterThanOrEqualTo(1),
+              );
+            } finally {
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await harness.dispose();
+            }
+          },
+        );
+
+        testWidgets(
+          'restarts stale detection after stale-detector source failover',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(playerIds: const [0]);
+            try {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: [
+                      _makeVideo('stale_failover', videoUrl: multiSourceUrl),
+                    ],
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(1));
+
+              // Stall on source 1 until max seek recoveries are exhausted and
+              // onSourceFailover stops the detector and switches sources.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 1000,
+                'durationMs': 6000,
+              });
+              final failoverDuration =
+                  StalePlaybackDetector.interval *
+                  ((StalePlaybackDetector.graceAfterPlay +
+                              StalePlaybackDetector.heartbeatThreshold) *
+                          (StalePlaybackDetector.maxRecoveryAttempts + 1) +
+                      2);
+              await tester.pump(failoverDuration);
+              await tester.pump();
+
+              expect(
+                harness.countCallsForPlayer(0, 'seekTo'),
+                equals(StalePlaybackDetector.maxRecoveryAttempts),
+              );
+              expect(harness.countCallsForPlayer(0, 'setClips'), equals(2));
+              expect(harness.countCallsForPlayer(0, 'play'), equals(2));
+
+              // Source 2 starts playing and freezes too: stale detection must
+              // be alive again and issue a fresh seek-kick.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 2500,
+                'durationMs': 6000,
+              });
+              await tester.pump(stallDuration);
+
+              expect(
+                harness.countCallsForPlayer(0, 'seekTo'),
+                equals(StalePlaybackDetector.maxRecoveryAttempts + 1),
+              );
+              expect(harness.countCallsForPlayer(0, 'setClips'), equals(2));
+            } finally {
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await harness.dispose();
+            }
+          },
+        );
+
+        testWidgets(
+          'restarts stale detection after runtime processing retry',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(playerIds: const [0]);
+            try {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: [_makeVideo('processing_stale')],
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(1));
+
+              // Media-processing error stops the detector and schedules retry.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'error',
+                'errorCode': 'media_processing',
+                'errorMessage': 'HTTP 202: media still processing',
+              });
+              await tester.pump(const Duration(milliseconds: 1100));
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'setClips'), equals(2));
+              expect(harness.countCallsForPlayer(0, 'play'), equals(2));
+
+              // The retried source plays with a frozen position.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 1200,
+                'durationMs': 6000,
+              });
+              await tester.pump(stallDuration);
+
+              expect(
+                harness.countCallsForPlayer(0, 'seekTo'),
+                greaterThanOrEqualTo(1),
+              );
+            } finally {
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await harness.dispose();
+            }
+          },
+        );
+
+        testWidgets(
+          'does not restart stale detection when feed becomes inactive '
+          'during failover',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(playerIds: const [0]);
+            final playCompleter = Completer<void>();
+            final videos = [_makeVideo('inactive', videoUrl: multiSourceUrl)];
+            try {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: videos,
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(1));
+
+              // Hold failover play() while deactivating the feed.
+              harness.callDelays['player_0:play'] = playCompleter;
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'error',
+                'errorCode': 'parse_error',
+                'errorMessage': 'Synthetic parse failure',
+              });
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(2));
+
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    videos: videos,
+                    cache: cache,
+                    isActive: false,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
+                ),
+              );
+              playCompleter.complete();
+              await tester.pump();
+              await tester.pump();
+
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 1000,
+                'durationMs': 6000,
+              });
+              await tester.pump(stallDuration);
+
+              expect(harness.countCallsForPlayer(0, 'seekTo'), equals(0));
+            } finally {
+              if (!playCompleter.isCompleted) playCompleter.complete();
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await harness.dispose();
+            }
+          },
+        );
+
+        testWidgets(
+          'does not restart stale detection for a non-current index after '
+          'page change during failover',
+          (tester) async {
+            DivineVideoPlayerController.resetIdCounterForTesting();
+            final harness = _NativePlayerHarness(tester);
+            await harness.install(playerIds: const [0, 1]);
+            final key = GlobalKey<InfiniteVideoFeedState>();
+            final playCompleter = Completer<void>();
+            final videos = [
+              _makeVideo('page0', videoUrl: multiSourceUrl),
+              _makeVideo('page1', videoUrl: multiSourceUrl),
+            ];
+            try {
+              await tester.pumpWidget(
+                _wrapFeed(
+                  InfiniteVideoFeed(
+                    key: key,
+                    videos: videos,
+                    cache: cache,
+                    prefetchCount: 0,
+                    preloadGracePeriod: Duration.zero,
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(1));
+
+              // Hold index 0 failover play() while swiping to index 1.
+              harness.callDelays['player_0:play'] = playCompleter;
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'error',
+                'errorCode': 'parse_error',
+                'errorMessage': 'Synthetic parse failure',
+              });
+              await tester.pump();
+              expect(harness.countCallsForPlayer(0, 'play'), equals(2));
+
+              key.currentState!.debugActivatePage(1);
+              await tester.pump();
+              await tester.pump();
+              expect(harness.countCallsForPlayer(1, 'play'), equals(1));
+
+              // Finish index 0's in-flight failover play after index 1 is
+              // active.
+              playCompleter.complete();
+              await tester.pump();
+              await tester.pump();
+
+              // Both players report frozen playing positions; only the
+              // current index (player 1) may be monitored.
+              await harness.sendEvent(0, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 1000,
+                'durationMs': 6000,
+              });
+              await harness.sendEvent(1, const <Object?, Object?>{
+                'status': 'playing',
+                'positionMs': 2000,
+                'durationMs': 6000,
+              });
+              await tester.pump(stallDuration);
+
+              expect(harness.countCallsForPlayer(0, 'seekTo'), equals(0));
+              expect(
+                harness.countCallsForPlayer(1, 'seekTo'),
+                greaterThanOrEqualTo(1),
+              );
+            } finally {
+              if (!playCompleter.isCompleted) playCompleter.complete();
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+              await harness.dispose();
+            }
+          },
+        );
+      },
+    );
   });
 }
 
