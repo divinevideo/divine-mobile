@@ -4,7 +4,6 @@
 
 import 'dart:async';
 
-import 'package:db_client/db_client.dart' show UserProfilesDao;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -12,7 +11,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:models/models.dart' show UserProfile;
 import 'package:nostr_key_manager/nostr_key_manager.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event, EventKind;
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/models/known_account.dart';
@@ -162,14 +161,7 @@ AuthService authService(Ref ref) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
       return true;
     },
-    onExistingProfileDiscovered: (event) async {
-      if (!ref.mounted) return;
-      await cacheDiscoveredExistingProfile(
-        event: event,
-        profileRepository: ref.read(profileRepositoryProvider),
-        userProfilesDao: ref.read(databaseProvider).userProfilesDao,
-      );
-    },
+    onExistingProfileDiscovered: existingProfileDiscoveredCallback(ref),
     preFetchFollowing: (pubkeyHex) async {
       // Pre-fetch following from the Funnelcake REST API after authentication
       // is published. This may seed SharedPreferences for a later startup, but
@@ -211,20 +203,22 @@ AuthService authService(Ref ref) {
   return authService;
 }
 
-/// Caches a verified kind-0 event discovered during post-sign-in relay
-/// discovery into [profileRepository] when ready, or directly into
-/// [userProfilesDao] while the signer-backed repository is still warming up.
-Future<void> cacheDiscoveredExistingProfile({
-  required Event event,
-  required ProfileRepository? profileRepository,
-  required UserProfilesDao userProfilesDao,
-}) async {
-  final profile = UserProfile.fromNostrEvent(event);
-  if (profileRepository != null) {
-    await profileRepository.cacheProfile(profile);
-  } else {
-    await userProfilesDao.upsertProfile(profile);
-  }
+/// Builds the callback that caches a verified kind-0 found by the post-sign-in
+/// profile check.
+///
+/// It writes through `UserProfilesDao.upsertProfile`, which keeps the newer
+/// kind-0 and honours vanish tombstones. It must not read
+/// `profileRepositoryProvider`: that provider depends on [authServiceProvider]
+/// through `nostrSessionProvider`, so reading it from this [ref] is a circular
+/// dependency that Riverpod rejects in debug builds.
+ExistingProfileDiscoveredCallback existingProfileDiscoveredCallback(Ref ref) {
+  return (event) async {
+    if (!ref.mounted) return;
+    await ref
+        .read(databaseProvider)
+        .userProfilesDao
+        .upsertProfile(UserProfile.fromNostrEvent(event));
+  };
 }
 
 /// Persists a successful following response for synchronous route decisions.

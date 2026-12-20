@@ -879,7 +879,7 @@ void main() {
     });
   });
 
-  group('cacheDiscoveredExistingProfile', () {
+  group('existingProfileDiscoveredCallback', () {
     setUpAll(() {
       registerFallbackValue(
         models.UserProfile(
@@ -891,60 +891,47 @@ void main() {
       );
     });
 
-    Event buildKind0Event() => Event(
-      _accountPubkey,
-      EventKind.metadata,
-      const <List<String>>[],
-      '{"name":"alice","display_name":"Alice","about":"Hello"}',
-      createdAt: 1700000000,
-    );
-
-    test('writes through ProfileRepository.cacheProfile when ready', () async {
-      final profileRepository = _MockProfileRepository();
-      final userProfilesDao = _MockUserProfilesDao();
-      when(
-        () => profileRepository.cacheProfile(any()),
-      ).thenAnswer((_) async {});
-
-      final event = buildKind0Event();
-      await cacheDiscoveredExistingProfile(
-        event: event,
-        profileRepository: profileRepository,
-        userProfilesDao: userProfilesDao,
-      );
-
-      final captured =
-          verify(() => profileRepository.cacheProfile(captureAny()))
-                  .captured
-                  .single
-              as models.UserProfile;
-      expect(captured.pubkey, equals(_accountPubkey));
-      expect(captured.displayName, equals('Alice'));
-      expect(captured.name, equals('alice'));
-      expect(captured.about, equals('Hello'));
-      verifyNever(() => userProfilesDao.upsertProfile(any()));
-    });
-
     test(
-      'falls back to UserProfilesDao.upsertProfile when ProfileRepository '
-      'is not ready yet',
+      'caches the discovered kind-0 when called with the authServiceProvider '
+      'ref while providers that depend on it are mounted',
       () async {
+        final authService = _MockAuthService();
+        when(() => authService.currentIdentity).thenReturn(null);
+        final database = _MockAppDatabase();
         final userProfilesDao = _MockUserProfilesDao();
+        when(() => database.userProfilesDao).thenReturn(userProfilesDao);
         when(
           () => userProfilesDao.upsertProfile(any()),
         ).thenAnswer((_) async {});
+        late ExistingProfileDiscoveredCallback callback;
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWith((ref) {
+              callback = existingProfileDiscoveredCallback(ref);
+              return authService;
+            }),
+            databaseProvider.overrideWithValue(database),
+          ],
+        );
+        addTearDown(container.dispose);
+        // profileRepositoryProvider depends on authServiceProvider through
+        // nostrSessionProvider, as it does in the app.
+        expect(container.read(profileRepositoryProvider), isNull);
 
-        final event = buildKind0Event();
-        await cacheDiscoveredExistingProfile(
-          event: event,
-          profileRepository: null,
-          userProfilesDao: userProfilesDao,
+        await callback(
+          Event(
+            _accountPubkey,
+            EventKind.metadata,
+            const <List<String>>[],
+            '{"name":"alice","display_name":"Alice","about":"Hello"}',
+            createdAt: 1700000000,
+          ),
         );
 
         final captured =
-            verify(() => userProfilesDao.upsertProfile(captureAny()))
-                    .captured
-                    .single
+            verify(
+                  () => userProfilesDao.upsertProfile(captureAny()),
+                ).captured.single
                 as models.UserProfile;
         expect(captured.pubkey, equals(_accountPubkey));
         expect(captured.displayName, equals('Alice'));
