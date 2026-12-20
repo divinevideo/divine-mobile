@@ -526,14 +526,26 @@ void main() {
           throwsA(isA<SecureKeyException>()),
         );
 
-        // Once the competing activation signs out, retrying signOut on the
+        // Once the competing activation signs out, retrying the removal on the
         // retired instance must not throw SecureKeyException reading the
-        // disposed _currentKeyContainer before falling back to
-        // currentPublicKeyHex / currentNpub.
+        // disposed _currentKeyContainer, and must still clean up the outgoing
+        // account through currentPublicKeyHex / currentNpub.
         await incoming.signOut();
         unregister();
-        await outgoing.signOut();
+        await outgoing.signOut(
+          deleteKeys: true,
+          abortOnKeyDeletionFailure: true,
+        );
         expect(outgoing.isAuthenticated, isFalse);
+        expect(
+          databaseCleanups,
+          contains((
+            userPubkey: priorIdentity.pubkey,
+            deleteUserData: false,
+            forgetAccount: true,
+          )),
+        );
+        expect(cacheDao.deletedPrefixes, contains(priorIdentity.pubkey));
       },
     );
 
