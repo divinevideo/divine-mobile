@@ -2,6 +2,7 @@
 // ABOUTME: cleans up local DM/account data even when key deletion disposes
 // ABOUTME: the cached SecureKeyContainer held by AuthService.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cache_sync/cache_sync.dart';
@@ -11,7 +12,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Event, Nip19, generatePrivateKey;
 import 'package:openvine/models/known_account.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/account_session_store.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
@@ -171,11 +174,21 @@ void main() {
       required SecureKeyStorage keyStorage,
       required String pubkeyHex,
       required String npub,
+      NostrIdentity? priorIdentity,
     }) async {
       expect(authService.isAuthenticated, isFalse);
       expect(authService.currentIdentity, isNull);
       expect(authService.currentPublicKeyHex, isNull);
       expect(await keyStorage.hasKeys(), isFalse);
+      if (priorIdentity is LocalNostrIdentity) {
+        expect(
+          () => priorIdentity.withPrivateKeyHex((hex) => hex),
+          throwsA(isA<SecureKeyException>()),
+          reason:
+              'Detached outgoing SecureKeyContainer must be disposed after '
+              'sign-out teardown finishes',
+        );
+      }
 
       expect(
         databaseCleanups,
@@ -337,6 +350,7 @@ void main() {
         await auth2b.initialize();
         expect(auth2b.isAuthenticated, isTrue);
         expect(auth2b.currentPublicKeyHex, pubkey2);
+        final priorIdentity2 = auth2b.currentIdentity;
         await seedAccountLocalState(pubkey2);
         final signedDuringTeardown = registerSignedTeardownProbe(
           auth2b,
@@ -357,7 +371,74 @@ void main() {
           keyStorage: keyStorage2b,
           pubkeyHex: pubkey2,
           npub: npub2,
+          priorIdentity: priorIdentity2,
         );
+      },
+    );
+
+    test(
+      'disposes the detached container even if activation is retired while '
+      'teardown callbacks run after pre-flight key deletion',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final outgoingStorage = _SharedCacheSecureKeyStorage();
+        final outgoing = await createAuthService(keyStorage: outgoingStorage);
+        addTearDown(outgoing.dispose);
+
+        final nsec1 = Nip19.encodePrivateKey(generatePrivateKey());
+        expect((await outgoing.importFromNsec(nsec1)).success, isTrue);
+        final priorIdentity = outgoing.currentIdentity! as LocalNostrIdentity;
+        final pubkeyHex = outgoing.currentPublicKeyHex!;
+
+        final entered = Completer<void>();
+        final resume = Completer<void>();
+        var signedDuringTeardown = false;
+        outgoing.registerBeforeSessionTeardownCallback(() async {
+          final signed = await priorIdentity.signEvent(
+            Event(pubkeyHex, 1, const [], 'teardown-before-retirement'),
+          );
+          signedDuringTeardown = signed != null && signed.sig.isNotEmpty;
+          entered.complete();
+          await resume.future;
+        });
+
+        final signOutFuture = expectLater(
+          outgoing.signOut(
+            deleteKeys: true,
+            abortOnKeyDeletionFailure: true,
+          ),
+          throwsA(isA<AccountActivationRetiredException>()),
+        );
+
+        final incoming = await createAuthService();
+        addTearDown(incoming.dispose);
+        Future<AuthResult>? incomingImport;
+        try {
+          await entered.future;
+          final begun = AccountActivationCoordinator.forPreferences(
+            prefs,
+          ).changes.first;
+          final nsec2 = Nip19.encodePrivateKey(generatePrivateKey());
+          incomingImport = incoming.importFromNsec(nsec2);
+          await begun;
+          resume.complete();
+          await signOutFuture;
+          expect((await incomingImport).success, isTrue);
+        } finally {
+          if (!resume.isCompleted) resume.complete();
+          await signOutFuture;
+          if (incomingImport != null) await incomingImport;
+        }
+
+        expect(signedDuringTeardown, isTrue);
+        expect(
+          () => priorIdentity.withPrivateKeyHex((hex) => hex),
+          throwsA(isA<SecureKeyException>()),
+          reason:
+              'Outgoing container must be disposed in finally even when '
+              'ensureCurrent throws after pre-flight key deletion',
+        );
+        expect(incoming.isAuthenticated, isTrue);
       },
     );
 
