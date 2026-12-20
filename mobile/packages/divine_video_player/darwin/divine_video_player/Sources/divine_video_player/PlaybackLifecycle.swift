@@ -62,7 +62,7 @@ import AppKit
 /// application-wide boundary as Flutter's macOS hidden lifecycle state.
 final class MacPlaybackVisibility: NSObject {
     private(set) var isVisible: Bool
-    private var recoveringFromActivation: Bool
+    private var usingWindowVisibility: Bool
     private let readOcclusion: () -> Bool
     typealias WindowState = (visible: Bool, minimized: Bool, occlusion: NSWindow.OcclusionState)
     private let hasVisibleWindow: () -> Bool
@@ -83,7 +83,8 @@ final class MacPlaybackVisibility: NSObject {
         }
         let appVisible = readOcclusion()
         isVisible = appVisible || hasVisibleWindow()
-        recoveringFromActivation = !appVisible && isVisible
+        // A covered window can become exposed before AppKit refreshes the app flag.
+        usingWindowVisibility = !appVisible
         self.onChange = onChange
         super.init()
         center.addObserver(self, selector: #selector(willBecomeActive),
@@ -98,14 +99,14 @@ final class MacPlaybackVisibility: NSObject {
     // Like Flutter (flutter/flutter#155977), recover from the window before
     // didBecomeActive. A subsequent occlusion notification wins again.
     @objc private func willBecomeActive() {
-        recoveringFromActivation = true
+        usingWindowVisibility = true
         isVisible = hasVisibleWindow()
     }
 
     // While app occlusion is stale there may be no app notification when
     // the last exposed window becomes covered, or when it is uncovered.
     @objc private func windowVisibilityChanged() {
-        guard recoveringFromActivation else { return }
+        guard usingWindowVisibility else { return }
         let exposed = hasVisibleWindow()
         guard exposed != isVisible else { return }
         isVisible = exposed
@@ -113,7 +114,7 @@ final class MacPlaybackVisibility: NSObject {
     }
 
     @objc private func visibilityChanged() {
-        recoveringFromActivation = false
+        usingWindowVisibility = false
         isVisible = readOcclusion()
         onChange(isVisible)
     }

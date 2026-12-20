@@ -14,12 +14,30 @@ struct PlaybackLifecycleTests {
         var transitions = [Bool]()
         var windowVisible = false
         var exposed = false
+        let registrationCenter = NotificationCenter()
+        var initialWindowExposed = false
+        var registered = PlaybackLifecycle(requiresExplicitPlayback: true)
         let covered = MacPlaybackVisibility(
-            center: NotificationCenter(),
+            center: registrationCenter,
             readOcclusion: { false },
-            windows: { [(true, false, [])] }
-        ) { _ in }
+            windows: { [(true, false, initialWindowExposed ? [.visible] : [])] }
+        ) { shown in
+            if shown {
+                precondition(!registered.foreground(pendingSeek: true),
+                             "Uncovering a registered window must not start playback")
+            } else {
+                registered.background(wasPlaying: true)
+            }
+        }
         precondition(!covered.isVisible, "A fully covered window cannot authorize Play at registration")
+        initialWindowExposed = true
+        registrationCenter.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        precondition(registered.requestPlay(applicationActive: covered.isVisible, allowDeferredStart: false),
+                     "An uncovered window must allow fresh Play even before an app notification")
+        initialWindowExposed = false
+        registrationCenter.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        precondition(!covered.isVisible && registered.isBackgrounded,
+                     "Covering the last exposed window must pause playback again")
         let observer = MacPlaybackVisibility(
             center: center,
             readOcclusion: { visible },
