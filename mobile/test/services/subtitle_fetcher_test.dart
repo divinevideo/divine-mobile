@@ -944,6 +944,31 @@ void main() {
       );
 
       test(
+        'reports unavailable, not empty, when an empty track follows a ref '
+        'that could not be read',
+        () async {
+          final nostr = _MockNostr();
+          stubCurrentVersion(
+            nostr,
+            CurrentVersionFound(Event('a' * 64, 39307, const [], 'WEBVTT\n\n')),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
+
+      test(
         'loads the edited 39307 event when the HTTP ref fails and the relay '
         'read completes cleanly',
         () async {
