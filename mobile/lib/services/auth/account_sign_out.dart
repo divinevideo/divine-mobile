@@ -792,12 +792,9 @@ extension _AccountSignOut on AuthService {
       ensureCurrent();
 
       try {
-        // Clear TOS acceptance on any logout - user must re-accept when logging
-        // back in
         final prefs = await SharedPreferences.getInstance();
-        // Reuse the identifiers captured before _deleteSignOutLogin as
-        // defense-in-depth alongside detaching any aliased cached container
-        // (#10281).
+        // Use the values captured at entry: a disposed _currentKeyContainer
+        // throws on publicKeyHex and npub (#10281).
         final currentPubkey = pubkeyAtSignOutStart;
         final leavingNpub = npubAtSignOutStart;
         if (!deleteKeys && leavingNpub != null) {
@@ -823,6 +820,8 @@ extension _AccountSignOut on AuthService {
           );
         }
 
+        // Clear TOS acceptance on any logout - user must re-accept when logging
+        // back in
         await prefs.remove(TermsAcceptanceKeys.ageVerified16Plus);
         await prefs.remove(TermsAcceptanceKeys.termsAcceptedAt);
 
