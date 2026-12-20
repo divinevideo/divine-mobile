@@ -82,12 +82,10 @@ class _SharedCacheSecureKeyStorage extends SecureKeyStorage {
   }
 }
 
-/// A real [SecureKeyStorage] whose owned-login deletion fails before removing
-/// anything while [failDeletion] is set.
-class _FailingOwnedLoginDeleteStorage extends SecureKeyStorage {
-  _FailingOwnedLoginDeleteStorage()
-    : super(securityConfig: SecurityConfig.desktop);
-
+/// A [_SharedCacheSecureKeyStorage] whose owned-login deletion fails before
+/// removing anything while [failDeletion] is set, so the detach that precedes
+/// the deletion has already run.
+class _FailingOwnedLoginDeleteStorage extends _SharedCacheSecureKeyStorage {
   bool failDeletion = false;
 
   @override
