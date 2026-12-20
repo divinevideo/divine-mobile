@@ -88,6 +88,10 @@ class _NativePlayerHarness {
   /// `initialize()`, until completed.
   Completer<void>? createDelay;
 
+  /// The player id of every native `create` call, in call order. `create`
+  /// goes over the global channel, so [methodCalls] never sees it.
+  final List<int> createdPlayerIds = <int>[];
+
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
   final surfaceActivity = <int, bool>{};
@@ -108,6 +112,7 @@ class _NativePlayerHarness {
       _globalChannel,
       (call) async {
         if (call.method == 'create') {
+          createdPlayerIds.add((call.arguments as Map)['id'] as int);
           await createDelay?.future;
           return <Object?, Object?>{
             'playbackTelemetrySupported': playbackTelemetrySupported,
@@ -6265,15 +6270,17 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
-            final createsBeforeWrap = harness.countCalls('create');
+            final createsBeforeWrap = List.of(harness.createdPlayerIds);
+            expect(createsBeforeWrap, hasLength(3));
 
             key.currentState!.jumpToPage(0);
-            await tester.pump();
+            await tester.pumpAndSettle();
 
             expect(key.currentState!.currentIndex, equals(0));
             // Wrapping to index 0 plays the already-warm controller rather
             // than creating a fresh one for index 0.
-            expect(harness.countCalls('create'), equals(createsBeforeWrap));
+            expect(harness.createdPlayerIds, equals(createsBeforeWrap));
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1});
           } finally {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
