@@ -87,12 +87,13 @@ class SeriesPartCutter {
                 '${window.start.inMilliseconds}-'
                 '${window.end.inMilliseconds}.mp4',
     );
-    var cutReady = File(cutPath).existsSync();
+    final hasCachedCut = File(cutPath).existsSync();
+    var createdCut = false;
     final writingPath = p.join(directory, '${partId}_$stamp.mp4');
     final taskId = 'series_part_$stamp';
-    var renderSettled = cutReady;
+    var renderSettled = hasCachedCut;
     var handedOff = false;
-    final render = cutReady
+    final render = hasCachedCut
         ? Future<void>.value()
         : Future<void>.sync(
             () => _render(
@@ -106,7 +107,7 @@ class SeriesPartCutter {
             ),
           ).whenComplete(() => renderSettled = true);
     try {
-      if (!cutReady) {
+      if (!hasCachedCut) {
         await VideoRenderWatchdog.run(
           render: render,
           taskId: taskId,
@@ -117,7 +118,7 @@ class SeriesPartCutter {
         // Written under a name of its own first, so a cut cut short never
         // passes for a finished one.
         File(writingPath).renameSync(cutPath);
-        cutReady = true;
+        createdCut = true;
       }
       final clip = rendered.copyWith(
         id: partId,
@@ -148,7 +149,7 @@ class SeriesPartCutter {
       if (!handedOff) {
         final cleanup = _removeAfterRender(render, [
           writingPath,
-          if (cutReady) cutPath,
+          if (createdCut) cutPath,
         ]);
         if (renderSettled) {
           await cleanup;
