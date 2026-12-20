@@ -1,6 +1,7 @@
 // ABOUTME: Unit tests for redactNip46UrlForLogs ensuring NIP-46 pairing secrets,
 // ABOUTME: nsec values, and full pairing URIs are never emitted to logs.
 
+import 'package:bech32/bech32.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 
@@ -134,6 +135,16 @@ void main() {
         expect(redacted, isNot(contains(sampleSecret)));
         expect(redacted, isNot(contains('secret=')));
       }
+    });
+
+    test('rejects a valid Bech32 payload with a non-npub HRP', () {
+      final data = Bech32Decoder().convert(validNpub).data;
+      final host = Bech32Encoder().convert(Bech32('npub1other', data));
+
+      expect(
+        redactNip46UrlForLogs('bunker://$host?secret=$sampleSecret'),
+        contains('remoteSignerPubkey=<redacted>'),
+      );
     });
 
     test('drops userinfo and fragment from NIP-46 URLs', () {

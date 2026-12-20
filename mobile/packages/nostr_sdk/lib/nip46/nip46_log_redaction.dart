@@ -66,7 +66,7 @@ String _safePubkeyForLogs(String host) {
   }
   if (host.startsWith('npub1')) {
     final decodedHex = Nip19.decode(host);
-    if (keyIsValid(decodedHex)) {
+    if (keyIsValid(decodedHex) && Nip19.encodePubKey(decodedHex) == host) {
       return pubkeyForLogs(decodedHex);
     }
   }
