@@ -8,6 +8,8 @@ import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart'
+    show AudioReusePolicy;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,6 +22,7 @@ import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -79,7 +82,13 @@ UserProfile _profile({String? nip05}) => UserProfile(
 
 /// Records what the view hands to the cubit's injected render and publish.
 class _Recorder {
-  _Recorder({this.omittedClips = 0, this.sounds = const {}});
+  _Recorder({
+    this.omittedClips = 0,
+    this.sounds = const {},
+    this.soundTakedowns,
+  });
+
+  final YearInReviewSoundTakedowns? soundTakedowns;
 
   final Map<String, AudioEvent> sounds;
 
@@ -96,7 +105,7 @@ class _Recorder {
       () => repository.load(owner: _owner, year: YearInReviewCubit.year),
     ).thenAnswer((_) async => load == null ? recap : load());
     return YearInReviewCubit(
-      soundTakedowns: noSoundTakedowns(),
+      soundTakedowns: soundTakedowns ?? noSoundTakedowns(),
       owner: _owner,
       repository: repository,
       render: (request) async {
@@ -112,6 +121,9 @@ class _Recorder {
             for (final clip in request.clips)
               if (clip.includeAudio) ...clip.soundCredits,
           }.toList(),
+          audioSources: {
+            for (final clip in request.clips) ...clip.audioSources,
+          },
         );
       },
       cancelRender: () async {},
@@ -119,7 +131,7 @@ class _Recorder {
       soundCreditsRepository: YearInReviewSoundCreditsRepository(
         loadSound: (id) async => sounds[id],
       ),
-      publish: (file, title, caption, recap) async {
+      publish: (file, title, caption, recap, _) async {
         publishes.add((title: title, caption: caption));
         return Uri.parse('https://divine.video/video/recap');
       },
@@ -265,7 +277,7 @@ void main() {
           await _makeRecap(tester);
 
           final clip = recorder.renders.single.clips.single;
-          expect(clip.audioSources, {video.addressableId});
+          expect(clip.audioSources, contains(video.addressableId));
           expect(clip.soundEventId, id);
           expect(clip.includeAudio, isTrue);
           expect(clip.soundCredits, [
@@ -596,6 +608,45 @@ void main() {
         expect(
           recorder.publishes,
           equals([(title: _l10n.yearInReviewTitle, caption: 'Best year yet')]),
+        );
+      });
+
+      testWidgets('starts over when a sound was taken down before posting', (
+        tester,
+      ) async {
+        var takenDown = false;
+        final recorder = _Recorder(
+          soundTakedowns: YearInReviewSoundTakedowns(
+            loadSound: (_) async => null,
+            refreshPolicies: (addresses) async => {
+              for (final address in addresses)
+                address: AudioReusePolicy(
+                  allowAudioReuse: !takenDown,
+                  audioReuseSuppressed: takenDown,
+                ),
+            },
+          ),
+        );
+        await _pumpView(tester, recorder.cubit(_recap([_video(1)])));
+        await _makeRecap(tester);
+        await _tapButton(tester, _l10n.yearInReviewPost);
+
+        takenDown = true;
+        await _tapButton(tester, _l10n.videoMetadataPostButton);
+
+        expect(recorder.publishes, isEmpty);
+        expect(find.text(_l10n.commonSomethingWentWrong), findsOneWidget);
+
+        // The silent recap is previewed first, not left at the post step.
+        await _makeRecap(tester);
+        expect(recorder.renders.last.clips.single.includeAudio, isFalse);
+        expect(
+          find.widgetWithText(DivineButton, _l10n.yearInReviewPost),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(DivineButton, _l10n.videoMetadataPostButton),
+          findsNothing,
         );
       });
 

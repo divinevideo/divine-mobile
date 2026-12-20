@@ -160,21 +160,23 @@ class _YearInReviewSession extends ConsumerWidget {
           cancelRender: renderer.cancel,
           loadManifestSounds: loadYearInReviewManifestSounds,
           soundTakedowns: YearInReviewSoundTakedowns(
-            loadSound: sounds.fetchSoundById,
+            loadSound: sounds.fetchSoundByIdConfirmed,
             refreshPolicies: videos.refreshAudioReusePolicies,
           ),
           soundCreditsRepository: YearInReviewSoundCreditsRepository(
             loadSound: sounds.fetchSoundById,
           ),
-          publish: (file, title, caption, recap) => publisher.publish(
-            file: file,
-            ownerPubkey: owner,
-            title: title,
-            caption: caption,
-            contentWarnings: recap.videos.expand(
-              (video) => video.contentWarningLabels,
-            ),
-          ),
+          publish: (file, title, caption, recap, checkSounds) =>
+              publisher.publish(
+                file: file,
+                ownerPubkey: owner,
+                title: title,
+                caption: caption,
+                checkSounds: checkSounds,
+                contentWarnings: recap.videos.expand(
+                  (video) => video.contentWarningLabels,
+                ),
+              ),
         );
       },
       child: const YearInReviewView(),
@@ -301,18 +303,25 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
                     onPressed:
                         state.isBusy || (!_includeStats && recap.videos.isEmpty)
                         ? null
-                        : () => _runRecapAction(
-                            cubit.render(
-                              _request(
-                                context,
-                                recap,
-                                stats,
-                                creatorName: creatorName,
-                                creatorIdentifier: creatorIdentifier,
+                        : () {
+                            // A recap made again starts from its own preview.
+                            setState(() {
+                              _confirmPost = false;
+                              _omittedClips = false;
+                            });
+                            _runRecapAction(
+                              cubit.render(
+                                _request(
+                                  context,
+                                  recap,
+                                  stats,
+                                  creatorName: creatorName,
+                                  creatorIdentifier: creatorIdentifier,
+                                ),
                               ),
-                            ),
-                            'render year in review',
-                          ),
+                              'render year in review',
+                            );
+                          },
                   ),
                 ],
                 if (file != null) ...[

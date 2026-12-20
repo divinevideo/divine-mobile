@@ -3,21 +3,23 @@
 import 'package:funnelcake_api_client/funnelcake_api_client.dart'
     show AudioReusePolicy;
 import 'package:models/models.dart' show AudioEvent;
+import 'package:nostr_sdk/nostr_sdk.dart' show AId, EventKind;
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
-import 'package:unified_logger/unified_logger.dart';
 
 /// Checks recap audio against the server's current sound takedowns.
 ///
-/// Only a takedown silences a clip. A creator who merely turned off reuse
-/// keeps their sound in recaps of videos already made with it, so this reads
+/// A creator who merely turned off reuse keeps their sound in recaps of videos
+/// already made with it, so this reads
 /// [AudioReusePolicy.audioReuseSuppressed] and never
 /// [AudioReusePolicy.allowAudioReuse].
 class YearInReviewSoundTakedowns {
+  /// [loadSound] returns null only for a sound that is known not to exist, and
+  /// throws when it could not find out.
   const YearInReviewSoundTakedowns({
     required Future<AudioEvent?> Function(String) loadSound,
     required Future<Map<String, AudioReusePolicy>> Function(Iterable<String>)
     refreshPolicies,
-    Duration timeout = const Duration(seconds: 3),
+    Duration timeout = const Duration(seconds: 15),
   }) : _loadSound = loadSound,
        _refreshPolicies = refreshPolicies,
        _timeout = timeout;
@@ -30,9 +32,9 @@ class YearInReviewSoundTakedowns {
   /// Returns [clips] with every taken-down sound silenced, and each clip left
   /// audible carrying the videos its audio comes from.
   ///
-  /// A clip whose audio cannot be traced to its videos is silenced too: no one
-  /// can say whether that sound was taken down. Throws what the policy lookup
-  /// throws, so an outage stops the render instead of muting the whole recap.
+  /// A clip whose sound no longer exists is silenced too: no one can say
+  /// whether it was taken down. Throws what either lookup throws, so an outage
+  /// stops the render instead of quietly muting clips.
   Future<List<YearInReviewRenderClip>> silence(
     List<YearInReviewRenderClip> clips,
   ) async {
@@ -53,8 +55,8 @@ class YearInReviewSoundTakedowns {
     ]);
   }
 
-  /// The video addresses in [audioSources] whose sound is taken down now, or
-  /// that the server gave no answer for.
+  /// The addresses in [audioSources] whose sound is taken down now, or that
+  /// the server gave no answer for.
   ///
   /// Throws what the policy lookup throws.
   Future<Set<String>> takenDownAmong(Set<String> audioSources) async {
@@ -70,28 +72,33 @@ class YearInReviewSoundTakedowns {
     if (clip.audioSources.isEmpty) return clip.silenced();
     final id = clip.soundEventId?.toLowerCase();
     if (id == null) return clip;
-    final AudioEvent? sound;
-    try {
-      sound = await _loadSound(id).timeout(_timeout);
-    } on Object catch (error, stackTrace) {
-      Log.warning(
-        'Recap sound source lookup failed for $id',
-        name: 'YearInReviewSoundTakedowns',
-        category: .video,
-        error: error.runtimeType,
-        stackTrace: stackTrace,
-      );
-      return clip.silenced();
-    }
+    final sound = await _loadSound(id).timeout(_timeout);
     if (sound == null || sound.attributionEventId?.toLowerCase() != id) {
       return clip.silenced();
     }
     final source = sound.sourceVideoReference;
-    if (source == null || source.isEmpty) {
-      // A standalone sound has no source video a takedown could name. A
-      // video's own sound always should, so a missing address is unknown.
-      return sound.isOriginalSound ? clip.silenced() : clip;
-    }
-    return clip.withAudioSources({...clip.audioSources, source});
+    final hasSource = source != null && source.isNotEmpty;
+    // A video's own sound always has an address, so one without is unknown.
+    if (!hasSource && sound.isOriginalSound) return clip.silenced();
+    return clip.withAudioSources({
+      ...clip.audioSources,
+      if (hasSource) source,
+      // A takedown can also name a creator, and a standalone sound has no
+      // source video to find that through. The server answers for the creator
+      // of an address even when no video has it.
+      AId(
+        kind: EventKind.videoVertical,
+        pubkey: sound.pubkey,
+        dTag: id,
+      ).toAString(),
+    });
   }
+}
+
+/// A sound heard in a finished recap has since been taken down.
+final class YearInReviewSoundTakenDownException implements Exception {
+  const YearInReviewSoundTakenDownException();
+
+  @override
+  String toString() => 'YearInReviewSoundTakenDownException';
 }

@@ -21,6 +21,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:sounds_repository/src/sound_library_api_client.dart';
+import 'package:sounds_repository/src/sound_lookup_unanswered_exception.dart';
 import 'package:sounds_repository/src/sound_search_page_exception.dart';
 import 'package:sounds_repository/src/video_sound_query.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -1482,6 +1483,29 @@ class SoundsRepository {
       );
       rethrow;
     }
+  }
+
+  /// Fetches a sound like [fetchSoundById], but returns null only once every
+  /// connected relay has answered without a usable one.
+  ///
+  /// Throws [SoundLookupUnansweredException] when the relays did not answer,
+  /// which [fetchSoundById] reports as a missing sound.
+  Future<AudioEvent?> fetchSoundByIdConfirmed(String eventId) async {
+    final sound = await fetchSoundById(eventId);
+    if (sound != null) return sound;
+    final read = await _nostrClient.queryEventsDetailed(
+      [
+        Filter(ids: [eventId], limit: 1),
+      ],
+      requireAllRelaysSettled: true,
+      acceptRelayClosedWhenOthersAnswered: true,
+    );
+    // The first read can miss an event that only a slower relay holds.
+    if (read.events.isNotEmpty) return fetchSoundById(eventId);
+    if (read.timedOut || read.noRelays) {
+      throw const SoundLookupUnansweredException();
+    }
+    return null;
   }
 
   Future<AudioEvent?> _fetchVideoOriginalSound(String soundId) async {

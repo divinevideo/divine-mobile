@@ -15,6 +15,8 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
+import 'package:sounds_repository/sounds_repository.dart'
+    show SoundLookupUnansweredException;
 
 import '../../helpers/test_pubkeys.dart';
 
@@ -25,6 +27,9 @@ final String _soundCreator = testPubkeyFromSeed(2);
 final String _ownVideo = '34236:$_owner:own-video';
 final String _sourceVideo = '34236:$_soundCreator:source-video';
 final String _soundId = 'e' * 64;
+
+/// Stands for the sound's creator, whatever video the sound came from.
+final String _creator = '34236:$_soundCreator:$_soundId';
 
 const _allowed = AudioReusePolicy(allowAudioReuse: true);
 const _optedOut = AudioReusePolicy(allowAudioReuse: false);
@@ -64,7 +69,10 @@ void main() {
     late Future<AudioEvent?> Function(String) loadSound;
 
     setUp(() {
-      policies = {_ownVideo: _allowed, _sourceVideo: _allowed};
+      policies = {
+        for (final address in [_ownVideo, _sourceVideo, _creator])
+          address: _allowed,
+      };
       asked = [];
       loadSound = (_) async => _sound();
     });
@@ -87,15 +95,15 @@ void main() {
         final clip = await check(_clip(soundEventId: _soundId));
 
         expect(clip.includeAudio, isTrue);
-        expect(clip.audioSources, {_ownVideo, _sourceVideo});
+        expect(clip.audioSources, {_ownVideo, _sourceVideo, _creator});
         expect(clip.soundCredits, hasLength(1));
         expect(asked, [
-          {_ownVideo, _sourceVideo},
+          {_ownVideo, _sourceVideo, _creator},
         ]);
       });
 
       test('keeps a sound whose creator later turned off reuse', () async {
-        policies = {_ownVideo: _optedOut, _sourceVideo: _optedOut};
+        policies.updateAll((_, _) => _optedOut);
 
         final clip = await check(_clip(soundEventId: _soundId));
 
@@ -155,7 +163,7 @@ void main() {
         expect(clip.includeAudio, isFalse);
       });
 
-      test('silences a sound that cannot be found', () async {
+      test('silences a sound that no longer exists', () async {
         loadSound = (_) async => null;
 
         final clip = await check(_clip(soundEventId: _soundId));
@@ -163,18 +171,20 @@ void main() {
         expect(clip.includeAudio, isFalse);
       });
 
-      test('silences a sound whose lookup fails or never answers', () async {
-        loadSound = (_) async => throw StateError('offline');
-        expect(
-          (await check(_clip(soundEventId: _soundId))).includeAudio,
-          isFalse,
+      test('fails rather than muting when the relays do not answer', () async {
+        loadSound = (_) async => throw const SoundLookupUnansweredException();
+        await expectLater(
+          check(_clip(soundEventId: _soundId)),
+          throwsA(isA<SoundLookupUnansweredException>()),
         );
 
         loadSound = (_) => Completer<AudioEvent?>().future;
-        final clips = await takedowns(
-          timeout: Duration.zero,
-        ).silence([_clip(soundEventId: _soundId)]);
-        expect(clips.single.includeAudio, isFalse);
+        await expectLater(
+          takedowns(
+            timeout: Duration.zero,
+          ).silence([_clip(soundEventId: _soundId)]),
+          throwsA(isA<TimeoutException>()),
+        );
       });
 
       test('silences a clip answered with another sound', () async {
@@ -195,8 +205,20 @@ void main() {
         final clip = await check(_clip(soundEventId: _soundId));
 
         expect(clip.includeAudio, isTrue);
-        expect(clip.audioSources, {_ownVideo});
+        expect(clip.audioSources, {_ownVideo, _creator});
       });
+
+      test(
+        'silences a standalone sound whose creator was taken down',
+        () async {
+          loadSound = (_) async => _sound(source: '');
+          policies[_creator] = _takenDown;
+
+          final clip = await check(_clip(soundEventId: _soundId));
+
+          expect(clip.includeAudio, isFalse);
+        },
+      );
 
       test("follows a reference to another video's own sound", () async {
         final source = VideoEvent(
@@ -239,6 +261,7 @@ void main() {
 
       Future<YearInReviewCubit> loaded({
         Future<Map<String, AudioReusePolicy>> Function()? refresh,
+        Future<void> Function()? upload,
       }) async {
         final folder = await Directory.systemTemp.createTemp();
         addTearDown(() => folder.delete(recursive: true));
@@ -281,7 +304,9 @@ void main() {
           soundCreditsRepository: YearInReviewSoundCreditsRepository(
             loadSound: (id) => loadSound(id),
           ),
-          publish: (_, _, caption, _) async {
+          publish: (_, _, caption, _, checkSounds) async {
+            await upload?.call();
+            await checkSounds();
             captions.add(caption);
             return Uri.parse('https://divine.video/video/recap');
           },
@@ -359,6 +384,51 @@ void main() {
         await cubit.publish(title: 'My year', caption: 'Again');
         expect(renders.last.clips.single.includeAudio, isFalse);
         expect(captions, ['Again']);
+      });
+
+      test('stops a post whose sound is taken down during upload', () async {
+        final cubit = await loaded(
+          upload: () async => policies[_sourceVideo] = _takenDown,
+        );
+        await cubit.render(request);
+
+        await cubit.publish(title: 'My year', caption: '');
+
+        expect(captions, isEmpty);
+        expect(file.existsSync(), isFalse);
+        expect(cubit.state.file, isNull);
+        expect(cubit.state.failure, YearInReviewFailure.publish);
+      });
+
+      test('closing during the first check renders nothing', () async {
+        final answer = Completer<Map<String, AudioReusePolicy>>();
+        final cubit = await loaded(refresh: () => answer.future);
+
+        final rendering = cubit.render(request);
+        await pumpEventQueue();
+        await cubit.close();
+        answer.complete(policies);
+        await rendering;
+
+        expect(renders, isEmpty);
+      });
+
+      test('a page closed while posting still cannot post it', () async {
+        final answer = Completer<Map<String, AudioReusePolicy>>();
+        var rendered = false;
+        final cubit = await loaded(
+          refresh: () async => rendered ? await answer.future : policies,
+        );
+        await cubit.render(request);
+        rendered = true;
+
+        final publishing = cubit.publish(title: 'My year', caption: '');
+        await cubit.close();
+        answer.complete({...policies, _sourceVideo: _takenDown});
+        await publishing;
+
+        expect(captions, isEmpty);
+        expect(file.existsSync(), isFalse);
       });
 
       test('keeps the recap for a retry when the last check fails', () async {

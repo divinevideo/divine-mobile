@@ -75,7 +75,7 @@ void main() {
           render: (_) async => YearInReviewRender(file: file),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (output, title, caption, stats) async {
+          publish: (output, title, caption, stats, _) async {
             expect(output, file);
             expect(stats, recap);
             posts++;
@@ -124,7 +124,7 @@ void main() {
           ),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (_, _, caption, _) async {
+          publish: (_, _, caption, _, _) async {
             captions.add(caption);
             return Uri.parse('https://divine.video/video/recap');
           },
@@ -185,7 +185,7 @@ void main() {
               YearInReviewRender(file: file, soundCredits: const [credit]),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (_, _, caption, _) async {
+          publish: (_, _, caption, _, _) async {
             captions.add(caption);
             if (captions.length == 1) throw Exception('relay rejected');
             return Uri.parse('https://divine.video/video/recap');
@@ -223,7 +223,7 @@ void main() {
         render: (_) async => YearInReviewRender(file: file),
         cancelRender: () async {},
         loadManifestSounds: _noManifest,
-        publish: (_, _, _, _) async => throw failure,
+        publish: (_, _, _, _, _) async => throw failure,
       );
       addTearDown(cubit.close);
 
@@ -255,7 +255,7 @@ void main() {
         render: (_) => pending.future,
         cancelRender: () async => cancelled = true,
         loadManifestSounds: _noManifest,
-        publish: (_, _, _, _) async =>
+        publish: (_, _, _, _, _) async =>
             throw StateError('unexpected publication'),
       );
       await cubit.load();
@@ -287,7 +287,7 @@ void main() {
           render: (_) async => throw StateError('unexpected render'),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (_, _, _, _) async =>
+          publish: (_, _, _, _, _) async =>
               throw StateError('unexpected publication'),
         );
         addTearDown(cubit.close);
@@ -320,7 +320,7 @@ void main() {
           ),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (_, _, _, _) async =>
+          publish: (_, _, _, _, _) async =>
               throw StateError('unexpected publication'),
         );
         addTearDown(cubit.close);
@@ -369,7 +369,7 @@ void main() {
             },
             cancelRender: () async {},
             loadManifestSounds: manifest,
-            publish: (_, _, _, _) async =>
+            publish: (_, _, _, _, _) async =>
                 throw StateError('unexpected publication'),
           );
           addTearDown(cubit.close);
@@ -498,7 +498,7 @@ void main() {
           render: (_) async => YearInReviewRender(file: file),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (_, _, _, _) => pending.future,
+          publish: (_, _, _, _, _) => pending.future,
         );
         await cubit.load();
         await cubit.render(_request);
@@ -546,7 +546,7 @@ void main() {
             render: (_) async => YearInReviewRender(file: file),
             cancelRender: () async {},
             loadManifestSounds: _noManifest,
-            publish: (_, _, _, _) => pending.future,
+            publish: (_, _, _, _, _) => pending.future,
           );
           await cubit.load();
           await cubit.render(_request);
@@ -578,7 +578,7 @@ void main() {
           render: (_) async => throw StateError('unexpected render'),
           cancelRender: () async {},
           loadManifestSounds: _noManifest,
-          publish: (_, _, _, _) async =>
+          publish: (_, _, _, _, _) async =>
               throw StateError('unexpected publication'),
         );
         addTearDown(cubit.close);
@@ -605,7 +605,7 @@ void main() {
             render: (_) async => throw StateError('unexpected render'),
             cancelRender: () async {},
             loadManifestSounds: _noManifest,
-            publish: (_, _, _, _) async =>
+            publish: (_, _, _, _, _) async =>
                 throw StateError('unexpected publication'),
           );
           addTearDown(cubit.close);

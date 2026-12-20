@@ -56,6 +56,9 @@ class YearInReviewPublisher {
   /// Caller-owned [file] stays available for retries and device sharing.
   /// [contentWarnings] must include the warnings on the source clips.
   ///
+  /// [checkSounds] runs after the upload and right before the post goes out,
+  /// and stops it by throwing.
+  ///
   /// Throws:
   ///
   /// * [VideoPublishIdentityException] when [ownerPubkey] is no longer the
@@ -67,6 +70,7 @@ class YearInReviewPublisher {
     required String ownerPubkey,
     required String title,
     required String caption,
+    required Future<void> Function() checkSounds,
     String? proofManifestJson,
     Iterable<String> contentWarnings = const [],
     void Function(double)? onProgress,
@@ -126,6 +130,8 @@ class YearInReviewPublisher {
       throw const YearInReviewPublishException(.uploadNotReady);
     }
 
+    await checkSounds();
+    _requireOwner(ownerPubkey);
     Event? publishedEvent;
     final published = await _eventPublisher.publishVideoEvent(
       upload: upload,

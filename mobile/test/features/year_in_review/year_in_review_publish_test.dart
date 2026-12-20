@@ -130,6 +130,7 @@ void main() {
 
         final link = await publisher.publish(
           file: file,
+          checkSounds: () async {},
           ownerPubkey: owner,
           title: 'Your 2026 in Loops',
           caption: 'Here are my top ten.',
@@ -145,6 +146,50 @@ void main() {
         verifyNever(() => uploads.retryUpload(exhausted.id));
       },
     );
+
+    test('checks the sounds after the upload and before the post', () async {
+      when(() => auth.isAuthenticated).thenReturn(true);
+      when(() => auth.currentPublicKeyHex).thenReturn(owner);
+      final failed = failedRecapUpload();
+      final steps = <String>[];
+      when(() => uploads.findReusableUpload(file.path)).thenReturn(null);
+      when(
+        () => uploads.startUpload(
+          videoFile: file,
+          nostrPubkey: owner,
+          title: 'My recap',
+          description: 'The highlights',
+          hashtags: const ['yearinreview'],
+          videoWidth: 720,
+          videoHeight: 1280,
+          videoDuration: const Duration(seconds: 79),
+        ),
+      ).thenAnswer((_) async {
+        steps.add('upload');
+        return failed.copyWith(
+          status: UploadStatus.readyToPublish,
+          videoId: 'my-year-in-review',
+          thumbnailPath: 'https://media.divine.video/recap.jpg',
+        );
+      });
+
+      await expectLater(
+        publisher.publish(
+          file: file,
+          ownerPubkey: owner,
+          title: 'My recap',
+          caption: 'The highlights',
+          checkSounds: () async {
+            steps.add('check');
+            throw StateError('taken down');
+          },
+        ),
+        throwsStateError,
+      );
+
+      expect(steps, ['upload', 'check']);
+      verifyZeroInteractions(events);
+    });
 
     test('a failed acknowledgement retries the same ready upload', () async {
       when(() => auth.isAuthenticated).thenReturn(true);
@@ -212,6 +257,7 @@ void main() {
 
       Future<Uri> publish() => publisher.publish(
         file: file,
+        checkSounds: () async {},
         ownerPubkey: owner,
         title: 'My recap',
         caption: 'The highlights',
@@ -293,6 +339,7 @@ void main() {
 
       final link = await publisher.publish(
         file: file,
+        checkSounds: () async {},
         ownerPubkey: owner,
         title: 'My recap',
         caption: 'The highlights',
@@ -315,6 +362,7 @@ void main() {
         await expectLater(
           publisher.publish(
             file: file,
+            checkSounds: () async {},
             ownerPubkey: owner,
             title: 'Your recap',
             caption: '',
@@ -399,6 +447,7 @@ void main() {
       Future<Uri> publishRecap([YearInReviewPublisher? using]) =>
           (using ?? publisher).publish(
             file: file,
+            checkSounds: () async {},
             ownerPubkey: owner,
             title: 'My recap',
             caption: 'The highlights',

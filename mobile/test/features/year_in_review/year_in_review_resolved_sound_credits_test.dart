@@ -77,7 +77,7 @@ Future<YearInReviewCubit> _loaded({
   required Future<AudioEvent?> Function(String) lookup,
   required Future<YearInReviewRender> Function(YearInReviewRenderRequest)
   render,
-  Future<Uri> Function(File, String, String, YearInReviewRecap)? publish,
+  YearInReviewPublish? publish,
 }) async {
   final owner = testPubkeyFromSeed(1);
   final repository = _Repository();
@@ -104,7 +104,7 @@ Future<YearInReviewCubit> _loaded({
     ),
     publish:
         publish ??
-        (_, _, _, _) async => throw StateError('unexpected publication'),
+        (_, _, _, _, _) async => throw StateError('unexpected publication'),
   );
   addTearDown(() async {
     if (!cubit.isClosed) await cubit.close();
@@ -165,7 +165,7 @@ void main() {
                 soundCredits: request.clips.single.soundCredits,
               );
             },
-            publish: (_, _, caption, _) async {
+            publish: (_, _, caption, _, _) async {
               captions.add(caption);
               return Uri.parse('https://divine.video/video/recap');
             },
@@ -254,7 +254,7 @@ void main() {
               soundCredits: request.clips.single.soundCredits,
             );
           },
-          publish: (_, _, caption, _) async {
+          publish: (_, _, caption, _, _) async {
             captions.add(caption);
             return Uri.parse('https://divine.video/video/recap');
           },
@@ -348,7 +348,7 @@ void main() {
                 .expand((clip) => clip.soundCredits)
                 .toList(),
           ),
-          publish: (_, _, caption, _) async {
+          publish: (_, _, caption, _, _) async {
             captions.add(caption);
             return Uri.parse('https://divine.video/video/recap');
           },
@@ -541,7 +541,7 @@ void main() {
             // The renderer leaves out the second source.
             soundCredits: request.clips.first.soundCredits,
           ),
-          publish: (_, _, caption, _) async {
+          publish: (_, _, caption, _, _) async {
             captions.add(caption);
             if (captions.length == 1) throw StateError('retry publication');
             return Uri.parse('https://divine.video/video/recap');

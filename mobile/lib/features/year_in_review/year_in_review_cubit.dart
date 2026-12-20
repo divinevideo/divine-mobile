@@ -26,6 +26,16 @@ enum YearInReviewOperation { idle, loading, rendering, publishing }
 
 enum YearInReviewFailure { load, render, publish }
 
+/// Posts a finished recap. It must await `checkSounds` right before it makes
+/// the post public, after any upload.
+typedef YearInReviewPublish = Future<Uri> Function(
+  File file,
+  String title,
+  String caption,
+  YearInReviewRecap recap,
+  Future<void> Function() checkSounds,
+);
+
 class YearInReviewState {
   const YearInReviewState({
     this.recap,
@@ -60,8 +70,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     required Future<YearInReviewRender> Function(YearInReviewRenderRequest)
     render,
     required Future<void> Function() cancelRender,
-    required Future<Uri> Function(File, String, String, YearInReviewRecap)
-    publish,
+    required YearInReviewPublish publish,
     required Future<Map<String, VineSound>> Function() loadManifestSounds,
     required YearInReviewSoundTakedowns soundTakedowns,
     YearInReviewSoundCreditsRepository? soundCreditsRepository,
@@ -80,7 +89,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   final YearInReviewRepository _repository;
   final Future<YearInReviewRender> Function(YearInReviewRenderRequest) _render;
   final Future<void> Function() _cancelRender;
-  final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
+  final YearInReviewPublish _publish;
   final Future<Map<String, VineSound>> Function() _loadManifestSounds;
   final YearInReviewSoundTakedowns _soundTakedowns;
   final YearInReviewSoundCreditsRepository? _soundCreditsRepository;
@@ -258,20 +267,15 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      // A sound taken down since the render is already mixed into the file, so
-      // the recap has to be made again without it.
-      final takenDown = await _soundTakedowns.takenDownAmong(audioSources);
-      if (takenDown.isNotEmpty) {
-        await _remove(file);
-        if (_closing) return;
-        emitIfOpen(
-          YearInReviewState(
-            recap: recap,
-            failure: YearInReviewFailure.publish,
-          ),
-        );
-        return;
+      Future<void> checkSounds() async {
+        final takenDown = await _soundTakedowns.takenDownAmong(audioSources);
+        if (takenDown.isNotEmpty) {
+          throw const YearInReviewSoundTakenDownException();
+        }
       }
+
+      // Also before the upload, so a taken-down sound is not sent at all.
+      await checkSounds();
       final published = await _publish(
         file,
         title,
@@ -285,6 +289,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
           soundCredits.where(hasSoundCreditPrefix),
         ),
         recap,
+        checkSounds,
       );
       if (_closing) return;
       emitIfOpen(
@@ -295,6 +300,15 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
           audioSources: audioSources,
           published: published,
         ),
+      );
+    } on YearInReviewSoundTakenDownException catch (error, stackTrace) {
+      _logFailure('publish', error, stackTrace);
+      // The sound is already mixed into the file, so the recap has to be made
+      // again without it.
+      await _remove(file);
+      if (_closing) return;
+      emitIfOpen(
+        YearInReviewState(recap: recap, failure: YearInReviewFailure.publish),
       );
     } catch (error, stackTrace) {
       // A publish keeps running after the page closes, so its failure is
@@ -354,6 +368,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       error: switch (error) {
         YearInReviewLoadException() ||
         YearInReviewRenderException() ||
+        YearInReviewSoundTakenDownException() ||
         YearInReviewPublishException() => error.toString(),
         _ => error.runtimeType,
       },

@@ -61,7 +61,8 @@ void main() {
         ),
         render: (_) async => throw StateError('unexpected render'),
         cancelRender: () async {},
-        publish: (_, _, _, _) async => throw StateError('unexpected publish'),
+        publish: (_, _, _, _, _) async =>
+            throw StateError('unexpected publish'),
         loadManifestSounds: () async => throw StateError('unexpected manifest'),
       );
       addTearDown(cubit.close);
