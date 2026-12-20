@@ -24448,6 +24448,18 @@ abstract class AppLocalizations {
   /// **'Stays on: your video flashes rapidly'**
   String get videoMetadataContentWarningRequiredByFlashing;
 
+  /// Note under the Flashing Lights content warning while Divine checks a published video for rapid flashing after the creator tries to turn the warning off.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your video for flashing…'**
+  String get videoMetadataContentWarningCheckingFlashing;
+
+  /// Note under the Flashing Lights content warning when the flash check could not run while editing a published post, for example offline, so the warning stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays on: couldn\'t check your video for flashing'**
+  String get videoMetadataContentWarningCheckFailed;
+
   /// Title of the notice on Post details once the flash check found the video flashing beyond the photosensitivity limits and added the Flashing Lights content warning.
   ///
   /// In en, this message translates to:

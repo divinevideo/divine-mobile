@@ -14742,6 +14742,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆన్‌లోనే ఉంటుంది: మీ వీడియో వేగంగా మెరుస్తోంది';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'మీ వీడియోలో మెరిసే లైట్లు ఉన్నాయో తనిఖీ చేస్తోంది…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే లైట్లను తనిఖీ చేయడం సాధ్యం కాలేదు';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'మేము ఫ్లాషింగ్ లైట్ల హెచ్చరికను జోడించాము';
 

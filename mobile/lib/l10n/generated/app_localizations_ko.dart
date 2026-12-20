@@ -13790,6 +13790,14 @@ class AppLocalizationsKo extends AppLocalizations {
       '켜진 상태로 유지돼요: 영상이 빠르게 깜빡여요';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      '영상이 깜빡이는지 확인하고 있어요…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      '켜진 상태로 유지돼요: 영상의 깜빡임을 확인할 수 없었어요';
+
+  @override
   String get videoMetadataFlashingNoticeTitle => '번쩍이는 빛 경고를 추가했어요';
 
   @override

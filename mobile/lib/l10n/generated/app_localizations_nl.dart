@@ -14488,6 +14488,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Blijft aan: je video knippert snel';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Je video wordt gecontroleerd op flitsen…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Blijft aan: je video kon niet op flitsen worden gecontroleerd';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'We hebben een waarschuwing voor flitsende lichten toegevoegd';
 

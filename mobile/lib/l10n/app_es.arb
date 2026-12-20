@@ -3998,6 +3998,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Selecciona todo lo que aplique a tu contenido",
   "videoMetadataContentWarningRequiredByEffect": "Se queda activado: tu video tiene un efecto parpadeante",
   "videoMetadataContentWarningRequiredByFlashing": "Se queda activado: tu video parpadea rápido",
+  "videoMetadataContentWarningCheckingFlashing": "Revisando si tu video tiene luces parpadeantes…",
+  "videoMetadataContentWarningCheckFailed": "Se queda activado: no se pudo revisar si tu video parpadea",
   "videoMetadataFlashingNoticeTitle": "Agregamos una advertencia de luces intermitentes",
   "videoMetadataFlashingNoticeMessage": "Tu video parpadea lo bastante rápido como para afectar a personas sensibles a las luces intermitentes.",
   "videoMetadataCollaboratorsLabel": "Colaboradores",

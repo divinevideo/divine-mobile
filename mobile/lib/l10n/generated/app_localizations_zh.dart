@@ -13608,6 +13608,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataContentWarningRequiredByFlashing => '保持开启：你的视频闪烁很快';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing => '正在检查你的视频是否有闪烁…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed => '保持开启：无法检查你的视频是否有闪烁';
+
+  @override
   String get videoMetadataFlashingNoticeTitle => '我们已添加闪烁灯光警告';
 
   @override

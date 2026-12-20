@@ -261,5 +261,117 @@ void main() {
         expect(await service.measureDraft(unmeasured), same(unmeasured));
       });
     });
+
+    group('checkPublishedVideo', () {
+      test(
+        'resolves URL, downloads via cache, and flags flashing video',
+        () async {
+          final tempDir = Directory.systemTemp.createTempSync('flash_check_');
+          addTearDown(() => tempDir.deleteSync(recursive: true));
+          final cachedFile = File('${tempDir.path}/video.mp4')
+            ..writeAsBytesSync(const [1, 2, 3]);
+
+          String? resolvedInput;
+          String? downloadedUrl;
+          String? downloadedKey;
+          EditorVideo? decodedVideo;
+
+          final service = FlashCheckService(
+            resolveVideoUrl: (url) async {
+              resolvedInput = url;
+              return 'https://cdn.example.com/resolved.mp4';
+            },
+            downloadVideo: ({required url, required cacheKey}) async {
+              downloadedUrl = url;
+              downloadedKey = cacheKey;
+              return cachedFile;
+            },
+            readFrames: (configs) {
+              decodedVideo = configs.video;
+              return strobe(5);
+            },
+          );
+
+          final result = await service.checkPublishedVideo(
+            videoUrl: 'https://cdn.example.com/video.m3u8',
+            cacheKey: 'event-123',
+          );
+
+          expect(result, const ClipFlashCheck(kind: FlashKind.general));
+          expect(resolvedInput, 'https://cdn.example.com/video.m3u8');
+          expect(downloadedUrl, 'https://cdn.example.com/resolved.mp4');
+          expect(downloadedKey, 'event-123');
+          expect(decodedVideo?.file?.path, cachedFile.path);
+        },
+      );
+
+      test('passes a non-flashing published video via network when no '
+          'downloader is configured', () async {
+        EditorVideo? decodedVideo;
+        final service = FlashCheckService(
+          readFrames: (configs) {
+            decodedVideo = configs.video;
+            return strobe(2);
+          },
+        );
+
+        final result = await service.checkPublishedVideo(
+          videoUrl: 'https://cdn.example.com/safe.mp4',
+        );
+
+        expect(result, const ClipFlashCheck());
+        expect(decodedVideo?.networkUrl, 'https://cdn.example.com/safe.mp4');
+      });
+
+      test('throws for non-HTTP or unresolved HLS URLs', () async {
+        final service = FlashCheckService(readFrames: (_) => strobe(2));
+
+        await expectLater(
+          service.checkPublishedVideo(videoUrl: '/local/path.mp4'),
+          throwsStateError,
+        );
+        await expectLater(
+          service.checkPublishedVideo(
+            videoUrl: 'https://cdn.example.com/playlist.m3u8',
+          ),
+          throwsStateError,
+        );
+      });
+
+      test('throws when downloader returns null', () async {
+        final service = FlashCheckService(
+          downloadVideo: ({required url, required cacheKey}) async => null,
+          readFrames: (_) => strobe(2),
+        );
+
+        await expectLater(
+          service.checkPublishedVideo(
+            videoUrl: 'https://cdn.example.com/video.mp4',
+            cacheKey: 'event-123',
+          ),
+          throwsStateError,
+        );
+      });
+
+      test('returns null when cancelled before or during download', () async {
+        var cancelled = false;
+        final service = FlashCheckService(
+          downloadVideo: ({required url, required cacheKey}) async {
+            cancelled = true;
+            return null;
+          },
+          readFrames: (_) => strobe(5),
+        );
+
+        expect(
+          await service.checkPublishedVideo(
+            videoUrl: 'https://cdn.example.com/video.mp4',
+            cacheKey: 'event-123',
+            isCancelled: () => cancelled,
+          ),
+          isNull,
+        );
+      });
+    });
   });
 }

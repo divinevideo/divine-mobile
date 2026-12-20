@@ -14423,6 +14423,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kekal aktif: video anda berkelip dengan pantas';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Menyemak kelipan dalam video anda…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Kekal aktif: tidak dapat menyemak kelipan dalam video anda';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Kami telah menambah amaran cahaya berkelip';
 

@@ -14332,6 +14332,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Açık kalır: videon hızlı yanıp sönüyor';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Videonda yanıp sönme kontrol ediliyor…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Açık kalır: videonda yanıp sönme kontrol edilemedi';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Yanıp sönen ışık uyarısı ekledik';
 

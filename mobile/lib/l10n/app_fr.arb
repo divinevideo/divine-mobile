@@ -3990,6 +3990,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Sélectionnez tout ce qui s'applique à votre contenu",
   "videoMetadataContentWarningRequiredByEffect": "Reste activé : ta vidéo a un effet clignotant",
   "videoMetadataContentWarningRequiredByFlashing": "Reste activé : ta vidéo clignote rapidement",
+  "videoMetadataContentWarningCheckingFlashing": "Vérification des clignotements de ta vidéo…",
+  "videoMetadataContentWarningCheckFailed": "Reste activé : impossible de vérifier ta vidéo",
   "videoMetadataFlashingNoticeTitle": "On a ajouté un avertissement de lumières clignotantes",
   "videoMetadataFlashingNoticeMessage": "Ta vidéo clignote assez vite pour affecter les personnes sensibles à la lumière clignotante.",
   "videoMetadataCollaboratorsLabel": "Collaborateurs",

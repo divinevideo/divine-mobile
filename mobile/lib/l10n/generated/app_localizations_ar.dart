@@ -14460,6 +14460,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'يبقى مفعّلًا: الفيديو يومض بسرعة';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'جارٍ فحص الفيديو بحثًا عن وميض…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'يبقى مفعّلًا: تعذّر فحص الفيديو بحثًا عن وميض';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'تمت إضافة تحذير الأضواء الوامضة';
 

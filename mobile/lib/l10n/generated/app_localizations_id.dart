@@ -14315,6 +14315,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Tetap aktif: videomu berkedip cepat';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Memeriksa kedipan pada videomu…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Tetap aktif: tidak dapat memeriksa kedipan pada videomu';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Kami menambahkan peringatan cahaya berkedip';
 

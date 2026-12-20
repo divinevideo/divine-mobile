@@ -14699,6 +14699,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zostaje włączone: twój film szybko miga';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Sprawdzanie filmu pod kątem migania…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Zostaje włączone: nie udało się sprawdzić twojego filmu pod kątem migania';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Dodaliśmy ostrzeżenie o migających światłach';
 

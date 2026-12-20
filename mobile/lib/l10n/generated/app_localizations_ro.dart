@@ -14703,6 +14703,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Rămâne activ: videoclipul tău clipește rapid';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Se verifică dacă videoclipul tău clipește…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Rămâne activ: nu s-a putut verifica dacă videoclipul tău clipește';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Am adăugat un avertisment de lumini intermitente';
 

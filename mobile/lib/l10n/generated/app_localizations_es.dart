@@ -14577,6 +14577,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Se queda activado: tu video parpadea rápido';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Revisando si tu video tiene luces parpadeantes…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Se queda activado: no se pudo revisar si tu video parpadea';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Agregamos una advertencia de luces intermitentes';
 

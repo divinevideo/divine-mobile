@@ -4636,6 +4636,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "በይዘትህ ላይ የሚመለከተውን ሁሉ ምረጥ",
   "videoMetadataContentWarningRequiredByEffect": "እንደበራ ይቆያል፦ ቪዲዮዎ ብልጭ ድርግም የሚል ኢፌክት አለው",
   "videoMetadataContentWarningRequiredByFlashing": "እንደበራ ይቆያል፦ ቪዲዮዎ በፍጥነት ብልጭ ድርግም ይላል",
+  "videoMetadataContentWarningCheckingFlashing": "ቪዲዮዎ ብልጭ ድርግም የሚል መብራት እንዳለው በመፈተሽ ላይ…",
+  "videoMetadataContentWarningCheckFailed": "እንደበራ ይቆያል፦ ቪዲዮዎን ለብልጭ ድርግም መፈተሽ አልተቻለም",
   "videoMetadataFlashingNoticeTitle": "የብልጭ ድርግም መብራቶች ማስጠንቀቂያ አክለናል",
   "videoMetadataFlashingNoticeMessage": "ቪዲዮዎ ለብልጭታ ብርሃን ተጋላጭ የሆኑ ሰዎችን ሊጎዳ በሚችል ፍጥነት ብልጭ ድርግም ይላል።",
   "videoMetadataCollaboratorsLabel": "ተባባሪዎች",

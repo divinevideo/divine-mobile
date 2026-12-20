@@ -14541,6 +14541,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Остава включено: видеото ти мига бързо';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Проверяваме видеото ти за мигащи светлини…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Остава включено: не успяхме да проверим видеото ти за мигащи светлини';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Добавихме предупреждение за мигащи светлини';
 

@@ -14436,6 +14436,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Förblir på: din video blinkar snabbt';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Kontrollerar om din video blinkar…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Förblir på: kunde inte kontrollera om din video blinkar';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Vi har lagt till en varning för blinkande ljus';
 

@@ -7341,6 +7341,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "వర్తించే అన్నింటినీ ఎంచుకోండి",
   "videoMetadataContentWarningRequiredByEffect": "ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే ఎఫెక్ట్ ఉంది",
   "videoMetadataContentWarningRequiredByFlashing": "ఆన్‌లోనే ఉంటుంది: మీ వీడియో వేగంగా మెరుస్తోంది",
+  "videoMetadataContentWarningCheckingFlashing": "మీ వీడియోలో మెరిసే లైట్లు ఉన్నాయో తనిఖీ చేస్తోంది…",
+  "videoMetadataContentWarningCheckFailed": "ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే లైట్లను తనిఖీ చేయడం సాధ్యం కాలేదు",
   "videoMetadataFlashingNoticeTitle": "మేము ఫ్లాషింగ్ లైట్ల హెచ్చరికను జోడించాము",
   "videoMetadataFlashingNoticeMessage": "మెరిసే కాంతికి సున్నితంగా ఉండే వారిని ప్రభావితం చేసేంత వేగంగా మీ వీడియో మెరుస్తోంది.",
   "videoMetadataAudioReuseSubtitle": "ఇతరులను ఈ వీడియో ఆడియోను సేవ్ చేసి, మళ్లీ ఉపయోగించనివ్వండి.",

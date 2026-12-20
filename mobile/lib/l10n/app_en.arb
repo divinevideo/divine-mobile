@@ -5886,7 +5886,12 @@
   "videoMetadataAnimatedStickersMissingBody": "We couldn't download the animation for {names}. Try again, or continue with the still version.",
   "@videoMetadataAnimatedStickersMissingBody": {
     "description": "Body of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle. {names} lists the names of the stickers, separated by commas. Its buttons are commonRetry and videoMetadataAnimatedStickersMissingUseStill.",
-    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Heart, Fire"
+      }
+    }
   },
   "videoMetadataAnimatedStickersMissingUseStill": "Use still version",
   "@videoMetadataAnimatedStickersMissingUseStill": {
@@ -11474,7 +11479,12 @@
   "videoEditorAnimatedStickerDownloadFailed": "We couldn't download the animation for {names}.",
   "@videoEditorAnimatedStickerDownloadFailed": {
     "description": "Snackbar in the video editor, with a Retry action, when the moving version of one or more animated stickers on the video could not be downloaded. {names} lists their names, separated by commas.",
-    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Heart, Fire"
+      }
+    }
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {
@@ -12652,6 +12662,14 @@
   "videoMetadataContentWarningRequiredByFlashing": "Stays on: your video flashes rapidly",
   "@videoMetadataContentWarningRequiredByFlashing": {
     "description": "Note under the Flashing Lights content warning, which is locked on because the flash check measured the video about to be posted flashing faster than three times a second over a large area, whether from an effect or from what was filmed."
+  },
+  "videoMetadataContentWarningCheckingFlashing": "Checking your video for flashing…",
+  "@videoMetadataContentWarningCheckingFlashing": {
+    "description": "Note under the Flashing Lights content warning while Divine checks a published video for rapid flashing after the creator tries to turn the warning off."
+  },
+  "videoMetadataContentWarningCheckFailed": "Stays on: couldn't check your video for flashing",
+  "@videoMetadataContentWarningCheckFailed": {
+    "description": "Note under the Flashing Lights content warning when the flash check could not run while editing a published post, for example offline, so the warning stays on."
   },
   "videoMetadataFlashingNoticeTitle": "We added a flashing lights warning",
   "@videoMetadataFlashingNoticeTitle": {
