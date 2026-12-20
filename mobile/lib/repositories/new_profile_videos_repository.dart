@@ -213,13 +213,17 @@ class NewProfileVideosRepository {
         await for (final videos in pages) {
           active.removeWhere(stale);
           if (active.isEmpty) break;
+          final retired = <String>{};
           if (page.isNotEmpty) {
             // Each snapshot replaces this page. The merge can discard an
             // ID-only API row when its address reveals a newer edit.
             final ids = {for (final video in videos) video.id.toLowerCase()};
             for (final prior in page) {
               final id = prior.id.toLowerCase();
-              if (!ids.contains(id)) found[prior.pubkey]?.remove(id);
+              if (!ids.contains(id)) {
+                found[prior.pubkey]?.remove(id);
+                retired.add(id);
+              }
             }
           }
           page = videos;
@@ -232,12 +236,18 @@ class NewProfileVideosRepository {
             }
             entry.include(found[video.pubkey]!, video);
           }
-          // The API and relay snapshots can arrive separately.
+          // Apply learned deadlines immediately, even if the next page
+          // stalls. Keep cached posts until the read completes, except for
+          // provisional IDs the merged snapshot has already superseded.
           for (final author in active.keys) {
             final entry = active[author]!;
-            if (until == null && entry.videos.isEmpty) {
-              entry.replace(found[author]!.values);
+            final pending = Map.of(found[author]!);
+            for (final cached in entry.videos) {
+              if (!retired.contains(cached.feedDedupKey)) {
+                entry.include(pending, cached);
+              }
             }
+            entry.replace(pending.values);
           }
         }
         active.removeWhere(stale);
@@ -272,13 +282,9 @@ class NewProfileVideosRepository {
         final entry = item.value;
         entry.loaded = null;
         entry.result.addError(error, stack);
-        // Keep usable pages and the previous answer through a failed refill.
-        // Replaying the data after the error also keeps new listeners in sync.
-        final posts = found[item.key] ?? {};
-        for (final video in entry.videos) {
-          entry.include(posts, video);
-        }
-        entry.replace(posts.values);
+        // Replay the last reconciled snapshot after the error so a new
+        // listener still gets the usable pages while the retry runs.
+        entry.publish();
       }
     } finally {
       for (final entry in generations.keys) {

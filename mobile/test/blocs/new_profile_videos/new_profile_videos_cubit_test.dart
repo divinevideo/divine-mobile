@@ -515,6 +515,86 @@ void main() {
       });
     }
 
+    test(
+      'a failed initial load retains only the reconciled snapshot',
+      () async {
+        final edit = second.copyWith(addressableDTag: 'post');
+        Stream<List<VideoEvent>> partial() async* {
+          yield [edit, first];
+          yield [edit];
+          throw Exception('offline');
+        }
+
+        stub(partial());
+        final avatar = observe();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [edit]);
+      },
+    );
+
+    test(
+      'a partial error cannot restore an ID-only row retired by the merge',
+      () async {
+        final edit = second.copyWith(addressableDTag: 'post');
+        final older = _video(4);
+        stub(Stream.value([older]));
+        final avatar = observe();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [older]);
+
+        final page = StreamController<List<VideoEvent>>();
+        stub(page.stream);
+        avatar.refresh();
+        await pumpEventQueue();
+        page.add([edit, first]);
+        await pumpEventQueue();
+        expect(avatar.state.videos, [older, edit, first]);
+        page.add([edit]);
+        await pumpEventQueue();
+        expect(avatar.state.videos, [older, edit]);
+        page.addError(Exception('offline'));
+        await page.close();
+        await pumpEventQueue();
+        expect(avatar.state.videos, [older, edit]);
+      },
+    );
+
+    test('a stalled later page cannot delay first-page expiration', () {
+      fakeAsync((time) {
+        final expires = clock.now().millisecondsSinceEpoch ~/ 1000 + 2;
+        final expiring = first.copyWith(expirationTimestamp: expires);
+        final watchedPosts = List.generate(99, (i) => _video(101 - i));
+        rows.addAll(watchedPosts.map((v) => watched(_person, v.feedDedupKey)));
+        stub(
+          Stream.fromIterable([
+            [...watchedPosts, first],
+            [...watchedPosts, expiring],
+          ]),
+        );
+        final next = StreamController<List<VideoEvent>>();
+        when(
+          () => videos.watchVideosByAuthors(
+            publishedAfter: 1,
+            authorPubkeys: [_person],
+            limit: 100,
+            until: 2,
+          ),
+        ).thenAnswer((_) => next.stream);
+        final avatar = NewProfileVideosCubit(
+          repository: repository,
+          profilePubkey: _person,
+        );
+        time.flushMicrotasks();
+        expect(next.hasListener, isTrue);
+        expect(avatar.state.videos, [first]);
+        time.elapse(const Duration(seconds: 3));
+        expect(avatar.state.videos, isEmpty);
+        unawaited(next.close());
+        unawaited(avatar.close());
+        time.flushMicrotasks();
+      });
+    });
+
     test('a partial refresh keeps both pages and retries on reopen', () async {
       stub(Stream.value([first]));
       final avatar = observe();
