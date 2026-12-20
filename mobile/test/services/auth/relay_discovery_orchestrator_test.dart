@@ -65,13 +65,14 @@ void main() {
       WebSocketChannelFactory? profileCheckChannelFactory,
       String? profileCheckIndexerUrl,
       Future<void> Function(Event event)? onExistingProfileDiscovered,
+      void Function(bool hasProfile)? onHasExistingProfile,
     }) => RelayDiscoveryOrchestrator(
       relayDiscoveryService: discoveryService,
       primaryRelayUrl: primaryRelayUrl,
       isSessionCurrent: (_) => sessionCurrent,
       currentIdentity: () => identity,
       onUserRelays: userRelaysWrites.add,
-      onHasExistingProfile: hasProfileWrites.add,
+      onHasExistingProfile: onHasExistingProfile ?? hasProfileWrites.add,
       onExistingProfileDiscovered:
           onExistingProfileDiscovered ??
           (event) async => discoveredProfileEvents.add(event),
@@ -472,6 +473,32 @@ void main() {
           await future;
 
           expect(hasProfileWrites, isEmpty);
+          expect(discoveredProfileEvents, isEmpty);
+        },
+      );
+
+      test(
+        'skips caching when the session changes after the result is reported',
+        () async {
+          final channelFactory = FakeWebSocketChannelFactory();
+          final kind0 = buildSignedKind0Event();
+
+          final future = buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+            onHasExistingProfile: (hasProfile) {
+              hasProfileWrites.add(hasProfile);
+              sessionCurrent = false;
+            },
+          ).checkExistingProfile(testPubkey);
+
+          await pumpEventQueue();
+          channelFactory.lastChannel.simulateMessage(
+            jsonEncode(<dynamic>['EVENT', 'sub', kind0.toJson()]),
+          );
+          await future;
+
+          expect(hasProfileWrites, equals([true]));
           expect(discoveredProfileEvents, isEmpty);
         },
       );
