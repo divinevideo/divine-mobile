@@ -1434,7 +1434,6 @@ void main() {
         setUp: () {
           lateCacheCompleter = Completer<UserProfile?>();
           lateProfileStreamController = StreamController<UserProfile?>();
-          profileStreamController = lateProfileStreamController;
           addTearDown(() async {
             if (!lateCacheCompleter.isCompleted) {
               lateCacheCompleter.complete(null);
@@ -1483,7 +1482,6 @@ void main() {
         setUp: () {
           cachedAfterErrorCompleter = Completer<UserProfile?>();
           cachedAfterErrorStreamController = StreamController<UserProfile?>();
-          profileStreamController = cachedAfterErrorStreamController;
           addTearDown(() async {
             if (!cachedAfterErrorCompleter.isCompleted) {
               cachedAfterErrorCompleter.complete(null);
