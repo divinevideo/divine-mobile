@@ -34,15 +34,17 @@ final class MyProfileSubscriptionRequested extends MyProfileEvent {
 /// The result is written to the local DB by [ProfileRepository], which
 /// triggers the watch stream from [MyProfileSubscriptionRequested].
 ///
-/// Non-fatal if it fails — the stream continues showing cached data.
+/// A null or failing fetch leaves a displayed profile intact. With nothing
+/// displayed it settles to [MyProfileError] instead of staying in
+/// [MyProfileLoading].
 final class MyProfileFetchRequested extends MyProfileEvent {
   const MyProfileFetchRequested();
 }
 
 /// Event triggered when the current user explicitly refreshes their profile.
 ///
-/// Unlike [MyProfileFetchRequested], this drives visible loading/error state
-/// and completes [completer] when the refresh attempt finishes so pull-to-
+/// Unlike [MyProfileFetchRequested], this emits a loading state first and
+/// completes [completer] when the refresh attempt finishes so pull-to-
 /// refresh controls can stop their indicator without reaching into the
 /// repository layer.
 final class MyProfileRefreshRequested extends MyProfileEvent {
@@ -55,8 +57,8 @@ final class MyProfileRefreshRequested extends MyProfileEvent {
 /// Event triggered to fetch verifier-confirmed NIP-39 identity claims for
 /// the currently loaded profile.
 ///
-/// Auto-dispatched after a successful profile load. Falls back to an empty
-/// claim list if the verifier is unreachable or returns an error.
+/// Auto-dispatched after a successful profile load. Keeps the last-known-good
+/// claims if the verifier is unreachable or returns an error.
 final class VerifiedClaimsRequested extends MyProfileEvent {
   const VerifiedClaimsRequested();
 }
