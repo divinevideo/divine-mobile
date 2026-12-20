@@ -291,6 +291,9 @@ class ScheduledPostCoordinator {
       if (_stop) return;
       if (post.status != ScheduledPostStatus.pendingSubmit) continue;
       if (_acting.contains(post.eventId)) continue;
+      // A lost submission response can leave a relay withdrawal pending
+      // even though the row still says pendingSubmit.
+      if (_withdrawing.contains(post.eventId)) continue;
       if (_repository.shouldPublishDirectly(post, now)) {
         if (!_repository.isClientPublishBackingOff(post, now)) {
           await _publishDuePost(post);

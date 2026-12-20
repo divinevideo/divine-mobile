@@ -1625,6 +1625,36 @@ void main() {
         ).called(1);
       });
 
+      test(
+        'keeps the only retry until the original withdrawal succeeds',
+        () async {
+          final event = buildEvent(series: 'plants');
+          await enqueue(event);
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            failureReason: 'timeout',
+            attemptedAt: now,
+          );
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure(
+              'timeout',
+              unavailable: true,
+            ),
+          );
+
+          final result = await coordinator.reschedule(
+            event.id,
+            publishAt.add(const Duration(days: 1)),
+          );
+
+          expect(result, ScheduledPostActionOutcome.unavailable);
+          expect((await repository.list()).single.eventId, event.id);
+          verify(() => client.cancel(event.id)).called(1);
+          verifyNever(() => client.schedule(any()));
+          expect(broadcasts, isEmpty);
+        },
+      );
+
       test('holds a new time the relay cannot take yet as done', () async {
         final event = buildEvent();
         await enqueue(event, status: ScheduledPostStatus.scheduled);
@@ -2194,6 +2224,72 @@ void main() {
           expect(await repository.list(), isEmpty);
         },
       );
+
+      test('cancel during signing follows the replacement after a failed broadcast', () async {
+        now = publishAt.subtract(const Duration(seconds: 30));
+        await enqueue(event);
+        duringSign = duringBroadcast;
+        duringBroadcast = null;
+        broadcastOutcome = EventPublishOutcome.transientFailure;
+        final sweep = coordinator.sweep();
+        await started.future;
+        expect((await repository.list()).single.eventId, event.id);
+        final cancelling = coordinator.cancel(event.id);
+        release.complete();
+        await sweep;
+
+        expect(broadcasts.single.id, isNot(event.id));
+        expect(await cancelling, ScheduledPostActionOutcome.done);
+        expect(await repository.list(), isEmpty);
+        verifyNever(() => client.cancel(any()));
+      });
+
+      for (final listed in [false, true]) {
+        test(
+          'cancel withdraws an unconfirmed hand-off when the list ${listed ? 'omits the ID' : 'fails'}',
+          () async {
+            await enqueue(event);
+            await database.scheduledPostsDao.updateStatus(
+              eventId: event.id,
+              failureReason: 'timeout',
+              attemptedAt: publishAt.subtract(const Duration(hours: 1)),
+            );
+            now = publishAt.subtract(const Duration(seconds: 90));
+            when(() => client.list()).thenAnswer((_) async {
+              if (!started.isCompleted) started.complete();
+              await release.future;
+              if (listed) return const ScheduleListLoaded([]);
+              return const ScheduleListFailure('timeout');
+            });
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelTransientFailure(
+                'timeout',
+                unavailable: true,
+              ),
+            );
+            final sweep = coordinator.sweep();
+            await started.future;
+            final cancelling = coordinator.cancel(event.id);
+            release.complete();
+            await sweep;
+
+            expect(await cancelling, ScheduledPostActionOutcome.unavailable);
+            verify(() => client.cancel(event.id)).called(1);
+            expect(await repository.getById(event.id), isNotNull);
+
+            now = publishAt.add(const Duration(minutes: 10));
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelled(),
+            );
+            await coordinator.sweep(force: true);
+            verify(() => client.cancel(event.id)).called(1);
+            verifyNever(() => client.schedule(any()));
+            expect(broadcasts, isEmpty);
+            expect(await repository.list(), isEmpty);
+            expect(seriesAppends, isEmpty);
+          },
+        );
+      }
 
       test('cancel can withdraw after an unconfirmed broadcast', () async {
         await enqueue(event);

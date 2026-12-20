@@ -474,9 +474,9 @@ class ScheduledPostsRepository {
 
   /// Withdraws [eventId] from the relay and marks the row cancelled.
   ///
-  /// Only a `scheduled` row is on the relay's side: a `pendingSubmit` row
-  /// was never handed off and a `failed` row is terminal there, so both are
-  /// cancelled locally without a round trip (as is a relay 404).
+  /// A timed-out submission may have reached the relay. Withdraw that id
+  /// even before a list confirms it. Only a never-submitted or terminal
+  /// row can be cancelled locally without a round trip.
   /// [pendingBroadcast] reports whether a racing fallback published it.
   Future<ScheduledPostCancelOutcome> cancelOnServer(
     String eventId, {
@@ -493,7 +493,12 @@ class ScheduledPostsRepository {
       return ScheduledPostCancelOutcome.alreadyPublished;
     }
 
-    final result = post?.status == ScheduledPostStatus.scheduled
+    final mayBeHeld =
+        post != null &&
+        (post.status == ScheduledPostStatus.scheduled ||
+            (post.status == ScheduledPostStatus.pendingSubmit &&
+                post.attempts > 0));
+    final result = mayBeHeld
         ? await cancelRemote(eventId, stillOwner: stillOwner)
         : ScheduledPostCancelOutcome.cancelled;
     if (!owned()) return ScheduledPostCancelOutcome.failure;
