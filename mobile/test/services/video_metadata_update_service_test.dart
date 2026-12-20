@@ -1748,7 +1748,10 @@ void main() {
         );
         final inviteTags = invite.captured.single as List<List<String>>;
         expect(
-          parseCollaboratorInviteRumorTags(inviteTags)?.videoAddress,
+          parseCollaboratorInviteRumorTags(
+            inviteTags,
+            senderPubkey: _ownerPubkey,
+          )?.videoAddress,
           '34235:$_ownerPubkey:video-d-tag',
         );
       });
