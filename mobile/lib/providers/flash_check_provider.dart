@@ -24,12 +24,13 @@ final flashCheckServiceProvider = Provider<FlashCheckService>((ref) {
     resolveVideoUrl: VideoEventAppExtensions.resolvePlayableUrl,
     downloadVideo: ({required String url, required String cacheKey}) async {
       final cached = mediaCache.getCachedFileSync(cacheKey);
-      if (cached != null &&
-          cached.existsSync() &&
-          _decodableVideoExtensions.contains(
-            p.extension(cached.path).toLowerCase(),
-          )) {
-        return cached;
+      if (cached != null && cached.existsSync()) {
+        if (_decodableVideoExtensions.contains(
+          p.extension(cached.path).toLowerCase(),
+        )) {
+          return cached;
+        }
+        await mediaCache.removeCachedFile(cacheKey);
       }
       return mediaCache.cacheFile(url, key: cacheKey);
     },

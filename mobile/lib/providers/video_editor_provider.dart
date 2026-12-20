@@ -727,16 +727,21 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final existing = state.publishedFlashCheck;
     if (existing != null && existing.isCurrent) return existing;
 
+    final videoId = state.publishedVideoId;
     final videoUrl = state.publishedVideoUrl;
     if (videoUrl == null || videoUrl.isEmpty) {
       throw StateError('Published video has no URL for flash check');
     }
 
     final service = ref.read(flashCheckServiceProvider);
-    bool cancelled() => !ref.mounted || (isCancelled?.call() ?? false);
+    bool cancelled() =>
+        !ref.mounted ||
+        state.publishedVideoId != videoId ||
+        state.publishedVideoUrl != videoUrl ||
+        (isCancelled?.call() ?? false);
     final result = await service.checkPublishedVideo(
       videoUrl: videoUrl,
-      cacheKey: state.publishedVideoId,
+      cacheKey: videoId,
       isCancelled: cancelled,
     );
     if (result == null || cancelled()) return null;

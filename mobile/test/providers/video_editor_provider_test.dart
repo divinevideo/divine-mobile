@@ -3572,6 +3572,80 @@ void main() {
         expect(state.requiresFlashCheckToRemoveWarning, isFalse);
       },
     );
+
+    test(
+      'checkPublishedVideoFlashes discards stale result when a different '
+      'published video is loaded mid-check',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final gate = Completer<ClipFlashCheck?>();
+        final flashChecks = _FakeFlashCheckService()..pending = gate;
+        final scoped = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+          ],
+        );
+        addTearDown(scoped.dispose);
+
+        final firstVideo = buildVideo().copyWith(
+          id: 'a' * 64,
+          videoUrl: 'https://cdn.example.com/first.mp4',
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final secondVideo = buildVideo().copyWith(
+          id: 'b' * 64,
+          videoUrl: 'https://cdn.example.com/second.mp4',
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final notifier = scoped.read(videoEditorProvider.notifier)
+          ..initFromPublishedVideo(firstVideo);
+
+        final checkFuture = notifier.checkPublishedVideoFlashes();
+        notifier.initFromPublishedVideo(secondVideo);
+        gate.complete(const ClipFlashCheck());
+
+        expect(await checkFuture, isNull);
+        final state = scoped.read(videoEditorProvider);
+        expect(state.publishedVideoId, secondVideo.id);
+        expect(state.publishedFlashCheck, isNull);
+        expect(state.requiresFlashCheckToRemoveWarning, isTrue);
+      },
+    );
+
+    test(
+      'checkPublishedVideoFlashes discards stale result when editor resets '
+      'mid-check',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final gate = Completer<ClipFlashCheck?>();
+        final flashChecks = _FakeFlashCheckService()..pending = gate;
+        final scoped = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+          ],
+        );
+        addTearDown(scoped.dispose);
+
+        final video = buildVideo().copyWith(
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final notifier = scoped.read(videoEditorProvider.notifier)
+          ..initFromPublishedVideo(video);
+
+        final checkFuture = notifier.checkPublishedVideoFlashes();
+        await notifier.reset();
+        gate.complete(const ClipFlashCheck(kind: FlashKind.general));
+
+        expect(await checkFuture, isNull);
+        final state = scoped.read(videoEditorProvider);
+        expect(state.publishedFlashCheck, isNull);
+        expect(state.measuredContentWarnings, isEmpty);
+      },
+    );
   });
 
   group('VideoEditorProviderState', () {
