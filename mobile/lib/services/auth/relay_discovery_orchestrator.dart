@@ -490,10 +490,12 @@ class RelayDiscoveryOrchestrator {
       return null;
     }
     if (event.pubkey != pubkeyHex) {
-      reject(
-        'authored by ${pubkeyForLogs(event.pubkey)}, '
-        'asked for ${pubkeyForLogs(pubkeyHex)}',
-      );
+      // The claimed author is unverified frame text, so it is echoed only
+      // when it is a well-formed key.
+      final author = keyIsValid(event.pubkey)
+          ? pubkeyForLogs(event.pubkey)
+          : 'a malformed key';
+      reject('authored by $author, asked for ${pubkeyForLogs(pubkeyHex)}');
       return null;
     }
     // `isValid` recomputes the id; `isSigned` verifies the Schnorr signature.
